@@ -1,0 +1,18 @@
+{
+  "home": "codex",
+  "provider": "codex",
+  "version": "0.169.1",
+  "nativeContract": "https://learn.chatgpt.com/docs/app-server",
+  "families": {
+    "homes": {"entities": ["Home"], "source": ["Shipped connection profile"]},
+    "workspaces": {"entities": ["Project", "Workspace"], "commands": ["projects.codex.add"],
+      "source": ["project/list", "project/create", "thread/list"]},
+    "chats": {"entities": ["Chat", "ProviderConversation"], "commands": ["chats.start", "chats.history"],
+      "source": ["thread/list", "thread/start", "AHP transcript mirror"]},
+    "history": {"entities": ["VaultRecord"], "source": ["thread/search", "thread/list"]},
+    "plugins": {"entities": ["Plugin"], "commands": ["plugins.codex.detail", "plugins.codex.install", "plugins.codex.uninstall"],
+      "source": ["plugin/list", "plugin/installed", "plugin/read", "plugin/install", "plugin/uninstall"]},
+    "settings": {"entities": ["SettingsScope"], "commands": ["settings.codex.update"],
+      "source": ["config/read", "configRequirements/read", "config/batchWrite", "account/read"]}
+  }
+}

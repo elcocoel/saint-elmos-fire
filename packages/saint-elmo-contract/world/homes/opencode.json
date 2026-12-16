@@ -1,0 +1,23 @@
+{
+  "home": "opencode",
+  "provider": "opencode",
+  "version": "2.3.2",
+  "nativeContract": "https://opencode.ai/docs/api",
+  "families": {
+    "chats": {
+      "entities": ["Chat", "ProviderConversation", "ChatOptions", "Turn", "Item", "Request", "QueuedMessage", "ChildWork"],
+      "commands": ["chats.start", "chats.send", "chats.stop", "chats.approve", "chats.history", "chats.options",
+        "chats.setOption", "queue.remove", "queue.resume", "attachments.readImage", "chats.opencode.rename", "chats.opencode.delete"],
+      "source": ["OpenCode ACP", "GET /api/session", "PATCH /api/session/{sessionID}", "DELETE /api/session/{sessionID}"]
+    },
+    "files": {"entities": ["File"], "commands": ["files.opencode.read"], "source": ["GET /api/fs/find", "GET /api/fs/read/*"]},
+    "history": {"entities": ["VaultRecord"], "source": ["GET /api/session"]},
+    "terminals": {"entities": ["Terminal"], "commands": ["terminals.opencode.create", "terminals.opencode.open",
+      "terminals.opencode.read", "terminals.opencode.send", "terminals.opencode.close"],
+      "source": ["GET /api/experimental/session/{sessionID}/terminal", "POST /api/experimental/session/{sessionID}/terminal",
+        "GET /api/experimental/persistent-pty/{ptyID}", "GET /api/experimental/persistent-pty/{ptyID}/snapshot",
+        "POST /api/experimental/persistent-pty/{ptyID}/connect-token", "WebSocket /api/experimental/persistent-pty/{ptyID}/connect",
+        "DELETE /api/experimental/persistent-pty/{ptyID}"]},
+    "workspaces": {"entities": ["Project", "Workspace"], "commands": ["workspaces.opencode.create"], "source": ["GET /api/project", "GET /api/worktree"]}
+  }
+}

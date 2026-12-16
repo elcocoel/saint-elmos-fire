@@ -1,0 +1,12 @@
+{
+  "version":1,"home":"copilot","section":"skills","kind":"list-with-details","families":["chats"],
+  "header":{"title":"Skills","search":{"label":"Find a skill","fields":["name","description"]}},
+  "collections":[{"id":"skills","family":"chats","entity":"agentSkill","scope":"workspace","row":{
+    "title":"name","titleMark":true,"fallback":"Skill","excerpt":"description",
+    "meta":[{"field":"origin","format":"text","label":"Source"},{"field":"group","format":"text","label":"Status"}],
+    "dot":{"field":"group","tones":{"Enabled":"positive","Disabled":"neutral"}}}}],
+  "detail":{"blocks":[{"id":"path","label":"Location","kind":"text","field":"path","mark":true}]},
+  "actions":[],
+  "states":{"empty":"No skills available.","noMatches":"No matching skills.","loading":"Loading skills…",
+    "unavailable":"Skills are unavailable.","previewEmpty":"No skill details.","actionFailed":"Couldn’t load skills."}
+}

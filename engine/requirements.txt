@@ -1,0 +1,11 @@
+# The window's libraries, and only those: what the engine needs to start and
+# serve Fire's window. The splash installs these (engine/bootstrap); everything a voice needs comes later, with it
+# (fire_engine/boxes/libraries.py: turn detection with the core box, Kokoro's stack with Kokoro's box, Voice ID's torch
+# and speechbrain when someone records their voice). Lock: engine/tools/lock_window.sh mac.
+numpy==2.4.3
+soundfile==0.13.1
+pyyaml==6.0.3
+onnxruntime==1.24.3
+fastapi==0.135.1
+uvicorn[standard]==0.42.0
+websockets==16.0

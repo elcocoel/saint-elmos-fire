@@ -1,0 +1,36 @@
+{
+  "family": "notifications",
+  "title": "Notices: a finished turn or an open prompt the user may want to hear",
+  "status": "data: scoped host notification stream and catch-up beside Fire’s structured chat attention",
+  "gate": false,
+  "claims": ["notifications"],
+  "entities": [
+    {"name": "NativeNotificationProfile", "schema": "world.schema.json#/$defs/NativeNotificationProfile", "note": "Read-only notification settings and event maps are declared per home in notification-profiles/<id>.json. Existing native setting readings stay in SettingsScope."},
+    {"name": "NotificationEvent", "schema": "world.schema.json#/$defs/NotificationEvent", "note": "Live Fire notification input from the connected home, independent of the home selected in Fire."},
+    {"name": "Notice", "schema": "world.schema.json#/$defs/Notice", "orca": {"streams": ["agentSession.subscribeTurnCompletions"]}, "from": [{"stream": "agentSession.subscribeTurnCompletions", "records": {"completion": "completion"}, "const": {"home": "orca", "kind": "turnCompleted"}, "fields": {"id": "turnId", "chat": "sessionId", "at": "completedAt", "outcome": "outcome", "journalCursor": "journalCursor"}, "ignore": ["awaitingUser", "scope"]}, {"stream": "agentSession.subscribeTurnCompletions", "records": {"prompt": "prompt"}, "const": {"home": "orca", "kind": "prompt"}, "fields": {"id": "promptId", "chat": "sessionId", "at": "raisedAt", "journalCursor": "journalCursor"}, "ignore": ["scope"]}]},
+    {"name": "HostNotice", "schema": "world.schema.json#/$defs/HostNotice", "from": [{"stream": "notifications.getMissedSince", "records": {"result": "notifications[]"}, "const": {"home": "orca", "kind": "notification"}, "fields": {"id": "notificationId", "title": "title", "body": "body", "at": "emittedAt", "epoch": "notificationEpoch", "sequence": "notificationSeq", "sourceType": "source", "workspace": "worktreeId", "agentState": "agentState", "attentionKey": "attentionKey", "pane": "paneKey", "structuredOrigin": "structuredOrigin", "executionHost": "executionHost", "workspaceExecutionHost": "workspaceExecutionHostId"}, "ignore": ["type", "legacySocketAllowed", "desktopAllowed", "desktopAway"], "arguments": {"lastSeenSeq": 0}}, {"stream": "notifications.subscribe", "records": {"notification": ""}, "const": {"home": "orca", "kind": "notification"}, "fields": {"id": "notificationId", "title": "title", "body": "body", "at": "emittedAt", "epoch": "notificationEpoch", "sequence": "notificationSeq", "sourceType": "source", "workspace": "worktreeId", "agentState": "agentState", "attentionKey": "attentionKey", "pane": "paneKey", "structuredOrigin": "structuredOrigin", "executionHost": "executionHost", "workspaceExecutionHost": "workspaceExecutionHostId"}, "ignore": ["type", "legacySocketAllowed", "desktopAllowed", "desktopAway", "epoch", "subscriptionId", "dismissedDelivery"]}], "orca": {"streams": ["notifications.subscribe"]}}
+  ],
+  "commands": [
+    {"name": "notifications.subscribe", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "notifications.subscribe"}, "engine": "POST /api/orca/world-calls/notifications.subscribe", "status": "partial", "params": "world/orca-1.4.301/params/screen-settings.schema.json#/$defs/notifications.subscribe", "userOnly": true, "subscribe": "POST /api/orca/world-stream/notifications.subscribe", "result": "world/orca-1.4.301/types/notifications.schema.json#/$defs/notifications.subscribe"},
+    {"name": "notifications.getMissedSince", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "notifications.getMissedSince"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "userOnly": true, "params": "world/orca-1.4.301/params/screen-settings.schema.json#/$defs/notifications.getMissedSince", "result": "world/orca-1.4.301/types/screen-settings.schema.json#/$defs/notifications.getMissedSince"},
+    {"name": "notifications.unsubscribe", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "notifications.unsubscribe"}, "engine": "POST /api/orca/world-calls/notifications.unsubscribe", "status": "partial", "params": "world/orca-1.4.301/params/screen-settings.schema.json#/$defs/notifications.unsubscribe", "note": "Closes an active Fire-owned notification subscription and receives Orca's acknowledgement on a separate paired connection.", "agency": false, "agencyRule": "R8"}
+  ],
+  "events": [
+    {"name": "notices.attention", "entity": "Notice", "orca": "agentSession.subscribeTurnCompletions", "engine": "GET /api/orca/live", "ui": {"file": "packages/side-pane/src/ChatRowContent.tsx", "uses": "ChatActivityMark"}, "status": "done", "note": "Unread mark in the side panel and pane tabs. Prompt text comes from the chat's latestPrompt on subscribeStatus."},
+    { "name": "notices.chat", "entity": "Notice", "orca": "agentSession.subscribe", "engine": "GET /api/orca/live", "ui": { "file": "packages/transcript/src/orca/components/native-chat/OrcaNoticeRow.tsx", "uses": "Dismiss notice" }, "status": "done", "note": "Chat journal error notices can be dismissed locally or copied." },
+    { "name": "notices.workspace", "entity": "Workspace", "orca": "runtime.clientEvents.subscribe", "engine": "GET /api/orca/live", "ui": { "file": "packages/side-pane/src/OrcaPanel.tsx", "uses": "WorkspaceRemovalNotice" }, "status": "partial", "note": "Worktree changes refresh worktree.list. A failed removal has one dismissible notice in the workspace row. The removal command and general notification delivery remain separate." },
+    {"name": "notices.changed", "entity": "HostNotice", "orca": "notifications.subscribe", "status": "partial", "engine": "POST /api/orca/world-stream/notifications.subscribe", "dataOnly": true, "schema": "events.schema.json#/$defs/OrcaScopedFrame"}
+  ],
+  "later": {},
+  "out": {
+    "notifications.reportDesktopPresence": "The report is scoped to a declared desktop identity. Fire’s paired stream is not registered as an Orca desktop.",
+    "notifications.registerPush": "Orca binds platform push registrations to a paired mobile device and requires a device-issued token.",
+    "notifications.testPush": "The test delivery is scoped to the paired mobile device’s push registration.",
+    "notifications.unregisterPush": "Only the paired mobile device can unregister its push subscription.",
+    "notifications.pushCoverage": "Push coverage is scoped to paired mobile devices and their push registrations."
+  },
+  "notes": [
+    "Delivery routing, deduplication, desktop presence and wake policy are UI decisions. The stream and catch-up identify the native notification epoch and sequence.",
+    "Commands without a result schema preserve the native result unchanged. This pinned Orca inventory supplies parameter schemas and the result shapes used by the world projections."
+  ]
+}

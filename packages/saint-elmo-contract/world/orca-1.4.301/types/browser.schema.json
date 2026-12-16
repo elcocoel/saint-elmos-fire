@@ -1,0 +1,1713 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "browser",
+  "$defs": {
+    "Object_1": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "end"
+        },
+        "subscriptionId": {
+          "type": "string"
+        },
+        "defaultPromptText": {
+          "type": "string"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "subscriptionId"
+      ]
+    },
+    "BrowserScreencastReadyResult_2": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "ready"
+        },
+        "subscriptionId": {
+          "type": "string"
+        },
+        "browserPageId": {
+          "type": "string"
+        },
+        "format": {
+          "anyOf": [
+            {
+              "const": "jpeg"
+            },
+            {
+              "const": "png"
+            }
+          ]
+        },
+        "tab": {
+          "$ref": "#/$defs/BrowserTabInfo_3"
+        },
+        "frameAck": {
+          "const": true
+        },
+        "binaryControl": {
+          "const": true
+        },
+        "pointer": {
+          "type": "object",
+          "properties": {
+            "cursor": {
+              "type": "string"
+            },
+            "targetUrl": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "cursor",
+            "targetUrl"
+          ]
+        },
+        "contextMenus": {
+          "const": true
+        },
+        "defaultPromptText": {
+          "type": "string"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "subscriptionId",
+        "browserPageId",
+        "format",
+        "tab"
+      ]
+    },
+    "BrowserTabInfo_3": {
+      "type": "object",
+      "properties": {
+        "browserPageId": {
+          "type": "string"
+        },
+        "index": {
+          "type": "number"
+        },
+        "url": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "loadError": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/BrowserLoadError_4"
+            }
+          ]
+        },
+        "certificateFailure": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/BrowserCertificateFailure_5"
+            }
+          ]
+        },
+        "worktreeId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "profileId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "profileLabel": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "openerBrowserPageId": {
+          "type": "string"
+        },
+        "loaded": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "generation": {
+          "type": "number"
+        },
+        "unifiedTabId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "browserPageId",
+        "index",
+        "url",
+        "title",
+        "active"
+      ]
+    },
+    "BrowserLoadError_4": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string"
+        },
+        "validatedUrl": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "description",
+        "validatedUrl"
+      ]
+    },
+    "BrowserCertificateFailure_5": {
+      "type": "object",
+      "properties": {
+        "challengeId": {
+          "type": "string"
+        },
+        "browserPageId": {
+          "type": "string"
+        },
+        "errorCode": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "error": {
+          "type": "string"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "displayHost": {
+          "type": "string"
+        },
+        "canProceed": {
+          "type": "boolean"
+        },
+        "observedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "challengeId",
+        "browserPageId",
+        "errorCode",
+        "error",
+        "origin",
+        "displayHost",
+        "canProceed",
+        "observedAt"
+      ]
+    },
+    "Object_6": {
+      "type": "object",
+      "properties": {
+        "authorityRuntimeId": {
+          "type": "string"
+        },
+        "authorityEpoch": {
+          "type": "string"
+        },
+        "browserHostClientId": {
+          "type": "string"
+        },
+        "browserHostGeneration": {
+          "type": "number"
+        },
+        "pageCommandProtocolVersion": {
+          "const": 1
+        },
+        "browserPageId": {
+          "type": "string"
+        },
+        "pageHostGeneration": {
+          "type": "number"
+        },
+        "commandSequence": {
+          "type": "number"
+        },
+        "commandId": {
+          "type": "string"
+        },
+        "type": {
+          "const": "command"
+        },
+        "command": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Object_7"
+            },
+            {
+              "$ref": "#/$defs/Object_9"
+            },
+            {
+              "$ref": "#/$defs/Object_10"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_13"
+            },
+            {
+              "$ref": "#/$defs/Object_14"
+            },
+            {
+              "$ref": "#/$defs/Object_15"
+            }
+          ]
+        },
+        "pageInventoryProtocolVersion": {
+          "const": 1
+        },
+        "leaseReconnectProtocolVersion": {
+          "const": 1
+        },
+        "pageReconciliationProtocolVersion": {
+          "const": 1
+        },
+        "fileChannelProtocolVersion": {
+          "const": 1
+        }
+      },
+      "required": [
+        "authorityRuntimeId",
+        "authorityEpoch",
+        "browserHostClientId",
+        "browserHostGeneration",
+        "pageCommandProtocolVersion",
+        "browserPageId",
+        "pageHostGeneration",
+        "commandSequence",
+        "commandId",
+        "type",
+        "command"
+      ]
+    },
+    "Object_7": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "switchProfile"
+        },
+        "profile": {
+          "$ref": "#/$defs/Object_8"
+        },
+        "nextPageHostGeneration": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "profile",
+        "nextPageHostGeneration"
+      ]
+    },
+    "Object_8": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "const": "default"
+            },
+            {
+              "const": "imported"
+            },
+            {
+              "const": "isolated"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "scope"
+      ]
+    },
+    "Object_9": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "createPage"
+        },
+        "browserProfileId": {
+          "type": "string"
+        },
+        "executionHostKey": {
+          "type": "string"
+        },
+        "profile": {
+          "$ref": "#/$defs/Object_8"
+        },
+        "workspaceId": {
+          "type": "string"
+        },
+        "initialUrl": {
+          "type": "string"
+        },
+        "deferred": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "browserProfileId",
+        "executionHostKey"
+      ]
+    },
+    "Object_10": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "navigate"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ]
+    },
+    "Object_11": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "reclaimPage"
+        },
+        "previousAuthority": {
+          "$ref": "#/$defs/Object_12"
+        },
+        "browserProfileId": {
+          "type": "string"
+        },
+        "executionHostKey": {
+          "type": "string"
+        },
+        "workspaceId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "previousAuthority",
+        "browserProfileId",
+        "executionHostKey"
+      ]
+    },
+    "Object_12": {
+      "type": "object",
+      "properties": {
+        "authorityRuntimeId": {
+          "type": "string"
+        },
+        "authorityEpoch": {
+          "type": "string"
+        },
+        "browserHostClientId": {
+          "type": "string"
+        },
+        "browserHostGeneration": {
+          "type": "number"
+        },
+        "pageHostGeneration": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "authorityRuntimeId",
+        "authorityEpoch",
+        "browserHostClientId",
+        "browserHostGeneration",
+        "pageHostGeneration"
+      ]
+    },
+    "Object_13": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "closePage"
+        },
+        "targetAuthority": {
+          "$ref": "#/$defs/Object_12"
+        }
+      },
+      "required": [
+        "type",
+        "targetAuthority"
+      ]
+    },
+    "Object_14": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "restorePage"
+        },
+        "browserProfileId": {
+          "type": "string"
+        },
+        "executionHostKey": {
+          "type": "string"
+        },
+        "profile": {
+          "$ref": "#/$defs/Object_8"
+        },
+        "url": {
+          "type": "string"
+        },
+        "workspaceId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "browserProfileId",
+        "executionHostKey"
+      ]
+    },
+    "Object_15": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "automation"
+        },
+        "method": {
+          "anyOf": [
+            {
+              "const": "browser.fill"
+            },
+            {
+              "const": "browser.type"
+            },
+            {
+              "const": "browser.keyboardInsertText"
+            },
+            {
+              "const": "browser.snapshot"
+            },
+            {
+              "const": "browser.click"
+            },
+            {
+              "const": "browser.goto"
+            },
+            {
+              "const": "browser.certificate.proceed"
+            },
+            {
+              "const": "browser.select"
+            },
+            {
+              "const": "browser.scroll"
+            },
+            {
+              "const": "browser.back"
+            },
+            {
+              "const": "browser.reload"
+            },
+            {
+              "const": "browser.screenshot"
+            },
+            {
+              "const": "browser.eval"
+            },
+            {
+              "const": "browser.hover"
+            },
+            {
+              "const": "browser.drag"
+            },
+            {
+              "const": "browser.upload"
+            },
+            {
+              "const": "browser.wait"
+            },
+            {
+              "const": "browser.check"
+            },
+            {
+              "const": "browser.focus"
+            },
+            {
+              "const": "browser.clear"
+            },
+            {
+              "const": "browser.selectAll"
+            },
+            {
+              "const": "browser.keypress"
+            },
+            {
+              "const": "browser.pdf"
+            },
+            {
+              "const": "browser.fullScreenshot"
+            },
+            {
+              "const": "browser.dblclick"
+            },
+            {
+              "const": "browser.forward"
+            },
+            {
+              "const": "browser.scrollIntoView"
+            },
+            {
+              "const": "browser.get"
+            },
+            {
+              "const": "browser.is"
+            },
+            {
+              "const": "browser.find"
+            },
+            {
+              "const": "browser.console"
+            },
+            {
+              "const": "browser.network"
+            },
+            {
+              "const": "browser.exec"
+            },
+            {
+              "const": "browser.capture.start"
+            },
+            {
+              "const": "browser.capture.stop"
+            },
+            {
+              "const": "browser.download"
+            },
+            {
+              "const": "browser.highlight"
+            },
+            {
+              "const": "browser.cookie.get"
+            },
+            {
+              "const": "browser.cookie.set"
+            },
+            {
+              "const": "browser.cookie.delete"
+            },
+            {
+              "const": "browser.viewport"
+            },
+            {
+              "const": "browser.geolocation"
+            },
+            {
+              "const": "browser.intercept.enable"
+            },
+            {
+              "const": "browser.intercept.disable"
+            },
+            {
+              "const": "browser.intercept.list"
+            },
+            {
+              "const": "browser.mouseMove"
+            },
+            {
+              "const": "browser.mouseDown"
+            },
+            {
+              "const": "browser.mouseClick"
+            },
+            {
+              "const": "browser.mouseUp"
+            },
+            {
+              "const": "browser.mouseWheel"
+            },
+            {
+              "const": "browser.setDevice"
+            },
+            {
+              "const": "browser.setOffline"
+            },
+            {
+              "const": "browser.setHeaders"
+            },
+            {
+              "const": "browser.setCredentials"
+            },
+            {
+              "const": "browser.setMedia"
+            },
+            {
+              "const": "browser.clipboardRead"
+            },
+            {
+              "const": "browser.clipboardWrite"
+            },
+            {
+              "const": "browser.dialogAccept"
+            },
+            {
+              "const": "browser.dialogDismiss"
+            },
+            {
+              "const": "browser.storage.local.get"
+            },
+            {
+              "const": "browser.storage.local.set"
+            },
+            {
+              "const": "browser.storage.local.clear"
+            },
+            {
+              "const": "browser.storage.session.get"
+            },
+            {
+              "const": "browser.storage.session.set"
+            },
+            {
+              "const": "browser.storage.session.clear"
+            }
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/Record_16"
+        },
+        "agent": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "stagedResults": {
+          "const": true
+        }
+      },
+      "required": [
+        "type",
+        "method",
+        "params"
+      ]
+    },
+    "Record_16": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "description": "Opaque at handler type boundary: unknown"
+      }
+    },
+    "Object_17": {
+      "type": "object",
+      "properties": {
+        "fileChannelProtocolVersion": {
+          "const": 1
+        },
+        "pageReconciliationProtocolVersion": {
+          "const": 1
+        },
+        "leaseReconnectProtocolVersion": {
+          "const": 1
+        },
+        "pageInventoryProtocolVersion": {
+          "const": 1
+        },
+        "pageCommandProtocolVersion": {
+          "const": 1
+        },
+        "type": {
+          "type": "string"
+        },
+        "authorityEpoch": {
+          "type": "string"
+        },
+        "browserHostGeneration": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "authorityEpoch",
+        "browserHostGeneration"
+      ]
+    },
+    "Object_18": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "authorityEpoch": {
+          "type": "string"
+        },
+        "browserHostGeneration": {
+          "type": "number"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "authorityEpoch",
+        "browserHostGeneration",
+        "reason"
+      ]
+    },
+    "browser.screencast": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_1"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "end"
+                },
+                "defaultPromptText": {
+                  "type": "string"
+                },
+                "origin": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "$ref": "#/$defs/BrowserScreencastReadyResult_2"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "pointer"
+            },
+            "cursor": {
+              "type": "string"
+            },
+            "targetUrl": {
+              "type": "string"
+            },
+            "defaultPromptText": {
+              "type": "string"
+            },
+            "origin": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "cursor",
+            "targetUrl",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "contextMenu"
+            },
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "pageUrl": {
+              "type": "string"
+            },
+            "linkUrl": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "selectionText": {
+              "type": "string"
+            },
+            "canGoBack": {
+              "type": "boolean"
+            },
+            "canGoForward": {
+              "type": "boolean"
+            },
+            "editable": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "canUndo": {
+                      "type": "boolean"
+                    },
+                    "canRedo": {
+                      "type": "boolean"
+                    },
+                    "canCut": {
+                      "type": "boolean"
+                    },
+                    "canCopy": {
+                      "type": "boolean"
+                    },
+                    "canPaste": {
+                      "type": "boolean"
+                    },
+                    "canSelectAll": {
+                      "type": "boolean"
+                    },
+                    "spelling": {
+                      "type": "object",
+                      "properties": {
+                        "suggestions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "misspelledWord": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "misspelledWord",
+                        "suggestions"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "canCopy",
+                    "canCut",
+                    "canPaste",
+                    "canRedo",
+                    "canSelectAll",
+                    "canUndo",
+                    "spelling"
+                  ]
+                }
+              ]
+            },
+            "image": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "canCopy": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "canCopy",
+                    "url"
+                  ]
+                }
+              ]
+            },
+            "defaultPromptText": {
+              "type": "string"
+            },
+            "origin": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "canGoBack",
+            "canGoForward",
+            "editable",
+            "image",
+            "linkUrl",
+            "pageUrl",
+            "selectionText",
+            "type",
+            "x",
+            "y"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "pagePrompt"
+            },
+            "request": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "external-app"
+                    },
+                    "details": {
+                      "type": "object",
+                      "properties": {
+                        "appName": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "scheme": {
+                          "type": "string"
+                        },
+                        "origin": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "rememberSite": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "appName",
+                        "origin",
+                        "rememberSite",
+                        "scheme"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "details",
+                    "kind",
+                    "requestId"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "http-auth"
+                    },
+                    "details": {
+                      "type": "object",
+                      "properties": {
+                        "origin": {
+                          "type": "string"
+                        },
+                        "retry": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "origin",
+                        "retry"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "details",
+                    "kind",
+                    "requestId"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "site-permission"
+                    },
+                    "details": {
+                      "type": "object",
+                      "properties": {
+                        "origin": {
+                          "type": "string"
+                        },
+                        "permissions": {
+                          "type": "array",
+                          "items": {
+                            "enum": [
+                              "notifications",
+                              "location",
+                              "camera",
+                              "microphone",
+                              "clipboard",
+                              "midi",
+                              "window-management",
+                              "idle-detection",
+                              "local-network"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "origin",
+                        "permissions"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "details",
+                    "kind",
+                    "requestId"
+                  ]
+                }
+              ]
+            },
+            "defaultPromptText": {
+              "type": "string"
+            },
+            "origin": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "request",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "pagePromptClosed"
+            },
+            "requestId": {
+              "type": "string"
+            },
+            "defaultPromptText": {
+              "type": "string"
+            },
+            "origin": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "requestId",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "fileChooser"
+            },
+            "request": {
+              "type": "object",
+              "properties": {
+                "requestId": {
+                  "type": "string"
+                },
+                "multiple": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "multiple",
+                "requestId"
+              ]
+            },
+            "defaultPromptText": {
+              "type": "string"
+            },
+            "origin": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "request",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "agentCursor"
+            },
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "viewportWidth": {
+              "type": "number"
+            },
+            "viewportHeight": {
+              "type": "number"
+            },
+            "press": {
+              "type": "boolean"
+            },
+            "defaultPromptText": {
+              "type": "string"
+            },
+            "origin": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "press",
+            "type",
+            "viewportHeight",
+            "viewportWidth",
+            "x",
+            "y"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "driver"
+            },
+            "browserPageId": {
+              "type": "string"
+            },
+            "driver": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "idle"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "desktop"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "mobile"
+                    },
+                    "clientId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "clientId",
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "defaultPromptText": {
+              "type": "string"
+            },
+            "origin": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "browserPageId",
+            "driver",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "downloadRequested"
+            },
+            "download": {
+              "type": "object",
+              "properties": {
+                "browserPageId": {
+                  "type": "string"
+                },
+                "downloadId": {
+                  "type": "string"
+                },
+                "origin": {
+                  "type": "string"
+                },
+                "filename": {
+                  "type": "string"
+                },
+                "totalBytes": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "mimeType": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "savePath": {
+                  "type": "string"
+                },
+                "claimLabel": {
+                  "type": "string"
+                },
+                "status": {
+                  "const": "downloading"
+                }
+              },
+              "required": [
+                "browserPageId",
+                "downloadId",
+                "filename",
+                "mimeType",
+                "origin",
+                "savePath",
+                "status",
+                "totalBytes"
+              ]
+            },
+            "defaultPromptText": {
+              "type": "string"
+            },
+            "origin": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "download",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "downloadFinished"
+            },
+            "download": {
+              "type": "object",
+              "properties": {
+                "browserPageId": {
+                  "type": "string"
+                },
+                "downloadId": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "completed",
+                    "failed",
+                    "canceled"
+                  ]
+                },
+                "savePath": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "remoteDestination": {
+                  "type": "object",
+                  "properties": {
+                    "workspaceRelativePath": {
+                      "type": "string"
+                    },
+                    "hostLabel": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "hostLabel",
+                    "workspaceRelativePath"
+                  ]
+                },
+                "claimLabel": {
+                  "type": "string"
+                },
+                "error": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "downloadId",
+                "error",
+                "savePath",
+                "status"
+              ]
+            },
+            "copyId": {
+              "type": "string"
+            },
+            "defaultPromptText": {
+              "type": "string"
+            },
+            "origin": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "download",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "print"
+            },
+            "printId": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "defaultPromptText": {
+              "type": "string"
+            },
+            "origin": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "printId",
+            "title",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "viewportUpdated"
+            },
+            "mobile": {
+              "type": "boolean"
+            },
+            "requestId": {
+              "type": "number"
+            },
+            "viewportWidth": {
+              "type": "number"
+            },
+            "viewportHeight": {
+              "type": "number"
+            },
+            "deviceScaleFactor": {
+              "type": "number"
+            },
+            "defaultPromptText": {
+              "type": "string"
+            },
+            "origin": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "viewportUpdateFailed"
+            },
+            "message": {
+              "type": "string"
+            },
+            "requestId": {
+              "type": "number"
+            },
+            "defaultPromptText": {
+              "type": "string"
+            },
+            "origin": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "message",
+            "type"
+          ]
+        }
+      ],
+      "x-kind": "stream-frame",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/browser/browser-screencast.ts:14",
+      "x-bundle-offset": 11992847
+    },
+    "browser.clientHost.attach": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Object_6"
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_17"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "ready"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_18"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "revoked"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        }
+      ],
+      "x-kind": "stream-frame",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/browser/browser-client-host.ts:26",
+      "x-bundle-offset": 12000875
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gallery.schema.json",
+  "title": "Fire gallery, version 1",
+  "description": "A centered card catalogue with panel controls and command-bound detail. An optional compact list shares its navigation.",
+  "$ref": "list-with-details.schema.json#/$defs/description",
+  "unevaluatedProperties": false,
+  "required": ["kind", "gallery"],
+  "properties": {
+    "kind": {"const": "gallery"},
+    "gallery": {
+      "type": "object", "additionalProperties": false, "required": ["card"],
+      "properties": {
+        "card": {"type": "object", "additionalProperties": false, "properties": {
+          "source": {"$ref": "list-with-details.schema.json#/$defs/field"},
+          "image": {"$ref": "list-with-details.schema.json#/$defs/field"},
+          "badges": {"$ref": "list-with-details.schema.json#/$defs/description/properties/detail/properties/badges"}
+        }},
+        "featured": {"type": "object", "additionalProperties": false, "required": ["rank", "label"], "properties": {
+          "rank": {"$ref": "list-with-details.schema.json#/$defs/field"},
+          "label": {"$ref": "list-with-details.schema.json#/$defs/label"},
+          "artwork": {"$ref": "list-with-details.schema.json#/$defs/field"}
+        }},
+        "shelves": {"type": "object", "additionalProperties": false, "required": ["field"], "properties": {
+          "field": {"$ref": "list-with-details.schema.json#/$defs/field"},
+          "order": {"type": "array", "uniqueItems": true, "items": {"$ref": "list-with-details.schema.json#/$defs/label"}},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 24},
+          "seeAll": {"$ref": "list-with-details.schema.json#/$defs/label"}
+        }},
+        "pageSize": {"type": "integer", "minimum": 1, "maximum": 100},
+        "sideIndex": {"type": "boolean"},
+        "introduction": {"$ref": "list-with-details.schema.json#/$defs/label"},
+        "columns": {"type": "integer", "minimum": 1, "maximum": 8},
+        "remote": {"type": "object", "additionalProperties": false, "properties": {
+          "sourceFacet": {"$ref": "list-with-details.schema.json#/$defs/id"},
+          "categoryFacet": {"$ref": "list-with-details.schema.json#/$defs/id"}
+        }},
+        "installed": {"type": "object", "additionalProperties": false,
+          "required": ["label", "browse", "collections", "actions", "detail", "states"],
+          "properties": {
+            "label": {"$ref": "list-with-details.schema.json#/$defs/label"},
+            "browse": {"$ref": "list-with-details.schema.json#/$defs/label"},
+            "collections": {"$ref": "list-with-details.schema.json#/$defs/description/properties/collections"},
+            "actions": {"$ref": "list-with-details.schema.json#/$defs/description/properties/actions"},
+            "detail": {"$ref": "list-with-details.schema.json#/$defs/description/properties/detail"},
+            "states": {"$ref": "list-with-details.schema.json#/$defs/description/properties/states"},
+            "tabs": {"type": "array", "uniqueItems": true, "items": {"$ref": "list-with-details.schema.json#/$defs/label"}}
+          }
+        }
+      }
+    }
+  }
+}

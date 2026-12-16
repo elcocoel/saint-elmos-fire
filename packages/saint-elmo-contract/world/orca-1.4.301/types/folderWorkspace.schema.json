@@ -1,0 +1,1747 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "folderWorkspace",
+  "$defs": {
+    "Object_1": {
+      "type": "object",
+      "properties": {
+        "folderWorkspaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FolderWorkspace_2"
+          }
+        }
+      },
+      "required": [
+        "folderWorkspaces"
+      ]
+    },
+    "FolderWorkspace_2": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectGroupId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "folderPath": {
+          "type": "string"
+        },
+        "connectionId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "executionHostId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "local"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "creatorProvenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Object_3"
+            },
+            {
+              "$ref": "#/$defs/Object_4"
+            }
+          ]
+        },
+        "linkedTask": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/WorkspaceLinkedItem_5"
+            }
+          ]
+        },
+        "linkedItems": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkspaceAttachment_6"
+          }
+        },
+        "linkedTaskSourceContext": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/TaskSourceContext_7"
+            }
+          ]
+        },
+        "comment": {
+          "type": "string"
+        },
+        "isArchived": {
+          "type": "boolean"
+        },
+        "isUnread": {
+          "type": "boolean"
+        },
+        "isPinned": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "manualOrder": {
+          "type": "number"
+        },
+        "workspaceStatus": {
+          "type": "string"
+        },
+        "createdWithAgent": {
+          "anyOf": [
+            {
+              "enum": [
+                "cursor",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "claude",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "claude-agent-teams",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codebuddy",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "openclaude",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "autohand",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "opencode",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "opencode2",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "mimo-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "pi",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "omp",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qoder",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qoder-cn",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "gemini",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "antigravity",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "aider",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "goose",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "amp",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kilo",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kiro",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "crush",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "aug",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "cline",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codebuff",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "freebuff",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "command-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "continue",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "droid",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kimi",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "mistral-vibe",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qwen-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "rovo",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "hermes",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "openclaw",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "copilot",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "grok",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "devin",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "ante",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "trae",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "muse",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "zcode",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "prime-agent",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "dsh",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "jcode",
+                "minimax-code",
+                "reasonix"
+              ]
+            }
+          ]
+        },
+        "pendingFirstAgentMessageRename": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "firstAgentMessageRenameError": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "lastActivityAt": {
+          "type": "number"
+        },
+        "smartTier": {
+          "anyOf": [
+            {
+              "const": "needs-you"
+            },
+            {
+              "const": "done"
+            },
+            {
+              "const": "working"
+            }
+          ]
+        },
+        "smartAt": {
+          "type": "number"
+        },
+        "lastTerminalUseAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "number"
+        },
+        "diffComments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DiffComment_13"
+          }
+        },
+        "orcadRetained": {
+          "$ref": "#/$defs/OrcadRetainedMarker_14"
+        },
+        "externalConversations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExternalConversationLink_15"
+          }
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "taskFolderMembers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "memberId": {
+                "type": "string"
+              },
+              "displayName": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "folder",
+                  "git"
+                ]
+              },
+              "sourcePath": {
+                "type": "string"
+              },
+              "checkoutPath": {
+                "type": "string"
+              },
+              "relativePath": {
+                "type": "string"
+              },
+              "repoId": {
+                "type": "string"
+              },
+              "branch": {
+                "type": "string"
+              },
+              "gitdirPath": {
+                "type": "string"
+              },
+              "gitMarkerInode": {
+                "type": "string"
+              },
+              "gitMarkerIdentityOrigin": {
+                "const": "creation"
+              },
+              "branchCreatedByOrca": {
+                "type": "boolean"
+              },
+              "attachedDynamically": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "checkoutPath",
+              "displayName",
+              "kind",
+              "memberId",
+              "relativePath",
+              "sourcePath"
+            ]
+          }
+        },
+        "taskFolderExtraRoots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "botOwner": {
+          "type": "object",
+          "properties": {
+            "installationId": {
+              "type": "string"
+            },
+            "botId": {
+              "type": "string"
+            },
+            "how": {
+              "enum": [
+                "created",
+                "handed-over"
+              ]
+            }
+          },
+          "required": [
+            "botId",
+            "how",
+            "installationId"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "projectGroupId",
+        "name",
+        "folderPath",
+        "linkedTask",
+        "comment",
+        "isArchived",
+        "isUnread",
+        "isPinned",
+        "sortOrder",
+        "lastActivityAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Object_3": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "host"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "Object_4": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "paired-device"
+        },
+        "deviceId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "deviceId"
+      ]
+    },
+    "WorkspaceLinkedItem_5": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "anyOf": [
+            {
+              "const": "github"
+            },
+            {
+              "const": "gitlab"
+            },
+            {
+              "const": "linear"
+            },
+            {
+              "const": "jira"
+            }
+          ]
+        },
+        "type": {
+          "anyOf": [
+            {
+              "const": "issue"
+            },
+            {
+              "const": "pr"
+            },
+            {
+              "const": "mr"
+            }
+          ]
+        },
+        "number": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "linearIdentifier": {
+          "type": "string"
+        },
+        "jiraIdentifier": {
+          "type": "string"
+        },
+        "repoId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "type",
+        "number",
+        "title",
+        "url"
+      ]
+    },
+    "WorkspaceAttachment_6": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "anyOf": [
+            {
+              "const": "github"
+            },
+            {
+              "const": "gitlab"
+            },
+            {
+              "const": "linear"
+            },
+            {
+              "const": "jira"
+            },
+            {
+              "const": "bitbucket"
+            },
+            {
+              "const": "azure-devops"
+            },
+            {
+              "const": "gitea"
+            }
+          ]
+        },
+        "type": {
+          "anyOf": [
+            {
+              "const": "issue"
+            },
+            {
+              "const": "pr"
+            },
+            {
+              "const": "mr"
+            }
+          ]
+        },
+        "number": {
+          "type": "number"
+        },
+        "identifier": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "repoId": {
+          "type": "string"
+        },
+        "linearIdentifier": {
+          "type": "string"
+        },
+        "jiraIdentifier": {
+          "type": "string"
+        },
+        "linearWorkspaceId": {
+          "type": "string"
+        },
+        "linearOrganizationUrlKey": {
+          "type": "string"
+        },
+        "taskSourceContext": {
+          "$ref": "#/$defs/TaskSourceContext_7"
+        },
+        "origins": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkspaceAttachmentOrigin_12"
+          }
+        }
+      },
+      "required": [
+        "provider",
+        "type",
+        "number"
+      ]
+    },
+    "TaskSourceContext_7": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "task-source"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "const": "github"
+            },
+            {
+              "const": "gitlab"
+            },
+            {
+              "const": "linear"
+            },
+            {
+              "const": "jira"
+            }
+          ]
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "hostId": {
+          "anyOf": [
+            {
+              "const": "local"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "projectHostSetupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "repoId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "providerIdentity": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/GitHubTaskProviderIdentity_8"
+            },
+            {
+              "$ref": "#/$defs/GitLabTaskProviderIdentity_9"
+            },
+            {
+              "$ref": "#/$defs/LinearTaskProviderIdentity_10"
+            },
+            {
+              "$ref": "#/$defs/JiraTaskProviderIdentity_11"
+            }
+          ]
+        },
+        "accountLabel": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "provider",
+        "projectId",
+        "hostId"
+      ]
+    },
+    "GitHubTaskProviderIdentity_8": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "const": "github"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "owner",
+        "repo"
+      ]
+    },
+    "GitLabTaskProviderIdentity_9": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "const": "gitlab"
+        },
+        "projectId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "namespace": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "project": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "webUrl": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "provider"
+      ]
+    },
+    "LinearTaskProviderIdentity_10": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "const": "linear"
+        },
+        "workspaceId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "workspaceName": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "teamId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "teamKey": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "provider"
+      ]
+    },
+    "JiraTaskProviderIdentity_11": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "const": "jira"
+        },
+        "siteId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "siteUrl": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "projectKey": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "provider"
+      ]
+    },
+    "WorkspaceAttachmentOrigin_12": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "observed"
+        },
+        "tabId": {
+          "type": "string"
+        },
+        "paneKey": {
+          "type": "string"
+        },
+        "hostId": {
+          "anyOf": [
+            {
+              "const": "local"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "agent": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "tabId"
+      ]
+    },
+    "DiffComment_13": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "worktreeId": {
+          "type": "string"
+        },
+        "filePath": {
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "const": "diff"
+            },
+            {
+              "const": "markdown"
+            }
+          ]
+        },
+        "selectedText": {
+          "type": "string"
+        },
+        "startLine": {
+          "type": "number"
+        },
+        "lineNumber": {
+          "type": "number"
+        },
+        "body": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "number"
+        },
+        "sentAt": {
+          "type": "number"
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "const": "branch"
+            },
+            {
+              "const": "unstaged"
+            },
+            {
+              "const": "staged"
+            }
+          ]
+        },
+        "oldPath": {
+          "type": "string"
+        },
+        "diffIdentity": {
+          "type": "string"
+        },
+        "side": {
+          "const": "modified"
+        }
+      },
+      "required": [
+        "id",
+        "worktreeId",
+        "filePath",
+        "lineNumber",
+        "body",
+        "createdAt",
+        "side"
+      ]
+    },
+    "OrcadRetainedMarker_14": {
+      "type": "object",
+      "properties": {
+        "migrationId": {
+          "type": "string"
+        },
+        "environmentId": {
+          "type": "string"
+        },
+        "sourceChangedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "migrationId",
+        "environmentId"
+      ]
+    },
+    "ExternalConversationLink_15": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "anyOf": [
+            {
+              "const": "github"
+            },
+            {
+              "const": "linear"
+            },
+            {
+              "const": "slack"
+            },
+            {
+              "const": "discord"
+            },
+            {
+              "const": "dev"
+            }
+          ]
+        },
+        "externalId": {
+          "type": "string"
+        },
+        "paneKey": {
+          "type": "string"
+        },
+        "agent": {
+          "anyOf": [
+            {
+              "enum": [
+                "claude",
+                "antigravity",
+                "aug",
+                "cline",
+                "codebuddy",
+                "copilot",
+                "cursor",
+                "devin",
+                "droid",
+                "dsh",
+                "gemini",
+                "goose",
+                "grok",
+                "hermes",
+                "kilo",
+                "kimi",
+                "kiro",
+                "mimo-code",
+                "omp",
+                "opencode",
+                "opencode2",
+                "pi",
+                "qoder-cn",
+                "qwen-code"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "antigravity",
+                "aug",
+                "cline",
+                "codebuddy",
+                "copilot",
+                "cursor",
+                "devin",
+                "droid",
+                "dsh",
+                "gemini",
+                "goose",
+                "grok",
+                "hermes",
+                "kilo",
+                "kimi",
+                "kiro",
+                "mimo-code",
+                "omp",
+                "opencode",
+                "opencode2",
+                "pi",
+                "qoder-cn",
+                "qwen-code"
+              ]
+            }
+          ]
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "bot": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "bot",
+                "bot-chat"
+              ]
+            },
+            "botId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "botId",
+            "kind"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "place": {
+          "type": "string"
+        },
+        "lastTurn": {
+          "enum": [
+            "conversation",
+            "orca"
+          ]
+        },
+        "adoptedTurn": {
+          "type": "object",
+          "properties": {
+            "itemId": {
+              "type": "string"
+            },
+            "at": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "at",
+            "itemId"
+          ]
+        },
+        "opener": {
+          "type": "object",
+          "properties": {
+            "role": {
+              "enum": [
+                "owner",
+                "member"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "dm": {
+              "const": true
+            }
+          },
+          "required": [
+            "role"
+          ]
+        },
+        "mirror": {
+          "type": "boolean"
+        },
+        "mirrorBlocked": {
+          "enum": [
+            "thread_unavailable",
+            "not_in_channel"
+          ]
+        },
+        "mirrorPosts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "enum": [
+                  "failed",
+                  "posting",
+                  "posted"
+                ]
+              },
+              "at": {
+                "type": "number"
+              },
+              "error": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "at",
+              "state"
+            ]
+          }
+        },
+        "mirrorChosen": {
+          "const": true
+        },
+        "mirrorExternal": {
+          "type": "boolean"
+        },
+        "mirrorHeld": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "event": {},
+              "waiting": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "event",
+              "waiting"
+            ]
+          }
+        },
+        "seenAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "muted": {
+          "const": true
+        },
+        "leaveLine": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "source",
+        "externalId",
+        "paneKey",
+        "agent",
+        "createdAt"
+      ]
+    },
+    "AgentProviderSessionMetadata_16": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "anyOf": [
+            {
+              "const": "session_id"
+            },
+            {
+              "const": "conversation_id"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "transcriptPath": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "effort": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "id"
+      ]
+    },
+    "Object_17": {
+      "type": "object",
+      "properties": {
+        "folderWorkspace": {
+          "$ref": "#/$defs/FolderWorkspace_2"
+        },
+        "setup": {
+          "type": "object",
+          "properties": {
+            "cwd": {
+              "type": "string"
+            },
+            "runnerScriptPath": {
+              "type": "string"
+            },
+            "envVars": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "shell": {
+              "type": "object",
+              "properties": {
+                "family": {
+                  "enum": [
+                    "posix",
+                    "cmd"
+                  ]
+                },
+                "executable": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "family"
+              ]
+            },
+            "command": {
+              "type": "string"
+            },
+            "waitForAgentStartup": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "envVars",
+            "runnerScriptPath"
+          ]
+        },
+        "setupReceipt": {
+          "type": "object",
+          "properties": {
+            "requested": {
+              "enum": [
+                "run",
+                "skip",
+                "inherit"
+              ]
+            },
+            "hookFound": {
+              "type": "boolean"
+            },
+            "startupPolicy": {
+              "enum": [
+                "start-immediately",
+                "wait-for-setup"
+              ]
+            },
+            "state": {
+              "enum": [
+                "running",
+                "skipped",
+                "not_configured",
+                "spawn_failed"
+              ]
+            },
+            "terminalHandle": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hookFound",
+            "requested",
+            "startupPolicy",
+            "state"
+          ]
+        },
+        "startupTerminal": {
+          "type": "object",
+          "properties": {
+            "spawned": {
+              "type": "boolean"
+            },
+            "handle": {
+              "type": "string"
+            },
+            "tabId": {
+              "type": "string"
+            },
+            "paneKey": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "ptyId": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "surface": {
+              "enum": [
+                "background",
+                "visible"
+              ]
+            }
+          },
+          "required": [
+            "spawned"
+          ]
+        },
+        "warning": {
+          "type": "string"
+        },
+        "setupTrustMismatch": {
+          "type": "object",
+          "properties": {
+            "contentHash": {
+              "type": "string"
+            },
+            "scriptContent": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "contentHash",
+            "scriptContent"
+          ]
+        }
+      },
+      "required": [
+        "folderWorkspace"
+      ]
+    },
+    "Object_18": {
+      "type": "object",
+      "properties": {
+        "folderWorkspace": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/FolderWorkspace_2"
+            }
+          ]
+        }
+      },
+      "required": [
+        "folderWorkspace"
+      ]
+    },
+    "Object_19": {
+      "type": "object",
+      "properties": {
+        "deleted": {
+          "type": "boolean"
+        },
+        "archiveHookOverride": {
+          "type": "object",
+          "properties": {
+            "worktreePath": {
+              "type": "string"
+            },
+            "outcome": {
+              "enum": [
+                "exited",
+                "unverifiable"
+              ]
+            },
+            "exitCode": {
+              "type": "number"
+            },
+            "output": {
+              "type": "string"
+            },
+            "overridden": {
+              "const": true
+            }
+          },
+          "required": [
+            "outcome",
+            "output",
+            "overridden",
+            "worktreePath"
+          ]
+        },
+        "archiveHookSkipped": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "enum": [
+                "skipped",
+                "checkout-missing",
+                "not-attempted"
+              ]
+            }
+          },
+          "required": [
+            "reason"
+          ]
+        }
+      },
+      "required": [
+        "deleted"
+      ]
+    },
+    "Object_20": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/FolderWorkspacePathStatus_21"
+        }
+      },
+      "required": [
+        "status"
+      ]
+    },
+    "FolderWorkspacePathStatus_21": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "exists": {
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "const": "unavailable"
+            },
+            {
+              "const": "missing"
+            },
+            {
+              "const": "not-directory"
+            },
+            {
+              "const": "ambiguous-connection"
+            }
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "exists"
+      ]
+    },
+    "folderWorkspace.list": {
+      "$ref": "#/$defs/Object_1",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/workspaces/folder-workspace.ts:11",
+      "x-bundle-offset": 11849180
+    },
+    "folderWorkspace.create": {
+      "$ref": "#/$defs/Object_17",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/workspaces/folder-workspace.ts:19",
+      "x-bundle-offset": 11849323
+    },
+    "folderWorkspace.update": {
+      "$ref": "#/$defs/Object_18",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/workspaces/folder-workspace.ts:30",
+      "x-bundle-offset": 11849499
+    },
+    "folderWorkspace.delete": {
+      "$ref": "#/$defs/Object_19",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/workspaces/folder-workspace.ts:42",
+      "x-bundle-offset": 11849712
+    },
+    "folderWorkspace.getPathStatus": {
+      "$ref": "#/$defs/Object_20",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/workspaces/folder-workspace.ts:51",
+      "x-bundle-offset": 11849889
+    }
+  }
+}

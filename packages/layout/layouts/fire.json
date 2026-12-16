@@ -1,0 +1,17 @@
+{
+  "id": "root",
+  "type": "column",
+  "title": "Fire",
+  "children": [
+    {
+      "id": "frame",
+      "type": "row",
+      "children": [
+        { "id": "rail", "type": "block", "content": { "block": "rail" } },
+        { "id": "panel", "type": "block", "content": { "block": "panel" } },
+        { "id": "panes", "type": "block", "size": { "weight": 1 }, "content": { "block": "panes" } }
+      ]
+    },
+    { "id": "usage", "type": "block", "content": { "block": "usage" } }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "home": "gemini",
+  "section": "permissions",
+  "kind": "settings-form",
+  "families": ["settings"],
+  "title": "Permissions and Policies",
+  "source": "https://github.com/google-gemini/gemini-cli/blob/v0.71.1/packages/cli/src/ui/components/PermissionsModifyTrustDialog.tsx",
+  "inventory": "permissionScope",
+  "scopeLabel": "Workspace",
+  "categoryLabel": "Categories",
+  "groups": [
+    {"id": "trust", "label": "Folder Trust", "fields": [
+      {"id": "trust.folder", "kind": "path", "label": "Folder", "help": "", "mark": true},
+      {"id": "trust.level", "kind": "text", "label": "Current Level", "help": "", "mark": true},
+      {"id": "trust.effective", "kind": "text", "label": "Effective trust", "help": "Includes inherited folder trust."}
+    ]},
+    {"id": "policies", "label": "Configured Policies", "fields": [
+      {"id": "policy.normal", "kind": "list", "label": "Normal Mode Policies", "help": "", "mark": true},
+      {"id": "policy.autoEdit", "kind": "list", "label": "Auto Edit Mode Policies", "help": "Combined with normal mode policies.", "mark": true},
+      {"id": "policy.yolo", "kind": "list", "label": "Yolo Mode Policies", "help": "Combined with normal mode policies.", "mark": true},
+      {"id": "policy.plan", "kind": "list", "label": "Plan Mode Policies", "help": "Combined with normal mode policies.", "mark": true}
+    ]}
+  ]
+}

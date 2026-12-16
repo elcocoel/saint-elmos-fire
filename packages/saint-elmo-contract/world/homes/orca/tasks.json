@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "home": "orca",
+  "section": "tasks",
+  "kind": "list-with-details",
+  "source": "https://github.com/stablyai/orca/blob/ccd4592634f5aeca03c58b80a36c619432211fa7/src/renderer/src/components/github-item-dialog/open-dialog/github-item-dialog-issue-header.tsx",
+  "families": ["workspaces", "github", "gitlab", "linear", "jira"],
+  "header": {
+    "title": "Tasks",
+    "filter": {"label": "Projects", "all": "Select project", "source": {"entity": "repo", "label": "name", "value": "id"}, "field": "owner", "query": "repo"},
+    "search": {"label": "Search tasks", "fields": ["title", "summary", "displayKey"]},
+    "facets": [
+      {"id": "provider", "label": "Provider", "all": "All providers", "field": "providerLabel"},
+      {"id": "status", "label": "Status", "all": "All statuses", "field": "stateLabel"}
+    ],
+    "group": [{"id": "provider", "label": "Provider", "field": "providerLabel", "order": ["GitHub", "GitLab", "Linear", "Jira"]}],
+    "sort": [{"id": "updated", "label": "Updated", "field": "updatedAt", "format": "time", "direction": "desc"}]
+  },
+  "collections": [{
+    "id": "items", "family": "github", "entity": "hostedWorkItem",
+    "row": {"title": "title", "fallback": "Task", "meta": [
+      {"label": "ID", "field": "displayKey", "format": "mark"},
+      {"label": "Status", "field": "stateLabel", "format": "text"},
+      {"label": "Updated", "field": "updatedAt", "format": "relative-time"}
+    ]}
+  }],
+  "detail": {
+    "placement": "center",
+    "initial": "first",
+    "fieldsLayout": "grid",
+    "data": {"command": "github.issueDetail", "when": [{"field": "provider", "in": ["github"]}, {"field": "type", "in": ["issue"]}],
+      "alternatives": [
+        {"command": "linear.taskDetail", "when": [{"field": "provider", "in": ["linear"]}]},
+        {"command": "jira.taskDetail", "when": [{"field": "provider", "in": ["jira"]}]}
+      ],
+      "unavailable": "Issue details could not be refreshed."},
+    "heading": {"mark": "displayKey", "refresh": "Refresh",
+      "attribution": {"author": "openedBy", "verb": "opened this issue", "updated": "updatedAt", "updatedLabel": "updated"},
+      "link": {"field": "url", "fallback": "webUrl", "open": "Open in provider",
+        "copy": {"label": "Copy issue link", "success": "Link copied", "failure": "Could not copy the link"}}},
+    "badges": [
+      {"id": "open", "label": "Open", "tone": "positive", "when": {"field": "issueState", "in": ["open"]}},
+      {"id": "closed", "label": "Closed", "tone": "neutral", "when": {"field": "issueState", "in": ["closed"]}}
+    ],
+    "fields": [
+      {"label": "Status", "field": "stateLabel", "format": "text"},
+      {"label": "Assignees", "field": "assigneeNames", "format": "text", "empty": "No one assigned", "when": {"field": "assigneeNames", "present": true}},
+      {"label": "Labels", "field": "labelNames", "format": "text", "empty": "None yet", "when": {"field": "labelNames", "present": true}},
+      {"label": "Workspace", "field": "workspaceName", "format": "text", "empty": "None yet", "when": {"field": "workspaceName", "present": true}}
+    ],
+    "blocks": [
+      {"id": "description", "kind": "text", "label": "Description", "field": "body", "empty": "No description provided."},
+      {"id": "activity", "kind": "messages", "label": "Activity", "field": "activity", "role": "role", "text": "body", "author": "author",
+        "roles": {"comment": "Comment", "event": "Activity"}, "empty": "No activity yet.", "when": [{"field": "activity", "present": true}]}
+    ]
+  },
+  "actions": [
+    {"id": "close-issue", "label": "Close issue", "command": "github.issueSetState", "slot": "detail", "detailPosition": {"field": "Status", "menu": true},
+      "target": {"kind": "row"}, "arguments": {"state": {"literal": "closed"}}, "when": [{"field": "issueState", "in": ["open"]}], "onResult": "refresh"},
+    {"id": "reopen-issue", "label": "Reopen issue", "command": "github.issueSetState", "slot": "detail", "detailPosition": {"field": "Status", "menu": true},
+      "target": {"kind": "row"}, "arguments": {"state": {"literal": "open"}}, "when": [{"field": "issueState", "in": ["closed"]}], "onResult": "refresh"},
+    {"id": "assign-issue", "label": "Change assignee", "command": "github.issueAssign", "slot": "detail",
+      "detailPosition": {"field": "Assignees", "menu": true}, "target": {"kind": "row"},
+      "when": [{"field": "provider", "in": ["github"]}], "onResult": "refresh",
+      "choices": {"field": "assigneeOptions", "argument": "change"}},
+    {"id": "post-comment", "label": "Comment", "command": "github.issuePostComment", "slot": "detail", "detailPosition": {"area": "footer"},
+      "target": {"kind": "row"}, "when": [{"field": "issueState", "in": ["open", "closed"]}], "onResult": "refresh",
+      "form": {"submitLabel": "Comment", "inline": true, "markdown": true, "fields": [
+        {"id": "body", "label": "Add a comment", "kind": "textarea", "placeholder": "Add a comment…", "required": true}]}},
+    {"id": "assign-linear-issue", "label": "Change assignee", "command": "linear.taskAssign", "slot": "detail",
+      "detailPosition": {"field": "Assignees", "menu": true}, "target": {"kind": "row"},
+      "when": [{"field": "provider", "in": ["linear"]}], "onResult": "refresh",
+      "choices": {"field": "assigneeOptions", "argument": "change"}},
+    {"id": "comment-linear-issue", "label": "Comment", "command": "linear.taskComment", "slot": "detail",
+      "detailPosition": {"area": "footer"}, "target": {"kind": "row"},
+      "when": [{"field": "provider", "in": ["linear"]}, {"field": "issueReady", "in": [true]}], "onResult": "refresh",
+      "form": {"submitLabel": "Comment", "inline": true, "markdown": true, "fields": [
+        {"id": "body", "label": "Add a comment", "kind": "textarea", "placeholder": "Add a comment…", "required": true}]}},
+    {"id": "assign-jira-issue", "label": "Change assignee", "command": "jira.taskAssign", "slot": "detail",
+      "detailPosition": {"field": "Assignees", "menu": true}, "target": {"kind": "row"},
+      "when": [{"field": "provider", "in": ["jira"]}], "onResult": "refresh",
+      "choices": {"field": "assigneeOptions", "argument": "change"}},
+    {"id": "comment-jira-issue", "label": "Comment", "command": "jira.taskComment", "slot": "detail",
+      "detailPosition": {"area": "footer"}, "target": {"kind": "row"},
+      "when": [{"field": "provider", "in": ["jira"]}, {"field": "issueReady", "in": [true]}], "onResult": "refresh",
+      "form": {"submitLabel": "Comment", "inline": true, "markdown": true, "fields": [
+        {"id": "body", "label": "Add a comment", "kind": "textarea", "placeholder": "Add a comment…", "required": true}]}},
+    {"id": "start-provider-workspace", "label": "Start work on this issue", "command": "workspaces.createForTask",
+      "slot": "detail", "appearance": "primary", "target": {"kind": "row"},
+      "arguments": {"repo": {"field": "workspaceRepo"}},
+      "when": [{"field": "issueReady", "in": [true]}, {"field": "workspaceName", "in": [""]}],
+      "onResult": "open-workspace", "resultWorkspace": "worktree.id",
+      "form": {"submitLabel": "Create worktree", "fields": [
+        {"id": "name", "label": "Worktree name", "kind": "text", "required": true, "defaultField": "title"}]}},
+    {"id": "start-workspace", "label": "Start work on this issue", "command": "workspaces.createNamed", "slot": "detail", "appearance": "primary",
+      "target": {"kind": "none"}, "arguments": {"repo": {"field": "owner"}, "linkedIssue": {"field": "number"}},
+      "when": [{"field": "issueState", "in": ["open", "closed"]}, {"field": "workspaceName", "in": [""]}],
+      "onResult": "open-workspace", "resultWorkspace": "worktree.id",
+      "form": {"submitLabel": "Create worktree", "fields": [{"id": "name", "label": "Worktree name", "kind": "text", "required": true, "defaultField": "title"}]}}
+  ],
+  "states": {
+    "loading": "Loading tasks…",
+    "empty": "No tasks in this scope.",
+    "noMatches": "No tasks match this search.",
+    "unavailable": "Some task sources are unavailable.",
+    "previewEmpty": "No task details.",
+    "actionFailed": "Orca could not complete this task action."
+  }
+}

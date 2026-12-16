@@ -1,0 +1,31 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"opencode-arguments.schema.json",
+  "$defs":{
+    "NoArguments":{"type":"object","additionalProperties":false},
+    "TerminalRead":{"type":"object","additionalProperties":false,"properties":{
+      "screen":{"const":true},"limit":{"type":"integer","minimum":1,"maximum":140}}},
+    "TerminalOutput":{"type":"object","required":["terminal"],"additionalProperties":false,"properties":{
+      "terminal":{"type":"object","required":["status","tail"],"additionalProperties":false,"properties":{
+        "status":{"enum":["running","exited"]},"tail":{"type":"array","items":{"type":"string"},"maxItems":140}}}}},
+    "TerminalInput":{"type":"object","required":["text"],"additionalProperties":false,"properties":{
+      "text":{"type":"string","minLength":1,"maxLength":8192},"enter":{"type":"boolean"}}},
+    "TerminalSent":{"type":"object","required":["send"],"additionalProperties":false,"properties":{
+      "send":{"type":"object","required":["accepted"],"additionalProperties":false,"properties":{"accepted":{"const":true}}}}},
+    "TerminalClosed":{"type":"object","required":["close"],"additionalProperties":false,"properties":{
+      "close":{"type":"object","required":["ptyKilled"],"additionalProperties":false,"properties":{"ptyKilled":{"const":true}}}}},
+    "SessionRename":{"type":"object","required":["title"],"additionalProperties":false,
+      "properties":{"title":{"type":"string","minLength":1,"maxLength":300,"pattern":"\\S"}}},
+    "SessionDelete":{"type":"object","additionalProperties":false},
+    "SessionDeleted":{"type":"object","required":["deleted"],"additionalProperties":false,
+      "properties":{"deleted":{"const":true}}},
+    "WorktreeName":{"type":"object","required":["name"],"additionalProperties":false,
+      "properties":{"name":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"}}},
+    "WorktreeCreated":{"type":"object","required":["directory"],"additionalProperties":false,
+      "properties":{"directory":{"type":"string","minLength":1}}},
+    "ReadFile":{"type":"object","required":["path"],"additionalProperties":false,
+      "properties":{"path":{"type":"string","minLength":1}}},
+    "FilePreview":{"type":"object","required":["entries"],"properties":{"entries":{"type":"array","items":{
+      "type":"object","required":["role","text"],"properties":{"role":{"type":"string","const":"file"},"text":{"type":"string"}}}}}}
+  }
+}

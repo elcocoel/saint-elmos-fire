@@ -1,0 +1,1647 @@
+/* Lifted from: Saint Elmo Systems
+ * Mode: verbatim-partial
+ * Modifications: Drop the styles for an account provider's organisation switcher (no element in Fire has them). */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* THE FLOOR'S ONE CALM STATUS ROW.
+   Authored in CSS rather than utilities because its whole job is behaviour at
+   width: the message must wrap (including a single unbroken token like a URL or
+   a `snake_case` refusal code), the Dismiss control must stay reachable when it
+   does, and the row must be BOUNDED — it scrolls inside itself instead of
+   growing between the transcript and the composer. */
+.fire-attention-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3); /* token-exempt -- token-authored candidate rhythm */
+  flex-wrap: wrap;
+  padding: var(--s2) var(--s5); /* token-exempt -- token-authored candidate rhythm */
+  border-top: 1px solid var(--border); /* token-exempt -- standard hairline */
+  background: var(--surface-muted);
+}
+
+.fire-attention-row__message {
+  min-width: 0; /* token-exempt -- flex overflow containment */
+  flex: 1 1 auto;
+  max-height: var(--s12); /* token-exempt -- bounded so the composer cannot be pushed off */
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+  font-family: var(--body-family);
+  font-size: var(--body-small-size);
+}
+
+/* The neutral word carries the weight; the source text stays in ordinary case,
+   because a long refusal set in tracked uppercase is a wall at any width. */
+.fire-attention-row__label {
+  color: var(--text-tertiary);
+  font-family: var(--label-small-family);
+  font-size: var(--label-small-size);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.fire-attention-row__dismiss {
+  flex: none;
+  color: var(--text-tertiary);
+  font-family: var(--label-small-family);
+  font-size: var(--label-small-size);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+  transition: color var(--duration-fast);
+}
+
+.fire-attention-row__dismiss:hover,
+.fire-attention-row__dismiss:focus-visible {
+  color: var(--text-primary);
+  outline: none;
+}
+
+/* Production incumbent: Add agent as one modal surface rather than rail reflow. */
+.fire-add-agent-trigger {
+  display: block;
+  width: 100%; /* token-exempt -- structural control fill */
+  padding: var(--s3) var(--s4); /* token-exempt -- token-authored candidate rhythm */
+  border-top: 1px solid var(--border-subtle); /* token-exempt -- standard hairline */
+  color: var(--text-secondary);
+  font-family: var(--label-small-family);
+  font-size: var(--label-small-size);
+  letter-spacing: var(--letter-spacing-wide);
+  text-align: left;
+  text-transform: uppercase;
+  transition: color var(--duration-fast), background-color var(--duration-fast);
+}
+
+.fire-add-agent-trigger:hover,
+.fire-add-agent-trigger:focus-visible {
+  background: var(--surface-muted);
+  color: var(--text-primary);
+  outline: none;
+}
+
+.fire-add-agent-modal {
+  width: min(100%, var(--composition-popup-ideal)); /* token-exempt -- responsive popup geometry */
+}
+
+.fire-add-agent-modal__body {
+  display: flex;
+  min-height: 0; /* token-exempt -- flex overflow containment */
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0; /* token-exempt -- shared popup body owns its own inset */
+}
+
+.fire-add-agent-modal__intro,
+.fire-add-agent-modal__remote {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3); /* token-exempt -- token-authored candidate rhythm */
+  padding: var(--s3) var(--s5); /* token-exempt -- token-authored candidate rhythm */
+  border-bottom: 1px solid var(--border-subtle); /* token-exempt -- standard hairline */
+}
+
+.fire-add-agent-modal__remote {
+  border-top: 1px solid var(--border-subtle); /* token-exempt -- standard hairline */
+  border-bottom: 0; /* token-exempt -- structural edge removal */
+}
+
+.fire-add-agent-modal__instruction,
+.fire-add-agent-modal__empty {
+  color: var(--text-secondary);
+  font-family: var(--body-family);
+  font-size: var(--body-small-size);
+}
+
+.fire-add-agent-modal__empty {
+  padding: var(--s8) var(--s5); /* token-exempt -- token-authored empty-state rhythm */
+  color: var(--text-tertiary);
+}
+
+.fire-add-agent-modal__quiet-action,
+.fire-add-agent-choice__action {
+  flex: none;
+  color: var(--text-tertiary);
+  font-family: var(--label-small-family);
+  font-size: var(--label-small-size);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+  transition: color var(--duration-fast);
+}
+
+.fire-add-agent-modal__quiet-action:hover,
+.fire-add-agent-modal__quiet-action:focus-visible,
+.fire-add-agent-choice:hover .fire-add-agent-choice__action,
+.fire-add-agent-choice:focus-visible .fire-add-agent-choice__action {
+  color: var(--text-primary);
+  outline: none;
+}
+
+.fire-add-agent-modal__list {
+  min-height: 0; /* token-exempt -- flex overflow containment */
+  flex: 1;
+  overflow-y: auto;
+}
+
+.fire-add-agent-choice {
+  display: flex;
+  width: 100%; /* token-exempt -- structural choice fill */
+  align-items: center;
+  gap: var(--s3); /* token-exempt -- token-authored candidate rhythm */
+  padding: var(--s3) var(--s5); /* token-exempt -- token-authored candidate rhythm */
+  border-bottom: 1px solid var(--border-subtle); /* token-exempt -- standard hairline */
+  text-align: left;
+  transition: background-color var(--duration-fast);
+}
+
+/* A choice and the one action that can hang off it. Only a provider that
+   cannot be spoken to right now grows that action ("Connect…"), and it is
+   BESIDE the row rather than replacing it — the choice itself stays selectable,
+   because a disabled card with no route to connection is the defect ADR-0120 §5
+   forbids. */
+.fire-add-agent-choice-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3); /* token-exempt -- token-authored candidate rhythm */
+  padding-right: var(--s5); /* token-exempt -- token-authored candidate rhythm */
+  border-bottom: 1px solid var(--border-subtle); /* token-exempt -- standard hairline */
+}
+
+.fire-add-agent-choice-row:last-child { border-bottom: 0; /* token-exempt -- structural edge removal */ }
+.fire-add-agent-choice-row .fire-add-agent-choice {
+  border-bottom: 0; /* token-exempt -- the row owns the hairline */
+}
+
+.fire-add-agent-choice:last-child { border-bottom: 0; /* token-exempt -- structural edge removal */ }
+.fire-add-agent-choice:hover,
+.fire-add-agent-choice:focus-visible,
+.fire-add-agent-choice[data-selected='true'] {
+  background: var(--surface-muted);
+  outline: none;
+}
+
+.fire-add-agent-choice[data-selected='true'] {
+  box-shadow: inset 0 0 0 1px var(--accent); /* token-exempt -- selected-state boundary */
+}
+
+.fire-add-agent-choice[data-selected='true'] .fire-add-agent-choice__action {
+  color: var(--text-primary);
+}
+
+.fire-add-agent-modal__remote-form {
+  min-width: 0; /* token-exempt -- flex overflow containment */
+  flex: 1;
+}
+
+.fire-add-agent-modal__actions {
+  display: flex;
+  flex: none;
+  gap: var(--s2); /* token-exempt -- token-authored candidate rhythm */
+}
+
+.fire-add-agent-modal__cancel,
+.fire-add-agent-modal__confirm {
+  padding: var(--s2) var(--s4); /* token-exempt -- token-authored action rhythm */
+  border-radius: var(--radius-control); /* token-exempt -- semantic action shape */
+  font-family: var(--label-small-family);
+  font-size: var(--label-small-size);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.fire-add-agent-modal__cancel {
+  color: var(--text-secondary);
+}
+
+.fire-add-agent-modal__confirm {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.fire-add-agent-modal__confirm:disabled {
+  cursor: not-allowed;
+  opacity: var(--opacity-disabled);
+}
+
+.fire-add-agent-choice__portrait {
+  display: grid;
+  width: var(--s12); /* token-exempt -- token-authored portrait geometry */
+  height: var(--s12); /* token-exempt -- token-authored portrait geometry */
+  flex: none;
+  overflow: hidden;
+  place-items: center;
+  border: 1px solid var(--border-subtle); /* token-exempt -- standard hairline */
+  border-radius: var(--radius-pill); /* token-exempt -- semantic portrait shape */
+  background: var(--surface-muted);
+}
+
+.fire-add-agent-choice__portrait img,
+.fire-add-agent-choice__portrait svg {
+  width: 100%; /* token-exempt -- shared avatar fills its semantic frame */
+  height: 100%; /* token-exempt -- shared avatar fills its semantic frame */
+}
+
+.fire-add-agent-choice__copy {
+  display: grid;
+  min-width: 0; /* token-exempt -- flex overflow containment */
+  flex: 1;
+  gap: var(--s1); /* token-exempt -- token-authored identity rhythm */
+}
+
+.fire-add-agent-choice__name {
+  display: block;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-family: var(--heading-small-family);
+  font-size: var(--heading-small-size);
+  font-weight: 500;
+  letter-spacing: var(--letter-spacing-normal);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fire-add-agent-choice__functions {
+  display: flex;
+  min-width: 0; /* token-exempt -- function row overflow containment */
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3); /* token-exempt -- token-authored ranked-function rhythm */
+  color: var(--text-secondary);
+  font-family: var(--body-family);
+  font-size: var(--body-small-size);
+}
+
+.fire-add-agent-choice__functions > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--s1); /* token-exempt -- rank-to-function relationship */
+}
+
+.fire-add-agent-choice__function-rank {
+  color: var(--accent-text);
+  font-family: var(--mono-small-family);
+  font-size: var(--mono-small-size);
+}
+
+.fire-add-agent-choice__identity-absence {
+  color: var(--text-tertiary);
+}
+
+@media (width <= 820px), (height <= 519px) { /* token-exempt -- shared surface compact breakpoint */
+  .fire-add-agent-modal {
+    width: 100%; /* token-exempt -- mobile viewport fill */
+    height: 100%; /* token-exempt -- mobile viewport fill */
+    border-radius: 0; /* token-exempt -- mobile sheet meets viewport edge */
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Doctrine 11 / ADR-0014: this file authors NO values. The colorway variables
+   (--accent, --surface-card, --text-primary, … and their --*-rgb channel
+   triplets) are GENERATED from apps/packages/tokens and arrive via
+   src/app/tokens.generated.css (synced by scripts/sync-from-canonical.mjs,
+   imported in layout.tsx). Switching html[data-constellation-theme] re-resolves
+   every var below — the whole door reskins, not just Settings.
+
+   Legacy compatibility names are also GENERATED by the canonical projection;
+   this file only consumes them while call sites migrate. Adding a value here is
+   a defect (pre-commit Engine 8 rejects it). Missing role? Add the token to the
+   neutral source and re-emit — never inline.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+html,
+body {
+  height: 100%;
+}
+
+.agent-card-portrait {
+  box-shadow: 0 1px 4px rgb(var(--surface-overlay-rgb) / 0.06);
+}
+
+.settings-overlay-body {
+  overflow: hidden;
+}
+
+.global-search-surface {
+  background: var(--settings-shell);
+  color: var(--settings-text);
+}
+
+.global-search-surface-body {
+  min-block-size: 0;
+  padding: unset;
+}
+
+.global-search-body {
+  display: grid;
+  min-block-size: 0;
+  block-size: 100%;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--s4);
+  padding: var(--s5);
+}
+
+.global-search-form {
+  display: grid;
+  gap: var(--s2);
+}
+
+.global-search-label {
+  color: var(--settings-muted);
+  font-family: var(--tracked-font-family);
+  font-size: var(--body-small-size);
+}
+
+.global-search-input-row {
+  display: flex;
+  min-height: var(--s12);
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--settings-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--settings-control);
+  color: var(--settings-muted);
+}
+
+.global-search-input-row:focus-within {
+  border-color: var(--settings-accent);
+}
+
+.global-search-input {
+  min-inline-size: 0;
+  flex: 1 1 auto;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--settings-text);
+  font: inherit;
+}
+
+.global-search-input::placeholder {
+  color: var(--settings-faint);
+}
+
+.global-search-submit,
+.global-search-result {
+  border: 1px solid var(--settings-border-strong);
+  border-radius: var(--radius-md);
+  font: inherit;
+}
+
+.global-search-submit {
+  min-height: var(--s10);
+  padding: var(--s2) var(--s4);
+  background: var(--settings-accent);
+  color: var(--accent-foreground);
+}
+
+.global-search-submit:disabled {
+  opacity: var(--opacity-disabled-soft);
+}
+
+.global-search-results {
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.global-search-message {
+  margin: unset;
+  color: var(--settings-muted);
+  font-family: var(--body-medium-family);
+  font-size: var(--body-medium-size);
+}
+
+.global-search-list {
+  display: grid;
+  gap: var(--s2);
+  margin: unset;
+  padding: unset;
+  list-style: none;
+}
+
+.global-search-result {
+  display: grid;
+  inline-size: 100%;
+  gap: var(--s1);
+  padding: var(--s3) var(--s4);
+  background: var(--settings-card);
+  color: var(--settings-text);
+  text-align: left;
+}
+
+.global-search-result:hover,
+.global-search-result:focus-visible,
+.global-search-result[data-active] {
+  border-color: var(--settings-accent);
+  background: var(--settings-card-soft);
+  outline: 0;
+}
+
+.global-search-result small {
+  color: var(--settings-muted);
+  font: inherit;
+}
+
+.global-search-result:disabled {
+  cursor: not-allowed;
+  opacity: var(--opacity-disabled-soft);
+}
+
+.global-search-result:disabled:hover {
+  border-color: var(--settings-border-strong);
+  background: var(--settings-card);
+}
+
+.settings-shell--popup {
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.settings-shell--popup .settings-shell-nav {
+  background: var(--settings-nav);
+}
+
+.settings-shell--popup .settings-shell-content {
+  background: var(--settings-page);
+}
+
+.settings-shell--popup .se-tactile-panel {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.settings-shell--popup .se-tactile-panel::before {
+  display: none;
+}
+
+/* Settings is the reference organism for auxiliary surfaces. These semantic
+   classes let audio, agent, confirmation, and compact-sheet interiors share
+   its card / field / action rhythm without copying its Tailwind literals. */
+.settings-popup-surface {
+  background: var(--settings-shell);
+  color: var(--settings-text);
+}
+
+.settings-popup-body,
+.settings-popup-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  padding: var(--s4);
+}
+
+.settings-popup-content {
+  padding: var(--s5) var(--s6) var(--s6);
+}
+
+.settings-popup-intro {
+  flex: none;
+  padding: var(--s5) var(--s6);
+  border-block-end: 1px solid var(--settings-border);
+  background: var(--settings-shell);
+}
+
+.settings-popup-intro__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.settings-popup-intro__monogram {
+  display: flex;
+  width: var(--s12);
+  height: var(--s12);
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  background: var(--settings-text);
+  color: var(--settings-page);
+  font-family: var(--body-semibold-family);
+  font-size: var(--body-small-size);
+}
+
+.settings-popup-intro__copy {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.settings-popup-intro__eyebrow {
+  color: var(--settings-faint);
+  font-family: var(--tracked-font-family);
+  font-size: var(--tracked-font-size);
+  letter-spacing: normal;
+  text-transform: uppercase;
+}
+
+.settings-popup-intro__title {
+  color: var(--settings-text);
+  font-family: var(--heading-large-family);
+  font-size: var(--heading-large-size);
+  font-weight: 600;
+}
+
+.settings-popup-intro__description {
+  color: var(--settings-muted);
+  font-family: var(--body-small-family);
+  font-size: var(--body-small-size);
+}
+
+.settings-popup-card {
+  flex: none;
+  border-color: var(--settings-border);
+  background: var(--settings-card);
+}
+
+.settings-popup-card .settings-card__body,
+.settings-popup-section-body {
+  min-inline-size: 0;
+}
+
+.settings-popup-section-body {
+  padding-top: var(--s1);
+  padding-bottom: var(--s1);
+}
+
+.settings-popup-surface .settings-field__control {
+  min-inline-size: 0;
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.settings-popup-surface .settings-field__control > :is(input, select, textarea) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  border-color: var(--settings-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--settings-control);
+  color: var(--settings-control-text);
+}
+
+.settings-popup-surface .settings-field__control > :is(input, select, textarea):focus {
+  border-color: var(--settings-accent);
+  outline: none;
+}
+
+.settings-popup-readonly-value {
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--settings-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--settings-control);
+  color: var(--settings-control-text);
+  font-family: var(--tracked-font-family);
+  font-size: var(--tracked-font-size);
+  letter-spacing: normal;
+  text-transform: uppercase;
+}
+
+.settings-popup-footer {
+  flex: none;
+  padding: var(--s4) var(--s6);
+  border-block-start: 1px solid var(--settings-border);
+  background: var(--settings-shell);
+}
+
+.settings-popup-footer__error,
+.settings-popup-state--error {
+  margin-bottom: var(--s2);
+  color: var(--status-error);
+  font-family: var(--body-small-family);
+  font-size: var(--body-small-size);
+}
+
+.settings-popup-footer__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.settings-popup-action {
+  display: inline-flex;
+  min-height: var(--s10);
+  align-items: center;
+  justify-content: center;
+  padding-inline: var(--s4);
+  border: 1px solid var(--settings-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--settings-control);
+  color: var(--settings-text);
+  font-family: var(--tracked-font-family);
+  font-size: var(--tracked-font-size);
+  letter-spacing: normal;
+  text-transform: uppercase;
+  transition:
+    border-color var(--duration-fast) var(--standard-ease),
+    color var(--duration-fast) var(--standard-ease),
+    opacity var(--duration-fast) var(--standard-ease);
+}
+
+.settings-popup-action:hover,
+.settings-popup-action:focus-visible {
+  border-color: var(--settings-accent);
+  outline: none;
+}
+
+.settings-popup-action--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--settings-muted);
+}
+
+.settings-popup-action--primary {
+  border-color: var(--cta);
+  background: var(--cta);
+  color: var(--cta-text);
+}
+
+.settings-popup-action:disabled {
+  opacity: var(--opacity-disabled);
+}
+
+.settings-popup-state,
+.settings-popup-permission,
+.settings-popup-hint {
+  color: var(--settings-muted);
+  font-family: var(--body-small-family);
+  font-size: var(--body-small-size);
+  line-height: normal;
+}
+
+.settings-popup-permission {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s3) 0;
+}
+
+.settings-popup-hint {
+  margin-top: auto;
+  padding-top: var(--s3);
+  border-block-start: 1px solid var(--settings-border);
+}
+
+.popup-lab-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  padding: var(--s6);
+  background: var(--settings-page);
+  color: var(--settings-text);
+}
+
+.popup-lab-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s6);
+  padding-bottom: var(--s4);
+  border-block-end: 1px solid var(--settings-border);
+}
+
+.popup-lab-header h1 {
+  margin: var(--s1) 0;
+  font-family: var(--heading-large-family);
+  font-size: var(--heading-large-size);
+}
+
+.popup-lab-header p {
+  max-width: var(--composition-reading);
+  color: var(--settings-muted);
+  font-family: var(--body-medium-family);
+  font-size: var(--body-medium-size);
+}
+
+.popup-lab-header .popup-lab-eyebrow {
+  color: var(--settings-faint);
+  font-family: var(--tracked-font-family);
+  font-size: var(--tracked-font-size);
+  text-transform: uppercase;
+}
+
+.popup-lab-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.popup-lab-actions > div > button,
+.popup-lab-button {
+  min-height: var(--s10);
+  padding-inline: var(--s4);
+  border: 1px solid var(--settings-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--settings-control);
+  color: var(--settings-text);
+  font-family: var(--tracked-font-family);
+  font-size: var(--tracked-font-size);
+  text-transform: uppercase;
+}
+
+.popup-lab-actions > div > button:hover,
+.popup-lab-actions > div > button:focus-visible,
+.popup-lab-button:hover,
+.popup-lab-button:focus-visible {
+  border-color: var(--settings-accent);
+  outline: none;
+}
+
+.popup-lab-reference {
+  width: min(var(--popup-lab-reference-width, 100%), calc(var(--s16) * 18));
+  margin-inline: auto;
+}
+
+.popup-lab-card-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.popup-lab-select {
+  min-height: var(--s10);
+  padding-inline: var(--s3);
+  border: 1px solid var(--settings-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--settings-control);
+  color: var(--settings-control-text);
+}
+
+.popup-lab-toggle,
+.popup-lab-value {
+  color: var(--settings-muted);
+  font-family: var(--tracked-font-family);
+  font-size: var(--tracked-font-size);
+  text-transform: uppercase;
+}
+
+.popup-lab-toggle {
+  min-height: var(--s8);
+  padding-inline: var(--s3);
+  border: 1px solid var(--settings-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--settings-control);
+}
+
+/* Brand marks (public/brand/*.svg, authored single-color) are painted through
+   a mask so they re-ink from the token rail — the mark follows every theme
+   and the mode axis instead of staying baked-in black. */
+
+
+.sovereign-model-selector { display: flex; min-width: 0; width: 100%; justify-content: center; }
+.sovereign-model-selector-trigger {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--composer-chrome-color, var(--text-secondary));
+  font-family: inherit;
+  font-size: var(--composer-chrome-font-size, var(--tracked-font-size));
+  line-height: var(--composer-chrome-line-height, var(--s4));
+  letter-spacing: var(--composer-chrome-letter-spacing, 0.12em);
+  text-transform: uppercase;
+}
+.sovereign-model-selector-trigger > span:not(.se-context-window) {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+.sovereign-model-selector-trigger small { flex: none; color: var(--text-tertiary); font: inherit; font-weight: 400; }
+.sovereign-model-selector-trigger svg { flex: none; }
+.sovereign-model-selector-trigger:focus-visible { box-shadow: 0 1px 0 var(--border-focus); }
+.sovereign-model-selector-trigger:disabled { color: var(--text-tertiary); }
+
+.sovereign-model-selector-sheet { width: min(calc(100vw - var(--s4)), 34rem); }
+.sovereign-model-selector-picker { display: grid; min-height: 0; gap: var(--s5); overflow-y: auto; padding: var(--s4); }
+.sovereign-model-selector-picker section { min-width: 0; }
+/* DIRECT CHILD, deliberately. The model sheet's own sections now render through
+   the shared `.se-choice-section` grammar, which puts its heading inside a
+   header row; a descendant selector reached in and added a second bottom margin
+   to it. What is left here is the permission selector, whose `h3` is still a
+   direct child of its section. */
+.sovereign-model-selector-picker section > h3 {
+  margin: 0 0 var(--s2);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--tracked-font-size);
+  font-weight: 500;
+  letter-spacing: var(--letter-spacing-widest);
+  text-transform: uppercase;
+}
+.sovereign-model-selector-options,
+.sovereign-model-selector-effort-options { display: grid; min-width: 0; }
+.sovereign-model-selector-option {
+  display: flex;
+  min-width: 0;
+  min-height: var(--s10);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-family: inherit;
+  text-align: left;
+}
+.sovereign-model-selector-option:last-child { border-bottom: 1px solid var(--border-subtle); }
+.sovereign-model-selector-option > span { min-width: 0; overflow: hidden; text-overflow: clip; white-space: nowrap; }
+.sovereign-model-selector-option small { color: var(--text-tertiary); font: inherit; }
+.sovereign-model-selector-option[aria-pressed="true"] { color: var(--text-primary); box-shadow: inset var(--s1) 0 0 var(--accent); padding-left: var(--s3); }
+.sovereign-model-selector-option:focus-visible { outline: 1px solid var(--border-focus); outline-offset: -1px; }
+
+/* ── One inference provider's connection row (settings/InferenceConnectionCard)
+   The avenue badge is deliberately quieter than a StatusPill: it is a footnote
+   saying which avenue holds the authorization, never a second verdict beside
+   the one state word, and never a control. There is no success colour here at
+   all — being connected is the ordinary state of a working provider, and
+   colour is spent only where something wants a person's attention. */
+.se-avenue-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 0 var(--s2); /* token-exempt — zero cross-axis inset on a chrome badge */
+  border: 1px solid var(--border-subtle); /* token-exempt — canonical hairline */
+  border-radius: var(--radius-md);
+  color: var(--text-tertiary);
+  font-family: inherit;
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-widest); /* token-exempt — canonical tracked all-caps chrome */
+  text-transform: uppercase;
+}
+.se-connection-action {
+  flex: none;
+  padding: var(--s1) var(--s3);
+  border: 1px solid var(--border); /* token-exempt — canonical hairline */
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-widest); /* token-exempt — canonical tracked all-caps chrome */
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.se-connection-action:hover { border-color: var(--accent); color: var(--text-primary); }
+/* The self-recovery control (ADR-0142). Deliberately quieter than the primary
+   action beside it: reauthorizing is the escape hatch, not the main road, and
+   two equally-weighted buttons would make a person choose before they know
+   which one they need. Square, icon-only, same hairline; its accessible name
+   comes from the projection, never from this glyph. */
+.se-connection-reauthorize {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s1);
+  border: 1px solid var(--border-subtle); /* token-exempt — canonical hairline */
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+.se-connection-reauthorize:hover { border-color: var(--accent); color: var(--text-primary); }
+.se-connection-reauthorize:focus-visible { outline: 1px solid var(--border-focus); outline-offset: -1px; }
+/* The two real ways out, when a person holds both. Each row names the
+   authorization it ends and the place it ends in, so the choice is between two
+   things they can see rather than two words. */
+.se-logout-routes { display: grid; padding-bottom: var(--s3); }
+.se-logout-route {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--border-subtle); /* token-exempt — canonical hairline */
+  color: var(--text-secondary);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.se-logout-route:hover { color: var(--text-primary); }
+.se-logout-route:focus-visible { outline: 1px solid var(--border-focus); outline-offset: -1px; }
+.se-logout-route__avenue {
+  flex: none;
+  color: var(--text-tertiary);
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-widest); /* token-exempt — canonical tracked all-caps chrome */
+  text-transform: uppercase;
+}
+.se-logout-route__target {
+  min-width: 0; /* token-exempt — flex shrink idiom, not a spacing value */
+  overflow: hidden;
+  font-family: var(--mono-family);
+  font-size: var(--body-small-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.se-connection-action:focus-visible { outline: 1px solid var(--border-focus); outline-offset: -1px; }
+
+/* ── The one model-choice grammar (components/pickers/ModelChoiceList.tsx) ────
+   Shared by the agent drawer's picker and the composer's model/effort sheet,
+   which each used to author their own row. Derived from the sovereign option
+   rules above so the sheet keeps its rhythm, extended with the two parts the
+   drawer needs and the sheet did not have: a liveness dot, and a detail line
+   UNDER the label rather than opposite it — a provider message or a refusal is
+   prose, and prose right-aligned against a label has nowhere to wrap.
+   `.sovereign-model-selector-option` survives above for the permission
+   selector, which is not a model choice and is not in this slice. */
+/* The flex/grid shrink idiom, declared once for the whole family. `0` here is
+   "this box may shrink below its content", not a spacing decision, and seven
+   copies of it were seven design-literal readings of one structural fact. */
+.se-choice-section,
+.se-choice-section__header,
+.se-choice-options,
+.se-choice-row,
+.se-choice-row__body,
+.se-choice-row__label,
+.se-choice-row__detail { min-width: 0; } /* token-exempt — flex/grid shrink idiom, not a spacing value */
+.se-choice-section__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin-bottom: var(--s2);
+}
+.se-choice-section__title {
+  margin: 0; /* token-exempt — user-agent heading margin reset */
+  font-family: inherit;
+  font-size: var(--tracked-font-size);
+  font-weight: 500;
+  letter-spacing: var(--letter-spacing-widest); /* token-exempt — canonical tracked all-caps chrome */
+  text-transform: uppercase;
+}
+.se-choice-section__title { color: var(--text-secondary); }
+.se-choice-options { display: grid; }
+.se-choice-row {
+  display: flex;
+  min-height: var(--s10);
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--border-subtle); /* token-exempt — canonical hairline divider */
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.se-choice-row:last-child { border-bottom: 1px solid var(--border-subtle); } /* token-exempt — canonical hairline divider */
+.se-choice-row[aria-pressed="true"] {
+  padding-left: var(--s3);
+  box-shadow: inset var(--s1) 0 0 var(--accent);
+  color: var(--text-primary);
+}
+.se-choice-row:focus-visible { outline: 1px solid var(--border-focus); outline-offset: -1px; }
+.se-choice-row:disabled { color: var(--text-tertiary); cursor: not-allowed; }
+.se-choice-row__body { display: flex; flex: 1; flex-direction: column; }
+.se-choice-row__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.se-choice-row__detail { color: var(--text-tertiary); }
+.se-choice-row__state {
+  flex: none;
+  color: var(--text-tertiary);
+  letter-spacing: var(--letter-spacing-widest); /* token-exempt — canonical tracked all-caps chrome */
+  text-transform: uppercase;
+}
+.se-choice-dot {
+  margin-top: var(--s2);
+  width: var(--s2);
+  height: var(--s2);
+  flex: none;
+  border-radius: var(--radius-full);
+  background: var(--text-tertiary);
+}
+.se-choice-dot--ok { background: var(--health-ok-solid); }
+.se-choice-dot--warn { background: var(--health-warn-solid); }
+.se-choice-dot--error { background: var(--health-error-solid); }
+.se-choice-dot--unknown { background: var(--text-tertiary); }
+.se-choice-note,
+.se-choice-empty { margin-bottom: var(--s2); color: var(--text-secondary); }
+.se-choice-empty { padding: var(--s2) 0; font-style: italic; }
+
+/* Compact composition foundation.
+   It includes tablet portrait widths: at 768px the desktop session rail and a
+   compact Control Dock otherwise compete for the same narrow conversation.
+   CSS custom properties cannot participate in media-query conditions, so the
+   literal is confined to this one query. */
+.mobile-workspace-dock,
+.mobile-floor-agent-bar,
+.mobile-board-bar {
+  display: none;
+}
+
+/**
+ * A room saying, in its own column, that something it tried did not happen.
+ *
+ * Authored on the token rail rather than as arbitrary utilities, because the
+ * literal budget for a new file is zero and copying the boardroom's
+ * grandfathered banner would have imported its debt into a fresh surface.
+ * Two older copies of this exact banner survive on the Floor and in legacy
+ * Council; a shared refusal element is what retires all three (Doctrine 14),
+ * and this is deliberately NOT that — it is one door's styling of one place.
+ */
+.fire-room-refusal {
+  border-top: 1px solid var(--status-error); /* token-exempt — canonical hairline divider */
+  padding: var(--s2) var(--s6);
+  background: var(--health-error-surface);
+  color: var(--status-error);
+  font-family: var(--font-display);
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-widest); /* token-exempt — canonical tracked all-caps chrome */
+  text-transform: uppercase;
+}
+
+
+
+
+
+@media (max-width: 820px) {
+  .workspace-shell,
+  .workspace-overlay-layer {
+    --workspace-top-bar-block-size: calc(var(--s12) + env(safe-area-inset-top));
+    --workspace-navigation-block-size: var(--s12);
+  }
+
+  html,
+  body {
+    max-inline-size: 100%;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+  }
+
+  .compact-viewport {
+    width: 100%;
+    max-inline-size: 100%;
+  }
+
+  /* Exactly one element owns the device viewport. Nested routes fill the
+     WorkspaceFrame route slot; giving them another 100dvh pushes the frame's
+     persistent Control Dock below the clipped viewport. */
+  .workspace-shell.compact-viewport {
+    height: 100dvh;
+    min-height: 100svh;
+    overflow: hidden;
+  }
+
+  .compact-viewport :is(input, textarea, select) {
+    font-size: var(--body-large-size);
+  }
+
+
+
+
+
+
+
+  .mobile-workspace-dock {
+    --control-dock-navigation-height: var(--workspace-navigation-block-size);
+    z-index: 30;
+    display: block;
+    flex: none;
+  }
+
+  .se-floating-surface-layer.workspace-overlay-layer {
+    top: var(--workspace-top-bar-block-size);
+    bottom: var(--workspace-navigation-block-size);
+    min-height: 0; /* token-exempt -- structural overlay containment */
+    overflow: hidden;
+  }
+
+  .workspace-overlay-layer .se-floating-surface {
+    height: 100%; /* token-exempt -- structural overlay containment */
+    min-height: 0; /* token-exempt -- structural overlay containment */
+  }
+
+  .workspace-overlay-layer .se-floating-surface__header {
+    min-height: var(--s12);
+    padding-top: 0; /* token-exempt -- reset inherited surface padding */
+  }
+
+  /* Actual application: floor */
+  .mobile-floor-agent-bar {
+    display: flex;
+    flex: none;
+    min-width: 0; /* token-exempt -- flex overflow containment */
+    min-height: var(--s12);
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--surface-card);
+  }
+
+  .mobile-floor-agent-scroll {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: stretch;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+
+  .mobile-floor-agent-tab {
+    display: flex;
+    min-height: var(--s12);
+    flex: none;
+    align-items: center;
+    gap: var(--s2);
+    padding: 0 var(--s3);
+    border-bottom: 2px solid transparent;
+    font-family: var(--font-display);
+    font-size: var(--mono-medium-size);
+    color: var(--text-secondary);
+  }
+
+  .mobile-floor-agent-tab-selected {
+    border-bottom-color: var(--accent);
+    background: var(--surface-muted);
+    color: var(--text-primary);
+  }
+
+  .mobile-floor-agent-monogram {
+    display: flex;
+    width: var(--s8);
+    height: var(--s8);
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--text-primary);
+    color: var(--background);
+  }
+
+  .mobile-floor-roster-button,
+  .mobile-board-manage-button {
+    min-width: var(--s12);
+    min-height: var(--s12);
+    flex: none;
+    padding: 0 var(--s3);
+    border-left: 1px solid var(--border-subtle);
+    font-family: var(--font-display);
+    font-size: var(--mono-small-size);
+    letter-spacing: var(--letter-spacing-widest);
+    text-transform: uppercase;
+    color: var(--text-secondary);
+  }
+
+  .floor-workspace-body,
+  .board-workspace-body,
+  .floor-conversation,
+  .create-agent-workspace {
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .se-compact-sheet .agent-row-actions {
+    display: flex;
+  }
+
+  .se-compact-sheet .agent-row-actions > * {
+    display: flex;
+    min-width: var(--s10);
+    min-height: var(--s10);
+    align-items: center;
+    justify-content: center;
+  }
+
+  .agent-drawer {
+    max-width: none;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-left: 0;
+  }
+
+  .settings-popup-content,
+  .settings-popup-intro,
+  .settings-popup-footer {
+    padding-right: max(var(--s4), env(safe-area-inset-right));
+    padding-left: max(var(--s4), env(safe-area-inset-left));
+  }
+
+  .settings-popup-surface .settings-field {
+    flex-direction: column;
+  }
+
+  .settings-popup-surface .settings-field__control {
+    inline-size: 100%;
+    justify-content: flex-start;
+  }
+
+  .agent-meta-row {
+    flex-wrap: wrap;
+    gap: var(--s2);
+    padding: var(--s3) var(--s4);
+  }
+
+  .agent-meta-identity {
+    min-width: 0;
+  }
+
+  .compact-transcript-content {
+    padding: var(--s6) var(--s4);
+  }
+
+  .compact-composer-status-row,
+  .compact-composer-alert-row {
+    flex-wrap: wrap;
+    padding: var(--s2) var(--s4);
+  }
+
+  .compact-composer-status-copy {
+    min-width: 0;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+
+  .compact-composer-mutes {
+    min-height: var(--s10);
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+
+  .compact-composer-form {
+    flex-wrap: wrap;
+    gap: var(--s2);
+    padding: var(--s3) var(--s4);
+  }
+
+  .compact-composer-target {
+    width: calc(var(--s12) + var(--s4));
+  }
+
+  .compact-composer-textarea {
+    min-height: var(--s12);
+    flex: 1 1 calc(100% - var(--s12) - var(--s6));
+  }
+
+  .compact-composer-control,
+  .compact-composer-audio-control,
+  .compact-composer-audio-control button {
+    min-height: var(--s12);
+  }
+
+  .compact-composer-control {
+    flex: 1 1 auto;
+    padding-right: var(--s3);
+    padding-left: var(--s3);
+  }
+
+  .compact-composer-audio-control {
+    display: flex;
+    flex: 1 1 auto;
+  }
+
+  /* Actual application: boardroom */
+  .mobile-board-bar {
+    display: flex;
+    min-width: 0;
+    flex: none;
+    align-items: stretch;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--surface-card);
+  }
+
+  .mobile-board-bar > div {
+    min-width: 0;
+    flex: 1;
+    overflow-x: auto;
+    border-bottom: 0;
+  }
+
+  /* Actual application: roster and meetings */
+  .session-picker-header {
+    padding: var(--s4);
+  }
+
+  .session-picker-heading-row,
+  .meetings-lobby-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--s3);
+  }
+
+  .session-picker-header-actions {
+    width: 100%;
+    align-items: stretch;
+    gap: var(--s2);
+    overflow-x: auto;
+  }
+
+  .session-picker-header-actions > * {
+    min-height: var(--s12);
+    flex: none;
+  }
+
+  .session-picker-main,
+  .meetings-lobby-main {
+    padding: var(--s6) var(--s4);
+  }
+
+  .session-picker-agent-row {
+    flex-wrap: wrap;
+    gap: var(--s2);
+    padding: var(--s3);
+  }
+
+  .session-picker-agent-label {
+    min-width: 100%;
+  }
+
+  .session-picker-agent-label .font-mono {
+    overflow-wrap: anywhere;
+  }
+
+  .session-picker-action-bar {
+    margin-right: calc(-1 * var(--s4));
+    margin-left: calc(-1 * var(--s4));
+    padding: var(--s3) var(--s4);
+  }
+
+  .session-picker-action-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--s3);
+  }
+
+  .session-picker-actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s2);
+  }
+
+  .session-picker-actions > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .session-picker-actions button,
+  .meetings-lobby-row button {
+    min-height: var(--s12);
+  }
+
+  .meetings-lobby-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--s3);
+  }
+
+  .meetings-lobby-row > button {
+    width: 100%;
+  }
+
+  /* Actual application: create agent */
+
+  .create-agent-resize-handle {
+    display: none;
+  }
+
+  .create-agent-card-rail {
+    display: none;
+  }
+
+
+
+
+  /* Actual application: settings and setup */
+  .settings-page-content {
+    padding: var(--s4);
+  }
+
+  .settings-shell {
+    min-height: 0;
+    min-width: 0;
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .settings-shell--popup {
+    overflow: hidden;
+  }
+
+  .settings-shell-nav {
+    width: 100%;
+    min-width: 0;
+    padding: var(--s2);
+    border-right: 0;
+    border-bottom: 1px solid var(--settings-border);
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+
+  .settings-shell-family {
+    margin: 0;
+    padding: var(--s2) var(--s3);
+  }
+
+  .settings-shell-items {
+    flex-direction: row;
+    gap: var(--s1);
+  }
+
+  .settings-shell-items > li {
+    flex: none;
+  }
+
+  .settings-shell-item {
+    min-height: var(--s12);
+    width: auto;
+  }
+
+  .settings-shell-content {
+    min-width: 0;
+    overflow: visible;
+  }
+
+  .settings-shell--popup .settings-shell-content {
+    overflow-y: auto;
+  }
+
+  .settings-shell-content-inner {
+    padding: var(--s4);
+  }
+
+  .settings-shell-header {
+    flex-direction: column;
+  }
+
+  .settings-overlay {
+    align-items: stretch;
+    padding: 0;
+  }
+
+  .settings-overlay-panel {
+    min-height: 100dvh;
+    max-width: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .settings-overlay-header {
+    min-height: var(--s12);
+    padding-top: env(safe-area-inset-top);
+    padding-right: max(var(--s3), env(safe-area-inset-right));
+    padding-left: max(var(--s4), env(safe-area-inset-left));
+  }
+
+  .settings-overlay-close {
+    width: var(--s12);
+    height: var(--s12);
+  }
+
+  .settings-overlay-body {
+    padding: var(--s3);
+    padding-bottom: max(var(--s6), env(safe-area-inset-bottom));
+  }
+
+  .compact-setup {
+    min-height: 100dvh;
+  }
+
+  .setup-shell-header,
+  .lighting-floor-header {
+    padding-top: max(var(--s4), env(safe-area-inset-top));
+    padding-right: max(var(--s4), env(safe-area-inset-right));
+    padding-left: max(var(--s4), env(safe-area-inset-left));
+  }
+
+  .setup-shell-main,
+  .lighting-floor-main {
+    padding: var(--s6) var(--s4);
+  }
+
+  .lighting-floor-agents {
+    flex-wrap: wrap;
+    gap: var(--s4);
+  }
+
+  .home-console-canvas {
+    overflow-x: hidden;
+  }
+
+  .home-console-prototype-note {
+    position: static;
+    width: max-content;
+    max-width: calc(100% - (2 * var(--s4)));
+    margin: var(--s3) var(--s4) 0 auto;
+  }
+
+  .home-console-grid {
+    width: 100%;
+    max-width: none;
+    flex-direction: column;
+    gap: var(--s4);
+    padding: var(--s4);
+  }
+
+  .home-console-column {
+    display: contents;
+  }
+
+  .home-mobile-order-greeting {
+    order: 10;
+  }
+
+  .home-mobile-order-capacity {
+    order: 15;
+  }
+
+  .home-mobile-order-agents {
+    order: 20;
+  }
+
+  .home-mobile-order-activity {
+    order: 30;
+  }
+
+  .home-mobile-order-work {
+    order: 40;
+  }
+
+  .home-mobile-order-org {
+    order: 50;
+  }
+
+  .home-widget-header {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--s2);
+  }
+
+  .home-widget-header > :last-child {
+    max-width: 100%;
+  }
+
+  .home-agent-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .home-activity-filters {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    padding-bottom: var(--s1);
+  }
+
+}
+
+/* ── Home agents strip ──────────────────────────────────────────────────────
+   The horizontal agent rail. A mouse-only user has no two-finger gesture, so
+   HomeConsole translates a vertical wheel into horizontal scroll; this reveals
+   a slim scrollbar on hover/focus so the rail reads as scrollable. Trackpad and
+   touch keep their native inertia. Colors bind tokens (Doctrine 11: no hex). */
+.home-agent-strip {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color 0.15s ease;
+}
+.home-agent-strip:hover,
+.home-agent-strip:focus-within {
+  scrollbar-color: var(--border) transparent;
+}
+.home-agent-strip::-webkit-scrollbar {
+  height: 8px;
+}
+.home-agent-strip::-webkit-scrollbar-track {
+  background: transparent;
+}
+.home-agent-strip::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-radius: 9999px;
+}
+.home-agent-strip:hover::-webkit-scrollbar-thumb,
+.home-agent-strip:focus-within::-webkit-scrollbar-thumb {
+  background-color: var(--border);
+}
+.home-agent-strip:hover::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-tertiary);
+}
+
+.home-console-widget {
+  container-type: inline-size;
+}
+
+@container (max-width: 560px) {
+  .home-widget-header {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .home-activity-filters {
+    width: 100%;
+    overflow-x: auto;
+  }
+}

@@ -1,0 +1,157 @@
+// One way for a page request to fail in words: which request it was, and the reason when the engine gave one.
+//
+// "The companion answered 500." said neither what Fire was doing nor why. A failed request now reads
+// "<what Fire was doing> (<METHOD> <route>): <reason>", for example
+//   Reading the setup plan (GET /api/first-run): the engine answered 500 and gave no reason. Its log has the details.
+//
+// The reason, in order: the route's own `error` (the engine's JSON), FastAPI's `detail` (a string, or the 422 list as
+// "field: message"), then a plain line for an unexplained 5xx, else the status. Never shown: a traceback, the query string
+// (it may hold a token or a path), a header, or a body this file didn't understand. A route's own words stay as the
+// route wrote them.
+
+export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
+
+/** A failed request. `status` is 0 when no answer came (offline, refused, timed out). `reason` is the part after the colon. */
+export class RequestError extends Error {
+  constructor(message: string, readonly status: number, readonly reason: string) {
+    super(message);
+    this.name = 'RequestError';
+  }
+}
+
+const REASON_MAX = 240;
+const DETAIL_ROWS = 3;
+const STATUS_NAMES = new Set(['not found', 'method not allowed', 'internal server error', 'bad gateway', 'service unavailable', 'bad request', 'forbidden', 'unauthorized']);
+
+/** The route alone: no query string or fragment, which can carry values the user typed or a token. */
+export function routeOf(input: string): string {
+  const cut = input.search(/[?#]/);
+  return cut < 0 ? input : input.slice(0, cut);
+}
+
+/** What the page shows for "METHOD /route". */
+export function requestLine(method: string | undefined, input: string): string {
+  return `${(method ?? 'GET').toUpperCase()} ${routeOf(input)}`;
+}
+
+function oneLine(text: string): string | null {
+  const cleaned = text.trim();
+  if (!cleaned) return null;
+  // A traceback or a multi-line dump isn't a reason for a person: the engine log has it.
+  if (/Traceback \(most recent call last\)|\n\s+File "|\n\s+at\s/.test(cleaned) || cleaned.includes('\n')) return null;
+  return cleaned.length > REASON_MAX ? `${cleaned.slice(0, REASON_MAX - 1)}…` : cleaned;
+}
+
+/** FastAPI's 422: `detail: [{loc: ['body', 'need'], msg: 'Field required', type, input, ctx}]` → "need: Field required".
+ *  Only the field's name and the message are read; `input` (the value sent) and `ctx` never are. */
+function validationLines(rows: readonly unknown[]): string | null {
+  const lines: string[] = [];
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue;
+    const { loc, msg } = row as { loc?: unknown; msg?: unknown };
+    if (typeof msg !== 'string' || !msg.trim()) continue;
+    const field = Array.isArray(loc)
+      ? loc.filter((part) => (typeof part === 'string' || typeof part === 'number') && part !== 'body' && part !== 'query' && part !== 'path').join('.')
+      : '';
+    const line = oneLine(field ? `${field}: ${msg}` : msg);
+    if (line) lines.push(line);
+  }
+  if (!lines.length) return null;
+  const shown = lines.slice(0, DETAIL_ROWS).join('; ');
+  return lines.length > DETAIL_ROWS ? `${shown}; and ${lines.length - DETAIL_ROWS} more` : shown;
+}
+
+/** A reason a row or card shows that the engine wrote itself (a download's `error`): one plain line, or the log line
+ *  when it is a traceback or a dump. */
+export function plainReason(text: string | null | undefined): string {
+  return (typeof text === 'string' ? oneLine(text) : null) ?? 'The engine has no short reason. Its log has the details.';
+}
+
+/** The reason the engine gave in a parsed body, if any: `{error}`, then `{detail}`. */
+export function reasonFromBody(body: unknown): string | null {
+  if (!body || typeof body !== 'object') return null;
+  const { error, detail } = body as { error?: unknown; detail?: unknown };
+  if (typeof error === 'string') {
+    const line = oneLine(error);
+    if (line) return line;
+  }
+  // FastAPI's own `detail` for a missing route or method is the status's name, not a reason (a route's explicit one is).
+  if (typeof detail === 'string') return STATUS_NAMES.has(detail.trim().toLowerCase()) ? null : oneLine(detail);
+  if (Array.isArray(detail)) return validationLines(detail);
+  return null;
+}
+
+/** The plain line for a status when the route gave no reason of its own. */
+export function reasonFromStatus(status: number): string {
+  if (status >= 500) return `the engine answered ${status} and gave no reason. Its log has the details.`;
+  return `the engine answered ${status}.`;
+}
+
+function join(label: string, line: string, reason: string): string {
+  return `${label} (${line}): ${reason}`;
+}
+
+/** The error for a response that wasn't ok (or whose body said no). Reads the body once; pass `body` if it is read already. */
+export async function failedRequest(label: string, line: string, response: Response, body?: unknown): Promise<RequestError> {
+  const parsed = body !== undefined ? body : await response.json().catch(() => null);
+  const reason = reasonFromBody(parsed) ?? (response.ok ? 'the engine said no and gave no reason.' : reasonFromStatus(response.status));
+  return new RequestError(join(label, line, reason), response.status, reason);
+}
+
+/** The error for a request that got no answer. An abort the page asked for is not one: callers keep that signal. */
+export function unreachedRequest(label: string, line: string, cause: unknown): RequestError {
+  const timedOut = !!cause && typeof cause === 'object' && (cause as { name?: unknown }).name === 'TimeoutError';
+  const reason = timedOut ? "the engine didn't answer in time." : "couldn't reach the engine.";
+  return new RequestError(join(label, line, reason), 0, reason);
+}
+
+/** The error for an answer the page couldn't read (a 200 that isn't the JSON the route promises). */
+export function unreadableAnswer(label: string, line: string, response: Response): RequestError {
+  const reason = `the engine's answer wasn't in a form Fire could read (${response.status}).`;
+  return new RequestError(join(label, line, reason), response.status, reason);
+}
+
+export function isAbort(cause: unknown): boolean {
+  return !!cause && typeof cause === 'object' && (cause as { name?: unknown }).name === 'AbortError';
+}
+
+/** Fetch, and say in words what failed. An abort passes through as it is (the caller's own cancel); a timeout and any
+ *  network failure become a RequestError that names `label` and the route. */
+export async function engineFetch(label: string, fetcher: Fetch, input: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetcher(input, init);
+  } catch (cause) {
+    if (isAbort(cause)) throw cause;
+    throw unreachedRequest(label, requestLine(init?.method, input), cause);
+  }
+}
+
+/** The JSON of an ok response, or an error that names the request. A body that isn't JSON (or isn't an object when
+ *  `object` is set) is the route's fault, not the person's. */
+export async function engineJson<T>(label: string, input: string, init: RequestInit | undefined, response: Response): Promise<T> {
+  let parsed: unknown;
+  try {
+    parsed = await response.json();
+  } catch {
+    throw unreadableAnswer(label, requestLine(init?.method, input), response);
+  }
+  if (parsed === null || typeof parsed !== 'object') throw unreadableAnswer(label, requestLine(init?.method, input), response);
+  return parsed as T;
+}
+
+/** The common case in one call: POST/GET, throw in words when not ok, hand back the parsed object. `ok` false in the
+ *  body (the `{ok:false, error}` convention) is a failure too. */
+export async function engineRequest<T = Record<string, unknown>>(
+  label: string,
+  fetcher: Fetch,
+  input: string,
+  init?: RequestInit,
+  { needsOk = false }: { needsOk?: boolean } = {},
+): Promise<T> {
+  const line = requestLine(init?.method, input);
+  const response = await engineFetch(label, fetcher, input, init);
+  if (!response.ok) throw await failedRequest(label, line, response);
+  const body = await engineJson<Record<string, unknown>>(label, input, init, response);
+  if (needsOk ? body.ok !== true : body.ok === false) throw await failedRequest(label, line, response, body);
+  return body as T;
+}

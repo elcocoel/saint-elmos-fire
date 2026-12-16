@@ -1,0 +1,46 @@
+{
+  "home": "gemini",
+  "sourceUrl": "https://geminicli.com/docs/cli/notifications/",
+  "settings": [
+    {
+      "key": "general.enableNotifications",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "key": "general.notificationMethod",
+      "type": "string",
+      "default": "auto"
+    },
+    {
+      "key": "hooks.Notification",
+      "type": "records"
+    }
+  ],
+  "events": [
+    {
+      "kind": "finished",
+      "native": [
+        "session/prompt (end_turn)",
+        "result (success)"
+      ]
+    },
+    {
+      "kind": "needsInput",
+      "native": [
+        "session/request_permission",
+        "Notification (action_required)"
+      ]
+    },
+    {
+      "kind": "error",
+      "native": [
+        "session/prompt (error)",
+        "result (error)",
+        "error (fatal)"
+      ]
+    }
+  ],
+  "transport": "AHP root/sessionSummaryChanged",
+  "dataOnly": true
+}

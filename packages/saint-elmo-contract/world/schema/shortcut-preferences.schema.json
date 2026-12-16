@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {"type":"object","required":["terminalPolicy"],"additionalProperties":false,
+     "properties":{"terminalPolicy":{"$ref":"#/$defs/Policy"}}},
+    {"type":"object","required":["platform","action","bindings"],"additionalProperties":false,
+     "properties":{"platform":{"enum":["darwin","linux","win32"]},"action":{"type":"string"},
+                   "bindings":{"anyOf":[{"$ref":"#/$defs/Chords"},{"type":"null"}]}}},
+    {"type":"object","required":["platform","expectedRevision","imported","confirmed"],"additionalProperties":false,
+     "properties":{"platform":{"enum":["darwin","linux","win32"]},"expectedRevision":{"type":"integer","minimum":0},
+       "imported":{"type":"object","minProperties":1,"maxProperties":200,"additionalProperties":{"$ref":"#/$defs/Chords"}},
+       "confirmed":{"const":true}}}
+  ],
+  "$defs": {
+    "Policy":{"enum":["fire-first","terminal-first"]},
+    "Chords":{"type":"array","uniqueItems":true,"maxItems":8,"items":{"type":"string","maxLength":64}},
+    "State":{"type":"object","required":["revision","terminalPolicy","platformBindings"],
+      "properties":{"revision":{"type":"integer","minimum":0},"terminalPolicy":{"$ref":"#/$defs/Policy"},
+        "platformBindings":{"type":"object","propertyNames":{"enum":["darwin","linux","win32"]},
+          "additionalProperties":{"type":"object","additionalProperties":{"$ref":"#/$defs/Chords"}}}}}
+  }
+}

@@ -1,0 +1,144 @@
+/* Ported from stablyai/orca @ ccd4592: the look of tab-bar-surface.tsx's "+" (ml-2 my-auto, a square ghost icon
+ * button, muted, hover fill and foreground, a 3.5 icon) and of its new-tab menu (DropdownMenuContent w-72, p-1, a
+ * soft float shadow; launch rows with a 14 px agent icon, the label, a muted shortcut at the end, the "›" segment).
+ * MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
+ * Changes: every value is a Fire token. The "+" is drawn as the strip's other
+ * controls (the chat settings gear, the hand-off button); the menu with the overlay set, as the gear's menu; it
+ * lives in a portal on <body>, so nothing here depends on the shell's scope. */
+
+.fm-tab-new {
+  display: grid;
+  flex: none;
+  align-self: center;
+  width: calc(var(--size-row) - var(--space-2));
+  height: calc(var(--size-row) - var(--space-2));
+  margin-left: var(--space-2);
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+.fm-tab-new:hover,
+.fm-tab-new[aria-expanded='true'] { background: var(--tint); color: var(--text-primary); }
+.fm-tab-new[aria-busy='true'] { cursor: progress; }
+.fm-tab-new svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-tab-new:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+/* A finger grabs Apple's 44 pt around the "+" (its drawn square stays the same), as the panes' edges do. */
+@media (pointer: coarse) {
+  .fm-tab-new { position: relative; }
+  .fm-tab-new::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    width: var(--size-touch);
+    height: var(--size-touch);
+    transform: translate(-50%, -50%);
+  }
+}
+/* the spinner while its pane's start runs: the hand-off's (.fm-handoff-spin) */
+
+.fm-tab-new-menu {
+  position: fixed;
+  z-index: var(--layer-menu);
+  width: var(--overlay-width-menu);
+  max-width: calc(100vw - var(--space-4));
+  padding: var(--overlay-padding);
+  background: var(--overlay-surface);
+  color: var(--text-primary);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+}
+.fm-tab-new-row { display: flex; align-items: stretch; gap: var(--space-1); }
+.fm-tab-new-item {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--overlay-row-height);
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--overlay-item-padding);
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  text-align: left;
+  cursor: pointer;
+}
+.fm-tab-new-item:hover:not([aria-disabled='true']),
+.fm-tab-new-item:focus-visible { background: var(--overlay-item-hover); outline: 0; }
+.fm-tab-new-item[aria-disabled='true'] { cursor: default; }
+.fm-tab-new-item--note { color: var(--type-item-secondary-tone); }
+.fm-tab-new-label { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-tab-new-shortcut {
+  flex: none;
+  padding-left: var(--space-4);
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+  white-space: nowrap;
+}
+.fm-tab-new-icon {
+  flex: none;
+  width: var(--size-badge);
+  height: var(--icon-menu);
+  color: var(--type-item-secondary-tone);
+}
+.fm-tab-new-placeholder {
+  display: block;
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--tint);
+}
+.fm-tab-new-configure {
+  display: grid;
+  flex: none;
+  width: calc(var(--size-row) - var(--space-2));
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+.fm-tab-new-configure:hover { background: var(--overlay-item-hover); color: var(--text-primary); }
+.fm-tab-new-configure svg { width: var(--icon-menu); height: var(--icon-menu); }
+
+/* A bot's "+" menu (BotNewChatMenu.tsx): Orca's DropdownMenuSeparator and DropdownMenuLabel between its parts. */
+.fm-tab-new-separator { height: var(--stroke); margin: var(--overlay-padding) 0; background: var(--overlay-edge); }
+.fm-tab-new-heading {
+  padding: var(--overlay-item-padding);
+  color: var(--type-item-secondary-tone);
+  font: var(--type-caption);
+  font-weight: var(--font-weight-medium);
+}
+.fm-tab-new-menu[data-bot-menu] .fm-tab-new-placeholder { width: 60%; }
+
+/* Orca 1.4.304's create row at the top of the menu (TabBarNewTabMenuContent: a row of icon buttons, h-7 w-9, rounded,
+ * muted, the hover fill; the label and shortcut in a tooltip), then the menu's line. A finger gets Apple's 44 pt. */
+.fm-tab-new-create { display: flex; gap: var(--space-1); }
+.fm-tab-new-create-item {
+  display: grid;
+  flex: none;
+  width: calc(var(--size-row) + var(--space-1));
+  height: calc(var(--size-row) - var(--space-1));
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-secondary-tone);
+  cursor: pointer;
+}
+.fm-tab-new-create-item:hover,
+.fm-tab-new-create-item:focus-visible { background: var(--overlay-item-hover); color: var(--text-primary); outline: 0; }
+.fm-tab-new-create-item svg { width: var(--icon-menu); height: var(--icon-menu); }
+@media (pointer: coarse) {
+  .fm-tab-new-create-item { width: var(--size-touch); height: var(--size-touch); }
+}

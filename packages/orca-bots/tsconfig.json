@@ -1,0 +1,29 @@
+// packages/orca-bots: the compiler options are Orca's own (@electron-toolkit/tsconfig's tsconfig.json + .web.json,
+// which Orca's config/tsconfig.web.json extends), so Fire's copy is checked as Orca checks it. Orca's renderer imports
+// itself as '@/…': here that is the lift's renderer tree, not the repo's '@/' (the composer's). '@elmo/ui/' is the page's
+// platform layer, which src/host-platform.ts asks.
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "strict": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitAny": false,
+    "noImplicitReturns": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": { "@/*": ["./lift/src/renderer/src/*"], "@elmo/ui/*": ["../ui/src/*"] }
+  },
+  "include": ["lift/src/**/*.ts", "src/**/*.ts", "tests/**/*.ts"],
+  "exclude": ["lift/ref/**"]
+}

@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "checks-and-status.schema.json",
+  "title": "Checks and status section",
+  "type": "object",
+  "required": ["version", "home", "section", "kind", "families", "header", "collections", "vocabulary", "states"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"$ref": "#/$defs/text"},
+    "version": {"const": 1},
+    "home": {"$ref": "#/$defs/text"},
+    "section": {"$ref": "#/$defs/text"},
+    "kind": {"const": "checks-and-status"},
+    "source": {"type": "string", "format": "uri"},
+    "families": {"$ref": "#/$defs/words"},
+    "header": {
+      "type": "object", "additionalProperties": false, "required": ["title", "refresh", "scopeLabel", "revisionLabel"],
+      "properties": {
+        "title": {"$ref": "#/$defs/text"}, "refresh": {"$ref": "#/$defs/text"}, "scopeLabel": {"$ref": "#/$defs/text"},
+        "revisionLabel": {"$ref": "#/$defs/text"}, "reviewRevisionLabel": {"$ref": "#/$defs/text"}
+      }
+    },
+    "collections": {"type": "array", "minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/collection"}},
+    "vocabulary": {
+      "type": "object", "required": ["statuses", "totals"], "additionalProperties": false,
+      "properties": {
+        "statuses": {"type": "object", "additionalProperties": {"$ref": "#/$defs/status"}},
+        "totals": {"type": "array", "items": {"$ref": "#/$defs/total"}},
+        "groups": {"type": "array", "items": {"$ref": "#/$defs/group"}},
+        "scopeTotals": {"$ref": "#/$defs/scopeTotals"},
+        "operations": {"$ref": "#/$defs/labels"}, "reviewStates": {"$ref": "#/$defs/labels"}
+      }
+    },
+    "states": {
+      "type": "object",
+      "required": ["noTarget", "empty", "refreshing", "failed", "stale", "unavailable", "detailLoading", "detailEmpty", "detailFailed"],
+      "additionalProperties": {"$ref": "#/$defs/message"}
+    },
+    "openChat": {"type":"object","additionalProperties":false,"required":["command","field","label"],
+      "properties":{"command":{"$ref":"#/$defs/text"},"field":{"$ref":"#/$defs/field"},"label":{"$ref":"#/$defs/text"}}},
+    "details": {"type": "array", "items": {"$ref": "#/$defs/binding"}},
+    "fullDetails": {
+      "type": "object", "additionalProperties": false, "required": ["open", "close", "provider", "refresh", "rowUrl"],
+      "properties": {"open": {"$ref": "#/$defs/text"}, "close": {"$ref": "#/$defs/text"}, "provider": {"$ref": "#/$defs/text"},
+                     "refresh": {"$ref": "#/$defs/text"}, "rowUrl": {"$ref": "#/$defs/field"}}
+    },
+    "actions": {"type": "array", "items": {"$ref": "#/$defs/action"}},
+    "presentation": {"$ref": "#/$defs/presentation"},
+    "reviewControls": {"$ref": "#/$defs/reviewControls"}
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "field": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"},
+    "words": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+    "fields": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/field"}},
+    "labels": {"type": "object", "additionalProperties": {"$ref": "#/$defs/text"}},
+    "tone": {"enum": ["success", "failure", "pending", "warning", "muted", "skipped", "cancelled"]},
+    "message": {
+      "type": "object", "additionalProperties": false, "required": ["title"],
+      "properties": {"title": {"$ref": "#/$defs/text"}, "text": {"$ref": "#/$defs/text"}}
+    },
+    "collection": {
+      "type": "object", "additionalProperties": false,
+      "required": ["family", "entity", "scope", "mode", "items", "fields", "row"],
+      "oneOf": [{"required": ["workspaceKind"]}, {"required": ["scopeKind"]}],
+      "allOf": [
+        {"if": {"properties": {"mode": {"const": "metrics"}}},
+         "then": {"properties": {"row": {"anyOf": [{"required": ["value"]}, {"required": ["display"]}]}}},
+         "else": {"not": {"required": ["metricPlacement"]}, "properties": {"row": {"required": ["status"]}}}}
+      ],
+      "properties": {
+        "family": {"$ref": "#/$defs/text"}, "entity": {"$ref": "#/$defs/text"}, "scope": {"$ref": "#/$defs/field"},
+        "workspaceKind": {"$ref": "#/$defs/text"}, "scopeKind": {"enum": ["chat", "home"]}, "expandedGroups": {"type": "boolean"},
+        "mode": {"enum": ["single", "groups", "metrics"]}, "metricPlacement": {"const": "center"}, "items": {"$ref": "#/$defs/field"},
+        "dayGrid": {"type": "object", "additionalProperties": false,
+          "required": ["field", "date", "count", "label", "singular", "plural", "less", "more"],
+          "properties": {"field": {"$ref":"#/$defs/field"}, "date": {"$ref":"#/$defs/field"}, "count": {"$ref":"#/$defs/field"},
+            "label": {"$ref":"#/$defs/text"}, "singular": {"$ref":"#/$defs/text"}, "plural": {"$ref":"#/$defs/text"},
+            "range": {"type":"object", "additionalProperties":false, "required":["start","end"],
+              "properties":{"start":{"$ref":"#/$defs/field"},"end":{"$ref":"#/$defs/field"}}},
+            "less": {"$ref":"#/$defs/text"}, "more": {"$ref":"#/$defs/text"}}},
+        "headline": {"type":"object", "additionalProperties":false, "required":["primary","supporting"],
+          "properties":{"primary":{"$ref":"#/$defs/text"}, "supporting":{"type":"array","minItems":1,"maxItems":4,
+            "uniqueItems":true,"items":{"$ref":"#/$defs/text"}}}},
+        "fields": {
+          "type": "object", "required": ["title", "state"], "additionalProperties": false,
+          "properties": {
+            "title": {"$ref": "#/$defs/field"}, "state": {"$ref": "#/$defs/field"}, "target": {"$ref": "#/$defs/field"},
+            "branch": {"$ref": "#/$defs/field"}, "revision": {"$ref": "#/$defs/field"}, "reviewRevision": {"$ref": "#/$defs/field"},
+            "reviewTitle": {"$ref": "#/$defs/field"}, "reviewNumber": {"$ref": "#/$defs/field"}, "reviewKind": {"$ref": "#/$defs/field"},
+            "reviewState": {"$ref": "#/$defs/field"}, "updated": {"$ref": "#/$defs/field"}, "status": {"$ref": "#/$defs/field"}, "stale": {"$ref": "#/$defs/field"},
+            "hasUpstream": {"$ref": "#/$defs/field"}, "operation": {"$ref": "#/$defs/field"},
+            "category": {"$ref": "#/$defs/field"}, "machineTitle": {"$ref": "#/$defs/field"}, "note": {"$ref": "#/$defs/field"}, "expandable": {"$ref": "#/$defs/field"}
+          }
+        },
+        "row": {
+          "type": "object", "required": ["title", "id"], "additionalProperties": false,
+          "properties": {
+            "summaryOnly": {"type": "boolean"}, "summary": {"$ref": "#/$defs/field"}, "mark": {"$ref": "#/$defs/field"}, "title": {"$ref": "#/$defs/field"}, "status": {"$ref": "#/$defs/field"}, "id": {"$ref": "#/$defs/fields"},
+            "started": {"$ref": "#/$defs/field"}, "finished": {"$ref": "#/$defs/field"},
+            "revision": {"$ref": "#/$defs/field"}, "staleRevision": {"$ref": "#/$defs/field"},
+            "marks": {"$ref": "#/$defs/fields"},
+            "display": {"$ref": "#/$defs/field"}, "machineTitle": {"$ref": "#/$defs/field"}, "machineValue": {"$ref": "#/$defs/field"}, "valueMark": {"$ref": "#/$defs/field"},
+            "value": {
+              "type": "object", "required": ["field", "unit"], "additionalProperties": false,
+              "properties": {"field": {"$ref": "#/$defs/field"}, "total": {"$ref": "#/$defs/field"}, "unit": {"type": "string"}, "unitField": {"$ref": "#/$defs/field"}, "resets": {"$ref": "#/$defs/field"}}
+            }
+          }
+        }
+      }
+    },
+    "status": {
+      "type": "object", "additionalProperties": false, "required": ["label", "tone", "rank"],
+      "properties": {
+        "label": {"$ref": "#/$defs/text"}, "tone": {"$ref": "#/$defs/tone"},
+        "rank": {"type": "integer", "minimum": 0}, "total": {"$ref": "#/$defs/text"}
+      }
+    },
+    "total": {
+      "type": "object", "additionalProperties": false, "required": ["id", "label", "tone"],
+      "properties": {"id": {"$ref": "#/$defs/text"}, "label": {"$ref": "#/$defs/text"}, "tone": {"$ref": "#/$defs/tone"}}
+    },
+    "group": {
+      "type": "object", "additionalProperties": false, "required": ["states"],
+      "properties": {"states": {"$ref": "#/$defs/words"}, "statusLabels": {"$ref": "#/$defs/labels"}}
+    },
+    "scopeTotals": {
+      "type": "object", "additionalProperties": false, "required": ["one", "many", "allPassing", "passing", "counted"],
+      "properties": {
+        "one": {"$ref": "#/$defs/text"}, "many": {"$ref": "#/$defs/text"}, "allPassing": {"$ref": "#/$defs/text"},
+        "passing": {"$ref": "#/$defs/text"},
+        "counted": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["label", "states"],
+          "properties": {"label": {"$ref": "#/$defs/text"}, "states": {"$ref": "#/$defs/words"}}
+        }}
+      }
+    },
+    "presentation": {
+      "type": "object", "additionalProperties": false, "required": ["updatedLabel", "failure", "detail"],
+      "properties": {
+        "updatedLabel": {"$ref": "#/$defs/text"},
+        "failure": {
+          "type": "object", "additionalProperties": false, "required": ["total", "one", "many", "text"],
+          "properties": {"total": {"$ref": "#/$defs/text"}, "one": {"$ref": "#/$defs/text"},
+                         "many": {"$ref": "#/$defs/text"}, "text": {"$ref": "#/$defs/text"}}
+        },
+        "detail": {
+          "type": "object", "additionalProperties": false,
+          "required": ["status", "started", "completed", "jobs", "failedJobs", "log", "copy", "annotations", "failureStatuses", "marks"],
+          "properties": {
+            "status": {"$ref": "#/$defs/text"}, "started": {"$ref": "#/$defs/text"}, "completed": {"$ref": "#/$defs/text"},
+            "jobs": {"$ref": "#/$defs/text"}, "failedJobs": {"$ref": "#/$defs/text"}, "log": {"$ref": "#/$defs/text"},
+            "copy": {"$ref": "#/$defs/text"}, "annotations": {"$ref": "#/$defs/text"}, "failureStatuses": {"$ref": "#/$defs/words"},
+            "marks": {"type": "array", "items": {
+              "type": "object", "additionalProperties": false, "required": ["field", "label"],
+              "properties": {"field": {"$ref": "#/$defs/field"}, "label": {"$ref": "#/$defs/text"}}
+            }}
+          }
+        }
+      }
+    },
+    "reviewControls": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "autoMerge": {
+          "type": "object", "additionalProperties": false, "required": ["enabled", "allowed", "state", "enable", "disable", "binding"],
+          "properties": {"enabled": {"$ref": "#/$defs/field"}, "allowed": {"$ref": "#/$defs/field"}, "state": {"$ref": "#/$defs/text"},
+                         "enable": {"$ref": "#/$defs/text"}, "disable": {"$ref": "#/$defs/text"}, "binding": {"$ref": "#/$defs/reviewBinding"}}
+        },
+        "comments": {
+          "type": "object", "additionalProperties": false, "required": ["title", "empty", "loading", "failed", "add", "post", "fields", "read"],
+          "properties": {
+            "title": {"$ref": "#/$defs/text"}, "empty": {"$ref": "#/$defs/text"}, "loading": {"$ref": "#/$defs/text"},
+            "failed": {"$ref": "#/$defs/text"}, "add": {"$ref": "#/$defs/text"}, "post": {"$ref": "#/$defs/text"},
+            "fields": {"type": "object", "additionalProperties": false, "required": ["id", "author", "body", "date"],
+                       "properties": {"id": {"$ref": "#/$defs/field"}, "author": {"$ref": "#/$defs/field"},
+                                      "body": {"$ref": "#/$defs/field"}, "date": {"$ref": "#/$defs/field"}, "audience": {"$ref": "#/$defs/field"}}},
+            "read": {"$ref": "#/$defs/reviewBinding"}, "write": {"$ref": "#/$defs/reviewBinding"}
+          }
+        }
+      }
+    },
+    "reviewBinding": {
+      "type": "object", "additionalProperties": false, "required": ["command", "target", "arguments"],
+      "properties": {
+        "command": {"$ref": "#/$defs/text"}, "target": {"$ref": "#/$defs/text"},
+        "arguments": {"type": "object", "additionalProperties": {"oneOf": [
+          {"type":"object", "additionalProperties":false, "required":["from", "field"],
+           "properties":{"from":{"enum":["entity","input"]},"field":{"$ref":"#/$defs/field"}}},
+          {"type":"object", "additionalProperties":false, "required":["literal"],
+           "properties":{"literal":{"type":["string","boolean","number"]}}}
+        ]}}
+      }
+    },
+    "action": {
+      "type": "object", "additionalProperties": false,
+      "required": ["placement", "command", "target", "arguments", "label", "hint", "icon", "busy", "done", "failed"],
+      "properties": {
+        "placement": {"enum": ["review", "failure", "detail"]},
+        "customize": {"type": "object", "additionalProperties": false,
+          "required": ["command", "label", "menuItem", "caption", "agentLabel", "inputLabel", "submit", "failed"],
+          "properties": {"command": {"$ref": "#/$defs/text"}, "label": {"$ref": "#/$defs/text"}, "menuItem": {"$ref": "#/$defs/text"}, "caption": {"$ref": "#/$defs/text"}, "agentLabel": {"$ref": "#/$defs/text"}, "inputLabel": {"$ref": "#/$defs/text"}, "submit": {"$ref": "#/$defs/text"}, "failed": {"$ref": "#/$defs/text"}}},
+        "command": {"$ref": "#/$defs/text"}, "target": {"$ref": "#/$defs/text"}, "targetField": {"$ref": "#/$defs/field"},
+        "arguments": {"$ref": "#/$defs/checkArguments"}, "requiresAny": {"$ref": "#/$defs/fields"}, "statuses": {"$ref": "#/$defs/words"},
+        "label": {"$ref": "#/$defs/text"}, "hint": {"$ref": "#/$defs/text"}, "icon": {"enum": ["repair", "refresh", "sparkle"]},
+        "busy": {"$ref": "#/$defs/text"}, "done": {"$ref": "#/$defs/text"}, "failed": {"$ref": "#/$defs/text"}, "menu": {"$ref": "#/$defs/text"},
+        "openChat": {"$ref": "#/$defs/field"}, "refresh": {"type": "boolean"}, "appearance": {"const": "primary"}
+      }
+    },
+    "checkArguments": {
+      "type": "object", "additionalProperties": {"oneOf": [
+        {"type":"object", "additionalProperties":false, "required":["from", "field"],
+         "properties":{"from":{"enum":["row","entity"]},"field":{"$ref":"#/$defs/field"},"optional":{"type":"boolean"}}},
+        {"type":"object", "additionalProperties":false, "required":["literal"],
+         "properties":{"literal":{"type":["string","boolean","number"]}}}
+      ]}
+    },
+    "binding": {
+      "type": "object", "additionalProperties": false, "required": ["command", "target", "requiresAny", "arguments", "result"],
+      "properties": {
+        "command": {"$ref": "#/$defs/text"}, "target": {"$ref": "#/$defs/text"}, "requiresAny": {"$ref": "#/$defs/fields"},
+        "arguments": {"$ref": "#/$defs/checkArguments"},
+        "fullArguments": {"$ref": "#/$defs/checkArguments"},
+        "result": {"$ref":"#/$defs/details"}
+      }
+    },
+    "details": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "status": {"$ref": "#/$defs/field"}, "conclusion": {"$ref": "#/$defs/field"},
+        "started": {"$ref": "#/$defs/field"}, "finished": {"$ref": "#/$defs/field"},
+        "title": {"$ref": "#/$defs/field"}, "summary": {"$ref": "#/$defs/field"}, "text": {"$ref": "#/$defs/field"}, "log": {"$ref": "#/$defs/field"},
+        "urls": {"$ref": "#/$defs/fields"},
+        "annotations": {
+          "type": "object", "additionalProperties": false, "required": ["items", "title", "message"],
+          "properties": {
+            "items": {"$ref": "#/$defs/field"}, "title": {"$ref": "#/$defs/field"}, "message": {"$ref": "#/$defs/field"},
+            "path": {"$ref": "#/$defs/field"}, "line": {"$ref": "#/$defs/field"}, "level": {"$ref": "#/$defs/field"}, "raw": {"$ref": "#/$defs/field"}
+          }
+        },
+        "jobs": {"$ref": "#/$defs/job"}
+      }
+    },
+    "job": {
+      "type": "object", "additionalProperties": false, "required": ["items", "title", "status"],
+      "properties": {
+        "items": {"$ref": "#/$defs/field"}, "title": {"$ref": "#/$defs/field"}, "status": {"$ref": "#/$defs/field"},
+        "conclusion": {"$ref": "#/$defs/field"}, "started": {"$ref": "#/$defs/field"}, "finished": {"$ref": "#/$defs/field"},
+        "log": {"$ref": "#/$defs/field"}, "steps": {"$ref": "#/$defs/steps"}
+      }
+    },
+    "steps": {
+      "type": "object", "additionalProperties": false, "required": ["items", "title", "status"],
+      "properties": {
+        "items": {"$ref": "#/$defs/field"}, "title": {"$ref": "#/$defs/field"}, "status": {"$ref": "#/$defs/field"},
+        "conclusion": {"$ref": "#/$defs/field"}, "started": {"$ref": "#/$defs/field"}, "finished": {"$ref": "#/$defs/field"}
+      }
+    }
+  }
+}

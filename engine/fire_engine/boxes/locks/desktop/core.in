@@ -1,0 +1,18 @@
+# The window's libraries on Windows and Linux: engine/tools/lock_window.sh <target>.
+fastapi==0.135.1
+uvicorn[standard]==0.42.0
+python-multipart
+httpx
+numpy
+pyyaml==6.0.3
+soundfile==0.13.1
+# Windows: 1.32.0 is the first whose telemetry can be switched off there (fire_engine/library_switches.py).
+onnxruntime==1.24.3 ; sys_platform != 'win32'
+onnxruntime==1.32.0 ; sys_platform == 'win32'
+pillow
+pillow-heif
+platformdirs
+psutil
+pywin32 ; sys_platform == 'win32'
+rawpy
+dbus-next==0.2.3 ; sys_platform == "linux"

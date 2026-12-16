@@ -1,0 +1,19 @@
+{
+  "version":1,"home":"gemini","section":"hooks","kind":"settings-form","families":["settings"],
+  "title":"Hooks","source":"https://github.com/google-gemini/gemini-cli/blob/v0.71.1/packages/cli/src/ui/components/HooksDialog.tsx",
+  "inventory":"hookScope","scopeLabel":"Workspace","configuredOnly":true,"emptyLabel":"No hooks configured.",
+  "fieldNavigation":{"label":"Hook Events","mark":true},
+  "groups":[{"id":"events","label":"Hook Events","fields":[
+      {"id":"hooks.BeforeTool","kind":"list","label":"BeforeTool","help":"","mark":true},
+      {"id":"hooks.AfterTool","kind":"list","label":"AfterTool","help":"","mark":true},
+      {"id":"hooks.BeforeAgent","kind":"list","label":"BeforeAgent","help":"","mark":true},
+      {"id":"hooks.Notification", "unified": "notifications","kind":"list","label":"Notification","help":"","mark":true},
+      {"id":"hooks.AfterAgent","kind":"list","label":"AfterAgent","help":"","mark":true},
+      {"id":"hooks.SessionStart","kind":"list","label":"SessionStart","help":"","mark":true},
+      {"id":"hooks.SessionEnd","kind":"list","label":"SessionEnd","help":"","mark":true},
+      {"id":"hooks.PreCompress","kind":"list","label":"PreCompress","help":"","mark":true},
+      {"id":"hooks.BeforeModel","kind":"list","label":"BeforeModel","help":"","mark":true},
+      {"id":"hooks.AfterModel","kind":"list","label":"AfterModel","help":"","mark":true},
+      {"id":"hooks.BeforeToolSelection","kind":"list","label":"BeforeToolSelection","help":"","mark":true}
+  ]}]
+}

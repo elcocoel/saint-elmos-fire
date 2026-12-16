@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "home": "copilot",
+  "section": "memory",
+  "kind": "settings-form",
+  "families": [
+    "settings"
+  ],
+  "title": "Memory",
+  "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference",
+  "inventory": "memoryScope",
+  "configuredOnly": true,
+  "groups": [
+    {"id": "behavior", "label": "Behavior", "fields": [
+      {"id":"memory","kind":"toggle","label":"Memory","help":"Use Copilot Memory in eligible repositories."}
+    ]}
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "home": "opencode",
+  "sourceUrl": "https://opencode.ai/docs/cli/config",
+  "settings": [
+    {
+      "key": "attention.notifications",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "key": "attention.sound",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "key": "attention.volume",
+      "type": "number",
+      "default": 0.4
+    },
+    {
+      "key": "attention.sound_pack",
+      "type": "string"
+    },
+    {
+      "key": "attention.sounds",
+      "type": "records"
+    }
+  ],
+  "events": [
+    {
+      "kind": "finished",
+      "native": [
+        "session.idle",
+        "session/prompt (end_turn)"
+      ]
+    },
+    {
+      "kind": "needsInput",
+      "native": [
+        "permission.asked",
+        "question.asked",
+        "session/request_permission"
+      ]
+    },
+    {
+      "kind": "error",
+      "native": [
+        "session.execution.failed",
+        "session/prompt (error)"
+      ]
+    }
+  ],
+  "transport": "AHP root/sessionSummaryChanged",
+  "dataOnly": true
+}

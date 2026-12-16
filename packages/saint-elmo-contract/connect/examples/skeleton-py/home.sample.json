@@ -1,0 +1,13 @@
+{
+  "id": "myapp",
+  "name": "My App",
+  "agent": "myapp",
+  "profile": "saint-elmo/1.0",
+  "protocolVersions": ["1.1.0"],
+  "recipe": {
+    "command": ["/Users/someone/.fire/bridges/myapp/.venv/bin/python", "bridge.py"],
+    "cwd": "/Users/someone/.fire/bridges/myapp",
+    "log": "/Users/someone/.fire/bridges/myapp/bridge.log"
+  },
+  "check": {"folder": "/Users/someone/.fire/scratch/myapp", "chat": "check", "model": "echo-small", "permission": "ask"}
+}

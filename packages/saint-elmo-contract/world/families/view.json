@@ -1,0 +1,2129 @@
+{
+ "family": "view",
+ "title": "Fire's own window: doors, panes, tabs, the HUD, layouts, themes, voice, roles, undo. Agency's actions, names unchanged; the fire_window tools (chats_panes_view, chats_panes_act) list and run them.",
+ "status": "done: every Agency action",
+ "gate": false,
+ "claims": [
+  "settings.get",
+  "settings.update",
+  "settings.getTerminalQuickCommands",
+  "settings.updateTerminalQuickCommands"
+ ],
+ "entities": [
+  {
+   "name": "Door",
+   "schema": "world.schema.json#/$defs/Door"
+  },
+  {
+   "name": "Pane",
+   "schema": "world.schema.json#/$defs/Pane"
+  },
+  {
+   "name": "PaneAgent",
+   "schema": "world.schema.json#/$defs/PaneAgent",
+   "note": "Request kind=paneAgent to read the Fire split store for the active window, or the exact window named by the caller. Orca status, attention, conversation excerpts, terminal-less subagents, and hosted review facts are attached to the open chat tabs in that window."
+  },
+  {
+   "name": "Tab",
+   "schema": "world.schema.json#/$defs/Tab"
+  },
+  {
+   "name": "ChatSettings",
+   "schema": "world.schema.json#/$defs/ChatSettings",
+   "orca": {
+    "reads": [
+     "settings.get"
+    ]
+   },
+   "from": [
+    {
+     "stream": "settings.get",
+     "records": {
+      "result": "settings"
+     },
+     "const": {
+      "home": "orca",
+      "id": "chat"
+     },
+     "fields": {
+      "nativeChatAutoContinueAfterUsageLimit": "nativeChatAutoContinueAfterUsageLimit",
+      "nativeChatPermissionMode": "nativeChatPermissionMode",
+      "nativeChatQueueFollowUps": "nativeChatQueueFollowUps",
+      "nativeChatCiResultLines": "nativeChatCiResultLines",
+      "claudeSubagentNavigationEnabled": "claudeSubagentNavigationEnabled",
+      "codexShareHistoryAcrossAccounts": "codexShareHistoryAcrossAccounts",
+      "agentStatusHooksEnabled": "agentStatusHooksEnabled"
+     },
+     "ignore": [
+      "agentCmdOverrides",
+      "agentDefaultArgs",
+      "agentDefaultEnv",
+      "compactWorktreeCards",
+      "defaultLinearTeamSelection",
+      "defaultRepoSelection",
+      "defaultTaskSource",
+      "defaultTaskViewPreset",
+      "defaultTuiAgent",
+      "diffShowWhitespace",
+      "disabledTuiAgents",
+      "experimentalNewWorktreeCardStyle",
+      "githubProjects",
+      "hostSettingOverrides",
+      "machineName",
+      "minimaxEndpoint",
+      "minimaxGroupId",
+      "minimaxUsageModels",
+      "newWorkspaceSetupOnly",
+      "prBotAuthorOverrides",
+      "sourceControlAi",
+      "sourceControlCompareAgainstUpstream",
+      "sourceControlGroupOrder",
+      "terminalCopyTrimsGutter",
+      "visibleTaskProviders",
+      "voice",
+      "worktreeVisibilityDefaults",
+      "zcodePlanSite"
+     ],
+     "note": "General application settings are projected by AppSettings. Orca's launch environment values are private."
+    }
+   ]
+  }
+ ],
+ "commands": [
+  {
+   "name": "view.sidebar.configure",
+   "authority": "home",
+   "target": "none",
+   "effect": "write",
+   "orca": {
+    "methods": [
+     "ui.get",
+     "ui.set"
+    ]
+   },
+   "engine": "POST /api/orca/sidebar/preferences",
+   "ui": {
+    "file": "packages/orca-client/src/workspace-api.ts",
+    "uses": "/api/orca/sidebar/"
+   },
+   "status": "done",
+   "agency": true,
+   "agencyRule": "A1"
+  },
+  {
+   "name": "chat.find",
+   "authority": "door",
+   "target": "chat",
+   "effect": "read",
+   "ui": {
+    "file": "packages/side-pane/src/ChatFindBar.tsx",
+    "uses": "chat.find"
+   },
+   "status": "done",
+   "note": "Mod+F in the focused live chat searches the transcript and older history and steps between matches."
+  },
+  {
+   "name": "view.read",
+   "authority": "door",
+   "target": "none",
+   "effect": "read",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'view.read'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "chats.open",
+   "authority": "door",
+   "target": "chat",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'chats.open'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "chats.hide",
+   "authority": "door",
+   "target": "chat",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'chats.hide'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "chats.show",
+   "authority": "door",
+   "target": "chat",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'chats.show'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "chats.showOnly",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'chats.showOnly'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "chats.workersOf",
+   "authority": "door",
+   "target": "chat",
+   "effect": "read",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'chats.workersOf'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "chats.openCoordinator",
+   "authority": "door",
+   "target": "chat",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'chats.openCoordinator'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "panes.split",
+   "authority": "door",
+   "target": "pane",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/FireSurface.tsx",
+    "uses": "'panes.split'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "panes.focus",
+   "authority": "door",
+   "target": "pane",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/FireSurface.tsx",
+    "uses": "'panes.focus'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "panes.focusAgent",
+   "authority": "door",
+   "target": "paneAgent",
+   "effect": "write",
+   "userOnly": true,
+   "engine": "POST /api/commands",
+   "params": "world.schema.json#/$defs/FocusPaneAgentArgs",
+   "result": "world.schema.json#/$defs/FocusedPaneAgent",
+   "status": "done"
+  },
+  {
+   "name": "panes.closeTab",
+   "authority": "door",
+   "target": "tab",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/FireSurface.tsx",
+    "uses": "'panes.closeTab'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "panes.arrange",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/FireSurface.tsx",
+    "uses": "'panes.arrange'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "hud.show",
+   "authority": "door",
+   "target": "door",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'hud.show'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "hud.hide",
+   "authority": "door",
+   "target": "door",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'hud.hide'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "hud.toggle",
+   "authority": "door",
+   "target": "door",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'hud.toggle'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "read_window_below",
+   "authority": "door",
+   "target": "door",
+   "effect": "read",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'read_window_below'"
+   },
+   "status": "done",
+   "note": "the one Agency name outside family.verb; kept (renaming breaks agents that learned it). The shell's message is hud.readWindowBelow."
+  },
+  {
+   "name": "roles.set",
+   "authority": "engine",
+   "target": "chat",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'roles.set'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "roles.forget",
+   "authority": "engine",
+   "target": "chat",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'roles.forget'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "app.settings",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/appearance/FireSettings.tsx",
+    "uses": "'app.settings'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "appearance.read",
+   "authority": "door",
+   "target": "none",
+   "effect": "read",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'appearance.read'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "appearance.setTheme",
+   "authority": "door",
+   "target": "theme",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'appearance.setTheme'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "appearance.setMode",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'appearance.setMode'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "themes.save",
+   "authority": "door",
+   "target": "theme",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'themes.save'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "themes.remove",
+   "authority": "door",
+   "target": "theme",
+   "effect": "destructive",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'themes.remove'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "layout.read",
+   "authority": "door",
+   "target": "layout",
+   "effect": "read",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/layout/src/actions.ts",
+    "uses": "'layout.read'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "layout.switch",
+   "authority": "door",
+   "target": "layout",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/layout/src/actions.ts",
+    "uses": "'layout.switch'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "layout.clone",
+   "authority": "door",
+   "target": "layout",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/layout/src/actions.ts",
+    "uses": "'layout.clone'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "layout.move",
+   "authority": "door",
+   "target": "layout",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/layout/src/actions.ts",
+    "uses": "'layout.move'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "layout.reset",
+   "authority": "door",
+   "target": "layout",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/layout/src/actions.ts",
+    "uses": "'layout.reset'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "layout.arrange",
+   "authority": "door",
+   "target": "layout",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/layout/src/actions.ts",
+    "uses": "'layout.arrange'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "layout.wireframe",
+   "authority": "door",
+   "target": "layout",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/layout/src/free-actions.ts",
+    "uses": "'layout.wireframe'"
+   },
+   "status": "model",
+   "note": "Only in a door that turns free arranging on (packages/layout/src/free-actions.ts); not in Fire's window, so not in COMMANDS.md, until the user says Fire has it."
+  },
+  {
+   "name": "layout.float",
+   "authority": "door",
+   "target": "layout",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/layout/src/free-actions.ts",
+    "uses": "'layout.float'"
+   },
+   "status": "model",
+   "note": "Only in a door that turns free arranging on (packages/layout/src/free-actions.ts); not in Fire's window, so not in COMMANDS.md, until the user says Fire has it."
+  },
+  {
+   "name": "layout.dock",
+   "authority": "door",
+   "target": "layout",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/layout/src/free-actions.ts",
+    "uses": "'layout.dock'"
+   },
+   "status": "model",
+   "note": "Only in a door that turns free arranging on (packages/layout/src/free-actions.ts); not in Fire's window, so not in COMMANDS.md, until the user says Fire has it."
+  },
+  {
+   "name": "layout.save",
+   "authority": "door",
+   "target": "layout",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/layout/src/free-actions.ts",
+    "uses": "'layout.save'"
+   },
+   "status": "model",
+   "note": "Only in a door that turns free arranging on (packages/layout/src/free-actions.ts); not in Fire's window, so not in COMMANDS.md, until the user says Fire has it."
+  },
+  {
+   "name": "layout.export",
+   "authority": "door",
+   "target": "layout",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/layout/src/free-actions.ts",
+    "uses": "'layout.export'"
+   },
+   "status": "model",
+   "note": "Only in a door that turns free arranging on (packages/layout/src/free-actions.ts); not in Fire's window, so not in COMMANDS.md, until the user says Fire has it."
+  },
+  {
+   "name": "undo",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'undo'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "voice.openSettings",
+   "authority": "door",
+   "target": "door",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'voice.openSettings'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "voice.closeSettings",
+   "authority": "door",
+   "target": "door",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'voice.closeSettings'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "voice.pickBox",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'voice.pickBox'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "voice.pickVoice",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/door-actions.ts",
+    "uses": "'voice.pickVoice'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "controls.inspect",
+   "authority": "door",
+   "target": "door",
+   "effect": "read",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/controls.ts",
+    "uses": "'controls.inspect'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "controls.find",
+   "authority": "door",
+   "target": "door",
+   "effect": "read",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/controls.ts",
+    "uses": "'controls.find'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "controls.activate",
+   "authority": "door",
+   "target": "door",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/controls.ts",
+    "uses": "'controls.activate'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "controls.setValue",
+   "authority": "door",
+   "target": "door",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/controls.ts",
+    "uses": "'controls.setValue'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "controls.setChecked",
+   "authority": "door",
+   "target": "door",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/controls.ts",
+    "uses": "'controls.setChecked'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "controls.dismiss",
+   "authority": "door",
+   "target": "door",
+   "effect": "write",
+   "agency": true,
+   "undo": true,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/controls.ts",
+    "uses": "'controls.dismiss'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "view.chatSettings",
+   "authority": "home",
+   "target": "none",
+   "effect": "read",
+   "agency": false,
+   "engine": "POST /api/commands",
+   "orcaCall": true,
+   "orca": {
+    "method": "settings.get"
+   },
+   "status": "partial"
+  },
+  {
+   "name": "view.updateChatSettings",
+   "authority": "home",
+   "target": "chatSettings",
+   "effect": "write",
+   "engine": "POST /api/commands",
+   "orcaCall": true,
+   "orca": {
+    "method": "settings.update"
+   },
+   "status": "partial",
+   "agency": false,
+   "agencyRule": "R6"
+  },
+  {
+   "name": "view.terminalQuickCommands",
+   "authority": "home",
+   "target": "none",
+   "effect": "read",
+   "agency": false,
+   "engine": "POST /api/commands",
+   "orcaCall": true,
+   "orca": {
+    "method": "settings.getTerminalQuickCommands"
+   },
+   "status": "partial"
+  },
+  {
+   "name": "view.updateTerminalQuickCommands",
+   "authority": "home",
+   "target": "none",
+   "effect": "write",
+   "engine": "POST /api/commands",
+   "orcaCall": true,
+   "orca": {
+    "method": "settings.updateTerminalQuickCommands"
+   },
+   "status": "partial",
+   "agency": false,
+   "agencyRule": "R6"
+  },
+  {
+   "name": "app.forceReload",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "userOnly": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/appearance/FireSettings.tsx",
+    "uses": "'app.forceReload'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "app.reset",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/layout/src/store.ts",
+    "uses": "'app.reset'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "app.update",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "userOnly": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/UpdateLink.tsx",
+    "uses": "'app.update'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "appearance.menu",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/frame-commands.ts",
+    "uses": "'appearance.menu'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "apps.add",
+   "authority": "door",
+   "target": "home",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/frame-commands.ts",
+    "uses": "'apps.add'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "apps.connect",
+   "authority": "door",
+   "target": "home",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/CompanionShell.tsx",
+    "uses": "'apps.connect'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "apps.disconnect",
+   "authority": "door",
+   "target": "home",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/CompanionShell.tsx",
+    "uses": "'apps.disconnect'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "apps.list",
+   "authority": "door",
+   "target": "home",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/CompanionShell.tsx",
+    "uses": "'apps.list'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "apps.select",
+   "authority": "door",
+   "target": "home",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/frame-commands.ts",
+    "uses": "'apps.select'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "comment.format",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/RichCommentEditor.tsx",
+    "uses": "'comment.format'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "comment.submit",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/RichCommentEditor.tsx",
+    "uses": "'comment.submit'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "composer.alternateSend",
+   "authority": "door",
+   "target": "chat",
+   "effect": "write",
+   "userOnly": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/composer-voice/src/QueuedMessages.tsx",
+    "uses": "'composer.alternateSend'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "composer.steerQueue",
+   "authority": "door",
+   "target": "chat",
+   "effect": "write",
+   "userOnly": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/composer-voice/src/QueuedMessages.tsx",
+    "uses": "'composer.steerQueue'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "controls.bind",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/controls.ts",
+    "uses": "'controls.bind'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "controls.forgetBinding",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/controls.ts",
+    "uses": "'controls.forgetBinding'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "controls.resolveBinding",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/controls.ts",
+    "uses": "'controls.resolveBinding'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "controls.runBinding",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/surface/src/controls.ts",
+    "uses": "'controls.runBinding'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "dashboard.toggle",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "userOnly": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/appearance/AgentDashboard.tsx",
+    "uses": "'dashboard.toggle'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "editor.addReviewNote",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/files/src/FileViewer.tsx",
+    "uses": "'editor.addReviewNote'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "editor.copyContext",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/files/src/FileViewer.tsx",
+    "uses": "'editor.copyContext'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "editor.find",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/files/src/FileViewer.tsx",
+    "uses": "'editor.find'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "editor.preview",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/files/src/FileViewer.tsx",
+    "uses": "'editor.preview'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "editor.replace",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/files/src/orca/components/editor/MonacoViewer.tsx",
+    "uses": "'editor.replace'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "editor.save",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "userOnly": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/files/src/FileTextEditor.tsx",
+    "uses": "'editor.save'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "editor.toggleWordWrap",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/files/src/FileViewer.tsx",
+    "uses": "'editor.toggleWordWrap'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "explorer.copy",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/WorkspaceExplorer.tsx",
+    "uses": "'explorer.copy'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "explorer.copyPath",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/WorkspaceExplorer.tsx",
+    "uses": "'explorer.copyPath'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "explorer.cut",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/WorkspaceExplorer.tsx",
+    "uses": "'explorer.cut'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "explorer.delete",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/WorkspaceExplorer.tsx",
+    "uses": "'explorer.delete'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "explorer.paste",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/WorkspaceExplorer.tsx",
+    "uses": "'explorer.paste'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "explorer.redo",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/WorkspaceExplorer.tsx",
+    "uses": "'explorer.redo'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "explorer.rename",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/WorkspaceExplorer.tsx",
+    "uses": "'explorer.rename'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "explorer.undo",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/WorkspaceExplorer.tsx",
+    "uses": "'explorer.undo'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "files.closeAll",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/floor-commands.ts",
+    "uses": "'files.closeAll'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "files.openMarkdown",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/floor-commands.ts",
+    "uses": "'files.openMarkdown'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "files.quickOpen",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/floor-commands.ts",
+    "uses": "'files.quickOpen'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "floating.maximize",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "userOnly": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/appearance/FloatingWorkspace.tsx",
+    "uses": "'floating.maximize'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "floating.minimize",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "userOnly": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/appearance/FloatingWorkspace.tsx",
+    "uses": "'floating.minimize'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "floating.toggle",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "userOnly": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/appearance/FloatingWorkspace.tsx",
+    "uses": "'floating.toggle'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "layout.hide",
+   "authority": "door",
+   "target": "layout",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/frame-commands.ts",
+    "uses": "'layout.hide'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "layout.resize",
+   "authority": "door",
+   "target": "layout",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/frame-commands.ts",
+    "uses": "'layout.resize'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "layout.show",
+   "authority": "door",
+   "target": "layout",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/frame-commands.ts",
+    "uses": "'layout.show'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "layout.toggle",
+   "authority": "door",
+   "target": "layout",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/frame-commands.ts",
+    "uses": "'layout.toggle'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "models.open",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/ModelsMeter.tsx",
+    "uses": "'models.open'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "orca.menu",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/chat-lifecycle/src/OrcaMenu.tsx",
+    "uses": "'orca.menu'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "pane.next",
+   "authority": "door",
+   "target": "pane",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/floor-commands.ts",
+    "uses": "'pane.next'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "pane.prev",
+   "authority": "door",
+   "target": "pane",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/floor-commands.ts",
+    "uses": "'pane.prev'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "pane.split",
+   "authority": "door",
+   "target": "pane",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/floor-commands.ts",
+    "uses": "'pane.split'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "pane.zoom",
+   "authority": "door",
+   "target": "pane",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/floor-commands.ts",
+    "uses": "'pane.zoom'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "phone.pair",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "userOnly": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/frame-commands.ts",
+    "uses": "'phone.pair'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "projects.toggleCollapse",
+   "authority": "door",
+   "target": "workspace",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/OrcaPanel.tsx",
+    "uses": "'projects.toggleCollapse'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "search.quickAction",
+   "authority": "door",
+   "target": "door",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/frame-commands.ts",
+    "uses": "'search.quickAction'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "sections.toggle",
+   "authority": "door",
+   "target": "door",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/frame-commands.ts",
+    "uses": "'sections.toggle'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "settings.search",
+   "authority": "door",
+   "target": "none",
+   "effect": "read",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/appearance/KeyboardShortcuts.tsx",
+    "uses": "'settings.search'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "setup.open",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/first-run/src/SetupRailButton.tsx",
+    "uses": "'setup.open'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "speech.step",
+   "authority": "door",
+   "target": "chat",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/transcript/src/OrcaConversationTranscript.tsx",
+    "uses": "'speech.step'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "tab.close",
+   "authority": "door",
+   "target": "tab",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/chat-tab-shortcuts.ts",
+    "uses": "'tab.close'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "tab.new",
+   "authority": "door",
+   "target": "tab",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/chat-lifecycle/src/orca/components/tab-bar/TabBarNewChat.tsx",
+    "uses": "'tab.new'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "tab.next",
+   "authority": "door",
+   "target": "tab",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/chat-tab-shortcuts.ts",
+    "uses": "'tab.next'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "tab.prev",
+   "authority": "door",
+   "target": "tab",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/chat-tab-shortcuts.ts",
+    "uses": "'tab.prev'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "tab.recent",
+   "authority": "door",
+   "target": "tab",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/chat-tab-shortcuts.ts",
+    "uses": "'tab.recent'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "tab.rename",
+   "authority": "door",
+   "target": "tab",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/chat-tab-shortcuts.ts",
+    "uses": "'tab.rename'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "tab.reopen",
+   "authority": "door",
+   "target": "tab",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/chat-tab-shortcuts.ts",
+    "uses": "'tab.reopen'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "tab.select",
+   "authority": "door",
+   "target": "tab",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/chat-tab-shortcuts.ts",
+    "uses": "'tab.select'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "terminal.clear",
+   "authority": "door",
+   "target": "terminal",
+   "effect": "write",
+   "userOnly": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/TerminalEmulator.tsx",
+    "uses": "'terminal.clear'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "terminal.clearTitle",
+   "authority": "door",
+   "target": "terminal",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/TerminalPane.tsx",
+    "uses": "'terminal.clearTitle'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "terminal.close",
+   "authority": "door",
+   "target": "terminal",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/ListTerminal.tsx",
+    "uses": "'terminal.close'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "terminal.copy",
+   "authority": "door",
+   "target": "terminal",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/ListTerminal.tsx",
+    "uses": "'terminal.copy'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "terminal.equalize",
+   "authority": "door",
+   "target": "terminal",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/TerminalPane.tsx",
+    "uses": "'terminal.equalize'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "terminal.expand",
+   "authority": "door",
+   "target": "terminal",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/TerminalPane.tsx",
+    "uses": "'terminal.expand'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "terminal.focus",
+   "authority": "door",
+   "target": "terminal",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/ListTerminal.tsx",
+    "uses": "'terminal.focus'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "terminal.new",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "userOnly": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/fire-floor/src/terminal-tabs.tsx",
+    "uses": "'terminal.new'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "terminal.paste",
+   "authority": "door",
+   "target": "terminal",
+   "effect": "write",
+   "userOnly": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/ListTerminal.tsx",
+    "uses": "'terminal.paste'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "terminal.quickCommands",
+   "authority": "door",
+   "target": "terminal",
+   "effect": "write",
+   "userOnly": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/TerminalPane.tsx",
+    "uses": "'terminal.quickCommands'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "terminal.search",
+   "authority": "door",
+   "target": "terminal",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/ListTerminal.tsx",
+    "uses": "'terminal.search'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "terminal.selectAll",
+   "authority": "door",
+   "target": "terminal",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/ListTerminal.tsx",
+    "uses": "'terminal.selectAll'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "terminal.setTitle",
+   "authority": "door",
+   "target": "terminal",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/TerminalPane.tsx",
+    "uses": "'terminal.setTitle'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "terminal.split",
+   "authority": "door",
+   "target": "terminal",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/ListTerminal.tsx",
+    "uses": "'terminal.split'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "terminal.tab",
+   "authority": "door",
+   "target": "terminal",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/TerminalPane.tsx",
+    "uses": "'terminal.tab'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "terminal.toggleChat",
+   "authority": "door",
+   "target": "terminal",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/TerminalPane.tsx",
+    "uses": "'terminal.toggleChat'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "usage.open",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/UsageMeter.tsx",
+    "uses": "'usage.open'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "usage.refresh",
+   "authority": "door",
+   "target": "none",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/UsageMeter.tsx",
+    "uses": "'usage.refresh'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "viewer.zoom",
+   "authority": "door",
+   "target": "file",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/ui/src/orca/components/editor/use-viewer-zoom-commands.ts",
+    "uses": "'viewer.zoom'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "voice.dictate",
+   "authority": "door",
+   "target": "chat",
+   "effect": "write",
+   "userOnly": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/composer-voice/src/dictation-shortcut.ts",
+    "uses": "'voice.dictate'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "workspaces.back",
+   "authority": "door",
+   "target": "workspace",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/OrcaPanel.tsx",
+    "uses": "'workspaces.back'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "workspaces.focusList",
+   "authority": "door",
+   "target": "workspace",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/OrcaPanel.tsx",
+    "uses": "'workspaces.focusList'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "workspaces.forward",
+   "authority": "door",
+   "target": "workspace",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/OrcaPanel.tsx",
+    "uses": "'workspaces.forward'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "workspaces.next",
+   "authority": "door",
+   "target": "workspace",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/OrcaPanel.tsx",
+    "uses": "'workspaces.next'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "workspaces.prev",
+   "authority": "door",
+   "target": "workspace",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/OrcaPanel.tsx",
+    "uses": "'workspaces.prev'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "workspaces.rename",
+   "authority": "door",
+   "target": "workspace",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/OrcaPanel.tsx",
+    "uses": "'workspaces.rename'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "workspaces.search",
+   "authority": "door",
+   "target": "workspace",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/OrcaPanel.tsx",
+    "uses": "'workspaces.search'"
+   },
+   "status": "done"
+  },
+  {
+   "name": "workspaces.select",
+   "authority": "door",
+   "target": "workspace",
+   "effect": "write",
+   "agency": true,
+   "undo": false,
+   "engine": "POST /api/surface",
+   "ui": {
+    "file": "packages/side-pane/src/OrcaPanel.tsx",
+    "uses": "'workspaces.select'"
+   },
+   "status": "done"
+  }
+ ],
+ "events": [],
+ "localControls": {
+  "voice.dictation": {
+   "binding": "Mod+E",
+   "file": "packages/composer-voice/src/dictation-shortcut.ts",
+   "note": "Toggles Fire's existing manual dictation capture in a focused Orca chat."
+  }
+ },
+ "later": {},
+ "out": {},
+ "notes": [
+  "Orca 1.4.255 keeps automatic naming, naming agent arguments, automatic restart policy, inline visual and link preview toggles, match-terminal styling, opened PR badges, and turn diff summary in desktop settings outside the headless settings API.",
+  "How Fire scopes appearance, naming and continuation policy remains a product decision."
+ ]
+}

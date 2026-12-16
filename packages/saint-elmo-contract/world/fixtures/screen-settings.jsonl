@@ -1,0 +1,4 @@
+{"kind":"poll","what":"browser.tabList","payload":{"tabs":[{"browserPageId":"scratch-browser-page","index":0,"url":"","title":"","active":true,"worktreeId":"scratch-workspace","profileId":"default","profileLabel":"Default","loaded":true}]}}
+{"kind":"poll","what":"settings.get","payload":{"settings":{"nativeChatAutoContinueAfterUsageLimit":false,"compactWorktreeCards":false,"nativeChatQueueFollowUps":true,"nativeChatCiResultLines":true}}}
+{"kind":"poll","what":"speech.models.list","payload":{"enabled":false,"selectedModelId":"","dictationMode":"toggle","models":[{"id":"parakeet-tdt-0.6b-v3-int8","label":"Parakeet TDT v3","provider":"local","sizeBytes":670478772,"recommended":true,"status":"not-downloaded","progress":null}]}}
+{"kind":"poll","what":"updater.getStatus","payload":{"appVersion":"1.4.255","support":{"installMode":"unsupported-headless-serve","automatic":false,"reason":"updater-unavailable"},"status":{"state":"idle"}}}

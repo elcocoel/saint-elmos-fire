@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "home": "orca",
+  "section": "attached-worktrees",
+  "kind": "tree",
+  "citation": "https://github.com/stablyai/orca/blob/ccd4592634f5aeca03c58b80a36c619432211fa7/src/renderer/src/components/right-sidebar/FolderWorkspaceWorktreesPanel.tsx",
+  "families": ["workspaces"],
+  "header": {
+    "title": "Attached worktrees",
+    "summary": {"one": "attached worktree", "other": "attached worktrees"},
+    "root": {"entity": "workspace", "label": "Folder workspace", "field": "name", "fixed": true},
+    "tools": []
+  },
+  "source": {
+    "kind": "world", "entity": "workspace", "scope": "workspace",
+    "key": "id", "parent": "repo", "membership": "attachedTo", "title": "name", "type": "kind",
+    "group": {"entity": "repo", "title": "name", "type": "repository"},
+    "mark": {"field": "branch", "label": "Branch", "trimPrefix": "refs/heads/"},
+    "dot": {"field": "flags.status", "values": {
+      "in-progress": {"label": "In progress", "tone": "positive"},
+      "needs-review": {"label": "Needs review", "tone": "warning"},
+      "blocked": {"label": "Blocked", "tone": "danger"},
+      "done": {"label": "Done", "tone": "neutral"}
+    }},
+    "initiallyExpanded": true
+  },
+  "nodes": {"repository": {"icon": "folder"}, "worktree": {"icon": "branch"}},
+  "actions": [
+    {"id": "open", "label": "Open workspace", "slots": ["worktree"], "command": "workspaces.activate", "target": "node"}
+  ],
+  "open": {"action": "open", "placement": "workspace", "resultChat": "chat"},
+  "states": {
+    "loading": "Loading worktrees…",
+    "empty": "No worktrees attached to this folder.",
+    "emptyBranch": "No attached worktrees.",
+    "noMatches": "No attached worktrees match.",
+    "unavailable": "Attached worktrees are unavailable.",
+    "noRoot": "Select a folder workspace.",
+    "actionFailed": "Orca could not open this worktree."
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "home": "orca",
+  "section": "automations",
+  "kind": "list-with-details",
+  "source": "https://github.com/stablyai/orca/blob/ccd4592634f5aeca03c58b80a36c619432211fa7/src/renderer/src/components/automations/AutomationDetail.tsx",
+  "families": ["automations", "workspaces", "agents"],
+  "header": {
+    "title": "Automations",
+    "search": {"label": "Search automations", "fields": ["name", "prompt", "schedule", "scheduleLabel"]},
+    "sort": [{"id": "name", "label": "Name", "field": "name", "format": "text", "direction": "asc"}]
+  },
+  "collections": [{
+    "id": "automations", "family": "automations", "entity": "automation",
+    "row": {"title": "name", "fallback": "Automation", "meta": [
+      {"label": "Schedule", "field": "scheduleLabel", "format": "text"},
+      {"label": "Project", "field": "workspace", "format": "workspace-project"},
+      {"label": "Next run", "field": "nextRunAt", "format": "time", "when": {"field": "enabled", "in": [true]}},
+      {"label": "Status", "field": "enabled", "format": "boolean", "labels": {"true": "Enabled", "false": "Paused"}},
+      {"label": "Agent", "field": "agent", "format": "provider"}
+    ]}
+  }],
+  "detail": {
+    "placement": "center",
+    "initial": "first",
+    "badges": [
+      {"id": "paused", "label": "Paused", "tone": "warning", "when": {"field": "enabled", "in": [false]}},
+      {"id": "enabled", "label": "Enabled", "tone": "active", "when": {"field": "enabled", "in": [true]}}
+    ],
+    "fields": [
+      {"label": "Schedule", "field": "scheduleLabel", "format": "text"},
+      {"label": "Next run", "field": "nextRunAt", "format": "time", "when": {"field": "enabled", "in": [true]}},
+      {"label": "Next run", "field": "enabled", "format": "boolean", "labels": {"true": "Enabled", "false": "Paused"}, "when": {"field": "enabled", "in": [false]}},
+      {"label": "Host", "field": "schedulerOwnerName", "format": "text"},
+      {"label": "Run location", "field": "workspace", "format": "workspace-name"},
+      {"label": "Session", "field": "reuseSession", "format": "boolean", "labels": {"true": "Reuse live session", "false": "Fresh each run"}},
+      {"label": "Grace", "field": "graceLabel", "format": "text"},
+      {"label": "Precheck", "field": "precheckLabel", "format": "text"},
+      {"label": "Agent", "field": "agent", "format": "provider"},
+      {"label": "Extra arguments", "field": "extraAgentArgs", "format": "mark"},
+      {"label": "Last run", "field": "lastRunAt", "format": "time", "empty": "Never"}
+    ],
+    "blocks": [
+      {"id": "prompt", "kind": "text", "label": "Prompt", "field": "prompt"},
+      {"id": "schedule", "kind": "text", "label": "Schedule expression", "field": "schedule", "mark": true},
+      {"id": "runs", "kind": "records", "label": "Runs", "layout": "line", "command": "automations.runs",
+        "items": "runs", "key": "id", "title": "title", "titleFallback": "status",
+        "leading": {"label": "Status", "field": "status", "format": "text"},
+        "fields": [{"label": "Scheduled", "field": "scheduledFor", "format": "time"}],
+        "loading": "Loading runs…", "empty": "No runs yet.", "unavailable": "Run history is unavailable."}
+    ]
+  },
+  "actions": [
+    {"id": "create", "label": "New Automation", "command": "automations.createDraft",
+      "slot": "header", "icon": "add", "target": {"kind": "none"}, "onResult": "refresh",
+      "form": {"submitLabel": "Create paused automation", "fields": [
+        {"id": "name", "kind": "text", "label": "Name", "required": true},
+        {"id": "prompt", "kind": "textarea", "label": "Prompt", "required": true},
+        {"id": "workspace", "kind": "select", "menu": true, "label": "Workspace", "required": true,
+          "source": {"entity": "workspace", "label": "name", "value": "id", "where": {"field": "kind", "equals": "worktree"}}},
+        {"id": "agentId", "kind": "select", "menu": true, "label": "Agent", "required": true,
+          "source": {"entity": "agentKind", "label": "label", "value": "id", "where": {"field": "available", "equals": "ready"}}},
+        {"id": "rrule", "kind": "text", "label": "Schedule", "required": true, "placeholder": "0 9 * * 1-5"}
+      ]}},
+    {"id": "run", "label": "Run now", "command": "automations.runNow", "slot": "detail", "icon": "play",
+      "appearance": "primary", "target": {"kind": "row"}, "onResult": "refresh",
+      "when": [{"field": "owner.kind", "in": ["self"]}]},
+    {"id": "pause", "label": "Pause", "command": "automations.setAvailability", "slot": "detail", "icon": "pause",
+      "target": {"kind": "row"}, "onResult": "refresh", "arguments": {"enabled": {"literal": false}},
+      "when": [{"field": "owner.kind", "in": ["self"]}, {"field": "enabled", "in": [true]}]},
+    {"id": "resume", "label": "Resume", "command": "automations.setAvailability", "slot": "detail", "icon": "play",
+      "target": {"kind": "row"}, "onResult": "refresh", "arguments": {"enabled": {"literal": true}},
+      "when": [{"field": "owner.kind", "in": ["self"]}, {"field": "enabled", "in": [false]}]},
+    {"id": "delete", "label": "Delete automation", "command": "automations.delete", "slot": "row-menu",
+      "target": {"kind": "row"}, "onResult": "refresh", "when": [{"field": "owner.kind", "in": ["self"]}]}
+  ],
+  "states": {
+    "loading": "Loading automations…",
+    "empty": "No automations yet.",
+    "noMatches": "No automations match this search.",
+    "unavailable": "Automations are unavailable.",
+    "previewEmpty": "No runs yet.",
+    "actionFailed": "Orca could not apply that automation action."
+  }
+}

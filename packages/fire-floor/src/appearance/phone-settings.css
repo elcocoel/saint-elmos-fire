@@ -1,0 +1,21 @@
+.fm-phone-settings-block {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+  font: var(--type-item);
+}
+.fm-phone-settings-block :is(h2, p) { margin: 0; }
+.fm-phone-settings-control {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.fm-phone-settings-control .fm-setting-field { flex: 1; min-inline-size: 0; max-inline-size: none; }
+.fm-phone-address-controls { display: flex; align-items: center; gap: var(--space-2); max-inline-size: 100%; }
+.fm-phone-address-controls > .fm-settings-picker { inline-size: min(15rem, 100%); }
+.fm-phone-generate { justify-self: start; }
+/* paired devices: each one a row of its card, with its Remove at the right */
+.fm-settings-section-card .fm-phone-devices { gap: 0; }
+.fm-settings-section-card .fm-phone-device { min-block-size: 0; padding-block: var(--space-3); color: var(--text-primary); font: var(--type-ui); }
+.fm-settings-section-card .fm-phone-device + .fm-phone-device { border-block-start: var(--overlay-divider); }
+.fm-settings-section-card .fm-phone-device-name { font-weight: var(--font-weight-medium); }

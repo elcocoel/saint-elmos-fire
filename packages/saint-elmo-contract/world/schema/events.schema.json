@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events.schema.json",
+  "title": "Fire's world events (draft, 25 Nov 2026)",
+  "description": "Draft for packages/saint-elmo-contract/schema/events.schema.json. GET /api/world/events (SSE) and the world part of a door's stream. Orca's rule holds for every home: each open of a source starts with a full snapshot of its scope, which replaces what Fire held for that scope (streams.md). Fire numbers what it passes on (seq) so a page can resume or ask for a fresh snapshot. Transcript items travel on a per-chat scope, opened only for chats on screen (real-load.md: snapshots cost 0.1-0.5 MB per chat).",
+  "$defs": {
+    "OrcaScopedFrame": {"description": "A scoped native Orca event. The route closes after a down or close frame.", "type": "object", "properties": {"stream": {"enum": ["browser.screencast", "notifications.subscribe", "managedRuntime.subscribe", "accounts.subscribe", "accounts.antigravityChatSignInSubscribe", "runtime.clientEvents.subscribe"]}, "result": {}, "runtimeId": {"type": ["string", "null"]}, "bytesBase64": {"type": "string", "contentEncoding": "base64"}, "code": {"type": "string"}}, "oneOf": [{"required": ["t", "stream", "result"], "properties": {"t": {"const": "frame"}}}, {"required": ["t", "stream", "bytesBase64"], "properties": {"t": {"const": "binary"}, "stream": {"const": "browser.screencast"}}}, {"required": ["t"], "properties": {"t": {"enum": ["open", "close", "down"]}}}], "allOf": [{"if": {"required": ["t", "stream"], "properties": {"t": {"const": "frame"}, "stream": {"const": "accounts.subscribe"}}}, "then": {"properties": {"result": {"$ref": "accounts.schema.json#/$defs/accounts.subscribe"}}}}, {"if": {"required": ["t", "stream"], "properties": {"t": {"const": "frame"}, "stream": {"const": "accounts.antigravityChatSignInSubscribe"}}}, "then": {"properties": {"result": {"$ref": "accounts.schema.json#/$defs/accounts.antigravityChatSignInSubscribe"}}}}, {"if": {"required": ["t", "stream"], "properties": {"t": {"const": "frame"}, "stream": {"const": "runtime.clientEvents.subscribe"}}}, "then": {"properties": {"result": {"$ref": "runtime.schema.json#/$defs/runtime.clientEvents.subscribe"}}}}]},
+    "Scope": {
+      "type": "object",
+      "required": ["home", "family"],
+      "properties": { "home": { "type": "string" }, "family": { "type": "string" }, "of": { "$ref": "world.schema.json#/$defs/Ref", "description": "The entity a scoped source is about: a chat for items, a workspace for host tabs and files." } }
+    },
+    "Event": {
+      "oneOf": [
+        { "type": "object", "required": ["type", "seq", "scope", "entities"], "properties": { "type": { "const": "snapshot" }, "seq": { "type": "integer" }, "scope": { "$ref": "#/$defs/Scope" }, "entities": { "type": "array", "items": { "$ref": "#/$defs/Put" } }, "edges": { "type": "array", "items": { "$ref": "world.schema.json#/$defs/Edge" } } } },
+        { "type": "object", "required": ["type", "seq", "put"], "properties": { "type": { "const": "put" }, "seq": { "type": "integer" }, "put": { "$ref": "#/$defs/Put" } } },
+        { "type": "object", "required": ["type", "seq", "ref"], "properties": { "type": { "const": "remove" }, "seq": { "type": "integer" }, "ref": { "$ref": "world.schema.json#/$defs/Ref" } } },
+        { "type": "object", "required": ["type", "seq", "edge"], "properties": { "type": { "enum": ["link", "unlink"] }, "seq": { "type": "integer" }, "edge": { "$ref": "world.schema.json#/$defs/Edge" } } },
+        { "type": "object", "required": ["type", "seq", "scope", "text"], "properties": { "type": { "const": "append" }, "seq": { "type": "integer" }, "scope": { "$ref": "#/$defs/Scope" }, "item": { "type": "string" }, "from": { "type": "integer" }, "text": { "type": "string" } }, "description": "Growing text (Orca's textAppend), so a long reply is not resent whole." },
+        { "type": "object", "required": ["type", "seq", "scope"], "properties": { "type": { "const": "end" }, "seq": { "type": "integer" }, "scope": { "$ref": "#/$defs/Scope" }, "reason": { "type": "string" } }, "description": "The source closed (Orca's end, a dead socket, a new runtimeId). Values stay, marked by home.connection, until the next snapshot." }
+      ]
+    },
+    "OrcaChatPlacementEvent": {
+      "description": "Data events from GET /api/orca/live. Native and workspace tab frames are scoped to the SSE request.",
+      "oneOf": [
+        { "type": "object", "required": ["type", "frame"], "properties": {
+          "type": { "const": "hostLayout" }, "frame": { "$ref": "layout.schema.json#/$defs/layout.subscribe" } } },
+        { "type": "object", "required": ["type", "key", "frame"], "properties": {
+          "type": { "const": "workspaceTabs" }, "key": { "type": "string", "pattern": "^workspaceTabs:" },
+          "frame": { "$ref": "session.tabs.schema.json#/$defs/session.tabs.subscribe" } } },
+        { "type": "object", "required": ["type", "key", "frame"], "properties": {
+          "type": { "const": "nativeChat" }, "key": { "type": "string" },
+          "frame": { "$ref": "nativeChat.schema.json#/$defs/nativeChat.subscribe" } } },
+        { "type": "object", "required": ["type", "frame"], "properties": {
+          "type": { "const": "turnCompletion" }, "frame": { "$ref": "agentSession.schema.json#/$defs/agentSession.subscribeTurnCompletions" } } }
+      ]
+    },
+    "OrcaTerminalEvent": {
+      "description": "Each event from GET /api/orca/live/terminal. A frame keeps Orca's JSON result. A binary event preserves the Orca opcode, stream ID, sequence and payload bytes.",
+      "type": "object",
+      "required": ["type", "stream"],
+      "properties": {
+        "type": { "enum": ["open", "frame", "binary", "close", "down"] },
+        "stream": { "enum": ["terminal.subscribe", "terminal.multiplex", "terminal.subscribeClaudeAgentViews", "nativeChat.subscribe"] },
+        "runtimeId": { "type": "string" },
+        "result": {},
+        "binary": { "$ref": "#/$defs/OrcaTerminalBinary" },
+        "code": { "type": "string" }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "frame" } } }, "then": { "required": ["result"] } },
+        { "if": { "properties": { "type": { "const": "binary" } } }, "then": { "required": ["binary"] } },
+        { "if": { "properties": { "stream": { "const": "terminal.subscribe" } } },
+          "then": { "properties": { "result": { "$ref": "terminal.schema.json#/$defs/terminal.subscribe" } } } },
+        { "if": { "properties": { "stream": { "const": "terminal.multiplex" } } },
+          "then": { "properties": { "result": { "$ref": "terminal.schema.json#/$defs/terminal.multiplex" } } } },
+        { "if": { "properties": { "stream": { "const": "terminal.subscribeClaudeAgentViews" } } },
+          "then": { "properties": { "result": { "$ref": "terminal.schema.json#/$defs/terminal.subscribeClaudeAgentViews" } } } },
+        { "if": { "properties": { "stream": { "const": "nativeChat.subscribe" } } },
+          "then": { "properties": { "result": { "$ref": "nativeChat.schema.json#/$defs/nativeChat.subscribe" } } } }
+      ]
+    },
+    "OrcaTerminalBinary": {
+      "type": "object",
+      "required": ["opcode", "streamId", "seq", "payloadBase64"],
+      "properties": {
+        "opcode": { "enum": ["Output", "SnapshotStart", "SnapshotChunk", "SnapshotEnd", "Resized", "Error", "Input", "Resize", "Subscribe", "Unsubscribe", "SnapshotRequest", "Metadata", "Ack", "ClaimViewport", "OutputSpan", "SetOutputPaused", "WriteUnavailable", "InputAck", "PausedOutputDropped", "SetOutputCadence"] },
+        "streamId": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+        "seq": { "type": "integer", "minimum": 0 },
+        "payloadBase64": { "type": "string", "contentEncoding": "base64" }
+      },
+      "additionalProperties": false
+    },
+    "WorkspaceFileWatch": {
+      "description": "A native files.watch result from the workspace SSE endpoint, or Fire's transport status.",
+      "anyOf": [
+        { "$ref": "files.schema.json#/$defs/files.watch" },
+        { "type": "object", "required": ["type"], "properties": { "type": { "enum": ["down", "close"] }, "code": { "type": "string" } } }
+      ]
+    },
+    "IntegrationEvent": {
+      "description": "A frame from POST /api/world/streams/{method}. Text chunks make one JSON result. Jira image bytes arrive as ordered imageChunk frames. The request ends on end or error.",
+      "type": "object",
+      "required": ["stream", "type"],
+      "properties": {
+        "stream": { "enum": ["jira.getIssueStream", "jira.issueCommentsStream", "jira.attachmentImage"] }
+      },
+      "oneOf": [
+        { "properties": { "type": { "const": "chunk" }, "content": { "type": "string" } }, "required": ["content"] },
+        { "properties": { "type": { "const": "image" }, "mimeType": { "type": "string" }, "byteLength": { "type": "integer", "minimum": 0 } }, "required": ["mimeType", "byteLength"] },
+        { "properties": { "type": { "const": "imageChunk" }, "transferId": { "type": "string" }, "sequence": { "type": "integer", "minimum": 0 }, "dataBase64": { "type": "string", "contentEncoding": "base64" } }, "required": ["transferId", "sequence", "dataBase64"] },
+        { "properties": { "type": { "const": "end" } } },
+        { "properties": { "type": { "const": "error" }, "reason": { "type": "string" }, "homeCode": { "type": "string" } }, "required": ["reason"] }
+      ]
+    },
+    "WorkspaceChangeFrame": {
+      "type": "object", "required": ["type"],
+      "properties": {
+        "type": { "const": "workspaces" },
+        "change": { "$ref": "runtime.schema.json#/$defs/runtime.clientEvents.subscribe" }
+      }
+    },
+    "BotsChangeFrame": {
+      "description": "Orca 1.4.301's botsChanged, passed on: a bot, its chats, status, waits or items changed, and the tree re-reads its bots.",
+      "type": "object", "required": ["type"],
+      "properties": {
+        "type": { "const": "bots" },
+        "change": { "$ref": "runtime.schema.json#/$defs/runtime.clientEvents.subscribe" }
+      }
+    },
+    "Put": {
+      "description": "One entity, whole. Fire replaces, never merges, so a put equals what a fresh snapshot would hold.",
+      "type": "object",
+      "required": ["kind", "value"],
+      "properties": { "kind": { "$ref": "world.schema.json#/$defs/Kind" }, "value": { "type": "object" } }
+    }
+  }
+}

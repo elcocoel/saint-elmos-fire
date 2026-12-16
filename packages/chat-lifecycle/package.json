@@ -1,0 +1,8 @@
+{
+  "name": "@elmo/chat-lifecycle",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "description": "Chat lifecycle: close, reopen, start a chat, and the hand-off to another agent. Imported as @elmo/chat-lifecycle/…"
+}

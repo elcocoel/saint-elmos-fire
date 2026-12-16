@@ -1,0 +1,177 @@
+// Ported from stablyai/orca @ ccd4592:
+//   src/renderer/src/components/native-chat/session/options/controls/NativeChatModelCombobox.tsx
+//     (search, then the models with the host's one-line description and a check slot; modelChoiceFilter)
+//   src/renderer/src/components/native-chat/session/options/controls/NativeChatSessionOptionRows.tsx
+//     (the Effort levels as a segmented group with short names)
+// MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
+// Changes: the model list and the effort segments as shared overlay pieces, so the
+//   composer's model popover (ChatSettingsPicker) and the New chat dialog (lifecycle/NewChatDialog) draw the
+//   same list; cmdk and ToggleGroup replaced by plain elements with the same structure; styles are
+//   orca/native-chat.css (.fm-model-*, .fm-segmented) on the overlay tokens.
+// Changes: an optional "make default" pin per model (DefaultPin), the
+//   default for new chats of the app, which Fire holds (Orca keeps its per-agent default in its settings).
+'use client';
+
+import { useState, type ReactNode } from 'react';
+import { Check, MagnifyingGlass, PushPin } from '@phosphor-icons/react';
+
+import { NATIVE_CHAT_SESSION_OPTION_COPY as COPY, nativeChatLevelLabel, nativeChatLevelShortLabel } from '../../shared/native-chat-session-option-labels';
+
+export type ModelChoice = Readonly<{ id: string; label: string; description?: string | null; isDefault?: boolean }>;
+
+/** Orca's modelChoiceFilter: every typed word must appear somewhere in the id, label or description. */
+export function modelMatches(model: { id: string; label: string; description?: string | null }, search: string): boolean {
+  const haystack = `${model.id} ${model.label} ${model.description ?? ''}`.toLowerCase();
+  return search.toLowerCase().split(/\s+/).filter(Boolean).every((term) => haystack.includes(term));
+}
+
+/** Search, then the models with their one line and the current one ticked. */
+export function ModelChoiceList({
+  models,
+  current,
+  disabled = false,
+  busy = false,
+  label = COPY.model,
+  onChoose,
+  defaultId,
+  onPin,
+  top,
+}: {
+  models: readonly ModelChoice[];
+  current: string | null | undefined;
+  disabled?: boolean;
+  busy?: boolean;
+  label?: string;
+  onChoose?: (id: string) => void;
+  /** The default for new chats of this app (its pin shows filled); with `onPin`, each row gets its pin. */
+  defaultId?: string | null;
+  onPin?: (id: string) => void;
+  /** Rows above the models for the same search (Orca's CLI update section); while it shows, "no models match" does not. */
+  top?: (query: string) => ReactNode;
+}) {
+  const [query, setQuery] = useState('');
+  const shown = models.filter((m) => modelMatches(m, query));
+  const above = top?.(query) ?? null;
+  return (
+    <div className="fm-model-choice">
+      <label className="fm-model-search">
+        <MagnifyingGlass aria-hidden="true" />
+        <input
+          type="search"
+          value={query}
+          placeholder={COPY.searchModels}
+          aria-label={COPY.searchModels}
+          disabled={disabled}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </label>
+      {above}
+      <div className="fm-model-list" role="radiogroup" aria-label={label} aria-busy={busy}>
+        {shown.length === 0 && above === null ? <div className="fm-model-empty">{COPY.noModelsMatch}</div> : null}
+        {shown.map((m) => {
+          const isCurrent = m.id === current;
+          const item = (
+            <button
+              key={m.id}
+              type="button"
+              role="radio"
+              aria-checked={isCurrent}
+              className="fm-model-item"
+              disabled={disabled || busy || !onChoose}
+              title={m.id}
+              onClick={() => onChoose?.(m.id)}
+            >
+              <span className="fm-model-item-body">
+                <span className="fm-model-item-label">{m.label || m.id}</span>
+              </span>
+              <span className="fm-model-item-check" aria-hidden="true">
+                {isCurrent ? <Check /> : null}
+              </span>
+            </button>
+          );
+          if (!onPin) return item;
+          return (
+            <div key={m.id} className="fm-model-row">
+              {item}
+              <DefaultPin
+                pinned={m.id === defaultId}
+                what={m.label || m.id}
+                disabled={disabled || busy}
+                onPin={() => onPin(m.id)}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** The "make default" pin: filled on the default for new chats of this app; a press on another makes it the default
+ * (Fire's own setting, applied at each new chat; the app's settings are never written). */
+export function DefaultPin({
+  pinned,
+  what,
+  disabled = false,
+  onPin,
+}: {
+  pinned: boolean;
+  what: string;
+  disabled?: boolean;
+  onPin: () => void;
+}) {
+  const words = pinned ? `${what}: the default for new chats` : `Make ${what} the default for new chats`;
+  return (
+    <button
+      type="button"
+      className="fm-model-pin"
+      aria-pressed={pinned}
+      aria-label={words}
+      title={words}
+      disabled={disabled}
+      onClick={() => {
+        if (!pinned) onPin();
+      }}
+    >
+      <PushPin weight={pinned ? 'fill' : 'regular'} aria-hidden="true" />
+    </button>
+  );
+}
+
+/** Orca's Effort row: the levels as a segmented group, by their short names. */
+export function EffortSegments({
+  efforts,
+  current,
+  labelledBy,
+  disabled = false,
+  busy = false,
+  unavailable = [],
+  onChoose,
+}: {
+  efforts: readonly { value: string; label: string }[];
+  /** Options shown but not open now (both sides of a choice stay in view; rule 5). */
+  unavailable?: readonly string[];
+  current: string | null | undefined;
+  labelledBy: string;
+  disabled?: boolean;
+  busy?: boolean;
+  onChoose: (value: string) => void;
+}) {
+  return (
+    <div className="fm-segmented" role="radiogroup" aria-labelledby={labelledBy} aria-busy={busy}>
+      {efforts.map((level) => (
+        <button
+          key={level.value}
+          type="button"
+          role="radio"
+          aria-checked={level.value === current}
+          title={nativeChatLevelLabel(level.value, level.label)}
+          disabled={disabled || busy || unavailable.includes(level.value)}
+          onClick={() => onChoose(level.value)}
+        >
+          {nativeChatLevelShortLabel(level.value, level.label)}
+        </button>
+      ))}
+    </div>
+  );
+}

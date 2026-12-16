@@ -1,0 +1,274 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "changes-and-diff.schema.json",
+  "title": "Fire changes and diff, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "home", "section", "kind", "families", "header", "collections", "diff", "actions", "states"],
+  "properties": {
+    "$schema": {"const": "../../schema/section.schema.json"},
+    "version": {"const": 1},
+    "home": {"$ref": "#/$defs/id"},
+    "section": {"$ref": "#/$defs/id"},
+    "kind": {"const": "changes-and-diff"},
+    "families": {"type": "array", "items": {"$ref": "#/$defs/field"}, "minItems": 1, "uniqueItems": true},
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "scope"],
+      "properties": {
+        "title": {"$ref": "#/$defs/label"},
+        "scope": {"$ref": "#/$defs/display"},
+        "revision": {"$ref": "#/$defs/display"},
+        "summary": {"type": "array", "items": {"$ref": "#/$defs/display"}},
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "label", "action"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "label": {"$ref": "#/$defs/label"},
+            "action": {"$ref": "#/$defs/id"}
+          }
+        }
+      }
+    },
+    "collections": {
+      "type": "array", "minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/collection"}
+    },
+    "diff": {"$ref": "#/$defs/diff"},
+    "history": {"$ref": "#/$defs/history"},
+    "actions": {"type": "array", "items": {"$ref": "#/$defs/action"}},
+    "states": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["loading", "empty", "unavailable", "diffLoading", "noDiff", "actionFailed"],
+      "properties": {
+        "loading": {"$ref": "#/$defs/label"},
+        "empty": {"$ref": "#/$defs/label"},
+        "unavailable": {"$ref": "#/$defs/label"},
+        "diffLoading": {"$ref": "#/$defs/label"},
+        "noDiff": {"$ref": "#/$defs/label"},
+        "actionFailed": {"$ref": "#/$defs/label"}
+      }
+    }
+  },
+  "$defs": {
+    "diff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "before", "after", "label"],
+      "properties": {
+        "action": {"$ref": "#/$defs/id"},
+        "before": {"$ref": "#/$defs/field"},
+        "after": {"$ref": "#/$defs/field"},
+        "selectionVersion": {"$ref": "#/$defs/field"},
+        "label": {"$ref": "#/$defs/label"},
+        "when": {"type": "array", "items": {"$ref": "#/$defs/predicate"}}
+      }
+    },
+    "history": {
+      "type": "object", "additionalProperties": false,
+      "required": ["title", "family", "entity", "workspace", "items", "hasMore", "head", "row", "files", "diff",
+                   "graph", "refresh", "refsHelp", "allChanges", "empty", "emptyFiles", "unavailable", "filesUnavailable"],
+      "properties": {
+        "title": {"$ref": "#/$defs/label"}, "family": {"$ref": "#/$defs/field"}, "entity": {"$ref": "#/$defs/field"},
+        "workspace": {"$ref": "#/$defs/field"}, "items": {"$ref": "#/$defs/field"},
+        "hasMore": {"$ref": "#/$defs/field"}, "head": {"$ref": "#/$defs/field"},
+        "row": {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "parents", "subject", "message", "author", "time", "references", "refId", "refName"],
+          "properties": {
+            "id": {"$ref": "#/$defs/field"}, "parents": {"$ref": "#/$defs/field"}, "subject": {"$ref": "#/$defs/field"},
+            "message": {"$ref": "#/$defs/field"}, "author": {"$ref": "#/$defs/field"}, "time": {"$ref": "#/$defs/field"},
+            "references": {"$ref": "#/$defs/field"}, "refId": {"$ref": "#/$defs/field"}, "refName": {"$ref": "#/$defs/field"}
+          }
+        },
+        "files": {
+          "type": "object", "additionalProperties": false,
+          "required": ["action", "items", "path", "oldPath", "status", "added", "removed"],
+          "properties": {
+            "action": {"$ref": "#/$defs/id"}, "items": {"$ref": "#/$defs/field"}, "path": {"$ref": "#/$defs/field"},
+            "oldPath": {"$ref": "#/$defs/field"}, "status": {"$ref": "#/$defs/field"},
+            "added": {"$ref": "#/$defs/field"}, "removed": {"$ref": "#/$defs/field"}
+          }
+        },
+        "diff": {"$ref": "#/$defs/diff"},
+        "graph": {
+          "type": "object", "additionalProperties": false, "required": ["action", "scope"],
+          "properties": {
+            "action": {"$ref": "#/$defs/id"}, "scope": {"$ref": "#/$defs/label"},
+            "compareLabel": {"$ref": "#/$defs/label"}, "copyMessageLabel": {"$ref": "#/$defs/label"},
+            "draft": {
+              "type": "object", "additionalProperties": false, "required": ["label", "prompt", "unavailable"],
+              "properties": {
+                "label": {"$ref": "#/$defs/label"},
+                "prompt": {"type": "string", "maxLength": 4000, "pattern": "\\{revision\\}"},
+                "unavailable": {"$ref": "#/$defs/label"}
+              }
+            },
+            "colors": {
+              "type": "object", "additionalProperties": false,
+              "required": ["currentRef", "remoteRef", "baseRef", "palette"],
+              "properties": {
+                "currentRef": {"$ref": "#/$defs/field"}, "remoteRef": {"$ref": "#/$defs/field"},
+                "baseRef": {"$ref": "#/$defs/field"},
+                "palette": {
+                  "type": "object", "additionalProperties": false,
+                  "required": ["current", "remote", "base", "1", "2", "3", "4", "5"],
+                  "patternProperties": {
+                    "^(current|remote|base|[1-5])$": {"type": "array", "minItems": 2, "maxItems": 2,
+                      "items": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}}
+                  }
+                }
+              }
+            },
+            "revisions": {
+              "type": "object", "additionalProperties": false,
+              "required": ["format", "length", "copyLabel", "parentsLabel", "copyParentLabel"],
+              "properties": {
+                "format": {"const": "short-hash"},
+                "length": {"type": "integer", "minimum": 4, "maximum": 16},
+                "copyLabel": {"$ref": "#/$defs/label"},
+                "parentsLabel": {"$ref": "#/$defs/label"},
+                "copyParentLabel": {"$ref": "#/$defs/label"}
+              }
+            },
+            "page": {
+              "type": "object", "additionalProperties": false, "required": ["token", "label"],
+              "properties": {"token": {"$ref": "#/$defs/field"}, "label": {"$ref": "#/$defs/label"}}
+            }
+          }
+        },
+        "refresh": {"$ref": "#/$defs/label"},
+        "refsHelp": {
+          "type": "object", "additionalProperties": false, "required": ["label", "text"],
+          "properties": {"label": {"$ref": "#/$defs/label"}, "text": {"$ref": "#/$defs/label"}}
+        },
+        "allChanges": {"$ref": "#/$defs/label"}, "empty": {"$ref": "#/$defs/label"}, "emptyFiles": {"$ref": "#/$defs/label"},
+        "unavailable": {"$ref": "#/$defs/label"}, "filesUnavailable": {"$ref": "#/$defs/label"}
+      }
+    },
+    "id": {"$ref": "list-with-details.schema.json#/$defs/id"},
+    "field": {"$ref": "list-with-details.schema.json#/$defs/field"},
+    "label": {"$ref": "list-with-details.schema.json#/$defs/label"},
+    "primitive": {"type": ["string", "boolean", "number", "null"]},
+    "display": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "field", "format"],
+      "properties": {
+        "label": {"$ref": "#/$defs/label"},
+        "field": {"$ref": "#/$defs/field"},
+        "format": {"enum": ["text", "branch", "revision", "upstream", "ahead", "behind"]},
+        "mark": {"type": "boolean"}
+      }
+    },
+    "collection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["family", "entity", "workspace", "items", "row", "groups"],
+      "properties": {
+        "family": {"$ref": "#/$defs/field"},
+        "entity": {"$ref": "#/$defs/field"},
+        "workspace": {"$ref": "#/$defs/field"},
+        "workspaceKind": {"enum": ["worktree", "folder"]},
+        "order": {"const": "source"},
+        "items": {"$ref": "#/$defs/field"},
+        "row": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "area", "status", "statuses"],
+          "properties": {
+            "path": {"$ref": "#/$defs/field"},
+            "pathMark": {"type": "boolean"},
+            "area": {"$ref": "#/$defs/field"},
+            "status": {"$ref": "#/$defs/field"},
+            "priorPath": {"$ref": "#/$defs/field"},
+            "added": {"$ref": "#/$defs/field"},
+            "removed": {"$ref": "#/$defs/field"},
+            "statuses": {
+              "type": "object", "minProperties": 1,
+              "additionalProperties": {
+                "type": "object", "additionalProperties": false, "required": ["label", "mark", "tone"],
+                "properties": {
+                  "label": {"$ref": "#/$defs/label"},
+                  "mark": {"type": "string", "minLength": 1, "maxLength": 2},
+                  "tone": {"enum": ["add", "remove", "change", "neutral"]}
+                }
+              }
+            }
+          }
+        },
+        "groups": {
+          "type": "array", "minItems": 1, "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "label", "areas"],
+            "properties": {
+              "id": {"$ref": "#/$defs/id"},
+              "label": {"$ref": "#/$defs/label"},
+              "areas": {"type": "array", "items": {"$ref": "#/$defs/label"}, "minItems": 1, "uniqueItems": true}
+            }
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "field"],
+      "properties": {
+        "from": {"enum": ["entity", "row", "group", "hunk", "lines", "input", "summary", "result", "commit", "comparison", "commitFile", "page"]},
+        "field": {"$ref": "#/$defs/field"}
+      }
+    },
+    "predicate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source"],
+      "oneOf": [{"required": ["in"]}, {"required": ["greaterThan"]}, {"required": ["present"]}, {"required": ["maxItems"]}],
+      "properties": {
+        "source": {"$ref": "#/$defs/source"},
+        "in": {"type": "array", "items": {"$ref": "#/$defs/primitive"}, "minItems": 1, "uniqueItems": true},
+        "greaterThan": {"type": "number"},
+        "present": {"type": "boolean"},
+        "maxItems": {"type": "integer", "minimum": 0}
+      }
+    },
+    "value": {
+      "oneOf": [
+        {"$ref": "#/$defs/source"},
+        {
+          "type": "object", "additionalProperties": false, "required": ["literal"],
+          "properties": {"literal": {"$ref": "#/$defs/primitive"}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["test"],
+          "properties": {"test": {"$ref": "#/$defs/predicate"}}
+        }
+      ]
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "command", "slot", "target"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "label": {"$ref": "#/$defs/label"},
+        "command": {"$ref": "commands.schema.json#/$defs/CommandName"},
+        "slot": {"enum": ["workspace", "workspace-menu", "group", "file", "file-menu", "selection", "hunk", "lines", "history-graph", "history-commit", "history-diff", "history-action", "history-link"]},
+        "target": {"enum": ["workspace", "entity"]},
+        "icon": {"enum": ["add", "remove", "undo", "fetch", "pull", "push"]},
+        "arguments": {"type": "object", "additionalProperties": {"$ref": "#/$defs/value"}},
+        "when": {"type": "array", "items": {"$ref": "#/$defs/predicate"}},
+        "enabledWhen": {"type": "array", "items": {"$ref": "#/$defs/predicate"}},
+        "members": {"type": "array", "items": {"$ref": "#/$defs/predicate"}},
+        "success": {"$ref": "#/$defs/predicate"},
+        "input": {
+          "type": "object", "additionalProperties": false, "required": ["id", "label"],
+          "properties": {"id": {"$ref": "#/$defs/id"}, "label": {"$ref": "#/$defs/label"}}
+        },
+        "link": {"anyOf": [{"const": ""}, {"$ref": "#/$defs/field"}]}
+      }
+    }
+  }
+}

@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "jira",
+  "$defs": {
+    "Object_1": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "mimeType": {
+          "type": "string"
+        },
+        "byteLength": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "mimeType",
+        "byteLength"
+      ]
+    },
+    "Object_2": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "Object_3": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "content"
+      ]
+    },
+    "Object_4": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "jira.attachmentImage": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_1"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "image"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_2"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "end"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        }
+      ],
+      "x-kind": "stream-frame",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/integrations/jira/jira-attachment-image.ts:14",
+      "x-bundle-offset": 12401542
+    },
+    "jira.getIssueStream": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_3"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "chunk"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_4"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "end"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        }
+      ],
+      "x-kind": "stream-frame",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/integrations/jira/jira.ts:150",
+      "x-bundle-offset": 12404582
+    },
+    "jira.issueCommentsStream": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_3"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "chunk"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_4"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "end"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        }
+      ],
+      "x-kind": "stream-frame",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/integrations/jira/jira.ts:202",
+      "x-bundle-offset": 12405519
+    }
+  }
+}

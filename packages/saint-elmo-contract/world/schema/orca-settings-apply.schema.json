@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "orca-settings-apply.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["revision", "changes", "confirmed"],
+  "properties": {
+    "revision": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "confirmed": {"const": true},
+    "changes": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"pattern": "^[A-Za-z][A-Za-z0-9]*(\\.[A-Za-z][A-Za-z0-9]*)*$"},
+      "additionalProperties": {
+        "anyOf": [{"$ref": "settings-form.schema.json#/$defs/Value"}, {"type": "null"}]
+      }
+    }
+  }
+}

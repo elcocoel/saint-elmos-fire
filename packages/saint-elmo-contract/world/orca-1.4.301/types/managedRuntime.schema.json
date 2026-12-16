@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "managedRuntime",
+  "$defs": {
+    "ManagedRuntimeInstallState_1": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "number"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "downloadBytes": {
+          "type": "number"
+        },
+        "installedVersion": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "installedCurrent": {
+          "type": "boolean"
+        },
+        "damaged": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "canRemove": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "external"
+            },
+            {
+              "const": "managed"
+            }
+          ]
+        },
+        "operation": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ManagedRuntimeOperation_2"
+            }
+          ]
+        },
+        "program": {
+          "enum": [
+            "server",
+            "cli"
+          ]
+        },
+        "updatesAutomatically": {
+          "const": true
+        }
+      },
+      "required": [
+        "agent",
+        "revision",
+        "available",
+        "version",
+        "installedVersion",
+        "installedCurrent",
+        "source",
+        "operation"
+      ]
+    },
+    "ManagedRuntimeOperation_2": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "const": "remove"
+            },
+            {
+              "const": "install"
+            }
+          ]
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "const": "succeeded"
+            },
+            {
+              "const": "failed"
+            },
+            {
+              "const": "cancelled"
+            },
+            {
+              "const": "verifying"
+            },
+            {
+              "const": "downloading"
+            },
+            {
+              "const": "extracting"
+            },
+            {
+              "const": "removing"
+            }
+          ]
+        },
+        "downloadedBytes": {
+          "type": "number"
+        },
+        "totalBytes": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "phase",
+        "downloadedBytes",
+        "totalBytes"
+      ]
+    },
+    "managedRuntime.subscribe": {
+      "$ref": "#/$defs/ManagedRuntimeInstallState_1",
+      "x-kind": "stream-frame",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/host-management/managed-runtime-install.ts:70",
+      "x-bundle-offset": 12628550
+    }
+  }
+}

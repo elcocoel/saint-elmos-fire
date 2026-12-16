@@ -1,0 +1,12 @@
+{
+  "version":1,"home":"copilot","section":"lsp","kind":"list-with-details","families":["hostServices"],
+  "header":{"title":"Language servers","search":{"label":"Find a language server","fields":["name","languages"]}},
+  "collections":[{"id":"servers","family":"hostServices","entity":"languageServer","scope":"workspace","row":{
+    "title":"name","titleMark":true,"fallback":"Language server","meta":[{"field":"origin","format":"text","label":"Source"},
+      {"field":"status","format":"text","label":"Configuration"}],
+    "dot":{"field":"status","tones":{"Enabled":"positive","Disabled":"neutral"}}}}],
+  "detail":{"blocks":[{"id":"languages","label":"Languages and extensions","kind":"text","field":"languages","mark":true}]},
+  "actions":[],
+  "states":{"empty":"No language servers configured.","noMatches":"No matching language servers.","loading":"Loading language servers…",
+    "unavailable":"Language server configuration is unavailable.","previewEmpty":"No server details.","actionFailed":"Couldn’t load servers."}
+}

@@ -1,0 +1,30 @@
+@media (max-width: 820px) {
+  .compact-transcript-content {
+    padding: var(--s6) var(--s4);
+  }
+}
+
+/**
+ * The transcript's empty row. One shape, three sets of words — a conversation,
+ * a room, and a Council each say something different and none of them owns the
+ * markup. Authored on the token rail so a door never carries the literals.
+ */
+.se-transcript-empty {
+  border-left: 2px solid var(--border); /* token-exempt — canonical transcript rule */
+  padding-left: var(--s6);
+}
+
+.se-transcript-empty__title {
+  margin-bottom: var(--s1);
+  color: var(--text-tertiary);
+  font-family: var(--tracked-font-family);
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-widest);
+  text-transform: uppercase;
+}
+
+.se-transcript-empty__body {
+  color: var(--text-secondary);
+  font-size: var(--body-medium-size);
+  line-height: calc(var(--body-medium-size) + var(--line-spacing-body));
+}

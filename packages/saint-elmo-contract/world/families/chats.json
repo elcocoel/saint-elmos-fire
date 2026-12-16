@@ -1,0 +1,633 @@
+{
+  "family": "chats",
+  "title": "Chats: the conversation, its turns and items, the queue, approvals and questions, options, child work",
+  "status": "partial: talk, queue, approvals, options, rename, close/reopen, hand-off and outline work today on Orca's one-off calls; the live part moves to streams",
+  "gate": false,
+  "claims": ["agentSession", "agentSessionAttachment", "nativeChat", "linkPreview.get", "reference", "skills", "artifacts.getPublishedLink", "artifacts.share"],
+  "entities": [
+    {"name": "SessionContext", "schema": "world.schema.json#/$defs/SessionContext", "ahp": "Observed native context counts"},
+    {"name": "SessionTasks", "schema": "world.schema.json#/$defs/SessionTasks", "ahp": "Native background work journal"},
+    {"name": "NativeCommand", "schema": "world.schema.json#/$defs/NativeCommand"},
+    {"name": "BackgroundAgentGroup", "schema": "world.schema.json#/$defs/BackgroundAgentGroup"},
+    {"name": "SessionPlan", "schema": "world.schema.json#/$defs/SessionPlan"},
+    {"name": "ModelChoice", "schema": "world.schema.json#/$defs/ModelChoice"},
+    {"name": "AgentSkill", "schema": "world.schema.json#/$defs/AgentSkill"},
+    {"name": "SessionTreeNode", "schema": "world.schema.json#/$defs/SessionTreeNode", "ahp": "Pi journal via chat-scoped x-saint-elmo/world"},
+    {
+      "name": "Chat",
+      "schema": "world.schema.json#/$defs/Chat",
+      "orca": {
+        "streams": [
+          "agentSession.subscribeStatus",
+          "agentSession.subscribe"
+        ],
+        "reads": [
+          "agentSession.options",
+          "agentSession.modelCatalog",
+          "agentSession.commands",
+          "agentSession.currentRequests",
+          "agentSession.handoffStatus"
+        ]
+      },
+      "ahp": "SessionSummary + ChatState (one session, one chat), _meta saint-elmo/status, tree, agentRef, continues",
+      "from": [
+        {
+          "stream": "agentSession.subscribeStatus",
+          "records": {
+            "snapshot": "sessions[]",
+            "status": "session"
+          },
+          "const": {
+            "home": "orca"
+          },
+          "fields": {
+            "id": "sessionId",
+            "workspace": "workspaceId",
+            "agent": "agent",
+            "activity": "status",
+            "title": "conversationName",
+            "lastMessage": "lastAssistantMessage",
+            "latestPrompt": "latestPrompt",
+            "tool.name": "toolName",
+            "tool.input": "toolInput",
+            "turnOutcome": "turnOutcome",
+            "options.model": "model",
+            "options.effort": "effort",
+            "options.permissionMode": "permissionMode",
+            "options.interactionMode": "interactionMode",
+            "options.fastMode": "fastMode",
+            "options.serviceTier": "serviceTier",
+            "lastActiveAt": "statusStartedAt",
+            "backgroundTasks": "backgroundTasks",
+            "children": "children",
+            "launchDirectory": "launchDirectory",
+            "namingError": "namingError",
+            "providerSession": "providerSession",
+            "restartResume": "restartResume",
+            "rewindBlockedReason": "rewindBlockedReason",
+            "runtimePermission": "runtimePermission",
+            "sleptAt": "sleptAt",
+            "stopping": "stopping",
+            "usageLimitContinue": "usageLimitContinue",
+            "hostExecutionOwned": "hostExecutionOwned",
+            "hostExecutionPhase": "hostExecutionPhase",
+            "hostProgram": "hostProgram",
+            "updatedAt": "updatedAt",
+            "options.reportedModel": "reportedModel"
+          },
+          "map": {
+            "options.fastMode": {
+              "on": true,
+              "off": false
+            }
+          }
+        },
+        {
+          "stream": "agentSession.subscribe",
+          "records": {
+            "snapshot": "page",
+            "reset": "page"
+          },
+          "const": {
+            "home": "orca"
+          },
+          "fields": {
+            "id": "sessionId",
+            "options.context.usedTokens": "latestTurn.turn.contextUsage.used.usedTokens",
+            "options.context.windowTokens": "latestTurn.turn.contextUsage.used.windowTokens",
+            "options.context.percentage": "latestTurn.turn.contextUsage.used.percentage",
+            "journal.working": "working",
+            "journal.actionablePromptIds": "actionablePromptIds",
+            "journal.backgroundTasks": "backgroundTasks",
+            "journal.direction": "direction",
+            "journal.epoch": "epoch",
+            "journal.fence": "fence",
+            "journal.hasNewer": "hasNewer",
+            "journal.hasOlder": "hasOlder",
+            "journal.hostNow": "hostNow",
+            "journal.subagentRoster": "subagentRoster",
+            "journal.submissions": "submissions",
+            "journal.latestTurn": "latestTurn",
+            "journal.window": "window",
+            "journal.cursor": "liveCursor",
+            "queue.queuedMessages": "queuedMessages",
+            "queue.queuePause": "queuePause",
+            "queue.nextQueuedMessageId": "nextQueuedMessageId"
+          },
+          "note": "Report fields shown here. The engine uses the options meter's same projection for estimates and category breakdowns.",
+          "ignore": [
+            "items",
+            "removedItemIds"
+          ]
+        },
+        {
+          "stream": "agentSession.subscribe",
+          "records": {
+            "snapshot": "",
+            "reset": "",
+            "batch": ""
+          },
+          "fields": {
+            "id": "sessionId",
+            "journal.working": "working",
+            "journal.activity": "activity",
+            "journal.commands": "commands",
+            "journal.commandsChanged": "commandsChanged",
+            "journal.latestTurn": "latestTurn",
+            "journal.fence": "fence",
+            "journal.hostNow": "hostNow",
+            "journal.backgroundTasks": "backgroundTasks",
+            "journal.hasNewer": "hasNewer",
+            "journal.actionablePromptIds": "actionablePromptIds",
+            "queue.queuedMessages": "queuedMessages",
+            "queue.queuePause": "queuePause",
+            "queue.nextQueuedMessageId": "nextQueuedMessageId",
+            "requestSnapshot": "currentRequests"
+          },
+          "const": {
+            "home": "orca"
+          },
+          "ignore": [
+            "type",
+            "batch",
+            "page",
+            "reset"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ChatOptions",
+      "schema": "world.schema.json#/$defs/ChatOptions",
+      "orca": {
+        "reads": [
+          "agentSession.options"
+        ]
+      },
+      "from": [
+        {
+          "stream": "agentSession.options",
+          "records": {
+            "result": "current"
+          },
+          "fields": {
+            "model": "model",
+            "effort": "effort",
+            "permissionMode": "permissionMode",
+            "reportedPermissionMode": "reportedPermissionMode",
+            "interactionMode": "interactionMode",
+            "fastMode": "fastMode",
+            "serviceTier": "serviceTier",
+            "acceptedInputSources": "acceptedInputSources",
+            "confirmed": "confirmed",
+            "defaulted": "defaulted",
+            "fastModeState": "fastModeState",
+            "reportedEffort": "reportedEffort",
+            "reportedModel": "reportedModel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Item",
+      "schema": "world.schema.json#/$defs/Item",
+      "orca": {
+        "streams": [
+          "agentSession.subscribe"
+        ],
+        "reads": [
+          "agentSession.history",
+          "agentSession.item",
+          "agentSession.conversationOutline"
+        ]
+      },
+      "ahp": "ResponsePart / Turn actions; x-saint-elmo/item",
+      "note": "The engine's normalize_item forwards the journal body, including orchestration sources. Typed user-role arrivals are drawn by OrcaAgentMessageCard.",
+      "from": [
+        {
+          "stream": "agentSession.subscribe",
+          "records": {
+            "snapshot": "page.items[]",
+            "reset": "page.items[]",
+            "batch": "batch.items[]"
+          },
+          "fields": {
+            "itemId": "itemId",
+            "kind": "body.kind",
+            "revision": "revision",
+            "sequence": "sequence",
+            "observedAt": "observedAt",
+            "role": "body.role",
+            "orca.body.from": "body.from",
+            "orca.body.worker": "body.worker",
+            "orca.body.agent": "body.agent",
+            "attempt": "attempt",
+            "providerParentRef": "providerParentRef",
+            "recovered": "recovered",
+            "recoveredAt": "recoveredAt",
+            "sequenceIndex": "sequenceIndex",
+            "shortened": "shortened",
+            "textAppend": "textAppend",
+            "turnScope": "turnScope",
+            "producer.agentId": "agentId",
+            "producer.parentAgentId": "parentAgentId",
+            "producer.kind": "producerKind"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Turn",
+      "schema": "world.schema.json#/$defs/Turn",
+      "orca": {
+        "streams": [
+          "agentSession.subscribe",
+          "agentSession.subscribeTurnCompletions"
+        ]
+      },
+      "from": [
+        {
+          "stream": "agentSession.subscribe",
+          "records": {
+            "snapshot": "page.latestTurn",
+            "reset": "page.latestTurn",
+            "batch": "latestTurn"
+          },
+          "const": {
+            "home": "orca"
+          },
+          "fields": {
+            "id": "itemId",
+            "state": "turn.state",
+            "outcome": "turn.outcome",
+            "userItem": "turn.userItemId",
+            "startedAt": "turn.startedAt",
+            "endedAt": "turn.completedAt",
+            "context": "turn.contextUsage"
+          },
+          "ignore": [
+            "observedAt"
+          ]
+        },
+        {
+          "stream": "agentSession.subscribeTurnCompletions",
+          "records": {
+            "completion": "completion"
+          },
+          "fields": {
+            "id": "turnId",
+            "turnId": "turnId",
+            "chat": "sessionId",
+            "endedAt": "completedAt",
+            "outcome": "outcome",
+            "scope": "scope",
+            "journalCursor": "journalCursor",
+            "awaitingUser": "awaitingUser"
+          },
+          "const": {
+            "home": "orca",
+            "state": "completed"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Queue",
+      "schema": "world.schema.json#/$defs/Queue",
+      "orca": {
+        "streams": [
+          "agentSession.subscribe"
+        ]
+      },
+      "ahp": "queuedMessages, _meta saint-elmo/queue"
+    },
+    {
+      "name": "Request",
+      "schema": "world.schema.json#/$defs/Request",
+      "orca": {
+        "streams": [
+          "agentSession.subscribe"
+        ],
+        "reads": [
+          "agentSession.currentRequests"
+        ]
+      },
+      "ahp": "pending tool confirmation; chat/inputRequested",
+      "note": "The versioned read returns JSON pieces of pending journal items. Map itemId to id and item, revision as-is, and body.kind, title, detail and options through the existing approval view."
+    },
+    {
+      "name": "RequestSnapshot",
+      "schema": "world.schema.json#/$defs/RequestSnapshot",
+      "from": [
+        {
+          "stream": "agentSession.subscribe",
+          "records": {
+            "snapshot": "currentRequests",
+            "reset": "currentRequests",
+            "batch": "currentRequests"
+          },
+          "fields": {
+            "chat": "sessionId",
+            "version": "version",
+            "epoch": "epoch",
+            "publisher": "publisher",
+            "revision": "revision",
+            "owner": "owner",
+            "contract": "contract"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ChildWork",
+      "schema": "world.schema.json#/$defs/ChildWork",
+      "orca": {
+        "streams": [
+          "agentSession.subscribe",
+          "agentSession.subscribeStatus"
+        ]
+      },
+      "ahp": "chat/backgroundWorkSet",
+      "from": [
+        {
+          "stream": "agentSession.subscribe",
+          "records": {
+            "snapshot": "backgroundTasks.children[]",
+            "reset": "backgroundTasks.children[]",
+            "batch": "backgroundTasks.children[]"
+          },
+          "fields": {
+            "id": "id",
+            "providerId": "providerId",
+            "kind": "kind",
+            "title": "name",
+            "state": "state",
+            "membership": "membership",
+            "outcome": "outcome",
+            "parent": "parentChildWorkId",
+            "stoppable": "stoppable",
+            "invocation": "invocation",
+            "startedAt": "firstObservedAt",
+            "settledAt": "settledAt",
+            "totalTokens": "totalTokens",
+            "agentType": "agentType",
+            "description": "description",
+            "lastMessage": "lastMessage",
+            "model": "model",
+            "observedAt": "observedAt",
+            "operation": "operation",
+            "workId": "id"
+          }
+        },
+        {
+          "stream": "agentSession.subscribe",
+          "records": {
+            "snapshot": "backgroundTasks.tasks[]",
+            "reset": "backgroundTasks.tasks[]",
+            "batch": "backgroundTasks.tasks[]"
+          },
+          "const": {
+            "membership": "live"
+          },
+          "fields": {
+            "id": "id",
+            "kind": "kind",
+            "title": "name",
+            "state": "state",
+            "stoppable": "stoppable",
+            "startedAt": "startedAt",
+            "totalTokens": "totalTokens",
+            "description": "description",
+            "workId": "id"
+          }
+        },
+        {
+          "stream": "agentSession.subscribe",
+          "records": {
+            "snapshot": "backgroundTasks.settledTasks[]",
+            "reset": "backgroundTasks.settledTasks[]",
+            "batch": "backgroundTasks.settledTasks[]"
+          },
+          "const": {
+            "membership": "settled"
+          },
+          "fields": {
+            "id": "id",
+            "kind": "kind",
+            "title": "name",
+            "state": "state",
+            "stoppable": "stoppable",
+            "startedAt": "startedAt",
+            "totalTokens": "totalTokens",
+            "description": "description",
+            "workId": "id"
+          }
+        }
+      ]
+    },
+    {
+      "name": "QueuedMessage",
+      "schema": "world.schema.json#/$defs/QueuedMessage",
+      "from": [
+        {
+          "stream": "agentSession.subscribe",
+          "records": {
+            "snapshot": "page.queuedMessages[]",
+            "reset": "page.queuedMessages[]",
+            "batch": "queuedMessages[]"
+          },
+          "fields": {
+            "id": "messageId",
+            "messageId": "messageId",
+            "position": "position",
+            "body": "body",
+            "state": "state",
+            "paused": "paused",
+            "pausedReason": "pausedReason",
+            "returnedReason": "returnedReason",
+            "returnedRejection": "returnedRejection"
+          },
+          "const": {
+            "home": "orca"
+          }
+        }
+      ]
+    },
+    {
+      "name": "NativeTranscript",
+      "schema": "world.schema.json#/$defs/NativeTranscript",
+      "from": [
+        {
+          "stream": "nativeChat.subscribe",
+          "records": {
+            "snapshot": "",
+            "replacement": "",
+            "appended": ""
+          },
+          "fields": {
+            "messages": "messages",
+            "hasMore": "hasMore",
+            "beforeOffset": "beforeOffset",
+            "pending": "pending",
+            "resumed": "resumed",
+            "error": "error",
+            "lifecycle": "lifecycle"
+          },
+          "const": {
+            "home": "orca",
+            "id": "recorded-native-transcript"
+          },
+          "ignore": [
+            "type"
+          ]
+        }
+      ],
+      "orca": {
+        "reads": [
+          "nativeChat.readSession"
+        ]
+      }
+    },
+    {"name": "Skill", "schema": "world.schema.json#/$defs/Skill", "from": [{"stream": "skills.discover", "records": {"result": "skills[]"}, "const": {"home": "orca"}, "fields": {"id": "id", "name": "name", "description": "description", "sourceKind": "sourceKind", "sourceLabel": "sourceLabel", "providers": "providers", "installed": "installed", "updatedAt": "updatedAt"}, "ignore": {"rootPath": "Absolute host path", "directoryPath": "Absolute host path", "skillFilePath": "Absolute host path", "rootPaths": "Absolute host paths"}}]},
+    {"name": "SkillCatalog", "schema": "world.schema.json#/$defs/SkillCatalog", "from": [{"stream": "skills.discover", "records": {"result": ""}, "const": {"home": "orca", "id": "skills"}, "fields": {"skills": "skills", "sources": "sources", "scannedAt": "scannedAt"}}]}
+  ],
+  "commands": [
+    {"name": "chats.nod.ask", "authority": "home", "target": "none", "effect": "write", "home": "nod", "homeMethod": "x-saint-elmo/ask open", "engine": "POST /api/commands", "params": "nod-arguments.schema.json#/$defs/Opening", "result": "nod-arguments.schema.json#/$defs/Opened", "status": "done", "timeoutSeconds": 30, "agency": false, "userOnly": true},
+    {"name": "chats.nod.stopTask", "authority": "home", "target": "childWork", "effect": "write", "home": "nod", "homeMethod": "x-saint-elmo/schedule stopTask", "engine": "POST /api/commands", "params": "nod-arguments.schema.json#/$defs/NoArguments", "result": "nod-arguments.schema.json#/$defs/OK", "status": "done", "timeoutSeconds": 15, "agency": true, "confirm": "human", "agencyRule": "C1"},
+    {"name": "history.resumeInChat", "authority": "home", "target": "vaultRecord", "targetArgument": "record", "effect": "write", "orca": {"methods": ["aiVault.listSessions", "worktree.list", "agentSession.createSupport", "agentSession.create"]}, "engine": "POST /api/history/resume-chat", "params": "history-arguments.schema.json#/$defs/SavedTarget", "result": "history-arguments.schema.json#/$defs/OpenedChat", "status": "done", "ui": {"file": "packages/saint-elmo-contract/world/homes/orca/agents.json", "uses": "history.resumeInChat"}, "agency": false, "agencyRule": "R2"},
+    {"name": "history.prepareHandoff", "authority": "home", "target": "vaultRecord", "targetArgument": "record", "effect": "read", "orca": {"methods": ["aiVault.listSessions", "worktree.list", "agentSession.agents", "preflight.detectAgents", "settings.getAgentLaunch"]}, "engine": "GET /api/history/handoff", "params": "history-arguments.schema.json#/$defs/SavedTarget", "status": "done", "ui": {"file": "packages/saint-elmo-contract/world/homes/orca/agents.json", "uses": "history.prepareHandoff"}},
+    {"name": "history.startHandoff", "authority": "home", "target": "vaultRecord", "targetArgument": "record", "effect": "write", "orca": {"methods": ["aiVault.listSessions", "worktree.list", "agentSession.agents", "preflight.detectAgents", "agent.launch"]}, "engine": "POST /api/history/handoff", "params": "history-arguments.schema.json#/$defs/StartHandoff", "result": "history-arguments.schema.json#/$defs/OpenedChat", "status": "done", "ui": {"file": "packages/saint-elmo-contract/world/homes/orca/agents.json", "uses": "history.startHandoff"}, "agency": false, "agencyRule": "R2"},
+    {"name": "skills.discover", "authority": "home", "target": "chat", "effect": "read", "orca": {"method": "skills.discover"}, "engine": "GET /api/chats/{chat}/files/skills", "ui": {"file": "packages/files/src/file-search.ts", "uses": "'skills'"}, "status": "done"},
+    {"name": "chats.accountUsage", "authority": "home", "target": "chat", "effect": "read", "orca": {"method": "agentSession.accountUsage"}, "engine": "GET /api/chats/{session_id}/usage", "ui": {"file": "packages/orca-client/src/usage-api.ts", "uses": "encodeURIComponent(sessionId)}/usage"}, "status": "done", "note": "Live-enabled doors display the selected local Codex chat's own rate limits when Orca returns them."},
+    {"name": "chats.start", "authority": "home", "target": "workspace", "effect": "write", "agency": true, "orca": {"method": "agent.launch", "note": "agentSession.create for attach; agent.launch carries placement and operationId"}, "ahp": {"capability": "start", "uses": ["createSession"]}, "engine": "POST /api/workspaces/start", "ui": {"file": "packages/orca-client/src/chat-lifecycle-api.ts", "uses": "/api/workspaces/start"}, "params": "history-arguments.schema.json#/$defs/WorkspaceChatStart", "result": "history-arguments.schema.json#/$defs/WorkspaceChatStarted", "status": "done", "userArguments": ["prompt"]},
+    {"name": "chats.send", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.send", "note": "check the inner ok: a successful RPC can carry a refusal"}, "ahp": {"uses": ["chat/turnStarted", "chat/pendingMessageSet"]}, "engine": "POST /api/turn", "ui": {"file": "packages/orca-client/src/companion-api.ts", "uses": "/api/turn"}, "status": "done", "agency": false, "agencyRule": "R2"},
+    {"name": "chats.stop", "authority": "home", "target": "chat", "effect": "write", "confirm": "human", "orca": {"method": "agentSession.cancel"}, "ahp": {"uses": ["chat/turnCancelled"]}, "engine": "POST /api/cancel", "ui": {"file": "packages/composer-voice/lift/src/viewmodels/useSwitchBoardVM.ts", "uses": "/api/cancel"}, "status": "done", "agency": true, "agencyRule": "C1"},
+    {"name": "chats.approve", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.respondToApproval"}, "ahp": {"uses": ["chat/toolCallConfirmed"]}, "engine": "POST /api/chats/{chat}/approvals/{item_id}", "ui": {"file": "packages/composer-voice/src/WatchedPaneState.tsx", "uses": "approvals/"}, "status": "done", "agency": false, "agencyRule": "R2"},
+    {"name": "chats.answer", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.respondToQuestion"}, "ahp": {"capability": "questions", "uses": ["chat/inputAnswerChanged", "chat/inputCompleted"]}, "engine": "POST /api/chats/{chat}/requests/{item_id}/answer", "ui": {"file": "packages/composer-voice/src/LiveChatControls.tsx", "uses": "expectedRevision"}, "status": "done", "agency": false, "agencyRule": "R2"},
+    {"name": "chats.setOption", "params": "chat-option-arguments.schema.json#/$defs/SetOption", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.setOption", "note": "Provider selections are admitted against the current model before the fenced write."}, "ahp": {"capability": "models", "uses": ["chat/configChanged"]}, "engine": "POST /api/chats/{session_id}/options", "ui": {"file": "packages/orca-client/src/chat-settings.ts", "uses": "/options"}, "status": "done", "agency": true, "agencyRule": "A4"},
+    {"name": "chats.item", "authority": "home", "target": "chat", "effect": "read", "orca": {"method": "agentSession.item"}, "engine": "GET /api/orca/composer/{session_id}/item", "ui": {"file": "packages/transcript/src/orca/components/native-chat/MessageActions.tsx", "uses": "readComposerItem"}, "status": "done", "note": "Scoped journal detail for message copy and on-demand tool output."},
+    {"name": "chats.previewSessionBranch", "authority": "home", "target": "chat", "effect": "read", "home": "pi", "homeMethod": "x-saint-elmo/sessionTree preview", "engine": "POST /api/commands", "params": "session-branch.schema.json#/$defs/Preview", "result": "session-branch.schema.json#/$defs/Branch", "status": "done", "timeoutSeconds": 10},
+    {"name":"chats.pi.listPrompts","authority":"home","target":"chat","effect":"read","home":"pi","homeMethod":"x-saint-elmo/composerPrompts list","engine":"POST /api/commands","userOnly":true,"params":"pi-prompts.schema.json#/$defs/List","result":"pi-prompts.schema.json#/$defs/Commands",
+      "ui":{"file":"packages/composer-voice/src/LiveChatControls.tsx","uses":"chats.${promptHome}.listPrompts"},"status":"done","timeoutSeconds":35},
+    {"name": "chats.piSubagentOutput", "authority": "home", "target": "chat", "effect": "read", "home": "pi", "homeMethod": "x-saint-elmo/piSubagents output", "engine": "POST /api/commands", "params": "session-task.schema.json#/$defs/Select", "result": "session-task.schema.json#/$defs/Output", "status": "done", "timeoutSeconds": 10},
+    {"name": "chats.options", "result": "world.schema.json#/$defs/ChatOptions", "authority": "home", "target": "chat", "effect": "read", "orca": {"methods": ["agentSession.options", "agentSession.modelCatalog"], "note": "The model picker maps models[].serviceTiers and current.serviceTier to its Speed choices, chatEfforts to Effort, and fastModeSupport to the fast toggle."}, "engine": "GET /api/chats/{session_id}/options", "ui": {"file": "packages/orca-client/src/orca-tree.ts", "uses": "/options"}, "status": "done"},
+    {"name": "chats.rename", "authority": "home", "target": "chat", "effect": "write", "agency": true, "undo": true, "orca": {"method": "agentSession.rename"}, "ahp": {"capability": "rename", "uses": ["session/titleChanged"]}, "engine": "POST /api/chats/{id}/rename", "ui": {"file": "packages/orca-client/src/chat-rename.ts", "uses": "/rename"}, "status": "done"},
+    {"name":"chats.opencode.rename","home":"opencode","homeMethod":"x-saint-elmo/opencodeSession rename","authority":"home",
+      "target":"chat","effect":"write","engine":"POST /api/commands","status":"done","userOnly":true,"timeoutSeconds":15,
+      "params":"opencode-arguments.schema.json#/$defs/SessionRename","result":"opencode-arguments.schema.json#/$defs/SessionRename"},
+    {"name":"chats.opencode.delete","home":"opencode","homeMethod":"x-saint-elmo/opencodeSession delete","authority":"home",
+      "target":"chat","effect":"destructive","confirm":"human","engine":"POST /api/commands","status":"done","userOnly":true,"timeoutSeconds":25,
+      "params":"opencode-arguments.schema.json#/$defs/SessionDelete","result":"opencode-arguments.schema.json#/$defs/SessionDeleted"},
+    {"name": "chats.close", "authority": "home", "target": "chat", "effect": "destructive", "confirm": "human", "agency": true, "orca": {"method": "agentSession.close"}, "ahp": {"capability": "closeReopen", "uses": ["x-saint-elmo/close"]}, "engine": "POST /api/chats/{session_id}/close", "ui": {"file": "packages/orca-client/src/chat-lifecycle-api.ts", "uses": "'close'"}, "status": "done"},
+    {"name": "chats.reopen", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.reveal"}, "ahp": {"capability": "closeReopen", "uses": ["x-saint-elmo/reopen"]}, "engine": "POST /api/chats/{session_id}/reopen", "ui": {"file": "packages/orca-client/src/chat-lifecycle-api.ts", "uses": "'reopen'"}, "status": "done", "agency": false, "agencyRule": "R9"},
+    {"name": "chats.reveal", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.reveal", "note": "Open in Orca: fails while Orca runs headless; frozen until parity"}, "ahp": {"capability": "reveal", "uses": ["x-saint-elmo/reveal"]}, "engine": "POST /api/orca/open", "ui": {"file": "packages/orca-client/src/chat-lifecycle-api.ts", "uses": "/api/orca/open"}, "status": "partial", "agency": true, "agencyRule": "A1"},
+    {"name": "chats.handoff", "authority": "home", "target": "chat", "effect": "write", "orca": {"methods": ["agentSession.continuationContext", "agent.launch"]}, "ahp": {"capability": "handoff", "uses": ["x-saint-elmo/handoffContext", "createSession"]}, "engine": "POST /api/chats/{session_id}/handoff", "ui": {"file": "packages/orca-client/src/handoff-api.ts", "uses": "/handoff"}, "status": "done", "agency": false, "agencyRule": "R2"},
+    {"name": "chats.copilotTaskOutput", "authority": "home", "target": "chat", "effect": "read", "home": "copilot", "homeMethod": "x-saint-elmo/tasks output", "engine": "POST /api/commands", "params": "copilot-arguments.schema.json#/$defs/TaskOutputArgs", "result": "copilot-arguments.schema.json#/$defs/TaskOutput", "status": "done", "timeoutSeconds": 10},
+    {"name": "chats.copilotTimeline", "authority": "home", "target": "chat", "effect": "read", "home": "copilot", "homeMethod": "x-saint-elmo/timeline page", "engine": "POST /api/commands", "params": "thread.schema.json#/$defs/PageArgs", "result": "thread.schema.json#/$defs/Page", "ui": {"file": "packages/saint-elmo-contract/world/homes/copilot/copilot.timeline.json", "uses": "chats.copilotTimeline"}, "status": "done", "timeoutSeconds": 10},
+    {"name": "chats.history", "authority": "home", "target": "chat", "effect": "read", "orca": {"method": "agentSession.history"}, "ahp": {"capability": "olderHistory", "uses": ["fetchTurns"]}, "engine": "GET /api/chats/{session_id}/history", "params": "thread.schema.json#/$defs/PageArgs", "result": "thread.schema.json#/$defs/Page", "ui": {"file": "packages/side-pane/src/chat-navigator.ts", "uses": "/history"}, "status": "done"},
+    {"name": "chats.outline", "authority": "home", "target": "chat", "effect": "read", "orca": {"method": "agentSession.conversationOutline"}, "ahp": {"capability": "outline", "uses": ["x-saint-elmo/outline"]}, "engine": "GET /api/chats/{session_id}/outline", "ui": {"file": "packages/side-pane/src/chat-navigator.ts", "uses": "/outline"}, "status": "done"},
+    {"name": "chats.agents", "authority": "home", "target": "workspace", "effect": "read", "orca": {"methods": ["agentSession.agents", "agentSession.createSupport"]}, "engine": "GET /api/workspaces/agents", "ui": {"file": "packages/orca-client/src/chat-lifecycle-api.ts", "uses": "/api/workspaces/agents"}, "status": "done"},
+    {"name": "chats.fork", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.create", "note": "Source assistant response and provider copy; Fire opens the resulting chat."}, "engine": "POST /api/chats/{session_id}/fork", "ui": {"file": "packages/orca-client/src/live-chat-controls.ts", "uses": "chat(id, 'fork')"}, "status": "done", "agency": false, "agencyRule": "R2"},
+    {"name": "chats.autoName", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.regenerateName"}, "engine": "POST /api/chats/{session_id}/regenerate-name", "ui": {"file": "packages/orca-client/src/live-chat-controls.ts", "uses": "chat(id, 'regenerate-name')"}, "status": "done", "agency": true, "agencyRule": "A1"},
+    {"name": "chats.handoffStatus", "authority": "home", "target": "chat", "effect": "read", "orca": {"method": "agentSession.handoffStatus"}, "engine": "GET /api/chats/{session_id}/handoff-status", "ui": {"file": "packages/transcript/src/orca/components/native-chat/useHandoffProgress.ts", "uses": "readHandoffStatus(chatId)"}, "status": "done"},
+    {"name": "chats.rewind", "authority": "home", "target": "chat", "effect": "destructive", "orca": {"method": "agentSession.rewind"}, "engine": "POST /api/chats/{chat}/rewind", "ui": {"file": "packages/composer-voice/src/ChatFloor.tsx", "uses": "'rewind'"}, "confirm": "human", "status": "done", "agency": true, "agencyRule": "C1"},
+    {"name": "chats.command", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.conversationCommand", "note": "clear, compact"}, "engine": "POST /api/chats/{chat}/conversation-command", "ui": {"file": "packages/composer-voice/src/LiveChatControls.tsx", "uses": "'conversation-command'"}, "status": "done", "agency": false, "agencyRule": "R2"},
+    {"name": "chats.commands", "authority": "home", "target": "chat", "effect": "read", "orca": {"method": "agentSession.commands"}, "engine": "GET /api/chats/{chat}/commands", "ui": {"file": "packages/composer-voice/src/LiveChatControls.tsx", "uses": "'commands'"}, "status": "done"},
+    {"name": "chats.goal", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.threadGoal"}, "engine": "POST /api/chats/{chat}/goal", "ui": {"file": "packages/composer-voice/src/LiveChatControls.tsx", "uses": "'goal'"}, "status": "done", "agency": false, "agencyRule": "R2"},
+    {"name": "chats.acknowledge", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.acknowledgeAttention"}, "engine": "POST /api/chats/{session_id}/acknowledge-attention", "ui": {"file": "packages/orca-client/src/orca-live.ts", "uses": "/acknowledge-attention"}, "status": "done", "note": "Fire sends the observed journal cursor when the chat is visible in a focused window, behind FIRE_ORCA_LIVE", "agency": false, "agencyRule": "R8"},
+    {"name": "chats.cancelRequest", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.cancel"}, "engine": "POST /api/chats/{chat}/requests/{item_id}/cancel", "ui": {"file": "packages/composer-voice/src/LiveChatControls.tsx", "uses": "cancelRequest"}, "status": "done", "agency": true, "agencyRule": "A4"},
+    {"name": "chats.stopTask", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.cancel"}, "engine": "POST /api/chats/{chat}/tasks/stop", "ui": {"file": "packages/transcript/src/OrcaConversationTranscript.tsx", "uses": "'tasks/stop'"}, "status": "done", "agency": true, "confirm": "human", "agencyRule": "C1"},
+    {"name": "chats.restart", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "agentSession.restartContinue"}, "engine": "POST /api/orca/restart-offers/continue", "ui": {"file": "packages/composer-voice/src/LiveChatControls.tsx", "uses": "Continue selected"}, "status": "done", "agency": false, "agencyRule": "R2"},
+    {"name": "chats.restartOffers", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "agentSession.restartResumable"}, "engine": "GET /api/orca/restart-offers", "ui": {"file": "packages/composer-voice/src/LiveChatControls.tsx", "uses": "'restart-offers'"}, "status": "done"},
+    {"name": "chats.dismissRestartOffers", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "agentSession.restartResumableDismiss"}, "engine": "POST /api/orca/restart-offers/dismiss", "ui": {"file": "packages/composer-voice/src/LiveChatControls.tsx", "uses": "Dismiss all"}, "status": "done", "agency": true, "agencyRule": "A4"},
+    {"name": "chats.continueInterrupted", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.continueInterrupted"}, "engine": "POST /api/chats/{chat}/continue-interrupted", "ui": {"file": "packages/transcript/src/OrcaConversationTranscript.tsx", "uses": "'continue-interrupted'"}, "status": "done", "agency": false, "agencyRule": "R2"},
+    {"name": "chats.cancelUsageContinuation", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.cancelUsageLimitContinue"}, "engine": "POST /api/chats/{chat}/cancel-usage-continuation", "ui": {"file": "packages/composer-voice/src/LiveChatControls.tsx", "uses": "'cancel-usage-continuation'"}, "status": "done", "note": "The observed turn and reset identify the timer. Orca ignores stale identities and publishes the resulting state through subscribeStatus.", "agency": true, "agencyRule": "A4"},
+    {"name": "queue.move", "authority": "home", "target": "queuedMessage", "effect": "write", "orca": {"method": "agentSession.queuedMessageMove"}, "ahp": {"capability": "queueEdit", "uses": ["chat/queuedMessagesReordered"]}, "engine": "POST /api/chats/{chat}/queue/{message_id}/move", "ui": {"file": "packages/composer-voice/src/queue-writes.ts", "uses": "'move'"}, "status": "done", "agency": false, "agencyRule": "R2"},
+    {"name": "queue.edit", "authority": "home", "target": "queuedMessage", "effect": "write", "orca": {"methods": ["agentSession.queuedMessageEditHold", "agentSession.queuedMessageUpdate"]}, "ahp": {"capability": "queueEdit", "uses": ["chat/pendingMessageSet"]}, "engine": "PUT /api/chats/{chat}/queue/{message_id}", "ui": {"file": "packages/composer-voice/src/queue-writes.ts", "uses": "'update'"}, "status": "done", "agency": false, "agencyRule": "R2"},
+    {"name": "queue.send", "authority": "home", "target": "queuedMessage", "effect": "write", "orca": {"method": "agentSession.queuedMessageSend"}, "ahp": {"capability": "steer", "uses": ["chat/pendingMessageSet"]}, "engine": "POST /api/chats/{chat}/queue/{message_id}/send", "ui": {"file": "packages/orca-client/src/companion-api.ts", "uses": "'/send'"}, "status": "done", "agency": false, "agencyRule": "R2"},
+    {"name": "queue.remove", "authority": "home", "target": "queuedMessage", "effect": "write", "orca": {"method": "agentSession.queuedMessageDelete"}, "engine": "DELETE /api/chats/{chat}/queue/{message_id}", "ui": {"file": "packages/orca-client/src/companion-api.ts", "uses": "messageId"}, "status": "done", "agency": false, "agencyRule": "R2"},
+    {"name": "queue.resume", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.queuedMessagesResume"}, "ahp": {"capability": "queuePause", "uses": ["x-saint-elmo/queueResume"]}, "engine": "POST /api/chats/{chat}/queue/resume", "ui": {"file": "packages/orca-client/src/companion-api.ts", "uses": "/resume"}, "status": "done", "agency": false, "agencyRule": "R2"},
+    {"name": "attachments.read", "authority": "home", "target": "chat", "effect": "read", "orca": {"methods": ["agentSessionAttachment.read", "agentSessionAttachment.readTextChunk"]}, "engine": "GET /api/chats/{chat}/attachment-text", "ui": {"file": "packages/composer-voice/src/ComposerAttachments.tsx", "uses": "NativeChatTextAttachmentPreview"}, "status": "done", "note": "Snapshot-checked text ranges serve preview, copy, save and draft checks. Image bytes for preview and composer copy are read at /api/chats/{chat}/image."},
+    {"name": "chats.readVisual", "authority": "home", "target": "chat", "effect": "read", "orca": {"method": "agentSession.readVisual"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "sessionId", "note": "HTML is returned as data. Orca applies its session-local visual path and revision checks.", "result": "agentSession.schema.json#/$defs/agentSession.readVisual"},
+    {"name": "chats.sendRecorded", "authority": "home", "target": "chat", "effect": "read", "orca": {"method": "agentSession.sendRecorded"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "sessionId", "note": "Queries whether a client message ID has a recorded delivery outcome."},
+    {"name": "chats.continuationContext", "authority": "home", "target": "chat", "effect": "read", "orca": {"method": "agentSession.continuationContext"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "sessionId"},
+    {"name": "chats.currentRequests", "authority": "home", "target": "chat", "effect": "read", "orca": {"method": "agentSession.currentRequests"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "sessionId"},
+    {"name": "chats.modelCatalog", "authority": "home", "target": "chat", "effect": "read", "orca": {"method": "agentSession.modelCatalog"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "sessionId"},
+    {"name": "chats.creationSupport", "authority": "home", "target": "workspace", "effect": "read", "orca": {"method": "agentSession.createSupport"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "worktree"},
+    {"name": "chats.hold", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.hold"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "targetArgument": "sessionId", "note": "Orca 1.4.255 acknowledges this compatibility call without taking control of input.", "agencyRule": "A1"},
+    {"name": "chats.release", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.release"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "targetArgument": "sessionId", "note": "Orca 1.4.255 acknowledges this compatibility call without transferring control of input.", "agencyRule": "A1"},
+    {"name": "chats.restartResume", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.restartResume"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "note": "Legacy compatibility call that initializes the restart state and returns an empty results list in Orca 1.4.255.", "agency": false, "agencyRule": "R2"},
+    {"name": "chats.sleepWorkspace", "authority": "home", "target": "workspace", "effect": "write", "orca": {"method": "agentSession.sleepWorkspace"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "confirm": "human", "agencyRule": "C1"},
+    {"name": "chats.adopt", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.ensure"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "agencyRule": "A1"},
+    {"name": "chats.create", "authority": "home", "target": "workspace", "effect": "write", "orca": {"method": "agentSession.create"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "worktree", "note": "Accepts Orca’s fork, first message and tab placement fields for side chats.", "agency": false, "agencyRule": "R2"},
+    {"name": "chats.unsubscribe", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.unsubscribe"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "sessionId", "note": "Connection-scoped in Orca. Close the Fire SSE reader to release its own subscription.", "agency": false, "agencyRule": "R8"},
+    {"name": "chats.holdQueuedEdit", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSession.queuedMessageEditHold"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R8"},
+    {"name": "chats.nativeRead", "authority": "home", "target": "providerConversation", "effect": "read", "orca": {"method": "nativeChat.readSession"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "sessionId", "note": "Resolves Orca provider transcripts by agent and session ID. The native stream is available through /api/orca/live."},
+    {"name": "chats.nativeUnsubscribe", "authority": "home", "target": "providerConversation", "effect": "write", "orca": {"method": "nativeChat.unsubscribe"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "note": "Connection-scoped. Close the Fire SSE reader to release its own subscription.", "agency": false, "agencyRule": "R8"},
+    {"name": "attachments.uploadStart", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSessionAttachment.uploadStart"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R8"},
+    {"name": "attachments.uploadAppend", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSessionAttachment.uploadAppend"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R8"},
+    {"name": "attachments.uploadCommit", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSessionAttachment.uploadCommit"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R8"},
+    {"name": "attachments.uploadAbort", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "agentSessionAttachment.uploadAbort"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R8"},
+    {"name": "chats.revealSession", "authority": "home", "target": "chat", "effect": "write", "agency": true, "engine": "POST /api/commands", "orcaCall": true, "orca": {"method": "agentSession.reveal"}, "status": "partial", "targetArgument": "sessionId", "note": "Call the host reveal RPC without launching the desktop application. Navigation is subject to the host's admission and capabilities.", "agencyRule": "A1"},
+    {"authority": "home", "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "name": "chats.linkPreview", "target": "none", "effect": "read", "orca": {"method": "linkPreview.get"}, "userOnly": true, "note": "The caller supplies a link for explicit preview. Orca performs its own network and destination checks."},
+    {"authority": "home", "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "name": "chats.artifactLink", "target": "none", "effect": "read", "orca": {"method": "artifacts.getPublishedLink"}, "note": "Orcad reports sharing unavailable on a headless host."},
+    {"authority": "home", "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "name": "chats.shareArtifact", "target": "none", "effect": "write", "confirm": "human", "orca": {"method": "artifacts.share"}, "note": "The human chooses whether to share a visual or file. Orcad requires a desktop host for cloud sharing.", "agency": false, "agencyRule": "R1"},
+    {"name": "chats.sessionOptions", "authority": "home", "target": "chat", "effect": "read", "engine": "POST /api/commands", "orcaCall": true, "orca": {"method": "agentSession.options"}, "status": "partial", "targetArgument": "sessionId"},
+    {"name": "reference.list", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "reference.list"}, "engine": "POST /api/commands", "status": "partial", "params": "integration-arguments.schema.json#/$defs/reference.list", "orcaCall": true, "timeoutSeconds": 15},
+    {"name": "reference.find", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "reference.find"}, "engine": "POST /api/commands", "status": "partial", "params": "integration-arguments.schema.json#/$defs/reference.find", "orcaCall": true, "timeoutSeconds": 15},
+    {"name": "skills.previewDelete", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "skills.previewDelete"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/skills.previewDelete", "userOnly": true},
+    {"name": "skills.delete", "authority": "home", "target": "none", "effect": "destructive", "orca": {"method": "skills.delete"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/skills.delete", "confirm": "human", "agency": false, "agencyRule": "R5"},
+    {"name": "skills.planBundledOrca", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "skills.planBundledOrca"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/skills.planBundledOrca", "userOnly": true},
+    {"name": "skills.executeBundledOrca", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "skills.executeBundledOrca"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/skills.executeBundledOrca", "agency": false, "agencyRule": "R2"},
+    {"name": "skills.autoUpdateBundledOrca", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "skills.autoUpdateBundledOrca"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/skills.autoUpdateBundledOrca", "agency": false, "agencyRule": "R5"},
+    {"name": "skills.share", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "skills.share"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/skills.share", "agency": false, "agencyRule": "R1"},
+    {"name": "skills.install", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "skills.install"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/skills.install", "agency": false, "agencyRule": "R5"},
+    {"name": "skills.installBundle", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "skills.installBundle"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/skills.installBundle", "agency": false, "agencyRule": "R5"},
+    {"name": "skills.cancelInstall", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "skills.cancelInstall"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/skills.cancelInstall", "agency": false, "agencyRule": "R5"},
+    {"name": "skills.getInstallProgress", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "skills.getInstallProgress"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/skills.getInstallProgress", "userOnly": true},
+    {"name": "skills.previewInstall", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "skills.previewInstall"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/skills.previewInstall", "userOnly": true},
+    {"name": "skills.removeInstall", "authority": "home", "target": "none", "effect": "destructive", "orca": {"method": "skills.removeInstall"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/skills.removeInstall", "confirm": "human", "agency": false, "agencyRule": "R5"},
+    {"name": "skills.listManagedInstalls", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "skills.listManagedInstalls"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/skills.listManagedInstalls", "userOnly": true},
+    {"name": "skills.beginUpload", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "skills.beginUpload"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/skills.beginUpload", "agency": false, "agencyRule": "R8"},
+    {"name": "skills.uploadChunk", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "skills.uploadChunk"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/skills.uploadChunk", "agency": false, "agencyRule": "R8"},
+    {"name": "skills.commitUpload", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "skills.commitUpload"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/skills.commitUpload", "agency": false, "agencyRule": "R8"},
+    {"name": "skills.cancelUpload", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "skills.cancelUpload"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/skills.cancelUpload", "agency": false, "agencyRule": "R8"}
+  ],
+  "events": [
+    {"name": "chats.context", "entity": "Chat", "orca": "agentSession.subscribe", "engine": "GET /api/orca/live", "ui": {"file": "packages/transcript/src/orca/components/native-chat/ChatSettingsPicker.tsx", "uses": "useJournalContext(sessionId)"}, "status": "done"},
+    {"name": "chats.status", "entity": "Chat", "orca": "agentSession.subscribeStatus", "engine": "GET /api/orca/live", "ui": {"file": "packages/orca-client/src/orca-live.ts", "uses": "/api/orca/live?"}, "status": "done", "note": "one stream for every chat: the panel's working / blocked / needs-an-answer / done lights take each record at once (headless-Orca batch 1, behind FIRE_ORCA_LIVE); the separate tab census drives the tree's shape and names. the request snapshot distinguishes a question and an approval when available, with the tab state as fallback; toolName labels the working mark; lastActiveAt is statusStartedAt, as the tree's stateStartedAt; updatedAt moves without activity"},
+    {"name": "chats.items", "entity": "Item", "orca": "agentSession.subscribe", "engine": "POST /api/orca/live/chats", "ui": {"file": "packages/orca-client/src/orca-live.ts", "uses": "/api/orca/live/chats"}, "status": "done", "note": "per chat, only for chats on screen (the page names them); snapshot on open replaces; textAppend → append. The selected lane and watched panes take the live journal while available and fall back to history on disconnect, behind FIRE_ORCA_LIVE."},
+    {"name": "chats.requests", "entity": "Request", "orca": "agentSession.subscribe", "engine": "GET /api/orca/live", "ui": {"file": "packages/composer-voice/src/ChatFloor.tsx", "uses": "LiveQuestions"}, "status": "done", "note": "The live marker triggers a versioned agentSession.currentRequests read, including on reopen. Questions and approvals use that complete pending snapshot independently of the loaded journal window."},
+    {"name": "chats.turnOutcomes", "entity": "Turn", "orca": "agentSession.subscribe", "engine": "GET /api/events", "ui": {"file": "packages/transcript/src/orca/shared/native-chat-transcript-layout.ts", "uses": "turnOutcomeNotices"}, "status": "done", "note": "The journal carries the terminal lifecycle and the reason in status and system rows. Fire uses its existing notice row for those reasons and for a fallback when Orca supplied only an abnormal outcome."},
+    {"name": "chats.childWork", "entity": "ChildWork", "orca": "agentSession.subscribe", "engine": "GET /api/orca/live", "ui": {"file": "packages/transcript/src/orca/shared/native-chat-notice.ts", "uses": "taskBlockWithLiveState"}, "status": "done", "note": "Existing background-task rows take live state, tokens, and timing by task identity. A completed journal row retains its own outcome and duration."},
+    {"name": "chats.turns", "orca": "agentSession.subscribeTurnCompletions", "entity": "Turn", "engine": "GET /api/orca/live", "status": "partial", "dataOnly": true, "schema": "events.schema.json#/$defs/OrcaChatPlacementEvent"},
+    {"name": "agents.availability", "entity": "AgentKind", "orca": "agentSession.subscribeAvailability", "engine": "GET /api/orca/live", "ui": {"file": "packages/chat-lifecycle/src/NewChatDialog.tsx", "uses": "availability"}, "status": "done", "note": "Each complete availability snapshot refreshes the dialog's workspace-scoped detection and host launch settings."},
+    {"name": "chats.nativeTranscript", "orca": "nativeChat.subscribe", "entity": "NativeTranscript", "engine": "GET /api/orca/live", "status": "partial", "dataOnly": true, "schema": "events.schema.json#/$defs/OrcaChatPlacementEvent", "note": "Scope the SSE reader with native_agent and native_session."}
+  ],
+  "later": {
+    "agentSession.approveAutoReviewDenial": "Later, feature chat-additions: Chat additions: delete, find, send all, auto-review approval, side work. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "agentSession.backgroundCommand": "Later, feature chat-additions: Chat additions: delete, find, send all, auto-review approval, side work. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "agentSession.delete": "Later, feature chat-additions: Chat additions: delete, find, send all, auto-review approval, side work. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "agentSession.earlierOperations": "Later, feature rewind-handoff: Rewind checkpoints and hand-off of a chat to another agent. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "agentSession.find": "Later, feature chat-additions: Chat additions: delete, find, send all, auto-review approval, side work. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "agentSession.liveTextShown": "Later, feature chat-additions: Chat additions: delete, find, send all, auto-review approval, side work. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "agentSession.mcp": "Later, feature mcp: MCP servers once for every agent (Orca's own MCP list, per agent and workspace). New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "agentSession.queuedMessagesSendAll": "Later, feature chat-additions: Chat additions: delete, find, send all, auto-review approval, side work. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "agentSession.readVisualImage": "Later, feature chat-additions: Chat additions: delete, find, send all, auto-review approval, side work. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "agentSession.restartLaunchSettled": "Later, feature chat-additions: Chat additions: delete, find, send all, auto-review approval, side work. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "agentSession.resumeUsageLimitContinue": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "agentSession.rewindCheckpoint": "Later, feature rewind-handoff: Rewind checkpoints and hand-off of a chat to another agent. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "agentSession.signInEnv": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "agentSession.skipAsyncQuestions": "Later, feature chat-additions: Chat additions: delete, find, send all, auto-review approval, side work. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "agentSessionAttachment.uploadStream": "Later, feature chat-additions: Chat additions: delete, find, send all, auto-review approval, side work. New since Orca 1.4.255; Fire maps it when that feature lands."
+  },
+  "out": {
+    "agentSession.toolCaller": "Orca's CLI asks it from inside an agent's tool call to name the calling session; Orca's window never calls it."
+  },
+  "notes": [
+    "Background launch and side-chat focus, audio and lifetime remain product decisions. Orca launch and create retain their placement, source and first-message fields.",
+    "Open in Orca needs a desktop window. Profile handover and the number of Fire entry points remain product decisions.",
+    "Automatic naming cost and ownership, restart and usage-limit continuation, link fetch consent, and visual isolation or publication remain product decisions. The raw visual command returns HTML as data.",
+    "Agent-session subscriptions are scoped to an SSE reader. Orca binds subscription cleanup to the same connection."
+  ]
+}

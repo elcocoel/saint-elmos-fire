@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "check-results.schema.json",
+  "description": "The check detail and trace results of Orca's catalogue reads.",
+  "$defs": {
+    "FixContext": {
+      "type": "object", "additionalProperties": false, "required": ["workspace", "reviewNumber", "reviewHead"],
+      "properties": {
+        "workspace": {"type": "string", "minLength": 1, "maxLength": 8192},
+        "reviewNumber": {"type": "integer", "minimum": 1},
+        "reviewHead": {"type": "string", "minLength": 1, "maxLength": 128},
+        "checkKey": {"type": "string", "minLength": 1, "maxLength": 128}
+      }
+    },
+    "FixChecks": {
+      "type": "object", "additionalProperties": false, "required": ["workspace", "reviewNumber", "reviewHead"],
+      "dependentRequired": {"agent": ["commandInput"], "commandInput": ["agent"]},
+      "properties": {
+        "workspace": {"type": "string", "minLength": 1, "maxLength": 8192},
+        "reviewNumber": {"type": "integer", "minimum": 1},
+        "reviewHead": {"type": "string", "minLength": 1, "maxLength": 128},
+        "agent": {"type": "string", "minLength": 1, "maxLength": 64},
+        "commandInput": {"type": "string", "minLength": 1, "maxLength": 200000},
+        "checkKey": {"type": "string", "minLength": 1, "maxLength": 128}
+      }
+    },
+    "FixDraft": {
+      "type": "object", "required": ["agents", "agent", "commandInput"],
+      "properties": {
+        "agents": {"type": "array", "items": {"type": "object", "required": ["value", "label"],
+          "properties": {"value": {"type": "string"}, "label": {"type": "string"}}}},
+        "agent": {"type": "string"}, "commandInput": {"type": "string"}
+      }
+    },
+    "FixStarted": {
+      "type": "object", "additionalProperties": false, "required": ["agent", "worktreeId", "delivery"],
+      "properties": {
+        "agent": {"type": "string"}, "worktreeId": {"type": "string"}, "sessionId": {"type": "string"},
+        "delivery": {"enum": ["journaled", "handed-to-terminal"]}
+      }
+    },
+    "GitHubRerun": {
+      "type": "object", "required": ["ok", "count"],
+      "properties": {"ok": {"const": true}, "count": {"type": "integer", "minimum": 1}}
+    },
+    "GitLabRetry": {
+      "type": "object", "required": ["ok"],
+      "properties": {
+        "ok": {"const": true},
+        "job": {
+          "type": "object", "required": ["id", "name", "stage", "status", "webUrl", "duration"],
+          "properties": {
+            "id": {"type": "integer"}, "name": {"type": "string"}, "stage": {"type": "string"}, "status": {"type": "string"},
+            "pipelineId": {"type": "integer"}, "allowFailure": {"type": "boolean"}, "webUrl": {"type": "string"},
+            "duration": {"type": ["number", "null"]}, "startedAt": {"type": ["string", "null"]},
+            "finishedAt": {"type": ["string", "null"]}
+          }
+        }
+      }
+    },
+    "text": {"type": ["string", "null"]},
+    "RunPart": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"}, "status": {"$ref": "#/$defs/text"}, "conclusion": {"$ref": "#/$defs/text"},
+        "startedAt": {"$ref": "#/$defs/text"}, "completedAt": {"$ref": "#/$defs/text"}
+      }
+    },
+    "Annotation": {
+      "type": "object",
+      "properties": {
+        "title": {"$ref": "#/$defs/text"}, "message": {"type": "string"}, "path": {"$ref": "#/$defs/text"},
+        "startLine": {"type": ["integer", "null"]}, "endLine": {"type": ["integer", "null"]},
+        "annotationLevel": {"$ref": "#/$defs/text"}, "rawDetails": {"$ref": "#/$defs/text"}
+      }
+    },
+    "Job": {
+      "allOf": [{"$ref": "#/$defs/RunPart"}],
+      "properties": {
+        "id": {"type": ["integer", "null"]}, "url": {"$ref": "#/$defs/text"}, "logTail": {"$ref": "#/$defs/text"},
+        "logState": {"enum": ["available", "empty", "error", "not_requested"]},
+        "steps": {"type": "array", "items": {"$ref": "#/$defs/RunPart"}}
+      }
+    },
+    "GitHubCheckDetails": {
+      "anyOf": [{"type": "null"}, {
+        "allOf": [{"$ref": "#/$defs/RunPart"}],
+        "properties": {
+          "title": {"$ref": "#/$defs/text"}, "summary": {"$ref": "#/$defs/text"}, "text": {"$ref": "#/$defs/text"},
+          "url": {"$ref": "#/$defs/text"}, "detailsUrl": {"$ref": "#/$defs/text"},
+          "annotations": {"type": "array", "items": {"$ref": "#/$defs/Annotation"}},
+          "jobs": {"type": "array", "items": {"$ref": "#/$defs/Job"}}
+        }
+      }]
+    },
+    "ReviewComments": {
+      "type": "array",
+      "items": {"type": "object", "properties": {
+        "id": {"type": ["integer", "string"]}, "author": {"type": "string"},
+        "body": {"type": "string"}, "createdAt": {"type": "string"}, "audience": {"enum": ["human", "bot"]}
+      }}
+    },
+    "GitLabJobTrace": {
+      "type": "object", "required": ["ok"],
+      "properties": {"ok": {"type": "boolean"}, "trace": {"type": "string"}, "error": {"type": "string"}}
+    }
+  }
+}

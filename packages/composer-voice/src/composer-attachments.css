@@ -1,0 +1,63 @@
+/* Thumbnail geometry follows the existing 56px chip and its raised remove control. */
+@property --fm-edge-progress {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+.se-text-composer-widget .se-composer-attachments, .fm-attach-input { display: none; }
+.fm-attach-plus-host { display: contents; }
+.se-text-composer-widget-host { anchor-scope: --fm-card; }
+.se-text-composer-widget { anchor-name: --fm-card; }
+.fm-attach-strip-host { display: contents; }
+.fm-main .se-control-dock {
+  --fm-thumb-half: calc((var(--s12) + var(--s2)) / 2);
+  --fm-remove-rise: calc(var(--space-1) * 1.5);
+  --fm-inside: calc(var(--fm-thumb-half) * var(--fm-edge-progress));
+  --fm-overhang: calc((var(--fm-thumb-half) + var(--fm-remove-rise)) * var(--fm-edge-progress));
+  transition: --fm-edge-progress 160ms ease-out;
+}
+.fm-main .se-control-dock:has(.fm-attach-strip-host .fm-attach-strip) { --fm-edge-progress: 1; }
+.fm-main .se-control-dock-layout > [data-widget='text-composer'],
+.fm-main .se-control-dock-layout > [data-widget='voice-controls'] { padding-top: var(--fm-overhang); }
+.fm-main [data-widget='control-dock'] .se-text-composer-widget:is(:has(~ .fm-attach-strip-host),:has(~ .fm-attach-exit)) {
+  padding-top: calc(var(--composer-edge-inset) + var(--fm-inside));
+}
+.fm-main [data-fm-folded='true'] .se-text-composer-widget:is(:has(~ .fm-attach-strip-host),:has(~ .fm-attach-exit)) {
+  padding-top: calc(var(--fm-fold-padding) + var(--fm-inside));
+}
+.fm-attach-strip {
+  position: absolute;
+  position-anchor: --fm-card;
+  left: calc(anchor(left) + 2 * var(--s2) + var(--s1));
+  right: calc(anchor(right) + var(--s2));
+  top: anchor(top);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: var(--space-2);
+  padding: var(--fm-remove-rise) var(--fm-remove-rise) 0 0;
+  transform-origin: center calc(50% + var(--fm-remove-rise) / 2);
+  transform: translateY(calc(-50% - var(--fm-remove-rise) / 2)) scaleY(var(--fm-edge-progress));
+}
+.fm-attach-exit { pointer-events: none; }
+.fm-attach-strip-host ~ .fm-attach-exit { display: none; }
+@container control-dock (width < 21rem) {
+  .fm-main .se-control-dock-layout > [data-widget='voice-controls'] { padding-top: 0; }
+}
+/* a phone keeps the stacked arrangement at every width (composer-fit.css, control-dock-wide) */
+:where(:root[data-phone]) .fm-main .se-control-dock-layout > [data-widget='voice-controls'] { padding-top: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .fm-main .se-control-dock { transition-duration: 0s; }
+}
+
+/* A11: the card offering to convert a file the agent can't see, right above the chips (ConvertOfferCard.tsx).
+ * A line (overlay.css .fm-line) placed in the composer's attachments row. */
+.fm-convert-offer {
+  grid-area: attachments;
+  flex-wrap: wrap;
+  margin: calc(var(--space-1) * 1.5) var(--space-1) 0;
+}
+.fm-convert-offer-actions { display: inline-flex; flex-shrink: 0; gap: var(--space-2); }

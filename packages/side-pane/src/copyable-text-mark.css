@@ -1,0 +1,7 @@
+.fm-history-revision { display: inline-flex; align-items: center; gap: var(--space-1); }
+.fm-history-revision code {
+  padding: var(--space-1);
+  border: var(--stroke) solid var(--hairline);
+  border-radius: var(--radius-row);
+  font: var(--type-meta);
+}

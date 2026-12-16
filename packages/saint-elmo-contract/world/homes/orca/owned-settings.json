@@ -1,0 +1,440 @@
+{
+  "version": 1,
+  "home": "orca",
+  "section": "owned-settings",
+  "kind": "settings-form",
+  "families": [
+    "settings"
+  ],
+  "title": "Orca",
+  "source": "https://github.com/stablyai/orca/blob/ccd4592634f5aeca03c58b80a36c619432211fa7/src/renderer/src/components/settings/page/settings-page-renderer.tsx",
+  "commit": {
+    "command": "settings.orca.update",
+    "mode": "immediate",
+    "label": "Save settings"
+  },
+  "batch": {
+    "command": "settings.orca.apply",
+    "label": "Apply Orca settings",
+    "confirm": "Restarts Orca's server for a few seconds; your agents keep running."
+  },
+  "searchLabel": "Search Orca settings",
+  "excludedSettings": [
+    {"id": "ctrlTabOrderMode", "label": "Ctrl+Tab order", "page": "General", "ownership": "unified", "reason": "Fire owns tab navigation and editor behavior."},
+    {"id": "editorPreviewTabsEnabled", "label": "Preview tabs", "page": "General", "ownership": "unified", "reason": "Fire owns tab navigation and editor behavior."},
+    {"id": "editorAutoSave", "label": "Auto Save", "page": "General", "ownership": "unified", "reason": "Fire owns tab navigation and editor behavior."},
+    {"id": "editorAutoSaveDelayMs", "label": "Auto Save delay", "page": "General", "ownership": "unified", "reason": "Fire owns tab navigation and editor behavior."},
+    {"id": "editorFormatOnSave", "label": "Format on save", "page": "General", "ownership": "unified", "reason": "Fire owns tab navigation and editor behavior."},
+    {"id": "editorInsertFinalNewline", "label": "Insert final newline", "page": "General", "ownership": "unified", "reason": "Fire owns tab navigation and editor behavior."},
+    {"id": "nestWorkspaces", "label": "Nest Workspaces", "page": "General", "ownership": "unified", "reason": "Fire owns workspace nesting and which worktrees are listed."},
+    {"id": "worktreeVisibilityDefaults.external", "label": "External worktree visibility", "page": "General", "ownership": "unified", "reason": "Fire owns workspace nesting and which worktrees are listed."},
+    {"id": "worktreeVisibilityDefaults.sources", "label": "External worktree visibility by source", "page": "General", "ownership": "unified", "reason": "Fire owns workspace nesting and which worktrees are listed."},
+    {"id": "confirmClosePinnedTab", "label": "Confirm before closing pinned tabs", "page": "General", "ownership": "unified", "reason": "Fire owns confirmation before closing or deleting work."},
+    {"id": "skipCloseTerminalWithRunningProcessConfirm", "label": "Confirm before closing running terminals", "page": "General", "ownership": "unified", "reason": "Fire owns confirmation before closing or deleting work."},
+    {"id": "skipDeleteWorktreeConfirm", "label": "Ask before deleting workspaces", "page": "General", "ownership": "unified", "reason": "Fire owns confirmation before closing or deleting work."},
+    {"id": "skipDeleteAutomationConfirm", "label": "Ask before deleting automations", "page": "General", "ownership": "unified", "reason": "Fire owns confirmation before closing or deleting work."},
+    {"id": "skipDeleteArtifactConfirm", "label": "Ask before deleting artifacts", "page": "General", "ownership": "unified", "reason": "Fire owns confirmation before closing or deleting work."},
+    {"id": "openInApplications", "label": "Open In Apps", "page": "General", "ownership": "unified", "reason": "Fire owns the list of external applications."},
+    {"id": "cliInstallation", "label": "Install command-line tools", "page": "General", "ownership": "unified", "reason": "Fire owns setup and updates."},
+    {"id": "appUpdates", "label": "Updates and release channel", "page": "General", "ownership": "unified", "reason": "Fire owns setup and updates."},
+    {"id": "supportActions", "label": "Support and diagnostics", "page": "General", "ownership": "unified", "reason": "Fire owns setup and updates."},
+    {"id": "sourceControlViewMode", "label": "List or tree view", "page": "Git & Source Control", "ownership": "unified", "reason": "Fire owns how source and diffs are displayed."},
+    {"id": "diffShowWhitespace", "label": "Show whitespace", "page": "Git & Source Control", "ownership": "unified", "reason": "Fire owns how source and diffs are displayed."},
+    {"id": "showGitIgnoredFiles", "label": "Show Git-Ignored Files", "page": "Appearance", "ownership": "unified", "reason": "Fire owns the editor and diff presentation."},
+    {"id": "primarySelectionMiddleClickPaste", "label": "Middle-click Paste from Selection", "page": "Input", "ownership": "unified", "reason": "Fire owns the editor and diff presentation."},
+    {"id": "richMarkdownSpellcheckEnabled", "label": "Rich Markdown Spellcheck", "page": "Editor", "ownership": "unified", "reason": "Fire owns the editor and diff presentation."},
+    {"id": "markdownReviewToolsEnabled", "label": "Markdown Review Notes", "page": "Editor", "ownership": "unified", "reason": "Fire owns the editor and diff presentation."},
+    {"id": "diffDefaultView", "label": "Default Diff View", "page": "Editor", "ownership": "unified", "reason": "Fire owns the editor and diff presentation."},
+    {"id": "combinedDiffFileTreeVisibleByDefault", "label": "Default Diff File Tree", "page": "Editor", "ownership": "unified", "reason": "Fire owns the editor and diff presentation."},
+    {"id": "diffWordWrap", "label": "Diff Word Wrap", "page": "Editor", "ownership": "unified", "reason": "Fire owns the editor and diff presentation."},
+    {"id": "diffCollapseUnchangedRegions", "label": "Collapse Unchanged Regions", "page": "Editor", "ownership": "unified", "reason": "Fire owns the editor and diff presentation."},
+    {"id": "gitProviderApiBudget", "label": "Git provider API budget", "page": "Git & Source Control", "ownership": "unified", "reason": "This card reports usage and API budgets, which Fire owns."},
+    {"id": "pluginAppThemeLight", "label": "Light Theme", "page": "Appearance", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "pluginAppThemeDark", "label": "Dark Theme", "page": "Appearance", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "pluginIconTheme", "label": "Icon theme", "page": "Appearance", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "uiLanguage", "label": "Language", "page": "Appearance", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "windowMaterial", "label": "Window Material", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalFontFamily", "label": "Font Family", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalFontSize", "label": "Font Size", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalFontWeight", "label": "Font Weight", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalFontWeightBold", "label": "Bold Font Weight", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalLineHeight", "label": "Line Height", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalLigatures", "label": "Font Ligatures", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalUseSeparateLightTheme", "label": "Match dark mode", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalThemeLight", "label": "Light Theme", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalThemeDark", "label": "Dark Theme", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalDividerColorLight", "label": "Light Divider Color", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalDividerColorDark", "label": "Dark Divider Color", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalBackgroundOpacity", "label": "Background Opacity", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalPaddingX", "label": "Horizontal Padding", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalPaddingY", "label": "Vertical Padding", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalMouseHideWhileTyping", "label": "Hide pointer while typing", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalCursorStyle", "label": "Cursor Shape", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalCursorBlink", "label": "Cursor Blinking", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalCursorOpacity", "label": "Cursor Opacity", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalInactivePaneOpacity", "label": "Inactive Pane Opacity", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalDividerThicknessPx", "label": "Divider Thickness", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalColorOverrides", "label": "Dark color overrides", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalColorOverridesLight", "label": "Light color overrides", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalCustomThemes", "label": "Imported terminal themes", "page": "Terminal", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "nativeChatAppearance.matchTerminalInterface", "label": "Match Terminal Interface", "page": "Chat UI", "ownership": "unified", "reason": "Fire owns application and terminal appearance."},
+    {"id": "terminalGpuAcceleration", "label": "GPU acceleration", "page": "Terminal", "ownership": "unified", "reason": "Fire owns terminal rendering and interaction."},
+    {"id": "terminalInlineImages", "label": "Inline images", "page": "Terminal", "ownership": "unified", "reason": "Fire owns terminal rendering and interaction."},
+    {"id": "terminalScrollSensitivity", "label": "Scroll speed", "page": "Terminal", "ownership": "unified", "reason": "Fire owns terminal rendering and interaction."},
+    {"id": "terminalFastScrollSensitivity", "label": "Fast scroll speed", "page": "Terminal", "ownership": "unified", "reason": "Fire owns terminal rendering and interaction."},
+    {"id": "terminalTuiScrollSensitivity", "label": "Full-screen TUI scroll speed", "page": "Terminal", "ownership": "unified", "reason": "Fire owns terminal rendering and interaction."},
+    {"id": "terminalScrollOnUserInput", "label": "Scroll to bottom on input", "page": "Terminal", "ownership": "unified", "reason": "Fire owns terminal rendering and interaction."},
+    {"id": "terminalRightClickToPaste", "label": "Right-click to paste", "page": "Terminal", "ownership": "unified", "reason": "Fire owns terminal rendering and interaction."},
+    {"id": "terminalFocusFollowsMouse", "label": "Focus follows mouse", "page": "Terminal", "ownership": "unified", "reason": "Fire owns terminal rendering and interaction."},
+    {"id": "terminalClipboardOnSelect", "label": "Copy on select", "page": "Terminal", "ownership": "unified", "reason": "Fire owns terminal rendering and interaction."},
+    {"id": "terminalCopyTrimsGutter", "label": "Trim gutter on copy", "page": "Terminal", "ownership": "unified", "reason": "Fire owns terminal rendering and interaction."},
+    {"id": "terminalAllowOsc52Clipboard", "label": "Allow TUI clipboard writes", "page": "Terminal", "ownership": "unified", "reason": "Fire owns terminal rendering and interaction."},
+    {"id": "terminalScrollbackRows", "label": "Scrollback Rows", "page": "Terminal", "ownership": "unified", "reason": "Fire owns terminal rendering and interaction."},
+    {"id": "terminalWordSeparator", "label": "Word Separators", "page": "Terminal", "ownership": "unified", "reason": "Fire owns terminal rendering and interaction."},
+    {"id": "terminalMacOptionAsAlt", "label": "Option as Alt", "page": "Terminal", "ownership": "unified", "reason": "Fire owns terminal rendering and interaction."},
+    {"id": "terminalJISYenToBackslash", "label": "Map JIS Yen to backslash", "page": "Terminal", "ownership": "unified", "reason": "Fire owns terminal rendering and interaction."},
+    {"id": "terminalSessionManagement", "label": "Manage Sessions", "page": "Terminal", "ownership": "unified", "reason": "Fire owns live pane and process management. The native session table is an action surface rather than a preference."},
+    {"id": "nativeChatInlineVisuals", "label": "Inline visuals", "page": "Chat UI", "ownership": "unified", "reason": "Fire owns chat appearance and how chat content is rendered."},
+    {"id": "nativeChatLinkPreviews", "label": "Link previews", "page": "Chat UI", "ownership": "unified", "reason": "Fire owns chat appearance and how chat content is rendered."},
+    {"id": "nativeChatScrollToLatestOnSend", "label": "Scroll to latest when sending", "page": "Chat UI", "ownership": "unified", "reason": "Fire owns chat appearance and how chat content is rendered."},
+    {"id": "chatAppearance", "label": "Chat font, size, contrast, width and terminal match", "page": "Chat UI", "ownership": "unified", "reason": "Fire owns chat appearance and how chat content is rendered."},
+    {"id": "nativeChatPermissionMode", "label": "Default chat permissions", "page": "Chat UI", "ownership": "unified", "reason": "Fire owns permission presentation and consent."},
+    {"id": "agentInstall", "label": "Agent install and setup", "page": "Agents", "ownership": "unified", "reason": "Fire owns setup, permission presentation and the desktop keep-awake control."},
+    {"id": "agentPermissionDefault", "label": "Agent permission default", "page": "Agents", "ownership": "unified", "reason": "Fire owns setup, permission presentation and the desktop keep-awake control."},
+    {"id": "agentPermissionOverrides", "label": "Per-agent permission overrides", "page": "Agents", "ownership": "unified", "reason": "Fire owns setup, permission presentation and the desktop keep-awake control."},
+    {"id": "keepComputerAwakeWhileAgentsRun", "label": "Keep computer awake while agents run", "page": "Agents", "ownership": "unified", "reason": "Fire owns setup, permission presentation and the desktop keep-awake control."},
+    {"id": "providerSignIn", "label": "Sign in and remove login", "page": "AI Provider Accounts", "ownership": "unified", "reason": "Fire owns sign-in setup and the usage display. Provider preferences remain in Orca settings."},
+    {"id": "providerUsage", "label": "Usage windows and provider quotas", "page": "AI Provider Accounts", "ownership": "unified", "reason": "Fire owns sign-in setup and the usage display. Provider preferences remain in Orca settings."},
+    {"id": "opencodeSessionCookie", "label": "OpenCode usage credentials", "page": "AI Provider Accounts", "ownership": "unified", "reason": "Fire owns sign-in setup and the usage display. Provider preferences remain in Orca settings."},
+    {"id": "opencodeWorkspaceId", "label": "OpenCode usage workspace", "page": "AI Provider Accounts", "ownership": "unified", "reason": "Fire owns sign-in setup and the usage display. Provider preferences remain in Orca settings."},
+    {"id": "diagnosticBundle", "label": "Create, review, send and delete diagnostic bundles", "page": "Privacy & Telemetry", "ownership": "unified", "reason": "Fire owns help and diagnostics collection."},
+    {"id": "experimentalTerminalAttention", "label": "Terminal attention", "page": "Experimental", "ownership": "unified", "reason": "Fire owns notifications and rail visibility."},
+    {"id": "experimentalActivity", "label": "Agent Dashboard", "page": "Experimental", "ownership": "unified", "reason": "Fire owns notifications and rail visibility."},
+    {"id": "pluginAgentTools", "label": "Plugin-provided agent tools", "page": "Plugins", "ownership": "unified", "reason": "The shared Connectors and MCPs page owns which tools agents can use."},
+    {"id": "experimentalPet", "label": "Pet", "page": "Experimental", "ownership": "omitted", "reason": "This setting only affects Orca’s desktop overlay."},
+    {"id": "experimentalNewWorktreeCardStyle", "label": "New workspace card style", "page": "Experimental", "ownership": "omitted", "reason": "This setting only affects Orca’s desktop card design."},
+    {"id": "pluginPopout", "label": "Plugin pop-out panels", "page": "Plugins", "ownership": "omitted", "reason": "This control opens an Orca desktop window."}
+  ],
+  "pages": [
+    {
+      "id": "agents",
+      "label": "Agents",
+      "description": "Manage AI agents, set a default, and customize commands.",
+      "icon": "agents",
+      "category": "AI capabilities",
+      "groups": [
+        "agentDefault",
+        "agentLaunch"
+      ]
+    },
+    {
+      "id": "accounts",
+      "label": "AI Provider Accounts",
+      "description": "Orca works with your existing provider logins. Add accounts to switch between them.",
+      "icon": "accounts",
+      "category": "AI capabilities",
+      "groups": [
+        "claudeAccount",
+        "codexAccount",
+        "opencodeAccount",
+        "minimaxAccount",
+        "zcodeAccount"
+      ]
+    },
+    {
+      "id": "general",
+      "label": "General",
+      "description": "General preferences and workspace defaults.",
+      "icon": "general",
+      "category": "Set up",
+      "groups": [
+        "general",
+        "projectRuntime"
+      ]
+    },
+    {
+      "id": "git",
+      "label": "Git & Source Control",
+      "description": "Branch naming, base refs, and Git AI Author.",
+      "icon": "git",
+      "category": "Workflows",
+      "groups": [
+        "git",
+        "branchNaming",
+        "gitAI",
+        "commitMessage",
+        "pullRequest",
+        "fixCommitFailure",
+        "fixPushFailure",
+        "fixChecks",
+        "resolveConflicts",
+        "resolveComments",
+        "reviewDefaults"
+      ]
+    },
+    {
+      "id": "terminal",
+      "label": "Terminal",
+      "description": "Configure terminal shells and processes.",
+      "icon": "terminal",
+      "category": "Workflows",
+      "groups": [
+        "terminal",
+        "terminalAdvanced",
+        "terminalWindows"
+      ]
+    },
+    {
+      "id": "chat",
+      "label": "Chat UI",
+      "description": "Choose how chats behave.",
+      "icon": "chat",
+      "category": "Interface",
+      "groups": [
+        "chatActivity",
+        "chatBehavior",
+        "chatNaming"
+      ]
+    },
+    {
+      "id": "ssh",
+      "label": "SSH Hosts",
+      "description": "Use existing machines over SSH for files, terminals, Git, and workspaces.",
+      "icon": "ssh",
+      "category": "Remote hosts",
+      "groups": [
+        "ssh"
+      ]
+    },
+    {
+      "id": "privacy",
+      "label": "Privacy & Telemetry",
+      "description": "Anonymous usage data and telemetry controls.",
+      "icon": "privacy",
+      "category": "Privacy & security",
+      "groups": [
+        "privacy"
+      ]
+    },
+    {
+      "id": "advanced",
+      "label": "Advanced",
+      "description": "Low-level compatibility settings for troubleshooting.",
+      "icon": "advanced",
+      "category": "Advanced",
+      "groups": [
+        "compatibility",
+        "network"
+      ]
+    },
+    {
+      "id": "experimental",
+      "label": "Experimental",
+      "description": "New features that are still taking shape.",
+      "icon": "experimental",
+      "category": "Experimental",
+      "groups": [
+        "experimental"
+      ]
+    },
+    {
+      "id": "plugins",
+      "label": "Plugins",
+      "description": "Manage Orca’s plugin system.",
+      "icon": "plugins",
+      "category": "Experimental",
+      "groups": [
+        "plugins"
+      ]
+    }
+  ],
+  "defaultPage": "general",
+  "navigationLabel": "Orca settings",
+  "groups": [
+    {"id": "agentDefault", "label": "Default agent", "fields": [
+      {"id": "agentDefaultSurface", "kind": "choice", "label": "Open agents as", "help": "Choose where Orca starts agents by default.", "access": "batch", "options": [{"value": "terminal", "label": "Terminal"}, {"value": "chat", "label": "Chat"}], "default": "terminal", "presentation": "segments"},
+      {"id": "defaultTuiAgent", "kind": "choice", "label": "Default agent", "help": "Agent Orca starts in new workspaces.", "unsetLabel": "Ask when launching", "optionsFromReading": true, "presentation": "picker"}
+    ]},
+    {"id": "agentLaunch", "label": "Agent launch settings", "fields": [
+      {"id": "disabledTuiAgents", "kind": "list", "label": "Disabled agents", "help": "Agents hidden from the Orca launcher.", "default": []},
+      {"id": "agentCmdOverrides", "kind": "list", "label": "Custom commands", "help": "Executable overrides for agents, each as agent=command.", "default": [], "mark": true},
+      {"id": "agentDefaultArgs", "kind": "list", "label": "Default arguments", "help": "Extra arguments Orca passes when starting agents, each as agent=arguments.", "default": [], "mark": true},
+      {"id": "agentDefaultEnv", "kind": "list", "label": "Environment variables", "help": "Use agent.NAME=value to set a variable. A name alone keeps its saved value. Remove a line to clear it.", "default": [], "mark": true},
+      {"id": "agentStatusHooksEnabled", "kind": "toggle", "label": "Agent status hooks", "help": "Let supported agents report when they start, finish, or need input.", "default": true},
+      {"id": "claudeSubagentNavigationEnabled", "kind": "toggle", "label": "Claude subagent navigation", "help": "Show Claude Code subagents in Orca.", "default": true},
+      {"id": "agentWorkspaceTrustEnabled", "kind": "toggle", "label": "Agent folder trust", "help": "Use Orca’s project trust preferences when starting agents.", "access": "batch", "default": true},
+      {"id": "codexTerminalServerIsolation", "kind": "toggle", "label": "Isolate Codex terminal servers", "help": "Run separate Codex servers for workspaces.", "access": "batch", "default": true},
+      {"id": "claudeAgentTeamsMode", "kind": "choice", "label": "Claude agent teams", "help": "Choose how Orca supports Claude Code agent teams.", "access": "batch", "options": [{"value": "off", "label": "Off"}, {"value": "in-process", "label": "In process"}, {"value": "native-panes-shim", "label": "Native panes"}], "default": "off", "presentation": "segments"}
+    ]},
+    {"id": "claudeAccount", "label": "Claude Code", "fields": [
+      {"id": "claudeAccountSwitchRunningSessions", "kind": "choice", "label": "Running sessions", "help": "Choose what Orca does with running Claude sessions when switching accounts.", "access": "batch", "options": [{"value": "ask", "label": "Ask"}, {"value": "restart", "label": "Always restart"}, {"value": "keep", "label": "Never restart"}], "default": "ask", "presentation": "segments"}
+    ]},
+    {"id": "codexAccount", "label": "Codex", "fields": [
+      {"id": "codexShareHistoryAcrossAccounts", "kind": "toggle", "label": "Share Codex history across accounts", "help": "Share Codex conversations between managed accounts on this host.", "default": true, "confirm": "Change Codex history sharing"}
+    ]},
+    {"id": "opencodeAccount", "label": "OpenCode Go", "fields": [
+      {"id": "opencodeGoApiKey", "kind": "text", "label": "OpenCode Go API Key", "help": "Save or clear the key in Orca desktop.", "access": "read-only", "lockReason": "Orca reports credential availability."}
+    ]},
+    {"id": "minimaxAccount", "label": "MiniMax", "fields": [
+      {"id": "minimaxEndpoint", "kind": "choice", "label": "MiniMax endpoint", "help": "Choose the MiniMax region for usage requests.", "options": [{"value": "overseas", "label": "Overseas"}, {"value": "cn", "label": "China"}], "default": "overseas"},
+      {"id": "minimaxGroupId", "kind": "text", "label": "Group ID override", "help": "Optional override for the group ID detected from the MiniMax session cookie.", "default": "", "mark": true, "allowEmpty": true},
+      {"id": "minimaxUsageModels", "kind": "text", "label": "Usage model names", "help": "Comma-separated MiniMax model names to show in usage.", "default": "general", "mark": true, "allowEmpty": true}
+    ]},
+    {"id": "zcodeAccount", "label": "GLM Coding Plan", "fields": [
+      {"id": "zcodePlanSite", "kind": "choice", "label": "Plan site", "help": "Choose the GLM plan site used by this host.", "options": [{"value": "zai", "label": "Z.AI"}, {"value": "bigmodel", "label": "BigModel"}], "default": "zai"}
+    ]},
+    {"id": "general", "label": "Workspace", "description": "Choose where and how Orca creates new workspaces.", "fields": [
+      {"id": "workspaceDir", "kind": "path", "label": "Workspace Directory", "help": "Default directory where Orca creates worktrees.", "access": "batch", "mark": true},
+      {"id": "hostSettingOverrides.local.defaultWorktreeLocation", "kind": "path", "label": "Workspace Directory on this host", "help": "Override the workspace directory on this host.", "access": "batch", "mark": true, "unsetLabel": "Use client default", "allowEmpty": true}
+    ]},
+    {"id": "projectRuntime", "label": "Project Runtime", "fields": [
+      {"id": "localWindowsRuntimeDefault", "kind": "choice", "label": "Default project runtime", "help": "Choose where new local projects run on Windows.", "access": "batch", "platform": "windows", "unsetLabel": "Windows", "optionsFromReading": true, "presentation": "picker"}
+    ]},
+    {"id": "git", "fields": [
+      {"id": "branchPrefix", "kind": "choice", "label": "Branch Prefix", "help": "Choose whether branch names use your Git username, a custom prefix, or no prefix.", "access": "batch", "options": [{"value": "git-username", "label": "Git Username"}, {"value": "custom", "label": "Custom"}, {"value": "none", "label": "None"}], "default": "git-username", "presentation": "segments", "stacked": true, "detailFor": "git-username"},
+      {"id": "branchPrefixCustom", "kind": "text", "label": "Custom branch prefix", "help": "Prefix added to branch names when creating worktrees.", "access": "batch", "allowEmpty": true, "default": "", "mark": true, "visibleWhen": {"field": "branchPrefix", "equals": "custom"}, "unsetLabel": "No custom prefix", "stacked": true},
+      {"id": "jiraIssueKeyCasing", "kind": "choice", "label": "Jira Key Casing", "help": "Choose the casing in suggested branch and workspace names for Jira issues.", "access": "batch", "options": [{"value": "lowercase", "label": "Lowercase"}, {"value": "preserve", "label": "Uppercase key"}], "default": "lowercase", "presentation": "segments"},
+      {"id": "refreshLocalBaseRefOnWorktreeCreate", "kind": "toggle", "label": "Keep Local Main Up to Date", "help": "When Orca creates a workspace, it refreshes the remote base and safely fast-forwards the matching local branch.", "access": "batch", "default": false},
+      {"id": "sourceControlGroupOrder", "kind": "choice", "label": "Source Control Group Order", "help": "Choose which group appears first in Source Control.", "access": "batch", "options": [{"value": "changes-first", "label": "Changes first"}, {"value": "staged-first", "label": "Staged first"}], "default": "changes-first", "presentation": "segments"},
+      {"id": "sourceControlCompareAgainstUpstream", "kind": "choice", "label": "Default Compare Base", "help": "Choose whether committed changes are compared with the repository default branch or the current branch’s upstream.", "access": "batch", "options": [{"value": false, "label": "Repository default"}, {"value": true, "label": "Branch upstream"}], "default": false, "presentation": "segments"},
+      {"id": "autoRenameBranchFromWork", "kind": "toggle", "label": "Auto-rename branch and worktree", "help": "Rename the branch and worktree while a new workspace still has its generated name.", "access": "batch", "default": true}
+    ]},
+    {"id": "branchNaming", "label": "Advanced", "collapsed": true, "fields": [
+      {"id": "sourceControlAi.actions.branchName.selection", "kind": "agentPicker", "label": "Agent", "help": "", "wide": true, "access": "batch"},
+      {"id": "sourceControlAi.actions.branchName.agentArgs", "kind": "text", "label": "Arguments", "help": "", "access": "batch", "allowEmpty": true, "mark": true, "wide": true},
+      {"id": "sourceControlAi.actions.branchName.commandInputTemplate", "kind": "multiline", "label": "Branch name command template", "help": "", "access": "batch", "mark": true, "default": "{basePrompt}", "batchReset": "Reset prompt", "wide": true, "variables": ["basePrompt", "firstPrompt", "assistantMessage"]}
+    ]},
+    {"id": "gitAI", "label": "Source Control AI defaults", "description": "Recipes, prompts, and hosted-review defaults are shared by this client. Model discovery stays on the host that runs the agent.", "fields": [
+      {"id": "sourceControlAi.enabled", "kind": "toggle", "label": "Show source control AI actions", "help": "Show AI actions in Source Control.", "access": "batch", "default": true},
+      {"id": "sourceControlAi.customAgentCommand", "kind": "text", "label": "Custom agent command", "help": "Fallback command for Source Control actions.", "access": "batch", "allowEmpty": true, "mark": true}
+    ]},
+    {"id": "commitMessage", "label": "Commit message", "inline": true, "fields": [
+      {"id": "sourceControlAi.actions.commitMessage.selection", "kind": "agentPicker", "label": "Agent", "help": "", "wide": true, "access": "batch"},
+      {"id": "sourceControlAi.actions.commitMessage.agentArgs", "kind": "text", "label": "Arguments", "help": "", "access": "batch", "allowEmpty": true, "mark": true, "wide": true},
+      {"id": "sourceControlAi.actions.commitMessage.commandInputTemplate", "kind": "multiline", "label": "Command template", "help": "", "access": "batch", "mark": true, "default": "{basePrompt}", "wide": true, "variables": ["basePrompt", "branch", "stagedFiles", "stagedPatch", "linkedIssue"]}
+    ]},
+    {"id": "pullRequest", "label": "Pull request details", "inline": true, "fields": [
+      {"id": "sourceControlAi.actions.pullRequest.selection", "kind": "agentPicker", "label": "Agent", "help": "", "wide": true, "access": "batch"},
+      {"id": "sourceControlAi.actions.pullRequest.agentArgs", "kind": "text", "label": "Arguments", "help": "", "access": "batch", "allowEmpty": true, "mark": true, "wide": true},
+      {"id": "sourceControlAi.actions.pullRequest.commandInputTemplate", "kind": "multiline", "label": "Command template", "help": "", "access": "batch", "mark": true, "default": "{basePrompt}", "wide": true, "variables": ["basePrompt", "branch", "baseBranch", "currentTitle", "currentBody", "commitSummary", "changedFiles", "patch", "linkedIssue"]}
+    ]},
+    {"id": "fixCommitFailure", "label": "Commit failure fixes", "inline": true, "fields": [
+      {"id": "sourceControlAi.actions.fixCommitFailure.agentId", "kind": "choice", "optionsFromReading": true, "presentation": "picker", "label": "Agent", "help": "Default agent for this action.", "access": "batch", "unsetLabel": "Same as default"},
+      {"id": "sourceControlAi.actions.fixCommitFailure.surface", "kind": "choice", "dependsOn": "sourceControlAi.actions.fixCommitFailure.agentId", "label": "Run in", "help": "Choose Chat or CLI in a terminal.", "access": "batch", "options": [{"value": "default", "label": "Agent default"}, {"value": "chat", "label": "Chat"}, {"value": "terminal", "label": "CLI"}], "unsetLabel": "Agent default", "presentation": "segments", "default": "default"},
+      {"id": "sourceControlAi.actions.fixCommitFailure.launchPreferences.model", "kind": "choice", "label": "Model", "help": "Model ID for the selected agent. Clear to use its default.", "access": "batch", "mark": true, "unsetLabel": "Agent default", "allowEmpty": true, "optionsFromReading": true, "presentation": "picker", "allowCustom": true, "dependsOn": "sourceControlAi.actions.fixCommitFailure.agentId"},
+      {"id": "sourceControlAi.actions.fixCommitFailure.launchPreferences.options", "kind": "list", "dependsOn": "sourceControlAi.actions.fixCommitFailure.agentId", "label": "Model options", "help": "Options picked for the action’s model.", "access": "batch", "mark": true},
+      {"id": "sourceControlAi.actions.fixCommitFailure.agentArgs", "kind": "text", "label": "CLI arguments", "help": "", "access": "batch", "mark": true, "allowEmpty": true, "wide": true},
+      {"id": "sourceControlAi.actions.fixCommitFailure.commandInputTemplate", "kind": "multiline", "label": "Command input template", "help": "", "access": "batch", "mark": true, "default": "{basePrompt}", "wide": true, "variables": ["basePrompt"]}
+    ]},
+    {"id": "fixPushFailure", "label": "Push failure fixes", "inline": true, "fields": [
+      {"id": "sourceControlAi.actions.fixPushFailure.agentId", "kind": "choice", "optionsFromReading": true, "presentation": "picker", "label": "Agent", "help": "Default agent for this action.", "access": "batch", "unsetLabel": "Same as default"},
+      {"id": "sourceControlAi.actions.fixPushFailure.surface", "kind": "choice", "dependsOn": "sourceControlAi.actions.fixPushFailure.agentId", "label": "Run in", "help": "Choose Chat or CLI in a terminal.", "access": "batch", "options": [{"value": "default", "label": "Agent default"}, {"value": "chat", "label": "Chat"}, {"value": "terminal", "label": "CLI"}], "unsetLabel": "Agent default", "presentation": "segments", "default": "default"},
+      {"id": "sourceControlAi.actions.fixPushFailure.launchPreferences.model", "kind": "choice", "label": "Model", "help": "Model ID for the selected agent. Clear to use its default.", "access": "batch", "mark": true, "unsetLabel": "Agent default", "allowEmpty": true, "optionsFromReading": true, "presentation": "picker", "allowCustom": true, "dependsOn": "sourceControlAi.actions.fixPushFailure.agentId"},
+      {"id": "sourceControlAi.actions.fixPushFailure.launchPreferences.options", "kind": "list", "dependsOn": "sourceControlAi.actions.fixPushFailure.agentId", "label": "Model options", "help": "Options picked for the action’s model.", "access": "batch", "mark": true},
+      {"id": "sourceControlAi.actions.fixPushFailure.agentArgs", "kind": "text", "label": "CLI arguments", "help": "", "access": "batch", "mark": true, "allowEmpty": true, "wide": true},
+      {"id": "sourceControlAi.actions.fixPushFailure.commandInputTemplate", "kind": "multiline", "label": "Command input template", "help": "", "access": "batch", "mark": true, "default": "{basePrompt}", "wide": true, "variables": ["basePrompt"]}
+    ]},
+    {"id": "fixChecks", "label": "Broken checks fixes", "inline": true, "fields": [
+      {"id": "sourceControlAi.actions.fixChecks.agentId", "kind": "choice", "optionsFromReading": true, "presentation": "picker", "label": "Agent", "help": "Default agent for this action.", "access": "batch", "unsetLabel": "Same as default"},
+      {"id": "sourceControlAi.actions.fixChecks.surface", "kind": "choice", "dependsOn": "sourceControlAi.actions.fixChecks.agentId", "label": "Run in", "help": "Choose Chat or CLI in a terminal.", "access": "batch", "options": [{"value": "default", "label": "Agent default"}, {"value": "chat", "label": "Chat"}, {"value": "terminal", "label": "CLI"}], "unsetLabel": "Agent default", "presentation": "segments", "default": "default"},
+      {"id": "sourceControlAi.actions.fixChecks.launchPreferences.model", "kind": "choice", "label": "Model", "help": "Model ID for the selected agent. Clear to use its default.", "access": "batch", "mark": true, "unsetLabel": "Agent default", "allowEmpty": true, "optionsFromReading": true, "presentation": "picker", "allowCustom": true, "dependsOn": "sourceControlAi.actions.fixChecks.agentId"},
+      {"id": "sourceControlAi.actions.fixChecks.launchPreferences.options", "kind": "list", "dependsOn": "sourceControlAi.actions.fixChecks.agentId", "label": "Model options", "help": "Options picked for the action’s model.", "access": "batch", "mark": true},
+      {"id": "sourceControlAi.actions.fixChecks.agentArgs", "kind": "text", "label": "CLI arguments", "help": "", "access": "batch", "mark": true, "allowEmpty": true, "wide": true},
+      {"id": "sourceControlAi.actions.fixChecks.commandInputTemplate", "kind": "multiline", "label": "Command input template", "help": "", "access": "batch", "mark": true, "default": "{basePrompt}", "wide": true, "variables": ["basePrompt"]}
+    ]},
+    {"id": "resolveConflicts", "label": "Conflict resolution", "inline": true, "fields": [
+      {"id": "sourceControlAi.actions.resolveConflicts.agentId", "kind": "choice", "optionsFromReading": true, "presentation": "picker", "label": "Agent", "help": "Default agent for this action.", "access": "batch", "unsetLabel": "Same as default"},
+      {"id": "sourceControlAi.actions.resolveConflicts.surface", "kind": "choice", "dependsOn": "sourceControlAi.actions.resolveConflicts.agentId", "label": "Run in", "help": "Choose Chat or CLI in a terminal.", "access": "batch", "options": [{"value": "default", "label": "Agent default"}, {"value": "chat", "label": "Chat"}, {"value": "terminal", "label": "CLI"}], "unsetLabel": "Agent default", "presentation": "segments", "default": "default"},
+      {"id": "sourceControlAi.actions.resolveConflicts.launchPreferences.model", "kind": "choice", "label": "Model", "help": "Model ID for the selected agent. Clear to use its default.", "access": "batch", "mark": true, "unsetLabel": "Agent default", "allowEmpty": true, "optionsFromReading": true, "presentation": "picker", "allowCustom": true, "dependsOn": "sourceControlAi.actions.resolveConflicts.agentId"},
+      {"id": "sourceControlAi.actions.resolveConflicts.launchPreferences.options", "kind": "list", "dependsOn": "sourceControlAi.actions.resolveConflicts.agentId", "label": "Model options", "help": "Options picked for the action’s model.", "access": "batch", "mark": true},
+      {"id": "sourceControlAi.actions.resolveConflicts.agentArgs", "kind": "text", "label": "CLI arguments", "help": "", "access": "batch", "mark": true, "allowEmpty": true, "wide": true},
+      {"id": "sourceControlAi.actions.resolveConflicts.commandInputTemplate", "kind": "multiline", "label": "Command input template", "help": "", "access": "batch", "mark": true, "default": "{basePrompt}", "wide": true, "variables": ["basePrompt"]}
+    ]},
+    {"id": "resolveComments", "label": "Review comment resolution", "inline": true, "fields": [
+      {"id": "sourceControlAi.actions.resolveComments.agentId", "kind": "choice", "optionsFromReading": true, "presentation": "picker", "label": "Agent", "help": "Default agent for this action.", "access": "batch", "unsetLabel": "Same as default"},
+      {"id": "sourceControlAi.actions.resolveComments.surface", "kind": "choice", "dependsOn": "sourceControlAi.actions.resolveComments.agentId", "label": "Run in", "help": "Choose Chat or CLI in a terminal.", "access": "batch", "options": [{"value": "default", "label": "Agent default"}, {"value": "chat", "label": "Chat"}, {"value": "terminal", "label": "CLI"}], "unsetLabel": "Agent default", "presentation": "segments", "default": "default"},
+      {"id": "sourceControlAi.actions.resolveComments.launchPreferences.model", "kind": "choice", "label": "Model", "help": "Model ID for the selected agent. Clear to use its default.", "access": "batch", "mark": true, "unsetLabel": "Agent default", "allowEmpty": true, "optionsFromReading": true, "presentation": "picker", "allowCustom": true, "dependsOn": "sourceControlAi.actions.resolveComments.agentId"},
+      {"id": "sourceControlAi.actions.resolveComments.launchPreferences.options", "kind": "list", "dependsOn": "sourceControlAi.actions.resolveComments.agentId", "label": "Model options", "help": "Options picked for the action’s model.", "access": "batch", "mark": true},
+      {"id": "sourceControlAi.actions.resolveComments.agentArgs", "kind": "text", "label": "CLI arguments", "help": "", "access": "batch", "mark": true, "allowEmpty": true, "wide": true},
+      {"id": "sourceControlAi.actions.resolveComments.commandInputTemplate", "kind": "multiline", "label": "Command input template", "help": "", "access": "batch", "mark": true, "default": "{basePrompt}", "wide": true, "variables": ["basePrompt"]}
+    ]},
+    {"id": "reviewDefaults", "label": "Hosted review creation defaults", "fields": [
+      {"id": "sourceControlAi.prCreationDefaults.draft", "kind": "toggle", "label": "Draft by default", "help": "Open the create form with Draft selected.", "access": "batch", "default": false},
+      {"id": "sourceControlAi.prCreationDefaults.useTemplate", "kind": "toggle", "label": "Use repository template", "help": "Start with the repository’s PR or merge request template.", "access": "batch", "default": false},
+      {"id": "sourceControlAi.prCreationDefaults.generateDetailsOnOpen", "kind": "toggle", "label": "Generate details when opening", "help": "Ask the configured agent to fill in the title and body.", "access": "batch", "default": false},
+      {"id": "sourceControlAi.prCreationDefaults.openAfterCreate", "kind": "toggle", "label": "Open after creation", "help": "Open the newly created pull or merge request.", "access": "batch", "default": false}
+    ]},
+    {"id": "terminal", "label": "Terminal shell", "description": "Choose what Orca opens for new local terminal panes.", "fields": [
+      {"id": "terminalDefaultShell", "kind": "path", "label": "Default shell", "help": "Orca uses the system login shell when this is empty.", "access": "batch", "allowEmpty": true, "mark": true, "unsetLabel": "System login shell"}
+    ]},
+    {"id": "terminalAdvanced", "label": "Advanced", "collapsed": true, "fields": [
+      {"id": "terminalDefaultShellArgs", "kind": "list", "label": "Shell arguments", "help": "Arguments Orca passes to the shell", "access": "batch", "mark": true, "presentation": "shell-arguments", "visibleWhen": {"field": "terminalDefaultShell", "present": true}},
+      {"id": "maxTerminals", "kind": "number", "label": "Maximum running terminals", "help": "Limit how many terminals this host can run at once.", "minimum": 1, "maximum": 4096, "integer": true, "confirm": "Save terminal limit", "unsetLabel": "Host default"}
+    ]},
+    {"id": "terminalWindows", "label": "Windows", "fields": [
+      {"id": "windowsAdministratorStatus", "kind": "toggle", "label": "Run as Administrator", "help": "Restart Orca to change elevation for Windows terminals.", "access": "read-only", "default": false, "platform": "windows", "lockReason": "Windows reports the terminal host’s elevation. Changing it requires an administrator restart."},
+      {"id": "terminalWindowsShell", "kind": "choice", "label": "Default Shell", "help": "Choose a shell for new Windows terminal panes.", "access": "batch", "default": "powershell.exe", "mark": true, "platform": "windows", "options": [{"value": "powershell.exe", "label": "PowerShell"}, {"value": "cmd.exe", "label": "Command Prompt"}, {"value": "git-bash", "label": "Git Bash"}, {"value": "wsl.exe", "label": "WSL"}]},
+      {"id": "terminalWindowsPowerShellImplementation", "kind": "choice", "label": "PowerShell Version", "help": "Choose which PowerShell version Orca launches for new Windows terminals.", "access": "batch", "options": [{"value": "auto", "label": "Auto"}, {"value": "powershell.exe", "label": "Windows PowerShell"}, {"value": "pwsh.exe", "label": "PowerShell 7"}], "default": "auto", "platform": "windows", "presentation": "segments", "visibleWhen": {"field": "terminalWindowsShell", "equals": "powershell.exe"}}
+    ]},
+    {"id": "chatActivity", "label": "Turn activity", "fields": [
+      {"id": "nativeChatTurnDiffSummary", "kind": "toggle", "label": "Turn diff summary", "help": "Show a summary of file changes after each turn.", "access": "batch", "default": true},
+      {"id": "nativeChatOpenedPullRequests", "kind": "toggle", "label": "Opened pull requests", "help": "Show pull requests opened during a turn.", "access": "batch", "default": true},
+      {"id": "nativeChatCiResultLines", "kind": "toggle", "label": "CI result lines", "help": "Show checks and CI results in chat.", "access": "batch", "default": true}
+    ]},
+    {"id": "chatBehavior", "label": "Behavior", "fields": [
+      {"id": "nativeChatResumeWorkOnRestart", "kind": "toggle", "label": "Resume work after restarting", "help": "Resume interrupted Orca chat work after a restart.", "access": "batch", "default": true},
+      {"id": "nativeChatIdleStopMinutes", "kind": "number", "label": "Stop idle agents", "help": "Minutes before Orca stops an idle chat process. Enter 0 to keep it running.", "access": "batch", "unsetLabel": "Orca default", "minimum": 0, "default": 30},
+      {"id": "nativeChatAutoContinueAfterUsageLimit", "kind": "toggle", "label": "Continue chats automatically when a usage limit resets", "help": "Orca sends a continuation when a chat’s usage limit resets and its reset time is known.", "default": false},
+      {"id": "nativeChatQueueFollowUps", "kind": "toggle", "label": "Queue follow-up messages", "help": "Send follow-ups when the current turn finishes.", "access": "batch", "default": true},
+      {"id": "nativeChatInheritShellEnvironment", "kind": "toggle", "label": "Inherit shell environment", "help": "Pass the shell environment to new chat agent processes.", "access": "batch", "default": true},
+      {"id": "nativeChatShellEnvironmentVariables", "kind": "list", "label": "Shell environment variables", "help": "Additional variable names passed to chat agents.", "access": "batch", "default": [], "mark": true, "visibleWhen": {"field": "nativeChatInheritShellEnvironment", "equals": false}}
+    ]},
+    {"id": "chatNaming", "label": "Chat names", "fields": [
+      {"id": "nativeChatAutoName", "kind": "toggle", "label": "Name chats automatically", "help": "Generate a name for a new chat from its first turn.", "access": "batch", "default": true},
+      {"id": "sourceControlAi.actions.conversationName.agentId", "kind": "choice", "label": "Naming agent", "help": "Agent Orca uses to generate chat names.", "access": "batch", "unsetLabel": "Use chat agent", "optionsFromReading": true, "presentation": "picker"},
+      {"id": "sourceControlAi.actions.conversationName.agentArgs", "kind": "text", "label": "CLI arguments", "help": "Extra arguments for the chat naming agent.", "access": "batch", "mark": true, "allowEmpty": true},
+      {"id": "sourceControlAi.modelOverridesByOperation.conversationName.model", "kind": "choice", "label": "Model", "help": "Model used by this text-generation agent.", "access": "batch", "mark": true, "unsetLabel": "Agent default", "allowEmpty": true, "optionsFromReading": true, "presentation": "picker", "allowCustom": true, "dependsOn": "sourceControlAi.actions.conversationName.agentId"},
+      {"id": "sourceControlAi.actions.conversationName.commandInputTemplate", "kind": "multiline", "label": "Command input template", "help": "Prompt Orca sends to the naming agent.", "access": "batch", "default": "{basePrompt}", "mark": true}
+    ]},
+    {"id": "ssh", "presentation": "ssh-hosts", "fields": [
+      {"id": "sshTargets.label", "kind": "list", "label": "Configured hosts", "help": "SSH connections available to Orca.", "access": "batch", "default": [], "unsetLabel": "No SSH hosts", "mark": false, "lockReason": "Add an SSH host to edit its settings. Orca’s desktop connection manager owns managed server tunnels."},
+      {"id": "sshTargets.host", "kind": "list", "label": "Host", "help": "Hostname or OpenSSH alias. Edit the value after each host label.", "access": "batch", "default": [], "unsetLabel": "No SSH hosts", "mark": true, "visibleWhen": {"field": "sshTargets.label", "present": true}, "lockReason": "Add an SSH host to edit its settings. Orca’s desktop connection manager owns managed server tunnels."},
+      {"id": "sshTargets.username", "kind": "list", "label": "Username", "help": "Account name used by SSH. Edit the value after each host label.", "access": "batch", "default": [], "unsetLabel": "No SSH hosts", "mark": true, "visibleWhen": {"field": "sshTargets.label", "present": true}, "lockReason": "Add an SSH host to edit its settings. Orca’s desktop connection manager owns managed server tunnels."},
+      {"id": "sshTargets.port", "kind": "list", "label": "Port", "help": "Port used for this connection. Edit the value after each host label.", "access": "batch", "default": [], "unsetLabel": "No SSH hosts", "mark": false, "visibleWhen": {"field": "sshTargets.label", "present": true}, "lockReason": "Add an SSH host to edit its settings. Orca’s desktop connection manager owns managed server tunnels."},
+      {"id": "sshTargets.identityFile", "kind": "list", "label": "Identity file", "help": "SSH key file selected for this host. Edit the value after each host label.", "access": "batch", "default": [], "unsetLabel": "No SSH hosts", "mark": true, "visibleWhen": {"field": "sshTargets.label", "present": true}, "lockReason": "Add an SSH host to edit its settings. Orca’s desktop connection manager owns managed server tunnels."},
+      {"id": "sshTargets.proxyCommand", "kind": "list", "label": "ProxyCommand", "help": "Command used by SSH to open the connection. Edit the value after each host label.", "access": "batch", "default": [], "unsetLabel": "No SSH hosts", "mark": true, "visibleWhen": {"field": "sshTargets.label", "present": true}, "lockReason": "Add an SSH host to edit its settings. Orca’s desktop connection manager owns managed server tunnels."},
+      {"id": "sshTargets.identityAgent", "kind": "list", "label": "Identity agent", "help": "SSH agent socket configured for this host. Edit the value after each host label.", "access": "batch", "default": [], "unsetLabel": "No SSH hosts", "mark": true, "visibleWhen": {"field": "sshTargets.label", "present": true}, "lockReason": "Add an SSH host to edit its settings. Orca’s desktop connection manager owns managed server tunnels."},
+      {"id": "sshTargets.identitiesOnly", "kind": "list", "label": "Identities only", "help": "Use only explicitly configured identities. Edit the value after each host label.", "access": "batch", "default": [], "unsetLabel": "No SSH hosts", "mark": true, "visibleWhen": {"field": "sshTargets.label", "present": true}, "lockReason": "Add an SSH host to edit its settings. Orca’s desktop connection manager owns managed server tunnels."},
+      {"id": "sshTargets.gssapiAuthentication", "kind": "list", "label": "GSSAPI authentication", "help": "Use GSSAPI to authenticate this SSH connection. Edit the value after each host label.", "access": "batch", "default": [], "unsetLabel": "No SSH hosts", "mark": true, "visibleWhen": {"field": "sshTargets.label", "present": true}, "lockReason": "Add an SSH host to edit its settings. Orca’s desktop connection manager owns managed server tunnels."},
+      {"id": "sshTargets.relayGracePeriodSeconds", "kind": "list", "label": "Relay reconnect window", "help": "Seconds to keep the relay ready for reconnection. Edit the value after each host label.", "access": "batch", "default": [], "unsetLabel": "No SSH hosts", "mark": true, "visibleWhen": {"field": "sshTargets.label", "present": true}, "lockReason": "Add an SSH host to edit its settings. Orca’s desktop connection manager owns managed server tunnels."},
+      {"id": "sshTargets.jumpHost", "kind": "list", "label": "Jump host", "help": "Jump host used by SSH. Edit the value after each host label.", "access": "batch", "default": [], "unsetLabel": "No SSH hosts", "mark": true, "visibleWhen": {"field": "sshTargets.label", "present": true}, "lockReason": "Add an SSH host to edit its settings. Orca’s desktop connection manager owns managed server tunnels."},
+      {"id": "sshTargets.reconnectOnLaunch", "kind": "list", "label": "Reconnect on launch", "help": "Reconnect after Orca starts. Edit the value after each host label.", "access": "batch", "default": [], "unsetLabel": "No SSH hosts", "mark": false, "visibleWhen": {"field": "sshTargets.label", "present": true}, "lockReason": "Add an SSH host to edit its settings. Orca’s desktop connection manager owns managed server tunnels."},
+      {"id": "sshTargets.systemSshConnectionReuse", "kind": "list", "label": "Reuse SSH connection", "help": "Reuse an existing SSH connection for this host. Edit the value after each host label.", "access": "batch", "default": [], "unsetLabel": "No SSH hosts", "mark": false, "visibleWhen": {"field": "sshTargets.label", "present": true}, "lockReason": "Add an SSH host to edit its settings. Orca’s desktop connection manager owns managed server tunnels."},
+      {"id": "sshTargets.systemSshProxyConnectionReuse", "kind": "list", "label": "Reuse proxy connection", "help": "Reuse an existing connection through the proxy. Edit the value after each host label.", "access": "batch", "default": [], "unsetLabel": "No SSH hosts", "mark": false, "visibleWhen": {"field": "sshTargets.label", "present": true}, "lockReason": "Add an SSH host to edit its settings. Orca’s desktop connection manager owns managed server tunnels."},
+      {"id": "sshTargets.allowRemoteCliControl", "kind": "list", "label": "Allow remote CLI browser-tab control", "help": "Let this host control Orca browser tabs. Edit the value after each host label.", "access": "batch", "default": [], "unsetLabel": "No SSH hosts", "mark": false, "visibleWhen": {"field": "sshTargets.label", "present": true}, "lockReason": "Add an SSH host to edit its settings. Orca’s desktop connection manager owns managed server tunnels."},
+      {"id": "sshTargets.remoteRuntime", "kind": "list", "label": "Remote runtime", "help": "Runtime Orca uses when connecting to each SSH host. Edit the value after each host label.", "access": "batch", "default": [], "unsetLabel": "No SSH hosts", "mark": true, "visibleWhen": {"field": "sshTargets.label", "present": true}, "lockReason": "Add an SSH host to edit its settings. Orca’s desktop connection manager owns managed server tunnels."}
+    ]},
+    {"id": "privacy", "fields": [
+      {"id": "telemetry.optedIn", "kind": "toggle", "label": "Share anonymous usage data", "help": "Orca sends anonymous counts of feature use and failures.", "access": "batch", "default": false}
+    ]},
+    {"id": "compatibility", "label": "Compatibility", "description": "Low-level settings for troubleshooting network compatibility.", "fields": [
+      {"id": "electronHttp1CompatibilityMode", "kind": "toggle", "label": "HTTP/1.1 Compatibility", "help": "Use HTTP/1.1 for Orca’s Electron networking after restarting the app.", "access": "batch", "default": false}
+    ]},
+    {"id": "network", "label": "Network", "description": "Configure the proxy and mirrors Orca uses to connect.", "fields": [
+      {"id": "httpProxyUrl", "kind": "text", "label": "HTTP Proxy", "help": "Address and authentication in desktop Orca", "access": "read-only", "unsetLabel": "No proxy", "mark": true, "lockReason": "The Orca host’s protected-secret service owns the proxy URL and credentials."},
+      {"id": "httpProxyBypassRules", "kind": "text", "label": "Proxy Bypass Rules", "help": "Hosts and patterns that connect directly.", "access": "batch", "allowEmpty": true, "mark": true},
+      {"id": "nodeDistMirrorUrl", "kind": "text", "label": "Node.js download mirror", "help": "Mirror for Node.js downloads on SSH and WSL hosts.", "access": "batch", "allowEmpty": true, "mark": true, "unsetLabel": "Default mirror"}
+    ]},
+    {"id": "experimental", "fields": [
+      {"id": "experimentalAgentHibernation", "kind": "toggle", "label": "Agent sleep", "help": "Stop idle background agent terminals and resume supported sessions when opened again.", "access": "batch", "default": false},
+      {"id": "agentHibernationIdleMs", "kind": "number", "label": "Sleep after", "help": "Idle minutes before Orca can sleep a completed background agent.", "access": "batch", "minimum": 1, "maximum": 1440, "integer": true, "batchMultiplier": 60000, "default": 30, "visibleWhen": {"field": "experimentalAgentHibernation", "equals": true}, "unit": "minutes"},
+      {"id": "experimentalEphemeralVms", "kind": "toggle", "label": "Cloud VM", "help": "Enable virtual machine run targets for workspaces.", "access": "batch", "default": false},
+      {"id": "experimentalWslHosts", "kind": "toggle", "label": "WSL distros as hosts", "help": "Expose Windows Subsystem for Linux distributions as hosts.", "access": "batch", "default": false, "platform": "windows"}
+    ]},
+    {"id": "plugins", "label": "Plugin system", "fields": [
+      {"id": "pluginSystemEnabled", "kind": "toggle", "label": "Plugins", "help": "Enable the Orca plugin system.", "access": "batch", "default": true},
+      {"id": "disabledPlugins", "kind": "list", "label": "Disabled plugins", "help": "Installed plugins turned off in this Orca profile.", "access": "read-only", "default": [], "unsetLabel": "None", "mark": true, "lockReason": "Orca’s plugin service checks the installed manifest and reviewed permissions before changing plugin enablement. The headless server has no plugin service."},
+      {"id": "devPluginPaths", "kind": "list", "label": "Development folders", "help": "Load plugins from folders on this host.", "access": "batch", "default": [], "presentation": "development-folders"}
+    ]}
+  ]
+}

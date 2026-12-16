@@ -1,0 +1,9 @@
+> repo (1)
+  - main [c25dd219-6d05-4ccc-8e47-f619a67925ac::/scratch/repo]
+> alpha (3)
+  - main [f71f6793-79fd-4d97-a3c6-18667ce681fd::/scratch/seed/alpha]
+  - feat-a [f71f6793-79fd-4d97-a3c6-18667ce681fd::/scratch/HOME/orca/workspaces/alpha/feat-a]
+    - feat-b [f71f6793-79fd-4d97-a3c6-18667ce681fd::/scratch/HOME/orca/workspaces/alpha/feat-b]
+> beta (2)
+  - main [fa17e40a-e121-4bc1-9524-43fe67705ff4::/scratch/seed/beta]
+  - fix-1 [fa17e40a-e121-4bc1-9524-43fe67705ff4::/scratch/HOME/orca/workspaces/beta/fix-1]

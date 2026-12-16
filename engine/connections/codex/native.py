@@ -1,0 +1,95 @@
+"""Codex's app-server (the ChatGPT app's codex, over stdio JSON-RPC), and where this bridge keeps its state."""
+from __future__ import annotations
+import asyncio,contextlib,json,logging,os,shutil
+from pathlib import Path
+
+from fire_engine.cli_launch import launch
+from fire_engine import mcp_connectors, mcp_inventory, window_mcp
+#: Fire's folder: the engine names its homes/ folder when it starts the bridge. State lives there, never here.
+HOME=Path(os.environ['SAINT_ELMO_HOMES']).parent if os.environ.get('SAINT_ELMO_HOMES') else Path.home()/'.fire'
+STATE=HOME/'state/codex'
+HOME_ID=os.environ.get('SAINT_ELMO_HOME_ID') or 'codex'  # this app's id in Fire's list (its chats: <id>~<chat id>)
+async def window(cid, rpc, folder=None):
+    """Apply Fire's choice through app-server's per-thread config, using Codex's effective native config."""
+    config = window_mcp.codex_config(chat=f"{HOME_ID}~{cid}")
+    preferences = os.environ.get(window_mcp.MCP_PREFS_ENV)
+    if preferences:
+        state = await asyncio.to_thread(mcp_connectors.Preferences(Path(preferences).parent).read)
+        picks = mcp_connectors.selected(state, HOME_ID)
+        if picks is not None:
+            params = {"includeLayers": False, **({"cwd": str(folder)} if folder else {})}
+            native = await rpc.call("config/read", params)
+            servers = dict(mcp_inventory.obj(mcp_inventory.obj(native.get("config")).get("mcp_servers")))
+            servers.pop(window_mcp.NAME, None)  # managed by the Fire connector's own selection
+            config.update(mcp_connectors.codex_overrides(servers, picks))
+    return {"config": config} if config else {}
+
+
+#: Where the ChatGPT app keeps Codex, in /Applications or ~/Applications.
+APP_CODEX=('Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex','Contents/Resources/codex-cli/codex-path/rg')
+def _in_app(rel):
+    for apps in (Path('/Applications'),Path.home()/'Applications'):
+        p=apps/'ChatGPT.app'/rel
+        if os.access(p,os.X_OK):return str(p)
+    return None
+def find_codex():
+    """Codex: CODEX_CLI (Fire sets it when it connects Codex), else the ChatGPT app's, else a codex on PATH."""
+    wanted=os.environ.get('CODEX_CLI')
+    if wanted and os.access(wanted,os.X_OK):return wanted
+    return _in_app(APP_CODEX[0]) or shutil.which('codex')
+def find_rg():
+    """ripgrep for file search: the one the ChatGPT app ships beside Codex, else one on PATH (None: a plain walk)."""
+    return _in_app(APP_CODEX[1]) or shutil.which('rg')
+#: Codex's own background-shell inventory only sees a command it runs itself, so every chat Fire starts asks for that.
+BACKGROUND="""Background shell work must stay managed by Codex. For a requested background command, call exec_command on the command itself with yield_time_ms=1. Do not add shell ampersands, nohup, setsid, or output redirections to detach it: macOS can reject detached jobs and they disappear from the native inventory. Return after exec_command yields a process ID; let the native terminal manager retain the running command."""
+
+
+class RPC:
+ def __init__(self):self.seq=0;self.pending={};self.queues={};self.proc=None;self.observe=None
+ async def start(self, program=None, *, quiet=False, env=None):
+  codex=program or find_codex()
+  if not codex:raise SystemExit("Codex isn't on this computer: no ChatGPT app with Codex, and no codex on PATH.")
+  self.err=None
+  self.login_events=asyncio.Queue()
+  if not quiet:
+   STATE.mkdir(parents=True,exist_ok=True,mode=0o700)
+   self.err=(STATE/'native.log').open('a')
+  argv,env=launch([codex,'app-server','--listen','stdio://'],env,app='codex')
+  self.proc=await asyncio.create_subprocess_exec(*argv,stdin=-1,stdout=-1,stderr=self.err or asyncio.subprocess.DEVNULL,env=env,limit=32*1024*1024)
+  self.reader=asyncio.create_task(self.read())
+  self.info=await self.call('initialize',{'clientInfo':{'name':'fire','title':'Fire','version':'0.1.0'},'capabilities':{'experimentalApi':True}})
+  await self.send({'method':'initialized','params':{}})
+ async def send(self,d):
+  self.proc.stdin.write((json.dumps(d)+'\n').encode());await self.proc.stdin.drain()
+ async def call(self,m,p):
+  self.seq+=1;i=self.seq;f=asyncio.get_running_loop().create_future();self.pending[i]=f
+  await self.send({'id':i,'method':m,'params':p})
+  return await asyncio.wait_for(asyncio.shield(f),90)
+ async def read(self):
+  try:
+   while line:=await self.proc.stdout.readline():
+    d=json.loads(line)
+    if 'method' not in d and 'id'in d:
+     f=self.pending.pop(d['id'],None)
+     if f and not f.done():
+      if 'error'in d:f.set_exception(RuntimeError(d['error']['message']))
+      else:f.set_result(d.get('result',{}))
+    else:
+     q=d.get('params',{});tid=q.get('threadId') or q.get('thread',{}).get('id')
+     if 'id' not in d and self.observe is not None:self.observe(d.get('method'),q)
+     if d.get('method') == 'account/login/completed':self.login_events.put_nowait(q)
+     if tid in self.queues:self.queues[tid].put_nowait(d)
+     elif 'id'in d:await self.send({'id':d['id'],'error':{'code':-32601,'message':'No handler for this request'}})
+  finally:
+   for f in self.pending.values():
+    if not f.done():f.set_exception(RuntimeError('Codex app-server disconnected'))
+ async def close(self):
+  if self.proc and self.proc.returncode is None:
+   self.proc.terminate()
+   try:await asyncio.wait_for(self.proc.wait(),10)
+   except asyncio.TimeoutError:
+    self.proc.kill();await self.proc.wait()
+  if getattr(self,'reader',None):
+   self.reader.cancel()
+   await asyncio.gather(self.reader,return_exceptions=True)
+  if getattr(self,'err',None):self.err.close()

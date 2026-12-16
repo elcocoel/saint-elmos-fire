@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "home": "opencode",
+  "section": "terminal",
+  "kind": "list-with-details",
+  "source": "https://github.com/anomalyco/opencode/blob/c0ad18b402eb2827fc1ee71c171b1177b3fc02d1/packages/tui/src/context/session-terminals.tsx",
+  "families": ["terminals"],
+  "header": {"title": "Terminal", "refresh": "Refresh terminals"},
+  "collections": [{"id": "session-terminals", "family": "terminals", "entity": "terminal", "scope": "chat",
+    "open": "open", "row": {"title": "title", "fallback": "Terminal",
+      "meta": [{"label": "Status", "field": "state", "format": "text"}]}}],
+  "detail": {"blocks": []},
+  "actions": [
+    {"id": "create", "label": "New terminal", "icon": "add", "appearance": "primary", "command": "terminals.opencode.create",
+      "slot": "header", "target": {"kind": "chat"}, "onResult": "open-terminal",
+      "terminal": {"handle": "terminal.handle", "read": "terminals.opencode.read", "send": "terminals.opencode.send", "stop": "terminals.opencode.close"}},
+    {"id": "open", "label": "Open terminal", "command": "terminals.opencode.open",
+      "slot": "row", "target": {"kind": "row"}, "onResult": "open-terminal",
+      "terminal": {"handle": "terminal.handle", "read": "terminals.opencode.read", "send": "terminals.opencode.send", "stop": "terminals.opencode.close"}},
+    {"id": "close", "label": "Close terminal", "command": "terminals.opencode.close",
+      "slot": "row-menu", "target": {"kind": "row"}, "onResult": "refresh"}
+  ],
+  "states": {"loading": "Loading terminals…", "empty": "No terminals in this session.", "noMatches": "No matching terminals.",
+    "unavailable": "OpenCode terminals are unavailable.", "previewEmpty": "Select a terminal to open it.",
+    "actionFailed": "Could not complete the terminal action.", "noChat": "Open an OpenCode session to use its terminals."}
+}

@@ -1,0 +1,163 @@
+/* Fire host file: the models meter (ModelsMeter.tsx) in the fire tokens, beside
+ * the usage meter (usage.css) on the bottom strip: the same 12px caption text, the same overlay panel, the same rows.
+ * The machine bar's segments are the theme's chart colours, so every theme draws it its own way. No new values: every
+ * length is a token or the usage meter's own pixel count. */
+
+.fm-models {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  margin-left: auto;
+  align-items: center;
+  color: var(--text-primary);
+  font: var(--type-caption);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.fm-models-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space-1) * 1.5);
+  padding: calc(var(--space-1) / 2) var(--space-1);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.fm-models-trigger:hover,
+.fm-models-trigger[aria-expanded='true'] { background: var(--tint); }
+.fm-models-trigger:focus-visible,
+.fm-models-icon-button:focus-visible,
+.fm-models-action:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-models-mark { flex: none; width: 13px; height: 13px; color: var(--text-secondary); }
+.fm-models-num { font-variant-numeric: tabular-nums; }
+.fm-models [data-tone='warning'] { color: var(--status-warning); }
+.fm-models [data-tone='urgent'] { color: var(--status-error); }
+.fm-models-dot,
+.fm-models-muted { color: var(--text-secondary); }
+.fm-models-pressure { width: 6px; height: 6px; flex: none; border-radius: var(--radius-pill); background: rgb(var(--text-tertiary-rgb) / .4); }
+.fm-models-pressure[data-tone='warning'] { background: var(--status-warning); }
+.fm-models-pressure[data-tone='urgent'] { background: var(--status-error); }
+.fm-models-warn,
+.fm-models-unreachable svg { flex: none; width: 11px; height: 11px; color: rgb(var(--text-secondary-rgb) / .8); }
+.fm-models-unreachable { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-secondary); }
+
+/* ── the panel: the usage panel's overlay, opening above the chip, its right edge on the chip's ── */
+.fm-models-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2));
+  z-index: var(--layer-menu);
+  display: flex;
+  flex-direction: column;
+  width: 440px;
+  max-width: calc(100vw - 2 * var(--space-2));
+  max-height: calc(100vh - 6 * var(--space-6));
+  overflow-y: auto;
+  background: var(--overlay-surface);
+  color: var(--type-item-tone);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+  font: var(--type-caption);
+  white-space: normal;
+  user-select: text;
+}
+.fm-models-title { color: var(--overlay-label-tone); font: var(--overlay-label); }
+.fm-models-icon-button {
+  display: inline-flex;
+  width: var(--space-5);
+  height: var(--space-5);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.fm-models-icon-button svg { width: 12px; height: 12px; }
+.fm-models-icon-button:hover { background: var(--tint); color: var(--text-primary); }
+.fm-models-icon-button[aria-pressed='true'] { color: var(--accent-text); }
+.fm-models-rule { border-top: var(--overlay-divider); }
+.fm-models-note { margin: 0; padding: 0 var(--overlay-panel-padding) var(--space-2); color: var(--text-secondary); }
+.fm-models-note--warn { color: var(--status-warning); }
+
+/* ── the machine ── */
+.fm-models-machine { display: flex; flex-direction: column; gap: calc(var(--space-1) * 1.5); padding: 0 var(--overlay-panel-padding) calc(var(--space-1) * 2.5); }
+.fm-models-machine-line { display: flex; justify-content: space-between; color: var(--text-secondary); }
+.fm-models-bar { display: flex; width: 100%; height: 6px; gap: var(--stroke); overflow: hidden; border-radius: var(--radius-pill); background: var(--tint); } /* ui-gate-ok: the meter is 6px thick */
+.fm-models-seg { display: block; min-width: 1px; height: 100%; }
+.fm-models [data-seg='fire'] { background: var(--chart-1); }
+.fm-models [data-seg='omlx'] { background: var(--chart-2); }
+.fm-models [data-seg='ollama'] { background: var(--chart-3); }
+.fm-models [data-seg='lmstudio'] { background: var(--chart-4); }
+.fm-models [data-seg='process'] { background: var(--chart-5); }
+.fm-models [data-seg='other'] { background: rgb(var(--text-tertiary-rgb) / .4); }
+.fm-models [data-seg='free'] { background: transparent; }
+.fm-models-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--text-secondary); }
+.fm-models-legend-item { display: inline-flex; align-items: center; gap: var(--space-1); }
+.fm-models-swatch { width: 6px; height: 6px; border-radius: var(--radius-pill); }
+.fm-models-swatch[data-seg='free'] { box-shadow: inset 0 0 0 var(--stroke) var(--hairline); }
+
+/* ── the list ── */
+.fm-models-list { display: flex; flex-direction: column; }
+.fm-models-group { display: flex; flex-direction: column; border-top: var(--overlay-divider); }
+.fm-models-group-head { display: flex; justify-content: space-between; padding: var(--space-2) var(--overlay-panel-padding) calc(var(--space-1) / 2); color: var(--text-secondary); font-weight: var(--font-weight-medium); }
+.fm-models-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: calc(var(--space-1) / 2) var(--space-3);
+  padding: calc(var(--space-1) * 1.5) var(--overlay-panel-padding);
+}
+.fm-models-row:hover { background: var(--tint); }
+.fm-models-row > .fm-models-note { grid-column: 1 / -1; padding: 0; }
+.fm-models-row-main { display: flex; min-width: 0; flex-direction: column; gap: var(--stroke); }
+.fm-models-row-name { display: flex; min-width: 0; align-items: center; gap: var(--space-1); }
+.fm-models-name { overflow: hidden; color: var(--text-primary); text-overflow: ellipsis; white-space: nowrap; }
+.fm-models-row-detail { overflow: hidden; color: var(--text-secondary); text-overflow: ellipsis; white-space: nowrap; }
+.fm-models-row-size { display: flex; flex-direction: column; align-items: flex-end; gap: var(--stroke); white-space: nowrap; }
+.fm-models-row-tools { display: inline-flex; align-items: center; gap: calc(var(--space-1) / 2); }
+.fm-models-badge { flex: none; padding: 0 5px; border-radius: var(--radius-pill); background: var(--accent-subtle); color: var(--accent-text); }
+.fm-models-row[data-state='loading'] .fm-models-name,
+.fm-models-row[data-state='warming'] .fm-models-name { color: var(--text-secondary); }
+.fm-models-action {
+  padding: calc(var(--space-1) / 2) var(--space-2);
+  border: var(--stroke) solid var(--hairline);
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.fm-models-action:hover { background: var(--tint); }
+.fm-models-action:disabled { opacity: var(--opacity-disabled); cursor: progress; }
+.fm-models-action[data-danger='true'] { border-color: var(--status-error); color: var(--status-error); }
+.fm-models-confirm { display: inline-flex; gap: var(--space-1); }
+
+/* ── the policy ── */
+.fm-models-policy { display: flex; flex-direction: column; gap: calc(var(--space-1) * 1.5); padding: calc(var(--space-1) * 2.5) var(--overlay-panel-padding); }
+.fm-models-policy-label { color: var(--text-primary); }
+.fm-models-segmented { flex-wrap: nowrap; justify-content: stretch; }
+.fm-models-segmented button { flex: 1 1 0; }
+
+/* ── the GPU (only while the panel is open) ── */
+.fm-models [data-seg='gpu'] { background: rgb(var(--text-tertiary-rgb) / .6); }
+.fm-models [data-seg='gpu'][data-tone='warning'] { background: var(--status-warning); }
+.fm-models [data-seg='gpu'][data-tone='urgent'] { background: var(--status-error); }
+.fm-models-gpu { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+
+/* ── what to look at first ── */
+.fm-models-idle-line { margin: 0; padding: 0 var(--overlay-panel-padding) calc(var(--space-1) * 2.5); color: var(--text-secondary); }
+.fm-models-idle-line[data-idle='true'] { color: var(--text-primary); font-weight: var(--font-weight-medium); }
+.fm-models-recent { display: flex; flex-direction: column; gap: calc(var(--space-1) / 2); padding: var(--space-2) var(--overlay-panel-padding) calc(var(--space-1) * 2.5); }
+
+/* The body's first block starts the panel padding under the head's line. */
+.fm-models-panel > .fm-surface-head + * { padding-top: var(--overlay-panel-padding); }
+.fm-models-panel { padding-bottom: var(--space-2); }

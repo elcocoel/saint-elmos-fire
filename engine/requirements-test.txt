@@ -1,0 +1,8 @@
+# What the engine tests need on top of requirements.txt. Versions come from constraints.txt:
+#   uv pip install -r engine/requirements.txt -r engine/requirements-test.txt -c engine/constraints.txt
+pytest
+httpx
+jsonschema
+huggingface_hub
+# turn detection reads audio with it; Fire installs it with the first voice
+transformers

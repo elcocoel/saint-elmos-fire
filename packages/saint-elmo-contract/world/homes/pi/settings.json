@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "home": "pi",
+  "section": "settings",
+  "kind": "settings-form",
+  "families": [
+    "settings"
+  ],
+  "title": "Settings",
+  "source": "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/schemas/settings.schema.json",
+  "searchLabel": "Search settings",
+  "commit": {
+    "command": "settings.pi.update",
+    "mode": "immediate",
+    "label": "Save"
+  },
+  "fieldsFrom": "app",
+  "groups": []
+}

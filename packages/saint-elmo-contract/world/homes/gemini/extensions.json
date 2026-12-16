@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "home": "gemini",
+  "section": "extensions",
+  "kind": "list-with-details",
+  "families": ["plugins"],
+  "header": {
+    "title": "Installed extensions",
+    "search": {"label": "Find an extension", "fields": ["name", "description"]}
+  },
+  "collections": [{
+    "id": "extensions", "family": "plugins", "entity": "plugin", "scope": "workspace",
+    "row": {
+      "title": "name", "fallback": "Extension",
+      "dot": {"field": "activation", "tones": {"active": "positive", "disabled": "neutral"}},
+      "meta": [{"field": "activation", "format": "text", "label": "State"}]
+    }
+  }],
+  "detail": {
+    "blocks": [
+      {"id": "version", "label": "Version", "kind": "text", "field": "version", "mark": true},
+      {"id": "description", "label": "Description", "kind": "text", "field": "description"}
+    ]
+  },
+  "actions": [
+    {"id": "enable", "label": "Enable in workspace", "command": "plugins.gemini.setEnabled",
+     "slot": "detail", "target": {"kind": "row"}, "when": [{"field": "enabled", "in": [false]}],
+     "arguments": {"enabled": {"literal": true}, "workspace": {"field": "workspace"}}, "onResult": "refresh"},
+    {"id": "disable", "label": "Disable in workspace", "command": "plugins.gemini.setEnabled",
+     "slot": "detail", "target": {"kind": "row"}, "when": [{"field": "enabled", "in": [true]}],
+     "arguments": {"enabled": {"literal": false}, "workspace": {"field": "workspace"}}, "onResult": "refresh"}
+  ],
+  "states": {
+    "empty": "No extensions installed.",
+    "noMatches": "No matching extensions.",
+    "unavailable": "Gemini CLI could not load extensions.",
+    "loading": "Loading extensions…",
+    "previewEmpty": "No extension details are available.",
+    "actionFailed": "Gemini CLI could not change the extension."
+  }
+}

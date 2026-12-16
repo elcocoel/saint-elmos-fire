@@ -1,0 +1,29 @@
+// Lifted from: orca src/shared/agent-session/lifecycle/stopping/agent-session-orca-stop.ts @ v1.4.310 (7c936cc5dd3f)
+// Mode: verbatim
+// Modifications: none
+// The host records quit/update/crash/reboot on the cut-turn row for Continue. Unknown wire causes retain the row's words without a named cause.
+
+/** `reboot`: the computer restarted, which ends even agents the terminal host keeps. */
+export const AGENT_SESSION_ORCA_STOP_CAUSES = ['update', 'quit', 'crash', 'reboot'] as const
+/** The row's presentation, so a client that re-words host rows it can't name passes it through. */
+export const AGENT_SESSION_ORCA_STOP_PRESENTATION = 'orca-stop'
+export type AgentSessionOrcaStopCause = (typeof AGENT_SESSION_ORCA_STOP_CAUSES)[number]
+export type AgentSessionOrcaStop = { cause: AgentSessionOrcaStopCause }
+
+export function isAgentSessionOrcaStopCause(value: unknown): value is AgentSessionOrcaStopCause {
+  return AGENT_SESSION_ORCA_STOP_CAUSES.some((cause) => cause === value)
+}
+
+/** Nobody chose this stop, so no offer was recorded before it: startup records the cut itself. */
+export function isUnplannedAgentSessionOrcaStop(
+  cause: AgentSessionOrcaStopCause | null | undefined
+): boolean {
+  return cause === 'crash' || cause === 'reboot'
+}
+
+/** The stop a row states, when this build knows its cause. */
+export function readAgentSessionOrcaStop(value: unknown): AgentSessionOrcaStop | undefined {
+  const cause =
+    typeof value === 'object' && value !== null && 'cause' in value ? value.cause : undefined
+  return isAgentSessionOrcaStopCause(cause) ? { cause } : undefined
+}

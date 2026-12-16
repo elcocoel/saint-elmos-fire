@@ -1,0 +1,14 @@
+{
+  "version":1,"home":"claude-code","section":"scheduled-tasks","kind":"list-with-details","families":["automations"],
+  "header":{"title":"Scheduled tasks","search":{"label":"Find a scheduled task","fields":["name","prompt"]}},
+  "collections":[{"id":"tasks","family":"automations","entity":"automation","scope":"workspace","row":{
+    "title":"name","fallback":"Scheduled task","excerpt":"scheduleDescription","meta":[{"field":"scheduleLabel","format":"text","label":"Recurrence"}]}}],
+  "detail":{"fields":[{"field":"state","format":"text","label":"State"},
+                       {"field":"createdAt","format":"time","label":"Created"}],
+    "blocks":[{"id":"cron","label":"Cron","kind":"text","field":"schedule","mark":true},
+      {"id":"task-id","label":"Task ID","kind":"text","field":"providerId","mark":true},
+      {"id":"prompt","label":"Prompt","kind":"text","field":"prompt"}]},
+  "actions":[],
+  "states":{"empty":"No scheduled tasks saved in this project.","noMatches":"No matching scheduled tasks.","loading":"Loading scheduled tasks…",
+    "unavailable":"Claude Code scheduled tasks are unavailable.","previewEmpty":"No additional task details.","actionFailed":"The scheduled task action failed."}
+}

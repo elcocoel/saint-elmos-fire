@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "home": "orca",
+  "section": "search",
+  "kind": "list-with-details",
+  "source": "https://github.com/stablyai/orca/blob/ccd4592634f5aeca03c58b80a36c619432211fa7/src/renderer/src/components/worktree-jump/worktree-jump-palette-surface.tsx",
+  "families": ["workspaces", "placement", "chats", "terminals", "screens"],
+  "header": {
+    "title": "Jump to…",
+    "search": {"label": "Search workspaces and open tabs…", "focus": true, "fields": ["name", "branch", "comment"], "matchMarks": true,
+      "shortcuts": {"open": "Open", "close": "Close", "move": "Move", "filter": "Filter"},
+      "quickActions": {"label": "Quick actions", "actions": ["create-worktree", "new-terminal", "new-browser", "delete-worktree"]},
+      "settings": {"label": "Settings", "items": [
+        {"label": "Appearance", "destination": "Interface", "keywords": "settings theme color typography fonts sidebar"},
+        {"label": "Chat appearance", "destination": "Chat", "keywords": "settings chat font width"},
+        {"label": "Rail", "destination": "Rail", "keywords": "settings sidebar show hide sections"},
+        {"label": "Shortcuts", "destination": "Keyboard shortcuts", "keywords": "settings keyboard keybindings"},
+        {"label": "Orca settings", "destination": "Orca", "keywords": "workspace worktree git shell agents providers SSH network privacy experimental engine"}
+      ]},
+      "create": {"action": "create-worktree", "argument": "name", "label": "Create worktree \"{query}\""}},
+    "filter": {"label": "Filter", "all": "All results", "by": "collection",
+      "options": [{"label": "Workspaces", "value": "workspaces"}, {"label": "Open tabs", "value": "tabs"},
+        {"label": "Browser tabs", "value": "browser"}]}
+  },
+  "collections": [
+    {"id": "workspaces", "family": "workspaces", "entity": "workspace", "label": "Workspaces", "open": "open-workspace",
+      "recent": {"label": "Recent workspaces", "field": "flags.lastActivityAt", "direction": "desc", "limit": 8},
+      "where": [{"field": "flags.archived", "in": [false]}],
+      "row": {"title": "name", "fallback": "Workspace", "dot": {"field": "flags.status",
+        "tones": {"in-progress": "positive", "needs-review": "warning", "done": "positive", "blocked": "danger"}},
+        "meta": [{"label": "Age", "field": "flags.lastActivityAt", "fallback": "createdAt", "format": "relative-time"},
+          {"label": "Branch", "field": "branch", "format": "mark", "trimPrefix": "refs/heads/"},
+          {"label": "Repo", "field": "id", "format": "workspace-project", "mark": true}]}},
+    {"id": "tabs", "family": "placement", "entity": "hostTab", "label": "Open tabs", "open": ["open-tab", "open-terminal"],
+      "recent": {"label": "Recent tabs", "field": "recentRank", "direction": "asc", "limit": 12},
+      "where": [{"field": "type", "in": ["agent-session", "terminal"]}],
+      "search": ["title"],
+      "row": {"title": "title", "fallback": "Tab", "meta": [
+        {"label": "Repo", "field": "workspace", "format": "workspace-project", "mark": true},
+        {"label": "Worktree", "field": "workspace", "format": "workspace-name", "mark": true}]}},
+    {"id": "browser", "family": "screens", "entity": "screen", "label": "Browser tabs", "open": "open-browser",
+      "where": [{"field": "kind", "in": ["browser"]}], "search": ["title", "url"],
+      "row": {"title": "title", "fallback": "Browser tab", "meta": [
+        {"label": "Worktree", "field": "workspace", "format": "workspace-name", "mark": true}]}}
+  ],
+  "detail": {"blocks": []},
+  "actions": [
+    {"id": "open-workspace", "collection": "workspaces", "label": "Open workspace", "command": "workspaces.activate",
+      "slot": "row", "target": {"kind": "row"}, "onResult": "open-workspace", "resultChat": "chat"},
+    {"id": "open-tab", "collection": "tabs", "label": "Open chat", "command": "chats.reopen",
+      "slot": "row", "target": {"kind": "reference", "entity": "chat", "field": "chat"}, "onResult": "open-chat"},
+    {"id": "open-terminal", "collection": "tabs", "label": "Open terminal", "command": "terminals.focus",
+      "slot": "row", "target": {"kind": "reference", "entity": "terminal", "field": "terminal"},
+      "when": [{"field": "type", "in": ["terminal"]}], "arguments": {"navigation": {"literal": "caller"}},
+      "onResult": "open-terminal",
+      "terminal": {"handle": "focus.handle", "read": "terminals.readSurface", "send": "terminals.send"}},
+    {"id": "open-browser", "collection": "browser", "label": "Open browser tab", "command": "browser.tabSwitch",
+      "slot": "row", "target": {"kind": "row"}, "arguments": {"focus": {"literal": false}},
+      "onResult": "open-browser", "browser": {}},
+    {"id": "new-terminal", "label": "New Terminal Tab", "command": "terminals.create", "slot": "header",
+      "target": {"kind": "workspace"}, "onResult": "open-terminal",
+      "terminal": {"handle": "terminal.handle", "read": "terminals.readSurface", "send": "terminals.send"}},
+    {"id": "new-browser", "label": "New Browser Tab", "command": "browser.createInWorkspace", "slot": "header",
+      "target": {"kind": "workspace"}, "onResult": "open-browser", "browser": {"resultId": "browserPageId"}},
+    {"id": "delete-worktree", "label": "Delete Workspace", "command": "workspaces.remove", "slot": "header",
+      "target": {"kind": "workspace"}, "onResult": "refresh"},
+    {"id": "create-worktree", "label": "New Workspace", "command": "workspaces.createNamed", "slot": "header",
+      "target": {"kind": "none"}, "onResult": "open-workspace", "resultWorkspace": "worktree.id",
+      "form": {"submitLabel": "Create worktree", "fields": [
+        {"id": "name", "label": "Worktree name", "kind": "text", "required": true},
+        {"id": "repo", "label": "Repository", "kind": "select", "menu": true, "required": true,
+          "source": {"entity": "repo", "label": "name", "value": "id", "where": {"field": "kind", "equals": "git"}}}]}}
+  ],
+  "states": {
+    "loading": "Loading jump targets…",
+    "empty": "No jump targets",
+    "noMatches": "No results found",
+    "unavailable": "Jump targets are unavailable.",
+    "previewEmpty": "No details.",
+    "actionFailed": "Orca could not complete the jump action."
+  }
+}

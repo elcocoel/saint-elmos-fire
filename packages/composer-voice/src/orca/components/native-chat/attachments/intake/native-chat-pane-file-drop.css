@@ -1,0 +1,56 @@
+/* Ported from stablyai/orca @ ccd4592: the look of NativeChatPaneFileDropOverlay in components/native-chat/attachments/
+ * intake/NativeChatPaneFileDropSurface.tsx (the pane covered, pointer-events-none absolute inset-0 z-30, centred, the
+ * chat canvas at 80%; a card rounded-xl, dashed border-foreground/30, bg-card, px-8 py-5, gap-1, centred text,
+ * shadow-floating; its glyph a size-9 round bg-foreground/10 holding a size-4.5 Paperclip, mb-1; the title text-sm
+ * font-medium; the line under it text-xs muted).
+ * MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
+ * Changes: every value is a Fire token. The card is in the overlay language (the hand-off dialog's port): the
+ * overlay surface, radius and shadow, the title an overlay label, the line under it --type-item-secondary. Orca's
+ * chat canvas is the pane's ground (--background), veiled at --opacity-hover (the nearest step to Orca's 80%, as the
+ * chips' /90 bar); the dashed border Orca's foreground/30 is --edge-strong; the glyph's foreground/10 ground is --tint.
+ * Sizes as sums of tokens: 36 px is --s8 + --s1, 18 px is --space-4 + half a --space-1. */
+
+.fm-drop-anchor { display: none; }
+
+.fm-drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(var(--background-rgb) / var(--opacity-hover));
+  pointer-events: none;
+}
+
+.fm-drop-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-5) var(--space-8);
+  border: var(--stroke) dashed var(--edge-strong);
+  border-radius: var(--overlay-radius);
+  background: var(--overlay-surface);
+  box-shadow: var(--overlay-shadow);
+  text-align: center;
+}
+
+.fm-drop-glyph {
+  display: flex;
+  width: calc(var(--s8) + var(--s1));
+  height: calc(var(--s8) + var(--s1));
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--tint);
+  color: var(--type-item-tone);
+}
+.fm-drop-glyph svg {
+  width: calc(var(--space-4) + var(--space-1) / 2);
+  height: calc(var(--space-4) + var(--space-1) / 2);
+}
+
+.fm-drop-title { color: var(--type-item-tone); font: var(--overlay-label); }
+.fm-drop-subtitle { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }

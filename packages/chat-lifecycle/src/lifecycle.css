@@ -1,0 +1,347 @@
+/* Fire host file: close, reopen, start, open in Orca.
+ * Every value is a Fire token. Rows keep the panel's own look; the actions appear on hover or focus,
+ * over the row's trailing age, so a row never gets wider or taller. */
+
+@import './session-history.css';
+
+/* a chat or workspace row with its actions beside it */
+.fm-row-wrap { position: relative; }
+.fm-row-close,
+.fm-ws-actions {
+  position: absolute;
+  top: 50%;
+  right: var(--space-2);
+  z-index: 2;
+  display: none;
+  transform: translateY(-50%);
+}
+.fm-row-wrap:focus-within .fm-row-close,
+.fm-row-wrap:focus-within .fm-ws-actions,
+.fm-ws-actions[data-open] { display: flex; }
+.fm-row-wrap:focus-within > .fm-row .fm-trail { visibility: hidden; }
+.fm-row-wrap:focus-within > .fm-row .fm-dot { visibility: hidden; }
+/* Hover reveals only where a pointer hovers. On a touch screen a tap is a hover too, and
+   WebKit spends the first tap showing what hover reveals, so a chat took two taps to open; focus still reveals. */
+@media (hover: hover) {
+  .fm-row-wrap:hover .fm-row-close,
+  .fm-row-wrap:hover .fm-ws-actions { display: flex; }
+  .fm-row-wrap:hover > .fm-row .fm-trail,
+  .fm-row-wrap:hover > .fm-row .fm-dot { visibility: hidden; }
+}
+
+.fm-row-close,
+.fm-ws-action {
+  place-items: center;
+  width: var(--size-badge);
+  height: var(--size-badge);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: var(--surface-card);
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+.fm-row-close { display: none; }
+.fm-row-wrap:focus-within .fm-row-close { display: grid; }
+@media (hover: hover) { .fm-row-wrap:hover .fm-row-close { display: grid; } }
+/* On touch a tap shows what a hover shows, without costing the first tap: the current chat's row shows its x, over
+   its age; its light stays. A row becomes current on the tap's click, after WebKit's hover check, so one tap still
+   opens a chat. A finger gets Apple's 44 pt around the x; the x it shows stays the same. The smaller, later control
+   sits on top: the x goes just above the panel's sash (z 25 in side-pane's shell.css), which gives up that patch
+   beside the row and still drags everywhere else; it stays below the rail (30). */
+@media (hover: none) {
+  .fm-row-close { z-index: 26; }
+  .fm-row-wrap:has(> .fm-row[aria-current='true']) .fm-row-close { display: grid; }
+  .fm-row-wrap:has(> .fm-row[aria-current='true']) > .fm-row .fm-trail { visibility: hidden; }
+  .fm-row-close::before { content: ''; position: absolute; top: 50%; left: 50%; width: var(--size-touch); height: var(--size-touch); transform: translate(-50%, -50%); }
+}
+.fm-ws-action { display: grid; }
+.fm-ws-actions { gap: var(--space-1); align-items: center; }
+.fm-row-close:hover,
+.fm-ws-action:hover,
+.fm-ws-action[aria-expanded='true'] { background: var(--tint); color: var(--text-primary); }
+.fm-row-close svg,
+.fm-ws-action svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-row-close:focus-visible,
+.fm-ws-action:focus-visible,
+.fm-ws-menu-item:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-row-close:disabled { cursor: progress; opacity: var(--opacity-disabled); }
+
+.fm-ws-menu {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: var(--layer-menu);
+  display: flex;
+  min-width: 11rem;
+  flex-direction: column;
+  gap: var(--overlay-gap);
+  padding: var(--overlay-padding);
+  background: var(--overlay-surface);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+}
+.fm-ws-menu-item {
+  display: flex;
+  min-height: var(--overlay-row-height);
+  align-items: center;
+  padding: var(--overlay-item-padding);
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  text-align: left;
+  cursor: pointer;
+}
+.fm-ws-menu-item:hover { background: var(--overlay-item-hover); }
+
+/* hidden in Orca: a quiet mark, no extra width beyond the icon */
+.fm-hidden-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--text-tertiary);
+}
+.fm-hidden-mark svg { width: var(--icon-menu); height: var(--icon-menu); }
+
+/* the closed fold: quieter than earlier chats */
+.fm-row--closed .fm-label,
+.fm-row--closed .fm-glyph { opacity: var(--opacity-subdued); }
+.fm-row--closed:hover .fm-label,
+.fm-row--closed:hover .fm-glyph { opacity: var(--opacity-visible); }
+.fm-row--closed[aria-busy='true'] { cursor: progress; }
+
+.fm-close-confirm-text { white-space: nowrap; }
+/* the overlay's controls (24px, the item type) */
+.fm-close-confirm-button {
+  height: var(--overlay-control-height);
+  padding: 0 var(--space-2);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fm-close-confirm-button:hover { background: var(--overlay-item-hover); }
+.fm-close-confirm-button--stop { border-color: transparent; background: var(--status-error); color: var(--overlay-surface); }
+.fm-close-confirm-button--stop:hover { background: var(--status-error); opacity: var(--opacity-hover); }
+.fm-close-confirm-button:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+
+/* a line that says what happened (closed; opening Orca: do this there): overlay.css .fm-line. The page sets
+   left/bottom to sit just above the control dock (ChatLifecycle.tsx, toast-line.ts toastPlacement). */
+.fm-lifecycle-toast {
+  position: fixed;
+  bottom: var(--space-6);
+  left: 50%;
+  z-index: var(--layer-line);
+  max-width: min(36rem, calc(100vw - var(--space-8)));
+  transform: translateX(-50%);
+}
+
+/* the rail's Open in Orca menu, beside its button. The button sits near the rail's foot, so the menu opens
+   upward from the button's bottom edge (it opened downward, and at 900 px two of its three rows were off screen). */
+.fm-orca-menu { position: relative; }
+.fm-menu--orca { top: auto; bottom: 0; }
+
+/* the new-chat dialog (its frame is the hand-off dialog's) */
+.fm-newchat-optional { margin-left: var(--space-1); font-weight: normal; color: var(--type-item-secondary-tone); }
+.fm-newchat-prompt {
+  width: 100%;
+  min-width: 0;
+  padding: var(--overlay-item-padding);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  resize: vertical;
+}
+/* the model list in the dialog: the composer popover's list (ModelChoiceList), framed by a hairline */
+.fm-newchat-models { overflow: visible; }
+.fm-newchat-models .fm-model-list { max-height: 12rem; }
+.fm-newchat-effort .fm-segmented { justify-content: flex-start; }
+.fm-newchat-prompt:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+
+/* The hidden fold. Its chats keep running: drawn as the closed fold (quieter rows), the live dot
+   at full strength, so a working, blocked or waiting hidden chat still shows. */
+.fm-row--hidden .fm-label,
+.fm-row--hidden .fm-glyph { opacity: var(--opacity-subdued); }
+.fm-row--hidden:hover .fm-label,
+.fm-row--hidden:hover .fm-glyph { opacity: var(--opacity-visible); }
+.fm-row--hidden[aria-busy='true'] { cursor: progress; }
+
+/* A chat's right-click menu (ChatMenu.tsx; Orca's SortableTabContextMenu: min-w 13rem, rows of an icon and a
+   label, separators), in the overlay set as the "+" menu (tab-bar-new-chat.css). Orca's 13rem is drawn against the
+   overlay's menu width (18rem). */
+.fm-chat-menu {
+  position: fixed;
+  z-index: var(--layer-menu);
+  display: flex;
+  width: max-content;
+  min-width: calc(var(--overlay-width-menu) * 13 / 18);
+  max-width: calc(100vw - var(--space-4));
+  flex-direction: column;
+  padding: var(--overlay-padding);
+  background: var(--overlay-surface);
+  color: var(--text-primary);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+}
+.fm-chat-menu-item {
+  display: flex;
+  width: 100%;
+  min-height: var(--overlay-row-height);
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--overlay-item-padding);
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fm-chat-menu-item:hover,
+.fm-chat-menu-item:focus-visible { background: var(--overlay-item-hover); outline: 0; }
+.fm-chat-menu-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--type-item-secondary-tone);
+}
+.fm-chat-menu-icon svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-chat-menu-label { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.fm-chat-menu-separator { margin: var(--overlay-padding) 0; border-top: var(--overlay-divider); }
+/* Rename by hand: a greyed row (an app that doesn't offer it), its app's own words as a quieter second line,
+   as the new-tab menu's note rows. */
+.fm-chat-menu-item[aria-disabled='true'] { color: var(--type-item-secondary-tone); cursor: default; }
+.fm-chat-menu-item[aria-disabled='true']:hover { background: transparent; }
+.fm-chat-menu-text { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+.fm-chat-menu-detail {
+  max-width: var(--overlay-width-menu);
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+  white-space: normal;
+}
+/* The name field (a pane tab, a panel row): Orca's compact Input in the panel filter's tokens, the label's own type. */
+.fm-rename-input {
+  flex: 1;
+  min-width: 0;
+  height: calc(var(--size-row) - var(--space-2));
+  margin: 0;
+  padding: 0 var(--space-1);
+  border: var(--stroke) solid var(--border-focus);
+  border-radius: var(--radius-row);
+  background: var(--tint);
+  color: var(--text-primary);
+  font: inherit;
+  outline: 0;
+}
+
+/* A new chat in any folder: the dialog's "Add project" beside its workspace, Orca's
+   "Add a project" step (its primary "Browse folder", a typed folder, "Other ways to add"), "Create a new project" and
+   "Open as Folder", all in the dialog's own overlay tokens; and the panel head's folder-plus. */
+.fm-newchat-where { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.fm-newchat-where-text { min-width: 0; }
+.fm-newchat-add {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+  cursor: pointer;
+}
+.fm-newchat-add:hover:not(:disabled) { color: var(--type-item-tone); }
+.fm-newchat-add:disabled { opacity: var(--opacity-disabled); cursor: default; }
+.fm-newchat-add:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-newchat-add svg,
+.fm-addproject-action svg,
+.fm-addproject-back svg { flex: none; width: var(--icon-menu); height: var(--icon-menu); }
+.fm-addproject-action {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--overlay-item-padding);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  text-align: left;
+  cursor: pointer;
+}
+.fm-addproject-action--primary { background: var(--overlay-item-hover); }
+.fm-addproject-action:hover:not(:disabled) { background: var(--overlay-item-selected); }
+.fm-addproject-action:disabled { opacity: var(--opacity-disabled); cursor: default; }
+.fm-addproject-action:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-addproject-action-text { display: flex; min-width: 0; flex-direction: column; }
+.fm-addproject-action-title { font: var(--type-item); }
+.fm-addproject-typed { display: flex; min-width: 0; gap: var(--space-2); }
+.fm-addproject-input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: var(--overlay-control-height);
+  padding: 0 var(--space-2);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+}
+.fm-addproject-input::placeholder { color: var(--text-tertiary); }
+.fm-addproject-input:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-addproject-where { display: flex; align-items: center; gap: var(--space-2); }
+.fm-addproject-where-text { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+.fm-addproject-back { gap: var(--space-1); }
+.fm-add-project[aria-disabled='true'] { opacity: var(--opacity-muted); cursor: default; }
+
+.fm-live-chat-dialog {
+  width: min(var(--overlay-width-panel), 100%);
+  max-height: calc(100dvh - var(--space-8));
+  overflow: auto;
+  background: var(--overlay-surface);
+  color: var(--text-primary);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+}
+.fm-live-chat-body { padding: var(--space-4); display: grid; gap: var(--space-3); }
+.fm-live-chat-buttons, .fm-live-tab-colors { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.fm-live-chat-buttons { justify-content: flex-end; }
+.fm-live-chat-facts { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.fm-live-chat-facts dt { color: var(--type-item-secondary-tone); }
+.fm-live-chat-facts dd { margin: 0; }
+.fm-live-preview-messages { display: grid; gap: var(--space-3); overflow-wrap: anywhere; }
+
+
+.fm-chat-menu:has([data-menu-key="tab-color"]) { max-height: calc(100dvh - var(--space-4)); overflow-y: auto; }
+
+.fm-live-preview-file { display: flex; min-height: 50dvh; }
+
+.fm-tab-color-menu { padding: var(--space-2) var(--space-3); color: var(--type-item-secondary-tone); font: var(--type-item); }
+.fm-tab-color-menu [role="group"] { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.fm-tab-color-menu button {
+  display: inline-grid;
+  place-items: center;
+  width: var(--icon-menu);
+  height: var(--icon-menu);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: 50%;
+  background: var(--fm-tab-choice, transparent);
+}
+.fm-tab-color-menu button:is(:focus-visible, [aria-checked="true"]) { outline: var(--stroke) solid var(--text-primary); outline-offset: var(--stroke); }
+.fm-tab-color-menu button[data-clear-color]::after { content: '×'; color: var(--text-tertiary); }

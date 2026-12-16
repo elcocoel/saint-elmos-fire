@@ -1,0 +1,63 @@
+{
+  "home": "hermes",
+  "provider": "hermes",
+  "version": "0.23.2",
+  "nativeContract": "apps/shared/src/gateway-contract.openrpc.json",
+  "families": {
+    "homes": {
+      "entities": ["Home"],
+      "source": ["ACP initialize", "Shipped connection profile"]
+    },
+    "workspaces": {
+      "entities": ["Workspace", "Project", "ProjectTreeNode"],
+      "source": ["hermes profile list", "projects.list", "projects.db"],
+      "later": ["Native project and linked-folder mutation", "Repo and worktree management", "Profile creation, clone, rename, migration and deletion"]
+    },
+    "chats": {
+      "entities": ["Chat", "ProviderConversation", "ChatOptions", "Turn", "Item", "Request", "QueuedMessage", "ChildWork"],
+      "commands": ["chats.start", "chats.send", "chats.stop", "chats.approve", "chats.setOption", "chats.options",
+        "chats.history", "queue.remove", "queue.resume", "attachments.readImage"],
+      "events": ["GET /api/world/events"],
+      "source": ["ACP session/list, session/new, session/load, session/prompt, session/cancel", "ACP session/update and session/request_permission", "Hermes state.db delegate lineage"],
+      "later": ["Canonical admission, replay, guards and queue semantics", "Non-ACP chat adoption and writer eligibility", "Clarification, approve-all, same-session approval, forks and archive", "Native delegate watches and resumable spawn trees"]
+    },
+    "history": {
+      "entities": ["VaultRecord", "SessionNavigationNode"],
+      "source": ["state.db", "projects.tree", "ACP session/load"],
+      "later": ["Full-text and paginated cross-source native history", "Compression lineage replay and native attachment previews"]
+    },
+    "agents": {
+      "entities": ["AgentKind", "Profile"],
+      "commands": ["agents.hermes.profileSoul"],
+      "source": ["ACP configuration options", "GET /api/profiles", "GET /api/profiles/{name}/soul"],
+      "later": ["Independent launch-definition, provider and account inventories", "Usage, plan quotas, credits and local runtime"]
+    },
+    "automations": {
+      "entities": ["Automation", "AutomationBlueprint", "AutomationRun"],
+      "commands": ["automations.schedule", "automations.setEnabled", "automations.trigger", "automations.remove", "automations.recentRuns", "automations.instantiate"],
+      "source": ["cron/jobs.json", "hermes_cli/web_routers/cron.py", "hermes_cli/web_server_cron.py"],
+      "later": ["Schedule editing, live run stop, blueprints and advanced creation fields"]
+    },
+    "orchestration": {
+      "entities": ["KanbanBoard", "KanbanCard"],
+      "commands": ["kanban.hermes.detail", "kanban.hermes.move", "kanban.hermes.create"],
+      "source": ["hermes_cli.kanban_db", "plugins.kanban.dashboard.plugin_api"],
+      "later": ["Kanban board management, advanced task actions and live leases", "Hosted rooms and peer tasks"]
+    },
+    "connector": {"entities": ["MessagingPlatform"], "source": ["GET /api/messaging/platforms"],
+      "later": ["Credential entry, pairing, allowlist edits and gateway lifecycle"]},
+    "plugins": {"entities": ["Capability", "CapabilityListing"], "commands": ["plugins.hermes.setSkillEnabled", "plugins.hermes.reviewInstall", "plugins.hermes.install", "plugins.hermes.reviewPlugin",
+      "plugins.hermes.setPluginEnabled", "plugins.hermes.uninstallPlugin", "plugins.hermes.uninstallSkill"],
+      "source": ["GET /api/skills", "PUT /api/skills/toggle", "plugins.manage list", "GET /api/mcp/servers", "GET /api/tools/toolsets", "GET /api/skills/hub/official", "Hermes Desktop public skills and plugin feeds"],
+      "later": ["Editing, OAuth and Desktop renderer plugin activation"]},
+    "settings": {"entities": ["SettingsForm", "SettingsScope"], "commands": ["settings.hermes.update"], "source": ["GET /api/config/schema", "GET /api/config", "GET /api/config/defaults", "PUT /api/config"],
+      "later": ["Managed config provenance, remaining field edits, appearance, learning, curator, vault and provider credentials"]},
+    "files": {"entities": ["Artifact"], "source": ["GET /api/profiles/sessions", "GET /api/sessions/{session_id}/messages"],
+      "later": ["Artifact thumbnail and preview, native file browsing, review and git"]},
+    "terminals": {"later": ["Native terminal and process lifecycle"]},
+    "screens": {"later": ["Desktop display, voice, browser and device surfaces"]},
+    "notifications": {"later": ["App-wide native change events and notices"]},
+    "hostServices": {"later": ["Peer gateways, runtime status and management"]},
+    "placement": {"out": ["Desktop window and terminal placement remain separate from the session identity"]}
+  }
+}

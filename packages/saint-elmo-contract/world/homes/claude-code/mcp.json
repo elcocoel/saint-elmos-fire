@@ -1,0 +1,16 @@
+{
+  "version":1,"home":"claude-code","section":"mcp","kind":"list-with-details","families":["plugins"],
+  "header":{"title":"Manage MCP servers","search":{"label":"Find an MCP server","fields":["name","origin"]},
+    "fixedGroup":{"field":"origin","order":["Local","Project","User","Plugin","Managed","Claude.ai","Session","SDK"]}},
+  "collections":[{"id":"servers","family":"plugins","entity":"mcpServer","scope":"workspace","row":{
+    "title":"name","titleMark":true,"fallback":"MCP server","meta":[{"field":"status","format":"text","label":"Status"}],
+    "dot":{"field":"status","tones":{"Connected":"positive","Failed":"danger","Disabled":"neutral",
+      "Needs authentication":"warning","Pending approval":"warning","Pending":"warning"}}}}],
+  "detail":{"fields":[{"field":"transport","format":"text","label":"Transport"}],
+    "blocks":[{"id":"version","label":"Server version","kind":"text","field":"version","mark":true},
+      {"id":"tools","label":"Tools","kind":"text","field":"tools","mark":true}]},
+  "actions":[],
+  "states":{"empty":"No MCP servers configured.","noMatches":"No matching servers.","loading":"Loading MCP servers…",
+    "unavailable":"Claude Code MCP servers are unavailable.","previewEmpty":"No additional server details.",
+    "actionFailed":"The server action failed."}
+}

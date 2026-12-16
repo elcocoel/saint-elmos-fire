@@ -1,0 +1,40 @@
+.fm-support-buttons { display: flex; flex-wrap: wrap; justify-content: end; gap: var(--space-2); }
+.fm-support > .fm-support-file { margin-block-end: var(--space-3); }
+.fm-support-toggle { display: flex; align-items: center; justify-content: space-between; max-width: 28rem; }
+.fm-support-form, .fm-support-review { display: grid; gap: var(--space-2); }
+.fm-support-form label { display: grid; gap: var(--space-1); }
+.fm-support-form .fm-setting-field { width: 100%; max-width: none; }
+.fm-support-form textarea { resize: vertical; }
+.fm-support-file { margin: 0; padding: var(--space-2); background: var(--settings-card-soft); color: var(--settings-text);
+  white-space: pre-wrap; overflow-wrap: anywhere; max-height: 18rem; overflow: auto; font: var(--type-mono); }
+
+.fm-support-attachment { display: block; max-inline-size: 100%; max-block-size: 20rem; object-fit: contain; }
+.fm-support-attachment[hidden] { display: none; }
+.fm-support-attachment-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.fm-support-attachment-row span { overflow-wrap: anywhere; }
+.fm-settings-dialog:has(.fm-support) .fm-world-confirm:has(.fm-status-confirm-preview) { flex-wrap: wrap; }
+.fm-settings-dialog:has(.fm-support) .fm-status-confirm-preview { flex-basis: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.fm-support-dialog {
+  box-sizing: border-box;
+  inline-size: min(32rem, calc(100% - 2rem));
+  max-block-size: calc(100% - 2rem);
+  overflow: auto;
+  padding: var(--space-5);
+  border: var(--stroke) solid var(--hairline);
+  border-radius: var(--overlay-radius);
+  background: var(--overlay-surface);
+  color: var(--text-primary);
+  box-shadow: var(--overlay-shadow);
+}
+
+.fm-support-dialog::backdrop { background: var(--scrim-modal, #0006); }
+.fm-support-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-end: var(--space-3);
+}
+.fm-support-dialog h2 { margin: 0; font: var(--type-item); font-weight: 600; }
+.fm-support-dialog .fm-support-buttons { justify-content: flex-end; }

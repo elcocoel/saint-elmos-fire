@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "board.schema.json",
+  "title": "Fire board or roster",
+  "type": "object", "additionalProperties": false,
+  "required": ["version", "home", "section", "kind", "families", "source", "header", "collection", "open", "states"],
+  "properties": {
+    "version": {"const": 1},
+    "home": {"$ref": "world.schema.json#/$defs/HomeId"},
+    "section": {"$ref": "list-with-details.schema.json#/$defs/id"},
+    "kind": {"const": "board"},
+    "layout": {"const": "roster"},
+    "families": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+    "source": {"type": "string", "pattern": "^https://"},
+    "header": {
+      "type": "object", "additionalProperties": false, "required": ["title", "search"],
+      "properties": {
+        "title": {"$ref": "#/$defs/text"}, "count": {"type": "boolean"}, "filterLabel": {"$ref": "#/$defs/text"}, "filterText": {"$ref": "#/$defs/text"},
+        "search": {
+          "type": "object", "additionalProperties": false, "required": ["label", "fields"],
+          "properties": {"label": {"$ref": "#/$defs/text"}, "fields": {"$ref": "#/$defs/fields"}, "first": {"type": "boolean"}, "ownerShortcut": {"const": true}}
+        },
+        "scope": {
+          "type": "object", "additionalProperties": false, "required": ["entity", "label", "title", "field"],
+          "properties": {
+            "entity": {"$ref": "#/$defs/entity"}, "label": {"$ref": "#/$defs/text"},
+            "title": {"$ref": "#/$defs/field"}, "field": {"$ref": "#/$defs/field"},
+            "all": {"$ref": "#/$defs/text"}, "initial": {"$ref": "#/$defs/field"}, "remote": {"type": "boolean"}
+          }
+        },
+        "filters": {
+          "type": "array", "items": {
+            "type": "object", "additionalProperties": false, "required": ["field", "label", "all"],
+            "properties": {"field": {"$ref": "#/$defs/field"}, "label": {"$ref": "#/$defs/text"}, "all": {"$ref": "#/$defs/text"}}
+          }
+        },
+        "create": {
+          "type": "object", "additionalProperties": false, "required": ["label", "command", "form"],
+          "properties": {
+            "label": {"$ref": "#/$defs/text"}, "command": {"$ref": "#/$defs/command"},
+            "keyArgument": {"$ref": "#/$defs/field"}, "resultId": {"$ref": "#/$defs/field"}, "form": {"$ref": "list-with-details.schema.json#/$defs/form"}
+          }
+        }
+      }
+    },
+    "collection": {
+      "type": "object", "additionalProperties": false, "required": ["entity", "title", "status"],
+      "properties": {
+        "entity": {"$ref": "#/$defs/entity"}, "source": {"const": "window"}, "where": {"$ref": "#/$defs/predicates"},
+        "title": {"$ref": "#/$defs/field"}, "status": {"$ref": "#/$defs/field"}, "owner": {"$ref": "#/$defs/cardField"},
+        "marks": {"type": "array", "items": {"$ref": "#/$defs/cardMark"}},
+        "meta": {"$ref": "#/$defs/cardFields"}, "excerpt": {"$ref": "#/$defs/field"}, "attention": {"$ref": "#/$defs/field"},
+        "excerpts": {
+          "type": "array", "minItems": 1, "items": {
+            "type": "object", "additionalProperties": false, "required": ["field", "lines"],
+            "properties": {"field": {"$ref": "#/$defs/field"}, "label": {"$ref": "#/$defs/text"},
+              "labelField": {"$ref": "#/$defs/field"}, "fallback": {"$ref": "#/$defs/field"}, "lines": {"enum": [1, 2]}}
+          }
+        },
+        "disclosure": {
+          "type": "object", "additionalProperties": false, "required": ["field", "id", "title", "state", "singular", "plural"],
+          "properties": {"field": {"$ref": "#/$defs/field"}, "id": {"$ref": "#/$defs/field"}, "title": {"$ref": "#/$defs/field"},
+            "state": {"$ref": "#/$defs/field"}, "singular": {"$ref": "#/$defs/text"}, "plural": {"$ref": "#/$defs/text"}}
+        },
+        "glyph": {"$ref": "#/$defs/field"}, "callout": {"$ref": "#/$defs/field"}, "stateMark": {"$ref": "#/$defs/field"},
+        "order": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["field"],
+          "properties": {"field": {"$ref": "#/$defs/field"}, "descending": {"type": "boolean"}}
+        }},
+        "manualOrder": {
+          "type": "object", "additionalProperties": false, "required": ["entity", "id", "field", "value", "fields"],
+          "properties": {
+            "entity": {"$ref": "#/$defs/entity"}, "id": {"$ref": "#/$defs/text"}, "field": {"$ref": "#/$defs/field"},
+            "value": {"$ref": "#/$defs/text"}, "fields": {"$ref": "#/$defs/fields"}
+          }
+        }
+      }
+    },
+    "lanes": {
+      "type": "object", "additionalProperties": false, "required": ["order"],
+      "properties": {
+        "order": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/Lane"}},
+        "default": {"$ref": "#/$defs/text"}, "collapseEmpty": {"type": "boolean"},
+        "from": {
+          "type": "object", "additionalProperties": false, "required": ["entity", "field"],
+          "properties": {"entity": {"$ref": "#/$defs/entity"}, "id": {"$ref": "#/$defs/text"}, "field": {"$ref": "#/$defs/field"}}
+        },
+        "palette": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}},
+        "create": {
+          "type": "object", "additionalProperties": false,
+          "required": ["label", "command", "entity", "title", "targetLabel", "laneArgument", "form"],
+          "properties": {
+            "label": {"$ref": "#/$defs/text"}, "command": {"$ref": "#/$defs/command"},
+            "entity": {"$ref": "#/$defs/entity"}, "title": {"$ref": "#/$defs/field"}, "targetLabel": {"$ref": "#/$defs/text"},
+            "scopeField": {"$ref": "#/$defs/field"}, "where": {"$ref": "#/$defs/predicates"},
+            "laneArgument": {"$ref": "#/$defs/field"}, "keyArgument": {"$ref": "#/$defs/field"}, "resultId": {"$ref": "#/$defs/field"},
+            "arguments": {"$ref": "#/$defs/literalArguments"}, "form": {"$ref": "list-with-details.schema.json#/$defs/form"}
+          }
+        },
+        "archived": {"$ref": "#/$defs/Lane"}, "optional": {"$ref": "#/$defs/Lane"}
+      }
+    },
+    "open": {
+      "type": "object", "additionalProperties": false, "required": ["destination", "command"],
+      "properties": {
+        "destination": {"enum": ["workspace", "detail", "surface"]}, "command": {"$ref": "#/$defs/command"},
+        "arguments": {"$ref": "#/$defs/arguments"}, "resultChat": {"$ref": "#/$defs/field"},
+        "fields": {"$ref": "#/$defs/cardFields"},
+        "sections": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["label", "path"],
+          "properties": {"label": {"$ref": "#/$defs/text"}, "path": {"$ref": "#/$defs/field"}, "fields": {"$ref": "#/$defs/cardFields"}}
+        }}
+      },
+      "if": {"properties": {"destination": {"const": "workspace"}}}, "then": {"required": ["resultChat"]},
+      "else": {"if": {"properties": {"destination": {"const": "detail"}}}, "then": {"required": ["fields", "sections"]}}
+    },
+    "pin": {
+      "type": "object", "additionalProperties": false,
+      "required": ["title", "hint", "field", "add", "remove", "command", "argument", "arguments"],
+      "properties": {
+        "title": {"$ref": "#/$defs/text"}, "hint": {"$ref": "#/$defs/text"}, "field": {"$ref": "#/$defs/field"},
+        "add": {"$ref": "#/$defs/text"}, "remove": {"$ref": "#/$defs/text"}, "command": {"$ref": "#/$defs/command"},
+        "argument": {"$ref": "#/$defs/field"}, "arguments": {"$ref": "#/$defs/literalArguments"},
+        "where": {"$ref": "#/$defs/predicates"}
+      }
+    },
+    "move": {
+      "type": "object", "additionalProperties": false, "required": ["command", "label", "argument"],
+      "properties": {
+        "command": {"$ref": "#/$defs/command"}, "label": {"$ref": "#/$defs/text"}, "argument": {"$ref": "#/$defs/field"},
+        "eligible": {"$ref": "#/$defs/field"}, "arguments": {"$ref": "#/$defs/arguments"}, "where": {"$ref": "#/$defs/predicates"}
+      }
+    },
+    "states": {
+      "type": "object", "additionalProperties": false,
+      "required": ["empty", "emptyLane", "noMatches", "unavailable", "failed"],
+      "properties": {
+        "empty": {"$ref": "#/$defs/text"}, "emptyLane": {"$ref": "#/$defs/text"}, "noMatches": {"$ref": "#/$defs/text"},
+        "unavailable": {"$ref": "#/$defs/text"}, "failed": {"$ref": "#/$defs/text"}
+      }
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "field": {"$ref": "list-with-details.schema.json#/$defs/field"},
+    "fields": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/field"}},
+    "command": {"$ref": "commands.schema.json#/$defs/CommandName"},
+    "entity": {"$ref": "world.schema.json#/$defs/Kind"},
+    "Lane": {
+      "type": "object", "additionalProperties": false, "required": ["id", "label"],
+      "properties": {"id": {"$ref": "#/$defs/text"}, "label": {"$ref": "#/$defs/text"}, "color": {"$ref": "#/$defs/text"}}
+    },
+    "cardMark": {
+      "type": "object", "additionalProperties": false, "required": ["format", "field", "label"],
+      "properties": {
+        "format": {"enum": ["badge", "avatar", "warning", "count", "age", "review"]},
+        "field": {"$ref": "#/$defs/field"}, "label": {"$ref": "#/$defs/text"},
+        "entity": {"$ref": "#/$defs/entity"}, "title": {"$ref": "#/$defs/field"}, "color": {"$ref": "#/$defs/field"},
+        "state": {"$ref": "#/$defs/field"},
+        "markerOnly": {"$ref": "#/$defs/field"}, "inferred": {"$ref": "#/$defs/field"},
+        "total": {"$ref": "#/$defs/field"}, "icon": {"enum": ["comment", "subtasks", "links", "warning"]}
+      },
+      "allOf": [
+        {"if": {"properties": {"format": {"const": "badge"}}}, "then": {"required": ["entity", "title", "color"]}},
+        {"if": {"properties": {"format": {"const": "count"}}}, "then": {"required": ["icon"]}},
+        {"if": {"properties": {"format": {"const": "review"}}}, "then": {"required": ["state"]}}
+      ]
+    },
+    "literalArguments": {"type": "object", "additionalProperties": {"type": ["string", "boolean"]}},
+    "cardFields": {"type": "array", "items": {"$ref": "#/$defs/cardField"}},
+    "cardField": {
+      "type": "object", "additionalProperties": false, "required": ["field"],
+      "properties": {
+        "field": {"$ref": "#/$defs/field"}, "label": {"$ref": "#/$defs/text"},
+        "prefix": {"$ref": "#/$defs/text"}, "trimPrefix": {"$ref": "#/$defs/text"}, "icon": {"enum": ["branch", "folder"]}
+      }
+    },
+    "arguments": {"type": "object", "additionalProperties": {"oneOf": [
+      {"type": "object", "additionalProperties": false, "required": ["field"], "properties": {"field": {"$ref": "#/$defs/field"}}},
+      {"type": "object", "additionalProperties": false, "required": ["literal"], "properties": {"literal": {"type": ["string", "boolean"]}}}
+    ]}},
+    "predicates": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["field"],
+      "properties": {"field": {"$ref": "#/$defs/field"}, "equals": {"type": ["boolean", "string"]}, "exclude": {"type": "boolean"}}
+    }},
+    "Move": {
+      "type": "object", "additionalProperties": false, "required": ["status", "expectedStatus"],
+      "properties": {"status": {"$ref": "#/$defs/text"}, "expectedStatus": {"$ref": "#/$defs/text"}}
+    },
+    "Moved": {
+      "type": "object", "additionalProperties": false, "required": ["status"],
+      "properties": {"status": {"$ref": "#/$defs/text"}}
+    },
+    "Create": {
+      "type": "object", "additionalProperties": false, "required": ["title"],
+      "properties": {
+        "title": {"type": "string", "minLength": 1, "maxLength": 300}, "body": {"type": "string", "maxLength": 24000},
+        "assignee": {"type": "string", "maxLength": 100}, "tenant": {"type": "string", "maxLength": 100},
+        "requestId": {"type": "string", "maxLength": 100}
+      }
+    },
+    "Created": {
+      "type": "object", "additionalProperties": false, "required": ["id"],
+      "properties": {"id": {"$ref": "#/$defs/text"}}
+    },
+    "Details": {
+      "type": "object", "additionalProperties": false, "required": ["body", "parents", "children", "runs"],
+      "properties": {
+        "body": {"type": ["string", "null"]},
+        "parents": {"type": "array", "items": {"$ref": "#/$defs/Dependency"}},
+        "children": {"type": "array", "items": {"$ref": "#/$defs/Dependency"}},
+        "runs": {"type": "array", "items": {
+          "type": "object", "required": ["outcome", "profile", "summary"], "additionalProperties": false,
+          "properties": {"outcome": {"type": "string"}, "profile": {"type": ["string", "null"]}, "summary": {"type": ["string", "null"]}}
+        }}
+      }
+    },
+    "Dependency": {
+      "type": "object", "additionalProperties": false, "required": ["title", "label"],
+      "properties": {"title": {"type": "string"}, "label": {"type": "string"}}
+    }
+  }
+}

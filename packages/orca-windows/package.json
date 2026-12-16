@@ -1,0 +1,8 @@
+{
+  "name": "@elmo/orca-windows",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "description": "Orca's window ownership (which window holds a workspace or a bot, Open in New Window, Move Back to Main Window, a gone workspace's windows), copied verbatim in lift/ from one Orca release, and Fire's bridge that maps each of Orca's windows to a group in Fire's one window. Type-checks and tests under its own tsconfig."
+}

@@ -1,0 +1,140 @@
+# Lifted from: Saint Elmo Systems
+# Mode: verbatim-partial
+# Modifications: 1. deletions only: the switchboard block (an earlier product's shared host) and the auth block (Clerk
+#   identity and the BYOT cloud credential vault: a Supabase URL, its anon key and bucket). Nothing in Fire reads either.
+# ─────────────────────────────────────────────────────────────────────────────
+# intake: CANONICAL SINGLE SOURCE OF TRUTH for voice recognition.
+# Babel owns this; browser surfaces (web/index.html, Switch Board) consume it
+# via GET /intake-config and hold no authoritative values of their own.
+# Edit a value HERE to change every surface. Per-surface tweaks go under
+# `profiles.<name>` as OVERRIDES, never a parallel config.
+# Resolved by voice/config.py:resolve_intake().
+#
+# Phase 0: every value below mirrors the prior hardcoded defaults exactly — no
+# behavior change. Leave values alone until Phases 0+1 are merged & verified;
+# tuning is Phase 2.
+# ─────────────────────────────────────────────────────────────────────────────
+intake:
+  base:
+    capture:
+      sample_rate: 16000
+      channels: 1
+      # Browser DSP + echo gate. Consumed by clients via /intake-config (Phase 1).
+      echo_cancellation: true
+      noise_suppression: true       # << Phase-2 tuning target (name clarity)
+      auto_gain: true               # << Phase-2 tuning target
+      echo_gate:
+        corr_min: 0.30
+        ref_rms_min: 0.01
+        mic_rms_max: 0.05
+    vad:
+      alpha: 0.1                     # << Phase-2 tuning target (onset + turn-end)
+      start: 0.3
+      speaking: 0.5
+      stop: 0.3
+      quiet: 0.05
+    segment:
+      chunk_size: 512
+      pre_roll_chunks: 12            # Phase-2: 4→12 (128ms→384ms) to cover the ~128ms VAD onset lag and stop dropped beginnings. Pure-win: doesn't change detection, just keeps more leading audio.
+      min_segment_s: 0.3
+    eou:
+      model: "models/smart_turn_v3.onnx"
+      confidence: 0.9                # << Phase-2 tuning target (turn-end latency)
+      min_s: 4
+      optimal_s: 8
+      # A final safety bound for uninterrupted VAD-confirmed quiet when
+      # SmartTurn stays sub-threshold. The semantic completion gate still runs.
+      fallback_quiet_s: 6
+      semantic_max_wait_chunks: 15   # Phase-2: 30→15 (~960ms→~480ms). Caps Layer-3 semantic padding (pipeline.py:_text_complete) on short/no-punctuation utterances. Acoustic VAD + SmartTurn EOU untouched.
+    stt:
+      model: "mlx-community/parakeet-tdt-0.6b-v3"
+    polish:
+      enabled: true                  # live consumer rewired to read this in Phase 1
+  profiles:
+    one_to_one: {}                   # overrides only — empty = identical to base
+    boardroom: {}                    # overrides only — empty = identical to base
+
+# (Phase 1) The former `audio:` and `stt:` blocks were removed here — they were
+# decoys nothing read; their values now live in `intake.base` above.
+
+tts:
+  model: "mlx-community/Kokoro-82M-bf16"
+  voice: "af_heart"
+  lang_code: "a"
+  speed: 1.0
+  sample_rate: 24000
+  voices:
+    en:
+      voice: "af_heart"
+      lang_code: "a"
+    it:
+      voice: "if_sara"
+      lang_code: "i"
+
+pvad:
+  activation_threshold: 0.90
+  model_dir: "models/pvad"
+  evidence_window_frames: 30
+  required_evidence_ratio: 0.70
+  min_silence_frames: 20
+
+# listener: legacy host-adaptive device policy retained for config compatibility.
+# Product web/boardroom surfaces do not read it; they resolve from `intake:` above.
+# `polish_enabled` was removed: polish is now `intake.base.polish.enabled` (one
+# source for every active surface).
+#
+# DEVICE FIELDS ARE HOST-ADAPTIVE POLICY, never a host-specific name. At launch
+# voice.config.resolve_listener_devices() + voice.audio_devices resolve these
+# against THIS host with ONE rule for every machine: honor a named preference IF
+# present on this host, else fall back to the host's system default; an absent
+# optional capability (loopback) is disabled gracefully. So:
+#   * input_device / output_device: "system_default" → the host's default
+#     device. A user's NAMED device is a per-host USER SETTING, not shipped
+#     here — set it in state/user_settings.yaml (gitignored, never bundled) or
+#     via BABEL_INPUT_DEVICE / BABEL_OUTPUT_DEVICE. Present → used; absent →
+#     system default.
+#   * loopback_device: "auto" → probe for a virtual-audio device (BlackHole);
+#     present → loopback available, absent → capability disabled (no crash).
+#     Force a specific one via user settings / BABEL_LOOPBACK_DEVICE, or "off".
+listener:
+  input_device: system_default
+  output_device: system_default
+  polish_model: "mlx-community/Qwen2.5-1.5B-Instruct-4bit"
+  chunk_ms: 30
+  ring_buffer_ms: 800
+  silence_ms: 550
+  min_speech_s: 0.4
+  debounce_ms: 300
+  bargein_enabled: true
+  bargein_smart: true
+  bargein_sustain_ms: 400
+  min_utterance_energy: 0.0005
+  loopback_device: auto
+  aec_delay_ms: 10
+
+web:
+  host: "127.0.0.1"
+  # C7 runtime port handshake: 0 = OS-assigned ephemeral port. A bundled runtime
+  # never collides with another runtime on the box (the old :8000/:8181 hazard);
+  # the actual port is advertised via state/runtime/endpoint.json and the
+  # supervisor discovers it. The contract is the file path, never a constant.
+  port: 0
+
+jarvis:
+  reasoning_mode: "claude_cli"
+  tmux_target: "claude:0"
+
+brain:
+  # cwd is HOST-ADAPTIVE and intentionally unset here. voice.config
+  # .resolve_brain_cwd() resolves a portable per-install workspace at launch
+  # (~/Desktop when present, else ~). An explicit workspace is a per-host USER
+  # SETTING — set brain.cwd in state/user_settings.yaml or BABEL_BRAIN_CWD; it
+  # is honored only if it EXISTS on this host, else the portable default wins.
+  # Never a baked operator-home literal (a fresh install would spawn into a
+  # missing dir).
+  max_history: 8
+  summary_threshold_chars: 420
+
+# integrations: state_root falls through to capabilities.py default
+# (= <project_root>/state), so multi-instance moves don't require re-pinning
+# an absolute path. Override here only when you need a non-default location.

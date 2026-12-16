@@ -1,0 +1,198 @@
+import Security
+import XCTest
+
+@testable import Fire
+
+final class PairingTests: XCTestCase {
+    func testLinkParses() throws {
+        let link = try XCTUnwrap(PairingLink(URL(string: "firephone://pair?v=1&h=192.168.1.98&p=8851&fp=abc_-x&t=T0k&n=Studio%20Mac")!))
+        XCTAssertEqual(link.host, "192.168.1.98")
+        XCTAssertEqual(link.port, 8851)
+        XCTAssertEqual(link.fingerprint, "abc_-x")
+        XCTAssertEqual(link.ticket, "T0k")
+        XCTAssertEqual(link.name, "Studio Mac")
+        let door = try XCTUnwrap(PairingLink(URL(string: "firephone://pair?v=1&h=a&p=1&fp=x&t=y&n=Studio%E2%80%99s+Mac")!))
+        XCTAssertEqual(door.name, "Studio’s Mac")
+    }
+
+    func testLinkRefusesOtherVersionsAndMissingParts() {
+        XCTAssertNil(PairingLink(URL(string: "firephone://pair?v=2&h=a&p=1&fp=x&t=y")!))
+        XCTAssertNil(PairingLink(URL(string: "firephone://pair?v=1&h=a&p=1&fp=x")!))
+        XCTAssertNil(PairingLink(URL(string: "firephone://pair?v=1&h=a&p=99999&fp=x&t=y")!))
+        XCTAssertNil(PairingLink(URL(string: "https://pair?v=1&h=a&p=1&fp=x&t=y")!))
+        XCTAssertNotNil(PairingLink(text: "  firephone://pair?v=1&h=a&p=1&fp=x&t=y\n"))
+    }
+
+    /// The pin is SHA-256 of the leaf's SubjectPublicKeyInfo, as `openssl x509 -pubkey | openssl pkey -pubin -outform der` hashes it.
+    func testPinMatchesOpenSSLsSPKIHash() throws {
+        for (der, pin) in [
+            (
+                "MIIBbDCCAROgAwIBAgIUD9TE/wwqnSzuxkCzAu4dCczul10wCgYIKoZIzj0EAwIwFDESMBAGA1UEAwwJRmlyZSB0ZXN0MB4XDTI2"
+                    + "MTEyNTIwMjEwMFoXDTI2MTIyNTIwMjEwMFowFDESMBAGA1UEAwwJRmlyZSB0ZXN0MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE"
+                    + "/tKCAo1s+eU8A9ZGhzW/R1r0I1ivx0Ww9iWRrXxuDrG6T/dMPzqHkidahwxO6S4ZDjaa2yr4YQMf3anms/VD3qNDMEEwHQYDVR0O"
+                    + "BBYEFHaL0zzP3JzFvMEn6fOlMMqd7fx4MA8GA1UdEwEB/wQFMAMBAf8wDwYDVR0RBAgwBocEwKgBYjAKBggqhkjOPQQDAgNHADBE"
+                    + "AiBPkz9Ei7MZx/T8gqyE0v/2mZ6y13O73nh5js/5CLetngIgL8OQQ7PoC5XHhILvBIBjWXY24pvW6/3WrLgaeHg3vWo=",
+                "qlflWTz5RHRoPk9Ao9F4UNBNqo-4PvQxI-vLPKG1amk"
+            ),
+            (
+                "MIIC6DCCAdCgAwIBAgIUdszovuZ71Jf6scU3ZpD/mBg7A2EwDQYJKoZIhvcNAQELBQAwFDESMBAGA1UEAwwJRmlyZSB0ZXN0MB4X"
+                    + "DTI2MTEyNTIwMjEwMFoXDTI2MTIyNTIwMjEwMFowFDESMBAGA1UEAwwJRmlyZSB0ZXN0MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A"
+                    + "MIIBCgKCAQEA3e+Nx+tBhwk9/cK9etQs+b2XQYVrWP4hnP5tunSdr9GemV+2ySOWy1UzY+9WwhLq9PY+FLf2cfqCxyI/EZz9dfwc"
+                    + "Qg9BoFpZstKOp7lxW0nI4Stp38LszLKohPyc9WasysNFFSHfhnx6G6axFzBMjq48SghvRIk/9vwVLrmAKycxfU2DMG/16VJOkk8B"
+                    + "HF5m93bMBJEd5F/8tPQB/nxzX3vN8SyZF1AQeSO0zgCZn6S4+a0zMVFsMsaFwxBKp6Ai+4P2SHM34dAa/UwCS++62WrIDl1KOLZc"
+                    + "htTkb58cSn0CC+J4c53pv3bln80belLvqLQMq1XOBak6vaTCzApLyQIDAQABozIwMDAdBgNVHQ4EFgQUv/BzBCZfs0G8hXym1t8I"
+                    + "cCjoFeAwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAQEAHehABHL1Y6M0JMFtKh/yuLVpm0hJbwG1knEyfB9h3582"
+                    + "XiilT9Hto1ZE7WV9ifFRx0oITyFZR1bYnXJjLsvrBGF6Olstuc+t/i7vgmABSiJ+PW8wWB7GdAQddKNW3dBpxqmOgE17dQggeodS"
+                    + "3aAxp2g9U3qmaDR+pfK98/qecD2MX6VlAgkHh0/0qDzW0LTMyDObJIf9cy+Y+AShCpiV3DOItrPkKRZJEkkr9HTIXZY+TD/R5U6x"
+                    + "tJ+/cBHUThhVOBAed7OWbHgysoI+Ft68Fz19W4QU6W9lU09NXEDgagR3DfcrbzNw2CWaPpEjJVuadwG0EctGaM9BywVJx7sifQ==",
+                "Sp2b7oo57Pbk4TA2Eo3MR2MaW0seoxtIz40n9g_LeF4"
+            ),
+        ] {
+            let cert = try XCTUnwrap(SecCertificateCreateWithData(nil, Data(base64Encoded: der)! as CFData))
+            XCTAssertEqual(Pin.fingerprints(of: cert).first, pin)
+            XCTAssertTrue(Pin.fingerprints(of: cert).contains(Pin.normalize(pin + "=")))
+        }
+    }
+
+    func testRelayRequiresASealedVersionedRoute() throws {
+        let base = "firephone://pair?v=1&h=10.0.0.1&p=8851&fp=f&t=t"
+        XCTAssertNil(try XCTUnwrap(PairingLink(text: base)).relay)
+        let link = try XCTUnwrap(PairingLink(text: base + "&relay=wss://relay.example/v1"))
+        XCTAssertEqual(link.relay?.absoluteString, "wss://relay.example/v1")
+        for invalid in ["ws://relay.example/v1", "wss://relay.example/v2", "wss://user@relay.example/v1"] {
+            XCTAssertNil(PairingLink(text: base + "&relay=" + invalid))
+        }
+    }
+
+    func testPairingKeepsTheContractKeys() throws {
+        let pairing = Pairing(host: "h", port: 1, fingerprint: "f", token: "t", deviceID: "d", name: "n")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(pairing)) as? [String: Any])
+        XCTAssertEqual(Set(json.keys), ["h", "p", "fp", "token", "device_id", "n"])
+        XCTAssertEqual(pairing.origin.absoluteString, "https://h:1/")
+    }
+
+    func testAnIPv6LabelMakesAURL() {
+        let pairing = Pairing(host: "fd00::9", port: 8851, fingerprint: "f", token: "t", deviceID: "d", name: "n")
+        XCTAssertEqual(pairing.origin.absoluteString, "https://[fd00::9]:8851/")
+        XCTAssertEqual(pairing.authority, "[fd00::9]:8851")
+    }
+}
+
+/// The Keychain record across app versions: old records decode unchanged, new ones still read in the shipped app.
+final class KeychainRecordTests: XCTestCase {
+    /// The record as the first shipped app (before relays) wrote it.
+    let legacyJSON = #"{"h":"192.168.1.98","p":8851,"fp":"qlflWTz5RHRoPk9Ao9F4UNBNqo-4PvQxI-vLPKG1amk","token":"tok","device_id":"dev","n":"Studio"}"#
+    /// The record as the first relay build wrote it, slashes escaped as JSONEncoder does.
+    let relayJSON = #"{"h":"192.168.1.98","p":8851,"fp":"qlflWTz5RHRoPk9Ao9F4UNBNqo-4PvQxI-vLPKG1amk","relay":"wss:\/\/relay.example\/v1","token":"tok","device_id":"dev","n":"Studio"}"#
+
+    /// The shipped app's own struct, to prove it still reads what this build writes.
+    struct ShippedPairing: Codable {
+        var host: String
+        var port: Int
+        var fingerprint: String
+        var token: String
+        var deviceID: String
+        var name: String
+        var relay: URL?
+
+        enum CodingKeys: String, CodingKey {
+            case host = "h"
+            case port = "p"
+            case fingerprint = "fp"
+            case relay, token
+            case deviceID = "device_id"
+            case name = "n"
+        }
+    }
+
+    func testLegacyRecordDecodesUnchanged() throws {
+        let pairing = try JSONDecoder().decode(Pairing.self, from: Data(legacyJSON.utf8))
+        XCTAssertEqual(pairing.host, "192.168.1.98")
+        XCTAssertEqual(pairing.port, 8851)
+        XCTAssertEqual(pairing.token, "tok")
+        XCTAssertEqual(pairing.deviceID, "dev")
+        XCTAssertNil(pairing.relay)
+        XCTAssertNil(pairing.relayRoute)
+        XCTAssertNil(pairing.lan)
+        XCTAssertNil(pairing.store)
+        XCTAssertEqual(pairing.authority, "192.168.1.98:8851")
+        XCTAssertEqual(pairing.origin.absoluteString, "https://192.168.1.98:8851/")
+    }
+
+    func testRelayRecordDecodes() throws {
+        let pairing = try JSONDecoder().decode(Pairing.self, from: Data(relayJSON.utf8))
+        XCTAssertEqual(pairing.relay?.absoluteString, "wss://relay.example/v1")
+        XCTAssertEqual(pairing.relayRoute, pairing.relay)
+    }
+
+    func testANewRecordStillReadsInTheShippedAppWithTheSameStore() throws {
+        var pairing = try JSONDecoder().decode(Pairing.self, from: Data(legacyJSON.utf8))
+        pairing.learnedRelay = URL(string: "wss://relay.example/v1")
+        pairing.lan = ["192.168.1.99"]
+        pairing.doorPort = 8851
+        pairing.last = "192.168.1.99"
+        let data = try JSONEncoder().encode(pairing)
+        let shipped = try JSONDecoder().decode(ShippedPairing.self, from: data)
+        XCTAssertNil(shipped.relay, "the shipped app picks its web data store by relay: it must stay empty")
+        XCTAssertEqual(shipped.host, "192.168.1.98")
+        XCTAssertEqual(shipped.token, "tok")
+        XCTAssertEqual(try JSONDecoder().decode(Pairing.self, from: data), pairing)
+    }
+
+    func testIdentityIsTheKeyAndTheDevice() throws {
+        let pairing = try JSONDecoder().decode(Pairing.self, from: Data(legacyJSON.utf8))
+        var learned = pairing
+        learned.name = "Studio Mac"
+        learned.lan = ["10.0.0.2"]
+        learned.learnedRelay = URL(string: "wss://relay.example/v1")
+        XCTAssertEqual(learned.identity, pairing.identity)
+        XCTAssertNotEqual(learned, pairing)
+    }
+
+    func testVaultSavesAndReadsBackInThePhonesKeychain() throws {
+        let saved = Vault.pairing
+        defer { Vault.pairing = saved }
+        var pairing = try JSONDecoder().decode(Pairing.self, from: Data(legacyJSON.utf8))
+        XCTAssertTrue(Vault.savePairing(pairing))
+        XCTAssertEqual(Vault.pairing, pairing)
+        pairing.lan = ["192.168.1.99"]
+        XCTAssertTrue(Vault.savePairing(pairing))
+        XCTAssertEqual(Vault.pairing?.lan, ["192.168.1.99"])
+    }
+}
+
+final class SessionAnswerTests: XCTestCase {
+    let pairing = Pairing(host: "192.168.1.98", port: 8851, fingerprint: "qlflWTz5RHRoPk9Ao9F4UNBNqo-4PvQxI-vLPKG1amk",
+                          token: "tok", deviceID: "dev", name: "Studio")
+
+    private func answer(_ json: String) -> SessionAnswer? { SessionAnswer(Data(json.utf8), pairing: pairing) }
+
+    func testTheNewMacsAnswer() throws {
+        let said = try XCTUnwrap(answer(#"""
+            {"ok": true, "device_id": "dev", "name": "Studio Mac", "fp": "qlflWTz5RHRoPk9Ao9F4UNBNqo-4PvQxI-vLPKG1amk=",
+             "port": 8851, "lan": ["192.168.1.99", "fe80::1", "not an address", "fd00::9"], "relay": "wss://r.example/v1"}
+            """#))
+        XCTAssertEqual(said.name, "Studio Mac")
+        XCTAssertEqual(said.lan, ["192.168.1.99", "fd00::9"], "link-local and names are not dialled")
+        XCTAssertEqual(said.port, 8851)
+        XCTAssertEqual(said.relay?.absoluteString, "wss://r.example/v1")
+    }
+
+    func testOlderMacsAnswers() throws {
+        XCTAssertEqual(answer(#"{"ok": true, "device_id": "dev"}"#), SessionAnswer())
+        XCTAssertEqual(answer(#"{"ok": true, "device_id": "dev", "relay": "wss://r.example/v1"}"#)?.relay?.host, "r.example")
+    }
+
+    func testAnswersNotForThisPhoneOrKeyAreIgnored() {
+        XCTAssertNil(answer(#"{"ok": true, "device_id": "other", "relay": "wss://r.example/v1"}"#))
+        XCTAssertNil(answer(#"{"ok": true, "device_id": "dev", "fp": "AAAA", "relay": "wss://r.example/v1"}"#))
+        XCTAssertNil(answer(#"{"ok": false, "device_id": "dev"}"#))
+        XCTAssertNil(answer("not json"))
+    }
+
+    func testABadRelayIsDropped() {
+        for bad in ["ws://r.example/v1", "wss://r.example/v2", "wss://u:p@r.example/v1", "wss://r.example/v1?x=1", "https://r.example/v1"] {
+            XCTAssertNil(answer(#"{"ok": true, "device_id": "dev", "relay": "\#(bad)"}"#)?.relay, bad)
+        }
+    }
+}

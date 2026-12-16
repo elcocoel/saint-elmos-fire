@@ -1,0 +1,6 @@
+{
+ "guards": [
+  {"name": "platform-data", "argv": ["python3", "-I", "tools/release/check_platform_data.py"]},
+  {"name": "platform-boundary", "argv": ["{python}", "-I", "-B", "tools/release/check_platform_boundary.py", "{export}", "--node-modules", "{repo}/node_modules"]}
+ ]
+}

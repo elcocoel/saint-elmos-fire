@@ -1,0 +1,272 @@
+/* Orca's queued messages, harvested from stablyai/orca @ ccd4592,
+ * MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md):
+ *   NativeChatQueuedMessageList.tsx and NativeChatQueuedMessageCard.tsx. Orca's sizes, Fire's tokens:
+ *   - the region: the chat column's width (mx-auto w-full max-w chat content), px-4 py-1;
+ *   - the box: rounded-md, border, bg-card, divide-y; drawn as Fire's other Orca card (.fm-agent-card:
+ *     --edge, --radius-control, --row-fill), so one card language;
+ *   - the header: text-xs muted, py-1 pr-1 pl-2.5, gap-1; paused: bg-muted, the label medium and foreground;
+ *   - the list: max-h-40, scrolling;
+ *   - a card: px-2.5 py-1.5; the line text-sm, truncated; the caption text-xs, muted or destructive;
+ *     icons size-3.5 (--icon-menu), the Steer/Send icon size-3 (--icon-md);
+ *   - the buttons: Orca's Button ghost xs (24px high, 8px sides, text-xs) and icon-xs (24px square), as
+ *     .fm-picker-trigger draws them (native-chat.css).
+ * Every value is a token; Orca's Tailwind classes are not used. */
+
+.fm-queue-region { flex: none; }
+.fm-queue {
+  width: 100%;
+  max-width: var(--size-chat-comfortable);
+  margin: 0 auto;
+  padding: var(--space-1) var(--space-4);
+}
+html[data-chat-width='wide'] .fm-queue { max-width: var(--size-chat-wide); }
+html[data-chat-width='full'] .fm-queue { max-width: none; }
+/* The list is the last thing in the
+ * transcript, below the latest turn (ChatFloor.tsx hands it to the transcript's foot). There the transcript's column
+ * already sets the width (Comfortable, Wide, Full) and the side insets, so the box lines up with the rows' edge;
+ * the region keeps only its own small gap above and below. The box and its cards are as they were. */
+.compact-transcript-content .fm-queue-region .fm-queue { max-width: none; padding-inline: 0; }
+
+.fm-queue-box {
+  min-width: 0;
+  overflow: hidden;
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-control);
+  background: var(--row-fill);
+  color: var(--type-item-tone);
+  font: var(--type-item);
+}
+.fm-queue-box > * + * { border-top: var(--stroke) solid var(--edge); }
+
+/* ── the header ── */
+.fm-queue-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-1) var(--space-1) calc(var(--space-1) * 2.5);
+  color: var(--text-secondary);
+  font: var(--type-caption);
+}
+.fm-queue-head[data-paused='true'] { background: var(--tint); }
+.fm-queue-head-label { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-queue-head[data-paused='true'] .fm-queue-head-label { color: var(--text-primary); font-weight: 500; }
+.fm-queue-count { min-width: 0; flex: 1; font-variant-numeric: tabular-nums; }
+.fm-queue-count[data-attention='true'] { flex: none; }
+.fm-queue-attention {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--status-error);
+}
+.fm-queue-attention svg { width: var(--icon-menu); height: var(--icon-menu); flex: none; }
+.fm-queue-attention-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── the list and its cards ── */
+.fm-queue-list {
+  max-height: calc(var(--space-1) * 40);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.fm-queue-list[hidden] { display: none; }
+.fm-queue-list > li + li { border-top: var(--stroke) solid var(--edge); }
+.fm-queue-card {
+  position: relative;
+  padding: calc(var(--space-1) * 1.5) calc(var(--space-1) * 2.5);
+}
+.fm-queue-card-row { display: flex; min-width: 0; align-items: center; gap: var(--space-1); }
+.fm-queue-card-mark {
+  position: relative;
+  display: flex;
+  width: var(--icon-menu);
+  height: var(--icon-menu);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+}
+.fm-queue-card-mark svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-queue-card-mark .fm-queue-card-alert { color: var(--status-error); }
+.fm-queue-card-main { min-width: 0; flex: 1; }
+.fm-queue-card-line {
+  margin: 0;
+  overflow: hidden;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fm-queue-card-caption {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fm-queue-card-caption[data-tone='error'] { color: var(--status-error); }
+.fm-queue-card-images {
+  flex: none;
+  padding: 0 var(--space-1);
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+}
+.fm-queue-card-full {
+  max-height: calc(var(--space-1) * 60);
+  margin: var(--space-1) 0 0;
+  padding-left: calc(var(--space-1) * 5.5);
+  overflow-y: auto;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+/* "From" and the sending agents, when another agent queued the message: text-xs, faint. */
+.fm-queue-sender {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--text-tertiary);
+  font: var(--type-caption);
+}
+.fm-queue-sender-name { min-width: 0; overflow: hidden; padding: 0 var(--space-2); text-overflow: ellipsis; white-space: nowrap; }
+.fm-queue-sender-comma { margin-left: calc(var(--space-2) * -1); }
+.fm-queue-sender-more { flex: none; }
+
+/* ── Orca's Button, ghost: xs (a label) and icon-xs ── */
+.fm-queue-button,
+.fm-queue-icon-button {
+  display: inline-flex;
+  height: var(--space-6);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fm-queue-button { padding: 0 var(--space-2); }
+.fm-queue-icon-button { width: var(--space-6); padding: 0; }
+.fm-queue-button:hover:not(:disabled),
+.fm-queue-icon-button:hover:not(:disabled) { background: var(--tint); color: var(--text-primary); }
+.fm-queue-button:focus-visible,
+.fm-queue-icon-button:focus-visible { outline: 0; box-shadow: inset 0 0 0 var(--stroke-heavy) var(--border-focus); }
+.fm-queue-button:disabled,
+.fm-queue-icon-button:disabled { opacity: var(--opacity-disabled); cursor: default; }
+.fm-queue-button svg { width: var(--icon-md); height: var(--icon-md); flex: none; }
+.fm-queue-icon-button svg { width: var(--icon-menu); height: var(--icon-menu); flex: none; }
+.fm-queue-caret { transition: rotate var(--touch-duration) var(--touch-ease-color); }
+.fm-queue-caret[data-open='true'] { rotate: 180deg; }
+@media (prefers-reduced-motion: reduce) { .fm-queue-caret { transition: none; } }
+
+.fm-queue-spin { animation: fm-queue-spin 0.8s linear infinite; }
+@keyframes fm-queue-spin { to { transform: rotate(360deg); } }
+
+/* ── Orca's reorder (NativeChatQueuedMessageRows.tsx) ──
+   The grip sits over the queue mark and shows on hover or focus (and always without hover); the mark hides under it.
+   The insertion line: h-0.5 in the primary colour, at the top or bottom of the card it lands by. */
+.fm-queue-list[data-editing='true'] { max-height: calc(var(--space-1) * 72); }
+.fm-queue-grip-slot {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+}
+.fm-queue-card:hover .fm-queue-grip-slot,
+.fm-queue-card:focus-within .fm-queue-grip-slot { opacity: 1; }
+.fm-queue-card[data-grip='true']:hover .fm-queue-card-mark-icon,
+.fm-queue-card[data-grip='true']:focus-within .fm-queue-card-mark-icon { opacity: 0; }
+@media (hover: none) {
+  .fm-queue-grip-slot { opacity: 1; }
+  .fm-queue-card[data-grip='true'] .fm-queue-card-mark-icon { opacity: 0; }
+}
+.fm-queue-grip {
+  width: calc(var(--space-1) * 5);
+  height: calc(var(--space-1) * 7);
+  cursor: grab;
+  touch-action: none;
+}
+.fm-queue-grip:active { cursor: grabbing; }
+.fm-queue-insertion {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: calc(var(--stroke) * 2);
+  background: var(--accent);
+  pointer-events: none;
+}
+.fm-queue-insertion[data-at='before'] { top: 0; }
+.fm-queue-insertion[data-at='after'] { bottom: 0; }
+.fm-queue-card-caption-alert {
+  width: var(--icon-menu);
+  height: var(--icon-menu);
+  margin-right: var(--space-1);
+  color: var(--status-error);
+  vertical-align: text-bottom;
+}
+
+/* ── "More actions" → "Edit message" (Orca's DropdownMenu, align end), on Fire's overlay ── */
+.fm-queue-menu { gap: 0; }
+.fm-queue-menu-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--overlay-item-padding);
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  text-align: left;
+  cursor: pointer;
+}
+.fm-queue-menu-item:hover:not(:disabled) { background: var(--overlay-item-hover); }
+.fm-queue-menu-item:disabled { opacity: var(--opacity-disabled); cursor: default; }
+.fm-queue-menu-item svg { width: var(--icon-menu); height: var(--icon-menu); flex: none; }
+
+/* ── The card's editor (Orca: "Editing message", px-2.5 py-1.5, its head text-xs muted with a size-3.5 pencil) ── */
+.fm-queue-editor { display: flex; flex-direction: column; gap: var(--space-1); }
+.fm-queue-editor-head {
+  display: flex;
+  min-height: calc(var(--space-1) * 7);
+  align-items: center;
+  gap: calc(var(--space-1) * 1.5);
+  color: var(--text-secondary);
+  font: var(--type-caption);
+}
+.fm-queue-editor-head svg { width: var(--icon-menu); height: var(--icon-menu); flex: none; }
+.fm-queue-editor-field {
+  width: 100%;
+  min-height: calc(var(--space-1) * 14);
+  max-height: calc(var(--space-1) * 48);
+  padding: var(--space-2);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-row);
+  background: var(--surface-card);
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  resize: vertical;
+}
+.fm-queue-editor-field:focus-visible { outline: 0; box-shadow: 0 0 0 var(--stroke-heavy) var(--border-focus); }
+.fm-queue-editor-field:disabled { opacity: var(--opacity-disabled); }
+.fm-queue-editor-actions { display: flex; justify-content: flex-end; gap: var(--space-1); }
+/* Save: Orca's default Button, as the hand-off dialog's primary Start draws it (.fm-handoff-button--primary). */
+.fm-queue-button[data-primary='true'] { background: var(--accent); color: var(--accent-foreground); }
+.fm-queue-button[data-primary='true']:hover:not(:disabled) { background: var(--accent); color: var(--accent-foreground); filter: brightness(1.05); }

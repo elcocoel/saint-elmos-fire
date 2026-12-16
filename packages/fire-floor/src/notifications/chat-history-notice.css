@@ -1,0 +1,9 @@
+/* Orca's large chat history notice in Fire's line (OrcaChatHistoryNotice.tsx): Orca's toast has a title over its
+   description, so the line's words take two lines; its icon, action and × keep the line's own spacing. */
+.fm-chat-history-notice { max-width: min(var(--overlay-width-window), calc(100% - 2 * var(--space-4))); } /* fixed: 100% is the window */
+.fm-chat-history-notice .fm-line-text { display: grid; gap: var(--rhythm-label); }
+.fm-chat-history-notice-detail { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+.fm-line[data-tone='error'] .fm-chat-history-notice-detail { color: var(--type-item-secondary-tone); }
+.fm-chat-history-notice-icon { display: inline-grid; flex: none; place-items: center; color: var(--text-secondary); }
+.fm-chat-history-notice-icon svg, .fm-chat-history-notice .fm-overlay-control svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-chat-history-notice .fm-overlay-control { display: inline-flex; align-items: center; gap: var(--space-1); }

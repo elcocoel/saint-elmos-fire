@@ -1,0 +1,256 @@
+"""The named setup steps a recipe may call. A recipe holds step names, never a shell line.
+
+* ``venv <name>``: the venv from its hashed lock (``uv pip sync --require-hashes``), with uv's cache and Pythons in our
+  own folder. Only a venv the runner made itself (it carries ``.fire-venv.json``) is ever synced: a venv without the
+  marker (one made by hand, like the dev setup's) is used as it is, since a sync would remove its extra packages.
+  In the packaged Windows app each venv the runner syncs also gets the payload's Microsoft C++ runtime
+  (``fire_engine/desktop_vcrt.py``), checked before the marker is written; one of ours that lost it gets it back (never
+  while adopting).
+* ``convert-parakeet``: ``engine/tools/setup_asr_latest.sh``'s conversion of the ``.nemo`` into
+  ``models/parakeet-unified-en-0.6b-mlx`` (mlx-audio 0.6.5's own converter, in a throwaway venv with torch), then its one
+  fix (Parakeet has no language prompt). The throwaway venv is deleted after, and so is the ``.nemo`` when this run
+  downloaded it.
+
+Stdlib only.
+"""
+
+from __future__ import annotations
+
+from fire_engine.worker_process import group_options, kill_tree
+
+import json
+import os
+import stat
+import shutil
+import signal
+import subprocess
+import sys
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from fire_engine import desktop_platform, desktop_vcrt
+from fire_engine.boxes import recipes as rc
+from fire_engine.boxes.download import Abort, Aborted
+from fire_engine.boxes.layout import PYTHON_VERSION, Layout
+
+VENV_MARKER = ".fire-venv.json"
+PARAKEET_OUT = "parakeet-unified-en-0.6b-mlx"
+
+
+class StepError(Exception):
+    pass
+
+
+@dataclass
+class Ctx:
+    layout: Layout
+    abort: Abort
+    log: Callable[[str], None] = lambda line: None
+    uv: Path | None = None
+    #: Adopting an existing install: never download, never build or sync a venv, never run a setup step.
+    adopt: bool = False
+    #: A recipe file's ``stage_key`` -> where this run staged it.
+    staged: dict[str, Path] = field(default_factory=dict)
+    #: ``stage_key``s of the files this run downloaded (only those may be deleted after a step).
+    downloaded: set[str] = field(default_factory=set)
+    #: Runs a command to its end (tests swap it).
+    run: Callable[..., None] | None = None
+
+
+def find_uv(env: dict | None = None) -> Path | None:
+    """The uv to use: ``FIRE_UV`` (the app's own, pinned in ``uv.json``), else one on PATH."""
+    env = os.environ if env is None else env
+    given = env.get("FIRE_UV", "").strip()
+    if given:
+        return Path(given).expanduser()
+    found = shutil.which("uv")
+    return Path(found) if found else None
+
+
+def uv_env(layout: Layout) -> dict:
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("UV_", "VIRTUAL_ENV", "PIP_", "PYTHON"))}
+    env.update({
+        "UV_CACHE_DIR": str(layout.uv_home / "cache"),
+        "UV_PYTHON_INSTALL_DIR": str(layout.uv_home / "python"),
+        "UV_PYTHON_PREFERENCE": "only-managed",
+        "UV_NO_CONFIG": "1",
+        "UV_NO_PROGRESS": "1",
+    })
+    return env
+
+
+def run_command(cmd: list[str], ctx: Ctx, *, cwd: Path | None = None, env: dict | None = None,
+                timeout_s: float | None = None) -> None:
+    """Run ``cmd`` to its end; a cancel kills its whole process group at once. Its output goes to the log."""
+    if ctx.run is not None:
+        return ctx.run(cmd, cwd=cwd, env=env)
+    ctx.log("$ " + " ".join(str(c) for c in cmd))
+    proc = subprocess.Popen([str(c) for c in cmd], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            stdin=subprocess.DEVNULL, text=True, **group_options(session=True))
+
+    def kill() -> None:
+        try:
+            kill_tree(proc)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+    detach = ctx.abort.on_abort(kill)
+    tail: list[str] = []
+    try:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            line = line.rstrip()
+            ctx.log(line)
+            tail = (tail + [line])[-12:]
+        code = proc.wait(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        kill()
+        raise StepError(f"{Path(cmd[0]).name} took longer than {timeout_s:.0f} s") from None
+    finally:
+        detach()
+    if ctx.abort.aborted:
+        raise Aborted("Aborted")
+    if code != 0:
+        raise StepError(f"{Path(str(cmd[0])).name} {cmd[1] if len(cmd) > 1 else ''} failed ({code}): " + " | ".join(tail[-4:]))
+
+
+# ── venvs ───────────────────────────────────────────────────────────────────────────
+
+
+def venv_state(layout: Layout, name: str) -> str:
+    """``missing``, ``ours`` (made by the runner from today's lock), ``stale`` (ours, an older lock) or ``theirs``."""
+    if not layout.python(name).exists():
+        return "missing"
+    try:
+        marker = json.loads((layout.venvs[name] / VENV_MARKER).read_text())
+    except (OSError, ValueError):
+        return "theirs"
+    return "ours" if marker.get("lock") == rc.lock_digest(name) else "stale"
+
+
+def ensure_venv(ctx: Ctx, name: str) -> str:
+    """The venv ``name`` ready to run: what was done, in a word."""
+    layout = ctx.layout
+    state = venv_state(layout, name)
+    if state == "ours":
+        if not ctx.adopt:  # adopting changes nothing
+            cpp_runtime(ctx, name)
+        return "present"
+    if state == "theirs":
+        return "kept"  # never synced: a sync would remove its extra packages
+    if ctx.adopt:
+        if state == "missing":
+            raise StepError(f"the {name} venv isn't on this computer ({layout.venvs[name]})")
+        return "kept"
+    if ctx.uv is None or not Path(ctx.uv).exists():
+        raise StepError("uv isn't on this computer (FIRE_UV names the app's own)")
+    folder = layout.venvs[name]
+    if state == "missing" and desktop_vcrt.packaged():
+        try:
+            info = folder.lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            # Clearing a venv through a Windows link would clear its target.
+            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                raise StepError("Fire left the linked Python environment as it is.")
+    folder = folder.resolve()  # through the runtime's link, where one is
+    env = uv_env(layout)
+    if desktop_platform.desktop_payload():  # torch from PyTorch's own index, per GPU driver
+        from fire_engine.desktop_gpu import profile
+        from fire_engine.desktop_platform import target
+        _, index = profile(name, target())
+        env.update(UV_INDEX=f"https://download.pytorch.org/whl/{index}", UV_INDEX_STRATEGY="unsafe-best-match")
+    if state == "missing":
+        run_command([ctx.uv, "venv", "--clear", "--python", PYTHON_VERSION, folder], ctx, env=env, timeout_s=900)
+        if desktop_vcrt.packaged():
+            # Ours from here, not synced yet: a sync or runtime check that fails leaves it stale (synced again), not
+            # "theirs" (packaged Windows only; elsewhere a half-made venv is kept as before).
+            (folder / VENV_MARKER).write_text(json.dumps({"lock": "", "python": PYTHON_VERSION}) + "\n")
+    run_command([ctx.uv, "pip", "sync", "--require-hashes", "--python", layout.python(name), rc.lock_path(name)],
+                ctx, env=env, timeout_s=3600)
+    cpp_runtime(ctx, name, fresh=True)
+    (folder / VENV_MARKER).write_text(json.dumps({"lock": rc.lock_digest(name), "python": PYTHON_VERSION}) + "\n")
+    return "built" if state == "missing" else "synced"
+
+
+def cpp_runtime(ctx: Ctx, name: str, *, fresh: bool = False) -> str:
+    """The payload's Microsoft C++ runtime registered in one of our venvs (``desktop_vcrt.ensure``): only in the
+    packaged Windows app; a Windows source run, Mac and Linux get nothing."""
+    if not desktop_vcrt.packaged():
+        return ""
+    layout = ctx.layout
+    try:
+        return desktop_vcrt.ensure(layout.venvs[name].resolve(), layout.engine, layout.python(name),
+                                   lambda cmd: run_command(cmd, ctx, env=uv_env(layout), timeout_s=300), fresh=fresh)
+    except desktop_vcrt.VcrtError as err:
+        raise StepError(str(err)) from None
+
+
+def venv_users(name: str) -> list[str]:
+    return [r.id for r in rc.all_recipes() if r.venv == name]
+
+
+# ── convert-parakeet ────────────────────────────────────────────────────────────────
+
+
+def prompt_off(config_path: Path) -> None:
+    """``setup_asr_latest.sh``'s one fix, byte for byte: the converter gives every checkpoint Nemotron's 128-way language
+    prompt; Parakeet has none (otherwise the untrained prompt projection scrambles the encoder and every transcript
+    comes back empty)."""
+    config = json.loads(config_path.read_text())
+    config["prompt"] = {"num_prompts": 0, "prompt_hidden": 0, "prompt_dictionary": {}}
+    with config_path.open("w") as f:
+        json.dump(config, f, indent=2)
+
+
+def convert_parakeet(ctx: Ctx, recipe: rc.Recipe) -> None:
+    layout = ctx.layout
+    source = next(f for f in recipe.files if f.get("role") == "input")
+    nemo = rc.target(layout, source)
+    if not nemo.is_file():
+        raise StepError(f"the Parakeet checkpoint {nemo.name} isn't on this computer")
+    out = layout.models / PARAKEET_OUT
+    if out.exists():
+        raise StepError(f"{out} is already there and doesn't match this recipe; left as it is")
+    work = layout.staging / "parakeet-convert"
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    try:
+        ensure_venv(ctx, "convert")
+        made = work / "out"
+        run_command([layout.python("convert"), "-m", "mlx_audio.stt.models.nemotron_asr.convert", "--nemo-path", nemo,
+                     "--mlx-path", made, "--dtype", "bfloat16"], ctx, cwd=work, env=uv_env(layout), timeout_s=1800)
+        prompt_off(made / "config.json")
+        for p in recipe.produces:
+            got = made / Path(p["dest"]).name
+            if not got.is_file() or got.stat().st_size != p["size"]:
+                raise StepError(f"the conversion made {got.name} at {got.stat().st_size if got.exists() else 0} bytes, "
+                                f"not the recipe's {p['size']}")
+            if recipe.pinned:
+                from fire_engine.boxes.download import sha256_of
+
+                if sha256_of(got, ctx.abort) != p["sha256"]:
+                    raise StepError(f"the conversion made a different {got.name} from the recipe's")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(made, out)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(layout.venvs["convert"], ignore_errors=True)
+    if rc.stage_key(source) in ctx.downloaded:
+        nemo.unlink(missing_ok=True)  # only an input; this run brought it, so this run takes it away
+        ctx.log(f"removed the conversion's input {nemo.name}")
+
+
+STEPS: dict[str, Callable[[Ctx, rc.Recipe], None]] = {
+    "convert-parakeet": convert_parakeet,
+}
+
+
+def run_step(ctx: Ctx, recipe: rc.Recipe, step: str) -> None:
+    try:
+        fn = STEPS[step]
+    except KeyError:
+        raise StepError(f"unknown step {step!r}") from None
+    fn(ctx, recipe)

@@ -1,0 +1,14 @@
+{
+  "version":1,"home":"pi","section":"help","kind":"list-with-details","families":["chats"],
+  "source":"https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/modes/interactive/interactive-mode.ts",
+  "header":{"title":"Keyboard Shortcuts","search":{"label":"Search shortcuts and commands","fields":["name","description","argumentHint"]},
+    "fixedGroup":{"field":"group","order":["Navigation","Editing","Other","Slash commands"]}},
+  "collections":[{"id":"keys","family":"chats","entity":"nativeCommand",
+    "row":{"title":"name","titleMark":{"field":"group","in":["Slash commands"]},"fallback":"Command","meta":[
+      {"field":"description","format":"mark","label":"Key","when":{"field":"group","in":["Navigation","Editing","Other"]}},
+      {"field":"description","format":"text","label":"Description","when":{"field":"group","in":["Slash commands"]}},
+      {"field":"argumentHint","format":"mark","label":"Arguments"}]}}],
+  "detail":{"blocks":[]},"actions":[],
+  "states":{"empty":"No keyboard shortcuts or commands were reported.","noMatches":"No shortcuts or commands match.","loading":"Loading keyboard shortcuts…",
+    "unavailable":"Pi could not read keyboard shortcuts.","previewEmpty":"No details.","actionFailed":"Pi could not complete the action."}
+}

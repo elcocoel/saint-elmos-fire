@@ -1,0 +1,48 @@
+.fm-message-row {
+  position: relative;
+}
+.fm-message-copy {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  display: grid;
+  width: var(--space-6);
+  height: var(--space-6);
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-tertiary);
+  background: var(--background);
+  opacity: 0;
+}
+.fm-message-copy svg {
+  width: var(--space-3);
+  height: var(--space-3);
+}
+.fm-message-row:hover > .fm-message-copy,
+.fm-message-copy:focus-visible,
+.fm-message-copy[data-copied] {
+  opacity: 1;
+}
+.fm-message-copy:hover {
+  background: var(--surface-muted);
+  color: var(--text-primary);
+}
+.fm-message-copy[data-copied] {
+  color: var(--status-success);
+}
+.fm-message-fold[data-measure] {
+  max-height: 176px;
+  overflow: hidden;
+}
+.fm-message-fold[data-folded] {
+  mask-image: linear-gradient(black calc(100% - 28px), transparent);
+}
+.fm-message-fold-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.fm-tool-output {
+  max-height: var(--space-64, 256px);
+  overflow: auto;
+}

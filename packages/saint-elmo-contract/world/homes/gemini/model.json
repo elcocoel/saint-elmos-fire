@@ -1,0 +1,15 @@
+{
+  "version": 1, "home": "gemini", "section": "model", "kind": "list-with-details",
+  "families": ["chats"],
+  "header": {"title": "Select Model", "fixedGroup": {"field":"group","order":["Auto","Manual"],"unlabeled":"Auto"}},
+  "collections": [{"id":"models","family":"chats","entity":"modelChoice","scope":"chat","row":{
+    "title":"name","fallback":"Model","titleMark":{"field":"group","in":["Manual"]},
+    "excerpt":"description","choice":{"field":"current","label":"Current"}
+  }}],
+  "detail": {"blocks":[]},
+  "actions": [{"id":"select","label":"Select model","command":"chats.setOption","slot":"choice",
+    "target":{"kind":"reference","entity":"chat","field":"chat"},"when":[{"field":"editable","in":[true]}],
+    "arguments":{"key":{"literal":"model"},"value":{"field":"model"}},"onResult":"refresh"}],
+  "states": {"empty":"No model reported for this session.","noMatches":"No matching models.","loading":"Loading models…",
+    "unavailable":"Gemini CLI could not load the model.","previewEmpty":"No model details.","actionFailed":"Gemini CLI could not change the model."}
+}

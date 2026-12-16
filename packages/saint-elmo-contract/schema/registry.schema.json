@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saint-elmo.local/contract/registry-1.0.schema.json",
+  "title": "The Fire registry (~/.fire/homes/)",
+  "description": "Two files per home: <id>.json, written by the agent, and <id>.live.json, written by the running bridge and removed when it stops. Fire reads both as they are. An agent's self-test (check.mjs) writes <id>.check.json and <id>.check.txt beside them (report.schema.json). SAINT_ELMO_HOMES overrides the folder; a test engine with its own FIRE_STATE uses a registry beside that state.",
+  "$defs": {
+    "HomeId": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$", "description": "The file name and the home's id. 'orca' is the id of Fire's own reference bridge."},
+    "HomeEntry": {
+      "description": "<id>.json: what the agent wrote, read as it is. Every field is optional: name and agent are shown when given (else the id), a recipe is started when no live bridge is registered, setup.chat names the agent's own chat for the app's card, and check is for the agent's own self-test.",
+      "type": "object",
+      "properties": {
+        "$schema": {"type": "string"},
+        "id": {"$ref": "#/$defs/HomeId"},
+        "name": {"type": "string", "description": "The home app, as the user knows it: 'My App'. Default: the id."},
+        "agent": {"type": "string", "description": "Orca's agent id (codex, claude, opencode, hermes, pi…), for its icon. Default: the id."},
+        "setup": {
+          "type": "object",
+          "properties": {
+            "chat": {"type": "string", "description": "The agent's own chat, where the user pasted the message: its id (or session URI) as the bridge lists it. The app's card shows it live."}
+          }
+        },
+        "profile": {"type": "string"},
+        "protocolVersions": {"type": "array", "items": {"type": "string"}, "description": "The AHP versions the bridge speaks, e.g. [\"1.1.0\"]."},
+        "recipe": {
+          "type": "object",
+          "properties": {
+            "command": {"type": "array", "items": {"type": "string"}, "description": "argv. Fire runs it as the user, from cwd, with no shell, when no live bridge is registered, and again if a bridge it started stops. The first element is an absolute path or a program on PATH."},
+            "cwd": {"type": "string", "description": "Normally ~/.fire/bridges/<id>/ (the default)."},
+            "log": {"type": "string", "description": "Where the bridge's stdout and stderr go (default ~/.fire/homes/<id>.log). Its last error line shows on the app's card when the bridge stops."},
+            "env": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Extra environment. Fire adds SAINT_ELMO_HOME_ID, SAINT_ELMO_HOMES and SAINT_ELMO_LIVE_FILE."}
+          }
+        },
+        "check": {
+          "type": "object",
+          "description": "For the agent's own self-test (check.mjs), if it runs one.",
+          "properties": {
+            "folder": {"type": "string", "description": "The test chat's folder, e.g. ~/.fire/scratch/<id>/. The self-test's files stay inside it."},
+            "chat": {"type": "string", "description": "The test chat's id in the home (the AHP session's id or URI the bridge lists)."},
+            "model": {"type": "string", "description": "A cheap model the home offers, for the test turns."},
+            "permission": {"type": "string", "description": "The test chat's permission mode."}
+          }
+        },
+        "createdAt": {"type": "string"},
+        "notes": {"type": "string"}
+      }
+    },
+    "LiveFile": {
+      "description": "<id>.live.json: written by the running bridge, removed when it stops. This is how Fire reaches it. Fire ignores a live file whose process is dead, and a bridge removes its own stale one the next time it starts.",
+      "type": "object",
+      "required": ["url", "token", "pid"],
+      "properties": {
+        "url": {"type": "string", "pattern": "^(ws\\+unix:/.+|ws://127\\.0\\.0\\.1:[0-9]{1,5}(/.*)?)$", "description": "ws+unix:<absolute socket path> (a unix socket, normally in the registry folder) or ws://127.0.0.1:<port>: Fire connects to nothing else."},
+        "token": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "32 random bytes, hex, fresh at every start. Sent by clients as Authorization: Bearer <token> on the WebSocket upgrade. Lives only here."},
+        "pid": {"type": "integer", "minimum": 1},
+        "startedAt": {"type": "string", "format": "date-time"},
+        "homeVersion": {"type": ["string", "null"], "description": "The home app's version, as the bridge found it."},
+        "bridgeVersion": {"type": "string"}
+      }
+    }
+  },
+  "anyOf": [{"$ref": "#/$defs/HomeEntry"}, {"$ref": "#/$defs/LiveFile"}]
+}

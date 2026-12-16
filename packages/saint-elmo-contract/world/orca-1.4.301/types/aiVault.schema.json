@@ -1,0 +1,2727 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "aiVault",
+  "$defs": {
+    "Object_1": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "results"
+        },
+        "hits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Object_2"
+          }
+        },
+        "page": {
+          "$ref": "#/$defs/Object_10"
+        },
+        "generation": {
+          "type": "number"
+        },
+        "truncated": {
+          "$ref": "#/$defs/Object_11"
+        },
+        "durationMs": {
+          "type": "number"
+        },
+        "debug": {
+          "$ref": "#/$defs/Object_12"
+        },
+        "hosts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Object_14"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "hits",
+        "page",
+        "generation",
+        "truncated",
+        "durationMs"
+      ]
+    },
+    "Object_2": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "anyOf": [
+            {
+              "enum": [
+                "cursor",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "claude",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "codebuddy",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "opencode",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "opencode2",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "pi",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "omp",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "qoder",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "gemini",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "antigravity",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "kiro",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "cline",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "droid",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "kimi",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "rovo",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "hermes",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "openclaw",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "copilot",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "grok",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "devin",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "muse",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "zcode",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "prime-agent",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "jcode",
+                "dsh"
+              ]
+            }
+          ]
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "cwd": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "updatedAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "messageCount": {
+          "type": "number"
+        },
+        "score": {
+          "type": "number"
+        },
+        "source": {
+          "$ref": "#/$defs/Object_3"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_4"
+            }
+          ]
+        },
+        "accountHome": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/LegacyAgentSessionAccountHome_5"
+            },
+            {
+              "$ref": "#/$defs/OpenCodeAgentSessionAccountHome_6"
+            }
+          ]
+        },
+        "accountWslDistro": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "executionHostId": {
+          "type": "string"
+        },
+        "resumeCommand": {
+          "type": "string"
+        },
+        "structuredSession": {
+          "$ref": "#/$defs/Object_9"
+        }
+      },
+      "required": [
+        "agent",
+        "sessionId",
+        "title",
+        "cwd",
+        "branch",
+        "updatedAt",
+        "messageCount",
+        "score",
+        "source",
+        "evidence"
+      ]
+    },
+    "Object_3": {
+      "type": "object",
+      "properties": {
+        "presence": {
+          "anyOf": [
+            {
+              "const": "present"
+            },
+            {
+              "const": "unverifiable"
+            },
+            {
+              "const": "missing"
+            }
+          ]
+        },
+        "filePath": {
+          "type": "string"
+        },
+        "codexHome": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "presence"
+      ]
+    },
+    "Object_4": {
+      "type": "object",
+      "properties": {
+        "snippet": {
+          "type": "string"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "const": "unknown"
+            },
+            {
+              "const": "user"
+            },
+            {
+              "const": "assistant"
+            },
+            {
+              "const": "tool"
+            },
+            {
+              "const": "system"
+            }
+          ]
+        },
+        "timestamp": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "snippet",
+        "role",
+        "timestamp"
+      ]
+    },
+    "LegacyAgentSessionAccountHome_5": {
+      "type": "object",
+      "properties": {
+        "variable": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "variable",
+        "path"
+      ]
+    },
+    "OpenCodeAgentSessionAccountHome_6": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "opencode"
+        },
+        "locator": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Object_7"
+            },
+            {
+              "$ref": "#/$defs/Object_8"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "locator"
+      ]
+    },
+    "Object_7": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "managed"
+        },
+        "managedProfileId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "managedProfileId"
+      ]
+    },
+    "Object_8": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "unmanaged"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "Object_9": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "workspaceId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "workspaceId"
+      ]
+    },
+    "Object_10": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "hasMore": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "cursor",
+        "hasMore"
+      ]
+    },
+    "Object_11": {
+      "type": "object",
+      "properties": {
+        "candidates": {
+          "type": "boolean"
+        },
+        "snippets": {
+          "type": "number"
+        },
+        "query": {
+          "type": "boolean"
+        },
+        "freshness": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "candidates",
+        "snippets",
+        "query",
+        "freshness"
+      ]
+    },
+    "Object_12": {
+      "type": "object",
+      "properties": {
+        "route": {
+          "anyOf": [
+            {
+              "const": "phrase"
+            },
+            {
+              "const": "and"
+            },
+            {
+              "const": "or"
+            },
+            {
+              "const": "typo+phrase"
+            },
+            {
+              "const": "typo+and"
+            },
+            {
+              "const": "typo+or"
+            }
+          ]
+        },
+        "plannerReport": {
+          "$ref": "#/$defs/Object_13"
+        },
+        "repairedTerms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "route",
+        "plannerReport"
+      ]
+    },
+    "Object_13": {
+      "type": "object",
+      "properties": {
+        "route": {
+          "anyOf": [
+            {
+              "const": "phrase"
+            },
+            {
+              "const": "and"
+            },
+            {
+              "const": "or"
+            },
+            {
+              "const": "typo+phrase"
+            },
+            {
+              "const": "typo+and"
+            },
+            {
+              "const": "typo+or"
+            }
+          ]
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "const": "conversation"
+            },
+            {
+              "const": "all"
+            }
+          ]
+        },
+        "repairedTerms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "route",
+        "scope"
+      ]
+    },
+    "Object_14": {
+      "type": "object",
+      "properties": {
+        "executionHostId": {
+          "type": "string"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "const": "searched"
+            },
+            {
+              "const": "stale"
+            },
+            {
+              "const": "disabled"
+            },
+            {
+              "const": "not-ready"
+            },
+            {
+              "const": "no-service"
+            },
+            {
+              "const": "unreachable"
+            },
+            {
+              "const": "scope-unknown"
+            },
+            {
+              "const": "unsupported-agent"
+            }
+          ]
+        }
+      },
+      "required": [
+        "executionHostId",
+        "outcome"
+      ]
+    },
+    "Object_15": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "stale-cursor"
+        },
+        "generation": {
+          "type": "number"
+        },
+        "expectedGeneration": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "generation"
+      ]
+    },
+    "Object_16": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "malformed-cursor"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "Object_17": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "unavailable"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "const": "disabled"
+            },
+            {
+              "const": "not-ready"
+            },
+            {
+              "const": "no-service"
+            },
+            {
+              "const": "scope-unknown"
+            },
+            {
+              "const": "unsupported-agent"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "reason"
+      ]
+    },
+    "Object_18": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "const": "idle"
+            },
+            {
+              "const": "indexing"
+            },
+            {
+              "const": "current"
+            },
+            {
+              "const": "degraded"
+            },
+            {
+              "const": "closed"
+            }
+          ]
+        },
+        "filesIndexed": {
+          "type": "number"
+        },
+        "filesDue": {
+          "type": "number"
+        },
+        "filesFailed": {
+          "type": "number"
+        },
+        "degradedRoots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Object_19"
+          }
+        },
+        "lastReconcileAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "lastSweepCompletedAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "generation": {
+          "type": "number"
+        },
+        "supportedAgents": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "supportsQoderHistory": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "supportsJcodeHistory": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "messagesIndexed": {
+          "type": "number"
+        },
+        "sessionsByAgent": {
+          "$ref": "#/$defs/Record_20"
+        }
+      },
+      "required": [
+        "enabled",
+        "phase",
+        "filesIndexed",
+        "filesDue",
+        "filesFailed",
+        "degradedRoots",
+        "lastReconcileAt",
+        "lastSweepCompletedAt",
+        "generation"
+      ]
+    },
+    "Object_19": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "root": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason"
+      ]
+    },
+    "Record_20": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "AiVaultSessionTitlesResult_21": {
+      "type": "object",
+      "properties": {
+        "titles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AiVaultSessionTitle_22"
+          }
+        }
+      },
+      "required": [
+        "titles"
+      ]
+    },
+    "AiVaultSessionTitle_22": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "anyOf": [
+            {
+              "enum": [
+                "claude",
+                "antigravity"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "antigravity"
+              ]
+            }
+          ]
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "const": "named"
+            },
+            {
+              "const": "fallback"
+            }
+          ]
+        }
+      },
+      "required": [
+        "agent",
+        "sessionId",
+        "title"
+      ]
+    },
+    "AiVaultListResult_23": {
+      "type": "object",
+      "properties": {
+        "scanId": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "unchanged": {
+          "const": true
+        },
+        "sessions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AiVaultSession_24"
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AiVaultScanIssue_29"
+          }
+        },
+        "scannedAt": {
+          "type": "string"
+        },
+        "cancelled": {
+          "const": true
+        },
+        "hiddenRowCount": {
+          "type": "number"
+        },
+        "wslReaderPreparing": {
+          "const": true
+        }
+      },
+      "required": [
+        "sessions",
+        "issues",
+        "scannedAt"
+      ]
+    },
+    "AiVaultSession_24": {
+      "type": "object",
+      "properties": {
+        "accountHome": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/LegacyAgentSessionAccountHome_5"
+            },
+            {
+              "$ref": "#/$defs/OpenCodeAgentSessionAccountHome_6"
+            }
+          ]
+        },
+        "accountWslDistro": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "executionHostId": {
+          "anyOf": [
+            {
+              "const": "local"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "executionHostPlatform": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "aix"
+            },
+            {
+              "const": "android"
+            },
+            {
+              "const": "darwin"
+            },
+            {
+              "const": "freebsd"
+            },
+            {
+              "const": "haiku"
+            },
+            {
+              "const": "linux"
+            },
+            {
+              "const": "openbsd"
+            },
+            {
+              "const": "sunos"
+            },
+            {
+              "const": "win32"
+            },
+            {
+              "const": "cygwin"
+            },
+            {
+              "const": "netbsd"
+            }
+          ]
+        },
+        "agent": {
+          "anyOf": [
+            {
+              "enum": [
+                "cursor",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "claude",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "codebuddy",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "opencode",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "opencode2",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "pi",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "omp",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "qoder",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "gemini",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "antigravity",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "kiro",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "cline",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "droid",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "kimi",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "rovo",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "hermes",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "openclaw",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "copilot",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "grok",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "devin",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "muse",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "zcode",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "prime-agent",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "jcode",
+                "dsh"
+              ]
+            }
+          ]
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "titleKind": {
+          "anyOf": [
+            {
+              "const": "named"
+            },
+            {
+              "const": "fallback"
+            }
+          ]
+        },
+        "cwd": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "cwdAliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "filePath": {
+          "type": "string"
+        },
+        "codexHome": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "createdAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "updatedAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "modifiedAt": {
+          "type": "string"
+        },
+        "messageCount": {
+          "type": "number"
+        },
+        "totalTokens": {
+          "type": "number"
+        },
+        "previewMessages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AiVaultSessionPreviewMessage_25"
+          }
+        },
+        "previewMessagesTruncated": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "antigravityOpeningPrompt": {
+          "$ref": "#/$defs/Object_26"
+        },
+        "antigravityArtifactPath": {
+          "type": "string"
+        },
+        "firstUserPrompt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "lastUserPrompt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "queuedMessageCount": {
+          "type": "number"
+        },
+        "subagentTranscriptCount": {
+          "type": "number"
+        },
+        "resumeCommand": {
+          "type": "string"
+        },
+        "subagent": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/AiVaultSessionSubagentInfo_27"
+            }
+          ]
+        },
+        "structuredSession": {
+          "$ref": "#/$defs/Object_28"
+        },
+        "hostPairingRevision": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "executionHostId",
+        "agent",
+        "sessionId",
+        "title",
+        "cwd",
+        "branch",
+        "model",
+        "filePath",
+        "codexHome",
+        "createdAt",
+        "updatedAt",
+        "modifiedAt",
+        "messageCount",
+        "totalTokens",
+        "previewMessages",
+        "queuedMessageCount",
+        "subagentTranscriptCount",
+        "resumeCommand",
+        "subagent"
+      ]
+    },
+    "AiVaultSessionPreviewMessage_25": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "anyOf": [
+            {
+              "const": "unknown"
+            },
+            {
+              "const": "user"
+            },
+            {
+              "const": "assistant"
+            },
+            {
+              "const": "tool"
+            },
+            {
+              "const": "system"
+            }
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "timestamp": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "role",
+        "text",
+        "timestamp"
+      ]
+    },
+    "Object_26": {
+      "type": "object",
+      "properties": {
+        "hash": {
+          "type": "string"
+        },
+        "timestamp": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "hash",
+        "timestamp"
+      ]
+    },
+    "AiVaultSessionSubagentInfo_27": {
+      "type": "object",
+      "properties": {
+        "parentSessionId": {
+          "type": "string"
+        },
+        "agentType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "stopped"
+            },
+            {
+              "const": "failed"
+            },
+            {
+              "const": "running"
+            },
+            {
+              "const": "completed"
+            }
+          ]
+        }
+      },
+      "required": [
+        "parentSessionId",
+        "agentType",
+        "status"
+      ]
+    },
+    "Object_28": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "workspaceId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "workspaceId"
+      ]
+    },
+    "AiVaultScanIssue_29": {
+      "type": "object",
+      "properties": {
+        "executionHostId": {
+          "anyOf": [
+            {
+              "const": "local"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "agent": {
+          "anyOf": [
+            {
+              "enum": [
+                "cursor",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "claude",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "codebuddy",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "opencode",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "opencode2",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "pi",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "omp",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "qoder",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "gemini",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "antigravity",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "kiro",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "cline",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "droid",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "kimi",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "rovo",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "hermes",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "openclaw",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "copilot",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "grok",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "devin",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "muse",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "zcode",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "prime-agent",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "jcode",
+                "dsh"
+              ]
+            }
+          ]
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "const": "scope"
+            },
+            {
+              "const": "host"
+            },
+            {
+              "const": "notice"
+            }
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "messageCode": {
+          "type": "string"
+        },
+        "messageParams": {
+          "$ref": "#/$defs/Record_30"
+        },
+        "messageDetail": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent",
+        "path",
+        "message"
+      ]
+    },
+    "Record_30": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          }
+        ]
+      }
+    },
+    "AiVaultPrepareSessionResumeResult_31": {
+      "type": "object",
+      "properties": {
+        "useRealCodexHome": {
+          "type": "boolean"
+        },
+        "cliForkSource": {
+          "$ref": "#/$defs/AiVaultChatForkSource_32"
+        },
+        "substituteCodexHome": {
+          "type": "string"
+        },
+        "forkedSession": {
+          "$ref": "#/$defs/Object_33"
+        }
+      },
+      "required": [
+        "useRealCodexHome"
+      ]
+    },
+    "AiVaultChatForkSource_32": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "agent": {
+          "anyOf": [
+            {
+              "enum": [
+                "cursor",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "claude",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "codebuddy",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "opencode",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "opencode2",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "pi",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "omp",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "qoder",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "gemini",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "antigravity",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "kiro",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "cline",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "droid",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "kimi",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "rovo",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "hermes",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "openclaw",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "copilot",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "grok",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "devin",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "muse",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "zcode",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "prime-agent",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "jcode",
+                "dsh"
+              ]
+            }
+          ]
+        },
+        "cwd": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "filePath": {
+          "type": "string"
+        },
+        "codexHome": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "executionHostPlatform": {
+          "anyOf": [
+            {
+              "const": "aix"
+            },
+            {
+              "const": "android"
+            },
+            {
+              "const": "darwin"
+            },
+            {
+              "const": "freebsd"
+            },
+            {
+              "const": "haiku"
+            },
+            {
+              "const": "linux"
+            },
+            {
+              "const": "openbsd"
+            },
+            {
+              "const": "sunos"
+            },
+            {
+              "const": "win32"
+            },
+            {
+              "const": "cygwin"
+            },
+            {
+              "const": "netbsd"
+            }
+          ]
+        },
+        "sourceAgent": {
+          "anyOf": [
+            {
+              "enum": [
+                "cursor",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "claude",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "codebuddy",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "opencode",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "opencode2",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "pi",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "omp",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "qoder",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "gemini",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "antigravity",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "kiro",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "cline",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "droid",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "kimi",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "rovo",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "hermes",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "openclaw",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "copilot",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "grok",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "devin",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "muse",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "zcode",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "prime-agent",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "jcode",
+                "dsh"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "sessionId",
+        "agent",
+        "cwd",
+        "filePath",
+        "codexHome",
+        "executionHostPlatform",
+        "sourceAgent"
+      ]
+    },
+    "Object_33": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "filePath": {
+          "type": "string"
+        },
+        "agent": {
+          "anyOf": [
+            {
+              "enum": [
+                "cursor",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "claude",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "codebuddy",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "opencode",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "opencode2",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "pi",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "omp",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "qoder",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "gemini",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "antigravity",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "kiro",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "cline",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "droid",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "kimi",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "rovo",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "hermes",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "openclaw",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "copilot",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "grok",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "devin",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "muse",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "zcode",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "prime-agent",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "jcode",
+                "dsh"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "sessionId",
+        "agent"
+      ]
+    },
+    "Object_34": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "const": "deleted"
+        }
+      },
+      "required": [
+        "outcome"
+      ]
+    },
+    "Object_35": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "const": "rejected"
+        },
+        "agent": {
+          "anyOf": [
+            {
+              "enum": [
+                "cursor",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "claude",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "codebuddy",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "opencode",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "opencode2",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "pi",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "omp",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "qoder",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "gemini",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "antigravity",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "kiro",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "cline",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "droid",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "kimi",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "rovo",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "hermes",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "openclaw",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "copilot",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "grok",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "devin",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "muse",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "zcode",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "prime-agent",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "jcode",
+                "dsh"
+              ]
+            }
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "unsupported-agent",
+                "session-in-use"
+              ]
+            },
+            {
+              "enum": [
+                "invalid-path",
+                "session-in-use"
+              ]
+            },
+            {
+              "enum": [
+                "non-local-host",
+                "session-in-use"
+              ]
+            },
+            {
+              "enum": [
+                "host-update-required",
+                "session-in-use"
+              ]
+            },
+            {
+              "enum": [
+                "synthetic-path",
+                "session-in-use"
+              ]
+            },
+            {
+              "enum": [
+                "path-outside-known-roots",
+                "session-in-use"
+              ]
+            },
+            {
+              "enum": [
+                "undiscoverable-path",
+                "session-in-use"
+              ]
+            },
+            {
+              "enum": [
+                "no-session-directory",
+                "session-in-use"
+              ]
+            },
+            {
+              "enum": [
+                "unexpected-target-kind",
+                "session-in-use"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "outcome",
+        "agent",
+        "reason"
+      ]
+    },
+    "Object_36": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "const": "failed"
+        },
+        "agent": {
+          "anyOf": [
+            {
+              "enum": [
+                "cursor",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "claude",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "codebuddy",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "opencode",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "opencode2",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "pi",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "omp",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "qoder",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "gemini",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "antigravity",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "kiro",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "cline",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "droid",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "kimi",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "rovo",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "hermes",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "openclaw",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "copilot",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "grok",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "devin",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "muse",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "zcode",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "prime-agent",
+                "dsh"
+              ]
+            },
+            {
+              "enum": [
+                "jcode",
+                "dsh"
+              ]
+            }
+          ]
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "outcome",
+        "agent",
+        "error"
+      ]
+    },
+    "aiVault.searchSessions": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Object_1"
+        },
+        {
+          "$ref": "#/$defs/Object_15"
+        },
+        {
+          "$ref": "#/$defs/Object_16"
+        },
+        {
+          "$ref": "#/$defs/Object_17"
+        }
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/history/ai-vault.ts:41",
+      "x-bundle-offset": 11840612
+    },
+    "aiVault.searchStatus": {
+      "$ref": "#/$defs/Object_18",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/history/ai-vault.ts:59",
+      "x-bundle-offset": 11840876
+    },
+    "aiVault.setSearchEnabled": {
+      "$ref": "#/$defs/Object_18",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/history/ai-vault.ts:67",
+      "x-bundle-offset": 11841009
+    },
+    "aiVault.resolveSessionTitles": {
+      "$ref": "#/$defs/AiVaultSessionTitlesResult_21",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/history/ai-vault.ts:87",
+      "x-bundle-offset": 11841438
+    },
+    "aiVault.listSessions": {
+      "$ref": "#/$defs/AiVaultListResult_23",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/history/ai-vault.ts:94",
+      "x-bundle-offset": 11841588
+    },
+    "aiVault.prepareSessionResume": {
+      "$ref": "#/$defs/AiVaultPrepareSessionResumeResult_31",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/history/ai-vault.ts:135",
+      "x-bundle-offset": 11842251
+    },
+    "aiVault.deleteSession": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Object_34"
+        },
+        {
+          "$ref": "#/$defs/Object_35"
+        },
+        {
+          "$ref": "#/$defs/Object_36"
+        }
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/history/ai-vault.ts:167",
+      "x-bundle-offset": 11842792
+    }
+  }
+}

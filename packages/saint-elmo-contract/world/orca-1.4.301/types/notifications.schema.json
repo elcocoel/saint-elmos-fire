@@ -1,0 +1,385 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "notifications",
+  "$defs": {
+    "MobileNotificationDispatchEvent_1": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "notification"
+        },
+        "legacySocketAllowed": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "desktopAllowed": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "desktopAway": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "emittedAt": {
+          "type": "number"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "const": "agent-task-complete"
+            },
+            {
+              "const": "terminal-bell"
+            },
+            {
+              "const": "test"
+            },
+            {
+              "const": "plugin"
+            }
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "worktreeId": {
+          "type": "string"
+        },
+        "workspaceExecutionHostId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "local"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "paneKey": {
+          "type": "string"
+        },
+        "executionHost": {
+          "type": "string"
+        },
+        "notificationId": {
+          "type": "string"
+        },
+        "notificationSeq": {
+          "type": "number"
+        },
+        "notificationEpoch": {
+          "type": "string"
+        },
+        "agentState": {
+          "anyOf": [
+            {
+              "const": "done"
+            },
+            {
+              "const": "working"
+            },
+            {
+              "const": "blocked"
+            },
+            {
+              "const": "waiting"
+            }
+          ]
+        },
+        "attentionKey": {
+          "type": "string"
+        },
+        "structuredOrigin": {
+          "$ref": "#/$defs/StructuredAttentionOrigin_2"
+        }
+      },
+      "required": [
+        "type",
+        "source",
+        "title",
+        "body"
+      ]
+    },
+    "StructuredAttentionOrigin_2": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/AgentSessionExecutionLocation_3"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "cause": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Object_4"
+            },
+            {
+              "$ref": "#/$defs/Object_5"
+            }
+          ]
+        },
+        "journalCursor": {
+          "$ref": "#/$defs/AgentJournalCursor_6"
+        }
+      },
+      "required": [
+        "scope",
+        "sessionId",
+        "cause",
+        "journalCursor"
+      ]
+    },
+    "AgentSessionExecutionLocation_3": {
+      "type": "object",
+      "properties": {
+        "executionHostId": {
+          "anyOf": [
+            {
+              "const": "local"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "wslDistro": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "workspaceId": {
+          "type": "string"
+        },
+        "workspaceKind": {
+          "anyOf": [
+            {
+              "const": "folder"
+            },
+            {
+              "const": "git-worktree"
+            }
+          ]
+        }
+      },
+      "required": [
+        "executionHostId",
+        "wslDistro",
+        "workspaceId",
+        "workspaceKind"
+      ]
+    },
+    "Object_4": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "prompt"
+        },
+        "promptId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "promptId"
+      ]
+    },
+    "Object_5": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "completion"
+        },
+        "requestId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "requestId"
+      ]
+    },
+    "AgentJournalCursor_6": {
+      "type": "object",
+      "properties": {
+        "epoch": {
+          "type": "string"
+        },
+        "sequence": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "epoch",
+        "sequence"
+      ]
+    },
+    "MobileNotificationDismissEvent_7": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "dismiss"
+        },
+        "notificationId": {
+          "type": "string"
+        },
+        "notificationSeq": {
+          "type": "number"
+        },
+        "notificationEpoch": {
+          "type": "string"
+        },
+        "dismissedDelivery": {
+          "$ref": "#/$defs/DeliveredNotificationIdentity_8"
+        }
+      },
+      "required": [
+        "type",
+        "notificationId"
+      ]
+    },
+    "DeliveredNotificationIdentity_8": {
+      "type": "object",
+      "properties": {
+        "notificationId": {
+          "type": "string"
+        },
+        "notificationEpoch": {
+          "type": "string"
+        },
+        "notificationSeq": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "notificationId",
+        "notificationEpoch",
+        "notificationSeq"
+      ]
+    },
+    "Object_9": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "Object_10": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "subscriptionId": {
+          "type": "string"
+        },
+        "epoch": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "subscriptionId",
+        "epoch"
+      ]
+    },
+    "notifications.subscribe": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MobileNotificationDispatchEvent_1"
+            },
+            {
+              "$ref": "#/$defs/MobileNotificationDismissEvent_7"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_9"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "end"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_10"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "ready"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        }
+      ],
+      "x-kind": "stream-frame",
+      "x-evidence": "read-from-code and seen-live; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/notifications/notifications.ts:36",
+      "x-bundle-offset": 12191049,
+      "x-seen-live": {
+        "checked": 14,
+        "passed": 14,
+        "failed": 0,
+        "run": "25 Nov 2026 scratch session",
+        "branchesSeen": "2 of 3"
+      }
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "id": "unified",
+  "label": "Nemotron Unified 0.6B",
+  "kind": "ears",
+  "venv": "asr-latest",
+  "files": [
+    {
+      "source": "hf",
+      "repo": "mlx-community/nemotron-labs-unified-asr-0.6b-8bit",
+      "rev": "b7108f135cd732fbdf86af5fa7bc8a30f38cb069",
+      "path": "config.json",
+      "size": 56103,
+      "sha256": "80390af72c328fcfa17d650ed40ddab8e5d3fe54e41e87c6ebc17a7abae24f1e"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/nemotron-labs-unified-asr-0.6b-8bit",
+      "rev": "b7108f135cd732fbdf86af5fa7bc8a30f38cb069",
+      "path": "model.safetensors",
+      "size": 744091988,
+      "sha256": "cdf9255ea3cb10e9940195a41776624f31a430cad25d433d5c7c00bbd84d9d21"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/nemotron-labs-unified-asr-0.6b-8bit",
+      "rev": "b7108f135cd732fbdf86af5fa7bc8a30f38cb069",
+      "path": "tokenizer.model",
+      "size": 296524,
+      "sha256": "f910aa78502daf04410654c3211180e6f83aafd6ef23a38739f25b6568421ba7"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/nemotron-labs-unified-asr-0.6b-8bit",
+      "rev": "b7108f135cd732fbdf86af5fa7bc8a30f38cb069",
+      "path": "vocab.txt",
+      "size": 22162,
+      "sha256": "332f1de681e281f857ee125392d536a1b8a1bfcada93d7e3f68e2a006ca84dc1"
+    }
+  ],
+  "steps": [],
+  "check": {
+    "kind": "transcribe",
+    "clip": "check.wav",
+    "expect": [
+      "ready",
+      "listen"
+    ],
+    "model": "mlx-community/nemotron-labs-unified-asr-0.6b-8bit",
+    "language": "en"
+  },
+  "licences": [
+    {
+      "name": "Nemotron Unified ASR 0.6B (MLX, 8-bit)",
+      "licence": "OpenMDW 1.1",
+      "url": "https://github.com/OpenMDW/OpenMDW/blob/main/1.1/LICENSE.OpenMDW-1.1"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pi-prompts.schema.json",
+  "$defs": {
+    "List": {"type":"object","additionalProperties":false},
+    "Commands": {"type":"object","required":["commands"],"additionalProperties":false,
+      "properties":{"commands":{"type":"array","items":{"$ref":"#/$defs/Command"}}}},
+    "Command": {"type":"object","required":["name","kind","source","description","sourceInfo"],"additionalProperties":false,
+      "properties":{
+        "name":{"type":"string","minLength":1},"kind":{"const":"command"},
+        "sourceTag":{"type":"string"},"source":{"enum":["extension","prompt"]},"description":{"type":"string"},
+        "sourceInfo":{"type":"object","additionalProperties":false,"properties":{
+          "path":{"type":"string"},"scope":{"enum":["user","project","temporary"]},
+          "source":{"type":"string"},"origin":{"enum":["package","top-level"]}}}
+      }}
+  }
+}

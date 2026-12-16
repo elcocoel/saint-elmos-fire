@@ -1,0 +1,274 @@
+/* Parts come from Hermes Agent (https://github.com/NousResearch/hermes-agent @ 514e2cb), apps/desktop/src/styles.css
+ * MIT License, Copyright (c) 2025 Nous Research (THIRD-PARTY-NOTICES.md) */
+html[data-hud-window], [data-hud-window] body, [data-hud-window] #root {
+  width: 100%; height: 100%; overflow: hidden; background: transparent !important;
+}
+[data-hud-shell].fm-main {
+  --hud-ease-enter: cubic-bezier(.16, 1, .3, 1);
+  --hud-ease-exit: cubic-bezier(.4, 0, .7, .2);
+  position: relative; display: block; width: 100vw; height: 100vh;
+  overflow: hidden; pointer-events: none;
+}
+.hud-bar {
+  position: relative; z-index: 2; pointer-events: auto; width: 100%;
+  border: 1px solid var(--overlay-edge); border-radius: var(--overlay-radius);
+  background: var(--overlay-surface); box-shadow: var(--overlay-shadow);
+}
+.hud-bar :is([data-turn-lifecycle], .se-status-bar-widget, .fm-where-host--block, .se-control-dock-resize-handle) { display: none !important; }
+.hud-bar .se-control-dock { background: transparent; }
+.hud-sheet, .hud-band {
+  position: absolute; top: var(--hud-bar-height, 2.75rem); inset-inline: var(--hud-band-inset, .5rem);
+  height: var(--hud-band-height, 0); overflow: hidden; opacity: 0; translate: 0 2.5rem;
+  border-radius: 0 0 var(--overlay-radius) var(--overlay-radius);
+  transition: opacity var(--hud-fade) var(--hud-ease-exit), translate var(--hud-collapse) var(--hud-ease-exit);
+}
+.hud-sheet { translate: 0 -2.5rem; background: var(--overlay-surface); }
+[data-hud-recent] .hud-band {
+  opacity: 1; translate: none; transition-duration: var(--hud-dim); transition-timing-function: var(--hud-ease-enter);
+}
+[data-hud-typing] :is(.hud-band, .hud-sheet) {
+  opacity: 1; translate: none; transition-duration: var(--hud-reveal); transition-timing-function: var(--hud-ease-enter);
+}
+:is([data-hud-held],[data-hud-typing]) .hud-band { pointer-events: auto; }
+.hud-band .fm-rail-host, .hud-band section { height: 100%; min-height: 0; background: transparent; scrollbar-width: none; }
+.hud-band .fm-rail-host > :not(section) { display: none; }
+.hud-band .compact-transcript-content {
+  width: 92%; max-width: none; margin-inline: auto; padding: .35rem .6rem .25rem;
+}
+.hud-band section { mask-image: linear-gradient(to bottom, transparent, black 3.5rem); }
+[data-hud-window] [role=menu], [data-hud-window] [role=listbox] { max-height: calc(100dvh - 4.5rem); overflow-y: auto; }
+@media (prefers-reduced-motion: reduce) {
+  [data-hud-window] *, [data-hud-window] *::before, [data-hud-window] *::after {
+    animation-duration: .01ms !important; transition-duration: .01ms !important;
+  }
+}
+[data-hud-shell] [data-hud-resize] {
+  position: absolute;
+  z-index: 20;
+  pointer-events: none;
+  touch-action: none;
+}
+
+[data-hud-shell][data-hud-typing] [data-hud-resize],
+[data-hud-shell][data-hud-held] [data-hud-resize],
+[data-hud-shell][data-hud-input='solid'] [data-hud-resize],
+[data-hud-shell] [data-hud-resize][data-hud-grabbing] {
+  pointer-events: auto;
+}
+
+[data-hud-shell] [data-hud-resize='n'] {
+  top: 0;
+  right: 1.25rem;
+  left: 1.25rem;
+  height: 0.625rem;
+  cursor: ns-resize;
+}
+
+[data-hud-shell] [data-hud-resize='e'] {
+  top: 1.25rem;
+  right: 0;
+  bottom: 1.25rem;
+  width: 0.625rem;
+  cursor: ew-resize;
+}
+
+[data-hud-shell] [data-hud-resize='s'] {
+  right: 1.25rem;
+  bottom: 0;
+  left: 1.25rem;
+  height: 0.625rem;
+  cursor: ns-resize;
+}
+
+[data-hud-shell] [data-hud-resize='w'] {
+  top: 1.25rem;
+  bottom: 1.25rem;
+  left: 0;
+  width: 0.625rem;
+  cursor: ew-resize;
+}
+
+[data-hud-shell] [data-hud-resize='ne'],
+[data-hud-shell] [data-hud-resize='se'],
+[data-hud-shell] [data-hud-resize='sw'],
+[data-hud-shell] [data-hud-resize='nw'] {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+[data-hud-shell] [data-hud-resize='ne'] {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+
+[data-hud-shell] [data-hud-resize='se'] {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
+}
+
+[data-hud-shell] [data-hud-resize='sw'] {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+}
+
+[data-hud-shell] [data-hud-resize='nw'] {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+
+/* The desktop composer uses 24px controls. Keep Fire's editor and actions in one
+   measured row. The real voice instrument opens from the folded mic control. */
+[data-hud-shell] .hud-mic-menu {
+  position: absolute; right: var(--space-2); top: var(--space-2); z-index: 3;
+  width: 24px; height: 24px; display: grid; place-items: center;
+  color: var(--text-primary); border-radius: var(--radius-sm);
+}
+[data-hud-shell] .hud-bar .se-control-dock {
+  border: 0; border-radius: inherit; background: transparent;
+  padding-inline-end: calc(24px + 2 * var(--space-2));
+}
+[data-hud-shell] .hud-bar .se-control-dock-layout {
+  display: block; min-height: 0;
+}
+[data-hud-shell] .hud-bar [data-widget='voice-controls']:not(:popover-open),
+[data-hud-shell] .hud-bar [data-widget='navigation-bar'],
+[data-hud-shell] .hud-bar .fm-composer-tab { display: none; }
+[data-hud-shell] .hud-bar [data-widget='voice-controls']:popover-open {
+  display: block; position: fixed; margin: 0; inset: var(--hud-bar-height) var(--space-2) auto auto;
+  width: max-content; max-width: 100vw; max-height: calc(100dvh - var(--hud-bar-height)); overflow: auto;
+  pointer-events: auto; border: var(--stroke) solid var(--overlay-edge); border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow); background: var(--overlay-surface);
+}
+[data-hud-shell] .hud-bar .se-voice-controls-widget { min-height: 0; padding: var(--space-2); }
+[data-hud-shell] .hud-bar .se-text-composer-widget {
+  display: grid; grid-template-areas: 'attachments attachments' 'editor controls' 'error error';
+  grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto;
+  min-height: 2.75rem; height: auto; margin: 0; padding: var(--space-2);
+  align-items: center; background: transparent; box-shadow: none;
+}
+[data-hud-shell] .hud-bar .se-composer-editor, [data-hud-shell] .hud-bar .se-composer-textarea {
+  grid-template-rows: auto; height: auto; min-height: 24px; max-height: calc(100dvh - 4.5rem);
+  padding-block: 0; align-items: center;
+}
+[data-hud-shell] .hud-bar .se-composer-control-row {
+  display: flex; flex-wrap: nowrap; width: auto; height: auto; min-height: 0; gap: var(--space-1);
+}
+[data-hud-shell] .hud-bar .se-composer-control-row :is(button,.fm-voice-chip,.fm-model-trigger) {
+  min-height: 24px; height: 24px; min-width: 24px;
+}
+[data-hud-shell] .hud-bar .se-composer-control-row :is(.se-composer-attach,.fm-permission-trigger,.fm-composer-pickers-centre,.fm-voice-chip) { transform: none; }
+[data-hud-shell][data-stacked] .hud-bar .se-text-composer-widget {
+  grid-template-areas: 'attachments' 'editor' 'controls' 'error'; grid-template-columns: 1fr;
+}
+[data-hud-shell][data-compact] .hud-bar :is(.fm-model-label-full,.fm-model-trigger small) { display: none; }
+[data-hud-shell][data-compact] .hud-bar .fm-model-label-short { display: block; }
+[data-hud-shell][data-minimal] .hud-bar :is(.se-composer-primary-controls,.se-composer-model,.hud-mic-menu) { display: none; }
+[data-hud-shell] .hud-band :is(.fm-approval-card button,a[href]) { pointer-events: auto; }
+[data-hud-shell][data-hud-drawer] :is(.hud-band,.hud-sheet) {
+  opacity: .25 !important; scale: .97; filter: blur(1.5px); transform-origin: top center;
+}
+@property --hud-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+@keyframes hud-turn { to { --hud-angle: 360deg; } }
+[data-hud-shell][data-busy] .hud-bar::after {
+  content: ''; position: absolute; inset: 0; padding: 2px; border-radius: inherit; pointer-events: none;
+  background: conic-gradient(from var(--hud-angle), transparent 65%, var(--accent), transparent);
+  mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0); mask-composite: exclude;
+  animation: hud-turn 2.23s linear infinite;
+}
+.hud-window-buttons {
+  position: absolute; z-index: 3; top: var(--space-2); right: var(--space-1);
+  display: flex; align-items: center;
+}
+.hud-window-buttons button { width: 24px; height: 24px; display: grid; place-items: center; }
+[data-hud-shell] .hud-bar[data-native] .hud-mic-menu { right: calc(48px + var(--space-2)); }
+[data-hud-shell] .hud-bar[data-native] .se-control-dock { padding-inline-end: calc(72px + 2 * var(--space-2)); }
+[data-hud-shell] .hud-bar .se-text-composer-widget:has(.se-composer-turn-stop) {
+  grid-template-areas: 'attachments attachments stop' 'editor controls stop' 'error error error';
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+[data-hud-shell][data-stacked] .hud-bar .se-text-composer-widget:has(.se-composer-turn-stop) {
+  grid-template-areas: 'attachments attachments' 'editor editor' 'controls stop' 'error error';
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+[data-hud-shell] .hud-bar .se-composer-turn-stop {
+  position: static; grid-area: stop; min-height: 24px; height: 24px; min-width: 24px; padding: var(--space-1);
+}
+[data-hud-shell] .hud-bar .se-text-composer-widget:has(.se-composer-turn-stop) .se-composer-send:disabled { display: none; }
+[data-hud-shell] .hud-band :is(.fm-tool-run, .fm-turn-bar, [data-transcript-activity]) { display: none; }
+/* The band's rhythm: the transcript's two gaps (native-chat-notices.css), tighter. */
+.hud-band .compact-transcript-content { --fm-transcript-speaker-gap: var(--space-1); --fm-transcript-box-gap: var(--space-2); }
+.hud-bar .se-composer-control-row:has(.hud-voice-primary) .se-composer-send { display: none; }
+.hud-bar .hud-voice-primary {
+  display: inline-grid; place-items: center; border-radius: var(--radius-full);
+  background: var(--action-primary); color: var(--action-primary-foreground);
+}
+
+[data-hud-shell][data-hud-game] .hud-bar {
+  opacity: .35;
+  transition: opacity var(--hud-fade) var(--hud-ease-exit);
+}
+[data-hud-shell][data-hud-game][data-hud-recent] .hud-bar,
+[data-hud-shell][data-hud-game]:focus-within .hud-bar,
+[data-hud-shell][data-hud-game] .hud-bar:hover {
+  opacity: 1;
+  transition: opacity var(--hud-reveal) var(--hud-ease-enter);
+}
+[data-hud-edge='bottom'] .hud-bar { position: absolute; bottom: 0; }
+[data-hud-edge='bottom'] :is(.hud-sheet,.hud-band) { top: auto; bottom: var(--hud-bar-height); }
+[data-hud-shell] .hud-bar .se-text-composer-widget:has(.se-composer-turn-stop) .se-composer-textarea {
+  padding-inline-end: var(--composer-edge-inset) !important;
+}
+
+[data-hud-glass-enabled] [data-hud-shell] { --hud-band-inset: .375rem; }
+
+/* The picker keeps its own dialog, data and keyboard handling. Its menu entry
+   lives with the other voice controls; the hidden trigger anchors that dialog. */
+[data-hud-shell] .hud-bar .fm-voice-chip-host {
+  position: absolute; inset: 0 var(--space-2) auto auto; visibility: hidden; pointer-events: none;
+}
+[data-hud-shell] .hud-voice-picker {
+  display: block; width: 100%; padding: var(--space-2); text-align: start; color: var(--text-primary);
+}
+
+/* HUD v1: the chat's name opens the chat list (ChatPicker.tsx), in Fire's overlay language. */
+[data-hud-shell] .hud-chat-row {
+  display: flex; align-items: center; min-height: var(--overlay-control-height);
+  padding: var(--space-2) var(--space-2) 0; padding-inline-end: calc(var(--overlay-control-height) + 2 * var(--space-2));
+}
+[data-hud-shell] .hud-bar[data-native] .hud-chat-row { padding-inline-end: calc(3 * var(--overlay-control-height) + 2 * var(--space-2)); }
+[data-hud-shell] .hud-chat-trigger {
+  display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; max-width: 100%;
+  height: var(--overlay-control-height); padding: 0 var(--space-1); border-radius: var(--overlay-item-radius);
+  color: var(--type-item-secondary-tone); font: var(--type-item-secondary);
+}
+[data-hud-shell] .hud-chat-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-hud-shell] .hud-chat-trigger > svg { flex: none; width: var(--icon-menu); height: var(--icon-menu); }
+[data-hud-shell] .hud-chat-trigger:is(:hover, [aria-expanded='true']) { background: var(--overlay-item-hover); color: var(--type-item-tone); }
+[data-hud-shell] .hud-chat-trigger:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+[data-hud-shell] .hud-chat-picker:popover-open {
+  inset: calc(var(--space-2) + var(--overlay-control-height)) auto auto var(--space-2); margin: 0;
+  width: min(var(--overlay-width-panel), calc(100% - 2 * var(--space-2)));
+  max-height: calc(100dvh - var(--overlay-control-height) - 3 * var(--space-2));
+  gap: var(--overlay-gap); overflow: hidden; pointer-events: auto;
+}
+[data-hud-shell] .hud-chat-rows { display: flex; flex-direction: column; gap: var(--overlay-gap); min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+[data-hud-shell] .hud-chat-rows .fm-overlay-item[aria-current='true']:not([aria-selected='true']) { background: transparent; }
+[data-hud-shell] .hud-chat-rows .fm-overlay-item[aria-current='true'] .fm-overlay-item-name { font-weight: var(--font-weight-medium); }
+[data-hud-shell] .hud-chat-state { flex: none; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+[data-hud-shell] .hud-chat-state:is([data-state='waiting'], [data-state='blocked']) { color: var(--status-warning); }
+[data-hud-shell] .hud-chat-state[data-state='working'] { color: var(--accent-text); }
+[data-hud-shell] .hud-chat-all { flex: none; color: var(--type-item-secondary-tone); }
+
+/* The reply is being spoken: the turn's ring stands still and full, until the last word. */
+[data-hud-shell][data-hud-speaking] .hud-bar::after {
+  content: ''; position: absolute; inset: 0; padding: var(--stroke-heavy); border-radius: inherit; pointer-events: none;
+  background: var(--accent); animation: none;
+  mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0); mask-composite: exclude;
+}
+/* The window's buttons sit in the chat's row now: the composer takes the bar's whole width. */
+[data-hud-shell] .hud-bar:has(.hud-chat-row) .se-control-dock { padding-inline-end: 0; }

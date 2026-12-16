@@ -1,0 +1,585 @@
+/* The looks of three things harvested from stablyai/orca @ ccd4592,
+ * MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md):
+ *   - Orca's pickers in Fire's model slot: permissions on the left; Fire's wheel and model trigger centred,
+ *     opening Orca's model popover (search, descriptions, Effort, Speed) and Orca's context card
+ *     (NativeChatPermissionModePicker.tsx, NativeChatSessionOptionPickers.tsx / Rows.tsx,
+ *     NativeChatModelCombobox.tsx, NativeChatContextUsageRing.tsx);
+ *   - the "where" line in Fire's composer target row (NativeChatComposerWorkspace.tsx: faint, small,
+ *     the branch in mono);
+ *   - the chat settings gear and its Width menu (NativeChatSettingsButton.tsx), and the width modes
+ *     (native-chat-appearance-style.ts: Comfortable, Wide 60rem, Full).
+ * Every size, colour and font is a token from packages/tokens; Orca's Tailwind classes are not used.
+ */
+
+/* ── Orca's composer pickers, in Fire's model slot (ChatSettingsPicker.tsx) ── */
+/* Orca's sizes, with Fire's tokens: xs buttons 24px high (--space-6), 8px side padding, 12px text;
+   menu rows 4px / 8px; popovers w-72 (permissions) and w-96 (model), set in the component. */
+
+/* Fire's slot: Orca's permission picker at its start; Fire's wheel and model trigger stay centred, in Fire's
+   place (the 1fr columns either side keep the centre group on the composer's centre line). */
+/* The start column keeps at least the permission picker's icons (its label still shortens, as before) and
+   the centre may shrink (its model name clips, Fire's text-overflow: clip). With an `auto` centre a long model id
+   took the whole row on a narrow window, the start column fell to 0 px, and the picker's hand and caret were
+   drawn over the wheel and the model name. The floor is .fm-picker-trigger with an empty label: its padding,
+   icon, two gaps and caret. */
+.fm-composer-pickers.sovereign-model-selector {
+  display: grid;
+  grid-template-columns:
+    minmax(calc(2 * var(--space-2) + var(--icon-menu) + 2 * var(--space-1) + var(--icon-md)), 1fr)
+    minmax(0, auto)
+    minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+.fm-composer-pickers-start,
+.fm-composer-pickers-end { display: flex; min-width: 0; align-items: center; }
+.fm-composer-pickers-end { justify-content: flex-end; }
+.fm-composer-pickers-centre { display: inline-flex; min-width: 0; align-items: center; gap: var(--space-2); }
+
+/* Fire's trigger (globals.css .sovereign-model-selector-trigger), now a button that opens Orca's popover. */
+.fm-model-trigger { min-width: 0; cursor: pointer; }
+.fm-model-trigger:hover,
+.fm-model-trigger[aria-expanded='true'] { color: var(--text-primary); }
+
+/* Fire's context wheel (.se-context-window), as the button that opens Orca's context card. */
+.fm-context-wheel {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  cursor: pointer;
+}
+.fm-context-wheel:hover .se-context-window-progress,
+.fm-context-wheel[aria-expanded='true'] .se-context-window-progress { stroke: var(--text-secondary); }
+/* Orca: past 90% the ring turns red to say the window is nearly spent. */
+.fm-context-wheel[data-critical='true'] .se-context-window-progress { stroke: var(--status-error); }
+
+/* Orca's Button, ghost, size xs. */
+.fm-picker-trigger {
+  display: inline-flex;
+  height: var(--space-6);
+  min-width: 0;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fm-picker-trigger:hover:not(:disabled),
+.fm-picker-trigger[aria-expanded='true'] { background: var(--tint); color: var(--text-primary); }
+.fm-picker-trigger:disabled { opacity: var(--opacity-disabled); cursor: progress; }
+.fm-picker-trigger svg { width: var(--icon-menu); height: var(--icon-menu); flex: none; }
+.fm-picker-trigger .fm-picker-chevron { width: var(--icon-md); height: var(--icon-md); }
+.fm-picker-trigger-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Permissions: max-w-40, the icon and name 6px apart; Full access in the warning colour. */
+.fm-permission-trigger { max-width: 10rem; gap: calc(var(--space-1) * 1.5); }
+.fm-permission-trigger[data-mode='full-access'] { color: var(--status-warning); }
+.fm-permission-trigger[data-mode='full-access']:hover:not(:disabled),
+.fm-permission-trigger[data-mode='full-access'][aria-expanded='true'] { color: var(--status-warning); }
+.fm-permission-trigger .fm-picker-chevron { color: var(--text-secondary); }
+.fm-picker-error {
+  min-width: 0;
+  max-width: 10rem;
+  overflow: hidden;
+  color: var(--status-error);
+  font: var(--type-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The popovers (Radix DropdownMenuContent / PopoverContent): overlay.css .fm-popover, the one menu look; the
+   caption type here. */
+.fm-popover { font: var(--type-caption); }
+.fm-popover--model { padding: 0; overflow: hidden; }
+
+/* Permission rows: DropdownMenuRadioItem py-1 pr-2.5 pl-8, the dot at left-2.5. */
+.fm-menu-radio {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--overlay-row-height);
+  padding: var(--overlay-item-padding);
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  text-align: left;
+  cursor: pointer;
+}
+.fm-menu-radio:hover:not(:disabled),
+.fm-menu-radio:focus-visible { background: var(--overlay-item-hover); }
+.fm-menu-radio:disabled { opacity: var(--opacity-disabled); cursor: progress; }
+.fm-menu-radio-indicator {
+  position: absolute;
+  top: calc(var(--space-1) + var(--space-2) - var(--space-1) / 2);
+  left: calc(var(--space-2) + var(--space-1) / 2);
+  display: grid;
+  width: var(--space-3);
+  height: var(--space-3);
+  place-items: center;
+}
+.fm-menu-radio[aria-checked='true'] .fm-menu-radio-indicator::after {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: currentColor;
+  content: '';
+}
+.fm-menu-radio-check { width: var(--icon-menu); height: var(--icon-menu); flex: none; color: var(--type-item-secondary-tone); }
+.fm-menu-radio-body { display: grid; min-width: 0; padding: calc(var(--space-1) / 2) 0; }
+.fm-permission-name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: calc(var(--space-1) * 1.5);
+}
+.fm-permission-name svg { width: var(--icon-menu); height: var(--icon-menu); flex: none; }
+.fm-menu-radio[data-mode='full-access'] .fm-permission-name { color: var(--status-warning); }
+.fm-menu-radio-description { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+
+/* Model: the combobox search, then the list (max-h-[min(233px,60vh)]), items 4px / 8px with a check slot. */
+/* The search is a field in the body, never a header: inside the insets, its own edge and radius. */
+.fm-model-search {
+  display: flex;
+  height: var(--size-control);
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  background: var(--overlay-surface);
+}
+.fm-model-search:focus-within { box-shadow: var(--shadow-ring); }
+.fm-model-search svg { width: var(--icon-menu); height: var(--icon-menu); flex: none; color: var(--text-tertiary); }
+.fm-model-search input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: var(--type-caption);
+}
+.fm-model-search input::placeholder { color: var(--text-tertiary); }
+.fm-model-list {
+  display: grid;
+  max-height: min(233px, 60vh);
+  min-height: 0;
+  align-content: start;
+  overflow-y: auto;
+  padding: var(--space-1);
+}
+.fm-model-empty { padding: var(--space-6) var(--space-2); color: var(--text-secondary); font: var(--type-caption); text-align: center; }
+.fm-model-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--overlay-item-padding);
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  text-align: left;
+  cursor: pointer;
+}
+.fm-model-item:hover:not(:disabled),
+.fm-model-item:focus-visible { background: var(--overlay-item-hover); }
+.fm-model-item:disabled { opacity: var(--opacity-disabled); cursor: progress; }
+.fm-model-item-body { display: grid; min-width: 0; flex: 1; }
+.fm-model-item-label,
+.fm-model-item-description { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-model-item-description { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+.fm-model-item-check { display: grid; width: var(--icon-menu); height: var(--icon-menu); flex: none; place-items: center; }
+.fm-model-item-check svg { width: var(--icon-menu); height: var(--icon-menu); }
+/* The "make default" pin: beside a model row or the Effort levels; shown on hover or
+   focus, always when it marks the default. */
+.fm-model-row { display: flex; align-items: center; border-radius: var(--overlay-item-radius); }
+.fm-model-row:hover { background: var(--overlay-item-hover); }
+.fm-model-row .fm-model-item { flex: 1; min-width: 0; }
+.fm-model-row .fm-model-item:hover:not(:disabled) { background: transparent; }
+.fm-model-pin {
+  display: grid;
+  width: var(--overlay-control-height);
+  height: var(--overlay-control-height);
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  opacity: 0;
+}
+.fm-model-pin svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-model-row:hover .fm-model-pin,
+.fm-option-row:hover .fm-model-pin,
+.fm-model-pin:focus-visible,
+.fm-model-pin[aria-pressed='true'] { opacity: 1; }
+.fm-model-pin[aria-pressed='true'] { color: var(--text-secondary); cursor: default; }
+.fm-model-pin:hover:not(:disabled):not([aria-pressed='true']) { background: var(--overlay-item-hover); color: var(--text-primary); }
+.fm-model-pin:disabled { opacity: var(--opacity-disabled); cursor: progress; }
+.fm-option-pinned { display: flex; align-items: center; gap: calc(var(--space-1) / 2); }
+
+/* Agent switching (Orca 1.4.309 NativeChatHarnessSwitcherPopover, AgentPickerAgentRail variant "switcher"): the
+   agents in a rail of icon tabs left of the browsed agent's models (w-10, a hairline between), the selected tab tinted;
+   the pending notice and its Cancel under them (HarnessPendingSwitchNotice: border-t, px-2.5 py-1.5, muted caption). */
+.fm-agent-switcher { display: flex; min-height: 0; flex-direction: column; }
+.fm-agent-switcher-body { display: flex; min-height: 0; }
+.fm-agent-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: calc(var(--space-1) / 2);
+  overflow-y: auto;
+  padding: var(--space-1);
+  border-right: var(--overlay-divider);
+  scrollbar-width: none;
+}
+.fm-agent-rail-tab {
+  display: grid;
+  width: var(--overlay-row-height);
+  height: var(--overlay-row-height);
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  cursor: pointer;
+}
+.fm-agent-rail-tab:hover:not(:disabled),
+.fm-agent-rail-tab:focus-visible { background: var(--overlay-item-hover); }
+.fm-agent-rail-tab[aria-selected='true'] { background: var(--overlay-item-selected); }
+.fm-agent-rail-tab:disabled { opacity: var(--opacity-disabled); cursor: progress; }
+.fm-agent-pane { display: flex; min-width: 0; min-height: 0; flex: 1; flex-direction: column; }
+.fm-switch-notice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-top: var(--overlay-divider);
+  color: var(--text-secondary);
+  font: var(--type-caption);
+}
+.fm-switch-cancel {
+  height: var(--overlay-control-height);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  cursor: pointer;
+}
+.fm-switch-cancel:hover:not(:disabled) { background: var(--overlay-item-hover); color: var(--text-primary); }
+.fm-switch-cancel:disabled { opacity: var(--opacity-disabled); cursor: progress; }
+
+/* The CLI update section at the top of a model list (NativeChatModelCliUpdatePrompt): one heading line with its
+   button, then the models the user's CLI is too old to offer, quiet and not selectable. */
+.fm-cli-update { display: grid; flex: none; gap: var(--rhythm-label); padding: var(--space-1); border-bottom: var(--overlay-divider); }
+.fm-cli-update-head {
+  display: flex;
+  min-height: var(--overlay-row-height);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+}
+.fm-cli-update-heading {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fm-cli-update-actions { display: flex; flex: none; align-items: center; gap: var(--space-1); }
+.fm-cli-update-action {
+  display: inline-flex;
+  height: var(--overlay-control-height);
+  align-items: center;
+  padding: 0 var(--space-2);
+  border: var(--overlay-divider);
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-primary);
+  font: var(--type-caption);
+  text-decoration: none;
+  cursor: pointer;
+}
+.fm-cli-update-action:hover:not(:disabled) { background: var(--overlay-item-hover); }
+.fm-cli-update-action:disabled { opacity: var(--opacity-disabled); cursor: progress; }
+.fm-cli-update-failed {
+  display: grid;
+  width: var(--overlay-control-height);
+  height: var(--overlay-control-height);
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--status-error);
+  cursor: pointer;
+}
+.fm-cli-update-failed:hover { background: var(--overlay-item-hover); }
+.fm-cli-update-failed svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-cli-update-model {
+  display: flex;
+  min-height: var(--overlay-row-height);
+  align-items: center;
+  padding: var(--overlay-item-padding);
+  color: var(--text-tertiary);
+  font: var(--type-item);
+  user-select: none;
+}
+.fm-cli-update-model span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-cli-update-failure { display: grid; gap: var(--rhythm-label); padding: var(--space-1) var(--space-2); color: var(--text-secondary); font: var(--type-caption); }
+.fm-cli-update-failure strong { color: var(--text-primary); }
+.fm-cli-update-failure pre { max-height: calc(var(--overlay-row-height) * 6); margin: 0; padding: 0; overflow: auto; font: var(--mono-small-size) var(--font-mono); white-space: pre-wrap; }
+.fm-cli-update-failure .fm-cli-update-action { justify-self: start; }
+
+/* Option rows: border-t, p-1; each min-h-7, px-2, label muted; the Effort levels a segmented ToggleGroup. */
+.fm-option-rows { flex: none; padding: var(--space-1); border-top: var(--overlay-divider); }
+.fm-option-row {
+  display: flex;
+  min-height: var(--overlay-row-height);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0 var(--space-2);
+  color: var(--text-secondary);
+  font: var(--type-caption);
+}
+.fm-segmented { display: flex; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: calc(var(--space-1) / 2); }
+.fm-segmented button,
+.fm-chip-toggle {
+  display: inline-flex;
+  height: var(--overlay-control-height);
+  min-width: var(--overlay-control-height);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  cursor: pointer;
+}
+.fm-segmented button:hover:not(:disabled) { background: var(--overlay-item-hover); color: var(--text-primary); }
+.fm-segmented button[aria-checked='true'] { background: var(--overlay-item-selected); color: var(--type-item-tone); font-weight: var(--font-weight-medium); }
+.fm-chip-toggle { border: var(--stroke) solid transparent; background: var(--overlay-item-hover); }
+.fm-chip-toggle:hover:not(:disabled) { background: var(--overlay-item-hover); color: var(--text-primary); }
+.fm-chip-toggle[aria-pressed='true'] { border-color: transparent; background: var(--overlay-item-selected); color: var(--type-item-tone); font-weight: var(--font-weight-medium); }
+.fm-chip-toggle svg { width: var(--icon-md); height: var(--icon-md); }
+.fm-segmented button:disabled,
+.fm-chip-toggle:disabled { opacity: var(--opacity-disabled); cursor: progress; }
+
+.fm-picker-trigger:focus-visible,
+.fm-model-trigger:focus-visible,
+.fm-context-wheel:focus-visible,
+.fm-menu-radio:focus-visible,
+.fm-model-item:focus-visible,
+.fm-model-pin:focus-visible,
+.fm-segmented button:focus-visible,
+.fm-chip-toggle:focus-visible,
+.fm-chat-gear-button:focus-visible,
+.fm-chat-gear-item:focus-visible,
+.fm-where-part:focus-visible,
+/* Fire's Stop button in the same row (lifted control-dock.css gives it no ring of its own) */
+.se-composer-turn-stop:focus-visible {
+  outline: 0;
+  box-shadow: var(--shadow-ring);
+}
+
+/* Orca's context card (NativeChatContextUsageRing.tsx: PopoverContent w-72, p-4; the title row text-sm, the
+   count tabular and muted; a 6px bar 8px below; the rows text-xs, 4px apart, 12px below; the note 10px). */
+.fm-popover--context { padding: 0; }
+.fm-context-card { padding: var(--overlay-panel-padding); }
+.fm-context-card > .fm-surface-head { margin: calc(-1 * var(--overlay-panel-padding)) calc(-1 * var(--overlay-panel-padding)) var(--overlay-panel-padding); }
+.fm-context-card-count { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.fm-context-card-bar {
+  height: calc(var(--space-1) * 1.5);
+  margin-top: var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: rgb(var(--text-primary-rgb) / var(--material-edge-lit-opacity));
+}
+.fm-context-card-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--text-secondary); }
+.fm-context-card-bar[data-critical='true'] > span { background: var(--status-error); }
+.fm-context-card-rows { display: grid; gap: var(--space-1); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+.fm-context-card-rows li { display: flex; min-width: 0; align-items: baseline; justify-content: space-between; gap: var(--space-3); font: var(--type-item); }
+.fm-context-card-name { min-width: 0; overflow: hidden; color: var(--type-item-tone); text-overflow: ellipsis; white-space: nowrap; }
+.fm-context-card-share { flex: none; color: var(--type-item-secondary-tone); font-variant-numeric: tabular-nums; }
+.fm-context-card-note { margin: var(--space-3) 0 0; color: var(--text-secondary); font-size: var(--font-size-xs); line-height: var(--line-height-snug); }
+/* Orca 1.4.309: the rows loaded on demand, apart under a rule and their note, names faint, counted in tokens. */
+.fm-context-card-deferred { margin: var(--space-3) 0 0; padding-top: var(--space-3); border-top: var(--stroke) solid var(--edge); }
+.fm-context-card-deferred > .fm-context-card-note { margin: 0; }
+.fm-context-card-deferred > .fm-context-card-rows { margin-top: var(--space-2); }
+.fm-context-card-rows li[data-deferred] .fm-context-card-name { color: var(--type-item-secondary-tone); }
+
+/* ── the "where" line, in Fire's composer target row ───────────────────── */
+
+.fm-where-anchor { display: none; }
+.fm-where-host { display: contents; }
+/* Just under the composer box, in the gap the dock already leaves below it (Fire's desktop composer). */
+.fm-where-host--under {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  pointer-events: none;
+}
+.fm-where-host--under[data-fits='false'] { display: none; }
+.fm-where-host--under .fm-where { margin-left: 0; font-size: var(--tracked-font-size); line-height: 1; }
+.fm-where-host--under button.fm-where-part { pointer-events: auto; }
+.se-text-composer-widget-host:has(> .fm-where-host--under) { position: relative; }
+.fm-where {
+  display: inline-flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: var(--space-3);
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-family: inherit;
+  font-size: var(--composer-chrome-font-size, var(--font-size-sm));
+  letter-spacing: var(--composer-chrome-letter-spacing, normal);
+  line-height: var(--composer-chrome-line-height, var(--line-height-snug));
+}
+.fm-where-part {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 14rem;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+button.fm-where-part { cursor: pointer; }
+button.fm-where-part:hover { color: var(--text-secondary); }
+.fm-where-part svg { width: var(--icon-md); height: var(--icon-md); flex: none; }
+.fm-where-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-where-kind { flex: none; white-space: nowrap; }
+.fm-where-mono { font-family: var(--font-mono); }
+
+/* ── the chat settings gear and its Width menu ────────────────────────── */
+
+.fm-chat-gear { position: relative; display: inline-flex; flex: none; align-items: center; }
+.fm-chat-gear-button {
+  display: grid;
+  width: calc(var(--size-row) - var(--space-2));
+  height: calc(var(--size-row) - var(--space-2));
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+.fm-chat-gear-button:hover,
+.fm-chat-gear-button[aria-expanded='true'] { background: var(--tint); color: var(--text-primary); }
+.fm-chat-gear-button svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-chat-gear-menu {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: var(--layer-menu);
+  min-width: 10rem;
+  padding: var(--overlay-padding);
+  background: var(--overlay-surface);
+  color: var(--text-primary);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+}
+.fm-chat-gear-head {
+  padding: var(--overlay-item-padding);
+  font: var(--overlay-label);
+  color: var(--overlay-label-tone);
+}
+.fm-chat-gear-item {
+  display: flex;
+  width: 100%;
+  min-height: var(--overlay-row-height);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--overlay-item-padding);
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  cursor: pointer;
+}
+.fm-chat-gear-item:hover { background: var(--overlay-item-hover); }
+.fm-chat-gear-item[aria-checked='true']::after { content: '✓'; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+
+/* ── the width modes, on Fire's transcript column ─────────────────────── */
+/* Comfortable is Fire's own reading width (max-w-reading = --size-chat-comfortable): no rule needed. */
+html[data-chat-width='wide'] .compact-transcript-content { max-width: var(--size-chat-wide); }
+html[data-chat-width='full'] .compact-transcript-content { max-width: none; }
+
+/* ── the chat scrolls up and down, never sideways ─────────────────────── */
+/* On the iPhone the chat wobbled under the finger: the markdown (MarkdownView, lifted) never broke a
+   long word, path, URL or inline code, so one line ran past the column and the scroller below took it sideways
+   (an overflow-y: auto box scrolls x too). The same on a Mac, with a trackpad. Words now break where the line
+   ends (anywhere, so a box holding one can still shrink); a table keeps its words whole and scrolls in its own
+   box, as a code block does (both overflow-x: auto in the markdown); pictures already stop at the text's width.
+   The scroller itself (OrcaConversationTranscript.tsx) never moves sideways, whatever a later row brings. */
+.compact-transcript-content { overflow-wrap: anywhere; }
+.compact-transcript-content table { overflow-wrap: normal; }
+.fm-transcript-viewport { overflow-x: hidden; overscroll-behavior-x: none; }
+
+/* ── the model's voice off (VoiceOutputMute.tsx) ──────────────────────── */
+/* Fire's own output mute, above the gear in the voice bay, in the ID control's shape
+   (.se-voice-id-dock-toggle): a speaker, slashed and in Fire's muted colour when the reply is silenced. */
+.fm-voice-output-mute-anchor { display: none; }
+.fm-voice-output-mute-host { display: contents; }
+.fm-voice-output-mute {
+  justify-content: center;
+  min-width: var(--space-5);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  cursor: pointer;
+}
+.fm-voice-output-mute svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-voice-output-mute:hover:not(:disabled) { color: var(--text-primary); }
+.fm-voice-output-mute[aria-pressed='true'] { color: var(--status-error); }
+.fm-voice-output-mute:disabled { cursor: default; }
+.fm-voice-output-mute:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }

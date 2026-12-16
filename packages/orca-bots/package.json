@@ -1,0 +1,8 @@
+{
+  "name": "@elmo/orca-bots",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "description": "Orca's bot settings: the choices, defaults, labels, row values and the bots.update contract, copied verbatim in lift/ from one Orca release, its pages kept as references in lift/ref, and Fire's model of a bot's settings view built on them (src/). Type-checks and tests under its own tsconfig: Orca's '@/' is not the composer's."
+}

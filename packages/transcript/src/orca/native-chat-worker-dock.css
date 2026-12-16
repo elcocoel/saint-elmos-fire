@@ -1,0 +1,400 @@
+/* The worker chip and the workers' prompts (Orca 1.4.309; composer-voice WorkerChip.tsx, WorkerApprovals.tsx).
+ * Harvested from stablyai/orca @ v1.4.309, MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md):
+ *   WorkerDockPill.tsx, WorkerDockRoster.tsx, WorkerDockRow.tsx, WorkerDockGlyph.tsx, WorkerDockGroupedRows.tsx,
+ *   NativeChatWorkerApprovals.tsx. Orca's sizes, Fire's tokens:
+ *   - the float: a zero-height row at the transcript's end; the chip sits on it over the transcript, and the panel
+ *     opens 8px above the chip, which stays put; both centred in the chat column;
+ *   - the chip: 24px high, 12px left and 10px right, gap 8px, text-xs; the transcript keeps the chip's height free
+ *     at its end (.fm-worker-room);
+ *   - the panel: up to 580px wide, 6px inside; rows 6px or 8px high padding, title and age on one line, the state
+ *     or note on a second; Stop or Clear covers the age on hover or focus;
+ *   - the marks: 12px; red needs you or failed, the dot grid while work runs, yellow waiting, green done, a grey
+ *     ring when nothing could be read.
+ * Every value is a token; Orca's Tailwind classes are not used. */
+
+.fm-worker-float {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  height: 0;
+  pointer-events: none;
+}
+.fm-worker-stack {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: var(--size-chat-comfortable);
+  margin-inline: auto;
+  padding: 0 var(--space-4) var(--space-2);
+  pointer-events: none;
+}
+html[data-chat-width='wide'] .fm-worker-stack { max-width: var(--size-chat-wide); }
+html[data-chat-width='full'] .fm-worker-stack { max-width: none; }
+
+.fm-worker-chip,
+.fm-worker-panel {
+  pointer-events: auto;
+  border: var(--stroke) solid var(--edge);
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+}
+.fm-worker-chip {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-chip);
+}
+.fm-worker-pill {
+  display: flex;
+  min-width: 0;
+  height: var(--space-6);
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 calc(var(--space-1) * 2.5) 0 var(--space-3);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: var(--type-caption);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fm-worker-pill:hover,
+.fm-worker-pill[aria-expanded='true'] { background: var(--row-fill); }
+.fm-worker-pill:focus-visible { outline: 0; box-shadow: inset 0 0 0 var(--stroke-heavy) var(--border-focus); }
+.fm-worker-chip-label {
+  display: flex;
+  min-width: 0;
+  height: 1lh;
+  flex-wrap: wrap;
+  overflow: hidden;
+}
+.fm-worker-chip-label > span { flex: none; }
+.fm-worker-chip-label > span[data-lead='only'] { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.fm-worker-caret {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex: none;
+  color: var(--text-secondary);
+  transition: rotate var(--duration-fast) var(--ease-default);
+}
+.fm-worker-pill[aria-expanded='true'] .fm-worker-caret { rotate: 180deg; }
+
+/* ── the marks ── */
+.fm-worker-mark {
+  position: relative;
+  display: inline-flex;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+.fm-worker-mark svg { width: var(--icon-md); height: var(--icon-md); }
+.fm-worker-mark[data-glyph='running'] svg { color: var(--status-progress); }
+.fm-worker-mark[data-glyph='ask'] svg { color: var(--status-warning); }
+.fm-worker-dot {
+  display: block;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+}
+.fm-worker-dot[data-glyph='ask'],
+.fm-worker-dot[data-glyph='failed'] { background: var(--status-error); }
+.fm-worker-dot[data-glyph='queued'] { background: var(--status-warning); }
+.fm-worker-dot[data-glyph='done'] { background: var(--status-success); }
+.fm-worker-dot[data-glyph='none'] { border: calc(var(--stroke) * 1.5) solid var(--text-secondary); }
+.fm-worker-row .fm-worker-dot[data-glyph='queued'] { background: transparent; border: calc(var(--stroke) * 1.5) solid var(--text-secondary); }
+.fm-worker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, calc(var(--stroke) * 2));
+  gap: var(--stroke);
+}
+.fm-worker-grid > span {
+  display: block;
+  width: calc(var(--stroke) * 2);
+  height: calc(var(--stroke) * 2);
+  border-radius: var(--stroke);
+  background: var(--status-progress);
+  animation: fm-worker-wave var(--duration-pulse) var(--ease-in-out) infinite;
+}
+@keyframes fm-worker-wave { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+.fm-worker-spinner {
+  display: block;
+  width: calc(var(--space-2) + var(--stroke) * 2);
+  height: calc(var(--space-2) + var(--stroke) * 2);
+  border: calc(var(--stroke) * 1.5) solid var(--status-progress);
+  border-right-color: transparent;
+  border-radius: var(--radius-full);
+  animation: fm-worker-spin var(--duration-pulse) linear infinite;
+}
+@keyframes fm-worker-spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .fm-worker-grid > span,
+  .fm-worker-spinner { animation: none; }
+  .fm-worker-caret { transition: none; }
+}
+.fm-worker-agent svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-worker-badge {
+  position: absolute;
+  right: calc(var(--space-1) * -0.5);
+  bottom: calc(var(--space-1) * -0.5);
+  width: calc(var(--space-1) * 1.5);
+  height: calc(var(--space-1) * 1.5);
+  border: var(--stroke) solid var(--surface-elevated);
+  border-radius: var(--radius-full);
+  box-sizing: content-box;
+}
+.fm-worker-badge[data-glyph='running'] { background: var(--status-progress); }
+.fm-worker-badge[data-glyph='ask'],
+.fm-worker-badge[data-glyph='failed'] { background: var(--status-error); }
+.fm-worker-badge[data-glyph='queued'] { background: var(--status-warning); }
+.fm-worker-badge[data-glyph='done'] { background: var(--status-success); }
+
+/* ── the panel ── */
+.fm-worker-panel {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  width: 100%;
+  max-width: calc(var(--space-4) * 36.25);
+  flex-direction: column;
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-float);
+  transform-origin: bottom;
+  animation: fm-worker-rise var(--duration-fast) var(--ease-entrance);
+}
+@keyframes fm-worker-rise { from { opacity: 0; translate: 0 var(--space-1); scale: 0.985; } }
+@media (prefers-reduced-motion: reduce) { .fm-worker-panel { animation: none; } }
+/* Bridges the gap to the chip, so crossing it never leaves the hover zone. */
+.fm-worker-panel::after {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: calc(var(--space-2) + var(--stroke) * 2);
+  content: '';
+}
+.fm-worker-head {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  padding: var(--space-1) calc(var(--space-1) * 1.5);
+  border-bottom: var(--stroke) solid var(--edge);
+}
+.fm-worker-head-action {
+  display: inline-flex;
+  height: var(--space-6);
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  cursor: pointer;
+}
+.fm-worker-head-action:hover:not(:disabled) { background: var(--row-fill); color: var(--text-primary); }
+.fm-worker-head-action:disabled { cursor: default; opacity: 0.5; }
+.fm-worker-head-action:focus-visible { outline: 0; box-shadow: inset 0 0 0 var(--stroke-heavy) var(--border-focus); }
+.fm-worker-head-action svg { width: var(--icon-md); height: var(--icon-md); }
+.fm-worker-body {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  padding: calc(var(--space-1) * 1.5);
+}
+.fm-worker-note {
+  display: flex;
+  height: calc(var(--space-6) + var(--space-1) * 1.5);
+  flex: none;
+  align-items: center;
+  margin: 0;
+  padding: 0 var(--space-2);
+  color: var(--text-secondary);
+  font: var(--type-caption);
+}
+.fm-worker-list {
+  max-height: min(calc(var(--space-10) * 8), 40vh); /* ui-gate-ok: a share of the window, as Orca bounds its card (use-worker-dock-card-budget.ts) */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.fm-worker-group + .fm-worker-group { border-top: var(--stroke) solid var(--edge); }
+.fm-worker-group-label {
+  display: flex;
+  height: var(--space-6);
+  align-items: center;
+  margin: 0;
+  padding: 0 0 0 var(--space-8);
+  color: var(--text-secondary);
+  font: var(--type-caption);
+}
+
+/* ── a row ── */
+.fm-worker-row {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  border-radius: var(--radius-row);
+}
+.fm-worker-row:hover,
+.fm-worker-row:focus-within { background: var(--row-fill); }
+.fm-worker-row-open {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: calc(var(--space-1) * 1.5) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: inherit;
+  font: var(--type-item);
+  text-align: left;
+  cursor: pointer;
+}
+.fm-worker-row-open[aria-disabled='true'] { cursor: default; }
+.fm-worker-row-open:focus-visible { outline: 0; box-shadow: inset 0 0 0 var(--stroke-heavy) var(--border-focus); }
+.fm-worker-row-open > .fm-worker-mark { height: var(--space-5); }
+.fm-worker-row-text { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+.fm-worker-row-line { display: flex; min-width: 0; align-items: baseline; gap: var(--space-2); }
+.fm-worker-row-title { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-worker-row-title[data-command] { font: var(--type-caption); font-family: var(--font-mono); }
+.fm-worker-row-agent,
+.fm-worker-row-age {
+  flex: none;
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+}
+.fm-worker-row-detail {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fm-worker-row-detail[data-state='failed'],
+.fm-worker-row-detail[data-state='unexpected'] { color: var(--status-error); }
+.fm-worker-row-detail[data-state='needs-you'] { color: var(--status-warning); }
+.fm-worker-row-action {
+  position: absolute;
+  top: calc(var(--space-1) * 1.5);
+  right: var(--space-1);
+  display: none;
+  width: var(--space-6);
+  height: var(--space-6);
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: var(--surface-elevated);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.fm-worker-row-action svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-worker-row-action:hover:not(:disabled) { color: var(--text-primary); }
+.fm-worker-row-action:disabled { cursor: default; opacity: 0.5; }
+.fm-worker-row-action:focus-visible { outline: 0; box-shadow: inset 0 0 0 var(--stroke-heavy) var(--border-focus); }
+.fm-worker-row:hover .fm-worker-row-action,
+.fm-worker-row:focus-within .fm-worker-row-action { display: inline-flex; }
+.fm-worker-row[data-has-action]:hover .fm-worker-row-age,
+.fm-worker-row[data-has-action]:focus-within .fm-worker-row-age { visibility: hidden; }
+
+.fm-worker-failure {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-4);
+  border-top: var(--stroke) solid var(--edge);
+  color: var(--text-secondary);
+  font: var(--type-caption);
+}
+.fm-worker-failure > span { min-width: 0; flex: 1; }
+.fm-worker-sr {
+  position: absolute;
+  width: var(--stroke);
+  height: var(--stroke);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The transcript's end room while the chip shows: the chip's height and its rest above the dock. */
+.fm-worker-room { height: calc(var(--space-6) + var(--space-2) + var(--stroke) * 2); flex: none; }
+
+/* ── the workers' prompts, above the composer ── */
+.fm-worker-approvals {
+  flex: none;
+  width: 100%;
+  max-width: var(--size-chat-comfortable);
+  max-height: 40vh; /* ui-gate-ok: a share of the window, as Orca bounds its prompts (40cqh, NativeChatWorkerApprovals.tsx) */
+  margin-inline: auto;
+  padding: 0 var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+html[data-chat-width='wide'] .fm-worker-approvals { max-width: var(--size-chat-wide); }
+html[data-chat-width='full'] .fm-worker-approvals { max-width: none; }
+.fm-worker-approvals-heading {
+  display: flex;
+  min-height: var(--space-8);
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--status-warning);
+  font: var(--type-caption);
+}
+.fm-worker-approvals-heading svg,
+.fm-worker-approvals-queued > svg { width: var(--size-icon-small); height: var(--size-icon-small); flex: none; }
+.fm-worker-approvals-queued > svg { color: var(--status-warning); }
+.fm-worker-approvals-count {
+  display: flex;
+  height: var(--space-6);
+  align-items: center;
+  margin: 0;
+  color: var(--text-secondary);
+  font: var(--type-caption);
+}
+.fm-worker-approvals-queued {
+  display: flex;
+  min-width: 0;
+  height: var(--space-10);
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--type-caption);
+}
+.fm-worker-approvals-line { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-worker-approval-titles { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+.fm-worker-approval-worker {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: calc(var(--space-1) * 1.5);
+  margin: 0;
+  color: var(--text-secondary);
+  font: var(--type-caption);
+}
+.fm-worker-approval-worker > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-worker-approval-open {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 500;
+  text-underline-offset: calc(var(--stroke) * 2);
+  cursor: pointer;
+}
+.fm-worker-approval-open:hover { text-decoration: underline; }
+.fm-worker-approval-open:focus-visible { outline: 0; box-shadow: 0 0 0 var(--stroke-heavy) var(--border-focus); border-radius: var(--radius-row); }

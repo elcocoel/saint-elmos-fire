@@ -1,0 +1,8 @@
+{
+  "name": "@elmo/files",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "description": "File handling: Orca's file viewers lifted (text and code in Monaco, markdown, images, PDF), the file tab's header and the engine's read client. Imported as @elmo/files/…"
+}

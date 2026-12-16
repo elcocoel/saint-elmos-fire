@@ -1,0 +1,14 @@
+{
+  "name": "@saint-elmo/voice-web",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "The one shared VOICE capability for the web family (ADR-0018 Highlander, ADR-0109). The neutral web conversation runtime: microphone bus + single-target routing, capture policy, voice modes and dispatch posture, speaker-identity gate, playback floor arbitration, selection-lease ownership transfer, and typed wire lanes. React-free, UI-free, door-free: it knows no product topology, and no shape of conversation is a special case in it. Every web door consumes THIS package — never a per-door copy.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/*.test.mjs",
+    "check": "npm run test"
+  }
+}

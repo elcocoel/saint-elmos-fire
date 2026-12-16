@@ -1,0 +1,50 @@
+{
+  "title": "The registry: what the agent writes and what the running bridge writes",
+  "description": "~/.fire/homes/myapp.json (the agent, at set-up), myapp.live.json (the bridge, while it runs; the token lives only here), a bare entry (an agent that runs its own bridge), and the self-test's report, if the agent runs it.",
+  "files": [
+    {"schema": "registry#HomeEntry", "value": {
+      "id": "myapp",
+      "name": "My App",
+      "agent": "myapp",
+      "profile": "saint-elmo/1.0",
+      "protocolVersions": ["1.1.0"],
+      "recipe": {
+        "command": ["/usr/local/bin/node", "bridge.mjs"],
+        "cwd": "/Users/someone/.fire/bridges/myapp",
+        "log": "/Users/someone/.fire/bridges/myapp/bridge.log"
+      },
+      "check": {"folder": "/Users/someone/.fire/scratch/myapp", "chat": "019a7d00-0000-7000-8000-00000000c0de", "model": "small", "permission": "ask"},
+      "createdAt": "2026-11-18T10:00:00Z"
+    }},
+    {"schema": "registry#LiveFile", "value": {
+      "url": "ws+unix:/Users/someone/.fire/homes/myapp.sock",
+      "token": "3f9c1e0a7b2d4c6e8f1a3b5c7d9e0f2a4b6c8d0e1f3a5b7c9d1e3f5a7b9c1d3e",
+      "pid": 51234,
+      "startedAt": "2026-11-18T10:00:05Z",
+      "homeVersion": "2.3.0",
+      "bridgeVersion": "0.1.0"
+    }},
+    {"schema": "registry#HomeEntry", "value": {"name": "Other App"}},
+    {"schema": "report", "value": {
+      "home": "myapp",
+      "contract": "saint-elmo/1.0",
+      "ahp": "1.1.0",
+      "ranAt": "2026-11-18T10:03:00Z",
+      "durationMs": 48211,
+      "by": "agent",
+      "passed": true,
+      "core": {
+        "safe": {"result": "passed", "steps": [{"name": "a browser Origin is refused", "ok": true, "ms": 4}]},
+        "shown": {"result": "passed", "steps": [{"name": "listSessions lists the test chat", "ok": true}]},
+        "live": {"result": "passed", "steps": [{"name": "text grows with a delta at least every 250 ms", "ok": true}], "timings": {"firstDeltaMs": 812, "maxDeltaGapMs": 164}},
+        "driven": {"result": "passed", "steps": [{"name": "the send comes back once, with our clientSeq", "ok": true, "ms": 41}]}
+      },
+      "capabilities": {
+        "reveal": {"result": "notOffered", "reason": "My App documents no way to open a chat from outside.", "steps": []},
+        "steer": {"result": "passed", "steps": [{"name": "a steering card reaches the running turn", "ok": true}]}
+      },
+      "created": ["019a7d30-4444-7ddd-8eee-ffff00000004"],
+      "summary": "My App: the self-test passed. Fire can show your My App chats live, send, queue and steer, stop, answer approvals and questions, change settings, start, close and reopen chats. Not offered: reveal (no documented link)."
+    }}
+  ]
+}

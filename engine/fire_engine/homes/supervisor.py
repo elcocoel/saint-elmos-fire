@@ -1,0 +1,1168 @@
+"""Many homes (Fire contract, app-agnostic): Fire as a receiver.
+
+All of the responsibility is on the agent on the other side, and no energy is spent on checking: Fire only shows
+what flows through and imposes nothing. An agent in some app writes
+``<Fire folder>/homes/<id>.json``, saying where its bridge is. This module, once per engine, for every entry:
+
+1. **Reads it as it is**: any JSON object, its id its file name. ``name`` and ``agent`` are shown when it gives them.
+2. **Starts its bridge** from its ``recipe`` when it has one and no live bridge is registered: as the user, from
+   ``cwd``, no shell, its output to the recipe's log, with ``SAINT_ELMO_HOME_ID``, ``SAINT_ELMO_HOMES`` and
+   ``SAINT_ELMO_LIVE_FILE``. A bridge it started that stops is started again after a growing pause (that is how an agent
+   takes a change: it stops its bridge); one it didn't start is never stopped. An agent that runs its own bridge writes
+   ``<id>.live.json`` and needs no recipe. A restart for an update leaves the bridges it started running, and the next
+   engine takes them over (handoff.py); a plain Quit stops them.
+3. **Connects** once it can reach the bridge: the app is shown and its chats fill the panel, with whatever its bridge
+   offers (the core, and the capabilities its handshake profile declares). What a bridge sends back when something
+   doesn't work is the app's last error, on its card.
+
+Nothing is checked, gated or refused: ``check.mjs`` is the agent's own self-test, if it wants one, and Fire never
+runs it. The one precaution is the user's own: a recipe in an entry that another account on this Mac could change is
+not run (shown, in words).
+
+Deleting the entry stops the bridge (if the engine started it) and the app leaves the panel. Off unless
+``FIRE_DIR`` names a folder: no test engine touches the real ``~/.fire/``.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import contextlib
+import json
+import logging
+import os
+import re
+import shutil
+import signal
+import subprocess
+import threading
+import time
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Callable
+from urllib.parse import unquote, urlparse
+
+from saint_elmo_kit import old_name, registry
+
+from fire_engine import acp_agents, desktop_platform, window_mcp, worker_process
+from fire_engine.fire_folder import fire_folder
+from fire_engine.home_sections import live_sections, read_sections
+from fire_engine.homes import handoff
+from fire_engine.orca_home import ROW
+from fire_engine.process_watch import exit_notification
+from fire_engine.store_watch import REPAIR_S, store_changes
+
+logger = logging.getLogger(__name__)
+
+ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
+#: What every connected app offers (AHP's own core): showing its chats, sending, the queue and stop, approvals, settings.
+CORE_GRANTS = ("see", "drive", "answer", "settings")
+TICK_S = REPAIR_S
+START_WAIT_S = 30.0
+RESTART_PAUSES = (2, 4, 8, 16, 30, 60)
+TREE_STATES = ("working", "blocked", "waiting", "done", "idle")
+#: A chat in these states is in the middle of a turn: at work, or waiting on the person (an approval, a question).
+BUSY = ("working", "blocked", "waiting")
+#: A bridge on older code is swapped once all its chats have been idle this long (a queued message starts the next
+#: turn the moment one ends, so a single idle reading isn't enough).
+SWAP_QUIET_S = 10.0
+#: A home's tree in the panel: its newest chats only (a home can list thousands), titles as short as Orca's.
+TREE_MAX_CHATS = 200
+TITLE_MAX = 100
+ERROR_MAX = 400
+
+
+def short_title(value, fallback: str = "Chat") -> str:
+    """A row's title: the first line with words, its spaces collapsed, at most TITLE_MAX characters."""
+    text = next((line.strip() for line in str(value or "").splitlines() if line.strip()), "")
+    text = " ".join(text.split()) or fallback
+    return text if len(text) <= TITLE_MAX else text[:TITLE_MAX - 1].rstrip() + "…"
+
+
+#: Homes built into Fire (id -> name): their bridge comes with Fire.
+BUILT_IN = {"orca": "Orca"}
+#: Fire's own reference home, its row when connected: listed first when it's on this Mac, its bridge comes with
+#: Fire (fire_engine/orca_home.py: found if present, Disconnect and Connect again like any app).
+ORCA = ROW
+
+
+def disconnect_built_in(orca_home, home_id: str) -> tuple[int, dict]:
+    """Disconnect Orca: its switch goes off (fire_engine/orca_home.py). Homes on or off, the same answer."""
+    if orca_home is None or home_id not in BUILT_IN or orca_home.entry() is None:
+        return 404, {"error": f"No app {home_id} is connected."}
+    orca_home.switch(False)
+    return 200, {"ok": True, "id": home_id, "name": BUILT_IN[home_id]}
+
+
+def connect_built_in(orca_home, home_id: str) -> tuple[int, dict]:
+    """Connect Orca again (the "+" card's one click): its bridge comes with Fire, so no paste. Every other app's
+    agent connects it, from the message on the "+" card."""
+    if home_id not in BUILT_IN:
+        return 400, {"error": "Its agent connects it: paste the message from the + card into it."}
+    if orca_home is not None:
+        if orca_home.entry() is None:
+            return 404, {"error": f"{BUILT_IN[home_id]} isn't on this computer."}
+        orca_home.switch(True)
+    return 200, {"ok": True, "id": home_id, "name": BUILT_IN[home_id]}
+
+
+ERROR_WORDS = re.compile(r"(Error|Exception|error:|Errno|failed|refused|denied|not found|No such|cannot|can't)")
+HEX = re.compile(r"[0-9a-fA-F]{32,}")
+
+
+def last_log_line(log: str | Path, limit: int = 240) -> str:
+    """The last line with words in a bridge's log (what it stopped on), for the app's card. A long run of hex, which
+    could be a token, is never shown."""
+    try:
+        with open(log, "rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            size = handle.tell()
+            handle.seek(max(0, size - 8192))
+            tail = handle.read().decode("utf-8", errors="replace")
+    except OSError:
+        return ""
+    lines = [l.strip() for l in tail.splitlines() if l.strip() and not set(l.strip()) <= set("^~ ")]
+    # A dying program's buffered output can land after its error: the last line that reads as one, else the last line.
+    erring = [l for l in lines if ERROR_WORDS.search(l) and not l.startswith(("File ", "Traceback"))]
+    line = HEX.sub("…", (erring or lines or [""])[-1])
+    return line if len(line) <= limit else line[:limit - 1] + "…"
+
+
+def fire_dir(env: dict | None = None) -> Path | None:
+    """The Fire folder this engine uses, or None (homes are off). ``FIRE_DIR``; nothing else turns it on."""
+    raw = ((os.environ if env is None else env).get("FIRE_DIR") or "").strip()
+    return Path(raw).expanduser() if raw else None
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def chat_id(home: str, resource: str) -> str:
+    """The panel's id for a home's session: ``<home>~<id>``. An id with characters a URL path can't carry is base64url."""
+    bare = resource.split(":/", 1)[1] if ":/" in resource else resource
+    bare = bare.lstrip("/")
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,200}", bare):
+        bare = "b64." + base64.urlsafe_b64encode(bare.encode()).decode().rstrip("=")
+    return f"{home}~{bare}"
+
+
+def split_chat_id(session_id: str) -> tuple[str, str] | None:
+    """``<home>~<id>`` -> (home, ``ahp-session:/<id>``), or None for any other id (Orca's)."""
+    home, sep, bare = (session_id or "").partition("~")
+    if not sep or not ID.fullmatch(home) or not bare:
+        return None
+    if bare.startswith("b64."):
+        raw = bare[4:]
+        bare = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)).decode()
+    return home, f"ahp-session:/{bare}"
+
+
+def _ms(value) -> int | None:
+    if isinstance(value, (int, float)):
+        return int(value)
+    if isinstance(value, str):
+        with contextlib.suppress(ValueError):
+            return int(datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp() * 1000)
+    return None
+
+
+#: A working folder written as a path (on any platform), not a URI the app names its project with.
+FOLDER_PATH = re.compile(r"(/|[A-Za-z]:[\\/])")
+
+
+def _folder(summary: dict) -> str:
+    dirs = summary.get("workingDirectories") or []
+    uri = dirs[0] if dirs else (summary.get("project") or {}).get("uri") or ""
+    if desktop_platform.windows_paths() and uri.startswith("file:"):
+        from fire_engine import desktop_paths
+
+        return desktop_paths.from_uri(uri) or ""
+    parsed = urlparse(uri)
+    return unquote(parsed.path) if parsed.scheme == "file" else uri
+
+
+def tree_state(summary: dict) -> tuple[str, str | None]:
+    """(the panel's state, its outcome) from the status word, else AHP's status bits."""
+    word = ((summary.get("_meta") or {}).get("saint-elmo/status"))
+    if word == "failed":
+        return "done", "failed"
+    if word in TREE_STATES:
+        return word, None
+    bits = int(summary.get("status") or 0)
+    if bits & 24 == 24:
+        return "blocked", None
+    if bits & 8:
+        return "working", None
+    if bits & 2:
+        return "done", "failed"
+    return "idle", None
+
+
+def offered(profile: dict | None) -> list[str]:
+    """What a connected app offers: the core, and every capability its handshake profile declares (a plain AHP host,
+    with no profile, offers the core)."""
+    declared = (profile or {}).get("capabilities") or []
+    names = list(declared) if isinstance(declared, (list, dict)) else []
+    return list(CORE_GRANTS) + [n for n in names if isinstance(n, str) and n not in CORE_GRANTS]
+
+
+def others_can_change(path: Path) -> str:
+    """Why a file another account on this Mac could change is not run from, or "" (the user's own precaution)."""
+    return desktop_platform.others_can_change(path)
+
+
+# ── the engine's link to one connected home ──────────────────────────────────
+
+
+class HomeLink:
+    """The engine's client to one home, with the home's session list kept current, and what its bridge refuses heard."""
+
+    def __init__(self, home_id: str, live: dict, *, on_error: Callable[[str], None] | None = None,
+                 on_summary: Callable[[str, str, dict, dict, str], None] | None = None,
+                 on_tree: Callable[[str, bool], None] | None = None,
+                 on_setup: Callable[[str], None] | None = None) -> None:
+        from fire_engine.homes.client import HomeClient
+
+        self.home_id = home_id
+        self.client = HomeClient(live["url"], live["token"], client_id=f"fire-engine-{home_id}")
+        self.sessions: dict[str, dict] = {}
+        self.pid = live.get("pid")
+        self.changed = asyncio.Event()
+        self.closed = False
+        self.on_error = on_error
+        self.on_summary = on_summary
+        self.on_tree = on_tree
+        self.on_setup = on_setup
+        self.setup_channels: set[str] = set()
+        self.summary_revision = 0
+        self.summary_epoch = uuid.uuid4().hex
+
+    async def open(self) -> None:
+        await self.client.connect()
+        self.client.listeners.append(self._heard)
+        listed = await self.client.request("listSessions", {"channel": "ahp-root://"})
+        self.sessions = {s["resource"]: s for s in (listed or {}).get("items") or [] if isinstance(s, dict) and s.get("resource")}
+
+    def _heard(self, message: dict) -> None:
+        method = message.get("method")
+        params = message.get("params") or {}
+        if method == "root/sessionAdded" and isinstance(params.get("summary"), dict):
+            self.sessions[params["summary"]["resource"]] = params["summary"]
+        elif method == "root/sessionSummaryChanged" and params.get("session") in self.sessions:
+            session = params["session"]
+            before = self.sessions[session]
+            summary = dict(before)
+            for key, value in (params.get("changes") or {}).items():
+                summary[key] = {**(summary.get("_meta") or {}), **value} if key == "_meta" and isinstance(value, dict) else value
+            self.sessions[session] = summary
+            if self.on_summary and before != summary:
+                self.summary_revision += 1
+                self.on_summary(self.home_id, session, before, summary, f"{self.summary_epoch}:{self.summary_revision}")
+        elif method == "root/sessionRemoved":
+            self.sessions.pop(params.get("session"), None)
+        elif method == "action" and params.get("rejectionReason") and self.on_error is not None \
+                and (params.get("origin") or {}).get("clientId") == self.client.client_id:
+            self.on_error(str(params["rejectionReason"]))  # what the bridge said back, in its own words
+        elif method == "action" and self.on_error is not None and not params.get("origin"):
+            action = params.get("action") or {}
+            if action.get("type") == "chat/error":
+                error = (action.get("part") or {}).get("error") or {}
+                if isinstance(error, dict) and error.get("message"):
+                    self.on_error(" ".join(str(error.get(k) or "") for k in ("errorType", "message")).strip())
+        membership = method in ("root/sessionAdded", "root/sessionRemoved")
+        root_action = method == "action" and params.get("channel") == "ahp-root://"
+        config = method == "action" and (params.get("action") or {}).get("type") in (
+            "chat/configChanged", "session/configChanged", "session/metaChanged", "chat/moved",
+        )
+        if self.on_tree and (membership or method == "root/sessionSummaryChanged" or root_action or config):
+            self.on_tree(self.home_id, membership or root_action)
+        if self.on_setup and ((method == "action" and params.get("channel") in self.setup_channels)
+                              or (method == "root/sessionSummaryChanged" and params.get("session") in self.setup_channels)):
+            self.on_setup(self.home_id)
+        self.changed.set()
+
+    @property
+    def alive(self) -> bool:
+        return not self.closed and self.client.ws is not None and self.client._reader is not None and not self.client._reader.done()
+
+    async def close(self) -> None:
+        self.closed = True
+        with contextlib.suppress(Exception):
+            await self.client.close()
+
+
+# ── one home ─────────────────────────────────────────────────────────────────
+
+
+@dataclass(eq=False)
+class Home:
+    id: str
+    entry: dict | None = None
+    state: str = "waiting"  # waiting · starting · connected · unreachable · leaving
+    reason: str = ""
+    # A bridge the engine started. A plain Popen, not an asyncio subprocess: closing an asyncio subprocess transport
+    # kills a child still running, and a bridge left running for the next engine must outlive this one.
+    proc: subprocess.Popen | None = None
+    exited: asyncio.Event | None = None
+    restarts: int = 0
+    next_start: float = 0.0
+    next_link: float = 0.0
+    link_retries: int = 0
+    link: HomeLink | None = None
+    last_error: dict | None = None  # what the bridge last sent back when something didn't work: {text, at}
+    setup_session: str | None = None  # the agent's own chat (entry setup.chat), once its bridge lists it
+    adopted: dict | None = None  # a bridge an earlier engine started and left running: its ownership record
+    adoption_pending: bool = False
+    stale: bool = False  # its code differs from the shipped bridge's: swapped once its chats are idle
+    idle_since: float | None = None
+    window_checked: HomeLink | None = None  # the link whose profile's windowTools the log has looked at
+
+    def bridge_running(self) -> bool:
+        """A bridge this engine started, or took over from the engine before it, is still running."""
+        if self.proc is not None:
+            return self.proc.poll() is None
+        return self.adopted is not None and handoff.proven(self.adopted) is not False  # unreadable: still running
+
+    def bridge_pid(self) -> int | None:
+        if self.proc is not None:
+            return self.proc.pid
+        return self.adopted.get("pid") if self.adopted is not None else None
+
+    def as_json(self) -> dict:
+        entry = self.entry or {}
+        connected = self.state == "connected" and self.link is not None
+        profile = (self.link.client.profile if connected else None) or {}
+        reasons = profile.get("notOffered") if isinstance(profile.get("notOffered"), dict) else {}
+        out = {"id": self.id, "name": str(entry.get("name") or self.id), "agent": str(entry.get("agent") or self.id),
+               "state": self.state, "reason": self.reason,
+               "switchedOn": offered(profile) if connected else [],
+               # each capability its bridge doesn't offer, in its own words (the + says it for start; the card shows it)
+               "notOffered": {cap: str(why) for cap, why in reasons.items() if isinstance(cap, str) and why},
+               "setupChat": self.setup_session is not None}
+        if connected:
+            sections = profile.get("sections")
+            if self.id in ("claude-code", "gemini", "hermes", "opencode", "pi") and profile.get("world") == 1:
+                if declared := read_sections(sections):
+                    out["sections"] = declared
+            else:
+                out.update(live_sections(sections))
+            version = (profile.get("home") or {}).get("version")
+            if isinstance(version, str):
+                out["version"] = version
+        if self.last_error:
+            out["lastError"] = dict(self.last_error)
+        return out
+
+
+class Homes:
+    """Every home in ``<root>/homes/``, for one engine (shared by every door)."""
+
+    def __init__(self, root: Path, state_root: Path | None = None, *, tick_s: float = TICK_S, orca_home=None,
+                 library=None) -> None:
+        self.root = Path(root)
+        #: The shipped connections (fire_engine/connections.py): found if present, one click; None: none (tests).
+        self.library = library
+        #: Orca's switch (fire_engine/orca_home.py); None: Orca is always listed, connected (tests of the homes alone).
+        self.orca_home = orca_home
+        self.homes_dir = self.root / "homes"
+        self.tick_s = tick_s
+        self.homes: dict[str, Home] = {}
+        self.summary_listeners: set[Callable[[str, str, dict, dict, str], None]] = set()
+        self.tree_listeners: set[Callable[[str, bool], None]] = set()
+        self.on_change: Callable[[], None] = lambda: None
+        self.on_setup: Callable[[str], None] = lambda _: None
+        self._task: asyncio.Task | None = None
+        self._registry_watch: asyncio.Task | None = None
+        self._bridge_ready: dict[str, asyncio.Event] = {}
+        self.changed = asyncio.Event()
+        #: Set to run the watcher's next tick now rather than after tick_s (a Disconnect).
+        self._wake = asyncio.Event()
+        #: The engine's door, given to every bridge it starts: the chats they start reach Fire's window through it, as
+        #: MCP tools (fire_engine/window_mcp.py). None: no door (tests of the homes alone).
+        self.surface_url: str | None = None
+        self.extra_bridge_env: dict[str, str] = {}
+        #: Told when an app is connected or disconnected here (fire_engine/window_tools.py looks again at once).
+        self.on_entries_changed: Callable[[], None] | None = None
+        #: Until when a restart for an update is armed: the shutdown then leaves the bridges running (handoff.py).
+        self._handoff_until = 0.0
+
+    def _changed(self) -> None:
+        self.changed.set()
+        self.on_change()
+
+    # ── the loop ─────────────────────────────────────────────────────────────
+
+    async def start(self) -> None:
+        registry.ensure_private_dir(self.root)
+        registry.ensure_private_dir(self.homes_dir)
+        for sub in ("bridges", "scratch"):
+            registry.ensure_private_dir(self.root / sub)
+        if self.library is not None:  # an agent-built bridge for a shipped app gives way to the shipped one
+            await self.library.move_over()
+        await self._retire_left_behind()
+        self._registry_watch = asyncio.create_task(self._follow_registry(), name="fire-home-files")
+        self._task = asyncio.get_running_loop().create_task(self._loop(), name="fire-homes")
+
+    async def close(self) -> None:
+        """Stop the bridges this engine started, or, when a restart for an update is armed (``arm_handoff``), leave
+        them running for the next engine: only the links close. A plain Quit stops them, as before."""
+        tasks = [task for task in (self._task, self._registry_watch) if task is not None]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        leave = self.handing_off()
+        stopping = []
+        for home in list(self.homes.values()):
+            if leave and home.bridge_running() and handoff.read_owner(self.homes_dir, home.id) is not None:
+                self._leave_running(home)  # said in its record first: with no client, it looks there
+                await self._drop_link(home)
+            else:
+                stopping.append(home)
+        # All at once: every bridge has its SIGTERM at the start, so a Quit stops them all within the app's 4 s.
+        await asyncio.gather(*(self._teardown(home) for home in stopping), return_exceptions=True)
+
+    # ── restarts that leave the bridges running (handoff.py) ──────────────────
+
+    def arm_handoff(self, seconds: float = handoff.HANDOFF_S) -> None:
+        """The next shutdown is a restart for an update: leave the bridges running for the next engine."""
+        self._handoff_until = time.monotonic() + seconds
+        self._mark_handoff(time.time() + seconds)
+
+    def disarm_handoff(self) -> None:
+        self._handoff_until = 0.0
+        self._mark_handoff(None)
+
+    def _mark_handoff(self, until: float | None) -> None:
+        if worker_process.process_groups():
+            for home in self.homes.values():
+                if home.bridge_running():
+                    handoff.mark_handoff(self.homes_dir, home.id, until)
+
+    def handing_off(self) -> bool:
+        return worker_process.process_groups() and time.monotonic() < self._handoff_until
+
+    def _leave_running(self, home: Home) -> None:
+        pid = home.bridge_pid()
+        record = handoff.read_owner(self.homes_dir, home.id) or {}
+        handoff.write_owner(self.homes_dir, home.id, {**record, "leftRunningAt": handoff.now_iso()})
+        home.proc = None  # dropped, not ended: a Popen that goes away leaves its child running
+        home.adopted = None
+        logger.info("homes: %s's bridge (pid %s) keeps running for the next engine", home.id, pid)
+
+    async def _adopt(self, home: Home) -> None:
+        """Take over a bridge an earlier engine started and left running, once its record is proven: the same
+        process, leading its own group, and no other engine still running that owns it. When the Python environment
+        it runs on may have changed under it since (a release with other packages started, whichever path started
+        it), it's stopped instead, as a plain restart would have, and its app starts again from this release."""
+        record = handoff.read_owner(self.homes_dir, home.id)
+        home.adoption_pending = False
+        if record is None:
+            return
+        proof = handoff.proven(record)
+        if proof is None:
+            home.adoption_pending = True
+            return  # alive, but its group and start couldn't be read just now: looked at again on the next tick
+        if not proof:
+            handoff.remove_owner(self.homes_dir, home.id, record.get("pid"))
+            return
+        if handoff.other_engine_alive(record):
+            home.adoption_pending = True
+            return  # its engine is still running (shutting down, or a second engine on this folder): not ours yet
+        if record.get("engine") == os.getpid() and not record.get("leftRunningAt"):
+            return  # this process's own, still run by another watcher here (tests run several): not handed over
+        changed = handoff.runtime_changed(record)
+        if changed:
+            logger.warning("homes: %s's bridge (pid %s) is stopped, not taken over: %s", home.id, record.get("pid"),
+                           changed)
+            home.adopted = record
+            await self._stop_bridge(home)
+            return
+        kept = {key: value for key, value in record.items() if key not in ("leftRunningAt", "handoffUntil")}
+        home.adopted = handoff.write_owner(self.homes_dir, home.id, {**kept, "adoptedAt": handoff.now_iso()})
+        current = handoff.code_digest(self.library, home.id, home.entry)
+        # Older code, or the same code run from another release folder (a record from before folders were kept names
+        # none): either way it is swapped once idle, so every bridge runs from the current release.
+        home.stale = current is not None and (record.get("code") != current
+                                              or record.get("folder") != handoff.release_folder(self.library))
+        home.idle_since = None
+        logger.info("homes: %s's bridge (pid %s) carries on from the earlier engine%s", home.id, record.get("pid"),
+                    "; it runs from an older release, so it is swapped once its chats are idle" if home.stale else "")
+
+    async def _retire_left_behind(self) -> None:
+        """A bridge left running for an app whose entry is gone since (its agent removed it): stopped, once proven."""
+        try:
+            names = os.listdir(self.homes_dir)
+        except FileNotFoundError:
+            return
+        for name in names:
+            if not name.endswith(".owner.json") or not ID.fullmatch(name[:-len(".owner.json")]):
+                continue
+            home_id = name[:-len(".owner.json")]
+            if (self.homes_dir / f"{home_id}.json").exists():
+                continue
+            record = handoff.read_owner(self.homes_dir, home_id)
+            proof = handoff.proven(record)
+            if proof is None:
+                continue  # unreadable just now: kept, and looked at again at the next start
+            if record is not None and proof and not handoff.other_engine_alive(record):
+                await self._stop_bridge(Home(home_id, adopted=record))
+            elif proof is False:
+                handoff.remove_owner(self.homes_dir, home_id)
+
+    async def _swap_when_idle(self, home: Home) -> None:
+        """A bridge on older code, once none of its chats has been in a turn for SWAP_QUIET_S: stopped, and the
+        shipped one started in its place on the next tick (it picks its chats up from disk, as at any start)."""
+        busy = any(tree_state(s)[0] in BUSY for s in home.link.sessions.values())
+        now = time.monotonic()
+        if busy or home.idle_since is None:
+            home.idle_since = None if busy else now
+            return
+        if now - home.idle_since < SWAP_QUIET_S:
+            return
+        logger.info("homes: %s's bridge runs older code and its chats are idle: starting the shipped one", home.id)
+        home.stale, home.idle_since = False, None
+        await self._drop_link(home)
+        await self._stop_bridge(home)
+        self._show(home, "starting", "")
+        self._wake.set()
+
+    async def _loop(self) -> None:
+        while True:
+            began = time.monotonic()
+            self._wake.clear()
+            try:
+                await self.tick()
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001 - one bad entry never stops the watcher
+                logger.exception("homes: the watcher's tick failed")
+            deadlines = [deadline for home in self.homes.values() for deadline in (
+                home.next_start, home.next_link, home.idle_since + SWAP_QUIET_S if home.idle_since is not None else 0,
+            )]
+            now = time.monotonic()
+            future = [max(0.001, deadline - now) for deadline in deadlines if deadline > began]
+            if any(home.link is None or home.stale or home.adoption_pending for home in self.homes.values()):
+                future.append(self.tick_s)  # external launches and older bridges can have incomplete events
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._wake.wait(), min(future) if future else None)
+
+    async def _follow_registry(self) -> None:
+        def relevant(path: Path) -> bool:
+            name = path.name.removesuffix(".live.json").removesuffix(".json")
+            return path.name.endswith(".json") and ID.fullmatch(name) is not None
+
+        async with contextlib.aclosing(store_changes(self.homes_dir, accept=relevant, recursive=False)) as changes:
+            async for paths in changes:
+                affected = {path.name.removesuffix(".live.json").removesuffix(".json") for path in paths or ()}
+                for home, ready in self._bridge_ready.items():
+                    if paths is None or home in affected:
+                        ready.set()
+                self._wake.set()
+
+    def _entries(self) -> list[str]:
+        try:
+            names = os.listdir(self.homes_dir)
+        except FileNotFoundError:
+            return []
+        # An id has no dots, so <id>.live.json and an agent's own <id>.check.json are never entries.
+        return sorted(name[:-5] for name in names if name.endswith(".json") and ID.fullmatch(name[:-5]))
+
+    async def tick(self) -> None:
+        present = set(self._entries())
+        for home_id in [h for h in self.homes if h not in present]:
+            await self._teardown(self.homes.pop(home_id))
+            logger.info("homes: %s was removed", home_id)
+            self._changed()
+        for home_id in present:
+            home = self.homes.setdefault(home_id, Home(home_id))
+            await self._step(home)
+
+    async def _step(self, home: Home) -> None:
+        entry_file = self.homes_dir / f"{home.id}.json"
+        try:
+            entry = json.loads(entry_file.read_text())
+        except (OSError, json.JSONDecodeError) as exc:
+            entry, why = None, f"{entry_file.name} isn't readable JSON yet ({exc})"
+        else:
+            why = "" if isinstance(entry, dict) else f"{entry_file.name} isn't a JSON object"
+        if why:
+            if home.entry is None:  # an entry being saved is read again on the next tick; what runs keeps running
+                self._show(home, "waiting", why)
+            return
+        if entry != home.entry:
+            home.entry = entry
+            self._changed()
+        if home.proc is not None:
+            home.proc.poll()  # reaps a bridge that exited, so its pid no longer reads as alive
+        elif home.adopted is None:
+            await self._adopt(home)
+        if acp_agents.hidden(str(entry.get("library") or "")):
+            # An agent app connected before its row was checked end to end: its bridge doesn't run and its card doesn't
+            # show until the row is verified (fire_engine/acp_agents.py). The entry stays, so it comes back then.
+            if home.proc is not None or home.adopted is not None or home.link is not None:
+                await self._teardown(home)
+            return self._show(home, "hidden", "Not checked end to end yet.")
+        # An agent's own bridge for the contract's old name: said on its card, never started. One the earlier engine left
+        # running (home.adopted) carries its chats on until they are idle (_ensure_link marks it stale).
+        if home.adopted is None and old_name.self_written(entry):
+            if home.proc is not None or home.link is not None:
+                await self._teardown(home)
+            return self._show(home, "unreachable", old_name.MAKE_AGAIN)
+        live = self._live(home.id)
+        if live is None:
+            await self._drop_link(home)
+            recipe = entry.get("recipe")
+            if recipe is None:
+                return self._show(home, "waiting", "No bridge yet: no live file, and no recipe to start one.")
+            said = self._unrunnable(home, recipe, entry_file)
+            if said:
+                return self._show(home, "waiting", said)
+            if self._locked_by_other(home.id):
+                return self._show(home, "starting", "Its agent is starting its bridge.")
+            if not self._take_lock(home.id):
+                return
+            try:
+                await self._ensure_running(home)
+            finally:
+                self._release_lock(home.id)
+            live = self._live(home.id)
+            if live is None:
+                return
+        await self._ensure_link(home, live)
+        if home.link is not None:
+            home.restarts = 0
+            home.next_start = 0
+            setup_session = self._find(home, (entry.get("setup") or {}).get("chat") if isinstance(entry.get("setup"), dict) else None)
+            if setup_session != home.setup_session:
+                home.setup_session = setup_session
+                self.on_setup(home.id)
+            self._show(home, "connected", "")
+            self._check_window_tools(home)
+            if home.stale:
+                await self._swap_when_idle(home)
+
+    def _check_window_tools(self, home: Home) -> None:
+        """The contract's windowTools: a connected app whose chats would lack Fire's window tools is named in the log,
+        once per connection (its bridge doesn't say windowTools: true; Fire may still have put them in the app's own
+        settings, fire_engine/window_tools.py)."""
+        if home.window_checked is home.link or home.link is None:
+            return
+        home.window_checked = home.link
+        profile = home.link.client.profile if isinstance(home.link.client.profile, dict) else None
+        said = (profile or {}).get("windowTools")
+        if said is not True:
+            logger.warning("homes: %s's chats would lack Fire's window tools: %s", home.id,
+                           said if isinstance(said, str) and said else
+                           "its bridge doesn't say windowTools (the contract's windowTools)")
+
+    def _show(self, home: Home, state: str, reason: str) -> None:
+        if home.state != state or home.reason != reason:
+            if home.state != state:
+                logger.info("homes: %s %s%s", home.id, state, f": {reason}" if reason else "")
+            before = home.state
+            home.state, home.reason = state, reason
+            if before != state and "connected" in (before, state):
+                self._tree_changed(home.id, True)
+            self._changed()
+
+    def _unrunnable(self, home: Home, recipe, entry_file: Path) -> str:
+        """Why a recipe can't be run, in words, or "" (it can)."""
+        command = recipe.get("command") if isinstance(recipe, dict) else None
+        if not isinstance(command, list) or not command or not all(isinstance(a, str) and a for a in command):
+            return "Its recipe's command isn't a list of arguments, so there's nothing to start."
+        for path in (self.homes_dir, entry_file):
+            said = others_can_change(path)
+            if said:
+                return f"Not started: {said}."
+        return ""
+
+    def note_error(self, home_id: str, text: str) -> None:
+        """What a bridge sent back when something didn't work (a refused action, a failed request), for its card."""
+        home = self.homes.get(home_id)
+        if home is None or not str(text or "").strip():
+            return
+        line = HEX.sub("…", " ".join(str(text).split()))
+        home.last_error = {"text": line if len(line) <= ERROR_MAX else line[:ERROR_MAX - 1] + "…", "at": now_iso()}
+        self._changed()
+
+    # ── one bridge start at a time (<id>.lock, shared with check.mjs) ──
+
+    def _lock_file(self, home_id: str) -> Path:
+        return self.homes_dir / f"{home_id}.lock"
+
+    def _locked_by_other(self, home_id: str) -> bool:
+        holder = registry.read_json(self._lock_file(home_id))
+        if holder is None:
+            return False
+        if not registry.pid_alive(holder.get("pid", 0)):
+            self._lock_file(home_id).unlink(missing_ok=True)
+            return False
+        return holder.get("pid") != os.getpid()
+
+    def _take_lock(self, home_id: str, *, again: bool = True) -> bool:
+        try:
+            fd = os.open(self._lock_file(home_id), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            # A stale lock (its process gone) is cleared by _locked_by_other; then try once more.
+            return again and not self._locked_by_other(home_id) and self._take_lock(home_id, again=False)
+        with os.fdopen(fd, "w") as handle:
+            json.dump({"pid": os.getpid(), "by": "engine", "at": now_iso()}, handle)
+        return True
+
+    def _release_lock(self, home_id: str) -> None:
+        holder = registry.read_json(self._lock_file(home_id))
+        if holder is not None and holder.get("pid") == os.getpid():
+            self._lock_file(home_id).unlink(missing_ok=True)
+
+    # ── the bridge ───────────────────────────────────────────────────────────
+
+    def _live(self, home_id: str) -> dict | None:
+        live = registry.read_json(self.homes_dir / f"{home_id}.live.json")
+        if not isinstance(live, dict) or not registry.pid_alive(live.get("pid", 0)):
+            return None
+        url = str(live.get("url") or "")
+        if not (url.startswith("ws+unix:/") or url.startswith("ws://127.0.0.1:")) or not live.get("token"):
+            return None
+        return live
+
+    def _log_of(self, home: Home) -> str:
+        recipe = (home.entry or {}).get("recipe") or {}
+        return str(Path(recipe["log"]).expanduser()) if isinstance(recipe.get("log"), str) and recipe["log"] \
+            else str(self.homes_dir / f"{home.id}.log")
+
+    async def _ensure_running(self, home: Home) -> None:
+        if home.proc is not None and home.proc.poll() is None:
+            return  # started; its live file is still coming
+        if home.adopted is not None:
+            if handoff.proven(home.adopted) is not False:
+                return  # the earlier engine's bridge, still running (or unreadable just now); its live file is coming
+            logger.warning("homes: %s's bridge (left running by an earlier engine) stopped", home.id)
+            handoff.remove_owner(self.homes_dir, home.id, home.adopted.get("pid"))
+            home.adopted = None
+            home.next_start = time.monotonic() + RESTART_PAUSES[min(home.restarts, len(RESTART_PAUSES) - 1)]
+            home.restarts += 1
+            await self._drop_link(home)
+        if home.proc is not None:
+            logger.warning("homes: %s's bridge exited with %s", home.id, home.proc.returncode)
+            handoff.remove_owner(self.homes_dir, home.id, home.proc.pid)
+            home.proc = None
+            home.exited = None
+            home.next_start = time.monotonic() + RESTART_PAUSES[min(home.restarts, len(RESTART_PAUSES) - 1)]
+            home.restarts += 1
+            await self._drop_link(home)
+        if time.monotonic() < home.next_start:
+            if home.state != "unreachable":
+                self._show(home, "starting", "Its bridge stopped; starting it again shortly.")
+            return
+        home.next_start = 0
+        self._show(home, "starting", "")
+        entry = home.entry
+        if self.library is not None and entry.get("library") == home.id:
+            updated = await asyncio.to_thread(self.library.refresh_recipe, home.id, entry,
+                                              failed=home.restarts > 0, save=False)
+            if self.library._entry(home.id) != entry:
+                return  # A concurrent disconnect or edit won. Re-read it on the next tick.
+            if updated != entry:
+                self.library._write(home.id, updated)
+                home.entry = updated
+        recipe = home.entry["recipe"]
+        log_path = self._log_of(home)
+        cwd = str(Path(recipe["cwd"]).expanduser()) if isinstance(recipe.get("cwd"), str) and recipe["cwd"] \
+            else str(self.root / "bridges" / home.id)
+        try:
+            Path(log_path).parent.mkdir(parents=True, exist_ok=True)
+            log = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        except OSError as exc:
+            self._show(home, "unreachable", f"Can't open its bridge's log: {exc}")
+            home.next_start = time.monotonic() + 60
+            return
+        command = list(recipe["command"])
+        if not os.path.isabs(command[0]):
+            # "an absolute path or a program on PATH": the engine's PATH may be short, so the usual places too
+            extra = [str(Path.home() / ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin"]
+            found = shutil.which(command[0], path=os.pathsep.join([os.environ.get("PATH", ""), *extra]))
+            if found:
+                command[0] = found
+        env = {**os.environ, **{str(k): str(v) for k, v in (recipe.get("env") or {}).items()},
+               **self.extra_bridge_env,
+               "SAINT_ELMO_HOME_ID": home.id, "SAINT_ELMO_HOMES": str(self.homes_dir),
+               "SAINT_ELMO_LIVE_FILE": str(self.homes_dir / f"{home.id}.live.json"),
+               **({"FIRE_SURFACE_URL": self.surface_url} if self.surface_url else {})}
+        # Fire's window tools, for the bridge to give every chat it starts or resumes (the contract's windowTools)
+        server = window_mcp.spec(env)
+        if server is not None:
+            env[window_mcp.SPEC_ENV] = json.dumps(server)
+        if worker_process.process_groups():
+            env.setdefault(handoff.ORPHAN_ENV, str(handoff.ORPHAN_EXIT_S))
+            env[handoff.ENGINE_ENV] = str(os.getpid())
+            env[handoff.OWNER_ENV] = str(handoff.owner_path(self.homes_dir, home.id))
+        try:
+            home.proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, env=env,
+                                         start_new_session=worker_process.process_groups())
+        except OSError as exc:
+            self._show(home, "unreachable", f"Its recipe couldn't start: {exc}")
+            home.next_start = time.monotonic() + 60
+            return
+        finally:
+            os.close(log)
+        logger.info("homes: started %s's bridge (pid %s)", home.id, home.proc.pid)
+        ready = asyncio.Event()
+        home.exited = self._watch_exit(home.proc, ready)
+        self._bridge_ready[home.id] = ready
+        if worker_process.process_groups():
+            code = handoff.code_digest(self.library, home.id, home.entry)
+            await asyncio.to_thread(handoff.record_start, self.homes_dir, home.id, home.proc.pid, code,
+                                  handoff.release_folder(self.library))
+        try:
+            async with asyncio.timeout(START_WAIT_S):
+                while not home.exited.is_set():
+                    ready.clear()
+                    live = self._live(home.id)
+                    if live is not None and live.get("pid") == home.proc.pid:
+                        return
+                    await ready.wait()
+        except TimeoutError:
+            pass
+        finally:
+            self._bridge_ready.pop(home.id, None)
+        said = last_log_line(log_path)
+        said = f": {said}" if said else ""
+        if home.proc.poll() is None and self._live(home.id) is None:
+            await self._stop_bridge(home)
+            self._show(home, "unreachable", f"Its bridge wrote no live file within {START_WAIT_S:.0f} s{said} (see {log_path})")
+        elif home.proc is not None and home.proc.returncode is not None:
+            self._show(home, "unreachable", old_name.MAKE_AGAIN if "mini_elmo" in said.lower() else
+                       f"Its bridge exited with code {home.proc.returncode}{said} (see {log_path})")
+            handoff.remove_owner(self.homes_dir, home.id, home.proc.pid)
+            home.proc = None
+            home.exited = None
+        home.next_start = time.monotonic() + RESTART_PAUSES[min(home.restarts, len(RESTART_PAUSES) - 1)]
+        home.restarts += 1
+
+    def _watch_exit(self, proc: subprocess.Popen, ready: asyncio.Event) -> asyncio.Event:
+        loop = asyncio.get_running_loop()
+        exited = asyncio.Event()
+
+        def ended() -> None:
+            exited.set()
+            ready.set()
+            self._wake.set()
+
+        def wait() -> None:
+            proc.wait()
+            with contextlib.suppress(RuntimeError):  # the starting engine can exit during a handoff
+                loop.call_soon_threadsafe(ended)
+
+        threading.Thread(target=wait, name=f"bridge-exit-{proc.pid}", daemon=True).start()
+        return exited
+
+    @staticmethod
+    async def _exited(alive: Callable[[], bool], timeout_s: float) -> bool:
+        deadline = time.monotonic() + timeout_s
+        while alive():
+            if time.monotonic() > deadline:
+                return False
+            await asyncio.sleep(0.05)
+        return True
+
+    async def _adopted_exit(self, pid: int, timeout: float) -> bool:
+        with exit_notification(pid) as exited:
+            if exited is None:
+                return await self._exited(lambda: registry.pid_alive(pid), timeout)
+            try:
+                await asyncio.wait_for(exited.wait(), timeout)
+            except TimeoutError:
+                return False
+            return True
+
+    async def _stop_bridge(self, home: Home) -> None:
+        """Stop the bridge this engine started, or took over: its whole group (it leads its own session)."""
+        proc, home.proc = home.proc, None
+        exited, home.exited = home.exited, None
+        adopted, home.adopted = home.adopted, None
+        if proc is not None and proc.poll() is None:
+            async def wait(alive, timeout: float) -> bool:
+                """Until the bridge exits (its exit is heard, else looked at), or the time is up."""
+                if exited is None:
+                    return await self._exited(alive, timeout)
+                try:
+                    await asyncio.wait_for(exited.wait(), timeout)
+                except TimeoutError:
+                    return False
+                return True
+
+            await worker_process.stop_group(proc, wait)
+        elif adopted is not None:
+            proof = handoff.proven(adopted)
+            if proof is None:
+                # Alive but unreadable: never signal a process not proven ours. Its record stays for the next look.
+                logger.warning("homes: %s's bridge (pid %s) couldn't be checked, so it wasn't stopped", home.id,
+                               adopted.get("pid"))
+                return
+            if proof:
+                group = adopted["pgid"]
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.killpg(group, signal.SIGTERM)
+                if not await self._adopted_exit(adopted["pid"], 3):
+                    with contextlib.suppress(ProcessLookupError, PermissionError):
+                        if handoff.proven(adopted):
+                            os.killpg(group, signal.SIGKILL)
+                    await self._adopted_exit(adopted["pid"], 5)
+        stopped = proc.pid if proc is not None else (adopted or {}).get("pid")
+        if stopped is not None:
+            handoff.remove_owner(self.homes_dir, home.id, stopped)
+
+    # ── the agent's own chat ─────────────────────────────────────────────────
+
+    @staticmethod
+    def _find(home: Home, want) -> str | None:
+        want = str(want or "")
+        if not want or home.link is None:
+            return None
+        bare = want.split(":/", 1)[1].lstrip("/") if ":/" in want else want
+        for resource, summary in home.link.sessions.items():
+            ref = ((summary.get("_meta") or {}).get("saint-elmo/agentRef") or {}).get("id")
+            if resource in (want, f"ahp-session:/{bare}") or resource.endswith(f"/{bare}") or ref == bare:
+                return resource
+        return None
+
+    async def setup_chat(self, home_id: str, limit: int = 8) -> dict | None:
+        """The agent's own chat (entry ``setup.chat``, when it names one), read-only on the card: its title and its newest
+        messages, as Fire's transcript has them (who, words). None until the bridge lists it."""
+        from fire_engine.homes.chat import page_of
+
+        home = self.homes.get(home_id)
+        if home is None or home.link is None or not home.setup_session:
+            return None
+        link = home.link
+        client = link.client
+        session = home.setup_session
+        try:
+            if session not in client.states:
+                await client.subscribe(session)
+            state = client.states.get(session) or {}
+            channel = state.get("defaultChat") or ((state.get("chats") or [{}])[0] or {}).get("resource")
+            if channel and channel not in client.states:
+                await client.subscribe(channel)
+            chat = client.states.get(channel) or {}
+            link.setup_channels = {session}
+            if channel:
+                link.setup_channels.add(channel)
+        except Exception as exc:  # noqa: BLE001 - the card says so, the watcher goes on
+            return {"title": "", "readOnly": True, "messages": [], "error": str(exc)[:200]}
+        page = page_of(chat, 400)
+        messages = [{"role": (i["body"].get("role") or ""), "text": "".join(b.get("text") or "" for b in i["body"].get("blocks") or [])[:2000]}
+                    for i in page["items"] if i["body"].get("kind") == "message" and i["body"].get("role") in ("user", "assistant")]
+        summary = link.sessions.get(session) or {}
+        return {"title": short_title(summary.get("title"), "Its own chat"), "readOnly": True, "working": page["working"],
+                "messages": messages[-limit:]}
+
+    # ── the link ─────────────────────────────────────────────────────────────
+
+    def _summary_changed(self, home: str, session: str, before: dict, summary: dict, revision: str) -> None:
+        watched = self.homes.get(home)
+        if watched is not None and watched.stale and tree_state(before) != tree_state(summary):
+            self._wake.set()
+        for listener in self.summary_listeners:
+            try:
+                listener(home, session, before, summary, revision)
+            except Exception:
+                logger.exception("homes: notification reader failed")
+
+    def _tree_changed(self, home_id: str, membership: bool) -> None:
+        home = self.homes.get(home_id)
+        setup = (home.entry or {}).get("setup") if home is not None else None
+        if membership and isinstance(setup, dict):
+            session = self._find(home, setup.get("chat"))
+            if session != home.setup_session:
+                home.setup_session = session
+                self.on_setup(home_id)
+                self._changed()
+        for listener in self.tree_listeners:
+            listener(home_id, membership)
+
+    async def _ensure_link(self, home: Home, live: dict) -> None:
+        if home.link is not None and home.link.alive and home.link.pid == live.get("pid"):
+            return
+        await self._drop_link(home)
+        if time.monotonic() < home.next_link:
+            return
+        link = HomeLink(home.id, live, on_error=lambda text, home_id=home.id: self.note_error(home_id, text),
+                        on_summary=self._summary_changed, on_tree=self._tree_changed, on_setup=self.on_setup)
+        try:
+            await link.open()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("homes: cannot reach %s's bridge: %s", home.id, exc)
+            await link.close()
+            home.next_link = time.monotonic() + RESTART_PAUSES[min(home.link_retries, len(RESTART_PAUSES) - 1)]
+            home.link_retries += 1
+            self._show(home, "unreachable", f"Fire can't reach its bridge ({exc})")
+            return
+        if link.client.old_names and home.adopted is None:  # an agent's own bridge whose entry doesn't name a profile
+            await link.close()
+            await self._stop_bridge(home)
+            home.next_start = home.next_link = time.monotonic() + RESTART_PAUSES[-1]
+            self._show(home, "unreachable", old_name.MAKE_AGAIN)
+            return
+        if link.client.old_names and not (home.entry or {}).get("library"):
+            home.stale = True  # stopped once idle; its card then says it needs to be made again
+        home.link = link
+        home.next_link = 0
+        home.link_retries = 0
+        if link.client._reader is not None:
+            link.client._reader.add_done_callback(lambda _: self._wake.set())
+        self._changed()
+
+    async def _drop_link(self, home: Home) -> None:
+        link, home.link = home.link, None
+        if link is not None:
+            await link.close()
+            self._tree_changed(home.id, True)
+            self.on_setup(home.id)
+
+    async def _teardown(self, home: Home) -> None:
+        await self._drop_link(home)
+        await self._stop_bridge(home)
+
+    # ── what the doors read ──────────────────────────────────────────────────
+
+    def disconnect(self, home_id: str) -> tuple[int, dict]:
+        """Remove an app's entry (the rail's right-click, or apps.disconnect by voice): the watcher then stops the bridge it
+        started and the app leaves the panel. Its bridge folder stays, so its agent can connect it again. Orca, built in,
+        has no entry: its switch goes off, and the "+" card can connect it again."""
+        if home_id in BUILT_IN and not (self.homes_dir / f"{home_id}.json").exists():
+            return disconnect_built_in(self.orca_home, home_id)
+        if not ID.fullmatch(home_id or ""):
+            return 400, {"error": "That is not an app's id."}
+        entry_file = self.homes_dir / f"{home_id}.json"
+        entry = registry.read_json(entry_file)
+        if entry is None and not entry_file.exists():
+            return 404, {"error": f"No app {home_id} is connected."}
+        name = str((entry or {}).get("name") or home_id)
+        entry_file.unlink(missing_ok=True)
+        logger.info("homes: %s disconnected from Fire", home_id)
+        # At once (a second's wait reads as a failure): out of the listing and the
+        # panel now, and the watcher woken to stop its bridge rather than on its next tick.
+        if home_id in self.homes:
+            self.homes[home_id].state, self.homes[home_id].reason = "leaving", "Disconnected"
+            self._tree_changed(home_id, True)
+        self._changed()
+        self._wake.set()
+        if self.on_entries_changed is not None:
+            self.on_entries_changed()
+        return 200, {"ok": True, "id": home_id, "name": name}
+
+    def connect(self, home_id: str, *, program: str | None = None) -> tuple[int, dict]:
+        """Connect a built-in app again (the "+" card's one click): its bridge comes with Fire, so there's no paste.
+        Every other app's agent connects it, from the message on the "+" card."""
+        if self.library is not None and home_id in self.library:  # a shipped connection: its entry, then the watcher
+            status, body = self.library.connect(home_id, program=program)
+            if status == 200:
+                self._changed()
+                self._wake.set()
+                if self.on_entries_changed is not None:
+                    self.on_entries_changed()
+            return status, body
+        return connect_built_in(self.orca_home, home_id)
+
+    def listing(self, *, offers=None) -> list[dict]:
+        """Every registered home, Orca first when it's on this Mac (its bridge comes with Fire)."""
+        orca = dict(ORCA) if self.orca_home is None else self.orca_home.entry()
+        out = [orca] if orca else []
+        if self.library is not None:  # a shipped app on this Mac with no entry: the "+" card offers it
+            out.extend(self.library.rows() if offers is None else offers)
+        out.extend(home.as_json() for home in self.homes.values() if home.state not in ("leaving", "hidden"))
+        return out
+
+    def connected(self, home_id: str) -> Home | None:
+        home = self.homes.get(home_id)
+        return home if home is not None and home.state == "connected" and home.link is not None else None
+
+    def allows(self, home_id: str, what: str) -> bool:
+        """Does this connected home offer ``what`` (the core, or a capability its bridge declares)?"""
+        home = self.connected(home_id)
+        return home is not None and what in offered(home.link.client.profile)
+
+    def tree(self, home_id: str, *, selected: str | None = None) -> dict | None:
+        """The panel's tree for one home, shaped as Orca's (orca_chat.build_tree): projects › workspaces › chats,
+        newest first, a chat its bridge marks as its own test chat (``saint-elmo/check``) left out."""
+        home = self.connected(home_id)
+        if home is None:
+            return None
+        agent = (home.entry or {}).get("agent") or home_id
+        listed = [s for s in home.link.sessions.values() if not (s.get("_meta") or {}).get("saint-elmo/check")]
+        def newest(summary: dict) -> int:
+            tree_meta = (summary.get("_meta") or {}).get("saint-elmo/tree")
+            return (_ms(tree_meta.get("lastActiveAt")) if isinstance(tree_meta, dict) else None) \
+                or _ms(summary.get("modifiedAt")) or 0
+        listed.sort(key=lambda summary: -newest(summary))
+        shown = listed[:TREE_MAX_CHATS]
+        projects: dict[str, dict] = {}
+        for summary in shown:
+            meta = summary.get("_meta") or {}
+            folder = _folder(summary)
+            project = summary.get("project") or {}
+            project_id = f"{home_id}~{project.get('uri') or folder}"
+            project_name = project.get("displayName") or Path(folder).name or home_id
+            tree_meta = meta.get("saint-elmo/tree") if isinstance(meta.get("saint-elmo/tree"), dict) else {}
+            workspace_key = str(tree_meta.get("workspace") or folder)
+            state, outcome = tree_state(summary)
+            row = {"sessionId": chat_id(home_id, summary["resource"]), "title": short_title(summary.get("title")),
+                   "agent": agent, "state": state, "background": bool(tree_meta.get("background")),
+                   "outcome": outcome, "lastActiveAt": _ms(tree_meta.get("lastActiveAt")) or _ms(summary.get("modifiedAt")),
+                   "selectable": True, "home": home_id}
+            if tree_meta.get("composerPrompts") is True:
+                row["composerPrompts"] = True
+            if FOLDER_PATH.match(folder):
+                row["folder"] = folder  # where the chat runs: a door scoped to one folder shows it by this (tree-scope.ts)
+            node = projects.setdefault(project_id, {"id": project_id, "name": project_name, "workspaces": {}})
+            workspace = node["workspaces"].setdefault(workspace_key, {
+                "id": f"{home_id}~{workspace_key}",
+                # a workspace that isn't a folder (a Hermes profile) carries its own name
+                "name": str(tree_meta.get("workspaceName") or Path(workspace_key).name or workspace_key),
+                "status": None, "lastActivityAt": None, "unread": False, "pinned": False, "unregistered": False,
+                "chats": [], "closed": [], "children": []})
+            if tree_meta.get("workspaceKind") == "cwd" and folder:
+                workspace.update(kind="cwd", path=folder)
+            workspace["chats"].append(row)
+        # An app's own agents (Hermes' profiles) are workspaces even before they hold a chat: the bridge names them in
+        # its root agent (``saint-elmo/workspaces``, under ``saint-elmo/workspaceProject``), so each gets its row and +.
+        for info in ((home.link.client.states.get("ahp-root://") or {}).get("agents") or []):
+            meta = info.get("_meta") if isinstance(info, dict) and isinstance(info.get("_meta"), dict) else {}
+            spaces, where = meta.get("saint-elmo/workspaces"), meta.get("saint-elmo/workspaceProject")
+            if not isinstance(spaces, dict) or not isinstance(where, dict) or not where.get("uri"):
+                continue
+            project_id = f"{home_id}~{where['uri']}"
+            node = projects.setdefault(project_id, {"id": project_id, "name": str(where.get("displayName") or home_id),
+                                                    "workspaces": {}})
+            for key, space in spaces.items():
+                workspace = node["workspaces"].setdefault(str(key), {
+                    "id": f"{home_id}~{key}", "name": str((space or {}).get("name") or key),
+                    "status": None, "lastActivityAt": None, "unread": False, "pinned": False, "unregistered": False,
+                    "chats": [], "closed": [], "children": []})
+                workspace["keep"] = True
+        ordered = []
+        for node in projects.values():
+            workspaces = list(node["workspaces"].values())
+            for w in workspaces:
+                w["chats"].sort(key=lambda c: -(c.get("lastActiveAt") or 0))
+            newest = lambda w: max((c.get("lastActiveAt") or 0 for c in w["chats"]), default=0)  # noqa: E731
+            workspaces.sort(key=lambda w: -newest(w))
+            ordered.append({"id": node["id"], "name": node["name"], "workspaces": workspaces,
+                            "lastActiveAt": max((newest(w) for w in workspaces), default=0)})
+        ordered.sort(key=lambda p: -p["lastActiveAt"])
+        tree = {"capturedAt": int(time.time() * 1000), "selected": selected, "home": home_id, "projects": ordered}
+        if "start" in offered(home.link.client.profile):
+            # Where a new chat starts when the person names no folder (an app with no chat yet has no workspace to
+            # start in): the Fire folder, as for every agent this engine starts (fire_engine/fire_folder.py).
+            folder = str(fire_folder())
+            tree["start"] = {"worktreeId": f"{home_id}~{folder}", "name": Path(folder).name or folder, "path": folder}
+        if len(listed) > len(shown):
+            tree["more"] = len(listed) - len(shown)  # older chats left out of the panel
+        return tree
+
+
+__all__ = ["CORE_GRANTS", "Home", "HomeLink", "Homes", "chat_id", "fire_dir", "offered", "split_chat_id", "tree_state"]

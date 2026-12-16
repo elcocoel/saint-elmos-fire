@@ -1,0 +1,561 @@
+/* The looks of Orca's notices, background-task rows and
+ * inter-agent card, from stablyai/orca @ ccd4592 (MIT License, Copyright (c) 2026 Lovecast Inc.;
+ * THIRD-PARTY-NOTICES.md):
+ *   NativeChatNoticeRow.tsx: the divider (flex, gap-3, py-2, text-xs faint, 1px rules in the border colour);
+ *     command output (pre-wrap mono text-xs); faint host lines; the plan card (rounded-xl border, py-3 gap-3,
+ *     px-4, title semibold); the toned line (space-y-2; with an icon: rounded-md border bg-muted/20 p-3, the
+ *     icon size-4 mt-0.5, gap-2; warning/error/notice colours).
+ *   NativeChatProviderDetails.tsx: Details (text-xs faint; summary px-2 py-1 mono rounded-md, a › turning a
+ *     quarter when open; body mt-1 max-h-64 rounded-md border bg-muted p-2 mono).
+ *   NativeChatBackgroundTaskRun.tsx: py-0.5 faint; head min-h-6 gap-1.5, kind icon size-3.5, the state mark
+ *     (AgentStateDot sm: a 10px box, a 6px dot), the label truncated in the strong foreground, the status
+ *     ml-auto text-xs tabular; sentence and output mt-0.5 pl-7 text-xs (output mono, truncated).
+ *   NativeChatAgentMessageCard.tsx: w-full rounded-xl border bg-card; head px-3 py-1.5 gap-2, the whole head a
+ *     button; avatar size-6 round, border, bg-muted; heading text-xs muted, at most a third, truncated; senders
+ *     compact (names px-1.5, truncated); caret size-3.5 turning over when open; body px-3 pb-3.
+ * Tokens: Orca's text-sm and text-xs are both --type-item here (the overlays' type), its faint foreground
+ * --text-tertiary, its muted one --type-item-secondary-tone; borders --edge, rules --hairline, muted fills
+ * --tint, cards --row-fill. */
+
+/* The transcript's rhythm, in one place. The column spaces its direct children; no item carries an
+   outer margin or gutter of its own, so a new kind of item gets the rhythm without a rule of its own.
+   Two gaps, as Orca's transcript has them: a speaker turn and whatever sits next to it are a speaker gap
+   apart (Orca's message rows, mb-6); any two other items (cards, notices, runs, the turn bar) a box gap
+   apart (Orca's stacked cards). A speaker row is a SpeakerTurn (.mb-6 holding its .mb-1 label), bare or
+   in the row wrapper the transcript gives it. --fm-transcript-box-inset is for lists inside an item. */
+.compact-transcript-content {
+  --fm-transcript-speaker-gap: var(--space-6);
+  --fm-transcript-box-gap: var(--space-2);
+  --fm-transcript-box-inset: var(--space-1);
+}
+.compact-transcript-content .fm-transcript-box:empty { display: none; }
+.compact-transcript-content.compact-transcript-content > *,
+.compact-transcript-content.compact-transcript-content > * > .mb-6 { margin-block: 0; }
+.compact-transcript-content.compact-transcript-content > * + * { margin-block-start: var(--fm-transcript-box-gap); }
+.compact-transcript-content.compact-transcript-content > :is(.mb-6:has(> .mb-1), :has(> .mb-6 > .mb-1)) + *,
+.compact-transcript-content.compact-transcript-content > * + :is(.mb-6:has(> .mb-1), :has(> .mb-6 > .mb-1)) {
+  margin-block-start: var(--fm-transcript-speaker-gap);
+}
+
+/* Lifted artifact rows are lists of bordered cards in SpeakerTurn, spaced inside the turn. */
+.compact-transcript-content .mt-3.space-y-3:has(> .border) {
+  margin-block: 0;
+  padding-block: var(--fm-transcript-box-inset);
+}
+.compact-transcript-content .mt-3.space-y-3:has(> .border) > .border ~ .border {
+  margin-block-start: calc(2 * var(--fm-transcript-box-inset));
+}
+
+/* An operator's attached cards follow their owner's prose by the speaker gap. */
+.compact-transcript-content [data-rail-item] > .mb-6 > :not(.fm-text-attachments) + :is(.fm-text-attachments, .mt-3.space-y-3) {
+  margin-block-start: var(--fm-transcript-speaker-gap);
+}
+
+/* ─── Divider ──────────────────────────────────────────────────────────── */
+
+.fm-notice-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  color: var(--text-tertiary);
+  font: var(--type-item);
+}
+.fm-notice-divider-rule { height: var(--stroke); flex: 1; background: var(--hairline); }
+.fm-notice-divider-label { min-width: 0; overflow-wrap: anywhere; text-align: center; }
+/* Orca 1.4.309 NativeChatAutomaticSwitchDivider running: the label shimmers while Orca switches accounts. */
+.fm-notice-divider-label[data-running] { animation: fm-notice-pulse var(--duration-pulse) var(--ease-pulse) infinite; }
+@keyframes fm-notice-pulse {
+  50% { opacity: var(--opacity-pulse); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fm-notice-divider-label[data-running] { animation: none; }
+}
+
+/* Orca v1.4.301 NativeChatCompactionRow: centered, gap-2.5 py-1 text-xs faint; the mark size-3 with gap-1.5;
+   two w-7 rules, each fading in toward the label. */
+.fm-notice-compaction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  color: var(--text-tertiary);
+  font: var(--type-item);
+}
+.fm-notice-compaction-rule {
+  width: var(--space-6);
+  height: var(--stroke);
+  flex: none;
+  background: linear-gradient(to right, transparent, var(--hairline));
+}
+.fm-notice-compaction-rule[data-side='end'] { background: linear-gradient(to left, transparent, var(--hairline)); }
+.fm-notice-compaction-label { display: inline-flex; min-width: 0; align-items: center; gap: var(--space-1); }
+.fm-notice-compaction-icon { width: var(--icon-md); height: var(--icon-md); flex: none; }
+.fm-notice-compaction-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-notice-compaction-sizes { font-variant-numeric: tabular-nums; }
+
+/* Orca v1.4.301 BotTidyUpLine and NativeChatMemoryUpdatedRow: a faint text-sm line; the memory line is the
+   chat's collapsible trigger (py-0.5, gap-1, the caret size-3.5 turning a quarter when open), and opens to a
+   receipt (mt-1, a heavy rule on its left, py-1 pl-3, rows space-y-2 in the chat's foreground; each row's label
+   text-xs faint, a changed note's name mono). */
+.fm-notice-quiet {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  color: var(--text-tertiary);
+  font: var(--type-item);
+  overflow-wrap: anywhere;
+}
+.fm-notice-memory { min-width: 0; max-width: 100%; color: var(--text-tertiary); font: var(--type-item); }
+.fm-notice-memory-summary {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  list-style: none;
+}
+.fm-notice-memory-summary::-webkit-details-marker { display: none; }
+.fm-notice-memory-summary:hover { color: var(--text-primary); }
+.fm-notice-memory-summary:focus-visible { outline: 0; box-shadow: inset 0 0 0 var(--stroke-heavy) var(--border-focus); }
+.fm-notice-memory-text { min-width: 0; }
+.fm-notice-memory-caret {
+  width: var(--icon-menu);
+  height: var(--icon-menu);
+  flex: none;
+  transition: rotate var(--touch-duration) var(--touch-ease-color);
+}
+.fm-notice-memory[open] .fm-notice-memory-caret { rotate: 90deg; }
+.fm-notice-memory-receipt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+  border-left: var(--stroke-heavy) solid var(--hairline);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.fm-notice-memory-receipt p { margin: 0; }
+.fm-notice-memory-label { margin-right: var(--space-2); color: var(--text-tertiary); }
+.fm-notice-memory-note { font: var(--type-meta); }
+
+/* ─── Lines ────────────────────────────────────────────────────────────── */
+
+.fm-notice-line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+}
+.fm-notice-line[data-boxed] {
+  padding: var(--space-3);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-row);
+  background: var(--tint);
+}
+.fm-notice-line[data-tone='warning'] { color: var(--status-warning); }
+.fm-notice-line[data-tone='error'] { color: var(--status-error); }
+.fm-notice-line[data-tone='notice'] { color: var(--text-tertiary); }
+.fm-notice-line-row { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; }
+.fm-notice-line-icon {
+  width: var(--icon-menu);
+  height: var(--icon-menu);
+  flex: none;
+  margin-top: calc(var(--space-1) / 4);
+}
+.fm-notice-line-text { flex: 1; min-width: 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.fm-notice-aside {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text-tertiary);
+  font: var(--type-item-secondary);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.fm-notice-prose { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.fm-notice-command {
+  margin: 0;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ─── Plan ─────────────────────────────────────────────────────────────── */
+
+.fm-notice-plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-control);
+  background: var(--row-fill);
+  color: var(--type-item-tone);
+  font: var(--type-item);
+}
+.fm-notice-plan-title { font-weight: var(--font-weight-semibold); line-height: var(--line-height-none); }
+.fm-notice-plan-body { min-width: 0; line-height: var(--line-height-relaxed); }
+
+/* ─── Details ──────────────────────────────────────────────────────────── */
+
+.fm-notice-details { color: var(--text-tertiary); font: var(--type-item); }
+.fm-notice-details-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-row);
+  font-family: var(--font-mono);
+  list-style: none;
+  cursor: pointer;
+}
+.fm-notice-details-summary::-webkit-details-marker { display: none; }
+.fm-notice-details-summary:hover { background: var(--tint); }
+.fm-notice-details-summary:focus-visible { outline: 0; box-shadow: inset 0 0 0 var(--stroke-heavy) var(--border-focus); }
+.fm-notice-details-chevron { transition: rotate var(--touch-duration) var(--touch-ease-color); }
+.fm-notice-details[open] .fm-notice-details-chevron { rotate: 90deg; }
+.fm-notice-details-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-notice-details-body {
+  max-height: calc(var(--space-8) * 8);
+  margin: var(--space-1) 0 0;
+  overflow: auto;
+  padding: var(--space-2);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-row);
+  background: var(--tint);
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fm-notice-details-body[data-format='message'] { font-family: inherit; white-space: normal; }
+.fm-notice-link { color: var(--text-primary); text-decoration: underline; }
+.fm-notice-details-body[data-tone='warning'] { color: var(--status-warning); }
+.fm-notice-details-body[data-tone='error'] { color: var(--status-error); }
+
+/* ─── Background tasks ─────────────────────────────────────────────────── */
+
+.fm-notice-tasks { display: flex; flex-direction: column; min-width: 0; }
+.fm-notice-task {
+  min-width: 0;
+  padding: calc(var(--space-1) / 2) 0;
+  color: var(--text-tertiary);
+  font: var(--type-item);
+}
+.fm-notice-task-head {
+  display: flex;
+  min-width: 0;
+  min-height: var(--space-6);
+  align-items: center;
+  gap: calc(var(--space-1) * 1.5);
+}
+.fm-notice-task-kind { width: var(--icon-menu); height: var(--icon-menu); flex: none; color: var(--text-tertiary); }
+.fm-notice-task-label {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--type-item-tone);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fm-notice-task-status {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-tertiary);
+  font: var(--type-item-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.fm-notice-task-sentence,
+.fm-notice-task-output {
+  margin: calc(var(--space-1) / 2) 0 0;
+  padding-left: calc(var(--space-6) + var(--space-1));
+  font: var(--type-item-secondary);
+}
+.fm-notice-task[data-state='blocked'] .fm-notice-task-sentence { color: var(--status-error); }
+.fm-notice-task-output { overflow: hidden; font-family: var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+/* A sent session request (Orca v1.4.301 NativeChatSentSessionRequest): the heading keeps its width; the chat's
+   name and the subject share the rest, each no wider than itself (NATIVE_CHAT_ROW_SHARE). */
+.fm-notice-request-heading { flex: none; }
+.fm-notice-request-share { flex: 1 1 0%; min-width: 0; max-width: fit-content; }
+.fm-notice-request-subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Subagents (Orca v1.4.301 NativeChatSubagentRun): the task row, opening to what the subagent is doing or its
+   result, then its role and model (a quiet box like Orca's event details, rounded, the muted fill, about eight
+   lines before it scrolls). A roster's rows sit under its summary, indented as its details. */
+.fm-subagent > summary { list-style: none; cursor: pointer; border-radius: var(--radius-row); }
+.fm-subagent > summary::-webkit-details-marker { display: none; }
+.fm-subagent > summary:hover { background: var(--tint); }
+.fm-subagent > summary:focus-visible { outline: 0; box-shadow: inset 0 0 0 var(--stroke-heavy) var(--border-focus); }
+.fm-subagent > summary .fm-notice-details-chevron { flex: none; transition: rotate var(--touch-duration) var(--touch-ease-color); }
+.fm-subagent[open] > summary .fm-notice-details-chevron { rotate: 90deg; }
+.fm-subagent-rows { display: flex; flex-direction: column; padding-left: calc(var(--space-6) + var(--space-1)); }
+.fm-subagent-body {
+  display: flex;
+  max-height: calc(var(--space-8) * 8);
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: calc(var(--space-1) / 2) 0 var(--space-1) calc(var(--space-6) + var(--space-1));
+  overflow: auto;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--tint);
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  overflow-wrap: anywhere;
+}
+.fm-subagent-step, .fm-subagent-result, .fm-subagent-facts { margin: 0; }
+.fm-subagent-result { white-space: pre-wrap; }
+.fm-subagent-facts { color: var(--text-tertiary); font: var(--type-item-secondary); }
+/* Inside a reply (under its header, above its words): the reply's own gap below. */
+.fm-reply-lead { margin-bottom: var(--space-2); }
+
+/* AgentStateDot, size sm: a 10px box; a 6px dot, or a 10px glyph. */
+.fm-notice-state {
+  display: inline-flex;
+  width: calc(var(--space-2) + var(--space-1) / 2);
+  height: calc(var(--space-2) + var(--space-1) / 2);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+.fm-notice-state-icon { width: 100%; height: 100%; }
+.fm-notice-state-dot {
+  display: block;
+  width: calc(var(--space-1) * 1.5);
+  height: calc(var(--space-1) * 1.5);
+  border-radius: var(--radius-full);
+  background: var(--edge-strong);
+}
+.fm-notice-state[data-state='working'],
+.fm-notice-state[data-state='monitoring'] { color: var(--status-progress); }
+.fm-notice-state[data-state='done'] { color: var(--status-success); }
+.fm-notice-state[data-state='unverifiable'],
+.fm-notice-state[data-state='waiting'] { color: var(--status-warning); }
+.fm-notice-state[data-state='blocked'] .fm-notice-state-dot { background: var(--status-error); }
+/* A working command's still dot (Orca 1.4.309): the working colour, no motion. */
+.fm-notice-state[data-state='working'] .fm-notice-state-dot { background: currentColor; }
+.fm-notice-state-spin { animation: fm-notice-spin 1s linear infinite; }
+@keyframes fm-notice-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .fm-notice-memory-caret { transition: none; }
+  .fm-notice-state-spin { animation: none; } }
+
+/* ─── Inter-agent card ─────────────────────────────────────────────────── */
+
+.fm-agent-card {
+  width: 100%;
+  min-width: 0;
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-control);
+  background: var(--row-fill);
+  color: var(--type-item-tone);
+  font: var(--type-item);
+}
+.fm-agent-card-head {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  padding: calc(var(--space-1) * 1.5) var(--space-3);
+}
+/* The whole head is the toggle; what sits on it lets clicks through. */
+.fm-agent-card-toggle {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  cursor: pointer;
+}
+.fm-agent-card-toggle:focus-visible { outline: 0; box-shadow: inset 0 0 0 var(--stroke-heavy) var(--border-focus); }
+.fm-agent-card-avatar,
+.fm-agent-card-heading,
+.fm-agent-card-senders,
+.fm-agent-card-caret { pointer-events: none; }
+.fm-agent-card-avatar {
+  display: flex;
+  width: var(--space-6);
+  height: var(--space-6);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-full);
+  background: var(--tint);
+  color: var(--text-secondary);
+  font: var(--type-badge);
+}
+.fm-agent-card-heading {
+  max-width: 33.333%;
+  flex: none;
+  overflow: hidden;
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Orca v1.4.301 item mail: the to-do mark (size-3.5, faint) in place of an avatar, and "Item update" in the
+   item tone, given the room the sender names would take. */
+.fm-agent-card-avatar[data-item-mail] { border-color: transparent; background: transparent; color: var(--text-tertiary); }
+.fm-agent-card-avatar[data-item-mail] svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-agent-card-heading[data-item-mail] { max-width: none; flex: 1; color: var(--type-item-tone); }
+.fm-agent-card-senders {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1;
+  flex-wrap: nowrap;
+  align-items: center;
+  color: var(--type-item-tone);
+}
+.fm-agent-card-sender {
+  min-width: 0;
+  max-width: fit-content;
+  flex: 1 1 0;
+  overflow: hidden;
+  padding: 0 calc(var(--space-1) * 1.5);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fm-agent-card-more { flex: none; }
+.fm-agent-card-caret {
+  width: var(--icon-menu);
+  height: var(--icon-menu);
+  flex: none;
+  color: var(--type-item-secondary-tone);
+  transition: rotate var(--touch-duration) var(--touch-ease-color);
+}
+.fm-agent-card[data-state='open'] .fm-agent-card-caret { rotate: 180deg; }
+.fm-agent-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 var(--space-3) var(--space-3);
+}
+.fm-agent-card-body[hidden] { display: none; }
+.fm-agent-card-prose { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+
+/* ─── Approval card (OrcaApprovalCard.tsx, Orca's NativeChatApprovalCard in this card's language) ──
+   The inter-agent card's box, head and body; the shield in its avatar slot; the request's title as the head's words;
+   the detail as the tool run's command block (native-chat-tool-run.css .fm-tool-line-command); the choices as
+   Orca's buttons (text-sm semibold, px-4 py-1.5), the primary in the accent as the queue's Save and the hand-off's
+   Start draw it. It is the transcript's newest item, so it brings its own space below, as the inter-agent card does. */
+.fm-approval-head { align-items: flex-start; }
+.fm-approval-head .fm-agent-card-avatar svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-approval-title {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  align-self: center;
+  color: var(--text-primary);
+  font: var(--type-item);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+.fm-approval-detail {
+  margin: 0;
+  max-height: calc(var(--space-8) * 8);
+  overflow: auto;
+  scrollbar-width: thin;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-row);
+  background: var(--tint);
+  padding: var(--space-2);
+  font: var(--font-weight-normal) var(--font-size-sm)/var(--line-height-snug) var(--font-mono);
+  color: var(--type-item-tone);
+  user-select: text;
+}
+.fm-approval-note { margin: 0; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+.fm-approval-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.fm-approval-button {
+  display: inline-flex;
+  min-height: var(--overlay-control-height);
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--space-1) * 1.5) var(--space-4);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-row);
+  background: var(--surface-card);
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+.fm-approval-button:hover:not(:disabled) { background: var(--tint); color: var(--text-primary); }
+.fm-approval-button[data-primary='true'] { border-color: transparent; background: var(--accent); color: var(--accent-foreground); }
+.fm-approval-button[data-primary='true']:hover:not(:disabled) { background: var(--accent); color: var(--accent-foreground); filter: brightness(1.05); }
+.fm-approval-button:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-approval-button:disabled { opacity: var(--opacity-disabled); cursor: wait; }
+
+.fm-transcript-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--type-item-secondary-tone);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-row);
+  padding: var(--space-1);
+  flex: none;
+}
+.fm-transcript-action:hover:not(:disabled) {
+  background: var(--accent-subtle);
+  color: var(--text-primary);
+}
+.fm-transcript-action:disabled { opacity: var(--opacity-disabled); }
+.fm-transcript-action svg { width: var(--space-4); height: var(--space-4); }
+
+.fm-question-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3) 0;
+}
+.fm-question-body { display: grid; gap: var(--space-2); }
+.fm-question-option,
+.fm-question-body input,
+.fm-question-body textarea {
+  border: var(--overlay-divider);
+  background: var(--background);
+  color: var(--text-primary);
+  border-radius: var(--radius-row);
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+}
+.fm-question-option {
+  display: grid;
+  gap: var(--space-1);
+  text-align: start;
+}
+.fm-question-option small { color: var(--type-item-secondary-tone); }
+.fm-question-option:hover,
+.fm-question-option[aria-pressed='true'] { background: var(--accent-subtle); }
+.fm-rewind-action { display: flex; margin-inline-start: auto; opacity: 0; }
+[data-rail-item]:hover .fm-rewind-action,
+[data-rail-item]:focus-within .fm-rewind-action { opacity: 1; }
+
+.fm-agent-card-jump {
+  position: relative;
+  pointer-events: auto;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  text-decoration: underline;
+  cursor: pointer;
+}

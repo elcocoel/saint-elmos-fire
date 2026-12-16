@@ -1,0 +1,62 @@
+dest	source	mode	role	sha256	modifications
+LICENSE	LICENSE	A	asset	ff1b611f80580d49f4b97e93a97b24eb050b0671b26b8afe16341fab699112f3	none
+src/shared/clipboard/clipboard-text.ts	src/shared/clipboard/clipboard-text.ts	V	runtime	f0e1c57b0c6c01a5524989890bc7bfe39904be6ad37f89863bb2482c8da56c66	none
+src/shared/concurrency/event-loop-yield.ts	src/shared/concurrency/event-loop-yield.ts	V	runtime	7ec005580342bf49b82c5eadfa5eb606dce97aba8382252a5695ddc92549bdf9	none
+src/shared/execution-host/execution-host.ts	src/shared/execution-host/execution-host.ts	V	runtime	38b801a7425d3fff254a3bea9a94869538e0c290f6e344dc464dc973420b5878	none
+src/shared/file-access/cross-platform-path.ts	src/shared/file-access/cross-platform-path.ts	V	runtime	01eaa5cb09e49a3b274121c66a9e3a041a986c6e968c0d5f77401de5d8b055de	none
+src/shared/file-access/wsl-paths.ts	src/shared/file-access/wsl-paths.ts	V	runtime	f00faf0c68409f91b90efd72a9cf7eb3be008d28f8e3797d27f6a5aaec9ca8e3	none
+src/shared/folder-workspaces/folder-workspace-types.ts	src/shared/folder-workspaces/folder-workspace-types.ts	S	type	f7a4b69782ee3ec106c13e242daca1b814bb25384853ea753c529acf7bb90dd1	Orca's folder workspace record type reaches the worktree types. The carried folder-workspace identity code reads it as a type only; the shim makes it opaque.
+src/shared/folder-workspaces/folder-workspace-worktree.ts	src/shared/folder-workspaces/folder-workspace-worktree.ts	V	runtime	3f6459a139bd2853859f95234664b06fdbf92aa1f31db76c8e4bf3ea0aca9a49	none
+src/shared/git/refs/branch-ref-label.ts	src/shared/git/refs/branch-ref-label.ts	V	runtime	7ace4cffa2aa5cc619e4c457298f01ecae58ef6d4cc8a44942c1f735702580e7	none
+src/shared/git/remotes/git-remote-host-alias.ts	src/shared/git/remotes/git-remote-host-alias.ts	V	runtime	5b48b3d389b7da8bf8f66ae1e506c6ab7a451e8c86f45cf764482b62f37fbd49	none
+src/shared/git/remotes/public-forge-host.ts	src/shared/git/remotes/public-forge-host.ts	V	runtime	935ea4949e42cb9342e9ad7c162ffc25ad4c9fb4e33472f359bda72d23c1de09	none
+src/shared/github/repositories/links.ts	src/shared/github/repositories/links.ts	V	runtime	ad91f821f04b3feec1aedfc7f75e22d915869425113f94bf8033cb7982035798	none
+src/shared/github/repositories/repository-identity-key.ts	src/shared/github/repositories/repository-identity-key.ts	V	runtime	b2746825f95455e23f6d4d503df6ee24fac77605d8ee022f60ef4b5f748960b0	none
+src/shared/jira/jira-issue-url.ts	src/shared/jira/jira-issue-url.ts	V	runtime	654eb4d35347124958ce2484bf0b2c350cfb702a0c91ba4d0ed7bce7ae5e949e	none
+src/shared/jira/jira-types.ts	src/shared/jira/jira-types.ts	S	type	3f35a87cc78cee75a7d98007bf8fd294deade67ff01d11f7069e2d9f0231de51	Orca's Jira types. The carried work-item link code reads two of them as types only; the shim makes them opaque.
+src/shared/linear/issue-types.ts	src/shared/linear/issue-types.ts	S	type	396d0ddb77b08ec1d7448440aa787e706845292f8fbd1102c88198b42eba1dc7	Orca's Linear issue type. The carried work-item link code reads it as a type only; the shim makes it opaque.
+src/shared/linear/links.ts	src/shared/linear/links.ts	V	runtime	0b9492bc0f60f14525312abfdf7e34379586180c333c7fa4387e7ffa93eac8ee	none
+src/shared/linear/workspace-types.ts	src/shared/linear/workspace-types.ts	S	type	68557cdba6cc25753540bb414e63ec2da5bcb718e4162ebbf5304a64794ad93a	Orca's Linear workspace types. The carried work-item link code reads two of them as types only; the shim makes them opaque.
+src/shared/new-workspace/gitlab-links.ts	src/shared/new-workspace/gitlab-links.ts	V	runtime	f1b39a98c22ec4834d3f982ad0261126f0be03e5b98216ea2720943c1fc8cc7c	none
+src/shared/new-workspace/work-item-link-query-bounds.ts	src/shared/new-workspace/work-item-link-query-bounds.ts	V	runtime	f8e495dec33c7a167ba347144140d482cfb1b0b8af752f61193faa8ec8b5d1d4	none
+src/shared/new-workspace/work-item-lookup-text.ts	src/shared/new-workspace/work-item-lookup-text.ts	V	runtime	45f53cbc4eb2a4a0dba36178c5940425b6518f0d88eee1f5ffa9e86ddae7164f	none
+src/shared/new-workspace/workspace-source.ts	src/shared/new-workspace/workspace-source.ts	V	runtime	1b9f2c1f64ca0de234c03d2bb77f4986b8bce7f5174ee861228e022a864901e0	none
+src/shared/project/project-types.ts	src/shared/project/project-types.ts	S	type	712959f1d7a10e1f2c45b8fe99b99c62f6dc18887f8878ecb9487684d499f8d9	Orca's project types reach the repository and host types. The carried task-provider code reads ProjectProviderIdentity as a type only; the shim declares it as Orca's file does (lines 34-39).
+src/shared/remote-runtime/ssh/ssh-pty-id.ts	src/shared/remote-runtime/ssh/ssh-pty-id.ts	V	runtime	3fcc0dc5e8bfb2a13f80f8b556d3a7d09937ba84a735c6029cde1a22bcc99d68	none
+src/shared/repository/repo-kind.ts	src/shared/repository/repo-kind.ts	V	runtime	1887bdf412563c099f0c3b81a932729ea4c9e0b8fa0dd858e38fed5e99eb9293	none
+src/shared/repository/repo-types.ts	src/shared/repository/repo-types.ts	S	type	bf1d772a6351915139fc951deee19cc2f89d48eb7c8cba93c8efd25e1dd67b42	Orca's repository record type reaches the git, host and project types. The carried identity code reads Repo as a type only; the shim makes it opaque.
+src/shared/settings/global-settings-types.ts	src/shared/settings/global-settings-types.ts	S	type	d992e180c348a21a35764dd5c519222875a7f95e42bfee0a570dab62d427462f	Orca's settings type reaches every settings section's types. The carried execution-host and task-source code read GlobalSettings as a type only; the shim makes it opaque.
+src/shared/terminal/pty/lifecycle/pty-session-id-format.ts	src/shared/terminal/pty/lifecycle/pty-session-id-format.ts	V	runtime	8603844cc53c47c0dc6d281daeef40d6204a437ad7b1bf3f18b8441f35378c33	none
+src/shared/text/latin-accent-folding.ts	src/shared/text/latin-accent-folding.ts	V	runtime	0930c7e0a00aa55b8dafc67de72706190990a3279653a55841ad7eed00b3d00b	none
+src/shared/text/regex-escaping.ts	src/shared/text/regex-escaping.ts	V	runtime	25c705cae7faf317eafdf354b9d9be474262750605a1d23f84e6671e035c835b	none
+src/shared/text/utf8-byte-limits.ts	src/shared/text/utf8-byte-limits.ts	V	runtime	119247a404d74a4ba6a311cc4e1f6e1d9502e16926fc23d1f803baa282331fc6	none
+src/shared/ui-chrome/ui-chrome-types.ts	src/shared/ui-chrome/ui-chrome-types.ts	S	type	77dbff0f1815c4fd38c5c3187fd1357e41527e6f547939a5d4ceff612af6504e	Orca's UI chrome types. The carried workspace name code reads JiraIssueKeyCasing as a type only; the shim makes it opaque.
+src/shared/validation/positive-safe-integer.ts	src/shared/validation/positive-safe-integer.ts	V	runtime	224b621cfe237390dcf2f81db66eab5c5c0886320dbde484c038edc9ccfdb871	none
+src/shared/window-ownership/window-claim-codec.ts	src/shared/window-ownership/window-claim-codec.ts	V	runtime	6298850e1da8c1ba0b539a68ce3afb6893e18b18ee5bfe69e4874916eb583da8	none
+src/shared/window-ownership/window-claim-mutations.ts	src/shared/window-ownership/window-claim-mutations.ts	V	runtime	f4d12a14a126f8e145c83286f2361f488219f75f4947f7f6a52ee6e39e845184	none
+src/shared/window-ownership/window-claim-types.ts	src/shared/window-ownership/window-claim-types.ts	V	runtime	edd8c7f0c07b97f19af4a56c33d80e5fce3a532b1f4b072062291973a5f6170e	none
+src/shared/window-ownership/window-claims.ts	src/shared/window-ownership/window-claims.ts	V	runtime	df66cd5d07be126ff40b4fb8da819376cdf0d8493119931e87903101f5c1a05e	none
+src/shared/window-ownership/window-split-selection.ts	src/shared/window-ownership/window-split-selection.ts	V	runtime	17a5c69003dc06b4b8532553ead7745610e9cb82dd23623ae48beeb85d61912d	none
+src/shared/work-items/task-provider-identity.ts	src/shared/work-items/task-provider-identity.ts	V	runtime	1620cbd1b5b2e949675c2ce6d58068861e5e202906d8e8728617c118005e18c0	none
+src/shared/work-items/task-providers.ts	src/shared/work-items/task-providers.ts	V	runtime	cd744462b4e9656487720332315890b8096201b6e33846c663ddc87601a40692	none
+src/shared/work-items/task-source-context.ts	src/shared/work-items/task-source-context.ts	V	runtime	cca6bc7b07b18a4443d8b69157d06c0bb712afecdbe54d8af4871c509af5d5fd	none
+src/shared/workspace-attachments/workspace-attachment-legacy.ts	src/shared/workspace-attachments/workspace-attachment-legacy.ts	V	runtime	f46e3ee4bd771de7965c77baf4c881fd01394e9c66db554c61329c718ab5b054	none
+src/shared/workspace-attachments/workspace-attachment-mutation.ts	src/shared/workspace-attachments/workspace-attachment-mutation.ts	V	runtime	56ef409a6f12205b759991de219a022009f9b8916444255cdae5d81a29be5e9c	none
+src/shared/workspace-attachments/workspace-attachment-normalization.ts	src/shared/workspace-attachments/workspace-attachment-normalization.ts	V	runtime	b39d131bb94b0b87f9b6e96933a4b8f08ed1867bb490581884c2794a124f5214	none
+src/shared/workspace-attachments/workspace-attachment-origins.ts	src/shared/workspace-attachments/workspace-attachment-origins.ts	V	runtime	89d943f2b52fe970c1d4997414eb516e993e2d8b5737dc03a3a84c09648e45c8	none
+src/shared/workspace-attachments/workspace-attachment-removal.ts	src/shared/workspace-attachments/workspace-attachment-removal.ts	V	runtime	ce7531ce1a605e8f6ae46a0d77ece5fca21e0e5cc2b2c82af2a498fc40f203d2	none
+src/shared/workspace-attachments/workspace-attachments.ts	src/shared/workspace-attachments/workspace-attachments.ts	V	runtime	f14e0171c49d1ad9408579898070736fa9d337dcde932e06f6079bae09113e82	none
+src/shared/workspace-attachments/workspace-linked-item-source-context.ts	src/shared/workspace-attachments/workspace-linked-item-source-context.ts	V	runtime	1df2846bb268f725b222af5697f3fe9473faa4d0eb5225fcc13b912849e521e8	none
+src/shared/workspace-attachments/workspace-linked-item.ts	src/shared/workspace-attachments/workspace-linked-item.ts	V	runtime	2d66468dac9239ee456cccad4eb72681c4b9d09178fd1b7ecce66321f063d632	none
+src/shared/workspace-attachments/workspace-reference-identity.ts	src/shared/workspace-attachments/workspace-reference-identity.ts	V	runtime	62af6e73bd273f8d7997ebc9a8dc957801c810622b8975ed0e5e3f9a13db8922	none
+src/shared/workspace-layout/tab-groups/tab-types.ts	src/shared/workspace-layout/tab-groups/tab-types.ts	S	type	6c3cf6d2f5abaa43ff84042586464ddb20d139b2ece7096ef71e92e175027c05	Orca's tab types reach the editor, terminal and agent session types. The carried split selection code reads WorkspaceVisibleTabType as a type only; the shim makes it opaque.
+src/shared/workspace/identity/floating-workspace-id.ts	src/shared/workspace/identity/floating-workspace-id.ts	V	runtime	32d3c25853a9fcd21126f728f7ff9a6df6303007a4a901ec0b30e37c5c660658	none
+src/shared/workspace/identity/person-workspace-key.ts	src/shared/workspace/identity/person-workspace-key.ts	V	runtime	1c7561065a19f00274b81fe5a4373077ceda611608d1ff7b4ce716e1d11dac12	none
+src/shared/workspace/identity/workspace-creator-provenance.ts	src/shared/workspace/identity/workspace-creator-provenance.ts	V	runtime	a7091a330d843109cc91f8d018ac6108d6328b86e110708a959f338cded6b0b2	none
+src/shared/workspace/identity/workspace-scope.ts	src/shared/workspace/identity/workspace-scope.ts	V	runtime	4b9bec50825a156d16102a07b00bef6ac1c1d398a494e985246bfe631ae1ba3c	none
+src/shared/workspace/naming/workspace-name-text-scanner.ts	src/shared/workspace/naming/workspace-name-text-scanner.ts	V	runtime	c20730dc868cfcffe55364163ea7b31122a006b743b7ae4dd5593f7d1f7655ac	none
+src/shared/workspace/naming/workspace-name.ts	src/shared/workspace/naming/workspace-name.ts	V	runtime	be735596cc35e598e722edcfb8bf69d756b2edf5096feec9fee096cbe3a2a76d	none
+src/shared/worktree/host-qualified-identity.ts	src/shared/worktree/host-qualified-identity.ts	V	runtime	42d3cdd6a9470a238b32ab6c027becbb98ed719e5963d69af708b07c9180250c	none
+src/shared/worktree/id.ts	src/shared/worktree/id.ts	V	runtime	f78d1cdcedfea453053fa9ef8a3afd4d206e0c00f9a55234f85f96c7539fea30	none
+src/shared/worktree/meta-types.ts	src/shared/worktree/meta-types.ts	S	type	3e5ea2717f5bb1bf28d47c24ab85d19c5c49411c6e521625c5652c8db1b03811	Orca's worktree metadata type reaches the attachment and agent types. The carried attachment code reads WorktreeMeta as a type only; the shim makes it opaque.
+src/shared/worktree/types.ts	src/shared/worktree/types.ts	S	type	cc8b0e8c613c5a09ec1faa8c2658569320120262976e8beb6c359ac3b60cf45b	Orca's worktree types re-export most of Orca's shared types (1000 files). The carried claim, identity and attachment code reads five of them as types only; the shim declares the three whose fields it reads as Orca's file does (WorkspaceAttachmentOrigin, WorkspaceAttachment, WorkspaceLinkedItem, lines 14-49) and makes Worktree and WorkspaceCreatorProvenance opaque.

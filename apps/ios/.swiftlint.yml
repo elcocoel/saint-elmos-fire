@@ -1,0 +1,8 @@
+# Fire for iPhone keeps apps/mac's style: 4-space indents, lines up to 140.
+line_length:
+  warning: 140
+  error: 200
+# swift-format owns layout (.swift-format): it adds trailing commas and wraps long signatures before the brace.
+disabled_rules:
+  - trailing_comma
+  - opening_brace

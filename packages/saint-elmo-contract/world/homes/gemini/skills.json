@@ -1,0 +1,20 @@
+{
+  "version": 1, "home": "gemini", "section": "skills", "kind": "list-with-details",
+  "families": ["chats"],
+  "header": {
+    "title": "Skills",
+    "search": {"label": "Find a skill", "fields": ["name", "description"]},
+    "group": [{"id": "state", "label": "Status", "field": "group", "format": "text", "order": ["Available Agent Skills", "Disabled Skills"]}]
+  },
+  "collections": [{"id": "skills", "family": "chats", "entity": "agentSkill", "scope": "workspace",
+    "row": {"title": "name", "fallback": "Skill", "excerpt": "description"}}],
+  "detail": {
+    "badges": [{"id":"builtin","label":"Built-in","when":{"field":"builtin","in":[true]}}],
+    "fields": [{"field":"origin","format":"text","label":"Source"}],
+    "blocks": [{"id":"location","label":"Location","kind":"text","field":"path","mark":true},
+               {"id":"description","label":"Description","kind":"text","field":"description"}]
+  },
+  "actions": [],
+  "states": {"empty":"No skills available.","noMatches":"No matching skills.","loading":"Loading skills…",
+    "unavailable":"Gemini CLI could not load skills.","previewEmpty":"No skill description.","actionFailed":"Gemini CLI could not complete the action."}
+}

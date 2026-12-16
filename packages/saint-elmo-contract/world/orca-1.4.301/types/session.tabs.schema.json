@@ -1,0 +1,6853 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "session.tabs",
+  "$defs": {
+    "RuntimeMobileSessionTabCloseResult_1": {
+      "type": "object",
+      "properties": {
+        "closed": {
+          "const": true
+        },
+        "retirementConfirmed": {
+          "const": true
+        },
+        "refused": {
+          "const": true
+        },
+        "refusalReason": {
+          "anyOf": [
+            {
+              "const": "missing-intent"
+            },
+            {
+              "const": "stale-publication"
+            },
+            {
+              "const": "stale-terminal"
+            },
+            {
+              "const": "live-host-pty"
+            },
+            {
+              "const": "unknown-liveness"
+            },
+            {
+              "const": "retirement-owner"
+            }
+          ]
+        },
+        "snapshotRepublished": {
+          "const": true
+        }
+      },
+      "required": [
+        "closed"
+      ]
+    },
+    "MobileSessionTabCloseOutcome_2": {
+      "type": "object",
+      "properties": {
+        "closed": {
+          "const": true
+        },
+        "retirementConfirmed": {
+          "const": true
+        },
+        "refused": {
+          "const": true
+        },
+        "refusalReason": {
+          "anyOf": [
+            {
+              "const": "missing-intent"
+            },
+            {
+              "const": "stale-publication"
+            },
+            {
+              "const": "stale-terminal"
+            },
+            {
+              "const": "live-host-pty"
+            },
+            {
+              "const": "unknown-liveness"
+            },
+            {
+              "const": "retirement-owner"
+            }
+          ]
+        },
+        "snapshotRepublished": {
+          "const": true
+        }
+      },
+      "required": [
+        "closed"
+      ]
+    },
+    "RuntimeMobileSessionTabsResult_3": {
+      "type": "object",
+      "properties": {
+        "agentSenderAssociations": {
+          "$ref": "#/$defs/AgentSenderPublication_4"
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "initialSurfaceLaunch": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "navigationIntent": {
+          "const": "follow"
+        },
+        "activeGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "file"
+            },
+            {
+              "const": "markdown"
+            },
+            {
+              "const": "browser"
+            },
+            {
+              "const": "agent-session"
+            }
+          ]
+        },
+        "tabGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabGroup_10"
+          }
+        },
+        "tabGroupLayout": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "retiredTerminalSurfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"
+          }
+        },
+        "tabs": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Object_14"
+              },
+              {
+                "$ref": "#/$defs/Object_36"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionMarkdownTab_37"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionFileTab_38"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionBrowserTab_39"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionAgentTab_44"
+              }
+            ]
+          }
+        },
+        "clientHostedPagesUnreconciled": {
+          "const": true
+        },
+        "agentSessionsUnverifiable": {
+          "const": true
+        },
+        "agentSenderAssociationsOmitted": {
+          "type": "object",
+          "properties": {
+            "epoch": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "epoch",
+            "revision"
+          ]
+        },
+        "tabListChangedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "worktree",
+        "publicationEpoch",
+        "snapshotVersion",
+        "activeGroupId",
+        "activeTabId",
+        "activeTabType",
+        "tabs"
+      ]
+    },
+    "AgentSenderPublication_4": {
+      "type": "object",
+      "properties": {
+        "associations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentSenderAssociation_5"
+          }
+        },
+        "peerFingerprint": {
+          "type": "string"
+        },
+        "principals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Object_6"
+          }
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Object_7"
+          }
+        },
+        "revision": {
+          "$ref": "#/$defs/AgentSenderRevision_8"
+        }
+      },
+      "required": [
+        "associations",
+        "principals",
+        "attachments",
+        "revision"
+      ]
+    },
+    "AgentSenderAssociation_5": {
+      "type": "object",
+      "properties": {
+        "identity": {
+          "type": "string"
+        },
+        "paneKey": {
+          "type": "string"
+        },
+        "worktreeId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "dispatchActor": {
+          "const": true
+        }
+      },
+      "required": [
+        "identity",
+        "paneKey",
+        "worktreeId"
+      ]
+    },
+    "Object_6": {
+      "type": "object",
+      "properties": {
+        "peerFingerprint": {
+          "type": "string"
+        },
+        "homePeerFingerprint": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "peerFingerprint",
+        "homePeerFingerprint"
+      ]
+    },
+    "Object_7": {
+      "type": "object",
+      "properties": {
+        "identity": {
+          "type": "string"
+        },
+        "paneKey": {
+          "type": "string"
+        },
+        "worktreeId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "dispatchActor": {
+          "const": true
+        },
+        "homePeerFingerprint": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "identity",
+        "paneKey",
+        "worktreeId",
+        "homePeerFingerprint"
+      ]
+    },
+    "AgentSenderRevision_8": {
+      "type": "object",
+      "properties": {
+        "epoch": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "epoch",
+        "revision"
+      ]
+    },
+    "Object_9": {
+      "type": "object",
+      "properties": {
+        "launchId": {
+          "type": "string"
+        },
+        "agent": {
+          "anyOf": [
+            {
+              "enum": [
+                "cursor",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "claude",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "claude-agent-teams",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codebuddy",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "openclaude",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "autohand",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "opencode",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "opencode2",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "mimo-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "pi",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "omp",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qoder",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qoder-cn",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "gemini",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "antigravity",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "aider",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "goose",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "amp",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kilo",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kiro",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "crush",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "aug",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "cline",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codebuff",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "freebuff",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "command-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "continue",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "droid",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kimi",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "mistral-vibe",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qwen-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "rovo",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "hermes",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "openclaw",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "copilot",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "grok",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "devin",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "ante",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "trae",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "muse",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "zcode",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "prime-agent",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "dsh",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "jcode",
+                "minimax-code",
+                "reasonix"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "launchId",
+        "agent"
+      ]
+    },
+    "RuntimeMobileSessionTabGroup_10": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "tabOrder": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "recentTabIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "activeTabId",
+        "tabOrder"
+      ]
+    },
+    "Object_11": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "leaf"
+        },
+        "groupId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "groupId"
+      ]
+    },
+    "Object_12": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "split"
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "const": "horizontal"
+            },
+            {
+              "const": "vertical"
+            }
+          ]
+        },
+        "first": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "second": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "ratio": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "direction",
+        "first",
+        "second"
+      ]
+    },
+    "RuntimeMobileSessionRetiredTerminalSurface_13": {
+      "type": "object",
+      "properties": {
+        "parentTabId": {
+          "type": "string"
+        },
+        "leafId": {
+          "type": "string"
+        },
+        "ptyId": {
+          "type": "string"
+        },
+        "terminal": {
+          "type": "string"
+        },
+        "incarnationId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "parentTabId",
+        "leafId",
+        "ptyId",
+        "terminal"
+      ]
+    },
+    "Object_14": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "terminal"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "customTitle": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "quickCommandLabel": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "aiVaultTitle": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/AiVaultSessionTitle_15"
+            }
+          ]
+        },
+        "resolvesSessionTitle": {
+          "const": true
+        },
+        "generatedTitle": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "parentTabId": {
+          "type": "string"
+        },
+        "leafId": {
+          "type": "string"
+        },
+        "ptyId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "incarnationId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "terminalTheme": {
+          "$ref": "#/$defs/RuntimeMobileTerminalTheme_16"
+        },
+        "agentStatus": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/AgentStatusEntry_18"
+            }
+          ]
+        },
+        "turnCompletedAt": {
+          "type": "number"
+        },
+        "launchAgent": {
+          "anyOf": [
+            {
+              "enum": [
+                "cursor",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "claude",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "claude-agent-teams",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codebuddy",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "openclaude",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "autohand",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "opencode",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "opencode2",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "mimo-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "pi",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "omp",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qoder",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qoder-cn",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "gemini",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "antigravity",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "aider",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "goose",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "amp",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kilo",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kiro",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "crush",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "aug",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "cline",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codebuff",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "freebuff",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "command-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "continue",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "droid",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kimi",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "mistral-vibe",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qwen-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "rovo",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "hermes",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "openclaw",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "copilot",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "grok",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "devin",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "ante",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "trae",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "muse",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "zcode",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "prime-agent",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "dsh",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "jcode",
+                "minimax-code",
+                "reasonix"
+              ]
+            }
+          ]
+        },
+        "startupCwd": {
+          "type": "string"
+        },
+        "parentLayout": {
+          "$ref": "#/$defs/TerminalLayoutSnapshot_30"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "isPinned": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "viewMode": {
+          "anyOf": [
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "chat"
+            }
+          ]
+        },
+        "launchDraft": {
+          "type": "string"
+        },
+        "launchDraftCreatedAt": {
+          "type": "number"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "status": {
+          "const": "pending-handle"
+        },
+        "terminal": {
+          "type": "null"
+        },
+        "statusSuppressionTitle": {
+          "type": "string"
+        },
+        "unread": {
+          "const": true
+        },
+        "unreadAt": {
+          "type": "number"
+        },
+        "launchAttested": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "title",
+        "parentTabId",
+        "leafId",
+        "isActive",
+        "status",
+        "terminal"
+      ]
+    },
+    "AiVaultSessionTitle_15": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "anyOf": [
+            {
+              "enum": [
+                "claude",
+                "antigravity"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "antigravity"
+              ]
+            }
+          ]
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "const": "named"
+            },
+            {
+              "const": "fallback"
+            }
+          ]
+        }
+      },
+      "required": [
+        "agent",
+        "sessionId",
+        "title"
+      ]
+    },
+    "RuntimeMobileTerminalTheme_16": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "anyOf": [
+            {
+              "const": "dark"
+            },
+            {
+              "const": "light"
+            }
+          ]
+        },
+        "theme": {
+          "$ref": "#/$defs/TerminalColorOverrides_17"
+        },
+        "minimumContrastRatio": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "mode",
+        "theme"
+      ]
+    },
+    "TerminalColorOverrides_17": {
+      "type": "object",
+      "properties": {
+        "foreground": {
+          "type": "string"
+        },
+        "background": {
+          "type": "string"
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "cursorAccent": {
+          "type": "string"
+        },
+        "selectionBackground": {
+          "type": "string"
+        },
+        "selectionForeground": {
+          "type": "string"
+        },
+        "black": {
+          "type": "string"
+        },
+        "red": {
+          "type": "string"
+        },
+        "green": {
+          "type": "string"
+        },
+        "yellow": {
+          "type": "string"
+        },
+        "blue": {
+          "type": "string"
+        },
+        "magenta": {
+          "type": "string"
+        },
+        "cyan": {
+          "type": "string"
+        },
+        "white": {
+          "type": "string"
+        },
+        "brightBlack": {
+          "type": "string"
+        },
+        "brightRed": {
+          "type": "string"
+        },
+        "brightGreen": {
+          "type": "string"
+        },
+        "brightYellow": {
+          "type": "string"
+        },
+        "brightBlue": {
+          "type": "string"
+        },
+        "brightMagenta": {
+          "type": "string"
+        },
+        "brightCyan": {
+          "type": "string"
+        },
+        "brightWhite": {
+          "type": "string"
+        },
+        "bold": {
+          "type": "string"
+        }
+      }
+    },
+    "AgentStatusEntry_18": {
+      "type": "object",
+      "properties": {
+        "subagentObservation": {
+          "anyOf": [
+            {
+              "const": "unverifiable"
+            },
+            {
+              "const": "live"
+            }
+          ]
+        },
+        "state": {
+          "anyOf": [
+            {
+              "const": "done"
+            },
+            {
+              "const": "working"
+            },
+            {
+              "const": "blocked"
+            },
+            {
+              "const": "waiting"
+            }
+          ]
+        },
+        "workingMode": {
+          "const": "monitoring"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "number"
+        },
+        "evidenceObservedAt": {
+          "type": "number"
+        },
+        "structuredHostOwned": {
+          "const": true
+        },
+        "stateStartedAt": {
+          "type": "number"
+        },
+        "stateObservedAt": {
+          "type": "number"
+        },
+        "turnStartedAt": {
+          "type": "number"
+        },
+        "turnEndedAt": {
+          "type": "number"
+        },
+        "turnEndDisposition": {
+          "anyOf": [
+            {
+              "const": "identified"
+            },
+            {
+              "const": "ambiguous"
+            }
+          ]
+        },
+        "agentType": {
+          "anyOf": [
+            {
+              "const": "unknown"
+            },
+            {
+              "const": "cursor"
+            },
+            {
+              "const": "claude"
+            },
+            {
+              "const": "claude-agent-teams"
+            },
+            {
+              "const": "codebuddy"
+            },
+            {
+              "const": "openclaude"
+            },
+            {
+              "const": "codex"
+            },
+            {
+              "const": "autohand"
+            },
+            {
+              "const": "opencode"
+            },
+            {
+              "const": "opencode2"
+            },
+            {
+              "const": "mimo-code"
+            },
+            {
+              "const": "pi"
+            },
+            {
+              "const": "omp"
+            },
+            {
+              "const": "qoder"
+            },
+            {
+              "const": "qoder-cn"
+            },
+            {
+              "const": "gemini"
+            },
+            {
+              "const": "antigravity"
+            },
+            {
+              "const": "aider"
+            },
+            {
+              "const": "goose"
+            },
+            {
+              "const": "amp"
+            },
+            {
+              "const": "kilo"
+            },
+            {
+              "const": "kiro"
+            },
+            {
+              "const": "crush"
+            },
+            {
+              "const": "aug"
+            },
+            {
+              "const": "cline"
+            },
+            {
+              "const": "codebuff"
+            },
+            {
+              "const": "freebuff"
+            },
+            {
+              "const": "command-code"
+            },
+            {
+              "const": "continue"
+            },
+            {
+              "const": "droid"
+            },
+            {
+              "const": "kimi"
+            },
+            {
+              "const": "mistral-vibe"
+            },
+            {
+              "const": "qwen-code"
+            },
+            {
+              "const": "rovo"
+            },
+            {
+              "const": "hermes"
+            },
+            {
+              "const": "openclaw"
+            },
+            {
+              "const": "copilot"
+            },
+            {
+              "const": "grok"
+            },
+            {
+              "const": "devin"
+            },
+            {
+              "const": "ante"
+            },
+            {
+              "const": "trae"
+            },
+            {
+              "const": "muse"
+            },
+            {
+              "const": "zcode"
+            },
+            {
+              "const": "prime-agent"
+            },
+            {
+              "const": "dsh"
+            },
+            {
+              "const": "jcode"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "const": "dsb"
+            }
+          ]
+        },
+        "model": {
+          "type": "string"
+        },
+        "modelSwitchCommand": {
+          "const": "orca-model"
+        },
+        "paneKey": {
+          "type": "string"
+        },
+        "terminalHandle": {
+          "type": "string"
+        },
+        "worktreeId": {
+          "type": "string"
+        },
+        "connectionId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "tabId": {
+          "type": "string"
+        },
+        "terminalTitle": {
+          "type": "string"
+        },
+        "stateHistory": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentStateHistoryEntry_19"
+          }
+        },
+        "firstStateStartedAt": {
+          "type": "number"
+        },
+        "toolName": {
+          "type": "string"
+        },
+        "toolInput": {
+          "type": "string"
+        },
+        "interactivePrompt": {
+          "type": "string"
+        },
+        "lastAssistantMessage": {
+          "type": "string"
+        },
+        "lastAssistantMessageIsToolOutput": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "lastCompletedAssistantMessage": {
+          "type": "string"
+        },
+        "interrupted": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "sessionBoundary": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "orchestration": {
+          "$ref": "#/$defs/AgentStatusOrchestrationContext_21"
+        },
+        "subagents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentSubagentSnapshot_23"
+          }
+        },
+        "mainAgent": {
+          "$ref": "#/$defs/AgentMainAgentStatus_20"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentChildWorkView_24"
+          }
+        },
+        "providerSession": {
+          "$ref": "#/$defs/AgentProviderSessionMetadata_27"
+        },
+        "terminalResumeEligible": {
+          "const": false
+        },
+        "promptInteractionKey": {
+          "type": "string"
+        },
+        "programStatus": {
+          "$ref": "#/$defs/ProgramStatusFacet_28"
+        },
+        "restoredUnconfirmed": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "observation": {
+          "$ref": "#/$defs/AgentStatusObservation_29"
+        },
+        "mirroredEvidenceReceivedAt": {
+          "type": "number"
+        },
+        "acceptedStatusSeq": {
+          "type": "number"
+        },
+        "paneSleep": {
+          "type": "object",
+          "properties": {
+            "ptyId": {
+              "type": "string"
+            },
+            "incarnationId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ptyId"
+          ]
+        },
+        "orcaSessionId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "launchAttested": {
+          "type": "boolean"
+        },
+        "executionHost": {
+          "const": "shared"
+        }
+      },
+      "required": [
+        "state",
+        "prompt",
+        "updatedAt",
+        "stateStartedAt",
+        "paneKey",
+        "stateHistory"
+      ]
+    },
+    "AgentStateHistoryEntry_19": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "anyOf": [
+            {
+              "const": "done"
+            },
+            {
+              "const": "working"
+            },
+            {
+              "const": "blocked"
+            },
+            {
+              "const": "waiting"
+            }
+          ]
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "startedAt": {
+          "type": "number"
+        },
+        "observedAt": {
+          "type": "number"
+        },
+        "interrupted": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "mainAgent": {
+          "$ref": "#/$defs/AgentMainAgentStatus_20"
+        }
+      },
+      "required": [
+        "state",
+        "prompt",
+        "startedAt"
+      ]
+    },
+    "AgentMainAgentStatus_20": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "anyOf": [
+            {
+              "const": "done"
+            },
+            {
+              "const": "working"
+            },
+            {
+              "const": "blocked"
+            },
+            {
+              "const": "waiting"
+            }
+          ]
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "const": "success"
+            },
+            {
+              "const": "unconfirmed"
+            },
+            {
+              "const": "failure"
+            },
+            {
+              "const": "cancellation"
+            },
+            {
+              "const": "superseded"
+            },
+            {
+              "const": "interruption"
+            }
+          ]
+        },
+        "stopping": {
+          "const": true
+        },
+        "stateStartedAt": {
+          "type": "number"
+        },
+        "failure": {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "error"
+          ]
+        }
+      },
+      "required": [
+        "state",
+        "stateStartedAt"
+      ]
+    },
+    "AgentStatusOrchestrationContext_21": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string"
+        },
+        "dispatchId": {
+          "type": "string"
+        },
+        "dispatchStatus": {
+          "anyOf": [
+            {
+              "const": "failed"
+            },
+            {
+              "const": "completed"
+            },
+            {
+              "const": "pending"
+            },
+            {
+              "const": "dispatched"
+            },
+            {
+              "const": "circuit_broken"
+            }
+          ]
+        },
+        "taskTitle": {
+          "type": "string"
+        },
+        "displayName": {
+          "type": "string"
+        },
+        "parentTerminalHandle": {
+          "type": "string"
+        },
+        "parentPaneKey": {
+          "type": "string"
+        },
+        "coordinatorHandle": {
+          "type": "string"
+        },
+        "orchestrationRunId": {
+          "type": "string"
+        },
+        "attention": {
+          "$ref": "#/$defs/OrchestrationFleetAttention_22"
+        }
+      },
+      "required": [
+        "taskId",
+        "dispatchId"
+      ]
+    },
+    "OrchestrationFleetAttention_22": {
+      "type": "object",
+      "properties": {
+        "categories": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "const": "input"
+              },
+              {
+                "const": "unverifiable"
+              },
+              {
+                "const": "stale"
+              },
+              {
+                "const": "failure"
+              },
+              {
+                "const": "interruption"
+              },
+              {
+                "const": "approval"
+              },
+              {
+                "const": "guidance"
+              },
+              {
+                "const": "root_completion"
+              }
+            ]
+          }
+        },
+        "requiresAction": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "categories",
+        "requiresAction"
+      ]
+    },
+    "AgentSubagentSnapshot_23": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "agentType": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "state": {
+          "anyOf": [
+            {
+              "const": "unverifiable"
+            },
+            {
+              "const": "idle"
+            },
+            {
+              "const": "working"
+            },
+            {
+              "const": "blocked"
+            },
+            {
+              "const": "waiting"
+            }
+          ]
+        },
+        "startedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "startedAt"
+      ]
+    },
+    "AgentChildWorkView_24": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "providerId": {
+          "type": "string"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "const": "unknown"
+            },
+            {
+              "const": "agent"
+            },
+            {
+              "const": "command"
+            },
+            {
+              "const": "workflow"
+            },
+            {
+              "const": "monitor"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "agentType": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "state": {
+          "anyOf": [
+            {
+              "const": "unverifiable"
+            },
+            {
+              "const": "idle"
+            },
+            {
+              "const": "done"
+            },
+            {
+              "const": "working"
+            },
+            {
+              "const": "monitoring"
+            },
+            {
+              "const": "blocked"
+            },
+            {
+              "const": "waiting"
+            }
+          ]
+        },
+        "membership": {
+          "anyOf": [
+            {
+              "const": "live"
+            },
+            {
+              "const": "settled"
+            }
+          ]
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "const": "unknown"
+            },
+            {
+              "const": "succeeded"
+            },
+            {
+              "const": "failed"
+            },
+            {
+              "const": "cancelled"
+            }
+          ]
+        },
+        "operation": {
+          "$ref": "#/$defs/AgentChildWorkOperation_25"
+        },
+        "lastMessage": {
+          "type": "string"
+        },
+        "parentChildWorkId": {
+          "type": "string"
+        },
+        "firstObservedAt": {
+          "type": "number"
+        },
+        "observedAt": {
+          "type": "number"
+        },
+        "settledAt": {
+          "type": "number"
+        },
+        "totalTokens": {
+          "type": "number"
+        },
+        "stoppable": {
+          "type": "boolean"
+        },
+        "invocation": {
+          "$ref": "#/$defs/AgentChildWorkInvocationFence_26"
+        },
+        "effort": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "state",
+        "membership",
+        "firstObservedAt",
+        "observedAt",
+        "stoppable",
+        "invocation"
+      ]
+    },
+    "AgentChildWorkOperation_25": {
+      "type": "object",
+      "properties": {
+        "toolName": {
+          "type": "string"
+        },
+        "input": {
+          "type": "string"
+        },
+        "basis": {
+          "anyOf": [
+            {
+              "const": "open"
+            },
+            {
+              "const": "reported"
+            }
+          ]
+        },
+        "observedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "toolName",
+        "basis",
+        "observedAt"
+      ]
+    },
+    "AgentChildWorkInvocationFence_26": {
+      "type": "object",
+      "properties": {
+        "invocationId": {
+          "type": "string"
+        },
+        "generation": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "invocationId",
+        "generation"
+      ]
+    },
+    "AgentProviderSessionMetadata_27": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "anyOf": [
+            {
+              "const": "session_id"
+            },
+            {
+              "const": "conversation_id"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "transcriptPath": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "effort": {
+          "type": "string"
+        },
+        "permissionMode": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "id"
+      ]
+    },
+    "ProgramStatusFacet_28": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "anyOf": [
+            {
+              "const": "error"
+            },
+            {
+              "const": "idle"
+            },
+            {
+              "const": "done"
+            },
+            {
+              "const": "working"
+            },
+            {
+              "const": "blocked"
+            }
+          ]
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "const": "permission"
+            },
+            {
+              "const": "question"
+            },
+            {
+              "const": "auth"
+            }
+          ]
+        },
+        "progress": {
+          "type": "number"
+        },
+        "message": {
+          "type": "string"
+        },
+        "observedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "state",
+        "observedAt"
+      ]
+    },
+    "AgentStatusObservation_29": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "anyOf": [
+            {
+              "const": "title"
+            },
+            {
+              "const": "orchestration"
+            },
+            {
+              "const": "structured"
+            },
+            {
+              "const": "hook"
+            },
+            {
+              "const": "launch"
+            },
+            {
+              "const": "osc"
+            },
+            {
+              "const": "process"
+            }
+          ]
+        },
+        "authorityId": {
+          "type": "string"
+        },
+        "incarnation": {
+          "type": "number"
+        },
+        "revision": {
+          "type": "number"
+        },
+        "observedAt": {
+          "type": "number"
+        },
+        "boundary": {
+          "const": true
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "const": "snapshot"
+            },
+            {
+              "const": "transition"
+            },
+            {
+              "const": "identity-only"
+            }
+          ]
+        }
+      },
+      "required": [
+        "origin",
+        "authorityId",
+        "incarnation",
+        "revision",
+        "observedAt"
+      ]
+    },
+    "TerminalLayoutSnapshot_30": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_31"
+            },
+            {
+              "$ref": "#/$defs/Object_32"
+            }
+          ]
+        },
+        "activeLeafId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "expandedLeafId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "chatLeafId": {
+          "type": "string"
+        },
+        "ptyIdsByLeafId": {
+          "$ref": "#/$defs/Record_33"
+        },
+        "buffersByLeafId": {
+          "$ref": "#/$defs/Record_33"
+        },
+        "scrollbackRefsByLeafId": {
+          "$ref": "#/$defs/Record_33"
+        },
+        "titlesByLeafId": {
+          "$ref": "#/$defs/Record_33"
+        },
+        "lastGridsByLeafId": {
+          "$ref": "#/$defs/Record_34"
+        }
+      },
+      "required": [
+        "root",
+        "activeLeafId",
+        "expandedLeafId"
+      ]
+    },
+    "Object_31": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "leaf"
+        },
+        "leafId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "leafId"
+      ]
+    },
+    "Object_32": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "split"
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "const": "horizontal"
+            },
+            {
+              "const": "vertical"
+            }
+          ]
+        },
+        "first": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Object_31"
+            },
+            {
+              "$ref": "#/$defs/Object_32"
+            }
+          ]
+        },
+        "second": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Object_31"
+            },
+            {
+              "$ref": "#/$defs/Object_32"
+            }
+          ]
+        },
+        "ratio": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "direction",
+        "first",
+        "second"
+      ]
+    },
+    "Record_33": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "Record_34": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "$ref": "#/$defs/TerminalGrid_35"
+      }
+    },
+    "TerminalGrid_35": {
+      "type": "object",
+      "properties": {
+        "cols": {
+          "type": "number"
+        },
+        "rows": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "cols",
+        "rows"
+      ]
+    },
+    "Object_36": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "terminal"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "customTitle": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "quickCommandLabel": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "aiVaultTitle": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/AiVaultSessionTitle_15"
+            }
+          ]
+        },
+        "resolvesSessionTitle": {
+          "const": true
+        },
+        "generatedTitle": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "parentTabId": {
+          "type": "string"
+        },
+        "leafId": {
+          "type": "string"
+        },
+        "ptyId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "incarnationId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "terminalTheme": {
+          "$ref": "#/$defs/RuntimeMobileTerminalTheme_16"
+        },
+        "agentStatus": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/AgentStatusEntry_18"
+            }
+          ]
+        },
+        "turnCompletedAt": {
+          "type": "number"
+        },
+        "launchAgent": {
+          "anyOf": [
+            {
+              "enum": [
+                "cursor",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "claude",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "claude-agent-teams",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codebuddy",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "openclaude",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "autohand",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "opencode",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "opencode2",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "mimo-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "pi",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "omp",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qoder",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qoder-cn",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "gemini",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "antigravity",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "aider",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "goose",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "amp",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kilo",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kiro",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "crush",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "aug",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "cline",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codebuff",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "freebuff",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "command-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "continue",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "droid",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kimi",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "mistral-vibe",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qwen-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "rovo",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "hermes",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "openclaw",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "copilot",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "grok",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "devin",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "ante",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "trae",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "muse",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "zcode",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "prime-agent",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "dsh",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "jcode",
+                "minimax-code",
+                "reasonix"
+              ]
+            }
+          ]
+        },
+        "startupCwd": {
+          "type": "string"
+        },
+        "parentLayout": {
+          "$ref": "#/$defs/TerminalLayoutSnapshot_30"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "isPinned": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "viewMode": {
+          "anyOf": [
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "chat"
+            }
+          ]
+        },
+        "launchDraft": {
+          "type": "string"
+        },
+        "launchDraftCreatedAt": {
+          "type": "number"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "status": {
+          "const": "ready"
+        },
+        "terminal": {
+          "type": "string"
+        },
+        "statusSuppressionTitle": {
+          "type": "string"
+        },
+        "unread": {
+          "const": true
+        },
+        "unreadAt": {
+          "type": "number"
+        },
+        "launchAttested": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "title",
+        "parentTabId",
+        "leafId",
+        "isActive",
+        "status",
+        "terminal"
+      ]
+    },
+    "RuntimeMobileSessionMarkdownTab_37": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "markdown"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "filePath": {
+          "type": "string"
+        },
+        "relativePath": {
+          "type": "string"
+        },
+        "language": {
+          "const": "markdown"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "const": "edit"
+            },
+            {
+              "const": "markdown-preview"
+            }
+          ]
+        },
+        "isDirty": {
+          "type": "boolean"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "sourceFileId": {
+          "type": "string"
+        },
+        "sourceFilePath": {
+          "type": "string"
+        },
+        "sourceRelativePath": {
+          "type": "string"
+        },
+        "isUntitled": {
+          "const": true
+        },
+        "documentVersion": {
+          "type": "string"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "isPinned": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "hostRuntimeEnvironmentId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "title",
+        "filePath",
+        "relativePath",
+        "language",
+        "mode",
+        "isDirty",
+        "isActive",
+        "sourceFileId",
+        "sourceFilePath",
+        "sourceRelativePath",
+        "documentVersion"
+      ]
+    },
+    "RuntimeMobileSessionFileTab_38": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "file"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "filePath": {
+          "type": "string"
+        },
+        "relativePath": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "const": "diff"
+            },
+            {
+              "const": "edit"
+            }
+          ]
+        },
+        "diffSource": {
+          "anyOf": [
+            {
+              "const": "unstaged"
+            },
+            {
+              "const": "staged"
+            }
+          ]
+        },
+        "oldPath": {
+          "type": "string"
+        },
+        "isDirty": {
+          "type": "boolean"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "isPinned": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "hostRuntimeEnvironmentId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "title",
+        "filePath",
+        "relativePath",
+        "language",
+        "isDirty",
+        "isActive"
+      ]
+    },
+    "RuntimeMobileSessionBrowserTab_39": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "browser"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "browserWorkspaceId": {
+          "type": "string"
+        },
+        "browserPageId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "browserProfileId": {
+          "type": "string"
+        },
+        "executionHostKey": {
+          "type": "string"
+        },
+        "placement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Readonly_40"
+            },
+            {
+              "$ref": "#/$defs/Readonly_41"
+            }
+          ]
+        },
+        "url": {
+          "type": "string"
+        },
+        "loading": {
+          "type": "boolean"
+        },
+        "canGoBack": {
+          "type": "boolean"
+        },
+        "canGoForward": {
+          "type": "boolean"
+        },
+        "faviconUrl": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "loadError": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/BrowserLoadError_42"
+            }
+          ]
+        },
+        "certificateFailure": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/BrowserCertificateFailure_43"
+            }
+          ]
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "isPinned": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "hostRuntimeEnvironmentId": {
+          "type": "string"
+        },
+        "clientHost": {
+          "type": "object",
+          "properties": {
+            "deviceName": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "offline": {
+              "const": true
+            }
+          },
+          "required": [
+            "deviceName"
+          ]
+        },
+        "initializationState": {
+          "enum": [
+            "stopped",
+            "pending"
+          ]
+        },
+        "audible": {
+          "const": true
+        },
+        "audioMuted": {
+          "const": true
+        },
+        "agentDriving": {
+          "const": true
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "title",
+        "browserWorkspaceId",
+        "browserPageId",
+        "url",
+        "loading",
+        "canGoBack",
+        "canGoForward",
+        "isActive"
+      ]
+    },
+    "Readonly_40": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "server"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "Readonly_41": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "client"
+        },
+        "browserHostClientId": {
+          "type": "string"
+        },
+        "browserHostGeneration": {
+          "type": "number"
+        },
+        "pageHostGeneration": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "browserHostClientId",
+        "browserHostGeneration",
+        "pageHostGeneration"
+      ]
+    },
+    "BrowserLoadError_42": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string"
+        },
+        "validatedUrl": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "description",
+        "validatedUrl"
+      ]
+    },
+    "BrowserCertificateFailure_43": {
+      "type": "object",
+      "properties": {
+        "challengeId": {
+          "type": "string"
+        },
+        "browserPageId": {
+          "type": "string"
+        },
+        "errorCode": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "error": {
+          "type": "string"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "displayHost": {
+          "type": "string"
+        },
+        "canProceed": {
+          "type": "boolean"
+        },
+        "observedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "challengeId",
+        "browserPageId",
+        "errorCode",
+        "error",
+        "origin",
+        "displayHost",
+        "canProceed",
+        "observedAt"
+      ]
+    },
+    "RuntimeMobileSessionAgentTab_44": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "agent-session"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "replacesSessionId": {
+          "type": "string"
+        },
+        "agent": {
+          "type": "string"
+        },
+        "chatStatus": {
+          "$ref": "#/$defs/RuntimeMobileSessionAgentTabStatus_45"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "isPinned": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "forked": {
+          "const": true
+        },
+        "appendToGroup": {
+          "const": true
+        },
+        "unread": {
+          "const": true
+        },
+        "unreadAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "title",
+        "sessionId",
+        "agent",
+        "isActive"
+      ]
+    },
+    "RuntimeMobileSessionAgentTabStatus_45": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "anyOf": [
+            {
+              "const": "done"
+            },
+            {
+              "const": "working"
+            },
+            {
+              "const": "blocked"
+            },
+            {
+              "const": "waiting"
+            }
+          ]
+        },
+        "updatedAt": {
+          "type": "number"
+        },
+        "interrupted": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "workingMode": {
+          "const": "monitoring"
+        },
+        "mainAgent": {
+          "$ref": "#/$defs/AgentMainAgentStatus_20"
+        },
+        "evidenceObservedAt": {
+          "type": "number"
+        },
+        "structuredHostOwned": {
+          "const": true
+        }
+      },
+      "required": [
+        "state",
+        "updatedAt"
+      ]
+    },
+    "Object_46": {
+      "type": "object",
+      "properties": {
+        "startupCwdFallback": {
+          "const": "workspace-root"
+        },
+        "agentSenderAssociations": {
+          "$ref": "#/$defs/AgentSenderPublication_4"
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "initialSurfaceLaunch": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "navigationIntent": {
+          "const": "follow"
+        },
+        "activeGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "file"
+            },
+            {
+              "const": "markdown"
+            },
+            {
+              "const": "browser"
+            },
+            {
+              "const": "agent-session"
+            }
+          ]
+        },
+        "tabGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabGroup_10"
+          }
+        },
+        "tabGroupLayout": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "retiredTerminalSurfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"
+          }
+        },
+        "tabs": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Object_14"
+              },
+              {
+                "$ref": "#/$defs/Object_36"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionMarkdownTab_37"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionFileTab_38"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionBrowserTab_39"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionAgentTab_44"
+              }
+            ]
+          }
+        },
+        "clientHostedPagesUnreconciled": {
+          "const": true
+        },
+        "agentSessionsUnverifiable": {
+          "const": true
+        },
+        "agentSenderAssociationsOmitted": {
+          "type": "object",
+          "properties": {
+            "epoch": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "epoch",
+            "revision"
+          ]
+        },
+        "tabListChangedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "startupCwdFallback",
+        "worktree",
+        "publicationEpoch",
+        "snapshotVersion",
+        "activeGroupId",
+        "activeTabId",
+        "activeTabType",
+        "tabs"
+      ]
+    },
+    "RuntimeMobileSessionTabMoveResult_47": {
+      "type": "object",
+      "properties": {
+        "moved": {
+          "const": true
+        }
+      },
+      "required": [
+        "moved"
+      ]
+    },
+    "Object_48": {
+      "type": "object",
+      "properties": {
+        "updated": {
+          "const": true
+        }
+      },
+      "required": [
+        "updated"
+      ]
+    },
+    "Object_49": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "const": "moved"
+        },
+        "ptyId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "tabId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "ptyId"
+      ]
+    },
+    "Object_50": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "const": "not_held"
+        }
+      },
+      "required": [
+        "status"
+      ]
+    },
+    "Object_51": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "const": "refused"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "const": "invalid_request"
+            },
+            {
+              "const": "target_tab_exists"
+            },
+            {
+              "const": "pty_mismatch"
+            },
+            {
+              "const": "leaf_in_other_tab"
+            },
+            {
+              "const": "last_pane"
+            },
+            {
+              "const": "pane_unavailable"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "reason"
+      ]
+    },
+    "Object_52": {
+      "type": "object",
+      "properties": {
+        "updated": {
+          "const": true
+        }
+      },
+      "required": [
+        "updated"
+      ]
+    },
+    "Object_53": {
+      "type": "object",
+      "properties": {
+        "unsubscribed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "unsubscribed"
+      ]
+    },
+    "Object_54": {
+      "type": "object",
+      "properties": {
+        "unsubscribed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "unsubscribed"
+      ]
+    },
+    "SessionTabsInventory_55": {
+      "type": "object",
+      "properties": {
+        "snapshots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabsResult_3"
+          }
+        },
+        "authoritative": {
+          "const": true
+        }
+      },
+      "required": [
+        "snapshots"
+      ]
+    },
+    "RuntimeMobileSessionCreateTerminalResult_56": {
+      "type": "object",
+      "properties": {
+        "tab": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Object_14"
+            },
+            {
+              "$ref": "#/$defs/Object_36"
+            }
+          ]
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "warning": {
+          "const": "desktop-tab-not-shown"
+        },
+        "startupCwdFallback": {
+          "const": "workspace-root"
+        }
+      },
+      "required": [
+        "tab",
+        "publicationEpoch",
+        "snapshotVersion"
+      ]
+    },
+    "Object_57": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "Object_58": {
+      "type": "object",
+      "properties": {
+        "agentSenderAssociations": {
+          "$ref": "#/$defs/AgentSenderPublication_4"
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "initialSurfaceLaunch": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "navigationIntent": {
+          "const": "follow"
+        },
+        "activeGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "file"
+            },
+            {
+              "const": "markdown"
+            },
+            {
+              "const": "browser"
+            },
+            {
+              "const": "agent-session"
+            }
+          ]
+        },
+        "tabGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabGroup_10"
+          }
+        },
+        "tabGroupLayout": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "retiredTerminalSurfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"
+          }
+        },
+        "tabs": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Object_14"
+              },
+              {
+                "$ref": "#/$defs/Object_36"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionMarkdownTab_37"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionFileTab_38"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionBrowserTab_39"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionAgentTab_44"
+              }
+            ]
+          }
+        },
+        "clientHostedPagesUnreconciled": {
+          "const": true
+        },
+        "agentSessionsUnverifiable": {
+          "const": true
+        },
+        "type": {
+          "type": "string"
+        },
+        "agentSenderAssociationsOmitted": {
+          "type": "object",
+          "properties": {
+            "epoch": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "epoch",
+            "revision"
+          ]
+        },
+        "tabListChangedAt": {
+          "type": "number"
+        },
+        "tabsRevision": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "worktree",
+        "publicationEpoch",
+        "snapshotVersion",
+        "activeGroupId",
+        "activeTabId",
+        "activeTabType",
+        "tabs",
+        "type"
+      ]
+    },
+    "Object_59": {
+      "type": "object",
+      "properties": {
+        "agentSenderAssociations": {
+          "$ref": "#/$defs/AgentSenderPublication_4"
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "initialSurfaceLaunch": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "navigationIntent": {
+          "const": "follow"
+        },
+        "activeGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "file"
+            },
+            {
+              "const": "markdown"
+            },
+            {
+              "const": "browser"
+            },
+            {
+              "const": "agent-session"
+            }
+          ]
+        },
+        "tabGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabGroup_10"
+          }
+        },
+        "tabGroupLayout": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "retiredTerminalSurfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"
+          }
+        },
+        "tabs": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Object_14"
+              },
+              {
+                "$ref": "#/$defs/Object_36"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionMarkdownTab_37"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionFileTab_38"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionBrowserTab_39"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionAgentTab_44"
+              }
+            ]
+          }
+        },
+        "clientHostedPagesUnreconciled": {
+          "const": true
+        },
+        "agentSessionsUnverifiable": {
+          "const": true
+        },
+        "tabsRevision": {
+          "type": "number"
+        },
+        "type": {
+          "type": "string"
+        },
+        "agentSenderAssociationsOmitted": {
+          "type": "object",
+          "properties": {
+            "epoch": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "epoch",
+            "revision"
+          ]
+        },
+        "tabListChangedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "worktree",
+        "publicationEpoch",
+        "snapshotVersion",
+        "activeGroupId",
+        "activeTabId",
+        "activeTabType",
+        "tabs",
+        "tabsRevision",
+        "type"
+      ]
+    },
+    "Object_60": {
+      "type": "object",
+      "properties": {
+        "worktree": {
+          "type": "string"
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "agentSenderAssociations": {
+          "$ref": "#/$defs/AgentSenderPublication_4"
+        },
+        "initialSurfaceLaunch": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "navigationIntent": {
+          "const": "follow"
+        },
+        "activeGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "file"
+            },
+            {
+              "const": "markdown"
+            },
+            {
+              "const": "browser"
+            },
+            {
+              "const": "agent-session"
+            }
+          ]
+        },
+        "tabGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabGroup_10"
+          }
+        },
+        "tabGroupLayout": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "retiredTerminalSurfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"
+          }
+        },
+        "clientHostedPagesUnreconciled": {
+          "const": true
+        },
+        "agentSessionsUnverifiable": {
+          "const": true
+        },
+        "tabsRevision": {
+          "type": "number"
+        },
+        "tabsDelta": {
+          "$ref": "#/$defs/SessionTabsTabDelta_61"
+        },
+        "type": {
+          "type": "string"
+        },
+        "agentSenderAssociationsOmitted": {
+          "type": "object",
+          "properties": {
+            "epoch": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "epoch",
+            "revision"
+          ]
+        },
+        "tabListChangedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "worktree",
+        "publicationEpoch",
+        "snapshotVersion",
+        "activeGroupId",
+        "activeTabId",
+        "activeTabType",
+        "tabsRevision",
+        "tabsDelta",
+        "type"
+      ]
+    },
+    "SessionTabsTabDelta_61": {
+      "type": "object",
+      "properties": {
+        "baseRevision": {
+          "type": "number"
+        },
+        "tabs": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "$ref": "#/$defs/Record_62"
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "baseRevision",
+        "tabs"
+      ]
+    },
+    "Record_62": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "description": "Opaque at handler type boundary: unknown"
+      }
+    },
+    "Object_63": {
+      "type": "object",
+      "properties": {
+        "agentSenderAssociations": {
+          "$ref": "#/$defs/AgentSenderPublication_4"
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "initialSurfaceLaunch": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "navigationIntent": {
+          "const": "follow"
+        },
+        "activeGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "file"
+            },
+            {
+              "const": "markdown"
+            },
+            {
+              "const": "browser"
+            },
+            {
+              "const": "agent-session"
+            }
+          ]
+        },
+        "tabGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabGroup_10"
+          }
+        },
+        "tabGroupLayout": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "retiredTerminalSurfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"
+          }
+        },
+        "tabs": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Object_14"
+              },
+              {
+                "$ref": "#/$defs/Object_36"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionMarkdownTab_37"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionFileTab_38"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionBrowserTab_39"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionAgentTab_44"
+              }
+            ]
+          }
+        },
+        "clientHostedPagesUnreconciled": {
+          "const": true
+        },
+        "agentSessionsUnverifiable": {
+          "const": true
+        },
+        "type": {
+          "type": "string"
+        },
+        "agentSenderAssociationsOmitted": {
+          "type": "object",
+          "properties": {
+            "epoch": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "epoch",
+            "revision"
+          ]
+        },
+        "tabListChangedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "worktree",
+        "publicationEpoch",
+        "snapshotVersion",
+        "activeGroupId",
+        "activeTabId",
+        "activeTabType",
+        "tabs",
+        "type"
+      ]
+    },
+    "Object_64": {
+      "type": "object",
+      "properties": {
+        "agentSenderAssociations": {
+          "$ref": "#/$defs/AgentSenderPublication_4"
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "initialSurfaceLaunch": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "navigationIntent": {
+          "const": "follow"
+        },
+        "activeGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "file"
+            },
+            {
+              "const": "markdown"
+            },
+            {
+              "const": "browser"
+            },
+            {
+              "const": "agent-session"
+            }
+          ]
+        },
+        "tabGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabGroup_10"
+          }
+        },
+        "tabGroupLayout": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "retiredTerminalSurfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"
+          }
+        },
+        "tabs": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Object_14"
+              },
+              {
+                "$ref": "#/$defs/Object_36"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionMarkdownTab_37"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionFileTab_38"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionBrowserTab_39"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionAgentTab_44"
+              }
+            ]
+          }
+        },
+        "clientHostedPagesUnreconciled": {
+          "const": true
+        },
+        "agentSessionsUnverifiable": {
+          "const": true
+        },
+        "tabsRevision": {
+          "type": "number"
+        },
+        "type": {
+          "type": "string"
+        },
+        "agentSenderAssociationsOmitted": {
+          "type": "object",
+          "properties": {
+            "epoch": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "epoch",
+            "revision"
+          ]
+        },
+        "tabListChangedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "worktree",
+        "publicationEpoch",
+        "snapshotVersion",
+        "activeGroupId",
+        "activeTabId",
+        "activeTabType",
+        "tabs",
+        "tabsRevision",
+        "type"
+      ]
+    },
+    "Object_65": {
+      "type": "object",
+      "properties": {
+        "agentSenderAssociations": {
+          "$ref": "#/$defs/AgentSenderPublication_4"
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "initialSurfaceLaunch": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "navigationIntent": {
+          "const": "follow"
+        },
+        "activeGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "file"
+            },
+            {
+              "const": "markdown"
+            },
+            {
+              "const": "browser"
+            },
+            {
+              "const": "agent-session"
+            }
+          ]
+        },
+        "tabGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabGroup_10"
+          }
+        },
+        "tabGroupLayout": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "retiredTerminalSurfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"
+          }
+        },
+        "tabs": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Object_14"
+              },
+              {
+                "$ref": "#/$defs/Object_36"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionMarkdownTab_37"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionFileTab_38"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionBrowserTab_39"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionAgentTab_44"
+              }
+            ]
+          }
+        },
+        "clientHostedPagesUnreconciled": {
+          "const": true
+        },
+        "agentSessionsUnverifiable": {
+          "const": true
+        },
+        "type": {
+          "type": "string"
+        },
+        "agentSenderAssociationsOmitted": {
+          "type": "object",
+          "properties": {
+            "epoch": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "epoch",
+            "revision"
+          ]
+        },
+        "tabListChangedAt": {
+          "type": "number"
+        },
+        "tabsRevision": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "worktree",
+        "publicationEpoch",
+        "snapshotVersion",
+        "activeGroupId",
+        "activeTabId",
+        "activeTabType",
+        "tabs",
+        "type"
+      ]
+    },
+    "Object_66": {
+      "type": "object",
+      "properties": {
+        "agentSenderAssociations": {
+          "$ref": "#/$defs/AgentSenderPublication_4"
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "initialSurfaceLaunch": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "navigationIntent": {
+          "const": "follow"
+        },
+        "activeGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "file"
+            },
+            {
+              "const": "markdown"
+            },
+            {
+              "const": "browser"
+            },
+            {
+              "const": "agent-session"
+            }
+          ]
+        },
+        "tabGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabGroup_10"
+          }
+        },
+        "tabGroupLayout": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "retiredTerminalSurfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"
+          }
+        },
+        "tabs": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Object_14"
+              },
+              {
+                "$ref": "#/$defs/Object_36"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionMarkdownTab_37"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionFileTab_38"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionBrowserTab_39"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionAgentTab_44"
+              }
+            ]
+          }
+        },
+        "clientHostedPagesUnreconciled": {
+          "const": true
+        },
+        "agentSessionsUnverifiable": {
+          "const": true
+        },
+        "tabsRevision": {
+          "type": "number"
+        },
+        "type": {
+          "type": "string"
+        },
+        "agentSenderAssociationsOmitted": {
+          "type": "object",
+          "properties": {
+            "epoch": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "epoch",
+            "revision"
+          ]
+        },
+        "tabListChangedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "worktree",
+        "publicationEpoch",
+        "snapshotVersion",
+        "activeGroupId",
+        "activeTabId",
+        "activeTabType",
+        "tabs",
+        "tabsRevision",
+        "type"
+      ]
+    },
+    "Object_67": {
+      "type": "object",
+      "properties": {
+        "worktree": {
+          "type": "string"
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "agentSenderAssociations": {
+          "$ref": "#/$defs/AgentSenderPublication_4"
+        },
+        "initialSurfaceLaunch": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "navigationIntent": {
+          "const": "follow"
+        },
+        "activeGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "file"
+            },
+            {
+              "const": "markdown"
+            },
+            {
+              "const": "browser"
+            },
+            {
+              "const": "agent-session"
+            }
+          ]
+        },
+        "tabGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabGroup_10"
+          }
+        },
+        "tabGroupLayout": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "retiredTerminalSurfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"
+          }
+        },
+        "clientHostedPagesUnreconciled": {
+          "const": true
+        },
+        "agentSessionsUnverifiable": {
+          "const": true
+        },
+        "tabsRevision": {
+          "type": "number"
+        },
+        "tabsDelta": {
+          "$ref": "#/$defs/SessionTabsTabDelta_61"
+        },
+        "type": {
+          "type": "string"
+        },
+        "agentSenderAssociationsOmitted": {
+          "type": "object",
+          "properties": {
+            "epoch": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "epoch",
+            "revision"
+          ]
+        },
+        "tabListChangedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "worktree",
+        "publicationEpoch",
+        "snapshotVersion",
+        "activeGroupId",
+        "activeTabId",
+        "activeTabType",
+        "tabsRevision",
+        "tabsDelta",
+        "type"
+      ]
+    },
+    "Object_68": {
+      "type": "object",
+      "properties": {
+        "agentSenderAssociations": {
+          "$ref": "#/$defs/AgentSenderPublication_4"
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "initialSurfaceLaunch": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "navigationIntent": {
+          "const": "follow"
+        },
+        "activeGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "file"
+            },
+            {
+              "const": "markdown"
+            },
+            {
+              "const": "browser"
+            },
+            {
+              "const": "agent-session"
+            }
+          ]
+        },
+        "tabGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabGroup_10"
+          }
+        },
+        "tabGroupLayout": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "retiredTerminalSurfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"
+          }
+        },
+        "tabs": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Object_14"
+              },
+              {
+                "$ref": "#/$defs/Object_36"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionMarkdownTab_37"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionFileTab_38"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionBrowserTab_39"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionAgentTab_44"
+              }
+            ]
+          }
+        },
+        "clientHostedPagesUnreconciled": {
+          "const": true
+        },
+        "agentSessionsUnverifiable": {
+          "const": true
+        },
+        "removed": {
+          "const": true
+        },
+        "type": {
+          "type": "string"
+        },
+        "agentSenderAssociationsOmitted": {
+          "type": "object",
+          "properties": {
+            "epoch": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "epoch",
+            "revision"
+          ]
+        },
+        "tabListChangedAt": {
+          "type": "number"
+        },
+        "tabsRevision": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "worktree",
+        "publicationEpoch",
+        "snapshotVersion",
+        "activeGroupId",
+        "activeTabId",
+        "activeTabType",
+        "tabs",
+        "type"
+      ]
+    },
+    "Object_69": {
+      "type": "object",
+      "properties": {
+        "agentSenderAssociations": {
+          "$ref": "#/$defs/AgentSenderPublication_4"
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "initialSurfaceLaunch": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "navigationIntent": {
+          "const": "follow"
+        },
+        "activeGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "file"
+            },
+            {
+              "const": "markdown"
+            },
+            {
+              "const": "browser"
+            },
+            {
+              "const": "agent-session"
+            }
+          ]
+        },
+        "tabGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabGroup_10"
+          }
+        },
+        "tabGroupLayout": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "retiredTerminalSurfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"
+          }
+        },
+        "tabs": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Object_14"
+              },
+              {
+                "$ref": "#/$defs/Object_36"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionMarkdownTab_37"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionFileTab_38"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionBrowserTab_39"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionAgentTab_44"
+              }
+            ]
+          }
+        },
+        "clientHostedPagesUnreconciled": {
+          "const": true
+        },
+        "agentSessionsUnverifiable": {
+          "const": true
+        },
+        "removed": {
+          "const": true
+        },
+        "tabsRevision": {
+          "type": "number"
+        },
+        "type": {
+          "type": "string"
+        },
+        "agentSenderAssociationsOmitted": {
+          "type": "object",
+          "properties": {
+            "epoch": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "epoch",
+            "revision"
+          ]
+        },
+        "tabListChangedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "worktree",
+        "publicationEpoch",
+        "snapshotVersion",
+        "activeGroupId",
+        "activeTabId",
+        "activeTabType",
+        "tabs",
+        "tabsRevision",
+        "type"
+      ]
+    },
+    "Object_70": {
+      "type": "object",
+      "properties": {
+        "removed": {
+          "const": true
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "agentSenderAssociations": {
+          "$ref": "#/$defs/AgentSenderPublication_4"
+        },
+        "initialSurfaceLaunch": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "navigationIntent": {
+          "const": "follow"
+        },
+        "activeGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "file"
+            },
+            {
+              "const": "markdown"
+            },
+            {
+              "const": "browser"
+            },
+            {
+              "const": "agent-session"
+            }
+          ]
+        },
+        "tabGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabGroup_10"
+          }
+        },
+        "tabGroupLayout": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "retiredTerminalSurfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"
+          }
+        },
+        "clientHostedPagesUnreconciled": {
+          "const": true
+        },
+        "agentSessionsUnverifiable": {
+          "const": true
+        },
+        "tabsRevision": {
+          "type": "number"
+        },
+        "tabsDelta": {
+          "$ref": "#/$defs/SessionTabsTabDelta_61"
+        },
+        "type": {
+          "type": "string"
+        },
+        "agentSenderAssociationsOmitted": {
+          "type": "object",
+          "properties": {
+            "epoch": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "epoch",
+            "revision"
+          ]
+        },
+        "tabListChangedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "worktree",
+        "publicationEpoch",
+        "snapshotVersion",
+        "activeGroupId",
+        "activeTabId",
+        "activeTabType",
+        "tabsRevision",
+        "tabsDelta",
+        "type"
+      ]
+    },
+    "Object_71": {
+      "type": "object",
+      "properties": {
+        "agentSenderAssociations": {
+          "$ref": "#/$defs/AgentSenderPublication_4"
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "initialSurfaceLaunch": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "navigationIntent": {
+          "const": "follow"
+        },
+        "activeGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "file"
+            },
+            {
+              "const": "markdown"
+            },
+            {
+              "const": "browser"
+            },
+            {
+              "const": "agent-session"
+            }
+          ]
+        },
+        "tabGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabGroup_10"
+          }
+        },
+        "tabGroupLayout": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "retiredTerminalSurfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"
+          }
+        },
+        "tabs": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Object_14"
+              },
+              {
+                "$ref": "#/$defs/Object_36"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionMarkdownTab_37"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionFileTab_38"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionBrowserTab_39"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionAgentTab_44"
+              }
+            ]
+          }
+        },
+        "clientHostedPagesUnreconciled": {
+          "const": true
+        },
+        "agentSessionsUnverifiable": {
+          "const": true
+        },
+        "removed": {
+          "const": true
+        },
+        "type": {
+          "type": "string"
+        },
+        "agentSenderAssociationsOmitted": {
+          "type": "object",
+          "properties": {
+            "epoch": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "epoch",
+            "revision"
+          ]
+        },
+        "tabListChangedAt": {
+          "type": "number"
+        },
+        "tabsRevision": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "worktree",
+        "publicationEpoch",
+        "snapshotVersion",
+        "activeGroupId",
+        "activeTabId",
+        "activeTabType",
+        "tabs",
+        "type"
+      ]
+    },
+    "Object_72": {
+      "type": "object",
+      "properties": {
+        "agentSenderAssociations": {
+          "$ref": "#/$defs/AgentSenderPublication_4"
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "initialSurfaceLaunch": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "navigationIntent": {
+          "const": "follow"
+        },
+        "activeGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "file"
+            },
+            {
+              "const": "markdown"
+            },
+            {
+              "const": "browser"
+            },
+            {
+              "const": "agent-session"
+            }
+          ]
+        },
+        "tabGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabGroup_10"
+          }
+        },
+        "tabGroupLayout": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "retiredTerminalSurfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"
+          }
+        },
+        "tabs": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Object_14"
+              },
+              {
+                "$ref": "#/$defs/Object_36"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionMarkdownTab_37"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionFileTab_38"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionBrowserTab_39"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionAgentTab_44"
+              }
+            ]
+          }
+        },
+        "clientHostedPagesUnreconciled": {
+          "const": true
+        },
+        "agentSessionsUnverifiable": {
+          "const": true
+        },
+        "removed": {
+          "const": true
+        },
+        "tabsRevision": {
+          "type": "number"
+        },
+        "type": {
+          "type": "string"
+        },
+        "agentSenderAssociationsOmitted": {
+          "type": "object",
+          "properties": {
+            "epoch": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "epoch",
+            "revision"
+          ]
+        },
+        "tabListChangedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "worktree",
+        "publicationEpoch",
+        "snapshotVersion",
+        "activeGroupId",
+        "activeTabId",
+        "activeTabType",
+        "tabs",
+        "tabsRevision",
+        "type"
+      ]
+    },
+    "Object_73": {
+      "type": "object",
+      "properties": {
+        "removed": {
+          "const": true
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "agentSenderAssociations": {
+          "$ref": "#/$defs/AgentSenderPublication_4"
+        },
+        "initialSurfaceLaunch": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "navigationIntent": {
+          "const": "follow"
+        },
+        "activeGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "file"
+            },
+            {
+              "const": "markdown"
+            },
+            {
+              "const": "browser"
+            },
+            {
+              "const": "agent-session"
+            }
+          ]
+        },
+        "tabGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabGroup_10"
+          }
+        },
+        "tabGroupLayout": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "retiredTerminalSurfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"
+          }
+        },
+        "clientHostedPagesUnreconciled": {
+          "const": true
+        },
+        "agentSessionsUnverifiable": {
+          "const": true
+        },
+        "tabsRevision": {
+          "type": "number"
+        },
+        "tabsDelta": {
+          "$ref": "#/$defs/SessionTabsTabDelta_61"
+        },
+        "type": {
+          "type": "string"
+        },
+        "agentSenderAssociationsOmitted": {
+          "type": "object",
+          "properties": {
+            "epoch": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "epoch",
+            "revision"
+          ]
+        },
+        "tabListChangedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "worktree",
+        "publicationEpoch",
+        "snapshotVersion",
+        "activeGroupId",
+        "activeTabId",
+        "activeTabType",
+        "tabsRevision",
+        "tabsDelta",
+        "type"
+      ]
+    },
+    "Object_74": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "Object_75": {
+      "type": "object",
+      "properties": {
+        "snapshots": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SessionTabsChange_76"
+              },
+              {
+                "$ref": "#/$defs/Object_77"
+              }
+            ]
+          }
+        },
+        "authoritative": {
+          "const": true
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "snapshots",
+        "type"
+      ]
+    },
+    "SessionTabsChange_76": {
+      "type": "object",
+      "properties": {
+        "agentSenderAssociations": {
+          "$ref": "#/$defs/AgentSenderPublication_4"
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "initialSurfaceLaunch": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "navigationIntent": {
+          "const": "follow"
+        },
+        "activeGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "file"
+            },
+            {
+              "const": "markdown"
+            },
+            {
+              "const": "browser"
+            },
+            {
+              "const": "agent-session"
+            }
+          ]
+        },
+        "tabGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabGroup_10"
+          }
+        },
+        "tabGroupLayout": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "retiredTerminalSurfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"
+          }
+        },
+        "tabs": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Object_14"
+              },
+              {
+                "$ref": "#/$defs/Object_36"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionMarkdownTab_37"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionFileTab_38"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionBrowserTab_39"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionAgentTab_44"
+              }
+            ]
+          }
+        },
+        "clientHostedPagesUnreconciled": {
+          "const": true
+        },
+        "agentSessionsUnverifiable": {
+          "const": true
+        },
+        "removed": {
+          "const": true
+        },
+        "agentSenderAssociationsOmitted": {
+          "type": "object",
+          "properties": {
+            "epoch": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "epoch",
+            "revision"
+          ]
+        },
+        "tabListChangedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "worktree",
+        "publicationEpoch",
+        "snapshotVersion",
+        "activeGroupId",
+        "activeTabId",
+        "activeTabType",
+        "tabs"
+      ]
+    },
+    "Object_77": {
+      "type": "object",
+      "properties": {
+        "agentSenderAssociations": {
+          "$ref": "#/$defs/AgentSenderPublication_4"
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "initialSurfaceLaunch": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "publicationEpoch": {
+          "type": "string"
+        },
+        "snapshotVersion": {
+          "type": "number"
+        },
+        "navigationIntent": {
+          "const": "follow"
+        },
+        "activeGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeTabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "file"
+            },
+            {
+              "const": "markdown"
+            },
+            {
+              "const": "browser"
+            },
+            {
+              "const": "agent-session"
+            }
+          ]
+        },
+        "tabGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionTabGroup_10"
+          }
+        },
+        "tabGroupLayout": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_11"
+            },
+            {
+              "$ref": "#/$defs/Object_12"
+            }
+          ]
+        },
+        "retiredTerminalSurfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"
+          }
+        },
+        "tabs": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Object_14"
+              },
+              {
+                "$ref": "#/$defs/Object_36"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionMarkdownTab_37"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionFileTab_38"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionBrowserTab_39"
+              },
+              {
+                "$ref": "#/$defs/RuntimeMobileSessionAgentTab_44"
+              }
+            ]
+          }
+        },
+        "clientHostedPagesUnreconciled": {
+          "const": true
+        },
+        "agentSessionsUnverifiable": {
+          "const": true
+        },
+        "removed": {
+          "const": true
+        },
+        "tabsRevision": {
+          "type": "number"
+        },
+        "agentSenderAssociationsOmitted": {
+          "type": "object",
+          "properties": {
+            "epoch": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "epoch",
+            "revision"
+          ]
+        },
+        "tabListChangedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "worktree",
+        "publicationEpoch",
+        "snapshotVersion",
+        "activeGroupId",
+        "activeTabId",
+        "activeTabType",
+        "tabs",
+        "tabsRevision"
+      ]
+    },
+    "session.tabs.close": {
+      "$ref": "#/$defs/RuntimeMobileSessionTabCloseResult_1",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/session-tabs/session-tab-close-methods.ts:14",
+      "x-bundle-offset": 12284546
+    },
+    "session.tabs.closeLifecycle": {
+      "$ref": "#/$defs/MobileSessionTabCloseOutcome_2",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/session-tabs/session-tab-close-methods.ts:94",
+      "x-bundle-offset": 12285854
+    },
+    "session.tabs.activate": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RuntimeMobileSessionTabsResult_3"
+        },
+        {
+          "$ref": "#/$defs/Object_46"
+        }
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/session-tabs/session-tab-mutation-methods.ts:21",
+      "x-bundle-offset": 12288792
+    },
+    "session.tabs.move": {
+      "$ref": "#/$defs/RuntimeMobileSessionTabMoveResult_47",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/session-tabs/session-tab-mutation-methods.ts:52",
+      "x-bundle-offset": 12289428
+    },
+    "session.tabs.updatePaneLayout": {
+      "$ref": "#/$defs/Object_48",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/session-tabs/session-tab-mutation-methods.ts:87",
+      "x-bundle-offset": 12290022
+    },
+    "session.tabs.movePaneToNewTab": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Object_49"
+        },
+        {
+          "$ref": "#/$defs/Object_50"
+        },
+        {
+          "$ref": "#/$defs/Object_51"
+        }
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/session-tabs/session-tab-mutation-methods.ts:110",
+      "x-bundle-offset": 12290414
+    },
+    "session.tabs.setTabProps": {
+      "$ref": "#/$defs/Object_52",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/session-tabs/session-tab-mutation-methods.ts:141",
+      "x-bundle-offset": 12290794
+    },
+    "session.tabs.unsubscribe": {
+      "$ref": "#/$defs/Object_53",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/session-tabs/session-tabs-unsubscribe.ts:7",
+      "x-bundle-offset": 12291389
+    },
+    "session.tabs.unsubscribeAll": {
+      "$ref": "#/$defs/Object_54",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/session-tabs/session-tabs-unsubscribe.ts:35",
+      "x-bundle-offset": 12291882
+    },
+    "session.tabs.list": {
+      "$ref": "#/$defs/RuntimeMobileSessionTabsResult_3",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/session-tabs/session-tabs.ts:33",
+      "x-bundle-offset": 12292379
+    },
+    "session.tabs.listAll": {
+      "$ref": "#/$defs/SessionTabsInventory_55",
+      "x-kind": "result",
+      "x-evidence": "read-from-code and seen-live; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/session-tabs/session-tabs.ts:49",
+      "x-bundle-offset": 12292697,
+      "x-seen-live": {
+        "checked": 17,
+        "passed": 17,
+        "failed": 0,
+        "run": "25 Nov 2026 scratch session"
+      }
+    },
+    "session.tabs.createTerminal": {
+      "$ref": "#/$defs/RuntimeMobileSessionCreateTerminalResult_56",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/session-tabs/session-tabs.ts:60",
+      "x-bundle-offset": 12292818
+    },
+    "session.tabs.subscribe": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_57"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "end"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Object_58"
+                },
+                {
+                  "$ref": "#/$defs/Object_59"
+                },
+                {
+                  "$ref": "#/$defs/Object_60"
+                }
+              ]
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "updated"
+                },
+                "agentSenderAssociationsOmitted": {
+                  "type": "object",
+                  "properties": {
+                    "epoch": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "epoch",
+                    "revision"
+                  ]
+                },
+                "tabListChangedAt": {
+                  "type": "number"
+                },
+                "tabsRevision": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Object_63"
+                },
+                {
+                  "$ref": "#/$defs/Object_64"
+                }
+              ]
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "snapshot"
+                },
+                "agentSenderAssociationsOmitted": {
+                  "type": "object",
+                  "properties": {
+                    "epoch": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "epoch",
+                    "revision"
+                  ]
+                },
+                "tabListChangedAt": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Object_65"
+                },
+                {
+                  "$ref": "#/$defs/Object_66"
+                },
+                {
+                  "$ref": "#/$defs/Object_67"
+                }
+              ]
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "updated"
+                },
+                "agentSenderAssociationsOmitted": {
+                  "type": "object",
+                  "properties": {
+                    "epoch": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "epoch",
+                    "revision"
+                  ]
+                },
+                "tabListChangedAt": {
+                  "type": "number"
+                },
+                "tabsRevision": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        }
+      ],
+      "x-kind": "stream-frame",
+      "x-evidence": "read-from-code and seen-live; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/session-tabs/session-tabs.ts:114",
+      "x-bundle-offset": 12294071,
+      "x-seen-live": {
+        "checked": 59,
+        "passed": 59,
+        "failed": 0,
+        "run": "25 Nov 2026 scratch session",
+        "branchesSeen": "3 of 4"
+      }
+    },
+    "session.tabs.subscribeAll": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Object_68"
+                },
+                {
+                  "$ref": "#/$defs/Object_69"
+                },
+                {
+                  "$ref": "#/$defs/Object_70"
+                }
+              ]
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "updated"
+                },
+                "agentSenderAssociationsOmitted": {
+                  "type": "object",
+                  "properties": {
+                    "epoch": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "epoch",
+                    "revision"
+                  ]
+                },
+                "tabListChangedAt": {
+                  "type": "number"
+                },
+                "tabsRevision": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Object_71"
+                },
+                {
+                  "$ref": "#/$defs/Object_72"
+                },
+                {
+                  "$ref": "#/$defs/Object_73"
+                }
+              ]
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "updated"
+                },
+                "agentSenderAssociationsOmitted": {
+                  "type": "object",
+                  "properties": {
+                    "epoch": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "epoch",
+                    "revision"
+                  ]
+                },
+                "tabListChangedAt": {
+                  "type": "number"
+                },
+                "tabsRevision": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_74"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "end"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_75"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "snapshots"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        }
+      ],
+      "x-kind": "stream-frame",
+      "x-evidence": "read-from-code and seen-live; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/session-tabs/session-tabs.ts:278",
+      "x-bundle-offset": 12295613,
+      "x-seen-live": {
+        "checked": 61,
+        "passed": 61,
+        "failed": 0,
+        "run": "25 Nov 2026 scratch session",
+        "branchesSeen": "3 of 4"
+      }
+    }
+  }
+}

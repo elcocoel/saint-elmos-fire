@@ -1,0 +1,66 @@
+{
+  "home": "claude-code",
+  "provider": "claude",
+  "version": "2.1.319",
+  "sdk": "@anthropic-ai/claude-agent-sdk@0.3.319",
+  "families": {
+    "homes": {
+      "entities": ["Home"],
+      "commands": ["homes.list"],
+      "source": ["CLI --version", "AHP initialize", "AHP root/sessionSummaryChanged"]
+    },
+    "workspaces": {
+      "entities": ["Project", "Workspace"],
+      "source": ["AHP listSessions", "workingDirectories", "session cwd"],
+      "later": ["Native worktree lifecycle and cloud environments"]
+    },
+    "chats": {
+      "entities": ["Chat", "ProviderConversation", "ChatOptions", "Turn", "Item", "Request", "QueuedMessage", "ChildWork", "BackgroundAgentGroup", "SessionPlan", "AgentSkill"],
+      "commands": ["chats.start", "chats.send", "chats.stop", "chats.approve", "chats.setOption", "chats.options",
+        "chats.close", "chats.reopen", "chats.rename", "chats.history", "chats.outline",
+        "queue.move", "queue.edit", "queue.send", "queue.remove", "queue.resume"],
+      "events": ["GET /api/world/events"],
+      "source": ["SDKMessage", "SDKControlRequest", "SDKControlResponse", "AHP subscribe", "CLI --resume"],
+      "later": ["Native forks and checkpoint restoration", "Child transcripts and attaching background agents", "User dialog and MCP elicitation variants", "Native task control", "Semantic slash-command execution"]
+    },
+    "history": {
+      "entities": ["SessionCheckpoint"],
+      "source": ["AHP fetchTurns", "CLI project transcripts"],
+      "later": ["Session lineage and provider history beyond local journals"]
+    },
+    "agents": {
+      "entities": ["AgentKind", "Profile", "SessionUsage"],
+      "source": ["SDKResultMessage", "SDKRateLimitEvent", "SDKControlInitializeResponse", "x-saint-elmo/accountUsage"],
+      "later": ["Effective launch-definition and account scope; native rate-limit event projection. Fire’s existing strip reads the shared provider pool."]
+    },
+    "files": {
+      "entities": ["GitStatus", "MemorySource"],
+      "commands": ["git.claude.diff", "files.claude.readMemory"],
+      "source": ["AHP resourceRead/resourceList", "x-saint-elmo/findPaths", "x-saint-elmo/gitStatus and gitDiff"],
+      "later": ["Provider workspace inventory and file watches through the world route"]
+    },
+    "settings": {
+      "entities": ["SettingsScope", "HookScope"],
+      "source": ["SDKControlGetSettingsRequest", "Settings", "HookInput", "CLI settings layers"],
+      "later": ["Managed settings policies, settings writes and hook lifecycle"]
+    },
+    "plugins": {
+      "entities": ["Plugin", "McpServer"],
+      "commands": ["plugins.claude.toggle"],
+      "source": ["SDKSystemMessage", "McpServerStatus", "SDK plugin APIs", "CLI plugin and mcp subcommands"],
+      "later": ["Marketplace mutations, non-user plugin writes, MCP authentication and skill invocation"]
+    },
+    "automations": {"entities": ["Automation"], "source": ["Claude Code project scheduled_tasks.json"], "later": ["Session-memory schedules, routines and workflows"]},
+    "screens": {"later": ["Desktop/IDE integration, browser and Remote Control"]},
+    "hostServices": {"later": ["Background process attach, stop and respawn, cloud sessions and auth status"]},
+    "notifications": {"later": ["Claude Code Notification and status events beyond chat items"]},
+    "orchestration": {
+      "source": ["x-saint-elmo/crew"],
+      "later": ["Agent team membership and cooperating background sessions"],
+      "out": ["Orca runs, dispatch gates and federation have no Claude Code counterpart"]
+    },
+    "placement": {"out": ["Local terminal UID and Desktop window placement are separate from the provider session UUID"]},
+    "connector": {"later": ["Cloud and Remote Control connection and account gates"]},
+    "terminals": {"out": ["Bash works inside a chat. Claude Code does not provide a general-purpose terminal multiplexer."]}
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "home": "hermes",
+  "section": "kanban",
+  "kind": "board",
+  "families": ["orchestration"],
+  "source": "https://github.com/NousResearch/hermes-agent/blob/514e2cbda616f57d35e7dd9e703d5db20a564bba/apps/desktop/src/plugins/kanban/board.tsx",
+  "header": {
+    "title": "Kanban", "count": true, "filterLabel": "Filters",
+    "search": {"label": "Filter cards…", "fields": ["title", "body", "nativeId"]},
+    "scope": {"entity": "kanbanBoard", "label": "Board", "title": "name", "field": "board", "initial": "current", "remote": true},
+    "filters": [
+      {"label": "Assignee", "field": "assignee", "all": "All assignees"},
+      {"label": "Tenant", "field": "tenant", "all": "All tenants"}
+    ],
+    "create": {"label": "New task", "command": "kanban.hermes.create", "keyArgument": "requestId", "form": {"submitLabel": "Create task", "fields": [
+      {"id": "title", "label": "Title", "kind": "text", "required": true},
+      {"id": "body", "label": "Description", "kind": "textarea"},
+      {"id": "assignee", "label": "Assignee", "kind": "text"},
+      {"id": "tenant", "label": "Tenant", "kind": "text"}
+    ]}}
+  },
+  "collection": {
+    "entity": "kanbanCard", "title": "title", "status": "status",
+    "excerpt": "preview", "marks": [
+      {"format": "avatar", "field": "cardOwner", "label": "Assignee", "markerOnly": "ownerMarkOnly", "inferred": "ownerInferred"},
+      {"format": "warning", "field": "wontRun", "label": "won't run"},
+      {"format": "count", "field": "subtasksDone", "total": "subtasksTotal", "label": "Subtasks completed", "icon": "subtasks"},
+      {"format": "count", "field": "commentCount", "label": "Comments", "icon": "comment"},
+      {"format": "count", "field": "linkCount", "label": "Dependencies and dependents", "icon": "links"},
+      {"format": "count", "field": "warningCount", "label": "Warnings", "icon": "warning"},
+      {"format": "age", "field": "ageAt", "label": "Created"}
+    ]
+  },
+  "lanes": {
+    "order": [
+      {"id": "triage", "label": "Triage"}, {"id": "todo", "label": "Todo"},
+      {"id": "scheduled", "label": "Scheduled"}, {"id": "ready", "label": "Ready"},
+      {"id": "running", "label": "Running"}, {"id": "blocked", "label": "Blocked"},
+      {"id": "review", "label": "Review"}, {"id": "done", "label": "Done"},
+      {"id": "archived", "label": "Archived"}
+    ],
+    "from": {"entity": "kanbanBoard", "field": "lanes"},
+    "default": "todo", "collapseEmpty": true,
+    "palette": {"scheduled": "#a78bfa", "ready": "#60a5fa", "running": "#34d399", "blocked": "#f87171", "review": "#fbbf24"},
+    "archived": {"id": "archived", "label": "Show archived"}
+  },
+  "open": {
+    "destination": "detail", "command": "kanban.hermes.detail",
+    "fields": [{"label": "Assignee", "field": "assignee", "prefix": "@"}, {"label": "Tenant", "field": "tenant"}],
+    "sections": [
+      {"label": "Description", "path": "body"},
+      {"label": "Dependencies", "path": "parents", "fields": [{"field": "title"}, {"field": "label"}]},
+      {"label": "Dependents", "path": "children", "fields": [{"field": "title"}, {"field": "label"}]},
+      {"label": "Run history", "path": "runs", "fields": [{"field": "outcome"}, {"field": "profile", "prefix": "@"}, {"field": "summary"}]}
+    ]
+  },
+  "move": {"command": "kanban.hermes.move", "label": "Move to…", "argument": "status",
+    "eligible": "moves", "arguments": {"expectedStatus": {"field": "status"}}},
+  "states": {
+    "empty": "No tasks yet", "emptyLane": "No tasks", "noMatches": "No tasks match your filters",
+    "unavailable": "Kanban is unavailable.", "failed": "Hermes could not apply that task action."
+  }
+}

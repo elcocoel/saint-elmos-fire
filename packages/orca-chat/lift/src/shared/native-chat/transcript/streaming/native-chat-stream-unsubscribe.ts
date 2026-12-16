@@ -1,0 +1,29 @@
+// Lifted from: orca src/shared/native-chat/transcript/streaming/native-chat-stream-unsubscribe.ts @ v1.4.309 (6c21a7f1b26f)
+// Mode: verbatim
+// Modifications: none
+// Echo the exact cleanup token or watchers leak across view/session switches; older subscriptions use agent:sessionId.
+
+export type NativeChatUnsubscribeRpc = {
+  method: 'nativeChat.unsubscribe'
+  params: { subscriptionId: string }
+}
+
+// Isolate concurrent views so teardown cannot evict another subscription.
+export function buildNativeChatSubscriptionId(
+  agent: string,
+  sessionId: string,
+  instance?: string
+): string {
+  return instance ? `${agent}:${sessionId}:${instance}` : `${agent}:${sessionId}`
+}
+
+export function buildNativeChatUnsubscribe(
+  agent: string,
+  sessionId: string,
+  subscriptionId?: string
+): NativeChatUnsubscribeRpc {
+  return {
+    method: 'nativeChat.unsubscribe',
+    params: { subscriptionId: subscriptionId ?? buildNativeChatSubscriptionId(agent, sessionId) }
+  }
+}

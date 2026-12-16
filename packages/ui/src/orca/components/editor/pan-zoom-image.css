@@ -1,0 +1,122 @@
+/* Ported from stablyai/orca @ ccd4592: the look of PanZoomImageDialog.tsx and PanZoomImageSurface.tsx (Radix
+ * DialogOverlay bg-black/55; DialogContent h-[90dvh] w-[90vw] overflow-hidden, rounded-lg, bordered, its canvas
+ * absolute inset-0 bg-background; the corner title rounded-md border bg-background px-2 py-1 text-sm shadow-xs;
+ * the toolbar ml-auto gap-0.5 rounded-md border bg-background p-0.5 shadow-xs of ghost icon-sm buttons (size-8,
+ * a size-4 glyph, hover bg-accent, disabled opacity-50); the canvas touch-none overflow-hidden with its zoom and
+ * grab cursors; the image absolute top-0 left-0 max-w-none, invisible until placed).
+ * MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
+ * Changes: every value is a Fire token, in the overlay language (the --overlay-* primitives) as the hand-off
+ * dialog port draws its modal: the scrim --surface-overlay, the edge, radius and shadow of an overlay, the ground
+ * --background, borders --edge, the hover fill --tint, Orca's shadow-xs --shadow-control, text-sm --type-item,
+ * disabled --opacity-disabled, the focus ring --shadow-ring. It renders in a portal on <body>, so nothing here
+ * depends on the shell's scope (a door that scopes Tailwind's preflight covers body-level layers). */
+
+.fm-pz-backdrop { padding: 0; } /* the window's one backdrop (overlay.css .fm-backdrop); the viewer takes 90% of it */
+
+.fm-pz-dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* Orca's 90vw by 90dvh: 90% of the backdrop, which is the whole window. */
+  width: 90%;
+  height: 90%;
+  overflow: hidden;
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  background: var(--background);
+  box-shadow: var(--overlay-shadow);
+  outline: 0;
+}
+
+.fm-pz-canvas {
+  touch-action: none;
+  overflow: hidden;
+}
+.fm-pz-canvas--dialog {
+  position: absolute;
+  inset: 0;
+  background: var(--background);
+}
+.fm-pz-canvas[data-cursor='zoom-in'] { cursor: zoom-in; }
+.fm-pz-canvas[data-cursor='zoom-out'] { cursor: zoom-out; }
+.fm-pz-canvas[data-cursor='grab'] { cursor: grab; }
+.fm-pz-canvas[data-cursor='grabbing'] { cursor: grabbing; }
+
+.fm-pz-image {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  visibility: hidden;
+}
+.fm-pz-image[data-placed] { visibility: visible; }
+
+.fm-pz-fallback {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+.fm-pz-chrome {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  left: var(--space-3);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+
+.fm-pz-title {
+  min-width: 0;
+  overflow: hidden;
+  padding: var(--space-1) var(--space-2);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-row);
+  background: var(--background);
+  box-shadow: var(--shadow-control);
+  color: var(--text-primary);
+  font: var(--type-item);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fm-pz-toolbar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: calc(var(--space-1) / 2);
+  margin-left: auto;
+  padding: calc(var(--space-1) / 2);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-row);
+  background: var(--background);
+  box-shadow: var(--shadow-control);
+  pointer-events: auto;
+}
+
+.fm-pz-tool {
+  display: grid;
+  width: var(--space-8);
+  height: var(--space-8);
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.fm-pz-tool svg { width: var(--space-4); height: var(--space-4); }
+.fm-pz-tool:hover:not(:disabled) { background: var(--tint); }
+.fm-pz-tool:disabled { cursor: default; opacity: var(--opacity-disabled); }
+.fm-pz-tool:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+
+/* The viewer has New chat's head; the canvas and its toolbar fill what is under it. */
+.fm-pz-dialog > .fm-surface-head { background: var(--overlay-surface); }
+.fm-pz-stage { position: relative; flex: 1; min-height: 0; }

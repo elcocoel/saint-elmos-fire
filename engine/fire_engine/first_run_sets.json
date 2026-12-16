@@ -1,0 +1,14 @@
+{
+  "about": "The first run's choice of ears and voice per language, in order of preference (fire_engine/first_run.py reads it). Each entry names a voice box by its id. An entry is used only when the engine has that box (a Voice settings row, voice_boxes.BOX_LIST) and serves the pair (chat_speech.BOXES), and only where it fits the Mac (voice_boxes.lock_reason). 'hears' / 'speaks' list the languages the entry is chosen for; without them, the engine's own lists (chat_speech.HEARS, the voices' languages). v1's ears are the recogniser matrix's: Nemotron Unified ASR 0.6B 8-bit, told the language, with Whisper large-v3-turbo for Swedish, Danish, Norwegian and Malay; both are boxes the engine serves. Parakeet (newest) follows, for a Mac where neither fits (Nemotron 3.5 is no longer offered, 24 Nov 2026). Voices: Chatterbox, the medium voice, where it fits (16 GB and up), else Kitten, the light voice the first launch downloads (Chatterbox over VoxCPM2, which says weird things under load; Kitten over Kokoro). VoxCPM2 and Kokoro are only in the full chooser; a new voice is one more entry here.",
+  "ears": [
+    {"box": "whisper", "hears": ["sv", "da", "no", "ms"],
+     "note": "Whisper large-v3-turbo (1.6 GB, 2.8 GB of memory): the four languages Unified hears badly or not at all"},
+    {"box": "unified", "hears": ["bg", "hr", "cs", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk"],
+     "note": "Nemotron Unified ASR 0.6B 8-bit (744 MB, 1.3 GB of memory): v1's default ears, its 25 European languages but Danish (a gap on the test clips); Swedish here is the fallback where Whisper doesn't fit (9.4%)"},
+    {"box": "parakeet", "note": "Parakeet (newest), English only: the English ears before Unified"}
+  ],
+  "voices": [
+    {"box": "chatterbox", "note": "the medium voice, with its voices, where it fits (16 GB and up by the memory rule)"},
+    {"box": "kitten", "note": "the light voice, for every machine (the first launch brings it)"}
+  ]
+}

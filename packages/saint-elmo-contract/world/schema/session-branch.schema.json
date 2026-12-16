@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "session-branch.schema.json",
+  "$defs": {
+    "Preview": {
+      "type": "object",
+      "required": ["entry"],
+      "additionalProperties": false,
+      "properties": {"entry": {"type": "string", "minLength": 1}}
+    },
+    "Branch": {
+      "type": "object",
+      "required": ["entries"],
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["role", "text"],
+            "additionalProperties": false,
+            "properties": {"role": {"enum": ["user", "assistant", "tool", "entry"]}, "text": {"type": "string"}}
+          }
+        }
+      }
+    }
+  }
+}

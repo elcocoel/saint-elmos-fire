@@ -1,0 +1,17 @@
+{
+  "version":1,"home":"pi","section":"skills","kind":"list-with-details","families":["chats"],
+  "source":"https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md",
+  "header":{"title":"Skills and Prompt Templates","search":{"label":"Search skills and prompt templates","fields":["name","command","description","origin"]},
+    "fixedGroup":{"field":"group","order":["Skills","Prompt templates"]}},
+  "collections":[{"id":"resources","family":"chats","entity":"agentSkill","scope":"workspace",
+    "row":{"title":"command","titleMark":true,"fallback":"Skill or prompt template","excerpt":"description"}}],
+  "detail":{"placement":"center","fields":[
+      {"field":"path","format":"mark","label":"Path"},
+      {"field":"origin","format":"mark","label":"Source","when":{"field":"origin","present":true}},
+      {"field":"argumentHint","format":"mark","label":"Arguments"}],
+    "blocks":[{"id":"template","label":"Prompt template","kind":"text","field":"content"}]},
+  "actions":[],
+  "states":{"empty":"No skills or prompt templates found.","noMatches":"No resources match.","loading":"Loading skills and prompt templates…",
+    "unavailable":"Pi could not read skills or prompt templates.","previewEmpty":"Choose a skill or prompt template.",
+    "actionFailed":"Pi could not complete the action."}
+}

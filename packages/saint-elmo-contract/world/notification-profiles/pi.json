@@ -1,0 +1,35 @@
+{
+  "home": "pi",
+  "sourceUrl": "https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/extensions.md",
+  "settings": [
+    {
+      "key": "extension.ui.notify",
+      "type": "extension"
+    }
+  ],
+  "events": [
+    {
+      "kind": "finished",
+      "native": [
+        "agent_end",
+        "session/prompt (end_turn)"
+      ]
+    },
+    {
+      "kind": "needsInput",
+      "native": [
+        "extension_ui_request",
+        "session/request_permission"
+      ]
+    },
+    {
+      "kind": "error",
+      "native": [
+        "message_end (assistant stopReason: error)",
+        "session/prompt (error)"
+      ]
+    }
+  ],
+  "transport": "AHP root/sessionSummaryChanged",
+  "dataOnly": true
+}

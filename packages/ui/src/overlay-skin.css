@@ -1,0 +1,511 @@
+/* Fire host file: the overlay language (overlay.css, --overlay-* tokens) on the popups
+ * whose markup is lifted from Fire or owned elsewhere. Presentation only: no voice logic, no lifted file edits.
+ *
+ * Fire's popups here are FloatingSurfaces that carry .settings-popup-surface: the voice settings pane
+ * (VoiceSettings → SettingsSectionProjection) and the Voice ID enrolment ritual (VoiceEnrollmentDialog). They portal to <body>, outside .fm-shell, so every selector here
+ * is rooted in the surface's own classes; .se-floating-surface.settings-popup-surface (two classes) out-ranks
+ * Fire's single-class rules and Tailwind's utilities, and this file is imported last.
+ *
+ * What each part becomes (the model popover and the "Full access" list are the reference):
+ *   the surface        overlay surface, hairline edge, 13px radius, float shadow; no grain, no blur
+ *   its header         a 36px row (the model search row's height) over the overlay divider; the title an
+ *                      overlay label in the text colour; the dismiss control a 24px overlay control
+ *   a card             no card: a section, its title an overlay label, sections apart by the overlay divider
+ *   a field            a row at the overlay row height and item padding: the name in --type-item, its
+ *                      description in --type-item-secondary, the control on the right
+ *   a choice row       an overlay item (How you speak, Speech pipeline): name over description, the tint
+ *                      under the pointer, the row fill and an inset edge on the current one
+ *   a button           a 24px overlay control (not uppercase): bordered, primary in the accent, quiet bare
+ */
+
+/* ── the layer: every window's one backdrop and place in the z-order (overlay.css) ── */
+.se-floating-surface-layer,
+.se-floating-surface-layer.se-floating-surface-layer--blocking {
+  z-index: var(--layer-window);
+  background: var(--overlay-backdrop);
+  backdrop-filter: none;
+}
+
+/* ── the surface ──────────────────────────────────────────────────────── */
+.se-floating-surface-layer .se-floating-surface {
+  background: var(--overlay-surface);
+  color: var(--type-item-tone);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+  backdrop-filter: none;
+  font: var(--type-item);
+}
+.se-floating-surface-layer .se-floating-surface::after { display: none; }
+
+.se-floating-surface-layer .se-floating-surface > .se-floating-surface__header {
+  min-height: calc(var(--overlay-row-height) + 2 * var(--overlay-padding));
+  padding: var(--overlay-padding) var(--overlay-padding) var(--overlay-padding) var(--space-3);
+  border-bottom: var(--overlay-divider);
+  opacity: 1;
+}
+.se-floating-surface.settings-popup-surface > .se-floating-surface__header .se-interactive-surface__move,
+.se-floating-surface.settings-popup-surface > .se-floating-surface__header .se-interactive-surface__static-title { align-self: stretch; padding: 0; }
+.se-floating-surface-layer .se-floating-surface .se-floating-surface__title {
+  color: var(--type-item-tone);
+  font: var(--overlay-label);
+}
+.se-floating-surface.settings-popup-surface .se-floating-surface__save-warning {
+  color: var(--status-warning);
+  font: var(--type-item-secondary);
+}
+.se-floating-surface.settings-popup-surface > .se-floating-surface__body {
+  border-radius: 0 0 calc(var(--overlay-radius) - var(--stroke)) calc(var(--overlay-radius) - var(--stroke));
+}
+
+/* the dismiss control: Orca's xs icon button */
+.se-floating-surface-layer .se-floating-surface .se-dismiss-control {
+  width: var(--overlay-control-height);
+  height: var(--overlay-control-height);
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-secondary-tone);
+}
+.se-floating-surface-layer .se-floating-surface .se-dismiss-control:hover {
+  background: var(--overlay-item-hover);
+  color: var(--type-item-tone);
+}
+.se-floating-surface-layer .se-floating-surface .se-dismiss-control:focus-visible {
+  background: var(--overlay-item-hover);
+  color: var(--type-item-tone);
+  box-shadow: var(--shadow-ring);
+}
+.se-floating-surface-layer .se-floating-surface .se-dismiss-control svg { width: var(--icon-menu); height: var(--icon-menu); }
+
+/* Geometry, only where Fire floats the surface (its compact layout, under 768 × 520, stays full-screen).
+   The voice settings pane takes the overlay's panel width, kept on the centre Fire computed for its own
+   width, and its height follows its content up to Fire's. Width is the overlay's, so the side and corner
+   grips go; the top and bottom ones still size it, and the header still moves it. */
+@media (min-width: 768px) and (min-height: 520px) {
+  .se-floating-surface.settings-popup-surface.se-voice-settings-surface {
+    width: var(--overlay-width-panel);
+    height: auto;
+    max-height: var(--se-surface-height);
+    transform: translate3d(
+      calc(var(--se-surface-x) + (var(--se-surface-width) - var(--overlay-width-panel)) / 2),
+      var(--se-surface-y),
+      0
+    );
+  }
+  .se-floating-surface.settings-popup-surface.se-voice-settings-surface > .se-interactive-surface__resize:is(
+    .se-interactive-surface__resize--east,
+    .se-interactive-surface__resize--west,
+    .se-interactive-surface__resize--north-east,
+    .se-interactive-surface__resize--north-west,
+    .se-interactive-surface__resize--south-east,
+    .se-interactive-surface__resize--south-west
+  ) { display: none; }
+
+  /* The enrolment ritual is fixed (mode="blocking"): the panel width, its content's height, centred. */
+  .se-floating-surface.settings-popup-surface.se-voice-enrollment-surface {
+    inset: 0;
+    width: var(--overlay-width-panel);
+    height: fit-content;
+    max-height: var(--se-surface-height);
+    margin: auto;
+    transform: none;
+  }
+}
+
+/* The on-screen keyboard never turns a popover into a sheet. On an iPad the keyboard shortens the window (keyboard.ts
+   marks html[data-keyboard]); a wide window that only the keyboard took under 520 keeps its popovers floating, as they
+   were before it came up, instead of the compact layout's full-window sheet (surfaces.css, lifted, decides from the
+   window's height). The rules below restore the floating geometry (surfaces.css's own), Fire's edge
+   and radius (the surface, above) and Fire's placement for that case only. A phone keeps its sheets; a narrow window too. */
+@media (min-width: 768px) and (max-height: 519px) { /* ui-gate-ok: the compact layout's own edges (surfaces.css) */
+  :root[data-keyboard]:not([data-phone]) .se-floating-surface-layer {
+    overflow: hidden;
+    backdrop-filter: blur(calc(var(--s1) / 2));
+  }
+  :root[data-keyboard]:not([data-phone]) .se-floating-surface,
+  :root[data-keyboard]:not([data-phone]) .se-floating-surface.settings-popup-surface {
+    position: absolute;
+    width: var(--se-surface-width);
+    height: var(--se-surface-height);
+    min-height: 0;
+    border: var(--stroke) solid var(--overlay-edge);
+    border-radius: var(--overlay-radius);
+    transform: translate3d(var(--se-surface-x), var(--se-surface-y), 0);
+  }
+  :root[data-keyboard]:not([data-phone]) .se-floating-surface > .se-floating-surface__body {
+    border-radius: 0 0 calc(var(--overlay-radius) - var(--stroke)) calc(var(--overlay-radius) - var(--stroke));
+  }
+  :root[data-keyboard]:not([data-phone]) .se-floating-surface.settings-popup-surface.se-voice-settings-surface {
+    width: var(--overlay-width-panel);
+    height: auto;
+    max-height: var(--se-surface-height);
+    transform: translate3d(
+      calc(var(--se-surface-x) + (var(--se-surface-width) - var(--overlay-width-panel)) / 2),
+      var(--se-surface-y),
+      0
+    );
+  }
+  :root[data-keyboard]:not([data-phone]) .se-floating-surface.settings-popup-surface.se-voice-enrollment-surface {
+    inset: 0;
+    width: var(--overlay-width-panel);
+    height: fit-content;
+    max-height: var(--se-surface-height);
+    margin: auto;
+    transform: none;
+  }
+}
+/* Fire's compact layout (surfaces.css, under 768 × 520): the surface fills the screen, so no edge or radius,
+   and the header keeps the safe-area insets Fire gives it. */
+@media (max-width: 767px), (max-height: 519px) {
+  .se-floating-surface.settings-popup-surface { border: 0; border-radius: 0; }
+  .se-floating-surface.settings-popup-surface > .se-floating-surface__body { border-radius: 0; }
+}
+@media (max-width: 767px) {
+  .se-floating-surface.settings-popup-surface > .se-floating-surface__header {
+    min-height: calc(var(--overlay-row-height) + 2 * var(--overlay-padding) + var(--fm-safe-top, env(safe-area-inset-top)));
+    padding-top: max(var(--overlay-padding), var(--fm-safe-top, env(safe-area-inset-top)));
+    padding-right: max(var(--overlay-padding), var(--fm-safe-right, env(safe-area-inset-right)));
+    padding-left: max(var(--space-3), var(--fm-safe-left, env(safe-area-inset-left)));
+  }
+}
+
+/* ── the content: sections, fields, choice rows ───────────────────────── */
+.se-floating-surface.settings-popup-surface .se-settings-section-projection-content {
+  max-width: none;
+  margin: 0;
+  /* Rule 2: New chat's room under the line; rows keep their own 8px, so their words sit at the panel inset */
+  padding: var(--overlay-panel-padding);
+}
+.se-floating-surface.settings-popup-surface > .settings-popup-body {
+  gap: 0;
+  padding: var(--overlay-padding);
+}
+
+/* the section header (an h1 "Voice" and its intro under the window's "Voice settings"): one title per window, the
+   window's, so the section's own is not shown */
+.se-floating-surface.settings-popup-surface .settings-shell-header { display: none; }
+
+/* a card is a section of the overlay: no fill, edge, radius, shadow or grain; the overlay divider above it */
+.se-floating-surface.settings-popup-surface .voice-settings-card-stack,
+.se-floating-surface.settings-popup-surface .voice-device-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.se-floating-surface.settings-popup-surface .settings-card {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.se-floating-surface.settings-popup-surface .settings-card::before { display: none; }
+.se-floating-surface.settings-popup-surface .voice-settings-card-stack > * + * {
+  margin: var(--overlay-padding) calc(-1 * var(--overlay-padding)) 0;
+  padding: var(--overlay-padding) var(--overlay-padding) 0;
+  border-top: var(--overlay-divider);
+}
+.se-floating-surface.settings-popup-surface .settings-card__header {
+  padding: var(--overlay-item-padding);
+  border: 0;
+}
+.se-floating-surface.settings-popup-surface .settings-card__title {
+  color: var(--overlay-label-tone);
+  font: var(--overlay-label);
+}
+.se-floating-surface.settings-popup-surface .settings-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--overlay-gap);
+  padding: 0;
+}
+
+/* a field: name and description on the left, its control on the right */
+.se-floating-surface.settings-popup-surface .settings-field {
+  min-height: var(--overlay-row-height);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--overlay-item-padding);
+}
+.se-floating-surface.settings-popup-surface .se-voice-settings-section .settings-field + .settings-field { border-top: 0; }
+/* at 820px and below Fire stacks a field's control under its copy (globals.css): both stay flush left */
+@media (max-width: 820px) {
+  .se-floating-surface.settings-popup-surface .settings-field { align-items: flex-start; }
+}
+.se-floating-surface.settings-popup-surface .settings-field__label {
+  color: var(--type-item-tone);
+  font: var(--type-item);
+}
+.se-floating-surface.settings-popup-surface .settings-field__description {
+  margin: 0;
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+}
+.se-floating-surface.settings-popup-surface .settings-field__control {
+  flex: none;
+  gap: var(--space-2);
+}
+
+/* a choice row (How you speak, Speech pipeline): an overlay item */
+.se-floating-surface.settings-popup-surface .se-voice-settings-section .settings-card__body > button {
+  display: flex;
+  width: 100%;
+  min-height: var(--overlay-row-height);
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--overlay-item-padding);
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  text-align: left;
+  cursor: pointer;
+}
+.se-floating-surface.settings-popup-surface .se-voice-settings-section .settings-card__body > button:hover:not(:disabled) {
+  background: var(--overlay-item-hover);
+}
+.se-floating-surface.settings-popup-surface .se-voice-settings-section .settings-card__body > button[aria-pressed='true'] {
+  background: var(--overlay-item-selected);
+  box-shadow: inset 0 0 0 var(--stroke) var(--overlay-edge);
+}
+.se-floating-surface.settings-popup-surface .se-voice-settings-section .settings-card__body > button:focus-visible {
+  outline: 0;
+  box-shadow: var(--shadow-ring);
+}
+.se-floating-surface.settings-popup-surface .se-voice-settings-section .settings-card__body > button:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+/* its glyph sits on the name's line, at the menu icon size, as in Orca's permission rows */
+.se-floating-surface.settings-popup-surface .se-voice-settings-mode-icon {
+  display: grid;
+  width: var(--icon-menu);
+  height: calc(var(--font-size-sm) * var(--line-height-snug));
+  flex: none;
+  place-items: center;
+  color: var(--type-item-secondary-tone);
+}
+.se-floating-surface.settings-popup-surface .se-voice-settings-mode-icon:empty { display: none; }
+.se-floating-surface.settings-popup-surface .se-voice-settings-mode-icon svg { width: var(--icon-menu); height: var(--icon-menu); }
+.se-floating-surface.settings-popup-surface .se-voice-settings-mode-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 0;
+}
+.se-floating-surface.settings-popup-surface .se-voice-settings-mode-copy strong {
+  color: var(--type-item-tone);
+  font: var(--type-item);
+}
+.se-floating-surface.settings-popup-surface .se-voice-settings-mode-copy small {
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+}
+
+/* the speech pipeline's loading, unavailable and retry lines */
+.se-floating-surface.settings-popup-surface .se-voice-settings-section .settings-card__body > p,
+.se-floating-surface.settings-popup-surface .se-voice-settings-section .settings-card__body > div[role='alert'] {
+  display: grid;
+  margin: 0;
+  padding: var(--overlay-item-padding);
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+}
+.se-floating-surface.settings-popup-surface .se-voice-settings-section .settings-card__body > div[role='alert'] strong {
+  color: var(--type-item-tone);
+  font: var(--type-item);
+}
+.se-floating-surface.settings-popup-surface .se-voice-settings-section .settings-card__body > div[role='alert'] small {
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+}
+
+/* ── the controls ─────────────────────────────────────────────────────── */
+/* Voice ID on / off: the overlay's toggle (Orca's Fast chip) */
+.se-floating-surface.settings-popup-surface .settings-field__control > button.se-connector-toggle {
+  display: inline-flex;
+  width: auto;
+  height: var(--overlay-control-height);
+  min-width: var(--overlay-control-height);
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-2);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item);
+}
+.se-floating-surface.settings-popup-surface .settings-field__control > button.se-connector-toggle:hover:not(:disabled) {
+  background: var(--overlay-item-hover);
+  color: var(--type-item-tone);
+}
+.se-floating-surface.settings-popup-surface .settings-field__control > button.se-connector-toggle[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--overlay-item-selected);
+  color: var(--type-item-tone);
+  box-shadow: inset 0 0 0 var(--stroke) var(--overlay-edge);
+}
+.se-floating-surface.settings-popup-surface .settings-field__control > button.se-connector-toggle:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+.se-floating-surface.settings-popup-surface .settings-field__control > button.se-connector-toggle:focus-visible {
+  outline: 0;
+  box-shadow: var(--shadow-ring);
+}
+.se-floating-surface.settings-popup-surface .se-connector-toggle__label,
+.se-floating-surface.settings-popup-surface .se-connector-toggle__state {
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Fire's popup actions (Manage Voice ID, the ritual's buttons, Retry): overlay controls */
+.se-floating-surface.settings-popup-surface .settings-popup-action,
+.se-floating-surface.settings-popup-surface .se-voice-settings-section .settings-card__body > div[role='alert'] > button,
+.se-floating-surface.settings-popup-surface .se-voice-enrollment-passage button {
+  display: inline-flex;
+  height: var(--overlay-control-height);
+  min-width: var(--overlay-control-height);
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+.se-floating-surface.settings-popup-surface .settings-popup-action:hover:not(:disabled),
+.se-floating-surface.settings-popup-surface .se-voice-settings-section .settings-card__body > div[role='alert'] > button:hover:not(:disabled),
+.se-floating-surface.settings-popup-surface .se-voice-enrollment-passage button:hover:not(:disabled) {
+  border-color: var(--overlay-edge);
+  background: var(--overlay-item-hover);
+  color: var(--type-item-tone);
+}
+.se-floating-surface.settings-popup-surface .settings-popup-action--primary,
+.se-floating-surface.settings-popup-surface .settings-popup-action--primary:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.se-floating-surface.settings-popup-surface .settings-popup-action--primary:hover:not(:disabled) { filter: brightness(1.05); }
+.se-floating-surface.settings-popup-surface .settings-popup-action--quiet,
+.se-floating-surface.settings-popup-surface .se-voice-enrollment-passage button {
+  border-color: transparent;
+  color: var(--type-item-secondary-tone);
+}
+.se-floating-surface.settings-popup-surface .settings-popup-action--quiet:hover:not(:disabled),
+.se-floating-surface.settings-popup-surface .se-voice-enrollment-passage button:hover:not(:disabled) { border-color: transparent; }
+.se-floating-surface.settings-popup-surface .settings-popup-action:disabled,
+.se-floating-surface.settings-popup-surface .se-voice-enrollment-passage button:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+.se-floating-surface.settings-popup-surface .settings-popup-action:focus-visible,
+.se-floating-surface.settings-popup-surface .se-voice-settings-section .settings-card__body > div[role='alert'] > button:focus-visible,
+.se-floating-surface.settings-popup-surface .se-voice-enrollment-passage button:focus-visible {
+  outline: 0;
+  box-shadow: var(--shadow-ring);
+}
+
+/* the strictness slider and its value */
+.se-floating-surface.settings-popup-surface .settings-field__control > input[type='range'] {
+  inline-size: auto;
+  accent-color: var(--accent);
+}
+.se-floating-surface.settings-popup-surface .settings-field__control > output {
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* the system-managed devices: a value, read as an item's secondary line */
+.se-floating-surface.settings-popup-surface .settings-popup-readonly-value {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* states and hints */
+.se-floating-surface.settings-popup-surface .settings-popup-state,
+.se-floating-surface.settings-popup-surface .settings-popup-hint {
+  margin: 0;
+  padding: var(--overlay-item-padding);
+  border: 0;
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+}
+.se-floating-surface.settings-popup-surface .settings-popup-state--error { color: var(--status-error); }
+
+/* ── the Voice ID enrolment ritual ────────────────────────────────────── */
+.se-floating-surface.settings-popup-surface .se-voice-enrollment-ritual {
+  gap: var(--space-3);
+  padding: var(--overlay-panel-padding);
+  color: var(--type-item-tone);
+}
+/* One title, the window's: the ritual's heading is its state line in the item type, and its
+   kicker and explanatory paragraphs are not shown; an error still is. */
+.se-floating-surface.settings-popup-surface .se-voice-enrollment-ritual h2 {
+  margin: 0;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  letter-spacing: normal;
+}
+.se-floating-surface.settings-popup-surface .se-voice-enrollment-ritual > p:not(.settings-popup-state--error),
+.se-floating-surface.settings-popup-surface .se-voice-enrollment-kicker { display: none; }
+.se-floating-surface.settings-popup-surface .se-voice-enrollment-ritual > p.settings-popup-state--error { padding: 0; color: var(--status-error); }
+.se-floating-surface.settings-popup-surface .se-voice-enrollment-passage {
+  gap: var(--overlay-gap);
+  padding: var(--space-2) var(--space-3);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  background: var(--overlay-item-hover);
+}
+.se-floating-surface.settings-popup-surface .se-voice-enrollment-passage p {
+  color: var(--overlay-label-tone);
+  font: var(--overlay-label);
+  text-transform: none;
+}
+.se-floating-surface.settings-popup-surface .se-voice-enrollment-passage blockquote {
+  color: var(--type-item-tone);
+  font: var(--type-item);
+}
+.se-floating-surface.settings-popup-surface .se-voice-enrollment-actions { gap: var(--space-2); }
+
+
+/* Rule 1: a titled window's head carries its icon before the title, as New chat's does. The lifted
+   windows' titles are text, so the icon is drawn here: a microphone for Voice settings, a person speaking for Voice ID. */
+.se-floating-surface-layer .se-floating-surface .se-floating-surface__title { display: inline-flex; align-items: center; gap: var(--space-2); }
+.se-floating-surface-layer .se-floating-surface .se-floating-surface__title::before {
+  content: '';
+  width: var(--icon-menu);
+  height: var(--icon-menu);
+  flex: none;
+  background: currentColor;
+  -webkit-mask: var(--fm-surface-icon) center / contain no-repeat;
+  mask: var(--fm-surface-icon) center / contain no-repeat;
+}
+.se-voice-settings-surface {
+  --fm-surface-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='none' stroke='black' stroke-width='16' stroke-linecap='round'><rect x='88' y='24' width='80' height='136' rx='40'/><path d='M200 128a72 72 0 0 1-144 0M128 200v32'/></svg>");
+}
+.se-voice-enrollment-surface {
+  --fm-surface-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='none' stroke='black' stroke-width='16' stroke-linecap='round'><circle cx='104' cy='96' r='48'/><path d='M24 208c16-32 46-48 80-48s64 16 80 48M184 72a40 40 0 0 1 0 56M208 48a72 72 0 0 1 0 104'/></svg>");
+}
+.se-floating-surface-layer .se-floating-surface:not(.se-voice-settings-surface):not(.se-voice-enrollment-surface) .se-floating-surface__title::before {
+  --fm-surface-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='none' stroke='black' stroke-width='16'><rect x='32' y='48' width='192' height='160' rx='8'/><circle cx='96' cy='104' r='16'/><path d='M32 176l56-56 48 48 32-32 56 56'/></svg>");
+}

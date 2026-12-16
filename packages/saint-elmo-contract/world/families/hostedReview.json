@@ -1,0 +1,274 @@
+{
+ "family": "hostedReview",
+ "title": "Hosted reviews",
+ "status": "partial",
+ "gate": false,
+ "claims": [
+  "hostedReview",
+    "bitbucket"
+  ],
+ "notes": [
+  "Creation uses the selected repository, branch/worktree, provider, base and eligibility. The UI still needs a policy for defaults, publication and confirmation.",
+  "Orca 1.4.255's argument schemas are pinned. Where world_check lists a missing result schema, the command relays Orca's native result and the installed pin contains no verified success shape for that method."
+ ],
+ "entities": [
+  {
+   "name": "ReviewChecks",
+   "schema": "world.schema.json#/$defs/ReviewChecks",
+   "orca": {
+    "reads": [
+     "worktree.show",
+     "worktree.list",
+     "worktree.lineageList",
+     "folderWorkspace.list",
+     "git.status",
+     "hostedReview.forBranch",
+     "hostedReview.getCreationEligibility",
+     "github.prChecks",
+     "gitlab.workItemDetails"
+    ]
+   },
+   "note": "Scoped join of current Git HEAD, hosted review and provider check rows. Folder scope follows Orca workspace lineage."
+  },
+  {
+   "name": "HostedReview",
+   "schema": "world.schema.json#/$defs/HostedReview",
+   "from": [
+    {
+     "stream": "hostedReview.forBranch",
+     "records": {
+      "result": ""
+     },
+     "const": {
+      "home": "orca",
+      "id": "repo:branch"
+     },
+     "fields": {
+      "provider": "provider",
+      "number": "number",
+      "title": "title",
+      "state": "state",
+      "url": "url",
+      "base": "base",
+      "head": "head",
+      "draft": "draft",
+      "merged": "merged",
+      "status": "status",
+      "reviewDecision": "reviewDecision",
+      "headSha": "headSha",
+      "createdAt": "createdAt",
+      "updatedAt": "updatedAt",
+      "baseRefName": "baseRefName",
+      "headRefName": "headRefName",
+      "mergeable": "mergeable",
+      "mergeStateStatus": "mergeStateStatus",
+      "conflictSummary": "conflictSummary",
+      "checksSummary": "checksSummary"
+     },
+     "ignore": [
+      "review",
+      "readOutcome"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "HostedReviewEligibility",
+   "schema": "world.schema.json#/$defs/HostedReviewEligibility",
+   "from": [
+    {
+     "stream": "hostedReview.getCreationEligibility",
+     "records": {
+      "result": ""
+     },
+     "const": {
+      "home": "orca",
+      "id": "repo:branch"
+     },
+     "fields": {
+      "provider": "provider",
+      "review": "review",
+      "reviewLookupOutcome": "reviewLookupOutcome",
+      "defaultBaseRef": "defaultBaseRef",
+      "head": "head",
+      "canCreate": "canCreate",
+      "blockedReason": "blockedReason",
+      "nextAction": "nextAction",
+      "selectedBaseRef": "selectedBaseRef",
+      "suggestedTitle": "suggestedTitle"
+     }
+    }
+   ]
+  }
+ ],
+ "commands": [
+  {
+   "name": "hostedReview.prepareCheckFix",
+   "authority": "home",
+   "target": "workspace",
+   "targetArgument": "workspace",
+   "effect": "read",
+   "userOnly": true,
+   "orca": {
+    "methods": [
+     "worktree.show",
+     "git.status",
+     "hostedReview.forBranch",
+     "github.prChecks",
+     "github.prCheckDetails",
+     "gitlab.workItemDetails",
+     "gitlab.jobTrace",
+     "settings.get",
+     "settings.getAgentLaunch",
+     "repo.show",
+     "preflight.detectAgents",
+     "agentSession.agents",
+     "agentSession.createSupport"
+    ]
+   },
+   "engine": "POST /api/checks/fix/prepare",
+   "status": "done",
+   "params": "check-results.schema.json#/$defs/FixContext",
+   "result": "check-results.schema.json#/$defs/FixDraft",
+   "ui": {
+    "file": "packages/saint-elmo-contract/world/homes/orca/checks.json",
+    "uses": "hostedReview.prepareCheckFix"
+   }
+  },
+  {
+   "name": "hostedReview.fixChecks",
+   "authority": "home",
+   "target": "workspace",
+   "targetArgument": "workspace",
+   "effect": "write",
+   "confirm": "human",
+   "orca": {
+    "methods": [
+     "worktree.show",
+     "git.status",
+     "hostedReview.forBranch",
+     "github.prChecks",
+     "github.prCheckDetails",
+     "gitlab.workItemDetails",
+     "gitlab.jobTrace",
+     "settings.get",
+     "settings.getAgentLaunch",
+     "repo.show",
+     "preflight.detectAgents",
+     "agentSession.agents",
+     "agentSession.createSupport",
+     "agent.launch"
+    ]
+   },
+   "engine": "POST /api/checks/fix",
+   "status": "done",
+   "params": "check-results.schema.json#/$defs/FixChecks",
+   "result": "check-results.schema.json#/$defs/FixStarted",
+   "ui": {
+    "file": "packages/saint-elmo-contract/world/homes/orca/checks.json",
+    "uses": "hostedReview.fixChecks"
+   },
+   "agency": false,
+   "agencyRule": "R1"
+  },
+  {
+   "name": "hostedReview.forBranch",
+   "authority": "home",
+   "target": "hostedReview",
+   "effect": "read",
+   "orca": {
+    "method": "hostedReview.forBranch"
+   },
+   "engine": "POST /api/commands",
+   "status": "partial",
+   "params": "integration-arguments.schema.json#/$defs/hostedReview.forBranch",
+   "result": "integration-results.schema.json#/$defs/hostedReview.forBranch",
+   "orcaCall": true,
+   "timeoutSeconds": 15
+  },
+  {
+   "name": "hostedReview.getCreationEligibility",
+   "authority": "home",
+   "target": "hostedReviewEligibility",
+   "effect": "read",
+   "orca": {
+    "method": "hostedReview.getCreationEligibility"
+   },
+   "engine": "POST /api/commands",
+   "status": "partial",
+   "params": "integration-arguments.schema.json#/$defs/hostedReview.getCreationEligibility",
+   "result": "integration-results.schema.json#/$defs/hostedReview.getCreationEligibility",
+   "orcaCall": true,
+   "timeoutSeconds": 15
+  },
+  {
+   "name": "hostedReview.create",
+   "authority": "home",
+   "target": "hostedReview",
+   "effect": "write",
+   "orca": {
+    "method": "hostedReview.create"
+   },
+   "engine": "POST /api/commands",
+   "status": "partial",
+   "confirm": "human",
+   "params": "integration-arguments.schema.json#/$defs/hostedReview.create",
+   "orcaCall": true,
+   "timeoutSeconds": 90,
+   "agency": false,
+   "agencyRule": "R1"
+  },
+  {
+   "name": "hostedReview.createStacked",
+   "authority": "home",
+   "target": "hostedReview",
+   "effect": "write",
+   "orca": {
+    "method": "hostedReview.createStacked"
+   },
+   "engine": "POST /api/commands",
+   "status": "partial",
+   "confirm": "human",
+   "params": "integration-arguments.schema.json#/$defs/hostedReview.createStacked",
+   "orcaCall": true,
+   "timeoutSeconds": 90,
+   "agency": false,
+   "agencyRule": "R1"
+  },
+  {
+   "name": "worktree.resolvePrBase",
+   "authority": "home",
+   "target": "none",
+   "effect": "read",
+   "orca": {
+    "method": "worktree.resolvePrBase"
+   },
+   "engine": "POST /api/commands",
+   "status": "partial",
+   "params": "integration-arguments.schema.json#/$defs/worktree.resolvePrBase",
+   "orcaCall": true,
+   "timeoutSeconds": 15
+  },
+  {
+   "name": "worktree.resolveMrBase",
+   "authority": "home",
+   "target": "none",
+   "effect": "read",
+   "orca": {
+    "method": "worktree.resolveMrBase"
+   },
+   "engine": "POST /api/commands",
+   "status": "partial",
+   "params": "integration-arguments.schema.json#/$defs/worktree.resolveMrBase",
+   "orcaCall": true,
+   "timeoutSeconds": 15
+  }
+ ],
+ "events": [],
+ "later": {
+   "bitbucket.connect": "Later, feature host-additions: Small host additions. New since Orca 1.4.255; Fire maps it when that feature lands.",
+   "bitbucket.disconnect": "Later, feature host-additions: Small host additions. New since Orca 1.4.255; Fire maps it when that feature lands.",
+   "bitbucket.status": "Later, feature host-additions: Small host additions. New since Orca 1.4.255; Fire maps it when that feature lands."
+ },
+ "out": {}
+}

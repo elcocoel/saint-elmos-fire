@@ -1,0 +1,141 @@
+// Ported from stablyai/orca @ ccd4592:
+//   src/renderer/src/components/native-chat/messages/rows/NativeChatAgentMessageCard.tsx (a message from another
+//     agent, or a creation fact, as a full-width bordered card: the sender's avatar, the heading, the sender
+//     names, a caret; the whole header toggles the folded body)
+//   src/renderer/src/components/native-chat/messages/agent-senders/NativeChatAgentMessageSenders.tsx (compact:
+//     up to three names, comma separated, each truncated, then "+N"; "an agent" when none is named)
+// MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
+// Changes:
+//   - Draws the OrcaAgentMessage read in ../../shared/agent-message-presentation.ts; no i18n, store or window.api.
+//   - The avatar is Orca's provider logo (AgentIcon; was Fire's agentGlyph) for the sender's saved kind, without Orca's
+//     live state dot (that needs Orca's agent status). Sender names are text: opening the sender's chat
+//     needs Orca's tabs.
+//   - The copy button and the timestamp are dropped; the body's open state is local (Orca's disclosure store),
+//     without the expand animation. Image attachments: the host passes Orca's image strip
+//     as `media`, drawn at the top of the body as Orca draws NativeChatImageAttachments there.
+//   - The body is plain pre-wrap text unless the caller passes `renderBody` (the integrator passes Fire's
+//     MarkdownView); Orca renders NativeChatMarkdown. Phosphor CaretDown for lucide's ChevronDown;
+//     fm-agent-card-* classes, styles in ../../native-chat-notices.css with Fire's tokens.
+'use client';
+
+import { TranscriptBox } from './TranscriptBox';
+import { chatTitleText } from '@elmo/orca-client/chat-title';
+import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
+
+import { Fragment, useId, useState, type ReactNode } from 'react';
+import { CaretDown, ListChecks } from '@phosphor-icons/react';
+
+import { agentName } from '@elmo/orca-client/orca-tree';
+import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
+import {
+  agentMessageCanCopy,
+  agentMessagePrimarySender,
+  agentMessageSavedKind,
+  agentMessageSenderDisplayName,
+  agentMessageSendersShown,
+  UNNAMED_SENDER_LABEL,
+  type AgentMessageSender,
+  type OrcaAgentMessage,
+} from '../../shared/agent-message-presentation';
+
+const plainBody = (text: string) => <div className="fm-agent-card-prose">{text}</div>;
+
+export function OrcaAgentMessageCard({
+  message,
+  renderBody = plainBody,
+  defaultOpen = false,
+  media = null,
+}: {
+  message: OrcaAgentMessage;
+  /** Draws the body text (Orca: markdown). Plain pre-wrap text by default. */
+  renderBody?: (text: string) => ReactNode;
+  defaultOpen?: boolean;
+  /** The message's images (A3: Orca's strip), at the top of the body. */
+  media?: ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const labelId = useId();
+  const bodyId = useId();
+  const expandable = agentMessageCanCopy(message.text) || message.hasImages;
+  const isOpen = expandable && open;
+  // Orca's item mail (sender orca:items): the to-do mark and "Item update", no sender to name.
+  const itemMail = message.heading === 'item-update';
+  return (
+    <TranscriptBox>
+      <div className="fm-agent-card" data-state={isOpen ? 'open' : 'closed'} data-heading={message.heading}>
+        <div className="fm-agent-card-head">
+          {expandable ? (
+            <button
+              type="button"
+              className="fm-agent-card-toggle"
+              aria-labelledby={labelId}
+              aria-controls={bodyId}
+              aria-expanded={isOpen}
+              onClick={() => setOpen((value) => !value)}
+            />
+          ) : null}
+          {itemMail ? (
+            <span className="fm-agent-card-avatar" data-item-mail="" aria-hidden="true"><ListChecks /></span>
+          ) : (
+            <AgentMessageAvatar sender={agentMessagePrimarySender(message.from)} />
+          )}
+          <span id={labelId} className="fm-agent-card-heading" data-item-mail={itemMail ? '' : undefined}>
+            {message.headingText}
+          </span>
+          {itemMail ? null : <AgentMessageSenders message={message} />}
+          {expandable ? <CaretDown aria-hidden="true" className="fm-agent-card-caret" /> : null}
+        </div>
+        {expandable ? (
+          <div id={bodyId} className="fm-agent-card-body" hidden={!isOpen}>
+            {isOpen ? (
+              <>
+                {media}
+                {renderBody(message.text)}
+              </>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </TranscriptBox>
+  );
+}
+
+function AgentMessageAvatar({ sender }: { sender: AgentMessageSender | undefined }) {
+  const kind = agentMessageSavedKind(sender);
+  return (
+    <span className="fm-agent-card-avatar" title={kind ? agentName(kind) : undefined} aria-hidden="true">
+      <AgentIcon agent={kind ?? null} />
+    </span>
+  );
+}
+
+/** Up to three names, comma separated, then how many more. */
+function AgentMessageSenders({ message }: { message: OrcaAgentMessage }) {
+  const { shown, more } = agentMessageSendersShown(message.from);
+  const openParty = useChatLifecycle()?.openCrewParty;
+  return (
+    <div className="fm-agent-card-senders">
+      {shown.length === 0 ? <span className="fm-agent-card-sender">{UNNAMED_SENDER_LABEL}</span> : null}
+      {shown.map((sender, index) => {
+        const sourceLabel = agentMessageSenderDisplayName(sender);
+        const label = openParty ? chatTitleText(sourceLabel) : sourceLabel;
+        return (
+          <Fragment key={`${sender.party.address}:${index}`}>
+            {openParty && sender.party.orcaSessionId ? (
+              <button type="button" className="fm-agent-card-sender fm-agent-card-jump"
+                title={sender.liveStatus ? `${label} · ${sender.liveStatus}` : label}
+                aria-label={`Open ${label}'s chat`}
+                onClick={() => openParty(sender.party.address)}>{label}</button>
+            ) : (
+              <span className="fm-agent-card-sender" title={sender.liveStatus ? `${label} · ${sender.liveStatus}` : label}>
+                {label}
+              </span>
+            )}
+            {index < shown.length - 1 ? <span aria-hidden="true">,</span> : null}
+          </Fragment>
+        );
+      })}
+      {more > 0 ? <span className="fm-agent-card-more">+{more}</span> : null}
+    </div>
+  );
+}

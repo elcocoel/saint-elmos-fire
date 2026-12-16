@@ -1,0 +1,33 @@
+{
+  "orca": [
+    {"id":"keybindings","format":"jsonc","root":"user","file":".orca/keybindings.json","fields":["keybindings","platforms.darwin","platforms.linux","platforms.win32"],"shape":"platform-overrides","reference":"https://github.com/stablyai/orca/blob/ccd4592634f5aeca03c58b80a36c619432211fa7/src/main/keybindings/keybinding-file.ts"},
+    {"id":"shortcut-settings","format":"profile","root":"profile","fields":["keybindingOverrides","terminalShortcutPolicy"],"shape":"settings","options":["orca-first","terminal-first"],"controls":["search","filter","record","reset","remove","conflicts","open-file","legacy-import"],"reference":"https://github.com/stablyai/orca/blob/ccd4592634f5aeca03c58b80a36c619432211fa7/src/renderer/src/components/settings/shortcuts/ShortcutsPane.tsx"}
+  ],
+  "codex": [
+    {"id":"keymap","format":"toml","root":"profile","rootEnv":"CODEX_HOME","file":"config.toml","fields":["tui.keymap"],"shape":"context-map","reference":"https://github.com/openai/codex/blob/main/codex-rs/config/src/tui_keymap.rs"}
+  ],
+  "claude-code": [
+    {"id":"keybindings","format":"json","root":"profile","rootEnv":"CLAUDE_CONFIG_DIR","file":"keybindings.json","fields":["bindings"],"shape":"context-array","reference":"https://code.claude.com/docs/en/keybindings"}
+  ],
+  "gemini": [
+    {"id":"keybindings","format":"json","root":"profile","rootEnv":"GEMINI_CLI_HOME","file":".gemini/keybindings.json","fields":[],"shape":"command-map","reference":"https://geminicli.com/docs/reference/keyboard-shortcuts/"},
+    {"id":"editing-mode","format":"json","root":"profile","rootEnv":"GEMINI_CLI_HOME","file":".gemini/settings.json","fields":["general.vimMode","ui.showShortcutsHint"],"shape":"settings","reference":"https://geminicli.com/docs/reference/configuration/"}
+  ],
+  "opencode": [
+    {"id":"keybinds","format":"jsonc","root":"config","rootEnv":"XDG_CONFIG_HOME","file":"opencode/tui.json","alternates":["opencode/tui.jsonc"],"fields":["keybinds"],"shape":"command-map","reference":"https://opencode.ai/docs/tui/"},
+    {"id":"cli-keybinds","format":"jsonc","root":"config","rootEnv":"XDG_CONFIG_HOME","file":"opencode/cli.json","alternates":["opencode/cli.jsonc"],"fields":["keybinds","leader.timeout"],"shape":"command-map","reference":"https://opencode.ai/docs/cli/keybinds/"},
+    {"id":"legacy-keybinds","format":"jsonc","root":"config","rootEnv":"XDG_CONFIG_HOME","file":"opencode/opencode.json","alternates":["opencode/opencode.jsonc"],"fields":["keybinds"],"shape":"command-map","reference":"https://opencode.ai/docs/config/"}
+  ],
+  "pi": [
+    {"id":"keybindings","format":"json","root":"profile","rootEnv":"PI_CODING_AGENT_DIR","file":"keybindings.json","fields":[],"shape":"command-map","reference":"https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/keybindings.md"}
+  ],
+  "copilot": [
+    {"id":"input-shortcuts","format":"json","root":"profile","rootEnv":"COPILOT_HOME","file":"config.json","fields":["shellShortcut","editorMode"],"shape":"settings","reference":"https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference#configuration-file-settings"},
+    {"id":"cli-shortcuts","format":"built-in","root":"application","fields":[],"shape":"built-in","reference":"https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference"}
+  ],
+  "hermes": [
+    {"id":"desktop-keybindings","format":"local-storage","root":"application","fields":["hermes.desktop.keybinds"],"shape":"command-map","reference":"https://github.com/NousResearch/hermes-agent/blob/main/apps/desktop/src/store/keybinds.ts"},
+    {"id":"input-shortcuts","format":"yaml","root":"profile","rootEnv":"HERMES_HOME","file":"config.yaml","fields":["display.vim_mode","display.cli_multiline_shortcuts","voice.record_key"],"shape":"settings","reference":"https://hermes-agent.nousresearch.com/docs/user-guide/configuration"}
+  ],
+  "nod": []
+}

@@ -1,0 +1,498 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		113A3452054570ABE7FC1F14 /* fire-splash in Resources */ = {isa = PBXBuildFile; fileRef = DDA87ADA4F5C17C7D71A244B /* fire-splash */; };
+		2043CE58E71E84071E5F9EF8 /* Splash.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8587BEEDDB4290F08AD09D8 /* Splash.swift */; };
+		20E1B908857AA502199B965E /* ReachTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3D673AF877F733C048F4235 /* ReachTests.swift */; };
+		2E9B539A128C9E4217257F2E /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE27D8AFF4D86E8BC541841B /* Look.swift */; };
+		35EC98F8F437E1CDBBC3C867 /* Vault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E5959147AE46DDED3688F50 /* Vault.swift */; };
+		380511CA9680F5C1BF885D53 /* Tunnel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36F14A23D28FC0530A1D774E /* Tunnel.swift */; };
+		43A83B3AF621DF4089750850 /* Updates.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE490F7F4F0BBF6763213EDB /* Updates.swift */; };
+		4C1B2E5FFBE192CDFE7EB577 /* Pairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = BECD430C90FA45D14B914079 /* Pairing.swift */; };
+		545E4F98D841A091B73CC1D8 /* PairingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F0400B58A963237C770F93A /* PairingTests.swift */; };
+		7015F6573A7E382F06689EF0 /* PadEdges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6ACCB51B31FF0169D2D77A12 /* PadEdges.swift */; };
+		730E8D3D9135E8DED26D9E33 /* TunnelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020825BAEBB5479C7D32AFE4 /* TunnelTests.swift */; };
+		77C08DC008A77741B8BEE418 /* FireScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32553B0E162DA5F22DC8C07E /* FireScreen.swift */; };
+		87B3048A21D440C2DE44A0D9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 194864545C4D8175BFFA8A49 /* Assets.xcassets */; };
+		9CFEF65F24F8CB6E1E2B80AC /* FirePhoneApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8A8D2B11359106941621905 /* FirePhoneApp.swift */; };
+		AF41BB78B90C759FFC23ABBC /* PairScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C8D1C11357FDD28DF447D05 /* PairScreen.swift */; };
+		BB4BA4EED00707131D897670 /* ProxyReachTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52E66D9CFACEA81A403EBE2D /* ProxyReachTests.swift */; };
+		D0E90F0328051595E7B1B1A0 /* UpdateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E7FC6680FF0A08B2462D5A0 /* UpdateTests.swift */; };
+		D70F25E9FC57B303CB3A4C95 /* Syne-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B848F682BF861C250661F1C7 /* Syne-SemiBold.ttf */; };
+		F0253BB0509F2EC98E81FB40 /* screen-corners.json in Resources */ = {isa = PBXBuildFile; fileRef = 4CDEA86D53C7B17318CEEFF9 /* screen-corners.json */; };
+		F12FB14FC0B18DFAFFD225D2 /* Reach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137D67ABA5404782BB24EE48 /* Reach.swift */; };
+		F597041BB7D91FD68DEC9E41 /* ScreenCornerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8F7C12E1368B605229BCE72 /* ScreenCornerTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		4062FAB969791F97BE5B8199 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B6AA26A4345D7647128D8145 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D24A699C195305C8B4E3F95B;
+			remoteInfo = FirePhone;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		020825BAEBB5479C7D32AFE4 /* TunnelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelTests.swift; sourceTree = "<group>"; };
+		137D67ABA5404782BB24EE48 /* Reach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reach.swift; sourceTree = "<group>"; };
+		194864545C4D8175BFFA8A49 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		2B3AAA4265B2620229E8C3FD /* FirePhone.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = FirePhone.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2E7FC6680FF0A08B2462D5A0 /* UpdateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateTests.swift; sourceTree = "<group>"; };
+		2EDF0A88E6AC55AA2E1925FD /* FirePhoneTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FirePhoneTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		32553B0E162DA5F22DC8C07E /* FireScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FireScreen.swift; sourceTree = "<group>"; };
+		36F14A23D28FC0530A1D774E /* Tunnel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tunnel.swift; sourceTree = "<group>"; };
+		4CDEA86D53C7B17318CEEFF9 /* screen-corners.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "screen-corners.json"; sourceTree = "<group>"; };
+		52E66D9CFACEA81A403EBE2D /* ProxyReachTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProxyReachTests.swift; sourceTree = "<group>"; };
+		5C8D1C11357FDD28DF447D05 /* PairScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairScreen.swift; sourceTree = "<group>"; };
+		5E5959147AE46DDED3688F50 /* Vault.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Vault.swift; sourceTree = "<group>"; };
+		6ACCB51B31FF0169D2D77A12 /* PadEdges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadEdges.swift; sourceTree = "<group>"; };
+		8F0400B58A963237C770F93A /* PairingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingTests.swift; sourceTree = "<group>"; };
+		A8587BEEDDB4290F08AD09D8 /* Splash.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Splash.swift; sourceTree = "<group>"; };
+		A8A8D2B11359106941621905 /* FirePhoneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirePhoneApp.swift; sourceTree = "<group>"; };
+		B848F682BF861C250661F1C7 /* Syne-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Syne-SemiBold.ttf"; sourceTree = "<group>"; };
+		BECD430C90FA45D14B914079 /* Pairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pairing.swift; sourceTree = "<group>"; };
+		D3D673AF877F733C048F4235 /* ReachTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReachTests.swift; sourceTree = "<group>"; };
+		D8F7C12E1368B605229BCE72 /* ScreenCornerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCornerTests.swift; sourceTree = "<group>"; };
+		DDA87ADA4F5C17C7D71A244B /* fire-splash */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "fire-splash"; path = "../mac/Resources/fire-splash"; sourceTree = SOURCE_ROOT; };
+		DE490F7F4F0BBF6763213EDB /* Updates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updates.swift; sourceTree = "<group>"; };
+		EE27D8AFF4D86E8BC541841B /* Look.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Look.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		2084711BC76089C61D896344 = {
+			isa = PBXGroup;
+			children = (
+				DDA87ADA4F5C17C7D71A244B /* fire-splash */,
+				CA3C5CF2F75F57F81518E535 /* Resources */,
+				CD3269233B9E4DD40BE0BC12 /* Sources */,
+				C78C34404BC76DC6AF043BB5 /* Tests */,
+				E347D613629A9F4FE4819043 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C78C34404BC76DC6AF043BB5 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				8F0400B58A963237C770F93A /* PairingTests.swift */,
+				52E66D9CFACEA81A403EBE2D /* ProxyReachTests.swift */,
+				D3D673AF877F733C048F4235 /* ReachTests.swift */,
+				D8F7C12E1368B605229BCE72 /* ScreenCornerTests.swift */,
+				020825BAEBB5479C7D32AFE4 /* TunnelTests.swift */,
+				2E7FC6680FF0A08B2462D5A0 /* UpdateTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		CA3C5CF2F75F57F81518E535 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				194864545C4D8175BFFA8A49 /* Assets.xcassets */,
+				4CDEA86D53C7B17318CEEFF9 /* screen-corners.json */,
+				B848F682BF861C250661F1C7 /* Syne-SemiBold.ttf */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		CD3269233B9E4DD40BE0BC12 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				A8A8D2B11359106941621905 /* FirePhoneApp.swift */,
+				32553B0E162DA5F22DC8C07E /* FireScreen.swift */,
+				EE27D8AFF4D86E8BC541841B /* Look.swift */,
+				6ACCB51B31FF0169D2D77A12 /* PadEdges.swift */,
+				BECD430C90FA45D14B914079 /* Pairing.swift */,
+				5C8D1C11357FDD28DF447D05 /* PairScreen.swift */,
+				137D67ABA5404782BB24EE48 /* Reach.swift */,
+				A8587BEEDDB4290F08AD09D8 /* Splash.swift */,
+				36F14A23D28FC0530A1D774E /* Tunnel.swift */,
+				DE490F7F4F0BBF6763213EDB /* Updates.swift */,
+				5E5959147AE46DDED3688F50 /* Vault.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		E347D613629A9F4FE4819043 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				2B3AAA4265B2620229E8C3FD /* FirePhone.app */,
+				2EDF0A88E6AC55AA2E1925FD /* FirePhoneTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		71B95F9752F654F8C7FDD184 /* FirePhoneTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CC773052BA9BB3B727051DE5 /* Build configuration list for PBXNativeTarget "FirePhoneTests" */;
+			buildPhases = (
+				62F5EB73B3AE644CB2708181 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				589F277F1B004EF615B31524 /* PBXTargetDependency */,
+			);
+			name = FirePhoneTests;
+			packageProductDependencies = (
+			);
+			productName = FirePhoneTests;
+			productReference = 2EDF0A88E6AC55AA2E1925FD /* FirePhoneTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		D24A699C195305C8B4E3F95B /* FirePhone */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 82591A1D6644DABB8C875F9D /* Build configuration list for PBXNativeTarget "FirePhone" */;
+			buildPhases = (
+				352E04B6720C4D14E39443CA /* Sources */,
+				6D82E9E5D407B46ED3E940F2 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FirePhone;
+			packageProductDependencies = (
+			);
+			productName = FirePhone;
+			productReference = 2B3AAA4265B2620229E8C3FD /* FirePhone.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B6AA26A4345D7647128D8145 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					71B95F9752F654F8C7FDD184 = {
+						DevelopmentTeam = 8A58BDNCCC;
+						ProvisioningStyle = Automatic;
+					};
+					D24A699C195305C8B4E3F95B = {
+						DevelopmentTeam = 8A58BDNCCC;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 902CAFFF9BDEA062247DB213 /* Build configuration list for PBXProject "FirePhone" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 2084711BC76089C61D896344;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = E347D613629A9F4FE4819043 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D24A699C195305C8B4E3F95B /* FirePhone */,
+				71B95F9752F654F8C7FDD184 /* FirePhoneTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		6D82E9E5D407B46ED3E940F2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				87B3048A21D440C2DE44A0D9 /* Assets.xcassets in Resources */,
+				D70F25E9FC57B303CB3A4C95 /* Syne-SemiBold.ttf in Resources */,
+				113A3452054570ABE7FC1F14 /* fire-splash in Resources */,
+				F0253BB0509F2EC98E81FB40 /* screen-corners.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		352E04B6720C4D14E39443CA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9CFEF65F24F8CB6E1E2B80AC /* FirePhoneApp.swift in Sources */,
+				77C08DC008A77741B8BEE418 /* FireScreen.swift in Sources */,
+				2E9B539A128C9E4217257F2E /* Look.swift in Sources */,
+				7015F6573A7E382F06689EF0 /* PadEdges.swift in Sources */,
+				AF41BB78B90C759FFC23ABBC /* PairScreen.swift in Sources */,
+				4C1B2E5FFBE192CDFE7EB577 /* Pairing.swift in Sources */,
+				F12FB14FC0B18DFAFFD225D2 /* Reach.swift in Sources */,
+				2043CE58E71E84071E5F9EF8 /* Splash.swift in Sources */,
+				380511CA9680F5C1BF885D53 /* Tunnel.swift in Sources */,
+				43A83B3AF621DF4089750850 /* Updates.swift in Sources */,
+				35EC98F8F437E1CDBBC3C867 /* Vault.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		62F5EB73B3AE644CB2708181 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				545E4F98D841A091B73CC1D8 /* PairingTests.swift in Sources */,
+				BB4BA4EED00707131D897670 /* ProxyReachTests.swift in Sources */,
+				20E1B908857AA502199B965E /* ReachTests.swift in Sources */,
+				F597041BB7D91FD68DEC9E41 /* ScreenCornerTests.swift in Sources */,
+				730E8D3D9135E8DED26D9E33 /* TunnelTests.swift in Sources */,
+				D0E90F0328051595E7B1B1A0 /* UpdateTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		589F277F1B004EF615B31524 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D24A699C195305C8B4E3F95B /* FirePhone */;
+			targetProxy = 4062FAB969791F97BE5B8199 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		2A2952ED5A50AAC75AF965FB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 8A58BDNCCC;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		696A021697C86D75D3ADCD2E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 8A58BDNCCC;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		9BA6A3963948B1A9E5C5A89F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.dearsaintelmo.fire.phone.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Fire.app/Fire";
+			};
+			name = Release;
+		};
+		A4980F89666F9EFD11478B0B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.dearsaintelmo.fire.phone.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Fire.app/Fire";
+			};
+			name = Debug;
+		};
+		A61240065DF6EA254FE22EC6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				FIRE_UPDATES_MANIFEST = "https://api.elementarycomplexity.dev/updates/ios/manifest.plist";
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = "0.1.$(CURRENT_PROJECT_VERSION)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.dearsaintelmo.fire.phone;
+				PRODUCT_NAME = Fire;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D711E3B40F648CACC18C9886 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				FIRE_UPDATES_MANIFEST = "https://api.elementarycomplexity.dev/updates/ios/manifest.plist";
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = "0.1.$(CURRENT_PROJECT_VERSION)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.dearsaintelmo.fire.phone;
+				PRODUCT_NAME = Fire;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		82591A1D6644DABB8C875F9D /* Build configuration list for PBXNativeTarget "FirePhone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D711E3B40F648CACC18C9886 /* Debug */,
+				A61240065DF6EA254FE22EC6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		902CAFFF9BDEA062247DB213 /* Build configuration list for PBXProject "FirePhone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				696A021697C86D75D3ADCD2E /* Debug */,
+				2A2952ED5A50AAC75AF965FB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CC773052BA9BB3B727051DE5 /* Build configuration list for PBXNativeTarget "FirePhoneTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A4980F89666F9EFD11478B0B /* Debug */,
+				9BA6A3963948B1A9E5C5A89F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = B6AA26A4345D7647128D8145 /* Project object */;
+}

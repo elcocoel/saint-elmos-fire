@@ -1,0 +1,14 @@
+{
+  "version":1,"home":"opencode","section":"integrations","kind":"list-with-details","families":["connector"],
+  "source":"https://github.com/anomalyco/opencode/blob/c0ad18b402eb2827fc1ee71c171b1177b3fc02d1/packages/tui/src/component/dialog-integration.tsx",
+  "header":{"title":"Connect an integration","search":{"label":"Search integrations","fields":["name","methods"]},
+    "fixedGroup":{"field":"group","order":["Popular","Services"]}},
+  "collections":[{"id":"services","family":"connector","entity":"serviceIntegration","scope":"workspace",
+    "row":{"title":"name","fallback":"Integration","excerpt":"description","meta":[{"field":"status","label":"Status","format":"text"}],
+      "dot":{"field":"status","tones":{"Connected":"positive","Sign in required":"warning"}}}}],
+  "detail":{"fields":[{"field":"methods","label":"Connection methods","format":"text"},
+    {"field":"connectionCount","label":"Connections","format":"count"}],"blocks":[]},
+  "actions":[],
+  "states":{"empty":"No integrations available.","noMatches":"No integrations found.","loading":"Loading integrations…",
+    "unavailable":"OpenCode could not load integrations.","previewEmpty":"No integration details.","actionFailed":"OpenCode could not complete this action."}
+}

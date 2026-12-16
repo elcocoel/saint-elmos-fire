@@ -1,0 +1,30 @@
+{
+  "version":1,"home":"claude-code","section":"plugins","kind":"list-with-details","families":["plugins"],
+  "header":{"title":"Plugins","search":{"label":"Find a plugin or marketplace","fields":["name","description","marketplace"]},
+    "fixedGroup":{"field":"group","order":["Discover","Installed","Marketplaces","Errors"]},
+    "filter":{"label":"Plugin view","all":"All","field":"group",
+      "options":[{"label":"Discover","value":"Discover"},{"label":"Installed","value":"Installed"},
+                 {"label":"Marketplaces","value":"Marketplaces"},{"label":"Errors","value":"Errors"}]}},
+  "collections":[{"id":"plugins","family":"plugins","entity":"plugin","scope":"workspace","row":{
+    "title":"name","titleMark":true,"fallback":"Plugin","excerpt":"description",
+    "meta":[{"field":"status","format":"text","label":"Status"},
+      {"field":"marketplace","format":"mark","label":"Marketplace"},
+      {"field":"installCount","format":"count","label":"Installs","suffix":"installs"}]}}],
+  "detail":{"fields":[{"field":"installedAt","format":"time","label":"Installed"},
+    {"field":"lastUpdated","format":"time","label":"Last updated"}],
+    "blocks":[{"id":"description","label":"Description","kind":"text","field":"description"},
+      {"id":"scope","label":"Installation scope","kind":"text","field":"installScope","mark":true},
+      {"id":"version","label":"Version","kind":"text","field":"version","mark":true},
+      {"id":"source","label":"Source type","kind":"text","field":"marketSource","mark":true}]},
+  "actions":[
+    {"id":"enable","label":"Enable","command":"plugins.claude.toggle","slot":"detail","target":{"kind":"row"},"onResult":"refresh",
+      "when":[{"field":"userToggle","in":[true]},{"field":"enabled","in":[false]}],
+      "arguments":{"enabled":{"literal":true}},"success":{"field":"enabled","equals":true}},
+    {"id":"disable","label":"Disable","command":"plugins.claude.toggle","slot":"detail","target":{"kind":"row"},"onResult":"refresh",
+      "when":[{"field":"userToggle","in":[true]},{"field":"enabled","in":[true]}],
+      "arguments":{"enabled":{"literal":false}},"success":{"field":"enabled","equals":false}}
+  ],
+  "states":{"empty":"No plugins or marketplaces.","noMatches":"No matching plugins.","loading":"Loading plugins…",
+    "unavailable":"Claude Code plugins are unavailable.","previewEmpty":"No additional plugin details.",
+    "actionFailed":"Claude Code could not change the plugin state."}
+}

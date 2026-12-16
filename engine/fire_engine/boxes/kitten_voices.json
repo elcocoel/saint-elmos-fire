@@ -1,0 +1,1833 @@
+{
+ "version": 1,
+ "made": "2026-11-23",
+ "model": "KittenML/kitten-tts-2-mini@8e89ae2a718ee4bb893c67d67657e520e6112faf",
+ "recipe": "The tuned English (23 Nov 2026): Martha 46%, Vincent 64%, Iris 66%, speed x1.22, -3.0 dB, less theatrical 30%. Every voice: Kitten presets mixed row by row by weight, pulled toward the language's mean pack by `pull`, spoken at `speed` (the pace the tuned English has, in each language), levelled by `gain_db` (-23 LUFS).",
+ "languages": {
+  "en": [
+   {
+    "key": "ada",
+    "name": "Ada (Female, Direct)",
+    "sex": "female",
+    "bases": [
+     "martha",
+     "diana",
+     "iris"
+    ],
+    "weights": [
+     0.0,
+     0.56,
+     0.44
+    ],
+    "pull": 0.3,
+    "speed": 1.2171,
+    "gain_db": -1.3,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "ben",
+    "name": "Ben (Male, Friendly)",
+    "sex": "male",
+    "bases": [
+     "vincent",
+     "vincent",
+     "otis"
+    ],
+    "weights": [
+     0.38,
+     0.27,
+     0.35
+    ],
+    "pull": 0.29,
+    "speed": 1.2428,
+    "gain_db": -4.11,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "nora",
+    "name": "Nora (Female, Fast)",
+    "sex": "female",
+    "bases": [
+     "martha",
+     "grace",
+     "edith"
+    ],
+    "weights": [
+     0.0,
+     0.4876,
+     0.5124
+    ],
+    "pull": 0.31,
+    "speed": 1.2752,
+    "gain_db": -4.14,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "clara",
+    "name": "Eddy (Male, Fast)",
+    "sex": "male",
+    "bases": [
+     "max",
+     "otis",
+     "danny"
+    ],
+    "weights": [
+     0.1172,
+     0.6,
+     0.2828
+    ],
+    "pull": 0.18,
+    "speed": 1.2797,
+    "gain_db": -2.35,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "ruth",
+    "name": "Ryan (Male, Sweet)",
+    "sex": "male",
+    "bases": [
+     "serena",
+     "otis",
+     "otis"
+    ],
+    "weights": [
+     0.2653,
+     0.3673,
+     0.3673
+    ],
+    "pull": 0.38,
+    "speed": 1.2775,
+    "gain_db": -3.72,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "mae",
+    "name": "Josh (Male, Expressive)",
+    "sex": "male",
+    "bases": [
+     "danny",
+     "vincent",
+     "danny"
+    ],
+    "weights": [
+     0.2364,
+     0.2273,
+     0.5364
+    ],
+    "pull": 0.14,
+    "speed": 1.3181,
+    "gain_db": -3.31,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "ivy",
+    "name": "Ivy (Female, Practical)",
+    "sex": "female",
+    "bases": [
+     "iris",
+     "grace",
+     "edith"
+    ],
+    "weights": [
+     0.3037,
+     0.5704,
+     0.1259
+    ],
+    "pull": 0.3,
+    "speed": 1.2202,
+    "gain_db": -3.26,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "june",
+    "name": "June (Female, Sweet)",
+    "sex": "female",
+    "bases": [
+     "eleanor",
+     "iris",
+     "serena"
+    ],
+    "weights": [
+     0.255,
+     0.2416,
+     0.5034
+    ],
+    "pull": 0.3,
+    "speed": 1.2449,
+    "gain_db": -4.88,
+    "kind": "hand-authored"
+   }
+  ],
+  "es": [
+   {
+    "key": "sofia",
+    "name": "Sofía (Female, Direct)",
+    "sex": "female",
+    "bases": [
+     "lucia",
+     "carmen",
+     "javier"
+    ],
+    "weights": [
+     0.56,
+     0.44,
+     0.0
+    ],
+    "pull": 0.3,
+    "speed": 1.3189,
+    "gain_db": -0.78,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "elena",
+    "name": "Elena (Female, Fast)",
+    "sex": "female",
+    "bases": [
+     "carmen",
+     "lucia",
+     "diego"
+    ],
+    "weights": [
+     0.7,
+     0.28,
+     0.02
+    ],
+    "pull": 0.16,
+    "speed": 1.2784,
+    "gain_db": 2.16,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "marta",
+    "name": "Marta (Female, Practical)",
+    "sex": "female",
+    "bases": [
+     "lucia",
+     "carmen",
+     "diego"
+    ],
+    "weights": [
+     0.78,
+     0.1,
+     0.12
+    ],
+    "pull": 0.3,
+    "speed": 1.3152,
+    "gain_db": -2.81,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "ines",
+    "name": "Inés (Female, Sweet)",
+    "sex": "female",
+    "bases": [
+     "carmen",
+     "lucia",
+     "serena"
+    ],
+    "weights": [
+     0.45,
+     0.3,
+     0.25
+    ],
+    "pull": 0.26,
+    "speed": 1.3035,
+    "gain_db": -2.03,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "mateo",
+    "name": "Mateo (Male, Friendly)",
+    "sex": "male",
+    "bases": [
+     "javier",
+     "diego",
+     "lucia"
+    ],
+    "weights": [
+     0.55,
+     0.3,
+     0.15
+    ],
+    "pull": 0.29,
+    "speed": 1.3287,
+    "gain_db": -5.16,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "pablo",
+    "name": "Pablo (Male, Fast)",
+    "sex": "male",
+    "bases": [
+     "diego",
+     "javier",
+     "carmen"
+    ],
+    "weights": [
+     0.6,
+     0.28,
+     0.12
+    ],
+    "pull": 0.18,
+    "speed": 1.2758,
+    "gain_db": -3.02,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "hugo",
+    "name": "Hugo (Male, Sweet)",
+    "sex": "male",
+    "bases": [
+     "javier",
+     "diego",
+     "carmen"
+    ],
+    "weights": [
+     0.4,
+     0.33,
+     0.27
+    ],
+    "pull": 0.38,
+    "speed": 1.3241,
+    "gain_db": -3.17,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "andresmaleexpressive",
+    "name": "Andrés (Male, Expressive)",
+    "sex": "male",
+    "bases": [
+     "diego",
+     "javier",
+     "otis"
+    ],
+    "weights": [
+     0.76,
+     0.04,
+     0.2
+    ],
+    "pull": 0.1,
+    "speed": 1.3268,
+    "gain_db": -3.34,
+    "kind": "hand-authored"
+   }
+  ],
+  "fr": [
+   {
+    "key": "lea",
+    "name": "Léa (Female, Direct)",
+    "sex": "female",
+    "bases": [
+     "camille",
+     "chloe",
+     "louis"
+    ],
+    "weights": [
+     0.56,
+     0.44,
+     0.0
+    ],
+    "pull": 0.3,
+    "speed": 1.2465,
+    "gain_db": 3.38,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "claire",
+    "name": "Claire (Female, Fast)",
+    "sex": "female",
+    "bases": [
+     "chloe",
+     "camille",
+     "antoine"
+    ],
+    "weights": [
+     0.6,
+     0.28,
+     0.12
+    ],
+    "pull": 0.16,
+    "speed": 1.2724,
+    "gain_db": 3.11,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "ines",
+    "name": "Inès (Female, Practical)",
+    "sex": "female",
+    "bases": [
+     "manon",
+     "camille",
+     "antoine"
+    ],
+    "weights": [
+     0.62,
+     0.26,
+     0.12
+    ],
+    "pull": 0.3,
+    "speed": 1.2205,
+    "gain_db": 1.72,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "juliette",
+    "name": "Juliette (Female, Sweet)",
+    "sex": "female",
+    "bases": [
+     "chloe",
+     "camille",
+     "louis"
+    ],
+    "weights": [
+     0.75,
+     0.25,
+     0.0
+    ],
+    "pull": 0.34,
+    "speed": 1.2424,
+    "gain_db": 3.08,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "hugo",
+    "name": "Hugo (Male, Friendly)",
+    "sex": "male",
+    "bases": [
+     "louis",
+     "antoine",
+     "camille"
+    ],
+    "weights": [
+     0.55,
+     0.3,
+     0.15
+    ],
+    "pull": 0.29,
+    "speed": 1.273,
+    "gain_db": 1.15,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "theomalefast",
+    "name": "Théo (Male, Fast)",
+    "sex": "male",
+    "bases": [
+     "antoine",
+     "louis",
+     "chloe"
+    ],
+    "weights": [
+     0.6,
+     0.28,
+     0.12
+    ],
+    "pull": 0.18,
+    "speed": 1.2755,
+    "gain_db": 0.18,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "paulmalesweet",
+    "name": "Paul (Male, Sweet)",
+    "sex": "male",
+    "bases": [
+     "julien",
+     "louis",
+     "chloe"
+    ],
+    "weights": [
+     0.62,
+     0.26,
+     0.12
+    ],
+    "pull": 0.38,
+    "speed": 1.162,
+    "gain_db": -1.61,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "lucasmaleexpressive",
+    "name": "Lucas (Male, Expressive)",
+    "sex": "male",
+    "bases": [
+     "mathis",
+     "antoine",
+     "louis"
+    ],
+    "weights": [
+     0.66,
+     0.2,
+     0.14
+    ],
+    "pull": 0.14,
+    "speed": 1.2084,
+    "gain_db": -0.88,
+    "kind": "hand-authored"
+   }
+  ],
+  "it": [
+   {
+    "key": "sofia",
+    "name": "Sofia (Female, Direct)",
+    "sex": "female",
+    "bases": [
+     "giulia",
+     "chiara",
+     "marco"
+    ],
+    "weights": [
+     0.56,
+     0.44,
+     0.0
+    ],
+    "pull": 0.3,
+    "speed": 1.3122,
+    "gain_db": -3.95,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "elena",
+    "name": "Elena (Female, Fast)",
+    "sex": "female",
+    "bases": [
+     "chiara",
+     "giulia",
+     "luca"
+    ],
+    "weights": [
+     0.6,
+     0.28,
+     0.12
+    ],
+    "pull": 0.24,
+    "speed": 1.2757,
+    "gain_db": -1.23,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "marta",
+    "name": "Marta (Female, Practical)",
+    "sex": "female",
+    "bases": [
+     "giulia",
+     "chiara",
+     "luca"
+    ],
+    "weights": [
+     0.78,
+     0.1,
+     0.12
+    ],
+    "pull": 0.3,
+    "speed": 1.324,
+    "gain_db": -5.36,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "alice",
+    "name": "Alice (Female, Sweet)",
+    "sex": "female",
+    "bases": [
+     "chiara",
+     "giulia",
+     "serena"
+    ],
+    "weights": [
+     0.45,
+     0.3,
+     0.25
+    ],
+    "pull": 0.34,
+    "speed": 1.2869,
+    "gain_db": -4.24,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "matteo",
+    "name": "Matteo (Male, Friendly)",
+    "sex": "male",
+    "bases": [
+     "marco",
+     "luca",
+     "giulia"
+    ],
+    "weights": [
+     0.55,
+     0.3,
+     0.15
+    ],
+    "pull": 0.29,
+    "speed": 1.3173,
+    "gain_db": 0.71,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "paolo",
+    "name": "Paolo (Male, Fast)",
+    "sex": "male",
+    "bases": [
+     "luca",
+     "marco",
+     "chiara"
+    ],
+    "weights": [
+     0.6,
+     0.28,
+     0.12
+    ],
+    "pull": 0.18,
+    "speed": 1.2738,
+    "gain_db": 3.51,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "davide",
+    "name": "Davide (Male, Sweet)",
+    "sex": "male",
+    "bases": [
+     "marco",
+     "luca",
+     "chiara"
+    ],
+    "weights": [
+     0.4,
+     0.33,
+     0.27
+    ],
+    "pull": 0.38,
+    "speed": 1.2999,
+    "gain_db": 1.29,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "tommasomaleexpressive",
+    "name": "Tommaso (Male, Expressive)",
+    "sex": "male",
+    "bases": [
+     "luca",
+     "marco",
+     "otis"
+    ],
+    "weights": [
+     0.66,
+     0.14,
+     0.2
+    ],
+    "pull": 0.14,
+    "speed": 1.3173,
+    "gain_db": 1.84,
+    "kind": "hand-authored"
+   }
+  ],
+  "pt": [
+   {
+    "key": "ana",
+    "name": "Ana (Female, Direct)",
+    "sex": "female",
+    "bases": [
+     "beatriz",
+     "camila",
+     "rafael"
+    ],
+    "weights": [
+     0.56,
+     0.44,
+     0.0
+    ],
+    "pull": 0.3,
+    "speed": 1.2739,
+    "gain_db": -6.33,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "luiza",
+    "name": "Luiza (Female, Fast)",
+    "sex": "female",
+    "bases": [
+     "camila",
+     "beatriz",
+     "thiago"
+    ],
+    "weights": [
+     0.7,
+     0.28,
+     0.02
+    ],
+    "pull": 0.24,
+    "speed": 1.2761,
+    "gain_db": -6.81,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "helena",
+    "name": "Helena (Female, Practical)",
+    "sex": "female",
+    "bases": [
+     "beatriz",
+     "camila",
+     "thiago"
+    ],
+    "weights": [
+     0.78,
+     0.1,
+     0.12
+    ],
+    "pull": 0.3,
+    "speed": 1.2556,
+    "gain_db": -5.77,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "clara",
+    "name": "Clara (Female, Sweet)",
+    "sex": "female",
+    "bases": [
+     "camila",
+     "beatriz",
+     "serena"
+    ],
+    "weights": [
+     0.45,
+     0.3,
+     0.25
+    ],
+    "pull": 0.34,
+    "speed": 1.2622,
+    "gain_db": -7.0,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "joao",
+    "name": "João (Male, Friendly)",
+    "sex": "male",
+    "bases": [
+     "rafael",
+     "thiago",
+     "beatriz"
+    ],
+    "weights": [
+     0.55,
+     0.3,
+     0.15
+    ],
+    "pull": 0.29,
+    "speed": 1.2679,
+    "gain_db": -2.54,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "pedro",
+    "name": "Pedro (Male, Fast)",
+    "sex": "male",
+    "bases": [
+     "thiago",
+     "rafael",
+     "camila"
+    ],
+    "weights": [
+     0.6,
+     0.28,
+     0.12
+    ],
+    "pull": 0.18,
+    "speed": 1.2739,
+    "gain_db": -4.06,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "lucasmalesweet",
+    "name": "Lucas (Male, Sweet)",
+    "sex": "male",
+    "bases": [
+     "rafael",
+     "thiago",
+     "camila"
+    ],
+    "weights": [
+     0.4,
+     0.33,
+     0.27
+    ],
+    "pull": 0.38,
+    "speed": 1.2907,
+    "gain_db": -3.99,
+    "kind": "hand-authored"
+   }
+  ],
+  "hi": [
+   {
+    "key": "meera",
+    "name": "Meera (Female, Direct)",
+    "sex": "female",
+    "bases": [
+     "priya",
+     "ananya",
+     "arjun"
+    ],
+    "weights": [
+     0.56,
+     0.44,
+     0.0
+    ],
+    "pull": 0.22,
+    "speed": 1.2764,
+    "gain_db": -6.59,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "rohan",
+    "name": "Rohan (Male, Friendly)",
+    "sex": "male",
+    "bases": [
+     "arjun",
+     "vikram",
+     "priya"
+    ],
+    "weights": [
+     0.55,
+     0.3,
+     0.15
+    ],
+    "pull": 0.21,
+    "speed": 1.265,
+    "gain_db": -7.21,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "aaravmalefast",
+    "name": "Aarav (Male, Fast)",
+    "sex": "male",
+    "bases": [
+     "vikram",
+     "arjun",
+     "ananya"
+    ],
+    "weights": [
+     0.6,
+     0.28,
+     0.12
+    ],
+    "pull": 0.18,
+    "speed": 1.2695,
+    "gain_db": -8.06,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "kabirmalesweet",
+    "name": "Kabir (Male, Sweet)",
+    "sex": "male",
+    "bases": [
+     "arjun",
+     "vikram",
+     "ananya"
+    ],
+    "weights": [
+     0.4,
+     0.33,
+     0.27
+    ],
+    "pull": 0.3,
+    "speed": 1.3199,
+    "gain_db": -7.4,
+    "kind": "hand-authored"
+   }
+  ],
+  "de": [
+   {
+    "key": "anna",
+    "name": "Anna (Female, Direct)",
+    "sex": "female",
+    "bases": [
+     "lena",
+     "greta",
+     "jonas"
+    ],
+    "weights": [
+     0.56,
+     0.44,
+     0.0
+    ],
+    "pull": 0.3,
+    "speed": 1.2693,
+    "gain_db": -2.7,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "clara",
+    "name": "Clara (Female, Fast)",
+    "sex": "female",
+    "bases": [
+     "greta",
+     "lena",
+     "felix"
+    ],
+    "weights": [
+     0.6,
+     0.28,
+     0.12
+    ],
+    "pull": 0.24,
+    "speed": 1.2748,
+    "gain_db": -2.14,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "mariefemalepractical",
+    "name": "Marie (Female, Practical)",
+    "sex": "female",
+    "bases": [
+     "lena",
+     "greta",
+     "felix"
+    ],
+    "weights": [
+     0.78,
+     0.1,
+     0.12
+    ],
+    "pull": 0.3,
+    "speed": 1.2728,
+    "gain_db": -2.95,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "hannafemalesweet",
+    "name": "Hanna (Female, Sweet)",
+    "sex": "female",
+    "bases": [
+     "greta",
+     "lena",
+     "serena"
+    ],
+    "weights": [
+     0.45,
+     0.3,
+     0.25
+    ],
+    "pull": 0.34,
+    "speed": 1.3003,
+    "gain_db": -3.93,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "paul",
+    "name": "Paul (Male, Friendly)",
+    "sex": "male",
+    "bases": [
+     "jonas",
+     "felix",
+     "lena"
+    ],
+    "weights": [
+     0.55,
+     0.3,
+     0.15
+    ],
+    "pull": 0.29,
+    "speed": 1.2966,
+    "gain_db": -0.53,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "lukas",
+    "name": "Lukas (Male, Fast)",
+    "sex": "male",
+    "bases": [
+     "felix",
+     "jonas",
+     "greta"
+    ],
+    "weights": [
+     0.6,
+     0.28,
+     0.12
+    ],
+    "pull": 0.18,
+    "speed": 1.2731,
+    "gain_db": -0.49,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "moritz",
+    "name": "Moritz (Male, Sweet)",
+    "sex": "male",
+    "bases": [
+     "jonas",
+     "felix",
+     "greta"
+    ],
+    "weights": [
+     0.4,
+     0.33,
+     0.27
+    ],
+    "pull": 0.38,
+    "speed": 1.2604,
+    "gain_db": -1.28,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "henrikmaleexpressive",
+    "name": "Henrik (Male, Expressive)",
+    "sex": "male",
+    "bases": [
+     "felix",
+     "jonas",
+     "otis"
+    ],
+    "weights": [
+     0.66,
+     0.14,
+     0.2
+    ],
+    "pull": 0.14,
+    "speed": 1.2691,
+    "gain_db": -1.71,
+    "kind": "hand-authored"
+   }
+  ],
+  "nl": [
+   {
+    "key": "eva",
+    "name": "Eva (Female, Direct)",
+    "sex": "female",
+    "bases": [
+     "sanne",
+     "fenna",
+     "daan"
+    ],
+    "weights": [
+     0.56,
+     0.44,
+     0.0
+    ],
+    "pull": 0.3,
+    "speed": 1.24,
+    "gain_db": 2.51,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "noor",
+    "name": "Noor (Female, Fast)",
+    "sex": "female",
+    "bases": [
+     "fenna",
+     "sanne",
+     "bram"
+    ],
+    "weights": [
+     0.7,
+     0.28,
+     0.02
+    ],
+    "pull": 0.24,
+    "speed": 1.2514,
+    "gain_db": 4.5,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "lotte",
+    "name": "Lotte (Female, Practical)",
+    "sex": "female",
+    "bases": [
+     "sanne",
+     "fenna",
+     "bram"
+    ],
+    "weights": [
+     0.78,
+     0.1,
+     0.12
+    ],
+    "pull": 0.3,
+    "speed": 1.2706,
+    "gain_db": -0.45,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "femke",
+    "name": "Femke (Female, Sweet)",
+    "sex": "female",
+    "bases": [
+     "fenna",
+     "sanne",
+     "daan"
+    ],
+    "weights": [
+     0.75,
+     0.25,
+     0.0
+    ],
+    "pull": 0.34,
+    "speed": 1.1907,
+    "gain_db": 4.57,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "sem",
+    "name": "Sem (Male, Friendly)",
+    "sex": "male",
+    "bases": [
+     "daan",
+     "bram",
+     "sanne"
+    ],
+    "weights": [
+     0.65,
+     0.3,
+     0.05
+    ],
+    "pull": 0.21,
+    "speed": 1.1324,
+    "gain_db": 2.1,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "lucasmalefast",
+    "name": "Lucas (Male, Fast)",
+    "sex": "male",
+    "bases": [
+     "bram",
+     "daan",
+     "fenna"
+    ],
+    "weights": [
+     0.6,
+     0.28,
+     0.12
+    ],
+    "pull": 0.18,
+    "speed": 1.1372,
+    "gain_db": -2.04,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "thijsmalesweet",
+    "name": "Thijs (Male, Sweet)",
+    "sex": "male",
+    "bases": [
+     "joris",
+     "daan",
+     "fenna"
+    ],
+    "weights": [
+     0.62,
+     0.26,
+     0.12
+    ],
+    "pull": 0.38,
+    "speed": 1.2162,
+    "gain_db": 2.82,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "rubenmaleexpressive",
+    "name": "Ruben (Male, Expressive)",
+    "sex": "male",
+    "bases": [
+     "bram",
+     "daan",
+     "sanne"
+    ],
+    "weights": [
+     0.75,
+     0.25,
+     0.0
+    ],
+    "pull": 0.14,
+    "speed": 1.1085,
+    "gain_db": -4.45,
+    "kind": "hand-authored"
+   }
+  ],
+  "sv": [
+   {
+    "key": "maja",
+    "name": "Maja (Female, Direct)",
+    "sex": "female",
+    "bases": [
+     "astrid",
+     "elsa",
+     "oskar"
+    ],
+    "weights": [
+     0.56,
+     0.44,
+     0.0
+    ],
+    "pull": 0.3,
+    "speed": 1.2201,
+    "gain_db": -4.25,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "ebba",
+    "name": "Ebba (Female, Fast)",
+    "sex": "female",
+    "bases": [
+     "elsa",
+     "astrid",
+     "oskar"
+    ],
+    "weights": [
+     0.6,
+     0.28,
+     0.12
+    ],
+    "pull": 0.24,
+    "speed": 1.2882,
+    "gain_db": -3.66,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "saga",
+    "name": "Saga (Female, Practical)",
+    "sex": "female",
+    "bases": [
+     "astrid",
+     "elsa",
+     "oskar"
+    ],
+    "weights": [
+     0.88,
+     0.0,
+     0.12
+    ],
+    "pull": 0.3,
+    "speed": 1.1986,
+    "gain_db": -3.37,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "linnea",
+    "name": "Linnea (Female, Sweet)",
+    "sex": "female",
+    "bases": [
+     "elsa",
+     "astrid",
+     "oskar"
+    ],
+    "weights": [
+     0.75,
+     0.25,
+     0.0
+    ],
+    "pull": 0.34,
+    "speed": 1.2332,
+    "gain_db": -4.28,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "erik",
+    "name": "Erik (Male, Friendly)",
+    "sex": "male",
+    "bases": [
+     "oskar",
+     "astrid"
+    ],
+    "weights": [
+     1.0,
+     0.0
+    ],
+    "pull": 0.29,
+    "speed": 1.0399,
+    "gain_db": 0.54,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "nils",
+    "name": "Nils (Male, Sweet)",
+    "sex": "male",
+    "bases": [
+     "oskar",
+     "astrid"
+    ],
+    "weights": [
+     0.85,
+     0.15
+    ],
+    "pull": 0.38,
+    "speed": 1.0805,
+    "gain_db": -0.22,
+    "kind": "hand-authored"
+   }
+  ],
+  "da": [
+   {
+    "key": "ida",
+    "name": "Ida (Female, Direct)",
+    "sex": "female",
+    "bases": [
+     "freja",
+     "mads"
+    ],
+    "weights": [
+     1.0,
+     0.0
+    ],
+    "pull": 0.3,
+    "speed": 1.1814,
+    "gain_db": 3.39,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "emma",
+    "name": "Emma (Female, Practical)",
+    "sex": "female",
+    "bases": [
+     "freja",
+     "mads"
+    ],
+    "weights": [
+     0.95,
+     0.05
+    ],
+    "pull": 0.3,
+    "speed": 1.1776,
+    "gain_db": 3.22,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "emil",
+    "name": "Emil (Male, Friendly)",
+    "sex": "male",
+    "bases": [
+     "mads",
+     "rasmus",
+     "freja"
+    ],
+    "weights": [
+     0.55,
+     0.3,
+     0.15
+    ],
+    "pull": 0.29,
+    "speed": 1.2103,
+    "gain_db": -1.0,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "noah",
+    "name": "Noah (Male, Fast)",
+    "sex": "male",
+    "bases": [
+     "rasmus",
+     "mads",
+     "freja"
+    ],
+    "weights": [
+     0.6,
+     0.28,
+     0.12
+    ],
+    "pull": 0.18,
+    "speed": 1.2618,
+    "gain_db": -1.0,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "magnusmalesweet",
+    "name": "Magnus (Male, Sweet)",
+    "sex": "male",
+    "bases": [
+     "mads",
+     "rasmus",
+     "freja"
+    ],
+    "weights": [
+     0.4,
+     0.33,
+     0.27
+    ],
+    "pull": 0.38,
+    "speed": 1.2138,
+    "gain_db": -0.23,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "lucasmaleexpressive",
+    "name": "Lucas (Male, Expressive)",
+    "sex": "male",
+    "bases": [
+     "rasmus",
+     "mads",
+     "freja"
+    ],
+    "weights": [
+     0.75,
+     0.25,
+     0.0
+    ],
+    "pull": 0.2,
+    "speed": 1.3128,
+    "gain_db": -1.23,
+    "kind": "hand-authored"
+   }
+  ],
+  "fi": [
+   {
+    "key": "aada",
+    "name": "Aada (Female, Direct)",
+    "sex": "female",
+    "bases": [
+     "aino",
+     "helmi",
+     "eero"
+    ],
+    "weights": [
+     0.56,
+     0.44,
+     0.0
+    ],
+    "pull": 0.3,
+    "speed": 1.1237,
+    "gain_db": -4.34,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "venla",
+    "name": "Venla (Female, Fast)",
+    "sex": "female",
+    "bases": [
+     "helmi",
+     "aino",
+     "juho"
+    ],
+    "weights": [
+     0.6,
+     0.28,
+     0.12
+    ],
+    "pull": 0.24,
+    "speed": 1.1506,
+    "gain_db": -4.6,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "ella",
+    "name": "Ella (Female, Practical)",
+    "sex": "female",
+    "bases": [
+     "aino",
+     "helmi",
+     "juho"
+    ],
+    "weights": [
+     0.78,
+     0.1,
+     0.12
+    ],
+    "pull": 0.3,
+    "speed": 1.1891,
+    "gain_db": -4.07,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "iida",
+    "name": "Iida (Female, Sweet)",
+    "sex": "female",
+    "bases": [
+     "helmi",
+     "aino",
+     "eero"
+    ],
+    "weights": [
+     0.75,
+     0.25,
+     0.0
+    ],
+    "pull": 0.34,
+    "speed": 1.0591,
+    "gain_db": -4.72,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "leo",
+    "name": "Leo (Male, Friendly)",
+    "sex": "male",
+    "bases": [
+     "eero",
+     "juho",
+     "aino"
+    ],
+    "weights": [
+     0.55,
+     0.3,
+     0.15
+    ],
+    "pull": 0.29,
+    "speed": 1.1625,
+    "gain_db": -5.97,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "elias",
+    "name": "Elias (Male, Fast)",
+    "sex": "male",
+    "bases": [
+     "juho",
+     "eero",
+     "helmi"
+    ],
+    "weights": [
+     0.6,
+     0.28,
+     0.12
+    ],
+    "pull": 0.18,
+    "speed": 1.2598,
+    "gain_db": -6.25,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "onnimalesweet",
+    "name": "Onni (Male, Sweet)",
+    "sex": "male",
+    "bases": [
+     "ville",
+     "eero",
+     "helmi"
+    ],
+    "weights": [
+     0.62,
+     0.26,
+     0.12
+    ],
+    "pull": 0.38,
+    "speed": 1.1477,
+    "gain_db": -2.99,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "vainomaleexpressive",
+    "name": "Väinö (Male, Expressive)",
+    "sex": "male",
+    "bases": [
+     "juho",
+     "eero",
+     "aino"
+    ],
+    "weights": [
+     0.85,
+     0.15,
+     0.0
+    ],
+    "pull": 0.14,
+    "speed": 1.2685,
+    "gain_db": -6.53,
+    "kind": "hand-authored"
+   }
+  ],
+  "ru": [
+   {
+    "key": "olga",
+    "name": "Olga (Female, Direct)",
+    "sex": "female",
+    "bases": [
+     "anastasia",
+     "natasha",
+     "dmitri"
+    ],
+    "weights": [
+     0.56,
+     0.44,
+     0.0
+    ],
+    "pull": 0.3,
+    "speed": 1.32,
+    "gain_db": -0.67,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "irina",
+    "name": "Irina (Female, Fast)",
+    "sex": "female",
+    "bases": [
+     "natasha",
+     "anastasia",
+     "ivan"
+    ],
+    "weights": [
+     0.6,
+     0.28,
+     0.12
+    ],
+    "pull": 0.24,
+    "speed": 1.2741,
+    "gain_db": -2.82,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "vera",
+    "name": "Vera (Female, Practical)",
+    "sex": "female",
+    "bases": [
+     "anastasia",
+     "natasha",
+     "ivan"
+    ],
+    "weights": [
+     0.78,
+     0.1,
+     0.12
+    ],
+    "pull": 0.3,
+    "speed": 1.2921,
+    "gain_db": 2.42,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "daria",
+    "name": "Daria (Female, Sweet)",
+    "sex": "female",
+    "bases": [
+     "natasha",
+     "anastasia",
+     "serena"
+    ],
+    "weights": [
+     0.45,
+     0.3,
+     0.25
+    ],
+    "pull": 0.34,
+    "speed": 1.2934,
+    "gain_db": -3.96,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "pavel",
+    "name": "Pavel (Male, Friendly)",
+    "sex": "male",
+    "bases": [
+     "dmitri",
+     "ivan",
+     "anastasia"
+    ],
+    "weights": [
+     0.55,
+     0.3,
+     0.15
+    ],
+    "pull": 0.29,
+    "speed": 1.318,
+    "gain_db": -1.62,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "sergei",
+    "name": "Sergei (Male, Fast)",
+    "sex": "male",
+    "bases": [
+     "ivan",
+     "dmitri",
+     "natasha"
+    ],
+    "weights": [
+     0.6,
+     0.28,
+     0.12
+    ],
+    "pull": 0.18,
+    "speed": 1.2761,
+    "gain_db": -2.11,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "mikhailmalesweet",
+    "name": "Mikhail (Male, Sweet)",
+    "sex": "male",
+    "bases": [
+     "dmitri",
+     "ivan",
+     "natasha"
+    ],
+    "weights": [
+     0.4,
+     0.33,
+     0.27
+    ],
+    "pull": 0.38,
+    "speed": 1.3177,
+    "gain_db": -3.5,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "alexeimaleexpressive",
+    "name": "Alexei (Male, Expressive)",
+    "sex": "male",
+    "bases": [
+     "ivan",
+     "dmitri",
+     "otis"
+    ],
+    "weights": [
+     0.66,
+     0.14,
+     0.2
+    ],
+    "pull": 0.14,
+    "speed": 1.2682,
+    "gain_db": -1.99,
+    "kind": "hand-authored"
+   }
+  ],
+  "sw": [
+   {
+    "key": "amani",
+    "name": "Amani (Female, Direct)",
+    "sex": "female",
+    "bases": [
+     "zawadi",
+     "neema",
+     "baraka"
+    ],
+    "weights": [
+     0.66,
+     0.34,
+     0.0
+    ],
+    "pull": 0.22,
+    "speed": 1.212,
+    "gain_db": -5.9,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "subirafemalesweet",
+    "name": "Subira (Female, Sweet)",
+    "sex": "female",
+    "bases": [
+     "neema",
+     "zawadi",
+     "baraka"
+    ],
+    "weights": [
+     0.75,
+     0.25,
+     0.0
+    ],
+    "pull": 0.34,
+    "speed": 1.2241,
+    "gain_db": -7.48,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "omari",
+    "name": "Omari (Male, Friendly)",
+    "sex": "male",
+    "bases": [
+     "baraka",
+     "juma",
+     "zawadi"
+    ],
+    "weights": [
+     0.55,
+     0.3,
+     0.15
+    ],
+    "pull": 0.21,
+    "speed": 1.1997,
+    "gain_db": -8.25,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "bakarimalesweet",
+    "name": "Bakari (Male, Sweet)",
+    "sex": "male",
+    "bases": [
+     "baraka",
+     "juma",
+     "neema"
+    ],
+    "weights": [
+     0.5,
+     0.33,
+     0.17
+    ],
+    "pull": 0.38,
+    "speed": 1.2063,
+    "gain_db": -8.57,
+    "kind": "hand-authored"
+   }
+  ],
+  "tr": [
+   {
+    "key": "ayse",
+    "name": "Ayşe (Female, Direct)",
+    "sex": "female",
+    "bases": [
+     "elif",
+     "zeynep",
+     "elif"
+    ],
+    "weights": [
+     0.56,
+     0.44,
+     0.0
+    ],
+    "pull": 0.3,
+    "speed": 1.2127,
+    "gain_db": 3.09,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "defne",
+    "name": "Defne (Female, Fast)",
+    "sex": "female",
+    "bases": [
+     "zeynep",
+     "elif",
+     "elif"
+    ],
+    "weights": [
+     0.6,
+     0.28,
+     0.12
+    ],
+    "pull": 0.24,
+    "speed": 1.2789,
+    "gain_db": 0.95,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "ela",
+    "name": "Ela (Female, Practical)",
+    "sex": "female",
+    "bases": [
+     "elif",
+     "zeynep",
+     "elif"
+    ],
+    "weights": [
+     0.78,
+     0.1,
+     0.12
+    ],
+    "pull": 0.3,
+    "speed": 1.1951,
+    "gain_db": 7.54,
+    "kind": "hand-authored"
+   },
+   {
+    "key": "zehra",
+    "name": "Zehra (Female, Sweet)",
+    "sex": "female",
+    "bases": [
+     "zeynep",
+     "elif",
+     "elif"
+    ],
+    "weights": [
+     0.75,
+     0.25,
+     0.0
+    ],
+    "pull": 0.34,
+    "speed": 1.2063,
+    "gain_db": -0.76,
+    "kind": "hand-authored"
+   }
+  ]
+ }
+}

@@ -1,0 +1,49 @@
+/* Code in the chat, in the theme's code colours (@elmo/tokens/code-colours.ts). highlight.js names the parts; its
+   operators, punctuation and parameters keep the text's colour. The block draws its own background. */
+.hljs,
+.hljs-subst { color: var(--code-text); }
+
+.hljs-comment,
+.hljs-quote { color: var(--code-comment); }
+
+.hljs-doctag,
+.hljs-keyword,
+.hljs-meta,
+.hljs-name,
+.hljs-selector-tag,
+.hljs-template-tag,
+.hljs-variable.language_ { color: var(--code-keyword); }
+
+.hljs-code,
+.hljs-link,
+.hljs-regexp,
+.hljs-string,
+.hljs-symbol { color: var(--code-string); }
+
+.hljs-bullet,
+.hljs-literal,
+.hljs-number { color: var(--code-number); }
+
+.hljs-built_in,
+.hljs-section,
+.hljs-title { color: var(--code-function); }
+
+.hljs-selector-class,
+.hljs-selector-id,
+.hljs-title.class_,
+.hljs-type { color: var(--code-type); }
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-property,
+.hljs-selector-attr,
+.hljs-selector-pseudo,
+.hljs-template-variable,
+.hljs-variable { color: var(--code-property); }
+
+.hljs-section,
+.hljs-strong { font-weight: bold; }
+.hljs-emphasis { font-style: italic; }
+
+.hljs-addition { background-color: var(--health-ok-surface); }
+.hljs-deletion { background-color: var(--health-error-surface); }

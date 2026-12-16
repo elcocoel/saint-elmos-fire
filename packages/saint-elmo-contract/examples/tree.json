@@ -1,0 +1,66 @@
+{
+  "title": "The tree: projects › workspaces › chats, and the catalogue's events",
+  "description": "listSessions gives every chat as an AHP session (one chat per session). AHP's project and workingDirectories place it by folder; _meta adds the workspace, Orca's status word, the agent's own id, and marks the check chat (hidden from the panel). x-saint-elmo/workspaces gives the home's workspaces, flat; the engine nests them and joins other homes by folder.",
+  "frames": [
+    {"note": "listSessions", "frame": {"jsonrpc": "2.0", "id": 10, "method": "listSessions", "params": {"channel": "ahp-root://", "limit": 200}}},
+    {"note": "two chats in one workspace, and the check chat", "frame": {"jsonrpc": "2.0", "id": 10, "result": {"items": [
+      {
+        "resource": "ahp-session:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55",
+        "provider": "myapp",
+        "title": "Fix the sidebar order",
+        "status": 8,
+        "activity": "Running tests",
+        "project": {"uri": "file:///Users/user/code/shop", "displayName": "shop"},
+        "workingDirectories": ["file:///Users/user/code/shop"],
+        "createdAt": "2026-11-18T09:12:00.000Z",
+        "modifiedAt": "2026-11-18T09:40:12.511Z",
+        "_meta": {
+          "saint-elmo/tree": {"workspace": "shop", "background": false, "outcome": null, "lastActiveAt": 1795000812511, "selectable": true},
+          "saint-elmo/status": "working",
+          "saint-elmo/agentRef": {"agent": "myapp", "id": "019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55", "key": "chatId"}
+        }
+      },
+      {
+        "resource": "ahp-session:/019a7b0f-1111-7aaa-8bbb-ccccdddd0001",
+        "provider": "myapp",
+        "title": "Release notes",
+        "status": 33,
+        "project": {"uri": "file:///Users/user/code/shop", "displayName": "shop"},
+        "workingDirectories": ["file:///Users/user/code/shop/docs"],
+        "createdAt": "2026-11-17T15:00:00.000Z",
+        "modifiedAt": "2026-11-17T15:21:40.000Z",
+        "_meta": {
+          "saint-elmo/tree": {"workspace": "shop-docs", "outcome": "success", "lastActiveAt": 1794932500000},
+          "saint-elmo/status": "done",
+          "saint-elmo/agentRef": {"agent": "myapp", "id": "019a7b0f-1111-7aaa-8bbb-ccccdddd0001", "key": "chatId"}
+        }
+      },
+      {
+        "resource": "ahp-session:/019a7d00-0000-7000-8000-00000000c0de",
+        "provider": "myapp",
+        "title": "Fire check",
+        "status": 1,
+        "workingDirectories": ["file:///Users/someone/.fire/scratch/myapp"],
+        "createdAt": "2026-11-18T10:00:00.000Z",
+        "modifiedAt": "2026-11-18T10:00:00.000Z",
+        "_meta": {"saint-elmo/check": true, "saint-elmo/status": "idle", "saint-elmo/tree": {"workspace": "fire-check"}}
+      }
+    ]}}},
+    {"note": "the home's workspaces, flat", "frame": {"jsonrpc": "2.0", "id": 11, "method": "x-saint-elmo/workspaces", "params": {"channel": "ahp-root://"}}},
+    {"note": "the engine nests shop-docs under shop, and puts shop under its project", "frame": {"jsonrpc": "2.0", "id": 11, "result": {
+      "projects": [{"id": "shop", "name": "shop", "path": "/Users/user/code/shop"}, {"id": "fire-check", "name": "Fire check", "path": "/Users/someone/.fire/scratch/myapp"}],
+      "workspaces": [
+        {"id": "shop", "name": "shop", "path": "/Users/user/code/shop", "parent": null, "project": "shop", "branch": "main", "flags": {"pinned": false, "unread": true, "status": "in-progress", "lastActivityAt": 1795000812511}},
+        {"id": "shop-docs", "name": "docs", "path": "/Users/user/code/shop/docs", "parent": "shop", "project": "shop", "branch": "main", "flags": {"pinned": false, "unread": false, "status": null, "lastActivityAt": 1794932500000}},
+        {"id": "fire-check", "name": "Fire check", "path": "/Users/someone/.fire/scratch/myapp", "parent": null, "project": "fire-check", "flags": {"hiddenInHome": false}}
+      ]
+    }}},
+    {"note": "a chat starts working: only the changed fields", "frame": {"jsonrpc": "2.0", "method": "root/sessionSummaryChanged", "params": {"channel": "ahp-root://", "session": "ahp-session:/019a7b0f-1111-7aaa-8bbb-ccccdddd0001", "changes": {"status": 8, "modifiedAt": "2026-11-18T10:02:00.000Z", "_meta": {"saint-elmo/status": "working", "saint-elmo/tree": {"workspace": "shop-docs", "lastActiveAt": 1795010520000}}}}}},
+    {"note": "a chat started from the user's own app appears", "frame": {"jsonrpc": "2.0", "method": "root/sessionAdded", "params": {"channel": "ahp-root://", "summary": {
+      "resource": "ahp-session:/019a7d10-2222-7bbb-8ccc-ddddeeee0002", "provider": "myapp", "title": "New chat", "status": 1,
+      "project": {"uri": "file:///Users/user/code/shop", "displayName": "shop"}, "workingDirectories": ["file:///Users/user/code/shop"],
+      "createdAt": "2026-11-18T10:05:00.000Z", "modifiedAt": "2026-11-18T10:05:00.000Z",
+      "_meta": {"saint-elmo/tree": {"workspace": "shop"}, "saint-elmo/status": "idle", "saint-elmo/agentRef": {"agent": "myapp", "id": "019a7d10-2222-7bbb-8ccc-ddddeeee0002"}}
+    }}}}
+  ]
+}

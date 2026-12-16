@@ -1,0 +1,13 @@
+{
+  "version":1,"home":"claude-code","section":"skills","kind":"list-with-details","families":["chats"],
+  "header":{"title":"Skills","count":{"one":"skill","other":"skills"},"search":{"label":"Search skills","fields":["name","description"]},
+    "fixedGroup":{"field":"group","order":["User","Project","Session"]}},
+  "collections":[{"id":"skills","family":"chats","entity":"agentSkill","scope":"workspace","row":{
+    "title":"name","titleMark":true,"fallback":"Skill","excerpt":"description"}}],
+  "detail":{"blocks":[{"id":"description","label":"Description","kind":"text","field":"description"},
+    {"id":"arguments","label":"Arguments","kind":"text","field":"argumentHint","mark":true},
+    {"id":"path","label":"Source file","kind":"text","field":"path","mark":true}]},
+  "actions":[],
+  "states":{"empty":"No skills found.","noMatches":"No matching skills.","loading":"Loading skills…",
+    "unavailable":"Claude Code skills are unavailable.","previewEmpty":"No additional skill details.","actionFailed":"The skill action failed."}
+}

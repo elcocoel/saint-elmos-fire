@@ -1,0 +1,109 @@
+/* Code in the chat: an edit's counts and diff in its tool line, and the turn's changed-files card
+ * (OrcaEditDiff.tsx). Orca's structure, Fire's look: the diff is Fire's DiffView, the card is Fire's panel with Source
+ * Control's rows and counts (side-pane changes-and-diff.css), every value a Fire token. */
+
+.fm-edit-counts {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  flex: none;
+  font: var(--type-item-secondary);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.fm-edit-counts [data-tone="add"] { color: var(--status-success); }
+.fm-edit-counts [data-tone="remove"] { color: var(--status-error); }
+
+.fm-edit-diff { display: grid; justify-items: start; gap: calc(var(--space-1) * 1.5); min-width: 0; }
+.fm-edit-diff > .se-tactile-panel { justify-self: stretch; }
+.fm-edit-partial { font: var(--type-item-secondary); color: var(--type-item-secondary-tone); }
+
+/* The panel is DiffView's own bounding box (TactilePanel, overflow-hidden rounded-sm border). */
+.fm-turn-diffs {
+  margin-block: var(--space-2) var(--space-4);
+  padding: var(--space-1);
+}
+.fm-turn-diffs > * { position: relative; z-index: 1; }
+.fm-turn-diffs-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+}
+.fm-turn-diffs-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-display);
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-widest);
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.fm-turn-diffs-files { margin: 0; padding: 0; list-style: none; }
+.fm-turn-diffs-row {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: var(--size-row);
+  margin: 0;
+  padding-inline: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font: var(--type-item);
+  text-align: start;
+  cursor: pointer;
+}
+.fm-turn-diffs-row:hover { background: var(--tint); }
+.fm-turn-diffs-row:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
+.fm-turn-diffs-chevron {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+  flex: none;
+  color: var(--text-tertiary);
+  transition: transform 150ms ease;
+}
+.fm-turn-diffs-chevron[data-open] { transform: rotate(90deg); }
+.fm-turn-diffs-name, .fm-turn-diffs-directory {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fm-turn-diffs-name { flex-shrink: 0; max-width: 66%; font-family: var(--font-mono); }
+.fm-turn-diffs-directory {
+  flex: 1;
+  direction: rtl;
+  text-align: end;
+  color: var(--text-secondary);
+  font: var(--type-item-secondary);
+  font-family: var(--font-mono);
+}
+/* Cut from the left, so the folder nearest the file stays; the words inside keep their own order. */
+.fm-turn-diffs-directory > span { unicode-bidi: isolate; }
+.fm-turn-diffs-row .fm-edit-counts { margin-inline-start: var(--space-2); }
+.fm-turn-diffs-patches { display: grid; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-2) var(--space-5); }
+.fm-turn-diffs-more {
+  appearance: none;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-item-secondary);
+  cursor: pointer;
+}
+.fm-turn-diffs-more:hover { color: var(--text-primary); }
+
+/* Fire's Settings → Chat → Turn diffs, off: the card is hidden in every pane, for every app. */
+:root[data-fire-hide-turn-diffs] .fm-turn-diffs { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fm-turn-diffs-chevron { transition: none; }
+}

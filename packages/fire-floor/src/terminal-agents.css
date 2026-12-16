@@ -1,0 +1,2 @@
+/* A terminal agent's body (terminal-agents.tsx): its view draws as the pane's own body, a chat's or a terminal's. */
+.fm-agent-view { display: contents; }

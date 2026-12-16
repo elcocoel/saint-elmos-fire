@@ -1,0 +1,120 @@
+{
+  "home": "orca",
+  "sourceUrl": "https://github.com/stablyai/orca/blob/ccd4592634f5aeca03c58b80a36c619432211fa7/src/shared/notification-settings-defaults.ts",
+  "settings": [
+    {
+      "key": "notifications.enabled",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "notifications.agentTaskComplete",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "notifications.agentNeedsInput",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "notifications.terminalBell",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "key": "notifications.suppressWhenFocused",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "notifications.notifyHiddenWorkspaces",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "key": "notifications.customSoundId",
+      "type": "string",
+      "default": "system"
+    },
+    {
+      "key": "notifications.customSoundPath",
+      "type": "nullableString",
+      "default": null
+    },
+    {
+      "key": "notifications.customSoundVolume",
+      "type": "number",
+      "default": 100
+    },
+    {
+      "key": "notifications.mutedNotificationSourceIds",
+      "type": "strings",
+      "default": []
+    },
+    {
+      "key": "experimentalTerminalAttention",
+      "type": "boolean"
+    },
+    {
+      "key": "ui.notificationPermissionRequested",
+      "type": "boolean"
+    },
+    {
+      "key": "ui.updateReassuranceSeen",
+      "type": "boolean"
+    },
+    {
+      "key": "ui.dismissedUpdateVersion",
+      "type": "string"
+    },
+    {
+      "key": "ui.usagePercentageDisplayChangeNoticeDismissed",
+      "type": "boolean"
+    }
+  ],
+  "events": [
+    {
+      "kind": "finished",
+      "native": [
+        "agentSession.subscribeTurnCompletions/completion (success)"
+      ]
+    },
+    {
+      "kind": "needsInput",
+      "native": [
+        "agentSession.subscribeTurnCompletions/prompt"
+      ]
+    },
+    {
+      "kind": "error",
+      "native": [
+        "agentSession.subscribeTurnCompletions/completion (failure)"
+      ]
+    },
+    {
+      "kind": "terminalBell",
+      "native": [
+        "notifications.subscribe/terminal-bell"
+      ]
+    },
+    {
+      "kind": "test",
+      "native": [
+        "notifications.subscribe/test",
+        "notifications.testPush"
+      ]
+    },
+    {
+      "kind": "status",
+      "native": [
+        "notifications.subscribe",
+        "notifications.getMissedSince",
+        "notifications.unsubscribe",
+        "Updater, paired server update, skill progress, restart/resume and usage status notices"
+      ]
+    }
+  ],
+  "transport": "Orca live streams",
+  "dataOnly": true
+}

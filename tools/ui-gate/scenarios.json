@@ -1,0 +1,129 @@
+{
+  "viewports": [
+    [
+      1440,
+      900
+    ],
+    [
+      1024,
+      768
+    ],
+    [
+      600,
+      900
+    ]
+  ],
+  "themes": [
+    [
+      "pitch",
+      "dark"
+    ],
+    [
+      "pitch",
+      "light"
+    ],
+    [
+      "saint-elmo",
+      "dark"
+    ],
+    [
+      "saint-elmo",
+      "light"
+    ],
+    [
+      "blood-guild",
+      "dark"
+    ],
+    [
+      "blood-guild",
+      "light"
+    ]
+  ],
+  "madeThemes": [
+    "made-theme.json"
+  ],
+  "fixedTime": 1794785437832,
+  "scenes": [
+    {
+      "name": "idle",
+      "note": "every chat at rest: nothing may move",
+      "flips": {
+        "claude_coord": "idle",
+        "claude_side": "idle",
+        "codex_second": "idle"
+      },
+      "chat": "claude_coord",
+      "expect": "identical",
+      "ready": [
+        {
+          "absent": "[data-working]"
+        }
+      ]
+    },
+    {
+      "name": "working",
+      "note": "the open chat is working (the side panel's own working rows too)",
+      "flips": {},
+      "chat": "claude_coord",
+      "ready": [
+        {
+          "present": "[data-working]"
+        }
+      ],
+      "allow": [
+        {
+          "selector": "[data-tab-group-id][data-working-light] .fm-rail-host",
+          "bottom": 100,
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "name": "split-watched",
+      "note": "two panes: the focused one at rest, the other one working",
+      "flips": {
+        "claude_coord": "idle"
+      },
+      "chat": "claude_coord",
+      "split": [
+        "claude_coord",
+        "claude_side"
+      ],
+      "ready": [
+        {
+          "present": "[data-tab-group-id][data-working]",
+          "count": 1
+        }
+      ],
+      "allow": [
+        {
+          "selector": "[data-tab-group-id][data-working-light] .fm-rail-host",
+          "bottom": 100,
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "name": "code",
+      "note": "a reply with code: only the code blocks may change",
+      "flips": {
+        "claude_coord": "idle",
+        "claude_side": "idle",
+        "codex_second": "idle"
+      },
+      "chat": "claude_notes",
+      "ready": [
+        {
+          "present": "[data-code-block]",
+          "count": 2
+        }
+      ],
+      "allow": [
+        {
+          "selector": "[data-code-block]",
+          "pad": 1
+        }
+      ]
+    }
+  ]
+}

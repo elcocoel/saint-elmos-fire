@@ -1,0 +1,70 @@
+#!/bin/bash
+# Called inside a copied release payload, with engine/ as the working directory.
+set -euo pipefail
+: "${FIRE_UV:?The app is missing its setup helper.}" "${FIRE_DIR:?}"
+# One plain line for the splash; a share at the end of it drives the bar (older apps show it as written).
+setup='Setting up on this machine. This happens once.'
+if [[ "$(uname -s)" == Linux ]]; then
+    export UV_CACHE_DIR="$FIRE_UV_HOME/cache" UV_PYTHON_INSTALL_DIR="$FIRE_UV_HOME/python" UV_NO_CONFIG=1
+    echo "progress: $setup"
+    "$FIRE_UV" python install --no-bin 3.12.13
+    exec "$("$FIRE_UV" python find --managed-python 3.12.13)" -m fire_engine.desktop_bootstrap
+fi
+rt="$FIRE_DIR/rt"
+export UV_CACHE_DIR="$FIRE_UV_HOME/cache" UV_PYTHON_INSTALL_DIR="$FIRE_UV_HOME/python"
+export UV_NO_CONFIG=1 UV_PYTHON_PREFERENCE=only-managed UV_NO_PROGRESS=1
+version=3.12.13
+mkdir -p "$rt/engine/models" "$HF_HOME"
+# Existing loaders resolve models relative to their source. Only the installed
+# copy gets these links. Its archive and the signed bundle contain regular files.
+link_runtime() {
+    if [[ -L "$2" ]]; then
+        [[ "$(readlink "$2")" == "$1" ]]
+    elif [[ -e "$2" ]]; then
+        echo "Cannot prepare the runtime link at $2." >&2
+        return 1
+    else
+        ln -s "$1" "$2"
+    fi
+}
+link_runtime "$rt/engine/models" models
+link_runtime "$rt/.venv" ../.venv
+# Never sync a stage-one link to a developer's environment.
+[[ ! -L "$rt/.venv" ]] || { echo 'The runtime points to a development environment.' >&2; exit 1; }
+lock="$(/usr/bin/shasum -a 256 requirements.lock)"
+stamp="$rt/.venv/.fire-bootstrap"
+if [[ -x "$rt/.venv/bin/python" && -r "$stamp" && "$(cat "$stamp")" == "$version $lock" ]]; then
+    exit 0
+fi
+rm -f "$stamp"
+echo "progress: $setup 1%"
+"$FIRE_UV" python install --no-bin "$version"
+if [[ ! -x "$rt/.venv/bin/python" || "$("$rt/.venv/bin/python" -I -V)" != "Python $version" ]]; then
+    "$FIRE_UV" venv --clear --python "$version" "$rt/.venv"
+fi
+echo "progress: $setup 4%"
+# Real progress: uv prepares each package it downloads into its own folder of the archive cache.
+archive="$UV_CACHE_DIR/archive-v0"
+prepared() { local n=0; [[ -d "$archive" ]] && n="$(/bin/ls -1 "$archive" | /usr/bin/wc -l)"; echo $((n)); }
+total="$("$FIRE_UV" pip sync --dry-run --python "$rt/.venv/bin/python" --require-hashes requirements.lock 2>&1 |
+    /usr/bin/sed -n 's/^Would download \([0-9][0-9]*\) package.*/\1/p' | /usr/bin/head -n 1 || true)"
+watcher=
+if [[ "$total" =~ ^[1-9][0-9]*$ ]]; then
+    before="$(prepared)"
+    (
+        last=4
+        while sleep 1; do
+            share=$(( 4 + 92 * ($(prepared) - before) / total ))
+            (( share > 96 )) && share=96
+            if (( share > last )); then echo "progress: $setup ${share}%"; last=$share; fi
+        done
+    ) &
+    watcher=$!
+    trap '[[ -z "$watcher" ]] || kill "$watcher" 2>/dev/null || true' EXIT
+fi
+"$FIRE_UV" pip sync --python "$rt/.venv/bin/python" --require-hashes requirements.lock
+[[ -z "$watcher" ]] || kill "$watcher" 2>/dev/null || true
+watcher=
+echo "progress: $setup 100%"
+printf '%s\n' "$version $lock" > "$stamp.new"
+mv "$stamp.new" "$stamp"

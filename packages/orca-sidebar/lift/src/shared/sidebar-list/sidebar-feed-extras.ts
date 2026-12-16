@@ -1,0 +1,25 @@
+// Lifted from: orca src/shared/sidebar-list/sidebar-feed-extras.ts @ v1.4.310 (7c936cc5dd3f)
+// Mode: verbatim
+// Modifications: none
+import type {
+  ImportedWorktreesCardCandidate,
+  NewExternalWorktreesInboxCandidate
+} from './row-types'
+import type { WindowOwnershipLookup } from '../window-ownership/window-ownership-lookup'
+import type { ProjectWindowScope } from './project-window-scope'
+
+/** What a reader adds over the inputs: the desktop window's transient reveals and cards, and either side's Bots listing. */
+export type SidebarFeedWindowExtras = {
+  forcedVisibleWorktreeIds?: readonly string[]
+  /** Host identities a Bots section lists instead of their project; see withoutBotListedWorktrees. */
+  botListedWorktreeIdentities?: ReadonlySet<string>
+  importedWorktreesByRepo?: ReadonlyMap<string, ImportedWorktreesCardCandidate>
+  newExternalWorktreesInboxByRepo?: ReadonlyMap<string, NewExternalWorktreesInboxCandidate>
+  /** Fixed project-window membership scope (U3); replaces repo/host filters using O1's lineage-root rule. */
+  projectWindowScope?: ProjectWindowScope
+  /** Foreign-owned workspaces never read as asleep in this window, and drop off when hidePoppedOutWorkspaces is on. */
+  windowOwnership?: WindowOwnershipLookup
+  thisWindowKey?: string
+  /** Main-window-only filter: hide workspaces and folder workspaces owned by another window. */
+  hidePoppedOutWorkspaces?: boolean
+}

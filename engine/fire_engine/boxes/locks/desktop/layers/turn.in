@@ -1,0 +1,3 @@
+# Turn detection's feature extractor and the Hugging Face cache reader: the core box's own libraries.
+transformers==5.3.0
+huggingface-hub

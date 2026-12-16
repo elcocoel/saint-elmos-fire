@@ -1,0 +1,249 @@
+{
+  "family": "placement",
+  "title": "The home's own window: tab groups, tabs and panes per workspace (Orca's session.tabs), kept apart from Fire's panes",
+  "status": "partial: the live workspace census feeds the tree and Fire's open panes; activate and close are called",
+  "gate": false,
+  "claims": ["session.tabs", "layout"],
+  "entities": [
+    {
+      "name": "HostTab",
+      "schema": "world.schema.json#/$defs/HostTab",
+      "orca": {
+        "reads": [
+          "session.tabs.listAll",
+          "session.tabs.list"
+        ],
+        "streams": [
+          "session.tabs.subscribeAll",
+          "session.tabs.subscribe"
+        ]
+      },
+      "from": [
+        {
+          "stream": "session.tabs.subscribeAll",
+          "records": {
+            "snapshots": "snapshots[].tabs[]",
+            "updated": "tabs[]"
+          },
+          "const": {
+            "home": "orca"
+          },
+          "fields": {
+            "id": "id",
+            "type": "type",
+            "title": "title",
+            "chat": "sessionId",
+            "terminal": "terminal",
+            "active": "isActive",
+            "pinned": "isPinned",
+            "color": "color",
+            "chatStatus": "chatStatus",
+            "customTitle": "customTitle",
+            "quickCommandLabel": "quickCommandLabel",
+            "aiVaultTitle": "aiVaultTitle",
+            "resolvesSessionTitle": "resolvesSessionTitle",
+            "generatedTitle": "generatedTitle",
+            "parentTabId": "parentTabId",
+            "leafId": "leafId",
+            "ptyId": "ptyId",
+            "incarnationId": "incarnationId",
+            "terminalTheme": "terminalTheme",
+            "agentStatus": "agentStatus",
+            "turnCompletedAt": "turnCompletedAt",
+            "launchAgent": "launchAgent",
+            "startupCwd": "startupCwd",
+            "parentLayout": "parentLayout",
+            "viewMode": "viewMode",
+            "launchDraft": "launchDraft",
+            "launchDraftCreatedAt": "launchDraftCreatedAt",
+            "status": "status",
+            "filePath": "filePath",
+            "relativePath": "relativePath",
+            "language": "language",
+            "mode": "mode",
+            "isDirty": "isDirty",
+            "sourceFileId": "sourceFileId",
+            "sourceFilePath": "sourceFilePath",
+            "sourceRelativePath": "sourceRelativePath",
+            "isUntitled": "isUntitled",
+            "documentVersion": "documentVersion",
+            "hostRuntimeEnvironmentId": "hostRuntimeEnvironmentId",
+            "diffSource": "diffSource",
+            "oldPath": "oldPath",
+            "browserWorkspaceId": "browserWorkspaceId",
+            "browserPageId": "browserPageId",
+            "browserProfileId": "browserProfileId",
+            "executionHostKey": "executionHostKey",
+            "placement": "placement",
+            "url": "url",
+            "loading": "loading",
+            "canGoBack": "canGoBack",
+            "canGoForward": "canGoForward",
+            "faviconUrl": "faviconUrl",
+            "loadError": "loadError",
+            "certificateFailure": "certificateFailure",
+            "replacesSessionId": "replacesSessionId",
+            "agent": "agent"
+          }
+        }
+      ]
+    },
+    {
+      "name": "HostTabLayout",
+      "schema": "world.schema.json#/$defs/HostTabLayout",
+      "from": [
+        {
+          "stream": "session.tabs.subscribeAll",
+          "records": {
+            "snapshots": "snapshots[]",
+            "updated": ""
+          },
+          "fields": {
+            "id": "worktree",
+            "workspace": "worktree",
+            "publicationEpoch": "publicationEpoch",
+            "snapshotVersion": "snapshotVersion",
+            "activeGroupId": "activeGroupId",
+            "activeTabId": "activeTabId",
+            "activeTabType": "activeTabType",
+            "agentSenderAssociations": "agentSenderAssociations",
+            "agentSessionsUnverifiable": "agentSessionsUnverifiable",
+            "clientHostedPagesUnreconciled": "clientHostedPagesUnreconciled",
+            "initialSurfaceLaunch": "initialSurfaceLaunch",
+            "navigationIntent": "navigationIntent",
+            "retiredTerminalSurfaces": "retiredTerminalSurfaces",
+            "tabGroupLayout": "tabGroupLayout",
+            "tabGroups": "tabGroups",
+            "tabs": "tabs"
+          },
+          "const": {
+            "home": "orca"
+          },
+          "ignore": [
+            "type",
+            "removed",
+            "authoritative",
+            "snapshots",
+            "tabsDelta",
+            "tabsRevision"
+          ],
+          "note": "Snapshot records populate the world. Delta envelopes and revisions stay in the workspaceTabs stream."
+        }
+      ],
+      "orca": {
+        "reads": [
+          "session.tabs.listAll",
+          "session.tabs.list"
+        ],
+        "streams": [
+          "session.tabs.subscribe"
+        ]
+      }
+    },
+    {
+      "name": "HostTabGroup",
+      "schema": "world.schema.json#/$defs/HostTabGroup",
+      "from": [
+        {
+          "stream": "session.tabs.subscribeAll",
+          "records": {
+            "snapshots": "snapshots[].tabGroups[]",
+            "updated": "tabGroups[]"
+          },
+          "fields": {
+            "id": "id",
+            "groupId": "id",
+            "activeTabId": "activeTabId",
+            "tabOrder": "tabOrder",
+            "recentTabIds": "recentTabIds"
+          },
+          "const": {
+            "home": "orca"
+          }
+        }
+      ]
+    },
+    {
+      "name": "HostLayout",
+      "schema": "world.schema.json#/$defs/HostLayout",
+      "from": [
+        {
+          "stream": "layout.subscribe",
+          "records": {
+            "snapshot": "workspaces[]",
+            "workspace": ""
+          },
+          "fields": {
+            "id": "key",
+            "workspace": "key",
+            "layout": "layout"
+          },
+          "const": {
+            "home": "orca"
+          },
+          "ignore": [
+            "type",
+            "seq",
+            "bindings",
+            "browserTabs",
+            "change",
+            "editorFiles",
+            "epoch",
+            "paneTrees",
+            "subscriptionId",
+            "tabs",
+            "workspace",
+            "workspaces"
+          ],
+          "note": "Projection uses the full workspace snapshot capability. The alternate record-delta schema is preserved in the Orca pin."
+        }
+      ],
+      "orca": {
+        "reads": [
+          "layout.getRemoteSnapshots"
+        ]
+      }
+    }
+  ],
+  "commands": [
+    { "name": "placement.read", "authority": "home", "target": "none", "effect": "read", "orca": { "method": "session.tabs.listAll" }, "engine": "GET /api/tree", "ui": { "file": "packages/orca-client/src/orca-tree.ts", "uses": "/api/tree" }, "status": "done" },
+    { "name": "placement.activate", "authority": "home", "target": "hostTab", "effect": "write", "orca": { "method": "session.tabs.activate" }, "engine": "POST /api/orca/chat-tabs/{session_id}/activate", "ui": { "file": "packages/orca-client/src/live-chat-controls.ts", "uses": "tab(id, 'activate')" }, "status": "done", "agency": true, "agencyRule": "A1" },
+    { "name": "placement.move", "authority": "home", "target": "hostTab", "effect": "write", "orca": { "methods": ["session.tabs.move", "session.tabs.movePaneToNewTab", "session.tabs.updatePaneLayout"] }, "engine": "POST /api/orca/chat-tabs/{session_id}/split", "ui": { "file": "packages/orca-client/src/live-chat-controls.ts", "uses": "tab(id, 'split')" }, "status": "partial", "agency": true, "agencyRule": "A1" },
+    { "name": "placement.setProps", "authority": "home", "target": "hostTab", "effect": "write", "orca": { "method": "session.tabs.setTabProps" }, "engine": "POST /api/orca/chat-tabs/{session_id}/props", "ui": { "file": "packages/orca-client/src/live-chat-controls.ts", "uses": "tab(id, 'props')" }, "status": "done", "agency": true, "agencyRule": "A1" },
+    {"name": "placement.listTabs", "authority": "home", "target": "workspace", "effect": "read", "orca": {"method": "session.tabs.list"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "worktree"},
+    {"name": "placement.listAllTabs", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "session.tabs.listAll"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "placement.activateTab", "authority": "home", "target": "hostTab", "effect": "write", "orca": {"method": "session.tabs.activate"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "targetArgument": "tabId", "agencyRule": "A1"},
+    {"name": "placement.close", "authority": "home", "target": "hostTab", "effect": "destructive", "orca": {"method": "session.tabs.close"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "confirm": "human", "targetArgument": "tabId", "agencyRule": "C1"},
+    {"name": "placement.closeLifecycle", "authority": "home", "target": "hostTab", "effect": "write", "orca": {"method": "session.tabs.closeLifecycle"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "targetArgument": "tabId", "confirm": "human", "agencyRule": "C1"},
+    {"name": "placement.moveTab", "authority": "home", "target": "hostTab", "effect": "write", "orca": {"method": "session.tabs.move"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "targetArgument": "tabId", "agencyRule": "A1"},
+    {"name": "placement.updatePaneLayout", "authority": "home", "target": "hostTab", "effect": "write", "orca": {"method": "session.tabs.updatePaneLayout"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "targetArgument": "tabId", "agencyRule": "A1"},
+    {"name": "placement.movePaneToNewTab", "authority": "home", "target": "hostTab", "effect": "write", "orca": {"method": "session.tabs.movePaneToNewTab"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "targetArgument": "tabId", "agencyRule": "A1"},
+    {"name": "placement.setTabProps", "authority": "home", "target": "hostTab", "effect": "write", "orca": {"method": "session.tabs.setTabProps"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "targetArgument": "tabId", "agencyRule": "A1"},
+    {"name": "placement.createTerminal", "authority": "home", "target": "workspace", "effect": "write", "orca": {"method": "session.tabs.createTerminal"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "targetArgument": "worktree", "agencyRule": "A1", "userArguments": ["command", "env", "agentPrompt"]},
+    {"name": "placement.unsubscribe", "authority": "home", "target": "workspace", "effect": "write", "orca": {"method": "session.tabs.unsubscribe"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R8"},
+    {"name": "placement.unsubscribeAll", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "session.tabs.unsubscribeAll"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R8"},
+    {"name": "placement.getRemoteSnapshots", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "layout.getRemoteSnapshots"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "placement.unsubscribeLayout", "authority": "home", "target": "hostLayout", "effect": "write", "orca": {"method": "layout.unsubscribe"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R8"}
+  ],
+  "events": [
+    {"name": "placement.tabs", "entity": "HostTab", "orca": "session.tabs.subscribeAll", "engine": "GET /api/orca/live", "ui": {"file": "packages/orca-client/src/orca-live.ts", "uses": "frame.type === 'tabs'"}, "status": "done", "note": "census then per-workspace updates; keep the newest snapshotVersion within a publicationEpoch"},
+    {"name": "placement.layout", "orca": "layout.subscribe", "entity": "HostLayout", "engine": "GET /api/orca/live", "status": "partial", "dataOnly": true, "schema": "events.schema.json#/$defs/OrcaChatPlacementEvent"},
+    {"name": "placement.workspaceTabs", "orca": "session.tabs.subscribe", "entity": "HostTabLayout", "engine": "GET /api/orca/live", "status": "partial", "dataOnly": true, "schema": "events.schema.json#/$defs/OrcaChatPlacementEvent", "note": "Scope the SSE reader with worktree to get the host’s per-workspace frames."}
+  ],
+  "later": {
+    "session.tabs.openFile": "Later, feature host-additions: Small host additions. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "session.tabs.reopenClosed": "Later, feature host-additions: Small host additions. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "session.tabs.terminalShellChoices": "Later, feature plumbing: Devices, ports and phone plumbing. New since Orca 1.4.255; Fire maps it when that feature lands."
+  },
+  "out": {
+    "layout.apply": "The layout mutation is disabled by the shipped Orca build switch.",
+    "layout.reopenHeldPanes": "The layout mutation is disabled by the shipped Orca build switch.",
+    "layout.startWslHeldPanes": "The layout mutation is disabled by the shipped Orca build switch.",
+    "layout.reportView": "The layout mutation is disabled by the shipped Orca build switch."
+  },
+  "notes": [
+    "Which client owns layout and tab identity remains a product decision. Host-made tabs, groups and panes retain Orca IDs and publication fences.",
+    "Remote layout snapshots require a paired desktop publisher. Fire consumes the workspace layout stream and never claims ownership of the host layout.",
+    "The native stream and per-workspace tabs are scoped to the SSE reader. Close it to release its subscriptions."
+  ]
+}

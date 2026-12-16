@@ -1,0 +1,12 @@
+{
+  "version":1,"home":"pi","section":"context","kind":"checks-and-status","families":["chats"],
+  "header":{"title":"Context and Compaction","refresh":"Refresh context","scopeLabel":"Session","revisionLabel":"Revision"},
+  "collections":[{"family":"chats","entity":"sessionContext","scope":"chat","scopeKind":"chat","mode":"metrics",
+    "items":"metrics","fields":{"title":"title","state":"state"},
+    "row":{"id":["id"],"title":"name","display":"display","machineValue":"machineValue","value":{"field":"value","unit":"","total":"total"}}}],
+  "vocabulary":{"statuses":{},"totals":[]},
+  "states":{"noTarget":{"title":"Select a session."},"empty":{"title":"No context recorded for this session."},
+    "refreshing":{"title":"Loading context…"},"failed":{"title":"Pi could not refresh context."},
+    "stale":{"title":"These measurements may be out of date."},"unavailable":{"title":"Context and Compaction is unavailable."},
+    "detailLoading":{"title":"Loading details…"},"detailEmpty":{"title":"No details."},"detailFailed":{"title":"Details are unavailable."}}
+}

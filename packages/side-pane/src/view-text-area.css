@@ -1,0 +1,26 @@
+.fm-view-text-area {
+  box-sizing: border-box;
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--size-row);
+  max-block-size: min(50dvh, calc(var(--size-row) * 8));
+  field-sizing: content;
+  overflow: auto;
+  resize: none;
+  padding: var(--s2);
+  border: var(--stroke) solid var(--hairline);
+  border-radius: var(--radius-row);
+  color: var(--text-primary);
+  background: var(--tint);
+  font-family: inherit;
+  font-size: var(--body-medium-size);
+  line-height: calc(var(--body-medium-size) + var(--line-spacing-body, var(--space-1)));
+}
+
+.fm-view-text-area::placeholder { color: var(--text-tertiary); }
+
+.fm-view-text-area:focus-visible {
+  outline: var(--stroke) solid var(--border-focus);
+  outline-offset: calc(-1 * var(--stroke));
+}

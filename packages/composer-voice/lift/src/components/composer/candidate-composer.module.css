@@ -1,0 +1,75 @@
+/* Lifted from: Saint Elmo Systems
+ * Mode: verbatim
+ * Modifications: none */
+.candidateComposer {
+  --composer-study-zero: 0px;
+  --control-dock-composer-inline-start: calc(var(--s5) + (var(--s3) / 2));
+  --control-dock-composer-inline-end: calc(var(--s1) - (var(--s3) / 2));
+}
+
+.candidateComposer :global(.se-text-composer-widget) {
+  position: relative;
+  overflow: hidden;
+  border-radius: calc(var(--s5) + var(--s2));
+  transition: background var(--duration-fast) var(--standard-ease);
+}
+
+.candidateComposer :global(.se-text-composer-widget):focus-within {
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface-muted));
+}
+
+.candidateComposer :global(.se-composer-editor):focus-within {
+  box-shadow: none;
+}
+
+.candidateComposer :global(.se-composer-textarea) {
+  padding-inline-start: calc(var(--composer-edge-inset) + var(--s1));
+}
+
+.candidateComposer :global(.se-status-bar-operating .se-status-bar-zone--permission) {
+  padding-inline-start: var(--s4);
+}
+
+.candidateComposer :global(.se-composer-attach svg) {
+  width: var(--s5);
+  height: var(--s5);
+  transform: translate(
+    calc(var(--composer-edge-inset) + var(--s1)),
+    calc(-1 * var(--composer-edge-inset))
+  );
+}
+
+.candidateComposer :global(.se-text-composer-widget) {
+  grid-template-areas:
+    "attachments"
+    "editor"
+    "controls"
+    "error";
+  grid-template-rows: auto minmax(var(--s12), 1fr) var(--s10) auto;
+}
+
+.candidateComposer :global(.se-composer-target-row) {
+  display: none;
+}
+
+@container control-dock (min-width: 48rem) { /* token-exempt — canonical desktop control-dock breakpoint */
+  .candidateComposer :global(.se-text-composer-widget) {
+    grid-template-areas:
+      "editor"
+      "controls"
+      "attachments"
+      "error";
+    grid-template-columns: minmax(var(--composer-study-zero), 1fr);
+    grid-template-rows: minmax(var(--s8), 1fr) var(--s10) auto auto;
+    column-gap: var(--composer-study-zero);
+    margin-inline-start: var(--control-dock-composer-inline-start);
+    margin-inline-end: var(--control-dock-composer-inline-end);
+  }
+
+  .candidateComposer :global(.se-status-bar-operating .se-status-bar-zone--permission) {
+    padding-inline-start: calc(
+      var(--s5) + (var(--s3) / 2) +
+      var(--s2) + var(--s2) + var(--s1)
+    );
+  }
+}

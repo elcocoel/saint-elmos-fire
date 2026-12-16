@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "home": "gemini",
+  "section": "settings",
+  "kind": "settings-form",
+  "families": [
+    "settings"
+  ],
+  "title": "Settings",
+  "source": "https://github.com/google-gemini/gemini-cli/blob/v0.71.1/packages/cli/src/config/settingsSchema.ts",
+  "scopeLabel": "Apply To",
+  "categoryLabel": "Categories",
+  "searchLabel": "Search settings",
+  "resetLabel": "Clear override",
+  "commit": {
+    "command": "settings.gemini.update",
+    "mode": "immediate",
+    "label": "Save"
+  },
+  "fieldsFrom": "app",
+  "groups": []
+}

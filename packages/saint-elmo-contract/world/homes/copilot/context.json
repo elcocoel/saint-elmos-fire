@@ -1,0 +1,12 @@
+{
+  "version":1,"home":"copilot","section":"context","kind":"checks-and-status","families":["chats"],
+  "header":{"title":"Context Usage","refresh":"Refresh context","scopeLabel":"Session","revisionLabel":"Revision"},
+  "collections":[{"family":"chats","entity":"sessionContext","scope":"chat","scopeKind":"chat","mode":"metrics",
+    "items":"metrics","fields":{"title":"title","state":"state","category":"category","machineTitle":"machineTitle","note":"note"},
+    "row":{"id":["id"],"title":"name","value":{"field":"value","unit":"tokens","total":"total"}}}],
+  "vocabulary":{"statuses":{},"totals":[]},
+  "states":{"noTarget":{"title":"Select a session."},"empty":{"title":"No context recorded for this session."},
+    "refreshing":{"title":"Loading context…"},"failed":{"title":"Context Usage could not be refreshed."},
+    "stale":{"title":"These measurements may be out of date."},"unavailable":{"title":"Context Usage is unavailable."},
+    "detailLoading":{"title":"Loading details…"},"detailEmpty":{"title":"No details."},"detailFailed":{"title":"Details are unavailable."}}
+}

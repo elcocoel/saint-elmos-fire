@@ -1,0 +1,152 @@
+# Codex → Fire
+
+Tested native app: ChatGPT desktop's bundled Codex CLI 0.169.0-alpha.11.1.
+Bridge revision: 0.4.0. AHP 1.1.0 plus saint-elmo/1.0.
+Official protocol: https://learn.chatgpt.com/docs/app-server
+Shipped with Fire (engine/connections/codex/): found if the ChatGPT app's Codex (or a codex CLI) is on the Mac,
+connected in one click from the "+" card. Codex's generated protocol schemas are not shipped; `codex app-server
+generate-json-schema` writes them for the installed version.
+
+## Surface and ownership
+
+The desktop window runs a private stdio app-server. No documented shared control listener was available.
+The bridge runs its own documented app-server over stdio, using the installed CLI's normal authentication.
+It never reads or copies auth tokens, encrypted stores, or the screen. The desktop chat receiving setup is
+shown read-only from its plain JSONL rollout. The voice destination is a separate, persistent bridge-owned
+Codex chat. The original setup chat cannot be sent messages or steered through this bridge.
+
+One native writer per chat: only IDs in the bridge's own registry are ever resumed or driven. Every other
+local chat, including archived chats and subagents, is listed read-only, never resumed. A process lock
+prevents two bridge instances from owning the native sessions. Other programs' chat writes are refused.
+The native CLI is the writer of its normal session records; the bridge only reads other chats' records.
+
+Chats the bridge starts get one developer instruction, so Codex's own background-shell inventory sees the commands
+it runs in the background. Native command, file-change, and permission requests are forwarded; the bridge never
+supplies a fabricated human approval. New chats use Codex's own default model (model/list's isDefault).
+
+## IDs, projects, and live history
+
+Native thread UUID → session/chat ID for existing chats. Stable Fire aliases for hosted chats map to
+native UUIDs in state/codex/hosted.json. agentRef always carries the real native UUID for deduplication.
+Client AHP turn IDs and native turn IDs remain separate. Native item IDs identify streaming response parts
+and tool calls. Text deltas are forwarded immediately and retain native item boundaries.
+
+project/list supplies project names and roots, including empty projects. A folder identifies a workspace.
+Thread project IDs and project roots select its project; unassigned folders remain folder-named projects.
+thread/list supplies all locally available source kinds and archive states. Catalogue refresh: five seconds.
+Existing transcripts are read-only from native paths; both modern item_completed and older user_message /
+agent_message events are supported. Their plain formats are unstable. They reveal completed persisted
+items, not every live token or runtime approval inside the desktop's private server. Selected file-backed
+chats poll around 100 ms while active and 500 ms otherwise; glance-only subscriptions poll at one second.
+Hosted chats push native notifications. Successful hosted history and settings survive bridge restarts.
+
+## Status, tools, approvals, and settings
+
+working = active turn (8); blocked = approval/question (24); failed = error (2); done/idle = no active turn
+(1), depending on history. waiting = no turn but actual managed background terminals remain. Read and
+archive flags use AHP's 32/64 bits. Desktop runtime state is unavailable until persisted events expose it.
+Native tool starts/results become toolCallStart/Ready/Complete. Visible native text becomes markdown
+parts/deltas. Reasoning internals are not exposed. Transcript rows mirror those actual AHP events.
+
+Command/file approval IDs: accept, acceptForSession, decline, cancel, with approve/deny and group 0/1.
+Native permission grants retain turn/session scope. Unknown native server requests fail closed; auth proof,
+attestation, and device-verification requests are not proxied or fabricated. Third-party MCP elicitation
+variants are not mapped by this version. Native structured questions map to inputRequested / draft /
+completed answers. Codex's question tool is available in Plan mode.
+
+Mutable settings: model (native model/list), effort, untrusted/on-request/never approval policy,
+default/plan mode, standard/fast speed. Changes call thread/settings/update and are carried into turn/start.
+Sandbox and approvals are one choice, the user's own (permissions.py): a new chat starts from Fire's pin for
+Codex (app_defaults.json `permissions`), else Orca's agent permission default and its Codex override when Orca is on
+this machine (Orca's settings document; `own` means Codex's own), else Codex Desktop's saved agent mode
+(.codex-global-state.json); with none, nothing is sent and Codex applies config.toml and its own rule. The modes are
+Codex Desktop's and Orca's, with their own arguments: Read only (read-only, on-request), Ask for approval
+(workspace-write, on-request), Approve for me (workspace-write, on-request, Codex's own reviewer `auto_review`), Full
+access (danger-full-access, never). The reviewer is never fixed to the user. The chat's Permissions control sets the
+sandbox and the approvals together (thread/settings/update). A mission chat's folders (x-saint-elmo/writableRoots) are
+only ever added: Full access stays as it is; workspace-write keeps the user's roots and gains the mission's; read-only
+becomes workspace-write with the mission's folders alone; network is never added; /tmp and $TMPDIR stay as Codex has
+them. An app that starts chats with "auto" only ever widens. The roots and Fire's window tools
+are both config overrides, merged into one (permissions.thread_args). Verified live (25 Nov, scratch CODEX_HOME and
+scratch Orca): with full access, a mission chat ran with no sandbox and approval never, fetched a page and wrote in
+its folder without one approval; with a read-only default, its sandbox was workspace-write with the mission folder
+alone and the write landed; switching to Approve for me took effect on the next turn (reviewer auto_review).
+Native approval can grant requested access; the engine verified a real approval round trip for date +%s%N.
+Actual token/cache/context metadata and account/rateLimits/read feed usage; no account secrets are read.
+
+## Queue and chat lifecycle
+
+The bridge owns the queue. Cards can be edited, removed, or reordered. Steering calls turn/steer once,
+with expectedTurnId; it does not restart the turn. Stop calls native interrupt and serializes cancellation
+cleanup before a subsequent send. Stop/errors pause queued cards until Resume or an explicit new turn.
+No send is retried. Failed steering retains its card with a reason.
+
+thread/start creates chats in their requested folder. thread/archive/unarchive implement close/reopen;
+closing working chats requires stop=true. Only chats created by Fire can be disposed. Handoff exports the actual visible transcript, and its launch uses createSession.
+Outline/history expose persisted AHP turns and cursor-based fetchTurns. Crew uses recorded native parent
+relations; arbitrary peer-message relationships are unavailable. Native backgroundTerminals/list supplies
+actual managed work and its removal. The reachability notice is declared but the engine cannot fault-test
+it; native-server loss emits a notice and exits the bridge so Fire can restart it.
+
+## Files and attachments
+
+AHP resource operations are confined to known chat folders, follow canonical paths, reject protected
+credential/control stores and symlink escapes, and enforce stale ifMatch conflicts. They support list,
+stat, text/base64 read, write, mkdir, move, copy, delete, search, and Git status/diff. Chat read-only status
+protects transcript ownership; file operations remain independently controlled by the user's file grants.
+Attachments are offered (attachmentUpload, attachments): Codex's app-server has no upload store, so the bridge keeps
+its own (`<Fire>/attachments/codex/<upload>/<name>`, 50 MB a file, owner-only) and a turn names each file to Codex
+as Codex's own app does ("# Files mentioned by the user:", "## name: path", "Image attachment: true" for an image), an
+image also as native localImage. Codex opens the files itself. Verified live: a PNG uploaded through Fire's
+routes reached the model as an input_image. No documented route to select a specific chat in this desktop app was found, so reveal
+is not offered. No screen automation is used as a substitute.
+
+## Verification and disconnection
+
+### Rail sections
+
+Projects uses the shared tree and the existing Fire chat pane. The connector reads `project/list`
+and `thread/list`, creates a folder project through `project/create`, and uses the existing
+`thread/start` path for a project's New chat action. Search uses `thread/search` for native
+matches and opens the corresponding hosted chat, keeping the provider UUID and Fire's chat ID separate.
+
+Plugins uses the shared gallery for Browse and a compact list for Installed. It reads
+`plugin/list`, `plugin/installed` and `plugin/read`. Install is offered for local plugins
+with the app-server's available/on-use policy. Uninstall asks for confirmation. Connector
+authentication and installation interstitials are desktop flows. [Codex plugins](https://learn.chatgpt.com/docs/skills-and-plugins)
+
+Codex Settings uses the shared form. Configuration values and admin restrictions come from
+`config/read` and `configRequirements/read`. Web search, Reasoning summary and Output detail
+save via the fenced `config/batchWrite` command. MCP names and sign-in method are read-only.
+Desktop appearance, keyboard shortcuts, Git, and Worktrees preferences use the desktop's own state.
+[Codex developer settings](https://learn.chatgpt.com/docs/developer-settings)
+
+Scheduled tasks uses the generated availability view. Desktop's task index, run history and
+editor are managed by its scheduler and private desktop service calls.
+[Codex scheduled tasks](https://learn.chatgpt.com/docs/automations)
+
+Fire runs no check on it (zero rules): it's on when it answers. Connecting
+starts no thread: Fire shows the person's own chats, and New chat starts one. The "Talk to Codex" chat earlier versions
+started stays where someone wrote in it; an unused one, and the hidden "Fire check" chat, are only left out of Fire's
+list (state/codex/unlisted.json). engine/tests/test_connections.py starts this bridge against a fake Codex.
+
+Disconnect from the rail removes homes/codex.json; the "+" card connects it again. Runtime state and native stderr
+live in <Fire folder>/state/codex/, never beside the shipped code. Fire starts and supervises bridge.py
+from the recipe it writes, with the engine's own Python, and logs to <Fire folder>/logs/codex.log. The local socket, registry, and fresh per-start token are owner-only; browser Origins are
+rejected. Python bytecode writes are disabled in the recipe.
+
+## The app's own chats: the same chat here
+
+Every thread Codex lists (the Codex app, CLI, VS Code, exec, sub-agents) is the same chat in Fire, not a copy.
+Fire follows it live from Codex's own record (its rollout file, as Orca follows a CLI session), and a send
+continues that very thread: `thread/resume` (which also reloads every turn the other program wrote), the turn
+(streamed, approvals, stop, as any chat here), then `thread/unsubscribe` so the other program can write again.
+Fire's own turns stream live and are skipped when they reappear in the rollout. Its settings are the thread's own.
+
+Codex's real limit, measured on this machine (0.169.1): one process writes a thread at a time ("thread ... already
+has an active writer", a lock in `~/.codex/thread-writer-locks`). A process holds a thread while subscribed and
+about 60 s after its last unsubscribe, or until it exits. So when the Codex app or CLI has the chat open and
+writing, a send from Fire is refused in Codex's words ("send again once it is idle there"), and for about a minute
+after Fire's turn the other program gets the same refusal from Codex. Fire adds no lock of its own. Live check
+: a thread written by another Codex process showed in Fire with its history, Fire continued it ("PLUM"), and
+a fresh Codex process then saw both turns and answered from Fire's turn.

@@ -1,0 +1,475 @@
+.fm-setting-row input { min-width: 0; }
+.fm-setting-row output { min-width: var(--space-8); text-align: end; font-variant-numeric: tabular-nums; }
+.fm-setting-row > span:last-child:not(:first-child, .fr-check) { display: inline-flex; gap: var(--space-2); align-items: center; }
+.fm-setting-field, .fm-setting-number, .fm-settings-root .fm-settings-edit input:not([type='checkbox']) {
+  box-sizing: border-box;
+  max-width: 50%;
+  min-block-size: var(--overlay-control-height);
+  height: var(--overlay-control-height);
+  padding: 0 var(--space-2);
+  color: var(--type-item-tone);
+  background: var(--overlay-item-hover);
+  border: var(--stroke) solid transparent;
+  border-radius: var(--overlay-item-radius);
+  font: var(--type-item);
+}
+.fm-settings-root .fm-settings-edit input:not([type='checkbox']) { max-width: 100%; }
+.fm-settings-control > .fm-setting-field { max-width: 100%; }
+:is(.fm-setting-field, .fm-setting-number, .fm-settings-root .fm-settings-edit input):focus-visible {
+  outline: 0;
+  box-shadow: var(--shadow-ring);
+}
+.fm-setting-number { width: calc(2 * var(--size-control)); max-width: none; }
+.fm-font-preview {
+  margin: 0 0 var(--space-2);
+  padding: var(--space-3);
+  color: var(--fm-chat-ink, var(--text-primary));
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  font-family: var(--fm-chat-font, var(--font-sans));
+  font-size: var(--fm-chat-text-size, var(--body-medium-size));
+}
+.fm-font-preview { max-block-size: 9em; overflow: auto; overflow-wrap: anywhere; }
+html[data-fire-chat-match-terminal] .fm-font-preview { background: var(--fm-look-background); color: var(--fm-look-foreground); }
+.fm-font-preview > code { display: block; white-space: pre-wrap; font: var(--type-meta); font-size: var(--fm-chat-code-size, var(--mono-medium-size)); }
+.fm-setting-list a svg { width: var(--icon-menu); height: var(--icon-menu); color: var(--type-item-secondary-tone); }
+.fm-setting-rail { display: grid; gap: var(--space-3); }
+.fm-setting-rail h3 { margin: 0; font: var(--overlay-label); }
+.fm-setting-rail-help { margin: 0; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+.fm-setting-rail-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fm-setting-rail .fm-view-switch { flex: none; }
+
+/* The theme also supplies this token on html. The explicit font choice wins while set. */
+html[data-fire-ide-font] { --font-sans: var(--fm-ide-font) !important; }
+.fm-settings-entry { border-top: var(--overlay-divider); padding-top: var(--overlay-gap); }
+.fm-menu:has(.fm-settings-entry) {
+  max-height: calc(100dvh - 2 * var(--space-2));
+  overflow-y: auto;
+}
+html[data-fire-sidebar-tint] .fm-shell :is(.fm-sidebar, .fm-rail) { background: var(--fm-sidebar-tint); }
+html[data-fire-hide-status] .fm-usage-strip { display: none; }
+/* Reduce visual effects means what the system's reduce-motion means: nothing moves on its own. One rule at the root:
+   every animation lands on its last frame at once (a spinner or the working light holds still) and every transition
+   is instant. Code that moves things itself asks @elmo/ui/reduced-motion, which sees this attribute too. */
+html[data-fire-reduced-effects], html[data-fire-reduced-effects] *, html[data-fire-reduced-effects] *::before, html[data-fire-reduced-effects] *::after {
+  animation-duration: 0s !important; /* ui-gate-ok: reduce motion is no duration at all */
+  animation-delay: 0s !important; /* ui-gate-ok: reduce motion is no duration at all */
+  animation-iteration-count: 1 !important;
+  transition-duration: 0s !important; /* ui-gate-ok: reduce motion is no duration at all */
+  transition-delay: 0s !important; /* ui-gate-ok: reduce motion is no duration at all */
+  scroll-behavior: auto !important;
+}
+html[data-fire-reduced-effects] .fm-shell { --fm-settle-duration: 0s; }
+html[data-fire-reduced-effects] .me-material { display: none; }
+html[data-fire-reduced-effects] :is(.fm-backdrop, .fm-menu, .fm-popover, .se-floating-surface, [role='dialog'], [role='menu']) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html[data-fire-chat-font] :is(.compact-transcript-content .font-body, .se-composer-textarea) { font-family: var(--fm-chat-font); }
+html[data-fire-chat-size] :is(.compact-transcript-content .text-body-md, .se-composer-textarea) { font-size: var(--fm-chat-text-size); }
+html[data-fire-code-size] .compact-transcript-content :is(code, pre, .font-mono) { font-size: var(--fm-chat-code-size); }
+html[data-fire-chat-contrast] .compact-transcript-content :is(.font-body, code, pre) { color: var(--fm-chat-ink); }
+
+/* Settings uses setup's panel and overlay. Only its internal layout lives here. */
+.fm-settings-root { flex: 1; min-block-size: 0; outline: 0; font: var(--type-item); }
+.fm-settings-content { block-size: 100%; min-block-size: 0; }
+.fm-settings-root .fm-settings-page-layout { background: transparent; color: var(--text-primary); }
+.fm-settings-root .fm-settings-page-sidebar { background: transparent; border: 0; }
+.fm-settings-root .fm-settings-page-content { padding: var(--space-4) var(--overlay-panel-padding) var(--space-10); }
+.fm-settings-root .fm-settings-page-content p { font: var(--type-item-secondary); }
+.fm-settings-root .fm-settings-page-scroll { min-inline-size: 0; }
+.fm-settings-root .fm-settings-page-links { padding: 0; gap: var(--space-1); }
+.fm-settings-owner:has([aria-expanded="true"]) { position: relative; z-index: var(--layer-menu); }
+.fm-settings-root .fm-settings-page-links + .fm-settings-page-links { margin-block-start: var(--space-3); }
+.fm-settings-root .fm-settings-page-links h2 { font: var(--overlay-label); text-transform: none; letter-spacing: normal; }
+/* The page in view reads in both modes: the light panel's selected fill is the panel's own white. */
+.fm-settings-root nav.fm-settings-page-links:not(.fm-settings-owner) > .fm-overlay-item[aria-current='page'] {
+  background: var(--tint);
+  font-weight: var(--font-weight-medium);
+}
+
+/* ── The settings anatomy ─────────────────────────────────────────────────────────────────────────────────────
+ * Every page in Settings (Fire's and each connected app's) is drawn with these parts, nothing else:
+ *   page     its title (type-heading), one line on what the page is for, 32px to the first section;
+ *   section  one heading level (type-section, primary), 12px to its card, 24px between sections;
+ *   card     a section's rows in one bordered card, a hairline between rows; no filled rows, no rows outside a card;
+ *   row      its name (14/500, sentence case), a short line 4px under it, the control at the right, 12px above and below;
+ *   control  one height (32) for fields, pickers and buttons; pickers and fields bordered; one segmented style; a switch
+ *            whose off track shows;
+ *   fold     the last row of its card ("Advanced", "Scrolling and keys"); what it opens continues in the same card. */
+
+/* The page's rhythm, set once on its containers (packages/tokens rhythm roles): the page head and what follows it are
+   --rhythm-page apart, sections --rhythm-section; in a section its head (or title) and its content --rhythm-group, a
+   note under anything --rhythm-label. No section, head, card or note carries an outer margin of its own, so a new
+   kind of child lands on the rhythm (tools/check-spacing.mjs, apps/fire/tests/e2e/spacing_rhythm_e2e.mjs). Something
+   unseen between two sections (a file input, a confirm) adds nothing: the gap belongs to the next one. */
+.fm-settings-root .fm-settings-page-content.fm-settings-page-content > *,
+.fm-settings-root .fm-settings-page-group.fm-settings-page-group > * { margin-block: 0; }
+.fm-settings-root .fm-settings-page-content.fm-settings-page-content > * + * { margin-block-start: var(--rhythm-section); }
+.fm-settings-root .fm-settings-page-content.fm-settings-page-content > .fm-settings-page-head + * { margin-block-start: var(--rhythm-page); }
+.fm-settings-root .fm-settings-page-group.fm-settings-page-group > * + * { margin-block-start: var(--rhythm-group); }
+.fm-settings-root .fm-settings-page-group.fm-settings-page-group > * + p { margin-block-start: var(--rhythm-label); }
+/* a head that draws nothing (hidden, or only actions level with the page title) spaces nothing */
+.fm-settings-root .fm-settings-page-group.fm-settings-page-group > .fm-settings-page-head:not([data-copy]) + * { margin-block-start: 0; }
+
+/* page */
+.fm-settings-root .fm-settings-page-content > .fm-settings-page-head { padding: 0; border: 0; }
+.fm-settings-root .fm-settings-page-content > .fm-settings-page-head h1 { margin: 0; color: var(--text-primary); font: var(--type-heading); }
+.fm-settings-root .fm-settings-page-content > .fm-settings-page-head > p { margin: var(--space-2) 0 0; color: var(--text-secondary); font: var(--type-item-secondary); }
+
+/* section */
+.fm-settings-root .fm-settings-page-group > :is(.fm-settings-page-head, header, h2) { padding: 0; border: 0; }
+.fm-settings-root .fm-settings-page-group > :is(.fm-settings-page-head, header) h2,
+.fm-settings-root .fm-settings-page-group > h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font: var(--type-section);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.fm-settings-root .fm-settings-page-group > :is(.fm-settings-page-head, header) > p { margin: var(--rhythm-label) 0 0; }
+.fm-settings-root .fm-settings-page-group > :is(.fm-settings-page-head, header) > p,
+.fm-settings-root .fm-settings-page-group > p {
+  color: var(--text-secondary);
+  font: var(--type-item-secondary);
+}
+/* a section the page heads already (an app's page, a section without a title) adds no space of its own */
+.fm-settings-root .fm-settings-page-group > .fm-settings-page-head:not([data-copy]):not(:has(.fm-settings-page-actions)) { display: none; }
+
+/* card */
+.fm-settings-root .fm-settings-page-card {
+  padding: 0 var(--space-5);
+  border: var(--stroke) solid var(--settings-border);
+  border-radius: var(--radius-row);
+  background: var(--settings-card);
+}
+.fm-settings-root .fm-settings-section-card.fm-settings-section-card > * { margin-block: 0; }
+.fm-settings-root .fm-settings-section-card > * + *,
+.fm-settings-root :is(.fm-settings-page-card, .fm-settings-page-group > details) .fr-row + .fr-row,
+.fm-settings-root :is(.fm-settings-page-card, .fm-settings-page-group > details) details[open] > summary ~ *,
+.fm-settings-root .fm-settings-page-group > details[open] > summary ~ * {
+  border-block-start: var(--overlay-divider); /* setup's divider between rows, as its own panels draw it */
+}
+.fm-settings-root .fm-settings-section-card :is(details, section) > :is(p, [role='status'], [role='alert']),
+.fm-settings-root .fm-settings-section-card > :is(p, [role='status'], [role='alert']) { margin: 0; padding-block: var(--space-3); }
+/* a card inside a card (an app's group drawn as its own card) is part of the outer one */
+.fm-settings-root .fm-settings-page-card .fm-settings-page-card { padding: 0; border: 0; border-radius: 0; background: transparent; }
+
+/* row */
+.fm-settings-root :is(.fm-settings-page-card, .fm-settings-page-group > details) .fr-row {
+  min-block-size: 0;
+  gap: var(--space-4);
+  padding-block: var(--space-3);
+  color: var(--text-primary);
+}
+.fm-settings-root :is(.fm-setting-row, .fm-settings-row) { color: var(--text-primary); font: var(--type-ui); }
+.fm-settings-root .fr-row-text { gap: var(--space-1); }
+.fm-settings-root :is(.fr-row-name, .fm-settings-name > :first-child, .fm-settings-copy label,
+    .fr-row > span:first-child:not(.fr-row-text, :has(*)), .fr-row > label:first-child:not(:has(*))) {
+  color: var(--text-primary);
+  font: var(--type-ui);
+  font-weight: var(--font-weight-medium);
+}
+.fm-settings-root :is(.fr-row-detail, .fm-settings-copy p) {
+  margin: 0;
+  color: var(--text-secondary);
+  font: var(--type-item-secondary);
+  overflow-wrap: anywhere;
+}
+.fm-settings-root .fr-row > :not(.fr-row-text):last-child { flex: none; }
+
+/* control: one height, one family, Fire's fill (rule 7, overlay.css): a control reads by its fill, never an outline */
+.fm-settings-root .fm-settings-page-content :is(.fm-picker-trigger, .fm-setting-field, .fm-setting-number, .fm-settings-field,
+    .fm-settings-edit input:not([type='checkbox'], [type='color'], [type='range']),
+    .fr-row .fm-overlay-control:not(summary), .fm-settings-fold-value) {
+  box-sizing: border-box;
+  block-size: var(--size-button-small);
+  min-block-size: var(--size-button-small);
+  padding: 0 var(--space-3);
+  border: var(--stroke) solid transparent;
+  border-radius: var(--overlay-item-radius);
+  background: var(--overlay-item-hover);
+  color: var(--type-item-tone);
+  font: var(--type-ui);
+}
+.fm-settings-root .fm-settings-page-content :is(.fm-picker-trigger, .fr-row .fm-overlay-control:not(summary)):is(:hover, :focus-visible):not(:disabled, [aria-disabled='true']),
+.fm-settings-root .fm-settings-page-content :is(.fm-setting-field, .fm-setting-number, .fm-settings-field, .fm-settings-edit input):focus-visible,
+.fm-settings-root .fm-settings-page-content summary:is(:hover, :focus-visible) > .fm-settings-fold-value {
+  background: var(--overlay-item-selected);
+}
+.fm-settings-root .fm-settings-page-content .fr-row .fm-overlay-control:not(summary) { font: var(--type-button); }
+.fm-settings-root .fm-settings-page-content .fr-row .fm-overlay-control:not(summary) svg { flex: none; inline-size: var(--icon-menu); block-size: var(--icon-menu); }
+.fm-settings-root .fm-settings-page-content .fr-row .fm-overlay-control.fm-settings-icon-button { inline-size: var(--size-button-small); padding: 0; }
+/* a picker, and a fold's value drawn as one: the value, then its chevron */
+.fm-settings-root .fm-settings-page-content :is(.fm-picker-trigger, .fm-settings-fold-value) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-inline-size: calc(4 * var(--size-row));
+  max-inline-size: 100%;
+}
+.fm-settings-root .fm-settings-page-content :is(.fm-picker-trigger, .fm-settings-fold-value) .fm-picker-chevron {
+  flex: none;
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+  color: var(--text-secondary);
+}
+.fm-settings-root .fm-settings-page-content .fm-settings-fold-value > .fm-picker-trigger-label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fm-settings-root .fm-settings-page-content .fm-setting-field { inline-size: calc(4 * var(--size-control)); max-inline-size: 100%; }
+.fm-settings-root .fm-settings-page-content .fm-settings-edit { align-items: center; gap: var(--space-2); }
+/* one segmented style: one filled box, the choice in view in the highlight */
+.fm-settings-root .fm-settings-page-content .fm-segmented {
+  box-sizing: border-box;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
+  block-size: var(--size-button-small);
+  padding: calc(var(--space-1) / 2);
+  border: var(--stroke) solid transparent;
+  border-radius: var(--overlay-item-radius);
+  background: var(--overlay-item-hover);
+}
+.fm-settings-root .fm-settings-page-content .fm-segmented button {
+  block-size: auto;
+  padding: 0 var(--space-3);
+  border-radius: calc(var(--overlay-item-radius) - var(--space-1) / 2);
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-item);
+}
+.fm-settings-root .fm-settings-page-content .fm-segmented button[aria-checked='true'] { font-weight: var(--font-weight-medium); }
+/* a switch's off track shows in light mode too */
+.fm-settings-root .fm-view-switch { flex: none; }
+.fm-settings-root .fm-view-switch[aria-checked='false'] { background: var(--border); }
+.fm-settings-root .fm-view-switch:disabled { opacity: var(--opacity-disabled); cursor: default; }
+
+/* fold: the last row of its card (an app's folded group is a card whose first row is its fold) */
+.fm-settings-root :is(.fm-settings-page-card details, .fm-settings-page-group > details) > summary.fm-disclosure-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: auto;
+  min-block-size: 0;
+  padding: var(--space-3) 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: var(--type-ui);
+  font-weight: var(--font-weight-medium);
+  text-align: start;
+}
+.fm-settings-root :is(.fm-settings-page-card details, .fm-settings-page-group > details) > summary.fm-disclosure-summary:hover { background: transparent; }
+.fm-settings-root :is(.fm-settings-page-card details, .fm-settings-page-group > details) > summary.fm-disclosure-summary:focus-visible { background: var(--tint); }
+.fm-settings-root :is(.fm-settings-page-card details, .fm-settings-page-group > details) > summary > .fm-settings-fold-value { flex: none; margin-inline-start: auto; }
+.fm-settings-root :is(.fm-settings-page-card details, .fm-settings-page-group > details) > summary:has(> .fm-settings-fold-value) > svg { display: none; }
+.fm-settings-root :is(.fm-settings-page-card details, .fm-settings-page-group > details)[open] > summary > .fm-settings-fold-value .fm-picker-chevron { transform: rotate(180deg); }
+.fm-settings-root :is(.fm-settings-page-card details, .fm-settings-page-group > details) > summary > svg { margin-inline-start: auto; color: var(--text-secondary); }
+.fm-settings-root :is(.fm-settings-page-card details, .fm-settings-page-group > details)[open] > summary > svg { transform: rotate(180deg); }
+/* the app's themes: the whole row's width, and a space of their own that scrolls once there are many */
+.fm-settings-root .fm-settings-themes > .fm-themes { inline-size: 100%; max-block-size: calc(var(--space-12) * 8); }
+
+.fm-terminal-speed-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(3 * var(--size-control))), 1fr));
+  gap: var(--space-3);
+}
+.fm-terminal-speed-options label {
+  min-width: 0;
+  padding: var(--space-3);
+  border: var(--stroke) solid var(--settings-border);
+  border-radius: var(--radius-row);
+  font: var(--type-item-secondary);
+}
+.fm-terminal-speed-options label > span { display: flex; justify-content: space-between; gap: var(--space-2); }
+.fm-terminal-speed-options input[type='range'] { width: 100%; margin: var(--space-2) 0 0; }
+.fm-terminal-row-controls { display: grid; justify-items: end; gap: var(--space-2); }
+.fm-terminal-inline-field { display: flex; align-items: center; justify-content: end; gap: var(--space-2); }
+.fm-connected-settings .fm-terminal-inline-field .fm-setting-field { width: calc(4 * var(--size-control)); max-width: 100%; }
+
+.fm-worktree-source-actions { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; }
+.fm-worktree-source-actions svg { width: var(--icon-sm); height: var(--icon-sm); }
+.fm-worktree-root > div { display: flex; gap: var(--space-2); }
+.fm-terminal-row-controls .fm-segmented { flex-wrap: wrap; justify-content: end; }
+
+.fm-open-in-settings .fm-overlay-control > svg,
+.fm-open-in-app > svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-open-in-app { gap: var(--space-2); }
+.fm-open-in-description { display: grid; flex: 1; min-width: 0; }
+.fm-open-in-description > :is(span, code) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-open-in-description > code { color: var(--text-secondary); font: var(--type-meta); }
+.fm-open-in-edit { display: grid; gap: var(--space-2); padding-block: var(--space-2); }
+.fm-open-in-edit label { display: grid; gap: var(--space-1); font: var(--type-item-secondary); }
+.fm-open-in-edit label > input { width: 100%; max-width: none; }
+.fm-open-in-edit > div { display: flex; justify-content: end; gap: var(--space-2); }
+
+
+.fm-session-query { gap: var(--space-2); flex-wrap: wrap; }
+.fm-session-query > .fr-search { flex: 1; }
+.fm-session-query > button > svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-session-state { display: inline-flex; align-items: center; gap: var(--space-3); }
+.fm-session-state > output { color: var(--text-secondary); font: var(--type-item); }
+.fm-session-hits { margin-block-start: var(--space-4); list-style: none; padding: 0; }
+.fm-session-hits small { padding-inline-start: var(--space-2); color: var(--text-secondary); }
+.fm-session-hits p { margin: var(--space-2) 0 0; overflow-wrap: anywhere; }
+
+
+.fm-app-theme-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: end;
+}
+.fm-app-theme-row .fm-theme-browser { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
+.fm-app-theme-row .fm-theme-browser input { flex-basis: 100%; }
+html[data-constellation-theme][data-constellation-mode][data-fire-app-match-terminal] {
+  --foreground: var(--fm-look-foreground);
+  --background: var(--fm-look-background);
+  --surface-card: var(--fm-look-background);
+  --surface-elevated: color-mix(in srgb, var(--fm-look-background), var(--fm-look-foreground) 6%);
+  --surface-muted: color-mix(in srgb, var(--fm-look-background), var(--fm-look-foreground) 6%);
+  --settings-page: var(--fm-look-background);
+  --settings-text: var(--fm-look-foreground);
+  --text-primary: var(--fm-look-foreground);
+  --text-secondary: color-mix(in srgb, var(--fm-look-foreground), var(--fm-look-background) 25%);
+  --text-tertiary: color-mix(in srgb, var(--fm-look-foreground), var(--fm-look-background) 40%);
+}
+/* Use terminal colours in chat: the whole transcript pane takes the terminal's background, and the inks and lines the
+   transcript draws with are made again from the terminal's text colour, so a dark terminal theme on a light app (or
+   the other way round) stays readable. */
+html[data-fire-chat-match-terminal] :is(.fm-transcript-viewport, .se-text-composer-widget) {
+  --background: var(--fm-look-background);
+  --text-primary: var(--fm-look-foreground);
+  --text-secondary: color-mix(in srgb, var(--fm-look-foreground) 78%, var(--fm-look-background));
+  --text-tertiary: color-mix(in srgb, var(--fm-look-foreground) 68%, var(--fm-look-background));
+  --type-item-tone: var(--text-primary);
+  --type-item-secondary-tone: var(--text-secondary);
+  --surface-card: color-mix(in srgb, var(--fm-look-foreground) 5%, var(--fm-look-background));
+  --surface-muted: color-mix(in srgb, var(--fm-look-foreground) 9%, var(--fm-look-background));
+  --surface-sunken: color-mix(in srgb, var(--fm-look-foreground) 7%, var(--fm-look-background));
+  --border: color-mix(in srgb, var(--fm-look-foreground) 18%, var(--fm-look-background));
+  --border-subtle: color-mix(in srgb, var(--fm-look-foreground) 12%, var(--fm-look-background));
+  --hairline: color-mix(in srgb, var(--fm-look-foreground) 12%, var(--fm-look-background));
+  color: var(--text-primary);
+  background: var(--fm-look-background);
+}
+
+html[data-fire-window-material]:has(.fm-terminal-emulator[data-translucent]),
+html[data-fire-window-material]:has(.fm-terminal-emulator[data-translucent]) body,
+html[data-fire-window-material] .fm-shell:has(.fm-terminal-emulator[data-translucent]),
+html[data-fire-window-material] .fm-terminal-split:has(.fm-terminal-emulator[data-translucent]),
+html[data-fire-window-material] .fm-terminal-emulator[data-translucent] {
+  background: transparent;
+}
+html[data-fire-window-material] .fm-terminal-emulator[data-translucent] + .fm-terminal-emulator {
+  box-shadow: -1px 0 var(--fm-terminal-divider, var(--hairline));
+}
+.fm-window-settings-search { display: grid; gap: var(--space-2); padding: var(--space-2); }
+.fm-window-settings-search ul { margin: 0; padding: 0; list-style: none; }
+.fm-floating-status { display: inline-flex; align-items: center; }
+.fm-floating-workspace { position: fixed; inset: auto var(--space-8) var(--space-8) auto; margin: 0;
+  width: min(720px, calc(100% - var(--space-10))); height: min(420px, calc(100% - var(--space-10)));
+  padding: 0; border: var(--stroke) solid var(--border); border-radius: var(--radius-lg);
+  background: var(--surface-card); color: var(--text-primary); }
+.fm-floating-workspace[open] { display: flex; flex-direction: column; }
+.fm-floating-workspace[data-expanded] { width: calc(100% - var(--space-10)); height: calc(100% - var(--space-10)); }
+.fm-floating-workspace::backdrop { background: var(--surface-overlay); }
+.fm-floating-workspace > header { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-2); border-bottom: var(--stroke) solid var(--border); }
+.fm-floating-workspace > header h2 { margin: 0 auto 0 var(--space-2); font: inherit; }
+.fm-floating-workspace .fm-terminal-pane { flex: 1; min-height: 0; }
+/* Orca's floating workspace keeps tabs: a strip of its terminals, then the + for a new one. */
+.fm-floating-tabs { display: flex; align-items: center; gap: var(--rhythm-item); padding: var(--space-1) var(--space-2);
+  border-bottom: var(--stroke) solid var(--border); overflow-x: auto; }
+.fm-floating-tab { display: inline-flex; align-items: center; border-radius: var(--radius-sm); color: var(--text-secondary); }
+.fm-floating-tab:hover { background: var(--overlay-item-hover); }
+.fm-floating-tab[data-active] { background: var(--overlay-item-selected); color: var(--text-primary); }
+.fm-floating-tab > [role="tab"] { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2);
+  border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+.fm-floating-empty { padding: var(--space-4); }
+
+.fm-window-agent-dashboard { width: min(100%, 880px); margin-inline: auto; padding: var(--space-4);
+  color: var(--text-primary); background: var(--surface-card); }
+.fm-window-agent-dashboard h2, .fm-window-agent-dashboard h3 { font-size: var(--font-size-base); }
+.fm-window-agent-dashboard ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.fm-window-agent-dashboard li { display: grid; gap: var(--space-2); grid-template-columns: 1fr 1fr auto;
+  padding-block: var(--space-2); border-block-end: var(--stroke) solid var(--border); }
+.fm-window-agent-dashboard small { color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; }
+
+.fm-dashboard-dialog { width: min(880px, calc(100% - var(--space-8))); border: var(--stroke) solid var(--border);
+  border-radius: var(--radius-lg); background: var(--surface-card); color: var(--text-primary); }
+.fm-dashboard-dialog::backdrop { background: var(--surface-overlay); }
+
+.fm-window-controls .fm-settings-control:has(.fm-window-terminal-directory) { display: flex; flex: 1; }
+.fm-window-terminal-directory { display: flex; align-items: center; gap: var(--space-1); inline-size: 100%; }
+.fm-settings-root .fr-row > .fm-window-terminal-directory { inline-size: calc(5 * var(--size-control)); max-inline-size: 60%; }
+.fm-window-awake { display: inline-flex; align-items: center; gap: var(--space-3); }
+.fm-window-awake > output { color: var(--text-secondary); font: var(--type-item); }
+.fm-window-terminal-directory .fm-setting-field { flex: 1; min-inline-size: 0; max-inline-size: none; }
+.fm-window-terminal-directory button { flex: 0 0 auto; }
+.fm-settings-root .fm-settings-page-content .fr-row.fm-terminal-speed.fm-terminal-speed { row-gap: var(--rhythm-group); }
+.fm-terminal-speed > .fm-option-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: 0; }
+
+/* an app's page: its refresh and save state sit level with the page title, not in a band of their own */
+.fm-settings-root .fm-settings-page-content { position: relative; }
+.fm-settings-root .fm-settings-page-content > .fm-settings-page-group > .fm-settings-page-head:not([data-copy]):has(.fm-settings-page-actions) { display: contents; }
+.fm-settings-root .fm-settings-page-content > .fm-settings-page-group > .fm-settings-page-head:not([data-copy]) > .fm-settings-page-actions {
+  position: absolute;
+  inset-block-start: var(--space-3);
+  inset-inline-end: var(--overlay-panel-padding);
+}
+/* a value Fire shows but doesn't change reads as text, not as a control, and never pushes its row's name aside */
+.fm-settings-root .fr-row > .fm-settings-value {
+  flex: 0 1 auto;
+  max-inline-size: 50%;
+  color: var(--text-secondary);
+  font: var(--type-ui);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.fm-settings-root .fr-row > .fm-settings-control { flex: 0 1 auto; }
+/* a slider and its number, at the right of a row */
+.fm-settings-slider { display: inline-flex; align-items: center; gap: var(--space-3); }
+.fm-settings-slider > output { min-inline-size: var(--space-8); color: var(--text-secondary); font: var(--type-item); text-align: end; }
+/* a folded group with no heading of its own (an app's Advanced, its recipes) is the last row of the card above it */
+.fm-settings-root .fm-settings-page-content .fm-settings-page-group:has(> :is(.fm-settings-page-card, details)) + .fm-settings-page-group:has(> details:first-child) {
+  margin-block-start: calc(-1 * var(--stroke));
+}
+.fm-settings-root .fm-settings-page-content .fm-settings-page-group:has(> :is(.fm-settings-page-card, details)) + .fm-settings-page-group:has(> details:first-child) > details {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+.fm-settings-root .fm-settings-page-content .fm-settings-page-group:has(+ .fm-settings-page-group > details:first-child) > :is(.fm-settings-page-card, details):last-child {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+/* an app's group that heads its card with a choice (a recipe and its picker): its name reads as the card's first row */
+.fm-settings-root .fm-settings-inline-head > h2 { color: var(--text-primary); font: var(--type-ui); font-weight: var(--font-weight-medium); }
+/* a section with a line but no heading of its own (a project's folder): the line, then its refresh at the right */
+.fm-settings-root .fm-settings-page-group > .fm-settings-page-head:not(:has(h2)):has(> p) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.fm-settings-root .fm-settings-page-group > .fm-settings-page-head:not(:has(h2)):has(> p) > p { margin: 0; }
+.fm-settings-root .fm-settings-page-group > .fm-settings-page-head:not(:has(h2)):has(> p) > .fm-settings-page-actions { position: static; }
+
+/* A badge after a settings row's name (Orca's SettingsTitleWithBadge): Recommended, and a muted size. */
+.fm-setting-badged { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.fm-setting-badge {
+  padding-inline: var(--space-1);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-pill);
+  color: var(--text-primary);
+  font: var(--type-badge);
+  overflow-wrap: anywhere;
+}
+.fm-setting-badge[data-tone="muted"] { background: var(--surface-muted); color: var(--text-secondary); }

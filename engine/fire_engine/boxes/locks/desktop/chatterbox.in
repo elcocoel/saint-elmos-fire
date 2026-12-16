@@ -1,0 +1,3 @@
+chatterbox-tts==0.1.7
+# Perth imports pkg_resources when it loads its implicit audio watermarker.
+setuptools==80.10.2

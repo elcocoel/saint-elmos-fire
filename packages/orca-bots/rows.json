@@ -1,0 +1,522 @@
+{
+  "why": "The 51 rows of Orca 1.4.310's bot settings and operations, each with Orca's words (keys in src/generated/labels.json) and the Orca methods its changes send. state: todo (not in Fire yet), model (src/settings.ts offers it on Orca's own code: its words and its writes), page (Fire draws it: packages/side-pane/src/bot-page/settings), done (and the scratch Orca round trip in apps/fire/tests/e2e/test_bot_settings.py proves it both ways). tools/check_rows.mjs checks every state's claim; done when all 51 are done.",
+  "rows": [
+    {
+      "n": 1,
+      "name": "Name",
+      "state": "done",
+      "words": [
+        "bots.row.rename"
+      ],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 2,
+      "name": "Picture",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.update",
+        "bots.avatar.upload"
+      ]
+    },
+    {
+      "n": 3,
+      "name": "Picture color",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 4,
+      "name": "Outfit",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 5,
+      "name": "Share (header)",
+      "state": "done",
+      "words": [
+        "bots.settingsView.shareAction"
+      ],
+      "writes": []
+    },
+    {
+      "n": 6,
+      "name": "Agent",
+      "state": "done",
+      "words": [
+        "settings.bots.agent"
+      ],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 7,
+      "name": "Model and options",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 8,
+      "name": "Permissions",
+      "state": "done",
+      "words": [
+        "settings.bots.permissions"
+      ],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 9,
+      "name": "Computer",
+      "state": "done",
+      "words": [
+        "bots.settingsView.computer"
+      ],
+      "writes": []
+    },
+    {
+      "n": 10,
+      "name": "Active",
+      "state": "done",
+      "words": [
+        "settings.bots.active",
+        "bots.row.pause",
+        "bots.row.resume"
+      ],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 11,
+      "name": "Project",
+      "state": "done",
+      "words": [
+        "bots.settingsView.project",
+        "bots.settingsView.boundProject",
+        "bots.settingsView.standaloneBot"
+      ],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 12,
+      "name": "Look around on",
+      "state": "done",
+      "words": [
+        "settings.bots.lookAround.title"
+      ],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 13,
+      "name": "Look around: how often",
+      "state": "done",
+      "words": [
+        "bots.lookAroundEvery.every4h",
+        "bots.lookAroundEvery.every2h",
+        "bots.lookAroundEvery.twiceDaily"
+      ],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 14,
+      "name": "Weekdays only",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 15,
+      "name": "Look for",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 16,
+      "name": "Look now",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.lookAround.lookNow"
+      ]
+    },
+    {
+      "n": 17,
+      "name": "Memory upkeep on",
+      "state": "done",
+      "words": [
+        "settings.bots.tidyUp.title"
+      ],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 18,
+      "name": "Upkeep: how often",
+      "state": "done",
+      "words": [
+        "settings.bots.tidyUp.everyDay",
+        "settings.bots.tidyUp.everySevenDays"
+      ],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 19,
+      "name": "Upkeep: at",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 20,
+      "name": "Tidy now, Undo, review",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.tidyUp.now",
+        "bots.tidyUp.undo"
+      ]
+    },
+    {
+      "n": 21,
+      "name": "Items: stale after",
+      "state": "done",
+      "words": [
+        "bots.settingsView.items",
+        "bots.settingsView.itemsStale.shortTitle",
+        "bots.settingsView.itemsStale.days",
+        "bots.settingsView.itemsStale.never"
+      ],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 22,
+      "name": "Soul",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "files.write"
+      ]
+    },
+    {
+      "n": 23,
+      "name": "Memory",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.memory.edit",
+        "bots.memory.forget",
+        "bots.memory.undo"
+      ]
+    },
+    {
+      "n": 24,
+      "name": "Connectors",
+      "state": "done",
+      "words": [],
+      "writes": []
+    },
+    {
+      "n": 25,
+      "name": "Who can ask",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.update",
+        "bots.access.decide"
+      ]
+    },
+    {
+      "n": 26,
+      "name": "Tools",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.tools.add",
+        "bots.tools.remove",
+        "bots.tools.setHostMcpServers"
+      ]
+    },
+    {
+      "n": 27,
+      "name": "Skills",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 28,
+      "name": "Sharing",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.share.stop"
+      ]
+    },
+    {
+      "n": 29,
+      "name": "Mute notifications",
+      "state": "done",
+      "words": [
+        "settings.bots.muteNotifications",
+        "settings.bots.muteNotificationsDescription",
+        "auto.components.sidebar.WorktreeContextMenu.muteNotifications",
+        "auto.components.sidebar.WorktreeContextMenu.unmuteNotifications"
+      ],
+      "writes": [
+        "ui.setWorkspaceNotificationMuted"
+      ]
+    },
+    {
+      "n": 30,
+      "name": "Notifications",
+      "state": "done",
+      "words": [
+        "settings.bots.notifyNeedsPermission",
+        "settings.bots.notifyTaskComplete",
+        "settings.bots.notifyCouldNotFinish"
+      ],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 31,
+      "name": "Delete bot",
+      "state": "done",
+      "words": [
+        "bots.row.delete"
+      ],
+      "writes": [
+        "bots.delete"
+      ]
+    },
+    {
+      "n": 32,
+      "name": "Create a bot",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.create"
+      ]
+    },
+    {
+      "n": 33,
+      "name": "Open the bot",
+      "state": "done",
+      "words": [],
+      "writes": []
+    },
+    {
+      "n": 34,
+      "name": "Open Home Chat",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.chat.open"
+      ]
+    },
+    {
+      "n": 35,
+      "name": "New Home Chat",
+      "state": "done",
+      "words": [],
+      "writes": []
+    },
+    {
+      "n": 36,
+      "name": "New side chat per agent",
+      "state": "done",
+      "words": [],
+      "writes": []
+    },
+    {
+      "n": 37,
+      "name": "Delete chat",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "agentSession.delete"
+      ]
+    },
+    {
+      "n": 38,
+      "name": "Chats search with workers",
+      "state": "done",
+      "words": [],
+      "writes": []
+    },
+    {
+      "n": 39,
+      "name": "Items: act on them",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.items.owner.comment",
+        "bots.items.owner.status",
+        "bots.items.owner.snooze"
+      ]
+    },
+    {
+      "n": 40,
+      "name": "Up next",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.suggestions.start",
+        "bots.suggestions.dismiss",
+        "bots.upNext.seen"
+      ]
+    },
+    {
+      "n": 41,
+      "name": "Automations",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "automation.update",
+        "automation.runNow",
+        "automation.delete"
+      ]
+    },
+    {
+      "n": 42,
+      "name": "Row menu",
+      "state": "done",
+      "words": [
+        "bots.row.rename",
+        "bots.row.markRead",
+        "bots.row.markUnread",
+        "bots.row.settings",
+        "bots.row.share",
+        "bots.row.copyPath",
+        "bots.row.delete"
+      ],
+      "writes": [
+        "bots.update",
+        "folderWorkspace.update",
+        "ui.setWorkspaceNotificationMuted"
+      ]
+    },
+    {
+      "n": 43,
+      "name": "Reorder bots",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.update"
+      ]
+    },
+    {
+      "n": 44,
+      "name": "People tab",
+      "state": "done",
+      "words": [],
+      "writes": []
+    },
+    {
+      "n": 45,
+      "name": "Files tab",
+      "state": "done",
+      "words": [],
+      "writes": []
+    },
+    {
+      "n": 46,
+      "name": "Hand to bot",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.takeOver"
+      ]
+    },
+    {
+      "n": 47,
+      "name": "Group rooms",
+      "state": "done",
+      "words": [],
+      "writes": [
+        "bots.groups.create",
+        "bots.groups.update",
+        "bots.groups.delete"
+      ]
+    },
+    {
+      "n": 48,
+      "name": "Enable bots",
+      "state": "done",
+      "words": [
+        "settings.bots.enable"
+      ],
+      "writes": [
+        "settings.update"
+      ]
+    },
+    {
+      "n": 49,
+      "name": "Ask before removing access",
+      "state": "done",
+      "words": [
+        "settings.bots.askRemoveAccess"
+      ],
+      "writes": []
+    },
+    {
+      "n": 50,
+      "name": "Automatic cleanup (bot rule)",
+      "state": "done",
+      "words": [
+        "components.settings.workspaceCleanup.rules.botWorkspaces"
+      ],
+      "writes": [
+        "settings.update"
+      ]
+    },
+    {
+      "n": 51,
+      "name": "Per account connectors",
+      "state": "done",
+      "words": [
+        "settings.bots.noLinearBots",
+        "settings.bots.noGitHubBots",
+        "settings.bots.googleNotConnected"
+      ],
+      "writes": []
+    }
+  ]
+}

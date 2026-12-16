@@ -1,0 +1,34 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1,
+  "home": "gemini",
+  "section": "agents",
+  "kind": "list-with-details",
+  "families": ["agents"],
+  "header": {
+    "title": "Agents",
+    "search": {"label": "Find an agent", "fields": ["label", "name", "description"]},
+    "group": [{"id": "kind", "label": "Agent type", "field": "group", "format": "text", "order": ["Local Agents", "Remote Agents"]}]
+  },
+  "collections": [{
+    "id": "agents", "family": "agents", "entity": "profile", "scope": "workspace",
+    "row": {"title": "label", "fallback": "Agent", "excerpt": "description"}
+  }],
+  "detail": {
+    "fields": [{"field": "origin", "format": "text", "label": "Source"}],
+    "badges": [{"id": "disabled", "label": "Disabled", "when": {"field": "enabled", "in": [false]}}],
+    "blocks": [
+      {"id": "name", "label": "Name", "kind": "text", "field": "name", "mark": true},
+      {"id": "description", "label": "Description", "kind": "text", "field": "description"}
+    ]
+  },
+  "actions": [],
+  "states": {
+    "empty": "No agents available.",
+    "noMatches": "No matching agents.",
+    "unavailable": "Gemini CLI could not load agents.",
+    "loading": "Loading agents…",
+    "previewEmpty": "No agent description is available.",
+    "actionFailed": "Gemini CLI could not complete the action."
+  }
+}

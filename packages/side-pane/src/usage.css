@@ -1,0 +1,232 @@
+/* Fire host file: Orca's usage meter in the fire tokens.
+ *
+ * Orca's geometry (stablyai/orca @ ccd4592, StatusBarSurface.tsx, StatusBarProviderSegment.tsx, UsageRosterPanel.tsx,
+ * tooltip.tsx): a 24px bar of 12px text, chips with a 13px mark, a 48×6 bar per chip in Detailed, a 360px "Usage" panel
+ * opening above it with 14px rows, a 300px details panel beside a row. The colours are ours: Orca's muted bar fill is
+ * --text-tertiary at 40%, its yellow and red are --status-warning and --status-error, its popover is the overlay
+ * surface (the rail's menus, shell.css .fm-menu). No new values: every length is a token or Orca's own pixel count. */
+
+.fm-usage {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-primary);
+  font: var(--type-caption);
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* ── the bar: Orca's thin full-width strip at the very bottom of the window ── */
+.fm-usage-strip {
+  display: flex;
+  min-width: 0;
+  height: var(--space-6);
+  align-items: center;
+  padding: 0 var(--space-3);
+  border-top: var(--stroke) solid var(--hairline);
+  background: var(--surface-card);
+}
+/* its place is the layout's (fire.json: a row of its own height under the rail, panel and panes) */
+
+/* a short state beside the meter: Orca reconnecting, chats to resume, the window's indicators */
+.fm-usage-strip .fm-status-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: var(--space-2);
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  white-space: nowrap;
+}
+.fm-usage-strip .fm-status-note svg { flex: none; }
+
+/* ── the trigger: "Used", then a chip per provider (Orca: gap-3, px-1 py-0.5, rounded, hover accent) ── */
+.fm-usage-trigger {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+  padding: calc(var(--space-1) / 2) var(--space-1);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.fm-usage-trigger:hover,
+.fm-usage-trigger[aria-expanded='true'] { background: var(--tint); }
+.fm-usage-trigger:focus-visible,
+.fm-usage-icon-button:focus-visible,
+.fm-usage-row:focus-visible,
+.fm-usage-link:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-usage-unit { color: var(--text-secondary); }
+.fm-usage-chip-slot { display: inline-flex; }
+.fm-usage-chip { display: inline-flex; align-items: center; gap: calc(var(--space-1) * 1.5); }
+.fm-usage-chip[data-state='pending'],
+.fm-usage-chip[data-state='error'] { color: var(--text-secondary); }
+.fm-usage-chip[data-state='unavailable'] { color: rgb(var(--text-secondary-rgb) / .5); }
+.fm-usage-status { font-weight: var(--font-weight-medium); }
+.fm-usage-mark { flex: none; }
+.fm-usage-num { font-variant-numeric: tabular-nums; }
+.fm-usage-num[data-tone='warning'] { color: var(--status-warning); }
+.fm-usage-num[data-tone='urgent'] { color: var(--status-error); }
+.fm-usage-dot { color: var(--text-secondary); }
+.fm-usage-warn { flex: none; width: 11px; height: 11px; color: rgb(var(--text-secondary-rgb) / .8); }
+.fm-usage-pool-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.fm-usage-pool-rule { width: var(--stroke); height: var(--space-3); flex: none; background: var(--hairline); }
+.fm-usage-unreachable,
+.fm-usage-setup { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-secondary); }
+
+/* ── bars: Orca's muted track, the fill muted / warning / urgent by consumption ── */
+.fm-usage-track { display: block; flex: none; overflow: hidden; border-radius: var(--radius-pill); background: var(--tint); }
+.fm-usage-track--chip { width: 48px; height: 6px; }
+.fm-usage-track--row { width: 28px; height: 5px; }
+.fm-usage-track--wide { width: 100%; height: 6px; }
+.fm-usage-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: rgb(var(--text-tertiary-rgb) / .4);
+  transition: width .3s ease;
+}
+.fm-usage-fill[data-tone='warning'] { background: var(--status-warning); }
+.fm-usage-fill[data-tone='urgent'] { background: var(--status-error); }
+@media (prefers-reduced-motion: reduce) { .fm-usage-fill { transition: none; } }
+
+/* ── the refresh button (Orca: p-0.5, 11px icon, muted, spins while fetching) ── */
+.fm-usage-icon-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--space-1) / 2);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.fm-usage-icon-button svg { width: 11px; height: 11px; }
+.fm-usage-icon-button:hover { background: var(--tint); color: var(--text-primary); }
+.fm-usage-icon-button:disabled { opacity: var(--opacity-disabled); cursor: progress; }
+.fm-usage-spin { animation: fm-usage-spin 1s linear infinite; }
+@keyframes fm-usage-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .fm-usage-spin { animation: none; } }
+
+/* ── the "Usage" panel: Orca's 360px roster, opening above the trigger ── */
+.fm-usage-panel {
+  position: absolute;
+  bottom: calc(100% + var(--space-2));
+  left: 0;
+  z-index: var(--layer-menu);
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  max-width: calc(100vw - 2 * var(--space-2));
+  background: var(--overlay-surface);
+  color: var(--type-item-tone);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+  font: var(--type-caption);
+  white-space: normal;
+}
+.fm-usage-panel-title { color: var(--overlay-label-tone); font: var(--overlay-label); }
+.fm-usage-panel-tools { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-secondary); }
+.fm-usage-panel-tools .fm-usage-icon-button svg { width: 12px; height: 12px; }
+.fm-usage-panel-modes { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--overlay-panel-padding) var(--overlay-panel-padding) var(--space-3); }
+.fm-usage-segmented { flex-wrap: nowrap; justify-content: stretch; }
+.fm-usage-segmented button { flex: 1 1 0; }
+.fm-usage-rule { border-top: var(--overlay-divider); }
+
+.fm-usage-row,
+.fm-usage-link {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--space-3);
+  padding: calc(var(--space-1) * 2.5) var(--overlay-panel-padding);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fm-usage-row:hover,
+.fm-usage-link:hover,
+.fm-usage-row[aria-expanded='true'] { background: var(--overlay-item-hover); }
+.fm-usage-link { justify-content: space-between; color: var(--text-primary); font-size: var(--font-size-base); }
+.fm-usage-link svg,
+.fm-usage-row-caret { flex: none; width: 14px; height: 14px; color: var(--text-secondary); }
+.fm-usage-row-body { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: var(--space-1); }
+.fm-usage-row-line { display: flex; min-width: 0; align-items: center; gap: calc(var(--space-1) * 2.5); }
+.fm-usage-row-mark {
+  display: flex;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border: var(--stroke) solid var(--hairline);
+  border-radius: 6px;
+  background: var(--background);
+}
+.fm-usage-row-name {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fm-usage-row-plan { color: var(--text-secondary); font-weight: var(--font-weight-normal); }
+.fm-usage-row-status { min-width: 0; overflow: hidden; color: var(--text-secondary); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.fm-usage-row-action {
+  flex: none;
+  margin-left: auto;
+  padding: calc(var(--space-1) / 2) calc(var(--space-1) * 2.5);
+  border: var(--stroke) solid var(--edge-strong);
+  border-radius: var(--radius-row);
+  color: var(--text-primary);
+}
+.fm-usage-row-end { flex: none; margin-left: auto; font-size: 11px; }
+.fm-usage-row-detail { padding-left: calc(var(--space-1) * 7.5); color: var(--text-secondary); font-size: 11px; } /* ui-gate-ok: 11px is this row's type size, as before; its inset is on the ladder */
+.fm-usage-row-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) calc(var(--space-1) * 2.5); padding-left: calc(var(--space-1) * 7.5); }
+.fm-usage-metric { display: inline-flex; flex: none; align-items: center; gap: calc(var(--space-1) * 1.5); }
+.fm-usage-metric-label { color: var(--text-secondary); font-size: var(--font-size-xs); }
+.fm-usage-metric .fm-usage-num { font-size: 11px; }
+
+/* ── a provider's details, beside its row (Orca's 300px submenu) ── */
+.fm-usage-flyout {
+  position: absolute;
+  left: calc(100% + var(--space-1));
+  z-index: calc(var(--layer-menu) + 1);
+  width: 300px;
+  max-width: calc(100vw - 2 * var(--space-2));
+  max-height: calc(100dvh - 2 * var(--space-2));
+  overflow-y: auto;
+  padding: var(--space-2);
+  background: var(--overlay-surface);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+}
+.fm-usage-flyout > .fm-usage-rule { margin: var(--space-2) calc(-1 * var(--space-2)) 0; }
+.fm-usage-flyout > .fm-usage-link { margin: 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-2)); width: calc(100% + 2 * var(--space-2)); }
+.fm-usage-details { display: flex; flex-direction: column; gap: var(--space-3); }
+.fm-usage-details-name { display: flex; align-items: center; gap: calc(var(--space-1) * 1.5); color: var(--text-primary); font-size: 13px; font-weight: var(--font-weight-medium); } /* ui-gate-ok: 13px is the name's type size, as before; its gap is on the ladder */
+.fm-usage-window { display: flex; flex-direction: column; gap: var(--space-1); }
+.fm-usage-window-name { color: var(--text-primary); font-weight: var(--font-weight-medium); }
+.fm-usage-window-foot { display: flex; justify-content: space-between; }
+.fm-usage-muted { color: var(--text-secondary); }
+.fm-usage-faint { color: rgb(var(--text-secondary-rgb) / .8); }
+.fm-usage-error { display: flex; flex-direction: column; gap: calc(var(--space-1) / 2); }
+.fm-usage-error-label { color: var(--text-primary); font-size: 11px; font-weight: var(--font-weight-medium); }
+
+/* the sash runs the panel's height, not over the strip */

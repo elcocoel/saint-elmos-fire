@@ -1,0 +1,453 @@
+"""The platform layer's questions for feature code (fire_engine/desktop_platform.py): per-system data, program names,
+file URIs, paths inside a folder and opening things, each answered for the Mac, Windows and Linux."""
+import asyncio
+import os
+import sys
+
+import pytest
+
+from fire_engine import desktop_platform as dp
+
+
+@pytest.fixture(params=["darwin", "win32", "linux"])
+def system(request, monkeypatch):
+    monkeypatch.setattr(sys, "platform", request.param)
+    return request.param
+
+
+def test_for_system_answers_with_this_systems_entry(system):
+    assert dp.for_system(mac="m", windows="w", linux="l") == {"darwin": "m", "win32": "w", "linux": "l"}[system]
+
+
+def test_for_system_needs_every_system():
+    with pytest.raises(TypeError):
+        dp.for_system(mac="m", linux="l")
+
+
+@pytest.mark.parametrize(("name", "windows", "posix"), [("node", "node.exe", "node"), ("claude", "claude.exe", "claude")])
+def test_executable_name(monkeypatch, name, windows, posix):
+    monkeypatch.setattr(os, "name", "nt")
+    assert dp.executable_name(name) == windows
+    monkeypatch.setattr(os, "name", "posix")
+    assert dp.executable_name(name) == posix
+
+
+def test_file_uri(monkeypatch):
+    assert dp.file_uri("/srv/work/a b.txt") == "file:///srv/work/a%20b.txt"
+    monkeypatch.setattr(os, "name", "nt")
+    assert dp.file_uri("C:/srv/work/a b.txt") == "file:///C:/srv/work/a%20b.txt"
+    assert dp.file_uri("//server/share/x") == "file://server/share/x"
+
+
+def test_path_inside(monkeypatch):
+    assert dp.path_inside("/a/b", "/a/b") and dp.path_inside("/a/b/", "/a/b/c")
+    assert not dp.path_inside("/a/b", "/a/bc") and not dp.path_inside("", "/a") and not dp.path_inside(None, "/a")
+    assert not dp.path_inside("/a/b", "/A/B/c")  # POSIX paths keep their case
+    monkeypatch.setattr(os, "name", "nt")
+    assert dp.path_inside("C:/Work/Shared", "c:\\work\\shared\\x.txt")
+    assert not dp.path_inside("C:/Work/Shared", "D:/Work/Shared/x.txt") and not dp.path_inside(None, "C:/x")
+
+
+def test_open_command(system, monkeypatch):
+    monkeypatch.setattr(os, "name", "nt" if system == "win32" else "posix")
+    monkeypatch.setattr(dp.shutil, "which", lambda name: None)
+    native = str(dp.Path("/tmp/x"))  # with os.name "nt", a Windows path
+    assert dp.open_command("/tmp/x") == {"darwin": ["open", "/tmp/x"], "win32": ["explorer.exe", native],
+                                         "linux": ["xdg-open", "/tmp/x"]}[system]
+    assert dp.open_command("-R", "/tmp/x") == {"darwin": ["open", "-R", "/tmp/x"],
+                                               "win32": ["explorer.exe", "/select,", native],
+                                               "linux": ["xdg-open", "/tmp"]}[system]
+
+
+class _Process:
+    def __init__(self, status=0, hang=False):
+        self.status, self.hang, self.killed = status, hang, False
+
+    async def wait(self):
+        if self.hang and not self.killed:
+            await asyncio.sleep(10)
+        return self.status
+
+    def kill(self):
+        self.killed = True
+
+
+def test_open_with_system_runs_the_command_quietly_and_bounded(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "darwin")
+    calls, process = [], _Process(hang=True)
+
+    async def spawn(*argv, **kwargs):
+        calls.append((argv, kwargs))
+        return process
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    assert asyncio.run(dp.open_with_system("-R", "/tmp/x", timeout=0.01)) == -1 and process.killed
+    assert calls[0][0] == ("open", "-R", "/tmp/x")
+    assert calls[0][1] == {"stdin": asyncio.subprocess.DEVNULL, "stdout": asyncio.subprocess.DEVNULL,
+                           "stderr": asyncio.subprocess.DEVNULL}
+    calls.clear()
+    process.hang = False
+    assert asyncio.run(dp.open_with_system("-a", "Orca", quiet=False)) == 0
+    assert calls == [(("open", "-a", "Orca"), {"stdin": None, "stdout": None, "stderr": None})]
+
+
+def test_open_with_system_starts_orca_on_windows_through_its_launcher(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    opened = []
+
+    async def open_orca_window():
+        opened.append(True)
+
+    async def spawn(*argv, **kwargs):
+        raise AssertionError("no command for Orca on Windows")
+
+    monkeypatch.setattr(dp, "open_orca_window", open_orca_window)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    assert asyncio.run(dp.open_with_system("-a", "Orca")) == 0 and opened == [True]
+
+
+def test_open_with_system_opens_outside_fire_on_linux(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(os, "name", "posix")
+    monkeypatch.setattr(dp.shutil, "which", lambda name: None)
+    calls, orca = [], []
+
+    async def outside(*argv, **kwargs):
+        calls.append((argv, kwargs))
+        return 0
+
+    async def open_orca_window():
+        orca.append(True)
+
+    monkeypatch.setattr(dp, "open_outside", outside)
+    monkeypatch.setattr(dp, "open_orca_window", open_orca_window)
+    assert asyncio.run(dp.open_with_system("/tmp/x", timeout=10)) == 0
+    assert calls == [(("xdg-open", "/tmp/x"), {"wait": dp.OUTSIDE_WAIT_S})]
+    assert asyncio.run(dp.open_with_system("-a", "Orca", quiet=False)) == 0 and orca == [True] and len(calls) == 1
+
+
+def test_linux_links_and_apps_open_outside_fire(monkeypatch, tmp_path):
+    monkeypatch.setattr(sys, "platform", "linux")
+    calls = []
+
+    async def outside(*argv, **kwargs):
+        calls.append(tuple(map(str, argv)))
+        return 0
+
+    monkeypatch.setattr(dp, "open_outside", outside)
+    asyncio.run(dp.open_link("https://example.invalid/sign-in"))
+    entry, appimage = tmp_path / "orca-ide.desktop", tmp_path / "orca-linux-x86_64.AppImage"
+    entry.write_text("[Desktop Entry]\n")
+    appimage.write_bytes(b"\x7fELF")
+    monkeypatch.setattr(dp, "desktop_entry", lambda name: entry)
+    monkeypatch.setattr(dp.shutil, "which", lambda name: "/usr/bin/gio" if name == "gio" else None)
+    asyncio.run(dp.open_app("orca", appimage))
+    monkeypatch.setattr(dp.shutil, "which", lambda name: None)  # no gio: the app itself
+    asyncio.run(dp.open_app("orca", appimage))
+    monkeypatch.setattr(dp, "desktop_entry", lambda name: None)
+    asyncio.run(dp.open_app("orca", appimage))
+    assert calls == [("xdg-open", "https://example.invalid/sign-in"), ("gio", "launch", str(entry)),
+                     (str(appimage),), (str(appimage),)]
+    with pytest.raises(RuntimeError, match="unavailable"):
+        asyncio.run(dp.open_app("orca", None))
+
+
+def test_a_downloaded_linux_orca_package_opens_outside_fire(monkeypatch, tmp_path):
+    from fire_engine import connection_setup
+    monkeypatch.setattr(sys, "platform", "linux")
+    calls = []
+
+    async def outside(*argv, **kwargs):
+        calls.append(tuple(map(str, argv)))
+        return calls[-1][1].endswith(".rpm")  # the rpm's handler refuses
+
+    async def command(*args, **kwargs):
+        raise AssertionError("inside Fire's process group")
+
+    monkeypatch.setattr(dp, "open_outside", outside)
+    monkeypatch.setattr(connection_setup, "command", command)
+    for name in ("orca-ide_1.4_amd64.deb", "orca-linux-x86_64.AppImage", "orca-1.4.x86_64.rpm"):
+        monkeypatch.setattr(connection_setup, "_fetch_orca", lambda name=name: tmp_path / name)
+        if name.endswith(".rpm"):
+            with pytest.raises(RuntimeError, match="installer"):
+                asyncio.run(connection_setup.install_orca())
+        else:
+            asyncio.run(connection_setup.install_orca())
+    # The AppImage is the user's launcher, downloaded only; the packages go to the system's installer.
+    assert calls == [("xdg-open", str(tmp_path / "orca-ide_1.4_amd64.deb")),
+                     ("xdg-open", str(tmp_path / "orca-1.4.x86_64.rpm"))]
+
+
+def test_a_failing_linux_launcher_is_the_error_the_buttons_handle(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(dp, "desktop_entry", lambda name: None)
+
+    async def outside(*argv, **kwargs):
+        return 4
+
+    monkeypatch.setattr(dp, "open_outside", outside)
+    with pytest.raises(OSError):
+        asyncio.run(dp.open_link("claude://code/new"))
+    with pytest.raises(RuntimeError, match="didn’t open"):
+        asyncio.run(dp.open_app("orca", dp.Path(__file__)))
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX sessions")
+def test_what_opens_outside_leaves_fires_session_and_pipes(tmp_path):
+    """A real launcher that hands over to an app holding its output (as gio and xdg-open do): open_outside returns at
+    once, and the app is in a session of its own, so the broker's killpg of the engine's group never reaches it."""
+    record = tmp_path / "app.txt"
+    launcher = tmp_path / "launcher"
+    launcher.write_text("#!/bin/sh\n" + sys.executable + " -c 'import os,sys,time;open(sys.argv[1],\"w\").write("
+                        "str(os.getpid())+\" \"+str(os.getsid(0)));time.sleep(30)' \"$1\" &\nexit 0\n")
+    launcher.chmod(0o755)
+
+    async def run():
+        started = asyncio.get_running_loop().time()
+        code = await dp.open_outside(launcher, record, wait=5)
+        return code, asyncio.get_running_loop().time() - started
+
+    code, took = asyncio.run(run())
+    try:
+        for _ in range(100):
+            if record.exists() and record.read_text():
+                break
+            import time
+            time.sleep(0.05)
+        pid, session = map(int, record.read_text().split())
+        assert code == 0 and took < 2
+        assert session != os.getsid(0) and os.getpgid(pid) != os.getpgid(0)
+    finally:
+        if record.exists() and record.read_text():
+            os.kill(int(record.read_text().split()[0]), 9)
+
+
+def test_a_linux_app_still_running_counts_as_opened(tmp_path):
+    if os.name == "nt":
+        pytest.skip("POSIX")
+    code = asyncio.run(dp.open_outside("/bin/sleep", "2", wait=0.2))
+    assert code == 0
+    assert asyncio.run(dp.open_outside("/bin/sh", "-c", "exit 3", wait=5)) == 3
+
+
+def test_path_from_uri(monkeypatch):
+    assert dp.path_from_uri("file:///srv/work/a%20b.txt") == "/srv/work/a b.txt"
+    assert dp.path_from_uri("file://localhost/tmp/x") == "/tmp/x"
+    assert dp.path_from_uri("file://server/share/x") is None and dp.path_from_uri("https://x/y") is None
+    assert dp.path_from_uri(None) is None
+    monkeypatch.setattr(os, "name", "nt")
+    assert dp.windows_paths()
+    assert dp.path_from_uri("file:///C:/srv/work/a%20b.txt") == "C:/srv/work/a b.txt"
+    assert dp.path_from_uri("file://server/share/x") == "//server/share/x"
+    assert dp.path_from_uri("") is None
+    monkeypatch.setattr(os, "name", "posix")
+    assert not dp.windows_paths()
+
+
+def _old_window_launcher(windows, address, root, prefs, python, script):
+    """window_tools' launcher text before it moved to the platform layer, kept to prove the move."""
+    import shlex
+    if windows:
+        return ("@echo off\r\n"
+                f"set \"FIRE_WINDOW_URL={address}\"\r\nset \"FIRE_WINDOW_DIR={root}\"\r\n"
+                f"set \"FIRE_WINDOW_MCP_PREFS={prefs}\"\r\n"
+                f"\"{python}\" \"{script}\" %*\r\n")
+    return ("#!/bin/sh\n# Fire's window as MCP tools (Fire writes this file each time it starts).\n"
+            f"FIRE_WINDOW_URL={shlex.quote(address)} FIRE_WINDOW_DIR={shlex.quote(str(root))} "
+            f"FIRE_WINDOW_MCP_PREFS={shlex.quote(prefs)} "
+            f"exec {shlex.quote(python)} {shlex.quote(str(script))} \"$@\"\n")
+
+
+@pytest.mark.parametrize("windows", [True, False])
+@pytest.mark.parametrize("prefs", ["", "/srv/work/it's here/prefs.json"])
+def test_launcher_script_is_the_launcher_window_tools_wrote(monkeypatch, tmp_path, windows, prefs):
+    monkeypatch.setattr(os, "name", "nt" if windows else "posix")
+    root, script = tmp_path / "data dir", tmp_path / "data dir/bin/window_mcp.pyc"
+    args = ("http://127.0.0.1:18850/x?a=1&b=2", root, prefs, "/usr/bin/python3", script)
+    text = dp.launcher_script([("FIRE_WINDOW_URL", args[0]), ("FIRE_WINDOW_DIR", root), ("FIRE_WINDOW_MCP_PREFS", prefs)],
+                              [args[3], script], "Fire's window as MCP tools (Fire writes this file each time it starts).")
+    assert text == _old_window_launcher(windows, *args)
+    assert dp.launcher_name("fire-window-mcp") == ("fire-window-mcp.cmd" if windows else "fire-window-mcp")
+
+
+def test_make_executable(monkeypatch, tmp_path):
+    path = tmp_path / "launcher"
+    path.write_text("#!/bin/sh\n")
+    path.chmod(0o644)
+    monkeypatch.setattr(os, "name", "nt")
+    dp.make_executable(path)
+    assert path.stat().st_mode & 0o777 == 0o644
+    monkeypatch.setattr(os, "name", "posix")
+    dp.make_executable(path)
+    assert path.stat().st_mode & 0o777 == 0o755
+
+
+def test_memory_gb(monkeypatch):
+    assert dp.memory_gb() > 0
+    monkeypatch.setattr(os, "sysconf", lambda name: (_ for _ in ()).throw(ValueError(name)), raising=False)
+    monkeypatch.setattr(os, "name", "posix")
+    assert dp.memory_gb() == 0.0
+
+
+def test_unix_sockets(monkeypatch):
+    monkeypatch.setattr(os, "name", "nt")
+    assert not dp.unix_sockets()
+    monkeypatch.setattr(os, "name", "posix")
+    assert dp.unix_sockets()
+
+
+def test_prepare_listener_sets_this_systems_option(monkeypatch):
+    import socket
+    set_ = []
+
+    class Sock:
+        def setsockopt(self, *args):
+            set_.append(args)
+
+    monkeypatch.setattr(os, "name", "posix")
+    dp.prepare_listener(Sock())
+    assert set_ == [(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)]
+    if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+        set_.clear()
+        monkeypatch.setattr(os, "name", "nt")
+        dp.prepare_listener(Sock())
+        assert set_ == [(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)]
+
+
+def test_inherited_socket_is_fd_0_outside_windows(monkeypatch):
+    import socket
+    seen = []
+    monkeypatch.setattr(os, "name", "posix")
+    monkeypatch.setattr(socket, "fromfd", lambda *args: seen.append(args) or "sock")
+    assert dp.inherited_socket() == "sock" and seen == [(0, socket.AF_INET, socket.SOCK_STREAM)]
+
+
+def test_others_can_change(tmp_path, monkeypatch):
+    path = tmp_path / "bridge.py"
+    path.write_text("")
+    path.chmod(0o644)
+    assert dp.others_can_change(path) == ""
+    path.chmod(0o664)
+    assert dp.others_can_change(path) == f"{path} can be changed by other accounts on this machine (its mode is 0o664)"
+    assert dp.others_can_change(tmp_path / "missing") == ""
+    monkeypatch.setattr(os, "getuid", lambda: -5)
+    assert dp.others_can_change(path) == f"{path} belongs to another account on this machine"
+
+
+def test_mlx_runtimes_on_the_mac_only(system):
+    assert dp.mlx_runtimes() == (system == "darwin")
+
+
+def test_computer_name_is_the_macs_own(monkeypatch):
+    runs = []
+
+    class Done:
+        stdout = "Studio\n"
+
+    monkeypatch.setattr(dp.subprocess, "run", lambda argv, **kw: runs.append(argv) or Done())
+    monkeypatch.setattr(sys, "platform", "darwin")
+    assert dp.computer_name() == "Studio" and runs == [["scutil", "--get", "ComputerName"]]
+    for other in ("win32", "linux"):
+        monkeypatch.setattr(sys, "platform", other)
+        assert dp.computer_name() is None
+    assert len(runs) == 1
+
+
+class _Picker:
+    def __init__(self, code, out=b"", err=b"", hang=False):
+        self.returncode, self.out, self.err, self.hang = code, out, err, hang
+
+    async def communicate(self):
+        if self.hang:
+            await asyncio.sleep(10)
+        return self.out, self.err
+
+    def kill(self):
+        pass
+
+
+@pytest.mark.parametrize(("picker", "want"), [
+    (_Picker(0, b"/srv/work/Work/\n"), "/srv/work/Work/"),
+    (_Picker(1, err=b"execution error: User canceled. (-128)"), None),
+    (_Picker(0, b"", hang=True), None),
+])
+def test_the_macs_picker(monkeypatch, picker, want):
+    monkeypatch.setattr(sys, "platform", "darwin")
+    seen = []
+
+    async def spawn(*argv, **kwargs):
+        seen.append(argv)
+        return picker
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    assert asyncio.run(dp.pick_folder('/srv/work/"x"', "Choose a folder", 0.05)) == want
+    assert seen[0] == ("osascript", "-e", "activate", "-e",
+                       'POSIX path of (choose folder with prompt "Choose a folder" default location (POSIX file '
+                       '"/srv/work/\\"x\\""))')
+
+
+def test_the_macs_picker_says_why_it_failed(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "darwin")
+
+    async def spawn(*argv, **kwargs):
+        return _Picker(1, err=b"syntax error\n")
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    with pytest.raises(dp.PickerFailed, match="^syntax error$"):
+        asyncio.run(dp.pick_folder(None, "Choose a folder", 1))
+
+
+def test_other_systems_use_their_dialog(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
+
+    async def dialog(start):
+        return f"picked from {start}"
+
+    monkeypatch.setattr(dp, "folder_dialog", dialog)
+    assert asyncio.run(dp.pick_folder("/home/me", "Choose a folder", 1)) == "picked from /home/me"
+
+
+def test_desktop_payload_is_windows_and_linux(system):
+    assert dp.desktop_payload() == (system != "darwin")
+
+
+def test_the_macs_settings_come_from_its_own_tools(monkeypatch):
+    class Done:
+        def __init__(self, out):
+            self.stdout = out
+
+    answers = {"sysctl": "Apple M5 Max\n", "defaults": '(\n    "en-US",\n    "pt-PT"\n)\n'}
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(dp.subprocess, "run", lambda argv, **kw: Done(answers[argv[0]]))
+    monkeypatch.setattr(dp, "memory_gb", lambda: 63.6)
+    assert dp.machine_settings() == {"chip": "Apple M5 Max", "memoryGb": 64, "languages": ["en-US", "pt-PT"]}
+
+
+def test_lower_priority():
+    from fire_engine import worker_process
+    import os as real_os
+    if real_os.name == "nt":
+        pytest.skip("POSIX nice")
+    assert worker_process.lower_priority(["a"], True) == ["/usr/bin/nice", "-n", "10", "a"]
+    assert worker_process.lower_priority(["a"], False) == ["a"]
+
+
+@pytest.mark.parametrize("command, words", [("code", ["code"]), ('open -a "Visual Studio Code"', ["open", "-a", "Visual Studio Code"])])
+def test_command_arguments_splits_like_a_posix_shell(monkeypatch, command, words):
+    monkeypatch.setattr(dp.os, "name", "posix")
+    assert dp.command_arguments(command) == words
+
+
+@pytest.mark.parametrize("system, xdg, opens", [("darwin", None, True), ("win32", None, True), ("linux", "/usr/bin/xdg-open", True),
+                                                ("linux", None, False)])
+def test_opens_files(monkeypatch, system, xdg, opens):
+    monkeypatch.setattr(dp.sys, "platform", system)
+    monkeypatch.setattr(dp.shutil, "which", lambda name: xdg if name == "xdg-open" else None)
+    assert dp.opens_files() is opens
+
+
+def test_system_report_names_the_system_its_release_and_chip(monkeypatch):
+    monkeypatch.setattr(dp.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(dp.platform, "release", lambda: "6.8.0")
+    monkeypatch.setattr(dp.platform, "machine", lambda: "aarch64")
+    assert dp.system_report() == {"platform": "Linux", "osRelease": "6.8.0", "architecture": "aarch64"}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saint-elmo.local/world/schema/rail-visibility.schema.json",
+  "title": "Fire rail section visibility",
+  "type": "object",
+  "required": ["home", "section", "visible"],
+  "additionalProperties": false,
+  "properties": {
+    "home": {"$ref": "world.schema.json#/$defs/HomeId"},
+    "section": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"},
+    "visible": {"type": "boolean", "description": "Whether Fire offers this section when its workspace scope applies."}
+  }
+}

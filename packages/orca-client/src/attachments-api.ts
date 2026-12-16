@@ -1,0 +1,35 @@
+// Fire host file: the engine's attachment routes as the page calls them
+// (engine/fire_engine/attachment_routes.py). Orca owns the bytes; the engine passes them through.
+
+/**
+ * An image of a chat, read back through the engine: a file in Orca's attachment store, or a local image the
+ * chat's history names (any other path is refused there). A plain URL, so the browser caches store images.
+ */
+export function chatImageUrl(sessionId: string, path: string): string {
+  return `/api/chats/${encodeURIComponent(sessionId)}/image?path=${encodeURIComponent(path)}`;
+}
+
+/** The chat an Orca runtime door names (`<origin>/runtime-doors/<sessionId>`, useSwitchBoardVM's orcaChatEndpoint). */
+export function chatIdOfEndpoint(endpoint: string | null | undefined): string | null {
+  if (!endpoint) return null;
+  const match = /\/runtime-doors\/([^/?#]+)/.exec(endpoint);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]!);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A byte range of a text file in Orca's attachment store, read through the engine (A6; Orca's
+ * `agentSessionAttachment.readTextChunk`): the reply is `{ok, size, snapshot, contentBase64, bytesRead, eof}`.
+ */
+export function chatAttachmentTextUrl(
+  sessionId: string,
+  request: { path: string; offset: number; length: number; expectedSnapshot?: string },
+): string {
+  const query = new URLSearchParams({ path: request.path, offset: String(request.offset), length: String(request.length) });
+  if (request.expectedSnapshot) query.set('snapshot', request.expectedSnapshot);
+  return `/api/chats/${encodeURIComponent(sessionId)}/attachment-text?${query}`;
+}

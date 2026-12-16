@@ -1,0 +1,92 @@
+"""A fake Codex app-server (``codex app-server --listen stdio://``) for the shipped Codex bridge's tests: no account,
+no tokens. JSON-RPC over stdio, one message per line: the requests the bridge makes at start (initialize, model/list,
+config/read, thread/start, thread/resume, project/list, thread/list) and one turn (turn/start, streamed as deltas). Every request is
+written to ``$FAKE_LOG`` (one JSON line each) so a test can read what the bridge asked for."""
+
+import json
+import os
+import sys
+import uuid
+
+LOG = os.environ.get("FAKE_LOG")
+MODELS = [{"id": "fake-big", "model": "fake-big", "displayName": "Fake Big", "hidden": False, "isDefault": True},
+          {"id": "fake-small", "model": "fake-small", "displayName": "Fake Small", "hidden": False, "isDefault": False},
+          {"id": "fake-hidden", "model": "fake-hidden", "displayName": "Hidden", "hidden": True, "isDefault": False}]
+FOREIGN = {"id": "thread-from-the-app", "name": "A chat in the ChatGPT app", "preview": "hi", "cwd": "/tmp",
+           "createdAt": 1700000000, "updatedAt": 1700000100}
+
+
+def send(message: dict) -> None:
+    sys.stdout.write(json.dumps(message) + "\n")
+    sys.stdout.flush()
+
+
+def log(message: dict) -> None:
+    if LOG:
+        with open(LOG, "a") as handle:
+            handle.write(json.dumps(message) + "\n")
+
+
+def answer(method: str, params: dict):
+    if method == "initialize":
+        return {"userAgent": "codex_cli_rs/0.999.0 (fake; Fire tests)"}
+    if method == "account/read":  # signed in, unless the test's home says it isn't
+        signed_out = os.path.exists(os.path.join(os.environ.get("HOME", ""), "codex-signed-out"))
+        return {"account": None if signed_out else {"type": "chatgpt", "email": "someone@example.com"}, "requiresOpenaiAuth": True}
+    if method == "model/list":
+        return {"data": MODELS}
+    if method == "config/read":  # the user's own config ($FAKE_CODEX_CONFIG, JSON), else none (Codex's own defaults)
+        return {"config": json.loads(os.environ.get("FAKE_CODEX_CONFIG") or "{}")}
+    if method in ("thread/start", "thread/resume"):  # as Codex: what the caller set, else its own rule
+        sandbox = {"read-only": {"type": "readOnly"}, "workspace-write": {"type": "workspaceWrite"}}.get(
+            params.get("sandbox"), {"type": "readOnly"})
+        roots = (params.get("config") or {}).get("sandbox_workspace_write.writable_roots")
+        if roots is not None:
+            sandbox["writableRoots"] = roots
+        previews = json.loads(os.environ.get("FAKE_CODEX_PREVIEWS") or "{}")  # a thread's first message, "" for none
+        thread = params.get("threadId") or str(uuid.uuid4())
+        return {"thread": {"id": thread, "preview": previews.get(thread, ""), "turns": []},
+                "approvalPolicy": params.get("approvalPolicy") or "on-request", "sandbox": sandbox}
+    if method == "project/list":
+        return {"data": [], "nextCursor": None}
+    if method == "thread/list":
+        mine = [{**FOREIGN, "id": thread, "name": None, "preview": preview, "cwd": os.environ["HOME"]}
+                for thread, preview in json.loads(os.environ.get("FAKE_CODEX_PREVIEWS") or "{}").items()]
+        return {"data": [] if params.get("archived") else [FOREIGN, *mine], "nextCursor": None}
+    if method == "turn/start":
+        return {"turn": {"id": "turn-" + uuid.uuid4().hex[:8]}}
+    return {}
+
+
+def main() -> None:
+    if sys.argv[1:2] == ["--version"]:
+        print("codex-cli 0.999.0")
+        return
+    for line in sys.stdin:
+        try:
+            message = json.loads(line)
+        except ValueError:
+            continue
+        log(message)
+        if "id" not in message or "method" not in message:
+            continue  # a notification (initialized) or an answer to a request of ours
+        method, params = message["method"], message.get("params") or {}
+        if method == "thread/resume" and params.get("threadId") in os.environ.get("FAKE_CODEX_HELD", "").split(","):
+            send({"id": message["id"], "error": {"code": -32603, "message": f"thread {params['threadId']} already has an active writer"}})
+            continue
+        if method == "thread/resume" and params.get("threadId") in os.environ.get("FAKE_CODEX_EMPTY", "").split(","):
+            send({"id": message["id"], "error": {"code": -32600, "message": f"no rollout found for thread id {params['threadId']}"}})
+            continue
+        result = answer(method, params)
+        send({"id": message["id"], "result": result})
+        if method == "turn/start":
+            thread, turn = params["threadId"], result["turn"]["id"]
+            text = " ".join(part.get("text", "") for part in params.get("input") or [] if part.get("type") == "text")
+            for word in ["ok:", *text.split()]:
+                send({"method": "item/agentMessage/delta",
+                      "params": {"threadId": thread, "turnId": turn, "itemId": "msg-" + turn, "delta": word + " "}})
+            send({"method": "turn/completed", "params": {"threadId": thread, "turn": {"id": turn, "status": "completed"}}})
+
+
+if __name__ == "__main__":
+    main()

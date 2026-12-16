@@ -1,0 +1,19 @@
+{
+  "version":1,"home":"opencode","section":"subagents","kind":"checks-and-status","families":["chats"],
+  "header":{"title":"Subagents","refresh":"Refresh subagents","scopeLabel":"Session","revisionLabel":"Revision"},
+  "collections":[{"family":"chats","entity":"sessionTasks","scope":"chat","scopeKind":"chat","mode":"single","items":"tasks",
+    "fields":{"title":"category","state":"state"},
+    "row":{"id":["id"],"title":"name","status":"status","started":"started","finished":"finished","marks":["agentType","model"]}}],
+  "openChat":{"command":"chats.history","field":"chat","label":"Open subagent"},
+  "vocabulary":{"statuses":{"working":{"label":"Running","tone":"pending","rank":0,"total":"running"},
+    "succeeded":{"label":"Completed","tone":"success","rank":1},
+    "failed":{"label":"Failed","tone":"failure","rank":2},
+    "interrupted":{"label":"Interrupted","tone":"cancelled","rank":3},
+    "unverifiable":{"label":"Status unavailable","tone":"muted","rank":4}},
+    "totals":[{"id":"running","label":"Running","tone":"pending"}]},
+  "states":{"noTarget":{"title":"Select a session."},"empty":{"title":"No subagents in this session."},
+    "refreshing":{"title":"Loading subagents…"},"failed":{"title":"Could not load subagents."},
+    "stale":{"title":"Subagent status may be out of date."},"unavailable":{"title":"Subagents are unavailable."},
+    "detailLoading":{"title":"Loading subagent…"},"detailEmpty":{"title":"Subagent conversation is unavailable."},
+    "detailFailed":{"title":"OpenCode could not open this subagent."}}
+}

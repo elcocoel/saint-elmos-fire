@@ -1,0 +1,130 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1, "home": "nod", "section": "scheduled", "kind": "list-with-details",
+  "source": "https://github.com/n8n-io/nod/blob/nod-v0.9.8/src/web/pages/tasks.tsx#L409",
+  "families": ["automations", "chats"],
+  "header": {"title": "Scheduled", "refresh": "Refresh",
+    "fixedGroup": {"field": "group", "order": ["Open tasks", "Finished", "Upcoming", "Inactive"], "unlabeled": "Upcoming"}},
+  "collections": [
+    {"id": "tasks", "entity": "childWork", "family": "chats", "label": "Tasks",
+      "where": [{"field": "group", "in": ["Open tasks", "Finished"]}],
+      "row": {"title": "title", "fallback": "Task", "excerpt": "lastMessage", "meta": [
+        {"label": "Status", "field": "statusLabel", "format": "text"}
+      ]}},
+    {"id": "schedules", "entity": "automation", "family": "automations", "label": "Schedules",
+    "row": {"title": "name", "fallback": "Schedule", "metaSeparator": "dot", "meta": [
+      {"label": "Status", "field": "state", "format": "text", "when": {"field": "state", "in": ["Paused", "Working", "Queued", "Needs your input", "Done", "Could not finish", "Stopped"]}},
+      {"label": "Timing", "field": "scheduleLabel", "format": "text"},
+      {"label": "Date", "field": "dtstart", "format": "time"},
+      {"label": "Next", "field": "nextRunAt", "format": "time", "showLabel": true},
+      {"label": "Model", "field": "model", "format": "mark"}
+    ]}}],
+  "detail": {"placement": "center", "initial": "first", "actions": "before",
+    "variants": {"tasks": {
+      "fields": [
+        {"label": "Status", "field": "statusLabel", "format": "text"},
+        {"label": "Started", "field": "startedAt", "format": "time"},
+        {"label": "Finished", "field": "settledAt", "format": "time"},
+        {"label": "Waiting on", "field": "waitingFor", "format": "text-list"},
+        {"label": "Next check", "field": "nextCheckAt", "format": "time"},
+        {"label": "Done when", "field": "doneWhen", "format": "text"},
+        {"label": "Model", "field": "model", "format": "mark"},
+        {"label": "Status update", "field": "ownerUpdateQueued", "format": "boolean",
+          "labels": {"true": "Owner update queued", "false": "Current"}, "when": {"field": "ownerUpdateQueued", "in": [true]}},
+        {"label": "Steps", "field": "steps", "format": "text-list"}
+      ],
+      "blocks": [
+        {"id": "question", "kind": "text", "label": "Question", "field": "question"},
+        {"id": "result", "kind": "text", "label": "Result", "field": "result"}
+      ]
+    }},
+    "fields": [
+      {"label": "Timing", "field": "scheduleLabel", "format": "text"},
+      {"label": "Date", "field": "dtstart", "format": "time"},
+      {"label": "Next run", "field": "nextRunAt", "format": "time"},
+      {"label": "Time zone", "field": "timezone", "format": "mark"},
+      {"label": "Model", "field": "model", "format": "mark"},
+      {"label": "Expected cost", "field": "monthlyCost", "format": "text"},
+      {"label": "Baseline", "field": "baseline", "format": "text"},
+      {"label": "Baseline checked", "field": "baselineAt", "format": "time"},
+      {"label": "Cron", "field": "schedule", "format": "mark", "when": {"field": "scheduleLabel", "in": ["Custom timing"]}}
+    ],
+    "blocks": [
+      {"id": "prompt", "kind": "text", "label": "Prompt", "field": "prompt"},
+      {"id": "runs", "kind": "records", "label": "Runs", "layout": "line", "command": "automations.nod.runs",
+        "items": "runs", "key": "id", "title": "firstLine",
+        "leading": {"label": "Status", "field": "state", "format": "text"},
+        "fields": [
+          {"label": "Scheduled for", "field": "at", "format": "time"},
+          {"label": "Cost", "field": "cost", "format": "text"},
+          {"label": "Checked", "field": "checkedAt", "format": "time"}
+        ], "disclosure": {"firstOpen": true, "text": "messageText", "fields": [
+          {"label": "Time zone", "field": "timezone", "format": "mark"},
+          {"label": "Observation", "field": "observation", "format": "text"}
+        ]}, "empty": "No runs yet.", "unavailable": "Could not load runs.", "loading": "Loading runs…"}
+    ]},
+  "actions": [
+    {"id": "rules", "label": "Rules", "command": "chats.nod.ask", "slot": "header",
+      "target": {"kind": "none"}, "arguments": {"opening": {"literal": "rules"}},
+      "onResult": "open-chat", "resultChat": "chat", "closeSection": true, "headerText": true},
+    {"id": "create", "label": "New schedule", "command": "chats.nod.ask", "slot": "header",
+      "target": {"kind": "none"}, "arguments": {"opening": {"literal": "schedule"}},
+      "onResult": "open-chat", "resultChat": "chat", "closeSection": true, "icon": "add", "appearance": "primary", "headerText": true},
+    {"id": "task-chat", "label": "Open chat", "command": "chats.options", "slot": "detail", "icon": "chat",
+      "collection": "tasks", "target": {"kind": "reference", "entity": "chat", "field": "chat"},
+      "onResult": "open-chat", "closeSection": true},
+    {"id": "stop-task", "label": "Stop this task", "icon": "stop", "command": "chats.nod.stopTask", "slot": "detail",
+      "collection": "tasks", "target": {"kind": "row"},
+      "when": [{"field": "stoppable", "in": [true]}], "onResult": "refresh"},
+    {"id": "pause", "label": "Pause", "command": "automations.nod.setEnabled", "slot": "row", "toggle": "enabled",
+      "collection": "schedules", "target": {"kind": "row"}, "arguments": {"enabled": {"literal": false}, "revision": {"field": "revision"}},
+      "when": [{"field": "enabled", "in": [true]}, {"field": "canToggle", "in": [true]}], "onResult": "refresh"},
+    {"id": "resume", "label": "Resume", "command": "automations.nod.setEnabled", "slot": "row", "toggle": "enabled",
+      "collection": "schedules", "target": {"kind": "row"}, "arguments": {"enabled": {"literal": true}, "revision": {"field": "revision"}},
+      "when": [{"field": "enabled", "in": [false]}, {"field": "canToggle", "in": [true]}], "onResult": "refresh"},
+    {"id": "run", "label": "Run now", "command": "automations.nod.runNow", "slot": "detail", "icon": "play",
+      "collection": "schedules", "target": {"kind": "row"}, "arguments": {"revision": {"field": "revision"}},
+      "when": [{"field": "activeRunId", "absent": true}], "onResult": "refresh"},
+    {"id": "stop", "label": "Stop this run", "icon": "stop", "command": "automations.nod.stopRun", "slot": "detail",
+      "collection": "schedules", "target": {"kind": "row"}, "arguments": {"turnId": {"field": "activeRunId"}},
+      "when": [{"field": "activeRunId", "present": true}], "onResult": "refresh"},
+    {"id": "edit-recurring", "label": "Edit schedule", "command": "automations.nod.edit", "slot": "detail", "target": {"kind": "row"}, "onResult": "refresh", "collection": "schedules", "icon": "edit", "when": [{"field": "frequency", "in": ["daily", "weekdays", "weekends", "weekly", "monthly"]}], "arguments": {"revision": {"field": "revision"}},
+      "form": {"submitLabel": "Save changes",
+        "preview": {"command": "automations.nod.preview", "arguments": ["frequency", "time", "weekDay", "monthDay", "timeZone"], "required": ["frequency", "time", "timeZone"], "field": "nextRun", "timezoneField": "timeZone", "label": "Next run", "loading": "Checking next run…", "empty": "No upcoming run for this timing.", "unavailable": "Could not preview the next run. Check the timing and time zone."},
+        "fields": [
+          {"id": "title", "label": "Name", "kind": "text", "required": true, "defaultField": "name"},
+          {"id": "prompt", "label": "What Nod should do", "kind": "textarea", "required": true, "defaultField": "prompt"},
+          {"id": "frequency", "label": "Repeat", "kind": "select", "required": true, "menu": true, "options": [{"value": "daily", "label": "Daily"}, {"value": "weekdays", "label": "Weekdays"}, {"value": "weekends", "label": "Weekends"}, {"value": "weekly", "label": "Weekly"}, {"value": "monthly", "label": "Monthly"}], "default": "daily", "defaultField": "frequency"},
+          {"id": "weekDay", "label": "Day", "kind": "select", "required": true, "menu": true, "options": [{"value": "1", "label": "Monday"}, {"value": "2", "label": "Tuesday"}, {"value": "3", "label": "Wednesday"}, {"value": "4", "label": "Thursday"}, {"value": "5", "label": "Friday"}, {"value": "6", "label": "Saturday"}, {"value": "0", "label": "Sunday"}], "default": "1", "when": {"field": "frequency", "in": ["weekly"]}, "defaultField": "weekDay"},
+          {"id": "monthDay", "label": "Day of month", "kind": "select", "required": true, "menu": true, "range": {"min": 1, "max": 31}, "default": "1", "when": {"field": "frequency", "in": ["monthly"]}, "defaultField": "monthDay"},
+          {"id": "time", "label": "Time", "kind": "clock", "required": true, "default": "09:00", "defaultField": "localTime"},
+          {"id": "timeZone", "label": "Time zone", "kind": "timezone", "required": true, "placeholder": "Europe/Lisbon", "defaultField": "timezone"}
+        ]}},
+    {"id": "edit-custom", "label": "Edit schedule", "command": "automations.nod.edit", "slot": "detail", "target": {"kind": "row"}, "onResult": "refresh", "collection": "schedules", "icon": "edit", "when": [{"field": "frequency", "in": ["custom"]}], "arguments": {"revision": {"field": "revision"}},
+      "form": {"submitLabel": "Save changes",
+        "preview": {"command": "automations.nod.preview", "arguments": ["frequency", "time", "weekDay", "monthDay", "timeZone"], "required": ["frequency", "timeZone"], "field": "nextRun", "timezoneField": "timeZone", "label": "Next run", "loading": "Checking next run…", "empty": "No upcoming run for this timing.", "unavailable": "Could not preview the next run. Check the timing and time zone."},
+        "fields": [
+          {"id": "title", "label": "Name", "kind": "text", "required": true, "defaultField": "name"},
+          {"id": "prompt", "label": "What Nod should do", "kind": "textarea", "required": true, "defaultField": "prompt"},
+          {"id": "frequency", "label": "Repeat", "kind": "select", "required": true, "menu": true, "options": [{"value": "daily", "label": "Daily"}, {"value": "weekdays", "label": "Weekdays"}, {"value": "weekends", "label": "Weekends"}, {"value": "weekly", "label": "Weekly"}, {"value": "monthly", "label": "Monthly"}, {"value": "custom", "label": "Custom schedule"}], "default": "custom", "defaultField": "frequency"},
+          {"id": "weekDay", "label": "Day", "kind": "select", "required": true, "menu": true, "options": [{"value": "1", "label": "Monday"}, {"value": "2", "label": "Tuesday"}, {"value": "3", "label": "Wednesday"}, {"value": "4", "label": "Thursday"}, {"value": "5", "label": "Friday"}, {"value": "6", "label": "Saturday"}, {"value": "0", "label": "Sunday"}], "default": "1", "when": {"field": "frequency", "in": ["weekly"]}, "defaultField": "weekDay"},
+          {"id": "monthDay", "label": "Day of month", "kind": "select", "required": true, "menu": true, "range": {"min": 1, "max": 31}, "default": "1", "when": {"field": "frequency", "in": ["monthly"]}, "defaultField": "monthDay"},
+          {"id": "time", "label": "Time", "kind": "clock", "required": true, "default": "09:00", "defaultField": "localTime", "when": {"field": "frequency", "in": ["daily", "weekdays", "weekends", "weekly", "monthly"]}},
+          {"id": "timeZone", "label": "Time zone", "kind": "timezone", "required": true, "placeholder": "Europe/Lisbon", "defaultField": "timezone"}
+        ]}},
+    {"id": "edit-once", "label": "Edit schedule", "command": "automations.nod.edit", "slot": "detail", "target": {"kind": "row"}, "onResult": "refresh", "collection": "schedules", "icon": "edit", "when": [{"field": "scheduleKind", "in": ["once"]}], "arguments": {"revision": {"field": "revision"}, "frequency": {"literal": "once"}},
+      "form": {"submitLabel": "Save changes",
+        "preview": {"command": "automations.nod.preview", "arguments": ["frequency", "date", "time", "timeZone"], "required": ["frequency", "time", "timeZone"], "field": "nextRun", "timezoneField": "timeZone", "label": "Next run", "loading": "Checking next run…", "empty": "No upcoming run for this timing.", "unavailable": "Could not preview the next run. Check the timing and time zone."},
+        "fields": [
+          {"id": "title", "label": "Name", "kind": "text", "required": true, "defaultField": "name"},
+          {"id": "prompt", "label": "What Nod should do", "kind": "textarea", "required": true, "defaultField": "prompt"},
+          {"id": "date", "label": "Date", "kind": "date", "required": true, "defaultField": "localDate"},
+          {"id": "time", "label": "Time", "kind": "clock", "required": true, "default": "09:00", "defaultField": "localTime"},
+          {"id": "timeZone", "label": "Time zone", "kind": "timezone", "required": true, "placeholder": "Europe/Lisbon", "defaultField": "timezone"}
+        ]}},
+    {"id": "delete", "label": "Delete schedule", "icon": "delete", "command": "automations.nod.delete", "slot": "detail",
+      "collection": "schedules", "target": {"kind": "row"}, "onResult": "refresh"}
+  ],
+  "states": {"loading": "Loading schedules…", "empty": "Your first schedule", "noMatches": "No upcoming schedules.",
+    "unavailable": "Could not load schedules.", "previewEmpty": "Select a schedule.", "actionFailed": "Nod could not confirm the change. Refresh and try again."}
+}

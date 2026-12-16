@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "home": "orca",
+  "section": "project-settings",
+  "kind": "settings-form",
+  "families": [
+    "settings"
+  ],
+  "title": "Project Settings",
+  "source": "https://github.com/stablyai/orca/blob/ccd4592634f5aeca03c58b80a36c619432211fa7/src/renderer/src/components/settings/repository/RepositoryPane.tsx",
+  "commit": {
+    "command": "settings.orca.projectUpdate",
+    "mode": "immediate",
+    "label": "Save settings"
+  },
+  "searchLabel": "Search project settings",
+  "titleFromScope": true,
+  "excludedSettings": [
+    {"id": "externalWorktreeVisibility", "label": "External worktrees", "page": "Identity", "ownership": "unified", "reason": "Fire owns which worktrees are listed."},
+    {"id": "agentWorktreeVisibility", "label": "Agent worktree visibility", "page": "Identity", "ownership": "unified", "reason": "Fire owns which worktrees are listed."},
+    {"id": "worktreeVisibilitySourcePreferences", "label": "Worktree visibility by source", "page": "Identity", "ownership": "unified", "reason": "Fire owns which worktrees are listed."},
+    {"id": "customWorktreeVisibilitySources", "label": "Custom worktree visibility sources", "page": "Identity", "ownership": "unified", "reason": "Fire owns which worktrees are listed."},
+    {"id": "removeProject", "label": "Remove Project", "page": "Identity", "ownership": "unified", "reason": "Fire owns removal and its confirmation."},
+    {"id": "editorFormatter", "label": "Editor formatter", "page": "Formatter", "ownership": "unified", "reason": "Fire owns editor formatting and format-on-save."},
+    {"id": "mcpConfigs", "label": "MCP Configs, reveal, inspect server types and errors", "page": "MCP Configs", "ownership": "unified", "reason": "Fire uses the shared Connectors and MCPs settings."}
+  ],
+  "groups": [
+    {"id": "identity", "label": "Identity", "description": "Project-specific display details for the sidebar and tabs.", "fields": [
+      {"id": "repoIconSource", "kind": "text", "label": "Current project icon", "help": "Icon Orca shows for this project.", "access": "read-only", "default": "Automatic", "lockReason": "Orca derives this label from the selected project icon. Use the icon controls below to change it."},
+      {"id": "badgeColor", "kind": "color", "label": "Project Color", "help": "Color used to identify this project."},
+      {"id": "repoIconEmoji", "kind": "text", "label": "Emoji", "help": "Set an emoji for this project. Clear the emoji to restore Orca’s default icon.", "allowEmpty": true},
+      {"id": "repoIconAvatar", "kind": "text", "label": "GitHub avatar", "help": "Enter an owner and repository as owner/repository.", "allowEmpty": true},
+      {"id": "repoIconFavicon", "kind": "text", "label": "Website favicon", "help": "Use the favicon of an HTTPS website.", "allowEmpty": true},
+      {"id": "repoIconImage", "kind": "file", "label": "Upload image", "help": "Select a PNG image up to 256 KiB."},
+      {"id": "defaultJiraProject", "kind": "choice", "label": "Default Jira project", "help": "Jira project used when creating or linking issues.", "unsetLabel": "No default project", "optionsFromReading": true, "presentation": "picker"},
+      {"id": "ghAccount", "kind": "choice", "label": "GitHub Account", "help": "GitHub account Orca uses for this project.", "unsetLabel": "Default (ambient gh login)", "optionsFromReading": true, "presentation": "picker"},
+      {"id": "agentWorkspaceTrust", "kind": "choice", "label": "Agent Folder Trust", "help": "Decide whether to pre-trust this project for agents or let agents ask.", "options": [{"value": "pre-trust", "label": "Trust repository"}, {"value": "agent-asks", "label": "Let agents ask"}], "confirm": "Change agent folder trust", "presentation": "segments"},
+      {"id": "forkSyncMode", "kind": "choice", "label": "Keep Fork Up to Date", "help": "Choose whether Orca asks, safely syncs, or leaves this fork alone.", "options": [{"value": "ask", "label": "Ask"}, {"value": "safe-auto", "label": "Safe auto"}, {"value": "off", "label": "Off"}], "confirm": "Change fork sync"}
+    ]},
+    {"id": "hosts", "label": "Available Hosts", "presentation": "project-hosts", "description": "Hosts where this project is set up.", "fields": [
+      {"id": "path", "kind": "path", "label": "Project location", "help": "Directory where this project is available on this host. Orca re-imports a registered project to move it.", "access": "read-only", "mark": true, "lockReason": "Orca registers this checkout path when adding the repository. Moving a checkout also requires updating its host registration."},
+      {"id": "localWindowsRuntimePreference", "kind": "choice", "label": "Project runtime", "help": "Choose a Windows or WSL runtime for new terminals in this project.", "optionsFromReading": true, "confirm": "Change project runtime", "platform": "windows"},
+      {"id": "projectHostSetups", "kind": "list", "label": "Other project locations", "help": "Change one host location at a time.", "wide": true, "presentation": "host-locations", "confirm": "Change project location", "default": [], "visibleWhen": {"field": "projectHostSetups", "present": true}, "lockReason": "Orca requires re-importing a registered checkout to change its path."}
+    ]},
+    {"id": "worktrees", "label": "Worktrees", "description": "Set the base, location, and shared paths for new worktrees.", "fields": [
+      {"id": "worktreeBaseRef", "kind": "text", "label": "Default Worktree Base", "help": "Branch or ref used for new worktrees.", "mark": true, "unsetLabel": "Use primary branch"},
+      {"id": "worktreeBasePath", "kind": "path", "label": "Worktree Location", "help": "Override the worktree directory for this project.", "mark": true, "allowEmpty": true, "unsetLabel": "Use global"},
+      {"id": "defaultTabs", "kind": "list", "label": "Default tabs and commands", "help": "Tabs and commands for new worktrees configured in orca.yaml.", "access": "read-only", "lockReason": "Orca reads the default tabs from orca.yaml in the repository."}
+    ]},
+    {"id": "hooks", "label": "Worktree Hooks", "description": "Scripts that run when worktrees are created or archived.", "fields": [
+      {"id": "hookSettings.scripts.setup", "kind": "multiline", "label": "Setup Script", "help": "Local script that runs after creating a new worktree.", "mark": true, "allowEmpty": true, "confirm": "Save setup script"},
+      {"id": "sharedSetup", "kind": "multiline", "label": "Shared setup script", "help": "Setup script in the project’s committed orca.yaml.", "access": "read-only", "mark": true, "lockReason": "Orca reads the shared setup hook from orca.yaml in the repository."},
+      {"id": "hookSettings.scripts.archive", "kind": "multiline", "label": "Archive Script", "help": "Local script that runs before archiving a worktree.", "mark": true, "allowEmpty": true, "confirm": "Save archive script"},
+      {"id": "sharedArchive", "kind": "multiline", "label": "Shared archive script", "help": "Archive script in the project’s committed orca.yaml.", "access": "read-only", "mark": true, "lockReason": "Orca reads the shared archive hook from orca.yaml in the repository."},
+      {"id": "hookSettings.commandSourcePolicy", "kind": "choice", "label": "Command source", "help": "Choose which commands Orca should use when local scripts and orca.yaml are available.", "options": [{"value": "local-only", "label": "Local only"}, {"value": "shared-only", "label": "orca.yaml only"}, {"value": "run-both", "label": "Run both"}], "confirm": "Change command source", "presentation": "segments"},
+      {"id": "hookSettings.setupRunPolicy", "kind": "choice", "label": "When to Run Setup", "help": "Choose the default behavior when a setup script is available.", "options": [{"value": "ask", "label": "Ask"}, {"value": "run-by-default", "label": "Run by default"}, {"value": "skip-by-default", "label": "Skip by default"}], "confirm": "Change setup policy", "presentation": "segments"},
+      {"id": "hookSettings.setupAgentStartupPolicy", "kind": "choice", "label": "Wait for setup to complete before starting agent", "help": "Choose when to start the agent during setup.", "options": [{"value": "start-immediately", "label": "Start immediately"}, {"value": "wait-for-setup", "label": "Wait for setup"}], "confirm": "Change agent startup", "presentation": "segments"},
+      {"id": "localIssueCommand", "kind": "multiline", "label": "Custom GitHub Issue Command", "help": "Run a local command when starting work on a GitHub issue.", "allowEmpty": true, "mark": true, "confirm": "Save issue command"},
+      {"id": "sharedIssueCommand", "kind": "multiline", "label": "Shared GitHub issue command", "help": "Command configured in the project’s orca.yaml.", "mark": true, "access": "read-only", "unsetLabel": "No shared command", "lockReason": "Orca reads the shared issue command from orca.yaml in the repository."}
+    ]},
+    {"id": "git", "label": "Source Control AI", "fields": [
+      {"id": "sourceControlAi.enabled", "kind": "choice", "label": "Show source control AI actions", "help": "Use the global setting or override it for this project.", "options": [{"value": "inherit", "label": "Use global setting"}, {"value": "on", "label": "On"}, {"value": "off", "label": "Off"}], "default": "inherit"},
+      {"id": "sourceControlAi.customAgentCommand", "kind": "multiline", "label": "Custom agent command", "help": "Fallback command for this project. Clear it to inherit.", "mark": true, "allowEmpty": true, "confirm": "Save custom agent command"}
+    ]},
+    {"id": "commitMessage", "label": "Commit message", "inline": true, "fields": [
+      {"id": "sourceControlAi.actionOverrides.commitMessage.mode", "kind": "choice", "label": "Recipe", "help": "Use global or customize this project", "options": [{"value": "use-global", "label": "Use global"}, {"value": "customize", "label": "Customize"}], "presentation": "picker", "confirm": "Change recipe"},
+      {"id": "sourceControlAi.actionOverrides.commitMessage.selection", "kind": "agentPicker", "label": "Agent", "help": "", "wide": true, "confirm": "Save agent"},
+      {"id": "sourceControlAi.actionOverrides.commitMessage.agentArgs", "kind": "text", "label": "Arguments", "help": "", "allowEmpty": true, "mark": true, "confirm": "Save arguments", "wide": true},
+      {"id": "sourceControlAi.actionOverrides.commitMessage.commandInputTemplate", "kind": "multiline", "label": "Command template", "help": "", "mark": true, "allowEmpty": true, "confirm": "Save action template", "wide": true, "variables": ["basePrompt", "branch", "stagedFiles", "stagedPatch", "linkedIssue"]}
+    ]},
+    {"id": "pullRequest", "label": "Pull request details", "inline": true, "fields": [
+      {"id": "sourceControlAi.actionOverrides.pullRequest.mode", "kind": "choice", "label": "Recipe", "help": "Use global or customize this project", "options": [{"value": "use-global", "label": "Use global"}, {"value": "customize", "label": "Customize"}], "presentation": "picker", "confirm": "Change recipe"},
+      {"id": "sourceControlAi.actionOverrides.pullRequest.selection", "kind": "agentPicker", "label": "Agent", "help": "", "wide": true, "confirm": "Save agent"},
+      {"id": "sourceControlAi.actionOverrides.pullRequest.agentArgs", "kind": "text", "label": "Arguments", "help": "", "allowEmpty": true, "mark": true, "confirm": "Save arguments", "wide": true},
+      {"id": "sourceControlAi.actionOverrides.pullRequest.commandInputTemplate", "kind": "multiline", "label": "Command template", "help": "", "mark": true, "allowEmpty": true, "confirm": "Save action template", "wide": true, "variables": ["basePrompt", "branch", "baseBranch", "currentTitle", "currentBody", "commitSummary", "changedFiles", "patch", "linkedIssue"]}
+    ]},
+    {"id": "branchName", "label": "Branch name", "inline": true, "fields": [
+      {"id": "sourceControlAi.actionOverrides.branchName.mode", "kind": "choice", "label": "Recipe", "help": "Use global or customize this project", "options": [{"value": "use-global", "label": "Use global"}, {"value": "customize", "label": "Customize"}], "presentation": "picker", "confirm": "Change recipe"},
+      {"id": "sourceControlAi.actionOverrides.branchName.selection", "kind": "agentPicker", "label": "Agent", "help": "", "wide": true, "confirm": "Save agent"},
+      {"id": "sourceControlAi.actionOverrides.branchName.agentArgs", "kind": "text", "label": "Arguments", "help": "", "allowEmpty": true, "mark": true, "confirm": "Save arguments", "wide": true},
+      {"id": "sourceControlAi.actionOverrides.branchName.commandInputTemplate", "kind": "multiline", "label": "Command template", "help": "", "mark": true, "allowEmpty": true, "confirm": "Save action template", "wide": true, "variables": ["basePrompt", "firstPrompt", "assistantMessage"]}
+    ]},
+    {"id": "fixCommitFailure", "label": "Commit failure fixes", "collapsed": true, "fields": [
+      {"id": "sourceControlAi.actionOverrides.fixCommitFailure.agentId", "kind": "text", "label": "Agent", "help": "Agent for this action. Clear to inherit.", "allowEmpty": true},
+      {"id": "sourceControlAi.actionOverrides.fixCommitFailure.surface", "kind": "choice", "label": "Run in", "help": "Choose Chat or CLI in a terminal.", "options": [{"value": "inherit", "label": "Use global setting"}, {"value": "chat", "label": "Chat"}, {"value": "terminal", "label": "CLI"}], "default": "inherit"},
+      {"id": "sourceControlAi.actionOverrides.fixCommitFailure.launchPreferences.model", "kind": "text", "label": "Model", "help": "Model for the chosen agent. Clear to inherit.", "allowEmpty": true},
+      {"id": "sourceControlAi.actionOverrides.fixCommitFailure.launchPreferences.options", "kind": "list", "label": "Model options", "help": "Each model option as name=value.", "mark": true},
+      {"id": "sourceControlAi.actionOverrides.fixCommitFailure.agentArgs", "kind": "text", "label": "CLI arguments", "help": "", "mark": true, "allowEmpty": true, "confirm": "Save action arguments", "wide": true},
+      {"id": "sourceControlAi.actionOverrides.fixCommitFailure.commandInputTemplate", "kind": "multiline", "label": "Command input template", "help": "", "mark": true, "allowEmpty": true, "confirm": "Save action template", "wide": true, "variables": ["basePrompt"]}
+    ]},
+    {"id": "fixPushFailure", "label": "Push failure fixes", "collapsed": true, "fields": [
+      {"id": "sourceControlAi.actionOverrides.fixPushFailure.agentId", "kind": "text", "label": "Agent", "help": "Agent for this action. Clear to inherit.", "allowEmpty": true},
+      {"id": "sourceControlAi.actionOverrides.fixPushFailure.surface", "kind": "choice", "label": "Run in", "help": "Choose Chat or CLI in a terminal.", "options": [{"value": "inherit", "label": "Use global setting"}, {"value": "chat", "label": "Chat"}, {"value": "terminal", "label": "CLI"}], "default": "inherit"},
+      {"id": "sourceControlAi.actionOverrides.fixPushFailure.launchPreferences.model", "kind": "text", "label": "Model", "help": "Model for the chosen agent. Clear to inherit.", "allowEmpty": true},
+      {"id": "sourceControlAi.actionOverrides.fixPushFailure.launchPreferences.options", "kind": "list", "label": "Model options", "help": "Each model option as name=value.", "mark": true},
+      {"id": "sourceControlAi.actionOverrides.fixPushFailure.agentArgs", "kind": "text", "label": "CLI arguments", "help": "", "mark": true, "allowEmpty": true, "confirm": "Save action arguments", "wide": true},
+      {"id": "sourceControlAi.actionOverrides.fixPushFailure.commandInputTemplate", "kind": "multiline", "label": "Command input template", "help": "", "mark": true, "allowEmpty": true, "confirm": "Save action template", "wide": true, "variables": ["basePrompt"]}
+    ]},
+    {"id": "fixChecks", "label": "Broken checks fixes", "collapsed": true, "fields": [
+      {"id": "sourceControlAi.actionOverrides.fixChecks.agentId", "kind": "text", "label": "Agent", "help": "Agent for this action. Clear to inherit.", "allowEmpty": true},
+      {"id": "sourceControlAi.actionOverrides.fixChecks.surface", "kind": "choice", "label": "Run in", "help": "Choose Chat or CLI in a terminal.", "options": [{"value": "inherit", "label": "Use global setting"}, {"value": "chat", "label": "Chat"}, {"value": "terminal", "label": "CLI"}], "default": "inherit"},
+      {"id": "sourceControlAi.actionOverrides.fixChecks.launchPreferences.model", "kind": "text", "label": "Model", "help": "Model for the chosen agent. Clear to inherit.", "allowEmpty": true},
+      {"id": "sourceControlAi.actionOverrides.fixChecks.launchPreferences.options", "kind": "list", "label": "Model options", "help": "Each model option as name=value.", "mark": true},
+      {"id": "sourceControlAi.actionOverrides.fixChecks.agentArgs", "kind": "text", "label": "CLI arguments", "help": "", "mark": true, "allowEmpty": true, "confirm": "Save action arguments", "wide": true},
+      {"id": "sourceControlAi.actionOverrides.fixChecks.commandInputTemplate", "kind": "multiline", "label": "Command input template", "help": "", "mark": true, "allowEmpty": true, "confirm": "Save action template", "wide": true, "variables": ["basePrompt"]}
+    ]},
+    {"id": "resolveConflicts", "label": "Conflict resolution", "collapsed": true, "fields": [
+      {"id": "sourceControlAi.actionOverrides.resolveConflicts.agentId", "kind": "text", "label": "Agent", "help": "Agent for this action. Clear to inherit.", "allowEmpty": true},
+      {"id": "sourceControlAi.actionOverrides.resolveConflicts.surface", "kind": "choice", "label": "Run in", "help": "Choose Chat or CLI in a terminal.", "options": [{"value": "inherit", "label": "Use global setting"}, {"value": "chat", "label": "Chat"}, {"value": "terminal", "label": "CLI"}], "default": "inherit"},
+      {"id": "sourceControlAi.actionOverrides.resolveConflicts.launchPreferences.model", "kind": "text", "label": "Model", "help": "Model for the chosen agent. Clear to inherit.", "allowEmpty": true},
+      {"id": "sourceControlAi.actionOverrides.resolveConflicts.launchPreferences.options", "kind": "list", "label": "Model options", "help": "Each model option as name=value.", "mark": true},
+      {"id": "sourceControlAi.actionOverrides.resolveConflicts.agentArgs", "kind": "text", "label": "CLI arguments", "help": "", "mark": true, "allowEmpty": true, "confirm": "Save action arguments", "wide": true},
+      {"id": "sourceControlAi.actionOverrides.resolveConflicts.commandInputTemplate", "kind": "multiline", "label": "Command input template", "help": "", "mark": true, "allowEmpty": true, "confirm": "Save action template", "wide": true, "variables": ["basePrompt"]}
+    ]},
+    {"id": "resolveComments", "label": "Review comment resolution", "collapsed": true, "fields": [
+      {"id": "sourceControlAi.actionOverrides.resolveComments.agentId", "kind": "text", "label": "Agent", "help": "Agent for this action. Clear to inherit.", "allowEmpty": true},
+      {"id": "sourceControlAi.actionOverrides.resolveComments.surface", "kind": "choice", "label": "Run in", "help": "Choose Chat or CLI in a terminal.", "options": [{"value": "inherit", "label": "Use global setting"}, {"value": "chat", "label": "Chat"}, {"value": "terminal", "label": "CLI"}], "default": "inherit"},
+      {"id": "sourceControlAi.actionOverrides.resolveComments.launchPreferences.model", "kind": "text", "label": "Model", "help": "Model for the chosen agent. Clear to inherit.", "allowEmpty": true},
+      {"id": "sourceControlAi.actionOverrides.resolveComments.launchPreferences.options", "kind": "list", "label": "Model options", "help": "Each model option as name=value.", "mark": true},
+      {"id": "sourceControlAi.actionOverrides.resolveComments.agentArgs", "kind": "text", "label": "CLI arguments", "help": "", "mark": true, "allowEmpty": true, "confirm": "Save action arguments", "wide": true},
+      {"id": "sourceControlAi.actionOverrides.resolveComments.commandInputTemplate", "kind": "multiline", "label": "Command input template", "help": "", "mark": true, "allowEmpty": true, "confirm": "Save action template", "wide": true, "variables": ["basePrompt"]}
+    ]},
+    {"id": "hostedReview", "label": "Hosted review creation defaults", "fields": [
+      {"id": "sourceControlAi.prCreationDefaults.draft", "kind": "choice", "label": "Draft by default", "help": "Open the create form with Draft selected.", "options": [{"value": "inherit", "label": "Use global"}, {"value": "on", "label": "On"}, {"value": "off", "label": "Off"}], "default": "inherit", "presentation": "segments"},
+      {"id": "sourceControlAi.prCreationDefaults.useTemplate", "kind": "choice", "label": "Use repository template", "help": "Start with the repository’s PR or merge request template.", "options": [{"value": "inherit", "label": "Use global"}, {"value": "on", "label": "On"}, {"value": "off", "label": "Off"}], "default": "inherit", "presentation": "segments"},
+      {"id": "sourceControlAi.prCreationDefaults.generateDetailsOnOpen", "kind": "choice", "label": "Generate details when opening", "help": "Ask the configured agent to fill in the title and body.", "options": [{"value": "inherit", "label": "Use global"}, {"value": "on", "label": "On"}, {"value": "off", "label": "Off"}], "default": "inherit", "presentation": "segments"},
+      {"id": "sourceControlAi.prCreationDefaults.openAfterCreate", "kind": "choice", "label": "Open after creation", "help": "Open the newly created pull or merge request.", "options": [{"value": "inherit", "label": "Use global"}, {"value": "on", "label": "On"}, {"value": "off", "label": "Off"}], "default": "inherit", "presentation": "segments"}
+    ]},
+    {"id": "sharedPaths", "label": "Worktree Shared Paths", "description": "Symlink selected paths from the project into new worktrees.", "fields": [
+      {"id": "symlinkPaths", "kind": "list", "label": "Worktree Shared Paths", "help": "Link ignored files and directories from this project into its worktrees.", "mark": true, "confirm": "Save shared paths"}
+    ]},
+    {"id": "sparseCheckout", "label": "Sparse Checkout Presets", "description": "Reuse named sets of directories when creating a worktree.", "fields": [
+      {"id": "sparsePresets", "kind": "namedList", "label": "Sparse Checkout Presets", "help": "Create and edit saved directory sets for sparse worktree creation. Remove presets in desktop Orca."}
+    ]}
+  ]
+}

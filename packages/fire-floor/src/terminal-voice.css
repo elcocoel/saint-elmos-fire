@@ -1,0 +1,132 @@
+/* A terminal agent's composer (terminal-voice.tsx). In the chat view it is the composer as a chat has it. */
+.fm-agent-dock { display: contents; }
+
+/* The room the piece keeps from the terminal's edges; registered, so the page reads it in pixels. */
+@property --fm-voice-float-inset { syntax: '<length>'; inherits: false; initial-value: 0px; }
+
+/* In the terminal view the dock is a strip below the terminal, at the pane's full width (so the voice controls, which
+   answer to its width, look as they do under a chat), and the voice piece floats over the terminal. */
+.fm-agent-dock[data-agent-dock='terminal'] {
+  --fm-voice-float-inset: var(--space-3);
+  display: block;
+  flex: none;
+  min-width: 0;
+}
+
+/* Nothing to type into: the terminal is where the user types. */
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] :is(
+  .se-control-dock-resize-handle, .se-composer-target-row, .se-composer-editor, .se-composer-send,
+  .se-composer-primary-controls, .se-composer-attach, .fm-attach-plus-host, .fm-attach-strip-host,
+  .se-composer-attachments, .fm-composer-tab
+) { display: none; }
+
+/* The strip: the composer's bottom row and the where line, one slim line. */
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-control-dock-layout {
+  grid-template-areas: 'composer where';
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto;
+  align-items: center;
+}
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-text-composer-widget-host { display: block; min-width: 0; }
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-text-composer-widget {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: 0;
+  background: transparent;
+  transition: none;
+}
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-text-composer-widget:focus-within { background: transparent; }
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-composer-control-row {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--s10);
+  justify-content: flex-start;
+}
+/* The ladder (ComposerFit) may fold a composer with no room for its row; the strip keeps its row at every width. */
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] :is(.se-composer-model, .fm-composer-pickers) {
+  display: contents;
+  height: auto;
+  filter: none;
+  transform: none;
+  visibility: visible;
+  pointer-events: auto;
+}
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-composer-control-row > *,
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-composer-control-row :is(.fm-permission-trigger, .fm-plan-chip, .fm-composer-pickers-centre, .fm-voice-chip) {
+  transform: none;
+}
+/* The strip has the room the text field had: the voice chip shows its whole name where it fits. */
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .fm-voice-chip { max-width: none; }
+/* Stop, while the agent works, sits in the strip with the rest, after them. */
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-composer-turn-stop {
+  position: static;
+  flex: none;
+  order: 1;
+  min-height: var(--s8);
+}
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .fm-where-host--block {
+  margin: 0;
+  padding: 0 var(--space-3);
+}
+
+/* The voice piece: the notes above the controls, over the terminal. Placed by terminal-voice.tsx (translate), shown
+   once placed. Drawn as Fire's popups are (overlay.css: the --overlay-* surface, edge and radius, as a lifted
+   component's markup takes them), with the lightest shadow so it stays out of the terminal's way. */
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-control-dock-layout > :is([data-widget='status-bar'], [data-widget='voice-controls']) {
+  --control-dock-voice-bay-width: calc(var(--s4) + var(--fm-cluster) + var(--space-3));
+  position: absolute;
+  z-index: var(--layer-line);
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: var(--control-dock-voice-bay-width);
+  border: var(--stroke) solid var(--overlay-edge);
+  background: var(--overlay-surface);
+  box-shadow: var(--shadow-control);
+  cursor: grab;
+  touch-action: none;
+  visibility: hidden;
+}
+.fm-main [data-agent-dock='terminal'][data-placed] [data-widget='control-dock'] .se-control-dock-layout > :is([data-widget='status-bar'], [data-widget='voice-controls']) { visibility: visible; }
+.fm-main [data-agent-dock='terminal'][data-dragging] [data-widget='control-dock'] .se-control-dock-layout > :is([data-widget='status-bar'], [data-widget='voice-controls']) { cursor: grabbing; }
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-control-dock-layout > [data-widget='status-bar'] {
+  border-bottom: 0;
+  border-radius: var(--overlay-radius) var(--overlay-radius) 0 0;
+}
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-control-dock-layout > [data-widget='voice-controls'] { border-radius: var(--overlay-radius); }
+/* With no note to show, the piece is the controls alone; with one, the note sits on top and the two read as one. */
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-control-dock-layout:not(:has(> [data-widget='status-bar'] .se-status-bar-zone:not(:empty))) > [data-widget='status-bar'] { display: none; }
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-control-dock-layout:has(> [data-widget='status-bar'] .se-status-bar-zone:not(:empty)) > [data-widget='voice-controls'] {
+  border-top: 0;
+  border-radius: 0 0 var(--overlay-radius) var(--overlay-radius);
+}
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-voice-controls-widget {
+  padding: var(--s4) var(--space-3) var(--s4) var(--s4);
+}
+/* The notes, in the piece's own width: one column, each centred. */
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-status-bar-widget::after { content: none; }
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-status-bar-operating {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--control-dock-status-height);
+  padding: 0 var(--space-2);
+}
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-status-bar-zone {
+  position: static;
+  left: 0;
+  max-width: 100%;
+  margin: 0;
+  translate: none;
+  justify-content: center;
+  text-align: center;
+}
+.fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-status-bar-zone:empty { display: none; }

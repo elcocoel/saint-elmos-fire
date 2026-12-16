@@ -1,0 +1,420 @@
+/* Ported from stablyai/orca @ ccd4592: src/renderer/src/assets/main.css (the tab colour roles, lines
+ * 152-161 and 309-314 / 428-431; .terminal-tab-strip, 911-921; .tab-group-split-resize-handle, 1083-1128)
+ * and src/renderer/src/assets/terminal.css (.tab-drop-overlay, 206-225).
+ * MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
+ * Changes:
+ *   1. Orca's Tailwind 4 theme utilities (bg-tab-bar, border-border, text-muted-foreground, …) do not exist
+ *      in Fire's Tailwind 3 config, so the ones the ported files use are written out here, each bound to
+ *      the Fire token that plays that role (Orca's own rule, our values):
+ *        card -> --surface-card · foreground -> --text-primary · muted-foreground -> --text-secondary
+ *        border -> --hairline · muted (hover fill) -> --tint · accent (drag ghost) -> --surface-elevated
+ *        tab-active-indicator -> --accent (Orca: the theme's tab indicator, else the foreground).
+ *      Orca's own --accent name is never defined here: ours is the brand accent.
+ *   2. The active / inactive tab fills keep Orca's light and dark rules (light recesses the inactive tab
+ *      by 4% of the foreground; dark lifts the active one by 6%), keyed to Fire's appearance attributes.
+ *   3. The divider line and the drop overlay take token colours (Orca: #868690 / #71717a, and blue).
+ *   4. New (Fire): the connected pane's glow, a faint accent light from its edges; the active pane's
+ *      ground and Fire's dot texture (end of file).
+ *   5. A tab's close button takes the token focus ring. Orca draws it from its base style (every
+ *      element's outline in its ring colour), which the port lacks, so the keyboard got the browser's blue ring.
+ *   6. A working chat's sign (its tab's mark breathes; its pane's transcript breathes along
+ *      its bottom edge in the accent) and the tab's name edited in place (end of file).
+ *   7. Touch (the iPad): the pane divider takes the finger's whole gesture (no pan, so no pointercancel half way),
+ *      and where touch is the main pointer its hit area is Apple's 44 pt (--size-touch), the line unchanged; a tab or a chat row
+ *      shows no callout or selection while it is held to lift. The divider's hover accent is for a pointer that
+ *      hovers (iOS keeps :hover on after a tap).
+ *   8. Orca's tab insertion bar (drop-indicator.ts getDropIndicatorClasses: 2px, above the tab's borders, on its left
+ *      or right edge) in Fire's accent instead of blue, where a dragged tab or chat row will land in a strip.
+ *   9. The carried tab's ghost (TabDragPreview, Orca 1.4.301) and the transcripts held still while a tab or a chat is
+ *      carried (transcript-hold.ts), next to the insertion bar. */
+
+.fm-shell {
+  --orca-tab-bar: var(--surface-card);
+  --orca-tab-active: var(--orca-tab-bar);
+  --orca-tab-inactive: color-mix(in srgb, var(--text-primary) 4%, var(--orca-tab-bar));
+  --split-divider: var(--hairline);
+  --split-divider-hover: var(--border-focus);
+}
+[data-constellation-mode='dark'] .fm-shell {
+  --orca-tab-active: color-mix(in srgb, var(--text-primary) 6%, var(--orca-tab-bar));
+  --orca-tab-inactive: var(--orca-tab-bar);
+}
+@media (prefers-color-scheme: dark) {
+  [data-constellation-mode='system'] .fm-shell {
+    --orca-tab-active: color-mix(in srgb, var(--text-primary) 6%, var(--orca-tab-bar));
+    --orca-tab-inactive: var(--orca-tab-bar);
+  }
+}
+
+/* ── Orca's theme utilities, as the ported markup uses them ───────────── */
+.fm-shell .bg-tab-bar { background-color: var(--orca-tab-bar); }
+.fm-shell .bg-tab-active { background-color: var(--orca-tab-active); }
+.fm-shell .bg-tab-inactive { background-color: var(--orca-tab-inactive); }
+.fm-shell .bg-tab-active-indicator { background-color: var(--accent); }
+.fm-shell .text-tab-active-foreground { color: var(--type-item-tone); }
+.fm-shell .text-tab-inactive-foreground { color: var(--type-item-secondary-tone); }
+.fm-shell .hover\:text-tab-active-foreground:hover { color: var(--type-item-tone); }
+/* A tab's title in the item type (as the model and permission overlays name their items;
+   was the strip's 14px); the active one in the item's tone, the others in its quieter tone (above). */
+.fm-shell [role='tab'] .tab-label { font: var(--type-item); }
+.fm-shell [data-tab-close-button]:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-shell .border-border { border-color: var(--hairline); }
+.fm-shell .border-border\/70 { border-color: color-mix(in srgb, var(--hairline) 70%, transparent); }
+.fm-shell .border-r-transparent { border-right-color: transparent; }
+.fm-shell .text-foreground { color: var(--text-primary); }
+.fm-shell .text-muted-foreground { color: var(--text-secondary); }
+.fm-shell .bg-muted { background-color: var(--tint); }
+.fm-shell .bg-accent { background-color: var(--surface-elevated); }
+.fm-shell .shadow-md { box-shadow: var(--shadow-raised); }
+.fm-shell .hover\:text-foreground:hover,
+.fm-shell .focus-visible\:text-foreground:focus-visible { color: var(--text-primary); }
+.fm-shell .hover\:bg-muted:hover,
+.fm-shell .focus-visible\:bg-muted:focus-visible { background-color: var(--tint); }
+.fm-shell .group:hover .group-hover\:text-muted-foreground { color: var(--text-secondary); }
+.fm-shell .hover\:\!text-foreground:hover,
+.fm-shell .focus-visible\:\!text-foreground:focus-visible { color: var(--text-primary) !important; }
+.fm-shell .hover\:\!bg-muted:hover,
+.fm-shell .focus-visible\:\!bg-muted:focus-visible { background-color: var(--tint) !important; }
+/* the tab's label and glyph sit in the shell's one text size */
+.fm-shell [data-tab-group-strip-id] { font: var(--type-ui); }
+.fm-shell [data-tab-group-strip-id] .text-xs { font-size: inherit; }
+
+/* main.css 911-921 */
+.terminal-tab-strip {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.terminal-tab-strip::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+/* main.css 1083-1128: tab-group split resize handle — wide hit area, visible center line. */
+.tab-group-split-resize-handle {
+  flex-shrink: 0;
+  position: relative;
+  background: transparent;
+}
+.tab-group-split-resize-handle.is-vertical {
+  width: 6px;
+  cursor: col-resize;
+}
+.tab-group-split-resize-handle.is-horizontal {
+  height: 6px;
+  cursor: row-resize;
+}
+.tab-group-split-resize-handle::after {
+  content: '';
+  position: absolute;
+  border-radius: 1px;
+  background: var(--split-divider);
+  transition: background 100ms ease;
+}
+.tab-group-split-resize-handle.is-vertical::after {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 3px;
+  transform: translateX(-50%);
+}
+.tab-group-split-resize-handle.is-horizontal::after {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 3px;
+  transform: translateY(-50%);
+}
+[data-testid='sortable-tab'][data-drop-indicator]::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  z-index: 10;
+  width: var(--stroke-heavy);
+  background: var(--accent);
+  pointer-events: none;
+}
+[data-testid='sortable-tab'][data-drop-indicator='left']::before { inset-inline-start: 0; }
+[data-testid='sortable-tab'][data-drop-indicator='right']::before { inset-inline-end: 0; }
+/* Orca 1.4.301's tab drag preview (rounded-md, border-floating-border, bg-popover, text-xs, shadow-floating: a row's
+   corner, a hairline, an opaque raised card, the item type, a soft overlay shadow) in Fire's tokens (bg-popover is the
+   raised surface, as the port's accent -> --surface-elevated above), with Orca's row ghost's touch of see-through.
+   dnd-kit draws it outside .fm-shell, so it names every token itself. */
+.fm-tab-drag-preview {
+  box-sizing: border-box;
+  border: var(--stroke) solid var(--hairline);
+  border-radius: var(--radius-row);
+  background: var(--surface-elevated);
+  box-shadow: var(--shadow-overlay);
+  color: var(--text-primary);
+  font: var(--type-item);
+  opacity: var(--overlay-carried-opacity);
+}
+/* While a tab or a chat is carried, every transcript holds still under it: no wheel, no pan, no selection, no
+   anchoring; transcript-hold.ts keeps each one where it was and puts it back after the drop. */
+.fm-transcript-viewport[data-held] {
+  pointer-events: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
+.tab-group-split-resize-handle { touch-action: none; }
+@media (pointer: coarse) {
+  .tab-group-split-resize-handle { z-index: 1; }
+  .tab-group-split-resize-handle::before { content: ''; position: absolute; }
+  .tab-group-split-resize-handle.is-vertical::before {
+    inset-block: 0; inset-inline-start: 50%; width: var(--size-touch); transform: translateX(-50%);
+  }
+  .tab-group-split-resize-handle.is-horizontal::before {
+    inset-inline: 0; inset-block-start: 50%; height: var(--size-touch); transform: translateY(-50%);
+  }
+}
+.fm-shell [data-testid='sortable-tab'], .fm-shell .fm-row[data-session-id] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.tab-group-split-resize-handle.is-dragging::after {
+  background: var(--split-divider-hover);
+}
+/* a finger leaves no hover behind: the accent shows under the finger while it drags, and goes when it lifts */
+@media (hover: hover) {
+  .tab-group-split-resize-handle:hover::after { background: var(--split-divider-hover); }
+}
+
+/* terminal.css 206-225 */
+.tab-drop-overlay {
+  position: absolute;
+  z-index: 9999;
+  background: rgb(var(--accent-rgb) / 0.2);
+  border: 2px solid rgb(var(--accent-rgb) / 0.5);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.tab-drop-overlay__label {
+  font-size: 11px;
+  color: var(--text-primary);
+  background: rgb(var(--accent-rgb) / 0.2);
+}
+
+/* ── Fire: the active pane ───────────────────────────────────────────
+ * The pane with the composer. Its effect sits on the transcript (Fire's scroll section: TranscriptPane,
+ * TranscriptHost), not over the composer and voice bay below it, and is the same rule in every theme and
+ * mode. Fire's transcript section paints its own --background; inside a pane it is transparent, so an
+ * inactive pane shows the plain floor. On the active pane it takes, from the bottom up:
+ *   - the floor's --background with a quiet overlay of the text colour at --material-edge-low-opacity
+ *     (softly lighter in a dark mode, softly darker in a light one);
+ *   - Fire's dot texture (--texture-dots: shared/web-ui/surfaces.css .se-surface-canvas[data-grid='visible'],
+ *     --text-primary at --material-grid-dot-opacity, one dot per 20px cell);
+ *   - a damper in the centre: the plain --background fading out toward the edges, so the tint and the dots
+ *     are quieter behind the text and full strength only at the edges.
+ * A scroll container's backgrounds stay put while its messages scroll (background-attachment: scroll).
+ * The connected pane (the one voice and typing go to, when there is more than one) adds the faint light
+ * from its edges in the theme's accent, fading inward: a wide inset blur at --material-edge-lit-opacity,
+ * unchanged, now on the transcript too. */
+[data-tab-group-body-id] section.overflow-y-auto.bg-\[var\(--background\)\] {
+  background-color: transparent;
+}
+[data-tab-group-id][data-focused] > [data-tab-group-body-id] section.overflow-y-auto.bg-\[var\(--background\)\] {
+  --fm-pane-damp-centre: 0.7;
+  --fm-pane-damp-mid: 0.35;
+  background:
+    radial-gradient(
+      ellipse closest-side at center,
+      rgb(var(--background-rgb) / var(--fm-pane-damp-centre)) 0%,
+      rgb(var(--background-rgb) / var(--fm-pane-damp-mid)) 55%,
+      rgb(var(--background-rgb) / 0) 100%
+    ),
+    var(--texture-dots),
+    linear-gradient(
+      rgb(var(--text-primary-rgb) / var(--material-edge-low-opacity)),
+      rgb(var(--text-primary-rgb) / var(--material-edge-low-opacity))
+    )
+    var(--background);
+}
+/* The connected pane's light from its edges is drawn by the transcript's light layer (end of file): blended
+   into the surface, not laid over it. */
+
+/* ── A chat at work, and its name edited in place ────────────────────────────────────────────────────
+ * A tab shows a chat exactly as the side panel's row does, one shared mark: the logo with its context
+ * ring, breathing while it works (shell.css), and the same lights. The row's time stays in the panel. The ring sits out
+ * from the logo as the panel's does. */
+.fm-shell [role='tab'] { --fm-ring-out: calc(2 * var(--stroke)); }
+
+/* The connected pane keeps its existing edge light. The working pool sits at the transcript’s bottom edge. */
+.fm-shell {
+  --fm-light-blend: multiply;
+  --fm-light-edge: 0.1;
+  --fm-light-full: 0.36;
+}
+[data-constellation-mode='dark'] .fm-shell { --fm-light-blend: screen; --fm-light-edge: 0.14; --fm-light-full: 0.5; }
+@media (prefers-color-scheme: dark) {
+  [data-constellation-mode='system'] .fm-shell { --fm-light-blend: screen; --fm-light-edge: 0.14; --fm-light-full: 0.5; }
+}
+.fm-shell [data-tab-group-id] .fm-rail-host::before {
+  --fm-light-pool-shape: radial-gradient(ellipse 85% 100% at 50% 100%,
+    rgb(var(--accent-rgb) / var(--fm-light-pool)) 0%,
+    rgb(var(--accent-rgb) / calc(var(--fm-light-pool) * 0.82)) 12%,
+    rgb(var(--accent-rgb) / calc(var(--fm-light-pool) * 0.62)) 25%,
+    rgb(var(--accent-rgb) / calc(var(--fm-light-pool) * 0.42)) 38%,
+    rgb(var(--accent-rgb) / calc(var(--fm-light-pool) * 0.26)) 51%,
+    rgb(var(--accent-rgb) / calc(var(--fm-light-pool) * 0.14)) 64%,
+    rgb(var(--accent-rgb) / calc(var(--fm-light-pool) * 0.06)) 77%,
+    rgb(var(--accent-rgb) / calc(var(--fm-light-pool) * 0.02)) 89%,
+    rgb(var(--accent-rgb) / 0) 100%);
+  content: '';
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  mix-blend-mode: var(--fm-light-blend);
+  opacity: 0;
+  transition: opacity var(--duration-slow) var(--ease-in-out);
+  --fm-light-pool: calc(var(--fm-light-full) * 0.4);
+  inset: 0;
+  box-shadow: inset 0 0 var(--space-12) 0 rgb(var(--accent-rgb) / var(--fm-light-edge));
+  background: var(--fm-light-pool-shape) bottom / 100% var(--space-12) no-repeat;
+}
+.fm-shell [data-tab-group-id][data-connected] .fm-rail-host::before { opacity: 1; }
+/* The working light: a WebGL light at the bottom of a pane whose chat is at work (working-light/WorkingLight.tsx,
+ * ported from the reference the user tuned). TabGroupPanel draws its box first in the pane's body, across its whole
+ * width, so no container in the pane cuts it: behind the transcript, the scroll bar and the history marks alike. It
+ * stands on the pane's bottom edge, or, in a pane with a composer, on the composer's top edge (the light measures it:
+ * --fm-light-under), never under the composer: it comes from the bottom edge of the visible transcript. It fades in and out
+ * over its fade time (a setting, which the light puts on its box), on an eased curve, while its emitters wake and
+ * settle with it. Its colour is the theme's working-light colour, else its accent; screened in a dark mode and
+ * multiplied in a light one (the canvas then draws white where it is unlit). */
+.fm-working-light { display: none; }
+.fm-shell [data-tab-group-id] > [data-tab-group-body-id] > .fm-working-light {
+  display: block;
+  position: absolute;
+  inset: auto 0 var(--fm-light-under, 0);
+  z-index: 1;
+  height: 240px; /* ui-gate-ok: the reference's light box */
+  pointer-events: none;
+  color: var(--working-light, var(--accent));
+  mix-blend-mode: var(--fm-light-blend);
+  opacity: 0;
+  transition: opacity var(--fm-light-fade, 6000ms) cubic-bezier(0.65, 0, 0.35, 1); /* ui-gate-ok: the light's own fade, a setting */
+}
+.fm-shell [data-tab-group-id][data-working-light] > [data-tab-group-body-id] > .fm-working-light { opacity: 1; }
+@starting-style {
+  .fm-shell [data-tab-group-id][data-working-light] > [data-tab-group-body-id] > .fm-working-light { opacity: 0; }
+}
+.fm-shell [data-tab-group-id] .fm-working-light > canvas { display: block; width: 100%; height: 100%; }
+/* While a pane's light is lit (its canvas exists, the fade-out included), the pane draws in three layers:
+ *   - its surface, under the light: the transcript's ground. It moves from the transcript's section to the rail host
+ *     around it (the same box): in the focused pane, its ground above (keep the two in step); in another pane, the
+ *     plain floor it shows anyway;
+ *   - the light;
+ *   - what is drawn on the surface, over the light: the transcript with its scroll bar. The history marks and the
+ *     connected pane's edge light stay above, as they were. The composer's dock is beside the light, not over it.
+ * The pane's body is a group of its own meanwhile, so these layers stay inside the pane, and the light always has a
+ * surface under it to blend with (a dimmed pane is a group of its own anyway). */
+.fm-shell [data-tab-group-id]:has(> [data-tab-group-body-id] > .fm-working-light > canvas) > [data-tab-group-body-id] { isolation: isolate; }
+.fm-shell [data-tab-group-id]:has(> [data-tab-group-body-id] > .fm-working-light > canvas) .fm-rail-host:has(> section.overflow-y-auto.bg-\[var\(--background\)\]) { background: var(--background); }
+.fm-shell [data-tab-group-id][data-focused]:has(> [data-tab-group-body-id] > .fm-working-light > canvas) .fm-rail-host:has(> section.overflow-y-auto.bg-\[var\(--background\)\]) {
+  --fm-pane-damp-centre: 0.7;
+  --fm-pane-damp-mid: 0.35;
+  background:
+    radial-gradient(
+      ellipse closest-side at center,
+      rgb(var(--background-rgb) / var(--fm-pane-damp-centre)) 0%,
+      rgb(var(--background-rgb) / var(--fm-pane-damp-mid)) 55%,
+      rgb(var(--background-rgb) / 0) 100%
+    ),
+    var(--texture-dots),
+    linear-gradient(
+      rgb(var(--text-primary-rgb) / var(--material-edge-low-opacity)),
+      rgb(var(--text-primary-rgb) / var(--material-edge-low-opacity))
+    )
+    var(--background);
+}
+.fm-shell [data-tab-group-id]:has(> [data-tab-group-body-id] > .fm-working-light > canvas) .fm-rail-host > section.overflow-y-auto.bg-\[var\(--background\)\] {
+  position: relative;
+  z-index: 2;
+  background: transparent;
+}
+/* The selected pane's own glow (its connected glow, at its edges and bottom) steps aside while the light is on, so a
+ * working pane looks the same selected or not. */
+.fm-shell [data-tab-group-id]:has(> [data-tab-group-body-id] > .fm-working-light > canvas) .fm-rail-host::before { z-index: 3; opacity: 0; }
+/* The tuning overlay, only with ?tune in the address (working-light/working-light-tuner.ts). */
+.fm-working-light-tuner {
+  position: fixed;
+  top: var(--space-12);
+  right: var(--space-4);
+  z-index: 2147483000;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--hairline); /* ui-gate-ok: a hairline */
+  border-radius: var(--radius-card);
+  background: var(--surface-elevated);
+  box-shadow: var(--shadow-card);
+  color: var(--text-primary);
+  font: var(--type-caption);
+}
+.fm-working-light-tuner-title { font: var(--type-item); }
+.fm-working-light-tuner label { display: grid; grid-template-columns: 8.5em 9em 3.5em; align-items: center; gap: var(--space-2); } /* ui-gate-ok: the ?tune overlay's columns, in its own type */
+.fm-working-light-tuner output { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.fm-working-light-tuner input[type='range'] { accent-color: var(--accent); }
+.fm-working-light-tuner button {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--hairline); /* ui-gate-ok: a hairline */
+  border-radius: var(--radius-control);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.fm-working-light-tuner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); max-width: 21em; } /* ui-gate-ok: the ?tune overlay's width, in its own type */
+.fm-working-light-tuner-actions span { color: var(--text-secondary); overflow-wrap: anywhere; user-select: text; }
+@media (prefers-reduced-motion: reduce) {
+  .fm-shell [data-tab-group-id] .fm-rail-host::before { transition: none; }
+  .fm-shell [data-tab-group-id] > [data-tab-group-body-id] > .fm-working-light { transition: none; }
+}
+
+/* The name field: the label at rest (its type, its tone, its box), with a caret and a selection; no fill, no stroke.
+ * The hidden copy after it sizes it to its text, as the label is sized, so opening it changes nothing in the tab. */
+.fm-shell [role='tab'] .fm-tab-rename {
+  display: inline-grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  font: var(--type-item);
+}
+.fm-shell [role='tab'] .fm-tab-rename::after {
+  content: attr(data-value) ' ';
+  grid-area: 1 / 1;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: pre;
+  pointer-events: none;
+}
+.fm-shell [role='tab'] .fm-tab-rename-input {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  outline: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.fm-chat-tab-color {
+  width: var(--space-2);
+  height: var(--space-2);
+  margin-inline-end: var(--space-1);
+  flex: none;
+  border-radius: 50%;
+  background: var(--fm-tab-color);
+}

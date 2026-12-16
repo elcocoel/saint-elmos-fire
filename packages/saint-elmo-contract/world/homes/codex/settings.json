@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "home": "codex",
+  "section": "settings",
+  "kind": "settings-form",
+  "families": ["settings"],
+  "title": "Codex Settings",
+  "source": "https://learn.chatgpt.com/docs/developer-settings",
+  "categoryLabel": "Settings categories",
+  "searchLabel": "Search settings",
+  "commit": {"command": "settings.codex.update", "mode": "immediate", "label": "Save"},
+  "resetLabel": "Use default",
+  "groups": [
+    {"id": "configuration", "label": "Configuration", "fields": [
+      {"id": "configFile", "label": "config.toml", "kind": "path", "access": "read-only", "mark": true,
+        "help": "User configuration for Codex."},
+      {"id": "sandboxSettings", "label": "Sandbox settings", "kind": "text", "access": "read-only",
+        "help": "Choose how much Codex can do when running commands."},
+      {"id": "approvalPolicy", "label": "Approval policy", "kind": "text", "access": "read-only",
+        "help": "Choose when Codex asks for approval."},
+      {"id": "networkAccess", "label": "Allow network access", "kind": "toggle", "access": "read-only",
+        "help": "Allow network access when the sandbox is set to workspace write."},
+      {"id": "webSearch", "label": "Web search", "kind": "choice", "optionsFromReading": true,
+        "help": "Choose how Codex accesses the web."},
+      {"id": "modelDefault", "label": "Model default", "kind": "text", "access": "read-only", "mark": true,
+        "help": "The model configured for new chats."},
+      {"id": "reasoningSummary", "label": "Reasoning summary", "kind": "choice", "optionsFromReading": true,
+        "help": "Choose how Codex summarizes its reasoning."},
+      {"id": "outputDetail", "label": "Output detail", "kind": "choice", "optionsFromReading": true,
+        "help": "Choose how much detail Codex includes in responses."}
+    ]},
+    {"id": "mcp", "label": "MCP servers", "fields": [
+      {"id": "mcpServers", "unified": "mcp", "label": "Configured servers", "kind": "list", "access": "read-only", "mark": true,
+        "help": "Servers listed in your effective Codex configuration."}
+    ]},
+    {"id": "account", "label": "Account", "fields": [
+      {"id": "signIn", "label": "Sign-in method", "kind": "text", "access": "read-only",
+        "help": "The active Codex account connection."}
+    ]}
+  ]
+}

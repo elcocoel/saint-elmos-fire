@@ -1,0 +1,436 @@
+{
+ "sessionId": "claude_2da42bce_a95d_4a3b_a4b6_cdf3c0bff40e",
+ "epoch": "7dc8dc00-c35b-412e-96a9-4b89a4dfee8a",
+ "direction": "tail",
+ "items": [
+  {
+   "itemId": "orca:1794771779450-8be45d24137849218ad15901d64103f7",
+   "revision": 0,
+   "body": {
+    "kind": "message",
+    "role": "user",
+    "blocks": [
+     {
+      "type": "text",
+      "text": "In about 120 words, explain what a mutex is. Do not use any tools."
+     }
+    ]
+   },
+   "sequence": 3,
+   "observedAt": 1794771779456,
+   "turnScope": {
+    "kind": "thread"
+   }
+  },
+  {
+   "itemId": "legacy:claude:edd624d6-a2c9-43e5-a132-c3c028918101:turn-lifecycle%3Aa872e2e8-37ff-4ea5-acd6-a65c0bee2e14",
+   "revision": 4,
+   "body": {
+    "kind": "turn",
+    "contextUsage": {
+     "used": {
+      "kind": "report",
+      "model": "claude-opus-5-5",
+      "usedTokens": 67525,
+      "windowTokens": 1000000,
+      "percentage": 7,
+      "autoCompactAtTokens": 967000,
+      "categories": [
+       {
+        "name": "System prompt",
+        "tokens": 2718
+       },
+       {
+        "name": "System tools",
+        "tokens": 14475
+       },
+       {
+        "name": "MCP server instructions",
+        "tokens": 5660
+       },
+       {
+        "name": "MCP tools (deferred)",
+        "tokens": 531503,
+        "deferred": true
+       },
+       {
+        "name": "System tools (deferred)",
+        "tokens": 25955,
+        "deferred": true
+       },
+       {
+        "name": "Memory files",
+        "tokens": 625
+       },
+       {
+        "name": "Skills",
+        "tokens": 9934
+       },
+       {
+        "name": "Messages",
+        "tokens": 34113
+       },
+       {
+        "name": "Autocompact buffer",
+        "tokens": 33000
+       },
+       {
+        "name": "Free space",
+        "tokens": 899475
+       }
+      ],
+      "capturedAt": 1794771793044
+     },
+     "window": {
+      "tokens": 1000000,
+      "capturedAt": 1794771793044
+     }
+    },
+    "turnId": "a872e2e8-37ff-4ea5-acd6-a65c0bee2e14",
+    "state": "completed",
+    "outcome": "success",
+    "userItemId": "claude:edd624d6-a2c9-43e5-a132-c3c028918101:a872e2e8-37ff-4ea5-acd6-a65c0bee2e14",
+    "startedAt": 1794771781649,
+    "requestedAt": 1794771779456,
+    "completedAt": 1794771792522,
+    "durationMs": 13054
+   },
+   "sequence": 4,
+   "observedAt": 1794771781649,
+   "turnScope": {
+    "kind": "thread"
+   }
+  },
+  {
+   "itemId": "claude:edd624d6-a2c9-43e5-a132-c3c028918101:block%3Amsg_011Ch5HVYpQXLUEV3N8ZmB95%3A0",
+   "revision": 6,
+   "body": {
+    "kind": "message",
+    "role": "reasoning",
+    "blocks": [
+     {
+      "type": "text",
+      "text": "I'm working out the mutex explanation, about 120 words and no tools, since the user said not to use any. I'm drafting a definition of mutual exclusion and starting to describe how a thread locks it before entering a critical section.\n\nI'm laying out the rest of the mutex definition: locking before touching protected data, blocking when the lock is held, and why that prevents race conditions. I'm also noting that only the owning thread should unlock, and listing pitfalls like deadlock and holding locks too long.\n\nI'm tallying the word count against the roughly 120-word target, landing at about 125. Since it runs a little long, I'm planning to trim a few words from the closing sentences.\n\nI'm checking whether to keep the phrase \"which hurts performance\" or cut it to tighten the count. I'm leaning toward trimming the closing clause so the word count lands closer to 120.\n\n"
+     }
+    ],
+    "state": "completed",
+    "completedAt": 1794771792504
+   },
+   "sequence": 6,
+   "observedAt": 1794771781654,
+   "turnScope": {
+    "kind": "turn",
+    "turnItemId": "legacy:claude:edd624d6-a2c9-43e5-a132-c3c028918101:turn-lifecycle%3Aa872e2e8-37ff-4ea5-acd6-a65c0bee2e14"
+   }
+  },
+  {
+   "itemId": "claude:edd624d6-a2c9-43e5-a132-c3c028918101:block%3Amsg_011Ch5HVYpQXLUEV3N8ZmB95%3A1",
+   "revision": 2,
+   "body": {
+    "kind": "message",
+    "role": "assistant",
+    "blocks": [
+     {
+      "type": "text",
+      "text": "A **mutex** (short for \"mutual exclusion\") is a synchronization tool that lets only one thread at a time use a shared resource or run a critical section of code. Before a thread touches the protected data, it must lock (acquire) the mutex. When it's done, it unlocks (releases) it. If another thread already holds the lock, the new caller waits until the lock is released.\n\nThis prevents race conditions. A race condition happens when reads and writes from different threads interleave unpredictably and corrupt shared state. For example, two threads increment the same counter at once and one update is lost.\n\nA mutex has an owner, so only the thread that locked it should unlock it. Common mistakes are deadlock (threads waiting on each other's locks forever), forgetting to unlock, and holding locks too long."
+     }
+    ]
+   },
+   "sequence": 13,
+   "observedAt": 1794771792506,
+   "turnScope": {
+    "kind": "turn",
+    "turnItemId": "legacy:claude:edd624d6-a2c9-43e5-a132-c3c028918101:turn-lifecycle%3Aa872e2e8-37ff-4ea5-acd6-a65c0bee2e14"
+   }
+  },
+  {
+   "itemId": "orca:1794771846835-7e4a7b4a173248748d8d1b0ad4784dd6",
+   "revision": 0,
+   "body": {
+    "kind": "message",
+    "role": "user",
+    "blocks": [
+     {
+      "type": "text",
+      "text": "Now write about 600 words on the history of the mutex, starting with Dijkstra. No tools, no thinking out loud, just the prose."
+     }
+    ]
+   },
+   "sequence": 18,
+   "observedAt": 1794771846839,
+   "turnScope": {
+    "kind": "thread"
+   }
+  },
+  {
+   "itemId": "legacy:claude:edd624d6-a2c9-43e5-a132-c3c028918101:turn-lifecycle%3A9c73bbc1-ba18-4783-8989-00636b1bd7f3",
+   "revision": 4,
+   "body": {
+    "kind": "turn",
+    "contextUsage": {
+     "used": {
+      "kind": "report",
+      "model": "claude-opus-5-5",
+      "usedTokens": 71639,
+      "windowTokens": 1000000,
+      "percentage": 7,
+      "autoCompactAtTokens": 967000,
+      "categories": [
+       {
+        "name": "System prompt",
+        "tokens": 2718
+       },
+       {
+        "name": "System tools",
+        "tokens": 14475
+       },
+       {
+        "name": "MCP server instructions",
+        "tokens": 5660
+       },
+       {
+        "name": "MCP tools (deferred)",
+        "tokens": 531503,
+        "deferred": true
+       },
+       {
+        "name": "System tools (deferred)",
+        "tokens": 25955,
+        "deferred": true
+       },
+       {
+        "name": "Memory files",
+        "tokens": 625
+       },
+       {
+        "name": "Skills",
+        "tokens": 9934
+       },
+       {
+        "name": "Messages",
+        "tokens": 38227
+       },
+       {
+        "name": "Autocompact buffer",
+        "tokens": 33000
+       },
+       {
+        "name": "Free space",
+        "tokens": 895361
+       }
+      ],
+      "capturedAt": 1794771899710
+     },
+     "window": {
+      "tokens": 1000000,
+      "capturedAt": 1794771899710
+     }
+    },
+    "turnId": "9c73bbc1-ba18-4783-8989-00636b1bd7f3",
+    "state": "completed",
+    "outcome": "success",
+    "userItemId": "claude:edd624d6-a2c9-43e5-a132-c3c028918101:9c73bbc1-ba18-4783-8989-00636b1bd7f3",
+    "startedAt": 1794771848578,
+    "requestedAt": 1794771846839,
+    "completedAt": 1794771899668,
+    "durationMs": 52797
+   },
+   "sequence": 19,
+   "observedAt": 1794771848578,
+   "turnScope": {
+    "kind": "thread"
+   }
+  },
+  {
+   "itemId": "claude:edd624d6-a2c9-43e5-a132-c3c028918101:block%3Amsg_011Ch5HaXGHJrAGN7AbM7jo2%3A0",
+   "revision": 23,
+   "body": {
+    "kind": "message",
+    "role": "reasoning",
+    "blocks": [
+     {
+      "type": "text",
+      "text": "I'm going to write roughly 600 words of prose on the history of the mutex, beginning with Dijkstra's 1965 paper and working from there, without using any tools. Accuracy matters most here, so I'm sorting out which facts I'm confident about.\n\nI'm also working through the dates and attributions: Dekker's two-process solution, Dijkstra's semaphores and the P and V names from Dutch, and the THE system that used them. I'm treating the binary semaphore as essentially a mutex, and I'm placing later refinements like Knuth's fairness fix, Lamport's bakery algorithm, and Peterson's simpler two-process solution in sequence. Hardware test-and-set and compare-and-swap come next, followed by monitors from Brinch Hansen and Hoare.\n\nI'm now going through the later milestones: priority inversion and the 1997 Mars Pathfinder incident, which priority inheritance protocols addressed in 1990, then pthreads standardized in POSIX, Java's synchronized monitors and the java.util.concurrent package, Linux futexes, and C++11's std::mutex.\n\nI'm now going through the remaining sources for the essay: Rust's Mutex<T>, which holds the data it guards and unlocks through a drop-based guard, and the lock-free and transactional-memory alternatives from Herlihy and Moss. I'm also noting that \"mutex\" is shorthand for mutual exclusion, though I don't know exactly when the term came into use, so I'll describe it as coming into common use later rather than giving a date.\n\nI'm checking the remaining dates and attributions now: Dekker's algorithm as the first known correct software solution for two processes, which Dijkstra generalized to N processes in his 1965 paper. I'm also confirming the 1968 THE system paper and Lampson and Redell's 1980 Mesa work, along with the 1997 Pathfinder fix, where enabling priority inheritance on the VxWorks mutex resolved the inversion. Last, I'm noting the 2002 futex work by Franke, Russell, and Kirkwood that landed in the Linux 2.5 and 2.6 kernels.\n\nI'm now drafting the opening of the mutex history, setting the scene with Dijkstra's work in the early 1960s and the problem of several programs sharing memory and devices.\n\nI'm working through how Dijkstra framed the problem: several processes, each with a critical section, and at most one allowed inside at a time, without assuming anything about their relative speeds. I'm also noting that Dekker had already produced a correct two-process solution, and that Dijkstra's 1965 paper in Communications of the ACM extended this to any number of processes, which is why it gets treated as a founding document. Next I'm turning to the semaphore, a simpler abstraction built on P and V, whose names come from Dutch.\n\nI'm stepping through how semaphores work: P waits until the counter is positive and then decrements it, while V increments it. A binary semaphore that only holds zero or one is essentially a mutex. I'm noting that Dijkstra used these ideas in the THE system from 1968, which built an operating system out of layers of processes coordinated by semaphores.\n\nI'm moving on to the hardware side: test-and-set on the IBM System/360 and later compare-and-swap let a processor change a memory word in one indivisible step, which made locks practical, and most mutexes since depend on an instruction like that. Then I'm turning to Brinch Hansen and Hoare's monitors from the 1970s, which bundle shared data with the procedures that touch it so the language handles locking automatically.\n\nI'm now covering the later stretch: the 1980 Mesa work at Xerox PARC on monitors and condition variables, then POSIX threads and Java's built-in monitors in the 1990s, and the 1997 Mars Pathfinder priority inversion that engineers fixed by enabling priority inheritance.\n\nI'm checking the essay's closing stretch: the futex and Linux's move to keep uncontended locking in user space, plus C++11's std::mutex and Rust's design of wrapping the protected data inside the mutex. The last line is the point I'm landing on, that the core idea is still Dijkstra's one-at-a-time rule after sixty years.\n\nI'm checking the remaining facts for the essay's middle section, confirming Dijkstra's whereabouts and that the Dekker and Lamport attributions hold up. Lamport's bakery algorithm, I'm noting, works even when reads and writes can overlap, and the hardware test-and-set instruction on the System/360 is the one I'm relying on.\n\nI'm checking how the monitor semantics differ, with Mesa's signal-and-continue approach letting the waiter recheck its condition in a loop, and confirming the Pathfinder detail about the VxWorks mutex and its priority inheritance patch. I'm also starting to trim the draft, beginning with an opening paragraph that sets up Dijkstra and the shared-resource problem in the early 1960s.\n\nI'm checking the opening of the mutex history paragraph, confirming that the solution should assume nothing about process speeds and that a halted process outside its critical section can't block the others. I'm noting that Dekker had a correct two-process solution using only ordinary reads and writes, and that Dijkstra's 1965 paper in Communications of the ACM extended it to any number of processes, which is why it's treated as a founding document. Next I'm moving to the semaphore, an integer counter with atomic P and V operations, and how a binary semaphore behaves like a mutex.\n\nI'm working out how the essay's middle section should cover the semaphore's place in the THE system and the later refinements, since that's where the facts need to stay accurate. I'm also checking that the timeline still runs cleanly from Dijkstra to the hardware shift that followed.\n\nI'm checking the monitor and Mesa details against what I already have, and I'm moving on to the 1990s, when POSIX threads and the standard mutex became part of everyday programming.\n\nI'm now checking the essay's later stretch, where the mutex moves from Java's synchronized keyword and the 1997 Pathfinder priority-inversion incident into the early 2000s, with Linux's futex keeping uncontended locks in user space.\n\nI'm tightening the mutex history draft toward 600 words, and the last stretch is mostly a word count with a few paragraphs to fill out: the opening, the semaphore section, and the hardware paragraph.\n\nI'm checking the word count against the target and confirming the closing lines are in the right shape. The remaining step is to tighten a few phrases and make sure the essay stays near 600 words, with no headings or preamble.\n\n"
+     }
+    ],
+    "state": "completed",
+    "completedAt": 1794771892375
+   },
+   "sequence": 21,
+   "observedAt": 1794771848584,
+   "turnScope": {
+    "kind": "turn",
+    "turnItemId": "legacy:claude:edd624d6-a2c9-43e5-a132-c3c028918101:turn-lifecycle%3A9c73bbc1-ba18-4783-8989-00636b1bd7f3"
+   }
+  },
+  {
+   "itemId": "claude:edd624d6-a2c9-43e5-a132-c3c028918101:block%3Amsg_011Ch5HaXGHJrAGN7AbM7jo2%3A1",
+   "revision": 15,
+   "body": {
+    "kind": "message",
+    "role": "assistant",
+    "blocks": [
+     {
+      "type": "text",
+      "text": "The story of the mutex begins in the Netherlands in the early 1960s, with Edsger Dijkstra, who was then building operating systems. Computers were starting to run several programs at once, and those programs shared memory, devices, and data. Nobody had a rigorous way to stop two of them from changing the same thing at the same moment.\n\nDijkstra stated the problem precisely. Each of several processes has a \"critical section,\" and at most one may be inside it at a time. The solution could assume nothing about how fast each process ran, and a process halted outside its critical section must not block the rest. His colleague Theodorus Dekker had already found a correct two-process solution using only ordinary reads and writes to shared variables. In 1965 Dijkstra published \"Solution of a Problem in Concurrent Programming Control\" in *Communications of the ACM*, extending the idea to any number of processes. That one-page paper is often treated as the founding document of concurrent programming.\n\nSoftware-only algorithms were clever but awkward, so Dijkstra also introduced a simpler abstraction, the semaphore. A semaphore is an integer counter with two atomic operations, P and V, named after Dutch words. P waits until the counter is positive and then decrements it. V increments it. A semaphore that only ever holds zero or one, called a binary semaphore, is in effect a mutex. Dijkstra used semaphores to structure the THE multiprogramming system, which he described in 1968.\n\nOthers refined the theory. Donald Knuth, Nicolaas de Bruijn, and later Murray Eisenberg and Michael McGuire published versions that guaranteed no process would wait forever. Leslie Lamport's bakery algorithm (1974) worked even when reads and writes to shared memory were not atomic. Gary Peterson's 1981 two-process algorithm was so short that it became the standard classroom example.\n\nHardware moved in parallel. Instructions like test-and-set on the IBM System/360, and later compare-and-swap, let a processor read and modify a memory word in one indivisible step. These made locks cheap and practical. Nearly every mutex since has been built on an atomic instruction of this kind.\n\nIn the 1970s, Per Brinch Hansen and C. A. R. Hoare proposed the monitor. A monitor bundles shared data with the procedures that use it and has the language handle the locking. Brinch Hansen built monitors into Concurrent Pascal. In 1980, Butler Lampson and David Redell at Xerox PARC described monitors in the Mesa language. In their version, a thread woken on a condition variable rechecks its condition before continuing, and most systems still follow that rule.\n\nBy the 1990s the mutex was part of everyday programming. POSIX threads, standardized in 1995, gave Unix programmers `pthread_mutex_t`, and Java gave every object a built-in monitor through the `synchronized` keyword. In 1997 the Mars Pathfinder lander kept resetting because of priority inversion. A low-priority task held a mutex that a high-priority task needed, and medium-priority work kept the low-priority task from running and releasing it. Engineers fixed it from Earth by enabling priority inheritance. The incident became a classic lesson in the hidden costs of locking.\n\nPerformance drove the next step. In the early 2000s, Linux introduced the futex, or \"fast userspace mutex.\" When no other thread holds the lock, a futex does all its work in user space, and it calls into the kernel only when a thread actually has to wait. C++11 added `std::mutex`. Rust went further by putting the protected data inside the mutex, so the compiler rejects any code that touches the data without holding the lock.\n\nSixty years on, the core idea is still Dijkstra's: one at a time, and everyone else waits."
+     }
+    ]
+   },
+   "sequence": 45,
+   "observedAt": 1794771892438,
+   "turnScope": {
+    "kind": "turn",
+    "turnItemId": "legacy:claude:edd624d6-a2c9-43e5-a132-c3c028918101:turn-lifecycle%3A9c73bbc1-ba18-4783-8989-00636b1bd7f3"
+   }
+  }
+ ],
+ "removedItemIds": [],
+ "submissions": [
+  {
+   "clientMessageId": "1794771779450-8be45d24137849218ad15901d64103f7",
+   "fence": 1,
+   "payloadFingerprint": "8b315521006cec935acfa7a8d292047754823b0f042577a2fe14d01057e22982",
+   "dispatchState": "accepted",
+   "providerItemId": "claude:edd624d6-a2c9-43e5-a132-c3c028918101:a872e2e8-37ff-4ea5-acd6-a65c0bee2e14",
+   "reason": null,
+   "submittedAt": 1794771779450,
+   "resolvedAt": 1794771781652,
+   "submittedSequence": 2,
+   "handoverRecorded": true,
+   "acceptedSequence": 2,
+   "origin": "client",
+   "source": {
+    "kind": "user"
+   },
+   "options": {
+    "model": "claude-opus-5-5",
+    "fastMode": "false"
+   },
+   "handedOverAt": 1794771779456
+  },
+  {
+   "clientMessageId": "1794771846835-7e4a7b4a173248748d8d1b0ad4784dd6",
+   "fence": 1,
+   "payloadFingerprint": "531d881a053b39c7a85195cf8b52024289220091de609a2fc6c10264888853e2",
+   "dispatchState": "accepted",
+   "providerItemId": "claude:edd624d6-a2c9-43e5-a132-c3c028918101:9c73bbc1-ba18-4783-8989-00636b1bd7f3",
+   "reason": null,
+   "submittedAt": 1794771846836,
+   "resolvedAt": 1794771848581,
+   "submittedSequence": 17,
+   "handoverRecorded": true,
+   "acceptedSequence": 17,
+   "origin": "client",
+   "source": {
+    "kind": "user"
+   },
+   "options": {
+    "model": "claude-opus-5-5",
+    "effort": "xhigh",
+    "fastMode": "false"
+   },
+   "handedOverAt": 1794771846839
+  }
+ ],
+ "window": {
+  "oldest": {
+   "epoch": "7dc8dc00-c35b-412e-96a9-4b89a4dfee8a",
+   "sequence": 3
+  },
+  "newest": {
+   "epoch": "7dc8dc00-c35b-412e-96a9-4b89a4dfee8a",
+   "sequence": 45
+  },
+  "nextCursor": {
+   "epoch": "7dc8dc00-c35b-412e-96a9-4b89a4dfee8a",
+   "sequence": 3
+  }
+ },
+ "liveCursor": {
+  "epoch": "7dc8dc00-c35b-412e-96a9-4b89a4dfee8a",
+  "sequence": 61
+ },
+ "hasOlder": false,
+ "hasNewer": false,
+ "latestTurn": {
+  "itemId": "legacy:claude:edd624d6-a2c9-43e5-a132-c3c028918101:turn-lifecycle%3A9c73bbc1-ba18-4783-8989-00636b1bd7f3",
+  "observedAt": 1794771848578,
+  "turn": {
+   "contextUsage": {
+    "used": {
+     "kind": "report",
+     "model": "claude-opus-5-5",
+     "usedTokens": 71639,
+     "windowTokens": 1000000,
+     "percentage": 7,
+     "autoCompactAtTokens": 967000,
+     "categories": [
+      {
+       "name": "System prompt",
+       "tokens": 2718
+      },
+      {
+       "name": "System tools",
+       "tokens": 14475
+      },
+      {
+       "name": "MCP server instructions",
+       "tokens": 5660
+      },
+      {
+       "name": "MCP tools (deferred)",
+       "tokens": 531503,
+       "deferred": true
+      },
+      {
+       "name": "System tools (deferred)",
+       "tokens": 25955,
+       "deferred": true
+      },
+      {
+       "name": "Memory files",
+       "tokens": 625
+      },
+      {
+       "name": "Skills",
+       "tokens": 9934
+      },
+      {
+       "name": "Messages",
+       "tokens": 38227
+      },
+      {
+       "name": "Autocompact buffer",
+       "tokens": 33000
+      },
+      {
+       "name": "Free space",
+       "tokens": 895361
+      }
+     ],
+     "capturedAt": 1794771899710
+    },
+    "window": {
+     "tokens": 1000000,
+     "capturedAt": 1794771899710
+    }
+   },
+   "turnId": "9c73bbc1-ba18-4783-8989-00636b1bd7f3",
+   "state": "completed",
+   "outcome": "success",
+   "userItemId": "claude:edd624d6-a2c9-43e5-a132-c3c028918101:9c73bbc1-ba18-4783-8989-00636b1bd7f3",
+   "startedAt": 1794771848578,
+   "requestedAt": 1794771846839,
+   "completedAt": 1794771899668,
+   "durationMs": 52797
+  }
+ },
+ "actionablePromptIds": [],
+ "working": false,
+ "fence": 2,
+ "hostNow": 1794774735699,
+ "queuedMessages": [],
+ "queuePause": null,
+ "nextQueuedMessageId": null,
+ "backgroundTasks": null
+}

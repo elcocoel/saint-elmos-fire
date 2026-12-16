@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "home": "orca",
+  "section": "workspace-board",
+  "kind": "board",
+  "families": ["workspaces", "settings"],
+  "source": "https://github.com/stablyai/orca/blob/ccd4592634f5aeca03c58b80a36c619432211fa7/src/renderer/src/components/sidebar/workspace-board/surface/WorkspaceKanbanDrawerHeader.tsx",
+  "header": {
+    "title": "Workspace board",
+    "search": {"label": "Search workspaces", "first": true, "fields": ["name", "branch", "comment"]},
+    "scope": {"entity": "project", "label": "Projects", "title": "name", "field": "project", "all": "All projects"}
+  },
+  "collection": {
+    "entity": "workspace",
+    "where": [
+      {"field": "flags.archived", "equals": true, "exclude": true},
+      {"field": "flags.unregistered", "equals": true, "exclude": true},
+      {"field": "flags.hiddenInHome", "equals": true, "exclude": true}
+    ],
+    "title": "name",
+    "status": "flags.status",
+    "owner": {"field": "createdWithAgent"},
+    "meta": [{"field": "branch", "icon": "branch", "trimPrefix": "refs/heads/"}],
+    "marks": [{"format": "badge", "field": "repo", "label": "Repository", "entity": "repo", "title": "name", "color": "badgeColor"}],
+    "attention": "flags.unread",
+    "order": [{"field": "flags.pinned", "descending": true}, {"field": "flags.lastActivityAt", "descending": true}, {"field": "name"}],
+    "manualOrder": {"entity": "appSettings", "id": "window", "field": "values.sortBy", "value": "manual", "fields": ["manualOrder"]}
+  },
+  "lanes": {
+    "order": [
+      {"id": "todo", "label": "Todo", "color": "neutral"},
+      {"id": "in-progress", "label": "In progress", "color": "conductor-progress"},
+      {"id": "in-review", "label": "In review", "color": "conductor-review"},
+      {"id": "completed", "label": "Done", "color": "conductor-done"}
+    ],
+    "from": {"entity": "appSettings", "id": "window", "field": "values.workspaceStatuses"},
+    "default": "todo",
+    "palette": {
+      "conductor-progress": "#d4a300", "conductor-review": "#16a34a", "conductor-done": "#c7a594",
+      "blue": "#3b82f6", "sky": "#0ea5e9", "violet": "#8b5cf6", "amber": "#f59e0b",
+      "emerald": "#10b981", "rose": "#f43f5e", "zinc": "#71717a"
+    },
+    "create": {
+      "label": "New workspace in {lane}", "command": "workspaces.create", "entity": "repo", "title": "name",
+      "targetLabel": "Repository", "scopeField": "repos", "laneArgument": "workspaceStatus",
+      "keyArgument": "clientMutationId", "resultId": "worktree.id",
+      "where": [{"field": "kind", "equals": "git"}, {"field": "connectionId", "exclude": true}, {"field": "machine", "exclude": true}],
+      "arguments": {"setupDecision": "skip", "noParent": true},
+      "form": {"submitLabel": "Create workspace", "fields": [{"id": "name", "label": "Workspace name", "kind": "text", "required": true}]}
+    }
+  },
+  "open": {"destination": "workspace", "command": "workspaces.activate", "resultChat": "chat"},
+  "move": {"command": "workspaces.set", "argument": "value", "label": "Move to status",
+    "arguments": {"field": {"literal": "status"}}, "where": [{"field": "machine", "equals": "local"}]},
+  "pin": {
+    "title": "Pinned", "hint": "Drop here to pin without changing status.", "field": "flags.pinned",
+    "add": "Pin workspace", "remove": "Unpin workspace", "command": "workspaces.set", "argument": "value",
+    "arguments": {"field": "pinned"}, "where": [{"field": "machine", "equals": "local"}]
+  },
+  "states": {
+    "empty": "No workspaces", "emptyLane": "No workspaces", "noMatches": "No workspaces match",
+    "unavailable": "The workspace board is unavailable.", "failed": "Orca could not apply that workspace action."
+  }
+}

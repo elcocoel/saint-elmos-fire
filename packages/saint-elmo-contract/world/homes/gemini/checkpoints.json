@@ -1,0 +1,13 @@
+{
+  "version":1,"home":"gemini","section":"checkpoints","kind":"list-with-details","families":["history"],
+  "header":{"title":"Checkpoints and Rewind","search":{"label":"Find a checkpoint or prompt","fields":["name","prompt"]},
+    "group":[{"id":"type","label":"Type","field":"group","format":"text","order":["Rewind","Available tool calls to restore"]}]},
+  "collections":[{"id":"checkpoints","family":"history","entity":"sessionCheckpoint","scope":"chat",
+    "row":{"title":"name","fallback":"Checkpoint"}}],
+  "detail":{"blocks":[{"id":"prompt","label":"Prompt","kind":"text","field":"prompt"},
+                      {"id":"checkpoint","label":"Checkpoint","kind":"text","field":"checkpoint","mark":true}]},
+  "actions":[],
+  "states":{"empty":"No rewind prompts or restorable tool calls.","noMatches":"No matching checkpoints.",
+    "unavailable":"Gemini CLI checkpoints are unavailable.","loading":"Loading checkpoints…",
+    "previewEmpty":"No additional checkpoint information.","actionFailed":"Gemini CLI could not complete the action."}
+}

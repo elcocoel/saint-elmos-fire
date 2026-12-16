@@ -1,0 +1,69 @@
+name: Fire
+options:
+  deploymentTarget:
+    macOS: "15.4"
+settings:
+  base:
+    ARCHS: arm64
+    ONLY_ACTIVE_ARCH: NO
+    ENABLE_HARDENED_RUNTIME: YES
+    DEVELOPMENT_TEAM: 8A58BDNCCC
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: B8F498CE9A75B6D2B5E0BDF86C5297B118F12370
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle.git
+    exactVersion: 2.9.4
+targets:
+  Fire:
+    type: application
+    platform: macOS
+    configFiles:
+      Debug: Release.xcconfig
+      Release: Release.xcconfig
+    sources:
+      - Sources
+      # Light and dark: macOS 26 and later swap them by themselves.
+      - path: Resources/AppIcon.icon
+      - path: Resources/fire-splash
+        type: folder
+        buildPhase: resources
+      - path: ../../THIRD-PARTY-NOTICES.md
+        buildPhase: resources
+    dependencies:
+      - package: Sparkle
+      - target: hud-modifier-monitor
+        embed: false
+    postBuildScripts:
+      # Xcode writes a small AppIcon.icns of its own beside the compiled icon; Fire's holds every size, for the disk image
+      # and older Macs.
+      - name: Every size of the icon
+        basedOnDependencyAnalysis: false
+        script: |
+          /bin/cp "${SRCROOT}/Resources/AppIcon.icns" "${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/AppIcon.icns"
+      - name: Embed modifier gesture helper
+        script: |
+          /bin/cp "${BUILT_PRODUCTS_DIR}/hud-modifier-monitor" "${TARGET_BUILD_DIR}/${EXECUTABLE_FOLDER_PATH}/hud-modifier-monitor"
+        inputFiles: ["$(BUILT_PRODUCTS_DIR)/hud-modifier-monitor"]
+        outputFiles: ["$(TARGET_BUILD_DIR)/$(EXECUTABLE_FOLDER_PATH)/hud-modifier-monitor"]
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        PRODUCT_BUNDLE_IDENTIFIER: com.elementarycomplexity.fire
+        PRODUCT_NAME: Fire
+        INFOPLIST_FILE: Info.plist
+        CURRENT_PROJECT_VERSION: 9
+        MARKETING_VERSION: 0.2.5
+        CODE_SIGN_ENTITLEMENTS: Fire.entitlements
+        CODE_SIGN_STYLE: Manual
+  hud-modifier-monitor:
+    type: tool
+    platform: macOS
+    sources: [Native/hud-modifier-monitor.m, Native/hud-modifier-gesture.h]
+    dependencies:
+      - sdk: Cocoa.framework
+      - sdk: CoreGraphics.framework
+    settings:
+      base:
+        PRODUCT_NAME: hud-modifier-monitor
+        SKIP_INSTALL: YES

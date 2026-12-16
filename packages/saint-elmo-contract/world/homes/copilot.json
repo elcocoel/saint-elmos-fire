@@ -1,0 +1,19 @@
+{
+  "home": "copilot",
+  "provider": "copilot",
+  "version": "1.0.114",
+  "nativeContract": "Copilot CLI session-state event journal and ACP",
+  "families": {
+    "homes": {"entities": ["Home"], "source": ["Shipped connection profile"]},
+    "plugins": {"entities": ["Plugin", "McpServer"], "source": ["Copilot SDK plugins and mcp.config.list"]},
+    "hostServices": {"entities": ["LanguageServer", "ExecutionEnvironment"], "source": ["Copilot SDK lsp.list"]},
+    "settings": {"entities": ["SettingsScope", "PermissionScope", "AuthScope", "InstructionScope", "MemoryScope"], "commands": ["settings.copilot.setTheme"], "source": ["Copilot SDK settings, auth and instructions discovery"]},
+    "files": {"entities": ["GitStatus"], "commands": ["git.copilotDiff"], "source": ["Git working-tree comparison used by Copilot /diff"]},
+    "agents": {"entities": ["SessionUsage", "UsagePool", "Profile"], "source": ["Copilot SDK account.getQuota and native session journal"]},
+    "chats": {
+      "entities": ["Chat", "Turn", "Item", "SessionTasks", "SessionContext", "AgentSkill"],
+      "commands": ["chats.start", "chats.send", "chats.history", "chats.copilotTimeline", "chats.copilotTaskOutput"],
+      "source": ["Copilot CLI session-state events.jsonl", "ACP session/prompt"]
+    }
+  }
+}

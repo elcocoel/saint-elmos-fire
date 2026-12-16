@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "home": "copilot",
+  "section": "accounts",
+  "kind": "settings-form",
+  "families": [
+    "settings"
+  ],
+  "title": "Account",
+  "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference",
+  "inventory": "authScope",
+  "configuredOnly": true,
+  "groups": [
+    {"id": "account", "label": "Signed-in accounts", "fields": [
+      {"id":"status","kind":"text","label":"Status","help":""},
+      {"id":"method","kind":"text","label":"Authentication method","help":""}
+    ]}
+  ]
+}

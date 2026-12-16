@@ -1,0 +1,135 @@
+.fm-thread-inbox, .fm-thread-detail {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+.fm-thread-detail { overflow: hidden; }
+.fm-thread-inbox > .fm-thread-detail { flex: 2; border-block-start: var(--stroke) solid var(--hairline); }
+.fm-thread-inbox-list {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.fm-thread-composer > div {
+  inline-size: min(100%, 56rem);
+  margin-inline: auto;
+}
+.fm-thread-notice {
+  border-block-end: var(--stroke) solid var(--hairline);
+  padding: var(--space-2) var(--space-4);
+  color: var(--text-secondary);
+  font: var(--type-item-secondary);
+}
+.fm-thread-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.fm-thread-filters {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  border-block-end: var(--stroke) solid var(--hairline);
+}
+.fm-thread-filters label {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+}
+.fm-thread-filters input {
+  min-inline-size: 0;
+  inline-size: 100%;
+  border: 0;
+  color: var(--text-primary);
+  background: transparent;
+  font: inherit;
+}
+.fm-thread-picker { position: relative; flex: none; }
+.fm-thread-picker > button { min-inline-size: 6rem; justify-content: space-between; }
+.fm-thread-inbox-list ul { list-style: none; margin: 0; padding: 0; }
+.fm-thread-inbox-list h3 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-secondary);
+  font: var(--type-item-secondary);
+}
+.fm-thread-inbox-list li > button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: start;
+  inline-size: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-block-end: var(--stroke) solid var(--hairline);
+  color: var(--text-primary);
+  background: transparent;
+  font: var(--type-item);
+  text-align: start;
+  cursor: pointer;
+}
+.fm-thread-inbox-list li > button:is(:hover:not(:disabled), [aria-pressed="true"]) { background: var(--tint); }
+.fm-thread-inbox-list li > button:disabled { cursor: default; }
+.fm-thread-inbox-list strong, .fm-thread-inbox-list small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-thread-inbox-list small, .fm-thread-inbox-list time { color: var(--text-secondary); font: var(--type-item-secondary); }
+.fm-thread-status { inline-size: 7px; block-size: 7px; margin-block-start: .45rem; border-radius: 50%; background: var(--text-secondary); }
+.fm-thread-status[data-state="working"] { background: var(--status-progress); }
+.fm-thread-status[data-state="done"] { background: var(--status-success); }
+.fm-thread-status:is([data-state="permission"], [data-state="waiting"], [data-state="blocked"]) { background: var(--status-warning); }
+.fm-thread-status[data-state="failed"] { background: var(--status-error); }
+.fm-thread-inbox-preview {
+  display: -webkit-box;
+  margin-block: var(--space-1);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--text-secondary);
+}
+.fm-thread-empty {
+  min-block-size: 8rem;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  gap: var(--space-2);
+  text-align: center;
+  color: var(--text-secondary);
+  font: var(--type-item);
+}
+.fm-thread-empty svg { inline-size: 1.65rem; block-size: 1.65rem; }
+.fm-thread-note { padding: var(--space-2) var(--space-3); color: var(--text-secondary); font: var(--type-item-secondary); }
+.fm-thread-composer { padding: var(--space-2) var(--space-4) var(--space-4); }
+.fm-thread-composer > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: var(--stroke) solid var(--hairline);
+  border-radius: var(--radius-row);
+  background: var(--tint);
+}
+.fm-thread-composer .fm-view-text-area {
+  padding: var(--space-1);
+  border: 0;
+  background: transparent;
+}
+.fm-thread-composer button, .fm-thread-notice button, .fm-thread-empty button {
+  flex: none;
+  border: var(--stroke) solid var(--hairline);
+  border-radius: var(--radius-row);
+  background: var(--tint);
+  color: var(--text-primary);
+  padding: var(--space-1) var(--space-2);
+}
+.fm-thread-composer button:disabled { opacity: .5; }

@@ -1,0 +1,1296 @@
+/* Fire host file: the shell around Fire's floor.
+ *
+ * Rail | panel | conversation, edge to edge, divided by hairlines
+ * (no floating panes, no gutters, no pane shadows or radius, no textures).
+ * Every size and font comes from the token layer (packages/tokens): the new
+ * semantic names (--size-*, --radius-row, --type-*, --tint, --row-fill, --edge,
+ * --hairline) draw the shell.
+ * Fire's own pieces (the floor, transcript, consent card and dock) keep Fire's
+ * names and Fire's CSS; nothing here reaches into them.
+ *
+ * Two values are Petals' own, not yet in packages/tokens: the fold motion,
+ * head.settle (--joy-dur-settle .56s, --joy-ease-settle
+ * cubic-bezier(.16, 1, .3, 1)). It opens and closes sections and workspaces and
+ * folds the whole panel to the rail. Row text is the item pair (--type-item and
+ * its tone for the name; --type-item-secondary and its quieter tone for the time
+ * and the agent mark): the same tokens as the model and permission overlays (was
+ * --body-medium-size, the transcript's 15px). */
+
+@import './view-text-area.css';
+@import './bot-page/bot-page.css';
+@import './bot-page/settings/bot-settings.css';
+
+/* A held sash's size, written on the few elements that read it (panel-width.ts). Not inherited: a size the whole window
+   inherits restyles every element on every move of the pointer. */
+@property --fm-panel-width-held { syntax: '*'; inherits: false; }
+@property --fm-panel-height-held { syntax: '*'; inherits: false; }
+@property --fm-tools-width-held { syntax: '*'; inherits: false; }
+/* The phone sheet's offset under the finger, on the rail and the panel only (CompanionShell.tsx, sheetDrag). */
+@property --fm-sheet-drag { syntax: '*'; inherits: false; }
+
+/* What the user selects is the theme's: the band the voice lights as it speaks, one step stronger (--text-selection,
+   presentation.ts selectionPaint); the words keep their colour. The terminal and the file editor take the same token
+   (terminal-palette.ts, monaco-token-theme.ts). The composer keeps the system's selection: its pixels are frozen. Chromium
+   (Windows, Linux) passes ::selection from parent to child, so the dock names the system colour itself; WebKit draws the
+   same pixels either way. apps/fire/test/selection-colour.test.mts holds every ::selection in Fire to this pair.
+   A theme without the token (a made theme's CSS compiled before it existed, until the page compiles it again) selects
+   in the system colour: an unset var() would leave the selection transparent, made but never seen. */
+:not(.se-control-dock, .se-control-dock *)::selection { background-color: var(--text-selection, Highlight); }
+.se-control-dock::selection, .se-control-dock ::selection { background-color: Highlight; }
+
+.fm-shell {
+  --fm-settle-duration: .56s;
+  --fm-settle-ease: cubic-bezier(.16, 1, .3, 1);
+  --fm-row-font: var(--type-item);
+  --fm-rail-track: var(--size-rail);
+  --fm-panel-usual: var(--size-sidebar);
+  /* Orca's sidebar limits and the center space it reserves beside the tools. */
+  --fm-orca-sidebar-min: 220px; /* ui-gate-ok: Orca's minimum for both sidebars */
+  --fm-orca-projects-max: 500px; /* ui-gate-ok: Orca's left sidebar drag maximum */
+  --fm-orca-center-min: 320px; /* ui-gate-ok: Orca's per-viewport right sidebar reserve */
+  --fm-center-reserve: var(--size-float);
+  /* A manually opened panel at a narrow viewport still starts at its usual size. */
+  --fm-panel-fit-floor: var(--fm-panel-usual);
+  /* The panel's limits; a held sash writes the same clamp with its size in it (panel-width.ts, HELD). */
+  --fm-panel-lo: var(--fm-panel-min, var(--fm-panel-default-min, var(--fm-orca-sidebar-min)));
+  --fm-panel-hi: min(var(--fm-panel-max, var(--fm-panel-default-max, var(--fm-orca-projects-max))),
+    max(var(--fm-panel-fit-floor), 100dvw - var(--fm-rail-track) - var(--fm-center-reserve)));
+  --fm-panel: clamp(var(--fm-panel-lo), var(--fm-panel-width, var(--fm-panel-usual)), var(--fm-panel-hi));
+  --fm-panel-track: var(--fm-panel);
+  /* An unset height leaves the layout's own fixed or weighted track in charge. */
+  --fm-panel-height-lo: var(--fm-panel-min, var(--fm-orca-sidebar-min));
+  --fm-panel-height-hi: min(var(--fm-panel-max, 100dvh), 100dvh - var(--size-control));
+  --fm-panel-height-track: clamp(var(--fm-panel-height-lo), var(--fm-panel-height), var(--fm-panel-height-hi));
+  position: relative;
+  /* the layout's root: its rows and columns come from the layout file (fire.json: rail | panel | panes, the usage strip below) */
+  display: grid;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--text-primary);
+  font: var(--type-ui);
+}
+/* A door with a panel of its own keeps its existing sizing range. */
+.fm-shell[data-own-panel] {
+  --fm-panel-default-min: var(--fm-panel-usual);
+  --fm-panel-default-max: calc(2 * var(--fm-panel-usual));
+}
+.fm-shell[data-tools-open] {
+  --fm-panel-fit-floor: var(--fm-orca-sidebar-min);
+  --fm-center-reserve: max(var(--size-float), var(--fm-orca-center-min) + var(--fm-orca-sidebar-min) + var(--size-rail));
+}
+/* Fold and unfold the track holding the side panel. */
+.fm-shell[data-layout-axis='row'], .fm-shell [data-layout-axis='row'] {
+  transition: grid-template-columns var(--fm-settle-duration) var(--fm-settle-ease);
+}
+.fm-shell [data-layout-axis='column']:has(> .fm-sidebar),
+.fm-shell[data-layout-axis='column']:has(> .fm-sidebar) {
+  transition: grid-template-rows var(--fm-settle-duration) var(--fm-settle-ease);
+}
+@media (prefers-reduced-motion: reduce) { .fm-shell { --fm-settle-duration: 0s; } }
+/* while the sash is held the width follows the hand, with no motion */
+.fm-shell[data-sizing] { user-select: none; }
+.fm-shell[data-sizing='row'] { cursor: col-resize; }
+.fm-shell[data-sizing='column'] { cursor: row-resize; }
+.fm-shell[data-sizing][data-layout-axis], .fm-shell[data-sizing] [data-layout-axis][data-layout-node] { transition: none; }
+/* folded to the rail: the panel's column runs out with the same motion; its contents
+   keep their width and are clipped as the column closes, then the panel is hidden */
+.fm-shell[data-panel='closed'], .fm-shell[data-sidebar-center-fill] {
+  --fm-panel-track: 0px;
+  --fm-panel-height-track: 0px;
+}
+
+/* ── rail ─────────────────────────────────────────────────────────────── */
+.fm-rail {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  background: var(--surface-card);
+  border-right: var(--stroke) solid var(--hairline);
+}
+.fm-rail-spacer { flex: 1; }
+/* Under the panel button, one icon per connected home with its app's logo, Orca
+   always, the picked one pressed; then the "+" that opens the setup card */
+.fm-rail-homes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: var(--stroke) solid var(--hairline);
+}
+.fm-icon--home img, .fm-icon--home svg { border-radius: var(--radius-sm); }
+/* an app on its way: a loading ring while it connects; a still ring in the warning colour when it's stuck */
+.fm-icon--home[data-progress]::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--space-1) / 2);
+  border: var(--stroke-heavy) solid var(--hairline);
+  border-top-color: var(--accent);
+  border-radius: var(--radius-pill);
+  pointer-events: none;
+  animation: fm-home-ring 0.9s linear infinite;
+}
+.fm-icon--home[data-progress='stuck']::after { border-color: var(--status-warning); animation: none; }
+.fm-icon--home[data-progress] img, .fm-icon--home[data-progress] svg { opacity: var(--opacity-hover, 0.8); }
+@keyframes fm-home-ring { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .fm-icon--home[data-progress='busy']::after { animation-duration: 3s; } }
+
+/* the setup card, in the overlay language: the message to paste, Copy, then the live progress */
+.fm-menu.fm-connect, .fm-menu.fm-home-progress, .fm-menu.fm-home-menu {
+  top: var(--space-2);
+  bottom: auto;
+  width: var(--overlay-width-panel);
+  max-height: calc(100vh - 2 * var(--space-2));
+  overflow: auto;
+}
+.fm-connect-lead { margin: 0; padding: var(--overlay-item-padding); }
+.fm-connect-actions { display: flex; align-items: center; gap: var(--space-2); }
+.fm-connect-actions[data-has-secondary] .fm-connect-copy { flex: none; }
+.fm-connect-actions[data-has-secondary] .fm-overlay-control {
+  height: auto;
+  min-height: var(--overlay-control-height);
+  padding-block: var(--space-1);
+}
+.fm-connect-copy {
+  height: var(--overlay-control-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: var(--action-primary);
+  color: var(--action-primary-foreground);
+  font: var(--type-item);
+  cursor: pointer;
+}
+.fm-connect-copy:hover { background: var(--action-primary-hover); }
+.fm-connect-copy:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-connect-note, .fm-connect-reason { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+.fm-connect-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--overlay-item-padding);
+  list-style: none;
+}
+.fm-connect-progress li { display: flex; flex-direction: column; gap: var(--space-1); }
+.fm-connect-progress li[data-state='connected'] > span:first-child { color: var(--status-success); }
+.fm-home-progress [data-state='connected'] { color: var(--status-success); }
+/* the agent's own chat, read-only, in the transcript's look: who (small capitals), then the words */
+.fm-setup-chat { display: flex; flex-direction: column; gap: var(--space-2); max-height: 16rem; overflow: auto;
+  padding-top: var(--space-2); border-top: var(--overlay-divider); }
+.fm-setup-msg { display: flex; flex-direction: column; gap: var(--space-1); padding-inline: var(--space-2); }
+.fm-setup-msg[data-role='assistant'] { border-left: var(--stroke-heavy) solid var(--accent); }
+.fm-setup-who { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); text-transform: uppercase; letter-spacing: 0.08em; }
+.fm-setup-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fm-menu.fm-home-menu { width: var(--overlay-width-menu); }
+/* The app's menu is the plain overlay (the warning tint was see-through in dark themes). Disconnect asks
+   once in Fire's close-confirm language (chat-lifecycle's lifecycle.css, .fm-close-confirm): only its action button
+   carries the warning tone; Cancel is the overlay's plain control. */
+.fm-home-menu[data-tone='warning'] .fm-home-menu-go { border-color: transparent; background: var(--status-error); color: var(--overlay-surface); }
+.fm-home-menu[data-tone='warning'] .fm-home-menu-go:hover { background: var(--status-error); opacity: var(--opacity-hover); }
+.fm-home-menu-cancel {
+  width: auto;
+  height: var(--overlay-control-height);
+  padding: 0 var(--space-2);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+}
+.fm-home-menu-cancel:hover { background: var(--overlay-item-hover); }
+.fm-icon {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: var(--size-row);
+  height: var(--size-row);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--size-icon);
+  cursor: pointer;
+}
+.fm-icon svg { width: 1em; height: 1em; }
+.fm-icon::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--tint);
+  opacity: 0;
+  transition: opacity var(--touch-duration) var(--touch-ease-color);
+}
+.fm-icon:hover::before, .fm-icon[aria-pressed='true']::before, .fm-icon[aria-expanded='true']::before { opacity: 1; }
+.fm-icon:hover, .fm-icon[aria-pressed='true'], .fm-icon[aria-expanded='true'] { color: var(--text-primary); }
+.fm-icon:focus-visible { outline: var(--stroke-heavy) solid var(--border-focus); outline-offset: var(--stroke); }
+.fm-icon-badge {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  width: var(--size-dot);
+  height: var(--size-dot);
+  border-radius: var(--radius-pill);
+  background: var(--status-warning);
+}
+
+/* the update link (UpdateLink.tsx; Codex's rail pattern): at the rail's foot, a rail cell holding a small filled accent
+   circle with the download glyph, shown only while a newer release is ready */
+.fm-update-link-mark {
+  display: grid;
+  place-items: center;
+  width: calc(var(--size-row) - var(--space-2));
+  height: calc(var(--size-row) - var(--space-2));
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-size: var(--size-icon-small);
+  transition: background var(--touch-duration) var(--touch-ease-color);
+}
+.fm-update-link:hover .fm-update-link-mark { background: var(--accent-hover); }
+.fm-update-link:disabled { cursor: default; }
+.fm-update-link:disabled .fm-update-link-mark { opacity: var(--opacity-hover, 0.8); }
+/* the window while Fire restarts or reloads into the update (UpdatingLine.tsx): the page's own background over
+   everything, one quiet line in its centre, until the new page replaces it */
+.fm-updating {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-menu);
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: var(--background);
+}
+.fm-updating-line {
+  margin: 0;
+  font: var(--type-ui);
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* the rail's appearance menu (Fire's appearance controller: theme × mode), in the overlay language
+   (overlay.css: .fm-overlay--menu, .fm-overlay-label, .fm-overlay-item, .fm-overlay-divider) */
+.fm-menu {
+  position: absolute;
+  left: calc(100% + var(--space-2));
+  bottom: var(--space-2);
+  z-index: var(--layer-menu);
+  display: flex;
+  width: var(--overlay-width-menu);
+  max-width: calc(100vw - 2 * var(--space-2));
+  flex-direction: column;
+  gap: var(--overlay-gap);
+  padding: var(--overlay-padding);
+  background: var(--overlay-surface);
+  color: var(--type-item-tone);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+  font: var(--type-item);
+}
+.fm-menu-head {
+  padding: var(--overlay-item-padding);
+  color: var(--overlay-label-tone);
+  font: var(--overlay-label);
+}
+/* a later section's label: a little space above it, no line */
+.fm-menu-item + .fm-menu-head { margin-top: var(--overlay-padding); }
+.fm-menu-item {
+  display: flex;
+  width: 100%;
+  min-height: var(--overlay-row-height);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--overlay-item-padding);
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  text-align: left;
+  cursor: pointer;
+}
+.fm-menu-item:hover,
+.fm-menu-item:focus-visible { background: var(--overlay-item-hover); }
+.fm-menu-item[aria-checked='true'] { background: var(--overlay-item-selected); }
+.fm-menu-item[aria-checked='true']::after { content: '✓'; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+.fm-menu-item:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+
+/* ── panel ────────────────────────────────────────────────────────────── */
+.fm-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface-card);
+  box-shadow: inset calc(-1 * var(--stroke)) 0 0 var(--hairline);
+  transition: visibility 0s;
+}
+.fm-sidebar > * { width: var(--fm-panel-width-held, var(--fm-panel)); }
+/* a layout with the panel on the panes' far side: its hairline faces the panes, and it folds
+   toward the window's edge, its contents clipped from the panes' side */
+.fm-shell[data-panel-axis='row'][data-panel-side='end'] .fm-sidebar {
+  box-shadow: inset var(--stroke) 0 0 var(--hairline);
+  align-items: flex-end;
+}
+.fm-shell[data-panel-axis='column'] .fm-sidebar {
+  box-shadow: inset 0 calc(-1 * var(--stroke)) 0 var(--hairline);
+}
+.fm-shell[data-panel-axis='column'][data-panel-side='end'] .fm-sidebar {
+  box-shadow: inset 0 var(--stroke) 0 var(--hairline);
+}
+.fm-shell[data-panel-axis='column'] .fm-sidebar > * { width: 100%; }
+.fm-shell[data-panel='closed'] .fm-sidebar {
+  visibility: hidden;
+  transition: visibility 0s var(--fm-settle-duration) allow-discrete;
+}
+.fm-sidebar:has([data-center-fill]) { visibility: hidden; }
+
+/* The sash keeps Fire's hairline and reveals its accent under the hand. */
+.fm-sash {
+  /* Keep the full hit width clear of the opposite edge while the panel unfolds. */
+  --fm-sash-inset: min(calc(-1 * var(--space-1)), 100% - var(--space-2));
+  position: absolute;
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: none;
+}
+.fm-sash[data-sash-axis='row'] { inset-block: 0; width: var(--space-2); cursor: col-resize; }
+.fm-sash[data-sash-axis='row'][data-sash-side='start'] { inset-inline-end: var(--fm-sash-inset); }
+.fm-sash[data-sash-axis='row'][data-sash-side='end'] { inset-inline-start: var(--fm-sash-inset); }
+.fm-sash[data-sash-axis='column'] { inset-inline: 0; height: var(--space-2); cursor: row-resize; }
+.fm-sash[data-sash-axis='column'][data-sash-side='start'] { inset-block-end: var(--fm-sash-inset); }
+.fm-sash[data-sash-axis='column'][data-sash-side='end'] { inset-block-start: var(--fm-sash-inset); }
+.fm-sash-line { background: var(--accent); visibility: hidden; }
+.fm-sash[data-sash-axis='row'] .fm-sash-line { width: var(--stroke-heavy); height: 100%; }
+.fm-sash[data-sash-axis='column'] .fm-sash-line { width: 100%; height: var(--stroke-heavy); }
+.fm-sash:hover .fm-sash-line, .fm-sash[data-dragging] .fm-sash-line { visibility: visible; }
+/* A finger grabs Apple's 44 pt across the edge (iPad); the line it shows stays the same. A mouse keeps the
+   narrow strip, so a Mac is unchanged. */
+@media (pointer: coarse) {
+  .fm-sash::before { content: ''; position: absolute; }
+  .fm-sash[data-sash-axis='row']::before { inset-block: 0; inset-inline-start: 50%; width: var(--size-touch); transform: translateX(-50%); }
+  .fm-sash[data-sash-axis='column']::before { inset-inline: 0; inset-block-start: 50%; height: var(--size-touch); transform: translateY(-50%); }
+}
+.fm-shell[data-panel='closed'] .fm-sash[data-sash-size^='panel-'],
+.fm-shell[data-sidebar-center-fill] .fm-sash[data-sash-size^='panel-'] { display: none; }
+.fm-sidehead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--size-control);
+  padding: 0 var(--space-4);
+}
+/* Fire's mark exactly as top-bar.css draws it (.brand-fire) */
+.fm-brand { display: inline-flex; align-items: flex-end; min-width: 0; }
+.fm-filter { flex: none; padding: 0 var(--space-2) var(--space-2); }
+.fm-filter input {
+  width: 100%;
+  height: var(--size-row);
+  padding: 0 var(--space-2);
+  border: var(--stroke) solid var(--hairline);
+  border-radius: var(--radius-row);
+  background: var(--tint);
+  color: var(--text-primary);
+  font: var(--fm-row-font);
+  outline: none;
+}
+.fm-filter input::placeholder { color: var(--text-tertiary); }
+.fm-filter input:focus { border-color: var(--border-focus); background: transparent; }
+/* No browser clear button (Chrome drew its own blue x, off the tokens); Orca's search field has none,
+   and Escape empties the field (OrcaPanel.tsx). */
+.fm-filter input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+.fm-sidebody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  padding: 0 var(--space-2) var(--space-6);
+}
+
+/* section head: the tinted band, the panel's full width */
+.fm-shead {
+  flex: none;
+  height: var(--size-row);
+  margin: 0 calc(-1 * var(--space-2));
+}
+.fm-shead-button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--space-4);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.fm-shead-button:hover { color: var(--text-primary); }
+/* The rows' inset token ring (was the browser's blue one) */
+.fm-shead-button:focus-visible { outline: var(--stroke-heavy) solid var(--border-focus); outline-offset: calc(-1 * var(--stroke-heavy)); }
+.fm-shead-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-shead-count { margin-left: auto; font: var(--type-meta); letter-spacing: normal; text-transform: none; color: var(--text-tertiary); }
+.fm-fold-inner { display: flex; flex-direction: column; }
+.fm-section > .fm-fold > .fm-fold-inner { padding: var(--space-1) 0; }
+
+/* head.settle (Petals'): what folds stays in the page and its height runs out on a
+   long slowing, with no bounce. Folding, it's clipped at once; opening, only once it's open. */
+.fm-fold {
+  interpolate-size: allow-keywords;
+  height: auto;
+  overflow: visible;
+  transition:
+    height var(--fm-settle-duration) var(--fm-settle-ease),
+    overflow 0s var(--fm-settle-duration) allow-discrete,
+    visibility 0s;
+}
+.fm-fold[data-folded] {
+  height: 0px;
+  overflow: hidden;
+  visibility: hidden;
+  transition:
+    height var(--fm-settle-duration) var(--fm-settle-ease),
+    overflow 0s allow-discrete,
+    visibility 0s var(--fm-settle-duration) allow-discrete;
+}
+.fm-caret { flex: none; width: var(--icon-md); height: var(--icon-md); transition: rotate var(--touch-duration) var(--touch-ease-color); rotate: -90deg; }
+[aria-expanded='true'] > .fm-caret { rotate: 0deg; }
+
+/* rows: one row high, the words cut with an ellipsis, details on the right */
+.fm-row {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: var(--size-row);
+  padding: 0 var(--space-2) 0 calc(var(--space-2) + var(--fm-depth, 0) * (var(--icon-md) + var(--space-2)));
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--fm-row-font);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* a workspace: Orca's branch mark, quiet, between its caret and its name */
+.fm-ws-icon { flex: none; width: var(--size-icon-small); height: var(--size-icon-small); color: var(--text-tertiary); }
+/* Depth (--fm-depth, set per row): each level starts one caret and one gap further in, so a chat's
+   glyph lines up under its workspace's branch mark, and a nested workspace's caret does too. */
+.fm-row::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: var(--stroke) solid transparent;
+  border-radius: inherit;
+  background: var(--tint);
+  opacity: 0;
+  transition: opacity var(--touch-duration) var(--touch-ease-color);
+}
+.fm-row:hover::before { opacity: 1; }
+/* the current row: the token preview's row card (row fill and its edge), flat */
+.fm-row[aria-current='true']::before { opacity: 1; background: var(--row-fill); border-color: var(--edge); }
+.fm-row:focus-visible { outline: var(--stroke-heavy) solid var(--border-focus); outline-offset: calc(-1 * var(--stroke-heavy)); }
+.fm-row[aria-disabled='true'] { cursor: default; }
+.fm-row[aria-disabled='true'] .fm-label, .fm-row[aria-disabled='true'] .fm-glyph { opacity: var(--opacity-muted); }
+.fm-row--muted .fm-label { color: var(--text-tertiary); }
+.fm-row--workspace .fm-label { color: var(--type-item-secondary-tone); }
+.fm-row--workspace .fm-caret, .fm-row--muted .fm-caret { color: var(--text-tertiary); }
+.fm-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* A filter that matches nothing. Orca's empty state (PaletteState: centred, the title, then a quieter
+   hint), drawn with the panel's own item pair. */
+.fm-empty { padding: var(--space-6) var(--space-3); text-align: center; }
+.fm-empty__title { margin: 0; font: var(--type-item); color: var(--type-item-tone); }
+.fm-empty__hint { margin: var(--space-1) 0 0; font: var(--type-item-secondary); color: var(--type-item-secondary-tone); }
+.fm-trail { flex: none; min-width: var(--space-6); text-align: right; font: var(--type-item-secondary); font-variant-numeric: tabular-nums; color: var(--type-item-secondary-tone); }
+.fm-glyph {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--fm-glyph-size, var(--size-badge));
+  height: var(--fm-glyph-size, var(--size-badge));
+  border-radius: var(--radius-badge);
+  background: var(--tint);
+  outline: var(--stroke) solid var(--edge);
+  color: var(--type-item-secondary-tone);
+  font: var(--type-badge);
+}
+
+/* The stroke around a logo, its chat's context used, as the composer's wheel draws
+   it (the same proportion from the top, clockwise; the same quiet tone, red past the same threshold), one stroke
+   around the logo's slot. It eases in when its numbers land and eases between readings. */
+.fm-sidebar { --fm-ring-out: calc(2 * var(--stroke)); }
+.fm-glyph > .fm-context-ring {
+  position: absolute;
+  inset: calc(-1 * var(--fm-ring-out));
+  width: calc(var(--fm-glyph-size, var(--size-badge)) + 2 * var(--fm-ring-out));
+  height: calc(var(--fm-glyph-size, var(--size-badge)) + 2 * var(--fm-ring-out));
+  rotate: -90deg;
+  overflow: visible;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--standard-ease);
+}
+@starting-style { .fm-glyph > .fm-context-ring { opacity: 0; } }
+.fm-context-ring-track, .fm-context-ring-fill { fill: none; stroke-width: 1.25; }
+.fm-context-ring-track { stroke: var(--edge); }
+.fm-context-ring-fill {
+  stroke: var(--text-tertiary);
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: var(--fm-context-left);
+  transition: stroke-dashoffset var(--duration-fast) var(--standard-ease), stroke var(--duration-fast) var(--standard-ease);
+}
+.fm-context-ring[data-critical] .fm-context-ring-fill { stroke: var(--status-error); }
+
+/* The same row in a compact, divided group (another app's cards). */
+.fm-row[data-density='compact'] {
+  --fm-glyph-size: var(--icon-md);
+  --fm-ring-out: var(--stroke);
+  height: var(--space-6);
+  font-size: var(--font-size-xs);
+}
+.fm-row[data-density='compact'] .fm-glyph { background: transparent; outline: 0; border-radius: 0; }
+.fm-row[data-density='compact'] .fm-glyph > :not(.fm-context-ring) { width: calc(var(--fm-glyph-size) * 0.75); height: calc(var(--fm-glyph-size) * 0.75); }
+.fm-row[data-density='compact']:has(.fm-row-facts) { height: var(--space-6); min-height: 0; padding-block: 0; }
+.fm-row[data-density='compact'] .fm-row-text { display: flex; align-items: center; gap: var(--space-2); }
+.fm-row[data-density='compact'] .fm-row-facts { font: inherit; max-width: 50%; }
+.fm-row[data-divided] { border-top: var(--overlay-divider); border-radius: 0; }
+
+/* A coordinator's workers hang from its logo on quiet tree lines: a stub under its logo, a branch
+   to each worker's logo (├, and └ for the last), and the line of a coordinator further up passing by (a rail). The
+   x of a level is the centre of the logo of a row at that depth. */
+.fm-crew-lines { position: absolute; inset: 0; pointer-events: none; }
+.fm-crew-rail, .fm-crew-branch, .fm-crew-stub {
+  --fm-crew-x: calc(var(--space-2) + var(--fm-crew-at) * (var(--icon-md) + var(--space-2)) + var(--size-badge) / 2 - var(--stroke) / 2);
+  position: absolute;
+  left: var(--fm-crew-x);
+}
+.fm-crew-rail { top: 0; bottom: 0; width: var(--stroke); background: var(--hairline); }
+.fm-crew-stub { top: calc(50% + var(--size-badge) / 2 + var(--fm-ring-out) + var(--space-1) / 2); bottom: 0; width: var(--stroke); background: var(--hairline); }
+.fm-crew-branch {
+  top: 0;
+  height: calc(50% + var(--stroke) / 2);
+  width: calc(var(--icon-md) + var(--space-2) - var(--size-badge) / 2 - var(--fm-ring-out) - var(--space-1) / 2);
+  border-bottom: var(--stroke) solid var(--hairline);
+}
+.fm-crew-branch[data-last] { border-left: var(--stroke) solid var(--hairline); border-bottom-left-radius: var(--space-1); }
+
+/* A row's title edits where it stands, in the title's own type and tone; no
+   fill, no stroke, no padding, no size change; a caret and a selection only. */
+.fm-row > .fm-rename-input {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--type-item-tone);
+  font: inherit;
+  line-height: inherit;
+  outline: 0;
+}
+/* while the title is edited, the row has no (x) over its age: its light and age stay where they were */
+.fm-row-wrap:hover > .fm-row:has(> .fm-rename-input) :is(.fm-dot, .fm-trail),
+.fm-row-wrap:focus-within > .fm-row:has(> .fm-rename-input) :is(.fm-dot, .fm-trail) { visibility: visible; }
+
+/* status: working (with its halo, breathing), needs you (a permission or a question: one light); a ring when the
+   chat isn't on a turn: a background task runs, or it finished with an error */
+.fm-dot { flex: none; width: var(--size-dot); height: var(--size-dot); border-radius: var(--radius-pill); }
+.fm-dot[data-s='working'] {
+  background: var(--status-progress);
+  box-shadow: 0 0 0 var(--size-dot-halo) color-mix(in srgb, var(--status-progress) 22%, transparent);
+  animation: fm-pulse 2s var(--touch-ease-color) infinite;
+}
+.fm-dot[data-s='working'][data-background] { background: transparent; box-shadow: inset 0 0 0 var(--stroke-heavy) var(--status-progress); animation: none; }
+.fm-dot[data-s='blocked'], .fm-dot[data-s='waiting'] { background: var(--status-error); }
+.fm-dot[data-s='failed'] { box-shadow: inset 0 0 0 var(--stroke-heavy) var(--status-error); }
+/* Orca's organization: Orca's agent rows draw a dot for every state (AgentStateDot), Orca's names in data-s */
+.fm-dot[data-s='monitoring'] { box-shadow: inset 0 0 0 var(--stroke-heavy) var(--status-progress); }
+.fm-dot[data-s='done'] { background: var(--status-success); }
+.fm-dot[data-s='interrupted'] { box-shadow: inset 0 0 0 var(--stroke-heavy) var(--status-warning); }
+.fm-dot:is([data-s='idle'], [data-s='unverifiable'], [data-s='unconfirmed']) { box-shadow: inset 0 0 0 var(--stroke-heavy) var(--type-item-secondary-tone); }
+/* "+N": the child agents folded under an Orca agent row */
+.fm-row-children { flex: none; color: var(--type-item-secondary-tone); font-variant-numeric: tabular-nums; }
+@keyframes fm-pulse { 50% { opacity: var(--opacity-dimmed); } }
+/* A working chat's logo breathes at the light's own pulse, in the row and in the tab alike (one mark). */
+.fm-glyph[data-working] { animation: fm-pulse var(--duration-pulse) var(--touch-ease-color) infinite; }
+@media (prefers-reduced-motion: reduce) { .fm-glyph[data-working] { animation: none; } }
+.fm-unheard { display: inline-grid; flex: none; place-items: center; color: var(--accent-text); }
+.fm-unheard svg { width: var(--icon-md); height: var(--icon-md); }
+@media (prefers-reduced-motion: reduce) { .fm-dot { animation: none !important; } }
+
+/* the key: its summary a quiet overlay row; open, the legend is an overlay card over the list, just above it
+   (overlay.css: .fm-overlay, .fm-overlay-item) */
+.fm-key {
+  position: relative;
+  flex: none;
+  padding: var(--overlay-padding) var(--space-2);
+  border-top: var(--stroke) solid var(--hairline);
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+}
+.fm-key summary {
+  display: list-item;
+  padding: calc((var(--overlay-row-height) - var(--font-size-sm) * var(--line-height-snug)) / 2) var(--space-2);
+  border-radius: var(--overlay-item-radius);
+  list-style-position: inside;
+  cursor: pointer;
+}
+.fm-key summary:hover,
+.fm-key[open] summary { background: var(--overlay-item-hover); color: var(--type-item-tone); }
+.fm-key summary:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-key ul {
+  position: absolute;
+  right: var(--space-2);
+  bottom: calc(100% + var(--overlay-padding));
+  left: var(--space-2);
+  z-index: var(--layer-menu);
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: var(--overlay-padding);
+  list-style: none;
+  background: var(--overlay-surface);
+  color: var(--type-item-tone);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+  font: var(--type-item);
+}
+.fm-key li {
+  display: flex;
+  min-height: var(--overlay-row-height);
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--overlay-item-padding);
+}
+/* each mark in one column, as wide as a ringed logo, so every line's words start together */
+.fm-key-mark { display: inline-grid; flex: none; place-items: center; width: calc(var(--size-badge) + 2 * var(--fm-ring-out)); }
+.fm-key li:has(.fm-key-mark:empty) { color: var(--type-item-secondary-tone); }
+.fm-key-glyph { width: var(--size-badge); height: var(--size-badge); }
+/* Closed, the key's marks are hidden, so they stay still: its working light's pulse and its ring's fade-in, running
+   inside the closed details, kept the window drawing a frame 60 times a second at idle (docs/perf-ui-lag.md, cause 6).
+   Open, they move as before. */
+.fm-key:not([open]) ul * { animation: none !important; transition: none !important; }
+.fm-key-branch {
+  width: calc(var(--icon-md) + var(--space-2) - var(--size-badge) / 2);
+  height: calc(var(--size-badge) / 2);
+  translate: calc(var(--space-1) / 2) calc(-1 * var(--space-1));
+  border-left: var(--stroke) solid var(--hairline);
+  border-bottom: var(--stroke) solid var(--hairline);
+  border-bottom-left-radius: var(--space-1);
+}
+
+/* ── conversation: Fire's floor, as it is ─────────────────────────────── */
+.fm-main { display: flex; min-width: 0; min-height: 0; }
+.fm-main > * { flex: 1; min-width: 0; }
+.fm-main > .fm-section-detail { display: flex; min-width: 0; min-height: 0; }
+.fm-main > .fm-section-detail:empty { display: none; }
+/* data-section-detail: the detail isn't empty (CompanionShell; a `:has()` here made every added node restyle the window) */
+.fm-main[data-section-detail] > :not(.fm-section-detail, .fm-context-frame, .fm-context-rail) { display: none; }
+.fm-main[data-terminal-open] > :not(.fm-terminal-slot, .fm-context-frame, .fm-context-rail) { display: none; }
+/* The composer box keeps Fire's own place in the dock: --space-3 (Fire's --s3 margin) under the status row,
+   whose faint bottom line (control-dock.css: the status widget's ::after while the listening wave shows) is
+   the edge the box must not cross. Only the gap below grows, to --space-3 + --space-4, so the
+   "where" line under the box (ChatWorkspaceLine.tsx, placed in that gap) keeps the room it had. Before this
+   the box was moved up by --space-4 (a translate, it was --space-2 before that), 4 px more than the
+   --space-3 above it, so its top edge sat over the line in every layout. The dock is --space-4 taller now;
+   Fire's composer, the dock's rows and the voice bay are as they are. */
+.fm-main [data-widget='control-dock'] .se-text-composer-widget { margin-bottom: calc(var(--space-3) + var(--space-4)); }
+/* narrow windows: the panel starts closed and, opened, still sits beside the
+   conversation (no panel over a panel). The breakpoint is the token preview's 860 px;
+   a media query cannot read a custom property, so it is the one literal here. */
+@media (max-width: 53.75rem) {
+  .fm-shell[data-panel='auto'] { --fm-panel-track: 0px; --fm-panel-height-track: 0px; }
+  .fm-shell[data-panel='auto'] .fm-sidebar { visibility: hidden; }
+  .fm-shell[data-panel='auto'] .fm-sash[data-sash-size^='panel-'] { display: none; }
+}
+.fm-key li.fm-key-close { min-height: 0; padding: 0; }
+.fm-key summary { display: flex; align-items: center; justify-content: space-between; }
+.fm-key-caret { width: var(--icon-menu); height: var(--icon-menu); transition: transform var(--touch-duration) var(--touch-ease); }
+.fm-key[open] .fm-key-caret { transform: rotate(180deg); }
+.fm-home-menu .fm-connect-actions { padding: var(--overlay-item-padding); }
+
+/* ── the screen's safe areas, one set of names for every rule that keeps clear of the status bar, the home indicator, a
+   notch or a window's controls. The system's own by default; Fire for iPad and iPhone may set them on the root, and the
+   UI gate's tablet pass sets them there to draw an iPad or an iPhone headless (tools/ui-gate/tablet.mjs). ── */
+:root {
+  --fm-safe-top: env(safe-area-inset-top, 0px);
+  --fm-safe-right: env(safe-area-inset-right, 0px);
+  --fm-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --fm-safe-left: env(safe-area-inset-left, 0px);
+}
+
+/* ── the iPad's foot (Fire for iPad runs the page under the bottom safe area; the band above the page is the app's own,
+   apps/ios/Sources/PadEdges.swift) ──────────────────────────────────────────────────────────────────────────────────
+   The usage line keeps its look but sits down in the bottom safe area along the rounded bottom, its contents moved in
+   from the corners by the corner radius (--fm-screen-corner, set by the app: the window's own on iPadOS 26, the
+   screen's before; the band's height when the app can't read it). On iPadOS 26 the app is a window even when it fills
+   the screen, and the window's resize grip sits in the bottom-right corner, drawn along the window's corner and about
+   1.25 times its radius wide (19 pt at a corner of 18, 41 at 32, read in the iPadOS 26.4 Simulator); nothing in the
+   scene reports it, so the line's end keeps twice the corner radius from the edge. A Mac or desktop window reports no
+   inset and no corner and is unchanged (--space-3 at both ends); the phone has its own foot below. */
+:root:not([data-phone]) .fm-shell .fm-usage-strip {
+  --fm-edge-bottom: var(--fm-safe-bottom);
+  --fm-foot-corner: var(--fm-screen-corner, var(--fm-edge-bottom));
+  height: max(var(--space-6), var(--fm-edge-bottom));
+  padding-inline: max(var(--space-3), var(--fm-foot-corner))
+    max(var(--space-3), calc(var(--fm-foot-corner) * 2));
+}
+
+/* ── the phone ("feel native"; html[data-phone], phone.ts) ─────────────────────────────────────────
+   Nothing here reaches a Mac or a desktop browser: every rule needs the phone mark.
+   1. The page fills the screen (Fire for iPhone's web view runs under the status bar and the home indicator); the top
+      bar's colour runs up behind the status bar and everything sits inside the safe areas.
+   2. The usage strip is the screen's rounded foot: the safe area under the home indicator holds its small type.
+   3. The rail and the panel come up together as one sheet from the panel button at the top left, over almost the
+      whole screen; a chat picked, a tap outside, a swipe back or Escape puts it away. Its motion is the panel's own fold.
+   4. On top, the chat in view and nothing else: one pane (a split shows its focused pane), its tab alone in the bar. */
+:root[data-phone] .fm-shell {
+  --fm-rail-track: 0px;
+  --fm-panel-track: 0px;
+  --fm-panel-height-track: 0px;
+  /* the sheet leaves one rail's width of the chat beside it: where a tap puts it away */
+  --fm-sheet-width: calc(100vw - var(--size-rail)); /* ui-gate-ok: the screen's own width, which the sheet covers */
+  --fm-panel: calc(var(--fm-sheet-width) - var(--size-rail) - var(--fm-safe-left));
+  padding: var(--fm-safe-top) var(--fm-safe-right) 0 var(--fm-safe-left);
+  background: var(--orca-tab-bar, var(--surface-card));
+}
+:root[data-phone] .fm-shell .fm-sash { display: none; }
+/* the rail and the panel leave the row for the sheet, so the conversation keeps its own column (the panes' track) */
+:root[data-phone] .fm-shell .fm-main { grid-column: -2 / -1; }
+
+/* 3. the sheet: the rail, then the panel, sliding in from the left edge and following a finger that swipes it back */
+:root[data-phone] .fm-shell .fm-rail,
+:root[data-phone] .fm-shell .fm-sidebar {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  z-index: calc(var(--layer-window) + 1);
+  visibility: hidden;
+  transform: translateX(calc(-1 * var(--fm-sheet-width) - var(--fm-safe-left)));
+  transition: transform var(--fm-settle-duration) var(--fm-settle-ease), visibility 0s var(--fm-settle-duration);
+}
+:root[data-phone] .fm-shell .fm-rail {
+  left: 0;
+  width: calc(var(--size-rail) + var(--fm-safe-left));
+  /* one above the panel: the rail's own menus and cards (Appearance, Pair a phone, the + card) open over the panel */
+  z-index: calc(var(--layer-window) + 2);
+  padding: calc(var(--fm-safe-top) + var(--space-2)) var(--space-2) calc(var(--fm-safe-bottom) + var(--space-2)) calc(var(--fm-safe-left) + var(--space-2));
+}
+:root[data-phone] .fm-shell .fm-sidebar {
+  left: calc(var(--size-rail) + var(--fm-safe-left));
+  width: var(--fm-panel);
+  padding: var(--fm-safe-top) 0 var(--fm-safe-bottom);
+  box-shadow: var(--overlay-shadow);
+}
+:root[data-phone] .fm-shell[data-sheet='open'] .fm-rail,
+:root[data-phone] .fm-shell[data-sheet='open'] .fm-sidebar {
+  visibility: visible;
+  transform: translateX(var(--fm-sheet-drag, 0px));
+  transition: transform var(--fm-settle-duration) var(--fm-settle-ease), visibility 0s;
+}
+:root[data-phone] .fm-shell[data-sheet-dragging] :is(.fm-rail, .fm-sidebar, .fm-phone-scrim) { transition: none; }
+/* the chat beside the sheet: the theme's own scrim, a tap away from the chat */
+.fm-phone-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-window);
+  background: var(--overlay-backdrop, var(--surface-overlay));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--fm-settle-duration) var(--fm-settle-ease);
+}
+:root[data-phone] .fm-shell[data-sheet='open'] .fm-phone-scrim { opacity: 1; pointer-events: auto; }
+/* the panel button, at the top left of the bar, where the rail's own sits in the sheet (one place to open and close) */
+.fm-phone-sheet-button {
+  position: fixed;
+  top: var(--fm-safe-top);
+  left: var(--fm-safe-left);
+  z-index: var(--layer-line);
+  width: var(--size-control);
+  height: var(--size-control);
+  border-radius: 0;
+}
+
+/* 4. the bar: one pane, its chat's tab alone, as tall as a control, after the panel button */
+:root[data-phone] .fm-main .tab-group-split-resize-handle { display: none; }
+:root[data-phone] .fm-main div:has(> .tab-group-split-resize-handle):has([data-tab-group-id][data-focused]) > div:not(.tab-group-split-resize-handle):not(:has([data-tab-group-id][data-focused])) { display: none; }
+/* the pane left in view takes the whole width, whatever its share of the split (an inline flex the split writes) */
+:root[data-phone] .fm-main div:has(> .tab-group-split-resize-handle) > div { flex: 1 1 0% !important; }
+:root[data-phone] .fm-main [data-tab-group-id] { border: 0; opacity: 1 !important; }
+/* one pane in view: no mark for the focused one of a split */
+:root[data-phone] .fm-shell [data-tab-group-id][data-connected] .fm-rail-host::before { opacity: 0; }
+:root[data-phone] .fm-main [data-tab-group-strip-id] { height: var(--size-control); padding-inline-start: var(--size-control); }
+:root[data-phone] .fm-main [data-tab-group-strip-id] [role='tablist'] { flex: 1; width: auto; }
+:root[data-phone] .fm-main .terminal-tab-strip { border-right: 0; }
+:root[data-phone] .fm-main .terminal-tab-strip > :has(> [data-active='false']) { display: none; }
+:root[data-phone] .fm-main .terminal-tab-strip > :has(> [data-active='true']) { flex: 1; width: auto; max-width: none; min-width: 0; }
+:root[data-phone] .fm-main .terminal-tab-strip > * > [data-active='true'] { max-width: none; background: transparent; font: var(--type-item); }
+
+/* 2. the foot: the usage alone (UsageMeter short), its small type centred low in the home indicator's band, just above
+   the indicator, on the dock's own surface under the desktop's hairline; kept clear of the rounded corners
+   (--fm-screen-corner, the screen's corner radius, from the app). As tall as the home band, or as its contents need
+   where the band is shallower (an iPhone on its side: 21 pt), so the reading never slips under the hairline. */
+:root[data-phone] .fm-shell .fm-usage-strip {
+  height: auto;
+  min-height: max(var(--fm-safe-bottom), var(--space-4));
+  justify-content: center;
+  align-items: flex-end;
+  padding: 0 max(var(--space-8), var(--fm-screen-corner, var(--fm-safe-bottom))) var(--space-3);
+  background: var(--surface-card);
+}
+:root[data-phone] .fm-shell .fm-usage-trigger { padding-block: 0; }
+
+/* Orca workspace controls, in the panel's existing row and menu surfaces. */
+.fm-workspace-tools {
+  display: flex;
+  flex: none;
+  position: relative;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2) var(--space-2);
+}
+.fm-workspace-popover .fm-workspace-options {
+  right: var(--space-2);
+  left: var(--space-2);
+  min-width: 0;
+  max-height: 65vh; /* ui-gate-ok: keeps controls reachable on short windows */
+  overflow: auto;
+}
+.fm-ws-pref {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--overlay-item-padding);
+  color: var(--type-item-tone);
+  font: var(--type-item);
+}
+.fm-ws-pref input { accent-color: var(--accent); }
+.fm-ws-pref select,
+.fm-ws-projects input[type='search'],
+.fm-workspace-editor textarea {
+  color: var(--text-primary);
+  font: var(--type-item);
+  background: var(--overlay-surface);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  padding: var(--overlay-item-padding);
+}
+.fm-ws-pref select { margin-inline-start: auto; }
+.fm-ws-projects {
+  padding-block-start: var(--space-1);
+  border-block-start: var(--stroke) solid var(--overlay-edge);
+}
+.fm-ws-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: 0 var(--space-2) var(--space-2);
+}
+.fm-ws-chips .fm-ws-action {
+  width: auto;
+  display: flex;
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+  background: var(--tint);
+  font: var(--type-item);
+}
+.fm-workspace-palette {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+  border-block: var(--stroke) solid var(--overlay-edge);
+  background: var(--overlay-surface);
+}
+.fm-workspace-palette [role='listbox'] { overflow: auto; max-height: 40vh; /* ui-gate-ok: leaves space to reveal a workspace below the palette */ }
+.fm-workspace-result[aria-selected='true'],
+.fm-row--workspace[aria-current='true'] { background: var(--tint); }
+.fm-workspace-editor {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  background: var(--overlay-surface);
+}
+.fm-workspace-editor label {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+  font: var(--type-item);
+}
+.fm-workspace-editor textarea { resize: vertical; }
+.fm-ws-notice, .fm-ws-detail {
+  padding-inline: calc(var(--space-4) + var(--space-3) * var(--fm-depth, 0)) var(--space-2);
+  padding-block-end: var(--space-1);
+}
+.fm-ws-notice .fm-line {
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.fm-ws-notice .fm-line-text {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.fm-ws-notice .fm-line-text svg {
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+}
+.fm-ws-detail {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font: var(--type-item);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fm-ws-status { color: var(--text-secondary); font: var(--type-item); white-space: nowrap; }
+.fm-ws-unread {
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  color: var(--accent);
+}
+.fm-ws-drag { flex: none; cursor: grab; }
+
+/* The picked home's feature stack can scroll on a short window or phone. */
+.fm-rail-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  padding: var(--stroke-heavy);
+  margin-inline: calc(-1 * var(--stroke-heavy));
+}
+.fm-rail-sections .fm-icon,
+.fm-rail[data-sections] > :not(.fm-rail-sections, .fm-rail-spacer) { /* data-sections: CompanionShell, not `:has()` (see .fm-main) */
+  flex-shrink: 0;
+}
+
+.fm-home-section-body {
+  flex: 1;
+  overflow: auto;
+  font: var(--type-item);
+  color: var(--text-primary);
+}
+.fm-world-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+.fm-world-toolbar label {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: var(--space-2);
+  padding-inline: var(--space-2);
+  border: var(--stroke) solid var(--hairline);
+  border-radius: var(--radius-row);
+  color: var(--text-secondary);
+  background: var(--tint);
+}
+.fm-world-toolbar input {
+  width: 100%;
+  min-width: 0;
+  height: var(--size-row);
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+}
+.fm-world-toolbar :is(input, button):focus-visible,
+.fm-world :is(button, summary):focus-visible {
+  outline: var(--stroke-heavy) solid var(--border-focus);
+  outline-offset: calc(-1 * var(--stroke-heavy));
+}
+.fm-world-band {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-block: var(--stroke) solid var(--hairline);
+  background: var(--tint);
+  color: var(--text-secondary);
+  font: var(--type-item-secondary);
+}
+.fm-world-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fm-world-folder > .fm-world-rows { padding-inline-start: var(--space-3); }
+.fm-world-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--size-row);
+  padding: var(--space-1) var(--space-3);
+  gap: var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: start;
+}
+button.fm-world-row, summary.fm-world-row { cursor: pointer; }
+:is(button, summary).fm-world-row:hover,
+.fm-world-row[aria-expanded='true'] { background: var(--tint); }
+.fm-world-row > span, .fm-world-action-label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fm-world-row small {
+  max-width: 50%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-secondary);
+  font: var(--type-item-secondary);
+}
+.fm-world-row svg { flex: none; color: var(--text-secondary); }
+.fm-world-folder[open] > summary > svg:first-child { transform: rotate(90deg); }
+.fm-world-note { margin: 0; padding: var(--space-3); color: var(--text-secondary); }
+.fm-world-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-block-start: var(--stroke) solid var(--hairline);
+}
+.fm-world-action-label { flex-basis: 100%; }
+.fm-world-command-list {
+  overflow: auto;
+  border-block: var(--stroke) solid var(--hairline);
+}
+.fm-world-actions > button {
+  padding: var(--space-1) var(--space-2);
+  border: var(--stroke) solid var(--hairline);
+  border-radius: var(--radius-row);
+  background: var(--tint);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.fm-world-confirm > span { min-width: 0; overflow-wrap: anywhere; }
+.fm-world-confirm > button { flex: none; }
+
+/* Orca projects and workspace tools use separate edges of the frame. */
+.fm-main > .fm-context-frame {
+  position: relative;
+  display: flex;
+  flex: 0 0 clamp(var(--fm-orca-sidebar-min), var(--fm-tools-width-held, var(--fm-tools-width, var(--size-sidebar))),
+    100% - var(--size-rail) - var(--fm-orca-center-min));
+  max-width: calc(100% - var(--size-rail));
+}
+.fm-context-panel {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border-inline-start: var(--stroke) solid var(--hairline);
+  background: var(--surface-card);
+}
+.fm-main > .fm-context-rail {
+  display: flex;
+  flex: 0 0 var(--size-rail);
+  flex-direction: column;
+  padding: var(--space-2);
+  border-inline-start: var(--stroke) solid var(--hairline);
+  background: var(--surface-card);
+}
+/* A door's place at the right rail's foot (contextRailFoot): it fills the rail below the sections, its content at the
+   bottom, as the left rail's foot sits. */
+.fm-context-rail-foot { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; align-items: center; }
+.fm-rail > .fm-rail-sections + .fm-rail-sections {
+  border-block-start: var(--stroke) solid var(--hairline);
+  padding-block-start: var(--space-1);
+}
+
+.fm-project-band {
+  position: relative;
+  flex: none;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding-inline: var(--space-3) var(--space-2);
+}
+/* Orca's organization: the one Projects head sits in the list, after Bots (SidebarHeader.tsx); the band keeps its
+   full width there, and its title folds the projects as a plain press on the label. */
+.fm-sidebody > [data-orca-projects-head] > .fm-project-band { margin-inline: calc(-1 * var(--space-2)); }
+.fm-project-fold { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.fm-project-title,
+.fm-project-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.fm-project-title { min-width: 0; }
+.fm-project-title h2 {
+  overflow: hidden;
+  margin: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fm-tree-action-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-auto-flow: column;
+  align-items: center;
+}
+
+.fm-project-band .fm-ws-action,
+.fm-project-footer > .fm-ws-action {
+  flex: none;
+  background: transparent;
+}
+.fm-project-band .fm-ws-action:hover,
+.fm-project-band .fm-ws-action[aria-expanded='true'],
+.fm-project-band .fm-ws-action[aria-pressed='true'],
+.fm-project-footer > .fm-ws-action:hover,
+.fm-project-footer > .fm-ws-action[aria-pressed='true'] {
+  background: var(--overlay-item-hover);
+  color: var(--text-primary);
+}
+.fm-project-band + .fm-ws-chips { padding-block-start: var(--space-2); }
+.fm-project-footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline-end: var(--space-2);
+  border-block-start: var(--stroke) solid var(--hairline);
+}
+.fm-project-footer .fm-key {
+  flex: 1;
+  border-top: 0;
+}
+/* Orca Bots: a bot's picture in the glyph slot, its mascot drawn whole on the bot's own tile color. */
+.fm-bot-picture { overflow: hidden; color: var(--text-primary); }
+.fm-bot-picture img { width: 100%; height: 100%; object-fit: contain; }
+
+/* Orca's list blocks (Orca's organization). A card's frame holds its rows with the lineage frame's space above and
+   below (set inline from Orca's geometry); a family's rows sit flush, and while it holds the active workspace one band
+   lies behind them all (virtual-row-dispatch.tsx renderActiveFamilyBackdrops, main.css [data-worktree-family-segment]). */
+.fm-orca-family { position: relative; }
+.fm-orca-card { position: relative; --worktree-lineage-title-center: calc(var(--size-row) / 2); }
+/* A card's agent rows start at its surface's edge: their depth counts from the card's (--fm-card-depth, its tree depth
+   plus one), as Orca lists them under the card's title. */
+.fm-orca-card-surface .fm-row:not(.fm-row--workspace) {
+  padding-inline-start: calc(var(--space-2) + (var(--fm-depth, 0) - var(--fm-card-depth, 0)) * (var(--icon-md) + var(--space-2)));
+}
+/* A card's lines under its title (the child count, the meta line) start where its title starts. */
+.fm-orca-card-surface .fm-ws-detail { padding-inline-start: var(--space-2); }
+/* Right after a card's title: the fold of its child workspaces (a caret and their count) and the mark of a workspace
+   another group shows. The space after them is the line's, so the row's hover actions never cover them. */
+.fm-row--workspace:has(> .fm-ws-marks) > :is(:first-child, .fm-label) { order: -2; }
+.fm-row--workspace > .fm-label:has(~ .fm-ws-marks) { flex: 0 1 auto; }
+.fm-ws-marks { display: flex; order: -1; flex: 1 0 auto; align-items: center; gap: var(--space-2); height: 100%; padding-inline-end: var(--space-2); }
+.fm-ws-marks > .fm-ws-icon > svg { display: block; width: 100%; height: 100%; }
+.fm-ws-children {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 100%;
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.fm-ws-children:hover { color: var(--text-primary); }
+.fm-ws-children > .fm-caret { width: var(--space-3); height: var(--space-3); }
+.fm-ws-children:hover > .fm-caret { color: inherit; }
+.fm-ws-children:not([data-orca-folded]) > .fm-caret { rotate: 0deg; }
+/* Its button for the keyboard and screen readers takes no room; its focus rings the drawn fold. */
+.fm-ws-fold { position: absolute; inset-block-start: 0; width: var(--stroke); height: var(--stroke); padding: 0; border: 0; opacity: 0; overflow: hidden; pointer-events: none; }
+.fm-row-wrap:has(> .fm-ws-fold:focus-visible) .fm-ws-children { height: auto; border-radius: var(--space-1); outline: var(--stroke-heavy) solid var(--border-focus); outline-offset: var(--stroke-heavy); }
+/* On a narrow or nested title line a long fact (a branch, a detached head) gives way before the name does. */
+.fm-orca-card .fm-row--workspace > .fm-label { flex: 1 1 auto; }
+.fm-orca-card .fm-row--workspace > .fm-label:has(~ .fm-ws-marks) { flex: 0 1 auto; }
+.fm-orca-card .fm-row--workspace > .fm-ws-status[data-orca-text]:not([data-orca-part='TitleStatus']) { flex: 0 9999 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* A card's actions have no fill of their own: they sit on the row, whatever it lies on. So what they cover goes while they
+   show, and what ends under their edge fades out. */
+.fm-orca-card :is(.fm-row-close, .fm-ws-actions > .fm-ws-action):not(:hover, [aria-expanded='true']) { background: transparent; }
+.fm-orca-card .fm-row-wrap:is(:focus-within, :has(> .fm-ws-actions[data-open])) > .fm-row--workspace > :is([data-orca-part='TitleStatus'], [data-orca-part='PrimaryStar'], .fm-dot) { visibility: hidden; }
+.fm-orca-card .fm-row-wrap:is(:focus-within, :has(> .fm-ws-actions[data-open])) > .fm-row--workspace > :has(+ [data-orca-part='TitleStatus']):not(.fm-label:has(~ .fm-ws-marks)) { mask-image: linear-gradient(to left, transparent var(--space-4), black var(--space-6)); }
+@media (hover: hover) {
+  .fm-orca-card .fm-row-wrap:hover > .fm-row--workspace > :is([data-orca-part='TitleStatus'], [data-orca-part='PrimaryStar'], .fm-dot) { visibility: hidden; }
+  .fm-orca-card .fm-row-wrap:hover > .fm-row--workspace > :has(+ [data-orca-part='TitleStatus']):not(.fm-label:has(~ .fm-ws-marks)) { mask-image: linear-gradient(to left, transparent var(--space-4), black var(--space-6)); }
+}
+@media (hover: none) {
+  .fm-orca-card .fm-row-wrap:has(> .fm-row[aria-current='true'] + .fm-row-close) > .fm-row .fm-dot { visibility: hidden; }
+}
+/* The band is shade only, no stroke, on every family all the time: its own paint, the same quiet step off the
+   panel's card in every theme (presentation.ts). */
+.fm-orca-family-band {
+  position: absolute;
+  top: 0;
+  border-radius: var(--radius-row);
+  background: var(--family-band);
+  pointer-events: none;
+}
+/* On the band a hovered row is lifted half as far as the selected one, and only the selected one has a stroke. */
+.fm-orca-family { --fm-row-hover: color-mix(in srgb, var(--family-selected) 50%, transparent); }
+.fm-orca-family .fm-row:hover::before { background: var(--fm-row-hover); }
+.fm-orca-family .fm-row[aria-current='true']::before { background: var(--family-selected); }
+/* The lineage lines on the band: the stronger edge, so they read on it as the border paint does on the bare card. */
+.fm-orca-family [data-worktree-lineage-guides] { --worktree-lineage-guide-color: var(--edge-strong); }
+/* One selection: the open chat's row. Its workspace's title carries it only while no row of the card is that chat. */
+.fm-orca-card .fm-row--workspace[aria-current='true'] { background: transparent; }
+.fm-orca-card:has([data-session-id][aria-current='true']) .fm-row--workspace[aria-current='true']::before { background: var(--fm-row-hover, var(--tint)); border-color: transparent; }
+.fm-orca-card:has([data-session-id][aria-current='true']) .fm-row--workspace[aria-current='true']:not(:hover)::before { opacity: 0; }
+/* Orca's tree connectors (lineage-guides.tsx): its utility classes, drawn with Fire's tokens. */
+[data-worktree-lineage-guides] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --worktree-lineage-guide-color: var(--border);
+}
+[data-worktree-lineage-guides] > [data-worktree-lineage-guide] { position: absolute; }
+[data-worktree-lineage-guides] > .top-0 { top: 0; }
+[data-worktree-lineage-guides] > .bottom-0 { bottom: 0; }
+[data-worktree-lineage-guides] > .w-px { width: var(--stroke); }
+[data-worktree-lineage-guides] > .h-px { height: var(--stroke); }
+[data-worktree-lineage-guide='rail'],
+[data-worktree-lineage-guide='stem'] { background-color: var(--worktree-lineage-guide-color); }
+[data-worktree-lineage-guide='branch'] {
+  border-block-end: var(--stroke) solid var(--worktree-lineage-guide-color);
+  border-inline-start: var(--stroke) solid var(--worktree-lineage-guide-color);
+  border-end-start-radius: var(--radius-row);
+}

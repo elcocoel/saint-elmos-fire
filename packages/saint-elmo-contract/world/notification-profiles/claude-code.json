@@ -1,0 +1,52 @@
+{
+  "home": "claude-code",
+  "sourceUrl": "https://code.claude.com/docs/en/settings-reference",
+  "settings": [
+    {
+      "key": "preferredNotifChannel",
+      "type": "string"
+    },
+    {
+      "key": "hooks.Notification",
+      "type": "records"
+    },
+    {
+      "key": "hooks.Stop",
+      "type": "records"
+    },
+    {
+      "key": "hooks.StopFailure",
+      "type": "records"
+    },
+    {
+      "key": "hooks.PermissionRequest",
+      "type": "records"
+    }
+  ],
+  "events": [
+    {
+      "kind": "finished",
+      "native": [
+        "SDKResultMessage (success)",
+        "Stop"
+      ]
+    },
+    {
+      "kind": "needsInput",
+      "native": [
+        "SDKControlRequest/can_use_tool",
+        "AskUserQuestion",
+        "Notification (permission_prompt, idle_prompt)"
+      ]
+    },
+    {
+      "kind": "error",
+      "native": [
+        "SDKResultMessage (error)",
+        "StopFailure"
+      ]
+    }
+  ],
+  "transport": "AHP root/sessionSummaryChanged",
+  "dataOnly": true
+}

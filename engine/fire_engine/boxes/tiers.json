@@ -1,0 +1,14 @@
+{
+  "about": [
+    "The order of the voice-box downloads (fire_engine/boxes/tiers.py: the user speaking with Fire as soon as possible; the order by capability: ears first, for the chosen languages, then the small voice, then medium, then large). The engine's one queue keeps it (runner.Downloads), so every door gets it.",
+    "First launch, before setup: the core box, the ears for the machine's language, then the light voice; when the light voice doesn't speak that language, the first voice of small, medium, large that does (and fits this machine, when one does). Then everything else by bucket, in this order: the ears a language needs ('ears'), the small voices, the medium voice, the full chooser's other picks ('others', ears and voices alike), the large voice. Within a bucket, the smaller download first.",
+    "'medium' is Chatterbox with its voices (VoxCPM2 sounds better normally but says weird things under load; VoxCPM2 is only in the full chooser). A box no list names comes last."
+  ],
+  "core": "core",
+  "light": "kitten",
+  "ears": ["unified", "whisper"],
+  "small": ["kitten", "kokoro"],
+  "medium": ["chatterbox"],
+  "others": ["parakeet", "voxcpm2"],
+  "large": ["fish"]
+}

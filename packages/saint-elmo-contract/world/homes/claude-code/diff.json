@@ -1,0 +1,133 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1,
+  "home": "claude-code",
+  "section": "diff",
+  "kind": "changes-and-diff",
+  "families": [
+    "files"
+  ],
+  "header": {
+    "title": "Diff",
+    "scope": {
+      "label": "Branch",
+      "field": "branch",
+      "format": "branch",
+      "mark": true
+    }
+  },
+  "collections": [
+    {
+      "family": "files",
+      "entity": "gitStatus",
+      "workspace": "workspace",
+      "items": "entries",
+      "row": {
+        "path": "path",
+        "pathMark": true,
+        "priorPath": "oldPath",
+        "area": "area",
+        "status": "status",
+        "added": "added",
+        "removed": "removed",
+        "statuses": {
+          "added": {
+            "label": "Added",
+            "mark": "A",
+            "tone": "add"
+          },
+          "modified": {
+            "label": "Modified",
+            "mark": "M",
+            "tone": "change"
+          },
+          "deleted": {
+            "label": "Deleted",
+            "mark": "D",
+            "tone": "remove"
+          },
+          "renamed": {
+            "label": "Renamed",
+            "mark": "R",
+            "tone": "change"
+          },
+          "copied": {
+            "label": "Copied",
+            "mark": "C",
+            "tone": "change"
+          },
+          "untracked": {
+            "label": "Untracked",
+            "mark": "U",
+            "tone": "add"
+          },
+          "conflicted": {
+            "label": "Conflict",
+            "mark": "!",
+            "tone": "remove"
+          },
+          "unmerged": {
+            "label": "Conflict",
+            "mark": "!",
+            "tone": "remove"
+          },
+          "type-changed": {
+            "label": "Type changed",
+            "mark": "T",
+            "tone": "change"
+          }
+        }
+      },
+      "groups": [
+        {
+          "id": "current",
+          "label": "Current",
+          "areas": [
+            "unstaged",
+            "untracked"
+          ]
+        }
+      ]
+    }
+  ],
+  "diff": {
+    "action": "read-diff",
+    "label": "File diff",
+    "before": "originalContent",
+    "after": "modifiedContent",
+    "when": [
+      {
+        "source": {
+          "from": "result",
+          "field": "kind"
+        },
+        "in": [
+          "text"
+        ]
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "read-diff",
+      "label": "Open diff",
+      "command": "git.claude.diff",
+      "slot": "selection",
+      "target": "workspace",
+      "arguments": {
+        "filePath": {
+          "from": "row",
+          "field": "path"
+        }
+      }
+    }
+  ],
+  "states": {
+    "loading": "Loading changes…",
+    "empty": "No changes.",
+    "unavailable": "Diff is unavailable for this workspace.",
+    "diffLoading": "Loading diff…",
+    "noDiff": "No diff available for this file.",
+    "actionFailed": "The action could not be completed."
+  }
+}

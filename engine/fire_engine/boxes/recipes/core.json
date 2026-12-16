@@ -1,0 +1,104 @@
+{
+  "id": "core",
+  "label": "Core components",
+  "kind": "core",
+  "venv": "core",
+  "files": [
+    {
+      "source": "url",
+      "url": "https://raw.githubusercontent.com/snakers4/silero-vad/6478567951ae5c9979ad7b234185b5515f4be7a1/src/silero_vad/data/silero_vad.onnx",
+      "dest": "silero_vad.onnx",
+      "size": 2327524,
+      "sha256": "2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f"
+    },
+    {
+      "source": "hf",
+      "repo": "pipecat-ai/smart-turn-v3",
+      "rev": "f766f81d3cfdf7737ac64aad813d91bbfd56bf93",
+      "path": "smart-turn-v3.0.onnx",
+      "size": 8757193,
+      "sha256": "07a133aba31e2d0b523f17f8c2e4e65efe6d8f685efd12ca4fe21ebf4e798991",
+      "dest": "smart_turn_v3.onnx"
+    },
+    {
+      "source": "hf",
+      "repo": "FireRedTeam/FireRedChat-pvad",
+      "rev": "74561b17a50fbe9d8f84dacc453f175cb97f567c",
+      "path": "pvad.onnx",
+      "size": 3940567,
+      "sha256": "2114fd3c3fa87b560eaf4cad6a6e1a0a73aefba08da05521a27bfe2382ef4bdd",
+      "dest": "pvad/pvad.onnx"
+    },
+    {
+      "source": "hf",
+      "repo": "FireRedTeam/FireRedChat-pvad",
+      "rev": "74561b17a50fbe9d8f84dacc453f175cb97f567c",
+      "path": "spkrec-ecapa-voxceleb/classifier.ckpt",
+      "size": 5534328,
+      "sha256": "fd9e3634fe68bd0a427c95e354c0c677374f62b3f434e45b78599950d860d535",
+      "dest": "pvad/spkrec-ecapa-voxceleb/classifier.ckpt"
+    },
+    {
+      "source": "hf",
+      "repo": "FireRedTeam/FireRedChat-pvad",
+      "rev": "74561b17a50fbe9d8f84dacc453f175cb97f567c",
+      "path": "spkrec-ecapa-voxceleb/embedding_model.ckpt",
+      "size": 83316686,
+      "sha256": "0575cb64845e6b9a10db9bcb74d5ac32b326b8dc90352671d345e2ee3d0126a2",
+      "dest": "pvad/spkrec-ecapa-voxceleb/embedding_model.ckpt"
+    },
+    {
+      "source": "hf",
+      "repo": "FireRedTeam/FireRedChat-pvad",
+      "rev": "74561b17a50fbe9d8f84dacc453f175cb97f567c",
+      "path": "spkrec-ecapa-voxceleb/label_encoder.ckpt",
+      "size": 128619,
+      "sha256": "e13c3a167bb4112685670ee896d20e2b565af16b3a4ceeaa8689fa4d22adb8b9",
+      "dest": "pvad/spkrec-ecapa-voxceleb/label_encoder.ckpt"
+    },
+    {
+      "source": "hf",
+      "repo": "FireRedTeam/FireRedChat-pvad",
+      "rev": "74561b17a50fbe9d8f84dacc453f175cb97f567c",
+      "path": "spkrec-ecapa-voxceleb/mean_var_norm_emb.ckpt",
+      "size": 1921,
+      "sha256": "cd70225b05b37be64fc5a95e24395d804231d43f74b2e1e5a513db7b69b34c33",
+      "dest": "pvad/spkrec-ecapa-voxceleb/mean_var_norm_emb.ckpt"
+    },
+    {
+      "source": "hf",
+      "repo": "speechbrain/spkrec-ecapa-voxceleb",
+      "rev": "0f99f2d0ebe89ac095bcc5903c4dd8f72b367286",
+      "path": "hyperparams.yaml",
+      "size": 1919,
+      "sha256": "6f78854fa04ba59e761437b76a2575d3aba5e5016de3e9b69f0c9a5077fb1a41",
+      "dest": "pvad/spkrec-ecapa-voxceleb/hyperparams.yaml"
+    }
+  ],
+  "steps": [],
+  "check": {
+    "kind": "load"
+  },
+  "licences": [
+    {
+      "name": "Silero VAD",
+      "licence": "MIT",
+      "url": "https://github.com/snakers4/silero-vad"
+    },
+    {
+      "name": "Smart Turn v3",
+      "licence": "BSD-2-Clause",
+      "url": "https://huggingface.co/pipecat-ai/smart-turn-v3"
+    },
+    {
+      "name": "FireRedChat pVAD and its ECAPA encoder",
+      "licence": "Apache-2.0",
+      "url": "https://huggingface.co/FireRedTeam/FireRedChat-pvad"
+    },
+    {
+      "name": "SpeechBrain ECAPA (hyperparams.yaml)",
+      "licence": "Apache-2.0",
+      "url": "https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb"
+    }
+  ]
+}

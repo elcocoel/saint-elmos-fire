@@ -1,0 +1,8 @@
+{
+  "name": "@elmo/surface",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "description": "Agent Agency: the original Fire's surface registry and window controls walk, lifted, and the bridge that runs an agent's discover and invoke on the open page. Imported as @elmo/surface/…"
+}

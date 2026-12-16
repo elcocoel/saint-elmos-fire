@@ -1,0 +1,27 @@
+{
+  "$schema": "../../schema/workspace-navigator.schema.json",
+  "version": 1,
+  "home": "orca",
+  "section": "workspaces",
+  "kind": "workspace-navigator",
+  "families": ["workspaces"],
+  "create": {
+    "label": "New folder workspace",
+    "caption": "Choose a project with a folder, or enter the path to an existing folder.",
+    "command": "workspaces.createFolder",
+    "resultWorkspace": "workspace",
+    "form": {
+      "submitLabel": "Create workspace",
+      "fields": [
+        {"id": "name", "label": "Workspace name", "kind": "text", "required": true},
+        {"id": "project", "label": "Project", "kind": "select", "source": {
+          "entity": "projectGroup", "label": "name", "value": "id",
+          "where": {"field": "hasLocalFolder", "equals": true}
+        }},
+        {"id": "path", "label": "Folder path", "kind": "text", "placeholder": "/path/to/folder"}
+      ]
+    }
+  },
+  "open": "workspaces.activate",
+  "start": "workspaces.startFolderAgent"
+}

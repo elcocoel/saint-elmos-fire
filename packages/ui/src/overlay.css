@@ -1,0 +1,541 @@
+@import './search-field.css';
+
+/* Fire host file: ONE OVERLAY LANGUAGE.
+ *
+ * The model and permission overlays are the token set for every popup in the app, never hand-rolled.
+ * These primitives are that overlay, named; every popup, menu, sheet, card
+ * and tooltip in Fire draws from them (or from the --overlay-* tokens directly when it must keep a
+ * lifted component's own markup). The tokens live in packages/tokens (presentation.ts → overlay):
+ *
+ *   --overlay-surface / -edge / -radius / -shadow     the popup itself: card fill, hairline, 13px, float shadow
+ *   --overlay-padding / -panel-padding / -gap         4px around a list, 16px around a card's content, 4px apart
+ *   --overlay-row-height / -control-height            28px rows, 24px controls (Orca's menu and xs sizes)
+ *   --overlay-item-padding / -item-radius             4px 8px, 8px
+ *   --overlay-item-hover / -item-selected             the tint under the pointer, the row fill of the current one
+ *   --type-item (+ -tone) / --type-item-secondary     an item's name, and its description, time or detail
+ *   --overlay-label (+ -tone)                         a section's label
+ *   --overlay-divider                                 the hairline between sections
+ *   --overlay-width-menu / -width-panel               18rem menus, 24rem panels
+ */
+
+/* the surface */
+.fm-overlay {
+  display: flex;
+  flex-direction: column;
+  gap: var(--overlay-gap);
+  padding: var(--overlay-padding);
+  background: var(--overlay-surface);
+  color: var(--type-item-tone);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+  font: var(--type-item);
+}
+.fm-overlay--menu { width: var(--overlay-width-menu); max-width: calc(100vw - 2 * var(--space-2)); }
+/* On the menu layer, as .fm-popover: a terminal's selection layer (xterm's, z-indexed) otherwise paints over it. */
+.fm-popup-menu.fm-overlay { position: fixed; z-index: var(--layer-menu); max-height: calc(100dvh - var(--space-4)); overflow: auto; }
+.fm-popup-menu-separator { block-size: var(--stroke); flex: none; background: var(--overlay-edge); }
+.fm-popup-menu-search {
+  position: sticky;
+  inset-block-start: 0;
+  inline-size: 100%;
+  min-block-size: var(--overlay-row-height);
+  padding-inline: var(--overlay-item-padding-x, var(--space-2));
+  background: var(--overlay-surface);
+  color: var(--type-item-tone);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  font: inherit;
+}
+.fm-overlay--panel { width: var(--overlay-width-panel); max-width: calc(100vw - 2 * var(--space-2)); }
+.fm-overlay--card { padding: var(--overlay-panel-padding); }
+
+/* an item: one row, its name, optionally its secondary line */
+.fm-overlay-item {
+  display: flex;
+  width: 100%;
+  min-height: var(--overlay-row-height);
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--overlay-item-padding);
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  text-align: left;
+  cursor: pointer;
+}
+.fm-overlay-item:hover:not(:disabled),
+.fm-overlay-item:focus-visible { background: var(--overlay-item-hover); }
+.fm-overlay-item[aria-checked='true'],
+.fm-overlay-item[aria-selected='true'],
+.fm-overlay-item:is([aria-current='true'], [aria-current='page']) { background: var(--overlay-item-selected); }
+.fm-overlay-item:disabled { opacity: var(--opacity-disabled); cursor: default; }
+.fm-overlay-item:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-overlay-item svg { width: var(--icon-menu); height: var(--icon-menu); flex: none; }
+.fm-overlay-item-body { display: grid; min-width: 0; flex: 1; }
+.fm-overlay-item-name { min-width: 0; overflow: hidden; color: var(--type-item-tone); text-overflow: ellipsis; white-space: nowrap; }
+.fm-overlay-item-secondary { min-width: 0; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+
+/* a section's label, and the hairline between sections */
+.fm-overlay-label {
+  padding: var(--overlay-item-padding);
+  color: var(--overlay-label-tone);
+  font: var(--overlay-label);
+}
+.fm-overlay-divider { height: 0; margin: var(--overlay-padding) calc(-1 * var(--overlay-padding)); border: 0; border-top: var(--overlay-divider); }
+
+/* The shell's section band, shared by the sidebar and larger surfaces. */
+.fm-section-band {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--size-row);
+  background: var(--tint);
+  border-bottom: var(--stroke) solid var(--hairline);
+}
+.fm-section-label {
+  color: var(--text-secondary);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-tracking);
+  text-transform: var(--type-label-case);
+}
+
+/* a labelled row with a control on its right (Orca's option rows: Effort, Speed) */
+.fm-overlay-row {
+  display: flex;
+  min-height: var(--overlay-row-height);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0 var(--space-2);
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+}
+
+/* a control inside an overlay (Orca's xs button) */
+.fm-overlay-control {
+  display: inline-flex;
+  height: var(--overlay-control-height);
+  min-width: var(--overlay-control-height);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border: var(--stroke) solid transparent; /* rule 7: a control reads by its fill, not an outline */
+  border-radius: var(--overlay-item-radius);
+  background: var(--overlay-item-hover);
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  cursor: pointer;
+}
+.fm-overlay-control:hover:not(:disabled) { background: var(--overlay-item-selected); }
+.fm-overlay-control[aria-pressed='true'],
+.fm-overlay-control[aria-checked='true'] { border-color: transparent; background: var(--overlay-item-selected); font-weight: var(--font-weight-medium); }
+.fm-overlay-control--primary { border-color: transparent; background: var(--accent); color: var(--accent-foreground); }
+.fm-overlay-control--primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.05); }
+.fm-overlay-control:disabled { opacity: var(--opacity-disabled); cursor: default; }
+.fm-overlay-control:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+
+/* Standard row control, and its larger variant for primary actions in a dialog. */
+.fm-overlay-control--row, .fm-overlay-control--prominent {
+  height: auto;
+  min-height: var(--size-row);
+  padding: var(--space-1) var(--space-3);
+  font: var(--type-button);
+}
+.fm-overlay-control--prominent {
+  min-height: var(--size-control);
+  padding: var(--space-2) var(--space-5);
+  gap: var(--space-3);
+  border-radius: var(--radius-control);
+  font: var(--type-action);
+  letter-spacing: var(--type-label-tracking);
+  text-transform: var(--type-label-case);
+}
+.fm-overlay-control--prominent.fm-overlay-control--primary {
+  background: var(--text-primary);
+  color: var(--overlay-surface);
+}
+.fm-overlay-control--prominent.fm-overlay-control--primary:hover:not(:disabled) { border-color: var(--accent); }
+.fm-overlay-control--prominent svg { width: var(--icon-menu); height: var(--icon-menu); flex: none; }
+.fm-disclosure-summary { width: fit-content; max-width: 100%; list-style: none; }
+.fm-disclosure-summary::-webkit-details-marker { display: none; }
+.fm-disclosure-summary > svg { width: var(--icon-menu); height: var(--icon-menu); flex: none; }
+
+/* a tooltip: the smallest overlay */
+.fm-overlay-tooltip {
+  padding: var(--space-1) var(--space-2);
+  background: var(--overlay-surface);
+  color: var(--type-item-tone);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  box-shadow: var(--overlay-shadow);
+  font: var(--type-item-secondary);
+}
+
+/* ── The three kinds: one look each, in every theme ─────────────────────────────────────────────
+ *   a line     a notice that informs, in one place: no heading, its words and a close ×
+ *   a menu     anchored to what opened it: at most a small label (.fm-overlay-label), no line under it
+ *   a window   a dialog over the one backdrop: one title, one divider under it, a close ×
+ * One z-order: --layer-line < --layer-window < --layer-menu. Every way out is @elmo/ui/dismiss (useDismiss). */
+
+/* a menu or pop-over: the overlay surface; the caller places it */
+.fm-popover {
+  position: fixed;
+  z-index: var(--layer-menu);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: var(--overlay-padding);
+  background: var(--overlay-surface);
+  color: var(--type-item-tone);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+  font: var(--type-item);
+}
+
+/* a window: the backdrop, the frame, its head (title, ×, the divider) and its body */
+.fm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-window);
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: var(--overlay-backdrop);
+}
+.fm-window {
+  display: flex;
+  flex-direction: column;
+  width: var(--overlay-width-window);
+  max-width: 100%;
+  max-height: calc(100dvh - 2 * var(--space-4));
+  overflow: hidden;
+  background: var(--overlay-surface);
+  color: var(--type-item-tone);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+  font: var(--type-item);
+}
+.fm-window:focus-visible { outline: 0; }
+.fm-window-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(var(--overlay-row-height) + 2 * var(--overlay-padding));
+  padding: var(--overlay-padding) var(--overlay-padding) var(--overlay-padding) var(--space-3);
+  border-bottom: var(--overlay-divider);
+}
+.fm-window-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--type-item-tone);
+  font: var(--overlay-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fm-window-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  overflow: auto;
+  padding: var(--overlay-panel-padding);
+}
+.fm-window-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+
+/* a line: one row of words, its actions, its × */
+.fm-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(var(--overlay-row-height) + 2 * var(--overlay-padding));
+  padding: var(--overlay-padding) var(--overlay-padding) var(--overlay-padding) var(--space-3);
+  background: var(--overlay-surface);
+  color: var(--type-item-tone);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+  font: var(--type-item);
+}
+.fm-line-text { flex: 1; min-width: 0; margin: 0; }
+.fm-line--floating {
+  position: fixed;
+  z-index: var(--layer-line);
+  left: 50%;
+  bottom: var(--space-12);
+  max-width: calc(100vw - 2 * var(--space-4));
+  transform: translateX(-50%);
+}
+.fm-line[data-tone='error'] .fm-line-text { color: var(--status-error); }
+
+/* the close ×: Orca's xs icon button, on every window and line */
+.fm-close {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--overlay-control-height);
+  height: var(--overlay-control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-secondary-tone);
+  cursor: pointer;
+}
+.fm-close:hover { background: var(--overlay-item-hover); color: var(--type-item-tone); }
+.fm-close:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-close svg { width: var(--icon-menu); height: var(--icon-menu); }
+
+/* ── A surface's head ─────────────────────────────────────────────────────────────────────────────
+ * A titled surface has New chat's head (SurfaceHead): icon and title, the faint line under it, the × in the corner;
+ * a surface without a title has the line's small × in its top corner (CornerClose). */
+.fm-surface-title { display: flex; align-items: center; gap: var(--space-2); }
+.fm-surface-title svg { width: var(--icon-menu); height: var(--icon-menu); flex: none; color: var(--type-item-tone); }
+/* Rule 2: under a head's line the body has New chat's room: the panel padding above it and at its sides, so
+ * nothing in it (text, rows, toggles, meters) touches the line or the surface's edges. The head itself reaches the
+ * edges. */
+:is(.fm-popover, .fm-menu, .fm-overlay, .fm-chat-gear-menu):has(> .fm-surface-head) {
+  padding: 0 var(--overlay-panel-padding) var(--overlay-panel-padding) !important;
+}
+:is(.fm-popover, .fm-menu, .fm-overlay, .fm-chat-gear-menu) > .fm-surface-head {
+  margin: 0 calc(-1 * var(--overlay-panel-padding)) var(--overlay-panel-padding);
+}
+:where(.fm-has-corner-close) { position: relative; } /* a surface already placed keeps its own position */
+/* The untitled × is a small round badge on the surface's corner, half outside its edge. */
+.fm-has-corner-close { overflow: visible !important; }
+.fm-corner-close { position: absolute; top: calc(-1 * var(--space-5) / 2); right: calc(-1 * var(--space-5) / 2); z-index: 1; }
+.fm-corner-close .fm-close--small { background: var(--overlay-surface); box-shadow: var(--overlay-shadow); }
+
+/* ── Rule 4: no browser chrome, only Fire's own ──────────────────────────────────────────────────
+ * No search clear button or decoration, no number spinners, no native disclosure marker, no native focus outline
+ * (Fire's ring instead), no native select arrow or picker indicator. */
+input[type='search']::-webkit-search-cancel-button,
+input[type='search']::-webkit-search-decoration,
+input[type='search']::-webkit-search-results-button,
+input[type='search']::-webkit-search-results-decoration { -webkit-appearance: none; appearance: none; display: none; }
+input[type='search'] { -webkit-appearance: none; appearance: none; }
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; appearance: none; margin: 0; }
+input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
+input::-webkit-calendar-picker-indicator { display: none; }
+summary { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+:where(button, input, select, textarea, summary, a, [tabindex]):focus { outline: 0; }
+:where(button, select, summary, a, [tabindex]:not([tabindex='-1'])):focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+textarea { resize: none; }
+
+/* Rule 6: the small × of lines, notices and small untitled surfaces: 20px, round,
+ * a smaller glyph; the big one stays on windows and titled panels. */
+.fm-close--small { width: var(--space-5); height: var(--space-5); border-radius: var(--radius-full); }
+.fm-close--small:hover { background: var(--tint); }
+.fm-close--small svg { width: calc(var(--icon-menu) * 0.75); height: calc(var(--icon-menu) * 0.75); }
+
+/* Text-only content under a head aligns with the boxes of the rows and fields (the 16px inset). */
+:is(.fm-menu, .fm-popover):has(> .fm-surface-head) :is(.fm-connect-lead, .fm-menu-head) { padding-inline: 0; }
+
+/* One destructive answer, the same everywhere (Remove, Disconnect, Stop and close): filled in the
+ * error colour, last on its line; the × is the way back. */
+.fm-close-confirm {
+  position: fixed;
+  z-index: var(--layer-menu);
+  display: flex;
+  max-width: calc(100% - var(--space-4));
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--overlay-padding) var(--overlay-padding) var(--overlay-padding) var(--space-3);
+  background: var(--overlay-surface);
+  color: var(--type-item-tone);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+  font: var(--type-item);
+}
+.fm-overlay-control--danger { border-color: transparent; background: var(--status-error); color: var(--overlay-surface); }
+.fm-overlay-control--danger:hover:not(:disabled) { background: var(--status-error); filter: brightness(1.08); }
+
+/* ── Rule 7: one outline per stack ───────────────────────────────────────────────────────────────
+ * A surface keeps its own edge; nothing inside it is outlined again. Buttons, selectors, fields, chips, tiles and
+ * selected states inside a surface read by fill, tint, weight or colour. Fire's focus ring stays (it is focus, not a
+ * shape). The shared controls above carry this already (.fm-overlay-control, .fm-overlay-item, .fm-segmented,
+ * .fm-chip-toggle, .fm-menu-item); this guard takes the outline off every other control inside a surface. */
+:is(.fm-popover, .fm-menu, .fm-overlay, .fm-window, .fm-line, .fm-usage-panel, .fm-usage-flyout, .fm-models-panel,
+    .fr-panel, .fr-background-detail, .fm-close-confirm, .fm-chat-menu, .fm-ws-menu, .fm-key ul,
+    .fm-chat-gear-menu, .fm-agent-card, .se-floating-surface)
+  :is(button, summary, select, textarea, input:not([type='range']):not([type='checkbox']):not([type='radio']),
+      [role='radio'], [role='menuitemradio'], [role='checkbox'], .fm-model-search, .fm-usage-row-mark,
+      .fm-connect-message, .fm-approval-detail, .fm-text-scroll, .fr-chat, .fr-cue):not(:focus-visible) {
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+/* what lost its outline gets a fill, so it still reads as a field or a button */
+:is(.fm-popover, .fm-window, .fr-panel, .se-floating-surface) :is(.fm-model-search, textarea, input[type='text'], input:not([type])) {
+  background: var(--overlay-item-hover);
+}
+:is(.fm-handoff-button, .fm-text-button, .fm-usage-row-action, .fm-models-action, .fm-models-icon-button):not([class*='--primary']) {
+  border-color: transparent !important;
+  background: var(--overlay-item-hover);
+}
+:is(.fm-handoff-button, .fm-text-button, .fm-usage-row-action, .fm-models-action):not([class*='--primary']):hover:not(:disabled) { background: var(--overlay-item-selected); }
+
+
+/* ── Rule 7, sharper: fields and badges read by fill ─────────────────────────────────────────────────────
+ * A field one can type into is an action space by its fill (a little darker or lighter than its surface), no outline;
+ * badges and chips by fill or colour; a selected state is a highlight fill, never an outline. */
+:is(.fm-popover, .fm-menu, .fm-window, .fr-panel, .se-floating-surface, .fm-usage-panel, .fm-models-panel)
+  :is(input[type='search'], input[type='text'], input:not([type]), textarea, .fm-model-search, .fr-language-search, [class*='search']:has(> input)) {
+  border-color: transparent !important;
+  background: var(--overlay-item-hover);
+}
+:is(.fm-popover, .fm-menu, .fm-window, .fr-panel, .se-floating-surface, .fm-usage-panel, .fm-models-panel)
+  :is([class*='badge'], [class*='chip']):not(:focus-visible) { border-color: transparent !important; box-shadow: none !important; }
+
+/* ── Rule 8: one header, lighter chapters ─────────────────────────────────────────────────────────────────
+ * A surface keeps its one header with the line. Chapters inside it use one sub-header, the same everywhere: the
+ * overlay label (medium, small, the label tone), sentence case, no band, no fill, no line; chapters are apart by
+ * space, not by lines. */
+:is(.fm-popover, .fm-menu, .fm-window, .fr-panel, .se-floating-surface, .fm-usage-panel, .fm-models-panel)
+  :is(.fm-section-label, .fm-menu-head, .fm-overlay-label, .settings-card__title, .fm-models-group-head, .fm-context-card-title) {
+  color: var(--overlay-label-tone);
+  font: var(--overlay-label);
+  letter-spacing: normal;
+  text-transform: none;
+}
+:is(.fm-popover, .fm-menu, .fm-window, .fr-panel, .se-floating-surface, .fm-usage-panel, .fm-models-panel) .fm-section-band {
+  min-block-size: 0;
+  background: none;
+  border-bottom: 0;
+  padding-inline: 0;
+}
+.se-floating-surface.settings-popup-surface .voice-settings-card-stack > * + * { border-top: 0 !important; margin-top: var(--space-3) !important; }
+.fm-models-panel .fm-models-group,
+.fm-models-panel .fm-models-rule { border-top: 0; }
+/* the models pop-over's groups (models.css) */
+.fm-models-panel .fm-models-list { gap: var(--space-2); padding-block-start: var(--space-2); }
+.fm-models-panel .fm-models-list > * { margin-block: 0; }
+.fm-popover--voice .fm-voice-scope { border-top: 0; }
+/* chapter labels sit on the body's inset, as the rows under them */
+:is(.fm-popover, .fm-menu, .fm-window, .fr-panel, .se-floating-surface) :is(.fm-section-label, .fr-area-label) { padding-inline: 0; }
+
+/* Rule 7: a selected choice is a highlight colour: the accent's tint and its text colour, not a neutral grey and
+ * never an outline (segmented choices, pressed controls, chips). */
+.fm-segmented button[aria-checked='true'],
+.fm-overlay-control[aria-pressed='true'],
+.fm-overlay-control[aria-checked='true'],
+.fm-chip-toggle[aria-pressed='true'],
+.fm-chip-toggle[aria-checked='true'] {
+  background: var(--accent-subtle) !important;
+  color: var(--accent-text) !important;
+}
+
+/* ── Focus ───────────────────────────────────────────────────────────────────────────────────────
+ * Focus inside a surface reads by fill, not a ring that outlines the control and spills past the edge (rules 4, 7). */
+:is(.fm-popover, .fm-menu, .fm-overlay, .fm-window, .fm-line, .fm-usage-panel, .fm-models-panel, .fr-panel,
+    .fr-background-detail, .fm-close-confirm, .fm-chat-menu, .fm-ws-menu, .fm-key ul, .fm-chat-gear-menu,
+    .fm-agent-card, .se-floating-surface)
+  :is(button, summary, a, [tabindex]:not([tabindex='-1']), [role='radio'], [role='menuitem'], [role='menuitemradio']):focus-visible {
+  outline: 0 !important;
+  box-shadow: none !important;
+  background: var(--overlay-item-selected);
+}
+:is(.fm-popover, .fm-window, .fr-panel, .se-floating-surface) :is(input, textarea):focus-visible,
+:is(.fm-popover, .fm-window, .fr-panel, .se-floating-surface) .fm-model-search:focus-within {
+  outline: 0 !important;
+  box-shadow: none !important;
+  background: var(--overlay-item-selected);
+}
+/* a field has one fill: the input inside a search box is transparent on it */
+.fm-model-search input, .fm-model-search input:focus-visible { background: transparent !important; }
+/* the last strokes inside surfaces: the image toolbar, the agent card's icon disc, setup's theme swatches and preview */
+.fm-pz-toolbar { border-color: transparent !important; }
+.fm-agent-card-avatar { border-color: transparent !important; background: var(--overlay-item-hover); }
+.fr-panel :is([class*='swatch'], [class*='preview'], [class*='theme-tile'], [class*='thumb']) { border-color: transparent !important; box-shadow: none !important; }
+.fr-panel input[type='range']::-webkit-slider-thumb { box-shadow: none; border: 0; }
+/* one selection signal: a list shows its choice by the check alone, no fill as well */
+.fm-menu-item[aria-checked='true'], .fm-voice-row[aria-checked='true'] { background: transparent; }
+/* buttons that had no fill get one (a button reads by its fill) */
+.fm-newchat-add, .fm-approval-button:not([class*='primary']) { padding: 0 var(--space-2); background: var(--overlay-item-hover); min-height: var(--overlay-control-height); }
+/* the width menu is wide enough for its three choices on one line */
+.fm-chat-gear-menu { min-width: 17rem !important; }
+/* Usage's two choices are the Effort control: their options at their own width, not stretched bars */
+.fm-usage-segmented { justify-content: flex-start !important; }
+.fm-usage-segmented button { flex: none !important; }
+
+/* More surfaces whose title now is the header (Usage's provider details, another app's radar)
+ * get rule 2's room under its line; the provider details' own name row would repeat the header. */
+:is(.fm-usage-flyout, .radar):has(> .fm-surface-head) { padding: 0 var(--overlay-panel-padding) var(--overlay-panel-padding) !important; }
+:is(.fm-usage-flyout, .radar) > .fm-surface-head { margin: 0 calc(-1 * var(--overlay-panel-padding)) var(--overlay-panel-padding); }
+.fm-usage-flyout .fm-usage-details-name { display: none; }
+.fm-link-actions-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); }
+/* a chapter's lone choice sits at the chapter's start, under its sub-header */
+.fm-menu-option:not(:has(> span)) { justify-content: flex-start; }
+/* The overlays' rhythm, set once on the surface (packages/tokens rhythm roles): a menu's items are --rhythm-item apart
+   (its gap), a chapter's sub-header --rhythm-group after what precedes it (rule 8), and a head's line sits
+   --overlay-panel-padding above the body in every titled surface (rule 2). The surface's children carry no outer
+   margins of their own (tools/check-spacing.mjs, apps/fire/tests/e2e/spacing_rhythm_e2e.mjs). */
+.fm-menu.fm-menu { gap: var(--rhythm-item); }
+.fm-menu.fm-menu > :not(.fm-surface-head) { margin-block: 0; }
+.fm-menu.fm-menu > * + .fm-menu-head { margin-block-start: calc(var(--rhythm-group) - var(--rhythm-item)); }
+.fm-menu.fm-menu > .fm-surface-head { margin-block-end: calc(var(--overlay-panel-padding) - var(--rhythm-item)); }
+.fm-menu.fm-menu > .fm-surface-head + * { margin-block-start: 0; }
+/* the voice pop-over: its language, its voices and where they apply are groups */
+.fm-popover--voice .fm-voice-picker { gap: var(--rhythm-group); }
+.fm-popover--voice .fm-voice-picker > *,
+.fm-popover--voice .fm-voice-section.fm-voice-section > * { margin-block: 0; }
+/* the model pop-over: the search, then its list */
+.fm-model-choice { display: flex; min-height: 0; flex-direction: column; gap: var(--space-2); }
+.fm-model-choice.fm-model-choice > * { margin-block: 0; }
+
+/* the tooltip's bubble (Tooltip.tsx): the same small floating surface as Fire's pop-overs (surface, ink, hairline, shadow:
+   the --overlay-* tokens), so it follows every theme in light and dark. Linear's manner: it grows out of the side that
+   faces its trigger (small scale + fade, a short ease-out); a neighbour reached while one is warm appears with no motion.
+   At most 240 px wide and two lines, then an ellipsis. One element in the active dialog or body, never takes the pointer. */
+.fm-tooltip {
+  --tooltip-max-width: 15rem;
+  --tooltip-from: 0.97;
+  position: fixed;
+  z-index: calc(var(--layer-menu) + 100);
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(var(--tooltip-max-width), calc(100vw - 2 * var(--space-2)));
+  padding: var(--space-1) var(--space-2);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  background: var(--overlay-surface);
+  color: var(--type-item-tone);
+  box-shadow: var(--overlay-shadow);
+  font: var(--type-item);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(var(--tooltip-from));
+  transition: opacity var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out),
+    visibility 0s linear var(--duration-fast);
+}
+.fm-tooltip[data-open='true'] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+.fm-tooltip[data-instant='true'] { transition-duration: 0s; }
+.fm-tooltip-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fm-tooltip { --tooltip-from: 1; transition: opacity var(--duration-fast) linear, visibility 0s linear var(--duration-fast); }
+  .fm-tooltip[data-instant='true'] { transition-duration: 0s; }
+}

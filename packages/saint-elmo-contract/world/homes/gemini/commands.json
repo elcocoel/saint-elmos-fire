@@ -1,0 +1,12 @@
+{
+  "version":1,"home":"gemini","section":"commands","kind":"list-with-details","families":["chats"],
+  "header":{"title":"Commands","search":{"label":"Find a command","fields":["name","description"]}},
+  "collections":[{"id":"commands","family":"chats","entity":"nativeCommand","scope":"chat",
+    "row":{"title":"name","titleMark":true,"fallback":"Command","excerpt":"description"}}],
+  "detail":{"blocks":[{"id":"command","label":"Command","kind":"text","field":"name","mark":true},
+                      {"id":"description","label":"Description","kind":"text","field":"description"}]},
+  "actions":[],
+  "states":{"empty":"Gemini CLI has not advertised commands for this session.","noMatches":"No matching commands.",
+    "loading":"Loading commands…","unavailable":"Gemini CLI command inventory is unavailable.","previewEmpty":"No command description.",
+    "actionFailed":"Gemini CLI could not complete the action."}
+}

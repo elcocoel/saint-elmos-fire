@@ -1,0 +1,48 @@
+{
+  "home": "hermes",
+  "sourceUrl": "https://hermes-agent.nousresearch.com/docs/user-guide/configuration",
+  "settings": [
+    {
+      "key": "display.bell_on_complete",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "key": "display.bell_on_prompt",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "key": "display.program_status",
+      "type": "boolean",
+      "default": true
+    }
+  ],
+  "events": [
+    {
+      "kind": "finished",
+      "native": [
+        "message.complete (successful outcome)",
+        "session/prompt (end_turn)"
+      ]
+    },
+    {
+      "kind": "needsInput",
+      "native": [
+        "approval",
+        "clarify",
+        "session/request_permission"
+      ]
+    },
+    {
+      "kind": "error",
+      "native": [
+        "message.complete (failed outcome)",
+        "error",
+        "session/prompt (error)"
+      ]
+    }
+  ],
+  "transport": "AHP root/sessionSummaryChanged",
+  "dataOnly": true
+}

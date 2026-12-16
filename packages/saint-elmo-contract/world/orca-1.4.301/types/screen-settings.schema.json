@@ -1,0 +1,3462 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "screen-settings.schema.json",
+  "title": "Orca 1.4.301 screen, settings and shell read results",
+  "$defs": {
+    "browser.tabList": {
+      "type": "object",
+      "properties": {
+        "tabs": {
+          "type": "array",
+          "items": {
+            "$ref": "browser.schema.json#/$defs/BrowserTabInfo_3"
+          }
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255 and installed result declarations; compared with v1.4.301 source"
+    },
+    "emulator.list": {
+      "type": "object",
+      "properties": {
+        "sessions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "worktreeId": {
+                "type": "string"
+              },
+              "backend": {
+                "type": "string"
+              },
+              "deviceUdid": {
+                "type": "string"
+              },
+              "wsUrl": {
+                "type": "string"
+              },
+              "streamUrl": {
+                "type": "string"
+              },
+              "axUrl": {
+                "type": "string"
+              },
+              "helperPid": {
+                "type": "integer"
+              },
+              "streamCodec": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255 and installed result declarations; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "computer.permissionsStatus": {
+      "type": "object",
+      "properties": {
+        "platform": {
+          "type": "string"
+        },
+        "helperAppPath": {},
+        "helperUnavailableReason": {
+          "type": "string"
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "sessionLocked": {
+          "type": "boolean"
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255; optional extensions allowed; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "emulator.availability": {
+      "type": "object",
+      "properties": {
+        "platform": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "devices": {
+          "type": "array",
+          "items": {}
+        },
+        "simctl": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "message": {
+              "type": "string"
+            },
+            "messageCode": {
+              "type": "string"
+            }
+          }
+        },
+        "serveSim": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "message": {
+              "type": "string"
+            }
+          }
+        },
+        "android": {
+          "type": "object",
+          "properties": {
+            "sdkFound": {
+              "type": "boolean"
+            },
+            "messageCode": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          }
+        },
+        "message": {
+          "type": "string"
+        },
+        "messageCode": {
+          "type": "string"
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255; optional extensions allowed; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "speech.models.list": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "selectedModelId": {
+          "type": "string"
+        },
+        "dictationMode": {
+          "type": "string"
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "sizeBytes": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "recommended": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string"
+              },
+              "progress": {}
+            }
+          }
+        },
+        "dictationHoldToRecord": {
+          "type": "boolean"
+        },
+        "removeFillerWords": {
+          "type": "boolean"
+        },
+        "stopAfterSilenceSeconds": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "dictationTerms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "term": {
+                "type": "string"
+              },
+              "heardAs": {
+                "type": "string"
+              },
+              "hint": {
+                "const": true
+              }
+            },
+            "required": [
+              "term"
+            ]
+          }
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255; optional extensions allowed; compared with v1.4.301 source"
+    },
+    "browser.profileList": {
+      "type": "object",
+      "properties": {
+        "profiles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "scope": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "partition": {
+                "type": "string"
+              },
+              "source": {},
+              "userAgentMode": {}
+            }
+          }
+        },
+        "executorRuntimeId": {
+          "type": "string"
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255 and installed result declarations; compared with v1.4.301 source"
+    },
+    "settings.get": {
+      "type": "object",
+      "properties": {
+        "settings": {
+          "type": "object",
+          "properties": {
+            "defaultTuiAgent": {},
+            "newWorkspaceSetupOnly": {
+              "type": "boolean"
+            },
+            "disabledTuiAgents": {
+              "type": "array",
+              "items": {}
+            },
+            "agentCmdOverrides": {
+              "type": "object",
+              "properties": {
+                "minimax-code": {
+                  "type": "string"
+                },
+                "reasonix": {
+                  "type": "string"
+                }
+              }
+            },
+            "agentDefaultArgs": {
+              "type": "object"
+            },
+            "agentDefaultEnv": {
+              "type": "object",
+              "properties": {
+                "minimax-code": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "reasonix": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "agentStatusHooksEnabled": {
+              "type": "boolean"
+            },
+            "codexShareHistoryAcrossAccounts": {
+              "type": "boolean"
+            },
+            "claudeSubagentNavigationEnabled": {
+              "type": "boolean"
+            },
+            "terminalCopyTrimsGutter": {
+              "type": "boolean"
+            },
+            "defaultTaskSource": {
+              "type": "string"
+            },
+            "defaultTaskViewPreset": {
+              "type": "string"
+            },
+            "visibleTaskProviders": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "defaultRepoSelection": {},
+            "defaultLinearTeamSelection": {},
+            "githubProjects": {
+              "type": "object",
+              "properties": {
+                "pinned": {
+                  "type": "array",
+                  "items": {}
+                },
+                "recent": {
+                  "type": "array",
+                  "items": {}
+                },
+                "lastViewByProject": {
+                  "type": "object",
+                  "properties": {}
+                },
+                "activeProject": {}
+              }
+            },
+            "experimentalNewWorktreeCardStyle": {
+              "type": "boolean"
+            },
+            "compactWorktreeCards": {
+              "type": "boolean"
+            },
+            "minimaxGroupId": {
+              "type": "string"
+            },
+            "minimaxUsageModels": {
+              "type": "string"
+            },
+            "minimaxEndpoint": {
+              "type": "string"
+            },
+            "zcodePlanSite": {
+              "type": "string"
+            },
+            "prBotAuthorOverrides": {
+              "type": "array",
+              "items": {}
+            },
+            "sourceControlGroupOrder": {
+              "type": "string"
+            },
+            "sourceControlCompareAgainstUpstream": {
+              "type": "boolean"
+            },
+            "diffShowWhitespace": {
+              "type": "boolean"
+            },
+            "worktreeVisibilityDefaults": {
+              "type": "object",
+              "properties": {
+                "external": {
+                  "type": "string"
+                }
+              }
+            },
+            "nativeChatAutoContinueAfterUsageLimit": {
+              "type": "boolean"
+            },
+            "machineName": {
+              "type": "string"
+            },
+            "voice": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "sttModel": {
+                  "type": "string"
+                }
+              }
+            },
+            "nativeChatPermissionMode": {
+              "type": "string"
+            },
+            "nativeChatQueueFollowUps": {
+              "type": "boolean"
+            },
+            "nativeChatCiResultLines": {
+              "type": "boolean"
+            },
+            "sourceControlAi": {
+              "type": "object",
+              "properties": {
+                "actions": {
+                  "type": "object",
+                  "properties": {
+                    "fixCommitFailure": {
+                      "type": "object",
+                      "properties": {
+                        "commandInputTemplate": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "fixPushFailure": {
+                      "type": "object",
+                      "properties": {
+                        "commandInputTemplate": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "fixChecks": {
+                      "type": "object",
+                      "properties": {
+                        "commandInputTemplate": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "resolveConflicts": {
+                      "type": "object",
+                      "properties": {
+                        "commandInputTemplate": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "resolveComments": {
+                      "type": "object",
+                      "properties": {
+                        "commandInputTemplate": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "dictationCleanup": {
+                      "type": "object",
+                      "properties": {
+                        "agentId": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "custom",
+                                "continue",
+                                "cursor",
+                                "claude",
+                                "claude-agent-teams",
+                                "codebuddy",
+                                "openclaude",
+                                "codex",
+                                "autohand",
+                                "opencode",
+                                "opencode2",
+                                "mimo-code",
+                                "minimax-code",
+                                "pi",
+                                "omp",
+                                "qoder",
+                                "qoder-cn",
+                                "gemini",
+                                "antigravity",
+                                "aider",
+                                "goose",
+                                "amp",
+                                "kilo",
+                                "kiro",
+                                "crush",
+                                "aug",
+                                "cline",
+                                "codebuff",
+                                "freebuff",
+                                "command-code",
+                                "droid",
+                                "kimi",
+                                "mistral-vibe",
+                                "qwen-code",
+                                "rovo",
+                                "hermes",
+                                "openclaw",
+                                "copilot",
+                                "grok",
+                                "devin",
+                                "ante",
+                                "trae",
+                                "muse",
+                                "zcode",
+                                "prime-agent",
+                                "dsh",
+                                "reasonix",
+                                "jcode"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "commandInputTemplate": {
+                          "type": "string"
+                        },
+                        "agentArgs": {
+                          "type": "string"
+                        },
+                        "argumentChoices": {
+                          "type": "object",
+                          "properties": {
+                            "syntaxAgent": {
+                              "enum": [
+                                "continue",
+                                "cursor",
+                                "claude",
+                                "claude-agent-teams",
+                                "codebuddy",
+                                "openclaude",
+                                "codex",
+                                "autohand",
+                                "opencode",
+                                "opencode2",
+                                "mimo-code",
+                                "minimax-code",
+                                "pi",
+                                "omp",
+                                "qoder",
+                                "qoder-cn",
+                                "gemini",
+                                "antigravity",
+                                "aider",
+                                "goose",
+                                "amp",
+                                "kilo",
+                                "kiro",
+                                "crush",
+                                "aug",
+                                "cline",
+                                "codebuff",
+                                "freebuff",
+                                "command-code",
+                                "droid",
+                                "kimi",
+                                "mistral-vibe",
+                                "qwen-code",
+                                "rovo",
+                                "hermes",
+                                "openclaw",
+                                "copilot",
+                                "grok",
+                                "devin",
+                                "ante",
+                                "trae",
+                                "muse",
+                                "zcode",
+                                "prime-agent",
+                                "dsh",
+                                "reasonix",
+                                "jcode"
+                              ]
+                            },
+                            "nodes": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "at": {
+                                    "type": "number"
+                                  },
+                                  "text": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "at",
+                                  "text"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "nodes",
+                            "syntaxAgent"
+                          ]
+                        },
+                        "launchPreferences": {
+                          "type": "object",
+                          "properties": {
+                            "agentId": {
+                              "enum": [
+                                "continue",
+                                "cursor",
+                                "claude",
+                                "claude-agent-teams",
+                                "codebuddy",
+                                "openclaude",
+                                "codex",
+                                "autohand",
+                                "opencode",
+                                "opencode2",
+                                "mimo-code",
+                                "minimax-code",
+                                "pi",
+                                "omp",
+                                "qoder",
+                                "qoder-cn",
+                                "gemini",
+                                "antigravity",
+                                "aider",
+                                "goose",
+                                "amp",
+                                "kilo",
+                                "kiro",
+                                "crush",
+                                "aug",
+                                "cline",
+                                "codebuff",
+                                "freebuff",
+                                "command-code",
+                                "droid",
+                                "kimi",
+                                "mistral-vibe",
+                                "qwen-code",
+                                "rovo",
+                                "hermes",
+                                "openclaw",
+                                "copilot",
+                                "grok",
+                                "devin",
+                                "ante",
+                                "trae",
+                                "muse",
+                                "zcode",
+                                "prime-agent",
+                                "dsh",
+                                "reasonix",
+                                "jcode"
+                              ]
+                            },
+                            "modelSelection": {
+                              "type": "object",
+                              "properties": {
+                                "base": {
+                                  "enum": [
+                                    "default",
+                                    "inherit"
+                                  ]
+                                },
+                                "model": {
+                                  "type": "object",
+                                  "properties": {
+                                    "agentId": {
+                                      "enum": [
+                                        "continue",
+                                        "cursor",
+                                        "claude",
+                                        "claude-agent-teams",
+                                        "codebuddy",
+                                        "openclaude",
+                                        "codex",
+                                        "autohand",
+                                        "opencode",
+                                        "opencode2",
+                                        "mimo-code",
+                                        "minimax-code",
+                                        "pi",
+                                        "omp",
+                                        "qoder",
+                                        "qoder-cn",
+                                        "gemini",
+                                        "antigravity",
+                                        "aider",
+                                        "goose",
+                                        "amp",
+                                        "kilo",
+                                        "kiro",
+                                        "crush",
+                                        "aug",
+                                        "cline",
+                                        "codebuff",
+                                        "freebuff",
+                                        "command-code",
+                                        "droid",
+                                        "kimi",
+                                        "mistral-vibe",
+                                        "qwen-code",
+                                        "rovo",
+                                        "hermes",
+                                        "openclaw",
+                                        "copilot",
+                                        "grok",
+                                        "devin",
+                                        "ante",
+                                        "trae",
+                                        "muse",
+                                        "zcode",
+                                        "prime-agent",
+                                        "dsh",
+                                        "reasonix",
+                                        "jcode"
+                                      ]
+                                    },
+                                    "value": {
+                                      "anyOf": [
+                                        {
+                                          "type": "null"
+                                        },
+                                        {
+                                          "type": "string"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "agentId",
+                                    "value"
+                                  ]
+                                },
+                                "options": {
+                                  "type": "object",
+                                  "additionalProperties": {
+                                    "type": "object",
+                                    "properties": {
+                                      "agentId": {
+                                        "enum": [
+                                          "continue",
+                                          "cursor",
+                                          "claude",
+                                          "claude-agent-teams",
+                                          "codebuddy",
+                                          "openclaude",
+                                          "codex",
+                                          "autohand",
+                                          "opencode",
+                                          "opencode2",
+                                          "mimo-code",
+                                          "minimax-code",
+                                          "pi",
+                                          "omp",
+                                          "qoder",
+                                          "qoder-cn",
+                                          "gemini",
+                                          "antigravity",
+                                          "aider",
+                                          "goose",
+                                          "amp",
+                                          "kilo",
+                                          "kiro",
+                                          "crush",
+                                          "aug",
+                                          "cline",
+                                          "codebuff",
+                                          "freebuff",
+                                          "command-code",
+                                          "droid",
+                                          "kimi",
+                                          "mistral-vibe",
+                                          "qwen-code",
+                                          "rovo",
+                                          "hermes",
+                                          "openclaw",
+                                          "copilot",
+                                          "grok",
+                                          "devin",
+                                          "ante",
+                                          "trae",
+                                          "muse",
+                                          "zcode",
+                                          "prime-agent",
+                                          "dsh",
+                                          "reasonix",
+                                          "jcode"
+                                        ]
+                                      },
+                                      "value": {
+                                        "anyOf": [
+                                          {
+                                            "type": "null"
+                                          },
+                                          {
+                                            "type": "string"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "agentId",
+                                      "value"
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "base"
+                              ]
+                            },
+                            "model": {
+                              "type": "string"
+                            },
+                            "options": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "string"
+                              }
+                            },
+                            "permissionMode": {
+                              "enum": [
+                                "ask",
+                                "accept-edits",
+                                "auto",
+                                "full-access",
+                                "own"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "agentId"
+                          ]
+                        },
+                        "surface": {
+                          "enum": [
+                            "terminal",
+                            "chat"
+                          ]
+                        },
+                        "resolvedChoiceSources": {
+                          "type": "object",
+                          "properties": {
+                            "model": {
+                              "type": "object",
+                              "properties": {
+                                "base": {
+                                  "enum": [
+                                    "default",
+                                    "inherit"
+                                  ]
+                                },
+                                "model": {
+                                  "type": "object",
+                                  "properties": {
+                                    "agentId": {
+                                      "enum": [
+                                        "continue",
+                                        "cursor",
+                                        "claude",
+                                        "claude-agent-teams",
+                                        "codebuddy",
+                                        "openclaude",
+                                        "codex",
+                                        "autohand",
+                                        "opencode",
+                                        "opencode2",
+                                        "mimo-code",
+                                        "minimax-code",
+                                        "pi",
+                                        "omp",
+                                        "qoder",
+                                        "qoder-cn",
+                                        "gemini",
+                                        "antigravity",
+                                        "aider",
+                                        "goose",
+                                        "amp",
+                                        "kilo",
+                                        "kiro",
+                                        "crush",
+                                        "aug",
+                                        "cline",
+                                        "codebuff",
+                                        "freebuff",
+                                        "command-code",
+                                        "droid",
+                                        "kimi",
+                                        "mistral-vibe",
+                                        "qwen-code",
+                                        "rovo",
+                                        "hermes",
+                                        "openclaw",
+                                        "copilot",
+                                        "grok",
+                                        "devin",
+                                        "ante",
+                                        "trae",
+                                        "muse",
+                                        "zcode",
+                                        "prime-agent",
+                                        "dsh",
+                                        "reasonix",
+                                        "jcode"
+                                      ]
+                                    },
+                                    "value": {
+                                      "anyOf": [
+                                        {
+                                          "type": "null"
+                                        },
+                                        {
+                                          "type": "string"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "agentId",
+                                    "value"
+                                  ]
+                                },
+                                "options": {
+                                  "type": "object",
+                                  "additionalProperties": {
+                                    "type": "object",
+                                    "properties": {
+                                      "agentId": {
+                                        "enum": [
+                                          "continue",
+                                          "cursor",
+                                          "claude",
+                                          "claude-agent-teams",
+                                          "codebuddy",
+                                          "openclaude",
+                                          "codex",
+                                          "autohand",
+                                          "opencode",
+                                          "opencode2",
+                                          "mimo-code",
+                                          "minimax-code",
+                                          "pi",
+                                          "omp",
+                                          "qoder",
+                                          "qoder-cn",
+                                          "gemini",
+                                          "antigravity",
+                                          "aider",
+                                          "goose",
+                                          "amp",
+                                          "kilo",
+                                          "kiro",
+                                          "crush",
+                                          "aug",
+                                          "cline",
+                                          "codebuff",
+                                          "freebuff",
+                                          "command-code",
+                                          "droid",
+                                          "kimi",
+                                          "mistral-vibe",
+                                          "qwen-code",
+                                          "rovo",
+                                          "hermes",
+                                          "openclaw",
+                                          "copilot",
+                                          "grok",
+                                          "devin",
+                                          "ante",
+                                          "trae",
+                                          "muse",
+                                          "zcode",
+                                          "prime-agent",
+                                          "dsh",
+                                          "reasonix",
+                                          "jcode"
+                                        ]
+                                      },
+                                      "value": {
+                                        "anyOf": [
+                                          {
+                                            "type": "null"
+                                          },
+                                          {
+                                            "type": "string"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "agentId",
+                                      "value"
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "base"
+                              ]
+                            },
+                            "permission": {
+                              "type": "object",
+                              "properties": {
+                                "agentId": {
+                                  "enum": [
+                                    "continue",
+                                    "cursor",
+                                    "claude",
+                                    "claude-agent-teams",
+                                    "codebuddy",
+                                    "openclaude",
+                                    "codex",
+                                    "autohand",
+                                    "opencode",
+                                    "opencode2",
+                                    "mimo-code",
+                                    "minimax-code",
+                                    "pi",
+                                    "omp",
+                                    "qoder",
+                                    "qoder-cn",
+                                    "gemini",
+                                    "antigravity",
+                                    "aider",
+                                    "goose",
+                                    "amp",
+                                    "kilo",
+                                    "kiro",
+                                    "crush",
+                                    "aug",
+                                    "cline",
+                                    "codebuff",
+                                    "freebuff",
+                                    "command-code",
+                                    "droid",
+                                    "kimi",
+                                    "mistral-vibe",
+                                    "qwen-code",
+                                    "rovo",
+                                    "hermes",
+                                    "openclaw",
+                                    "copilot",
+                                    "grok",
+                                    "devin",
+                                    "ante",
+                                    "trae",
+                                    "muse",
+                                    "zcode",
+                                    "prime-agent",
+                                    "dsh",
+                                    "reasonix",
+                                    "jcode"
+                                  ]
+                                },
+                                "modelSelection": {
+                                  "type": "object",
+                                  "properties": {
+                                    "base": {
+                                      "enum": [
+                                        "default",
+                                        "inherit"
+                                      ]
+                                    },
+                                    "model": {
+                                      "type": "object",
+                                      "properties": {
+                                        "agentId": {
+                                          "enum": [
+                                            "continue",
+                                            "cursor",
+                                            "claude",
+                                            "claude-agent-teams",
+                                            "codebuddy",
+                                            "openclaude",
+                                            "codex",
+                                            "autohand",
+                                            "opencode",
+                                            "opencode2",
+                                            "mimo-code",
+                                            "minimax-code",
+                                            "pi",
+                                            "omp",
+                                            "qoder",
+                                            "qoder-cn",
+                                            "gemini",
+                                            "antigravity",
+                                            "aider",
+                                            "goose",
+                                            "amp",
+                                            "kilo",
+                                            "kiro",
+                                            "crush",
+                                            "aug",
+                                            "cline",
+                                            "codebuff",
+                                            "freebuff",
+                                            "command-code",
+                                            "droid",
+                                            "kimi",
+                                            "mistral-vibe",
+                                            "qwen-code",
+                                            "rovo",
+                                            "hermes",
+                                            "openclaw",
+                                            "copilot",
+                                            "grok",
+                                            "devin",
+                                            "ante",
+                                            "trae",
+                                            "muse",
+                                            "zcode",
+                                            "prime-agent",
+                                            "dsh",
+                                            "reasonix",
+                                            "jcode"
+                                          ]
+                                        },
+                                        "value": {
+                                          "anyOf": [
+                                            {
+                                              "type": "null"
+                                            },
+                                            {
+                                              "type": "string"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "agentId",
+                                        "value"
+                                      ]
+                                    },
+                                    "options": {
+                                      "type": "object",
+                                      "additionalProperties": {
+                                        "type": "object",
+                                        "properties": {
+                                          "agentId": {
+                                            "enum": [
+                                              "continue",
+                                              "cursor",
+                                              "claude",
+                                              "claude-agent-teams",
+                                              "codebuddy",
+                                              "openclaude",
+                                              "codex",
+                                              "autohand",
+                                              "opencode",
+                                              "opencode2",
+                                              "mimo-code",
+                                              "minimax-code",
+                                              "pi",
+                                              "omp",
+                                              "qoder",
+                                              "qoder-cn",
+                                              "gemini",
+                                              "antigravity",
+                                              "aider",
+                                              "goose",
+                                              "amp",
+                                              "kilo",
+                                              "kiro",
+                                              "crush",
+                                              "aug",
+                                              "cline",
+                                              "codebuff",
+                                              "freebuff",
+                                              "command-code",
+                                              "droid",
+                                              "kimi",
+                                              "mistral-vibe",
+                                              "qwen-code",
+                                              "rovo",
+                                              "hermes",
+                                              "openclaw",
+                                              "copilot",
+                                              "grok",
+                                              "devin",
+                                              "ante",
+                                              "trae",
+                                              "muse",
+                                              "zcode",
+                                              "prime-agent",
+                                              "dsh",
+                                              "reasonix",
+                                              "jcode"
+                                            ]
+                                          },
+                                          "value": {
+                                            "anyOf": [
+                                              {
+                                                "type": "null"
+                                              },
+                                              {
+                                                "type": "string"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "agentId",
+                                          "value"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "base"
+                                  ]
+                                },
+                                "model": {
+                                  "type": "string"
+                                },
+                                "options": {
+                                  "type": "object",
+                                  "additionalProperties": {
+                                    "type": "string"
+                                  }
+                                },
+                                "permissionMode": {
+                                  "enum": [
+                                    "ask",
+                                    "accept-edits",
+                                    "auto",
+                                    "full-access",
+                                    "own"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "agentId"
+                              ]
+                            },
+                            "canonicalAgentId": {
+                              "enum": [
+                                "continue",
+                                "cursor",
+                                "claude",
+                                "claude-agent-teams",
+                                "codebuddy",
+                                "openclaude",
+                                "codex",
+                                "autohand",
+                                "opencode",
+                                "opencode2",
+                                "mimo-code",
+                                "minimax-code",
+                                "pi",
+                                "omp",
+                                "qoder",
+                                "qoder-cn",
+                                "gemini",
+                                "antigravity",
+                                "aider",
+                                "goose",
+                                "amp",
+                                "kilo",
+                                "kiro",
+                                "crush",
+                                "aug",
+                                "cline",
+                                "codebuff",
+                                "freebuff",
+                                "command-code",
+                                "droid",
+                                "kimi",
+                                "mistral-vibe",
+                                "qwen-code",
+                                "rovo",
+                                "hermes",
+                                "openclaw",
+                                "copilot",
+                                "grok",
+                                "devin",
+                                "ante",
+                                "trae",
+                                "muse",
+                                "zcode",
+                                "prime-agent",
+                                "dsh",
+                                "reasonix",
+                                "jcode"
+                              ]
+                            },
+                            "literalKeys": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "literalKeys"
+                          ]
+                        },
+                        "launchPreferencesYieldToAgentArgs": {
+                          "const": true
+                        }
+                      }
+                    }
+                  }
+                },
+                "enabled": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "hostSettingOverrides": {
+              "type": "object",
+              "properties": {}
+            },
+            "terminalScrollbackRows": {
+              "type": "number"
+            },
+            "terminalWordSeparator": {
+              "type": "string"
+            },
+            "experimentalWorktreeCardV2": {
+              "type": "boolean"
+            },
+            "worktreeCardStyleInSettings": {
+              "type": "boolean"
+            },
+            "worktreeCardDetailsRow": {
+              "type": "boolean"
+            },
+            "prAutoRefresh": {
+              "enum": [
+                "default",
+                "off",
+                "reduced",
+                "minimal"
+              ]
+            },
+            "newTabMenuLayout": {
+              "type": "object",
+              "properties": {
+                "order": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "hidden": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "hidden",
+                "order"
+              ]
+            },
+            "floatingTerminalNewTabMenuLayout": {
+              "type": "object",
+              "properties": {
+                "order": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "hidden": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "hidden",
+                "order"
+              ]
+            },
+            "artifactSharingBlockedByTeam": {
+              "type": "boolean"
+            },
+            "workspaceCleanupPolicy": {
+              "type": "object",
+              "properties": {
+                "botWorkspaces": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "enabled"
+                  ]
+                },
+                "merged": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "enabled"
+                  ]
+                },
+                "unchanged": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "afterDays": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "afterDays",
+                    "enabled"
+                  ]
+                },
+                "inactive": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "afterDays": {
+                      "type": "number"
+                    },
+                    "action": {
+                      "enum": [
+                        "delete",
+                        "archive"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "action",
+                    "afterDays",
+                    "enabled"
+                  ]
+                },
+                "automationRuns": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "enabled"
+                  ]
+                },
+                "orchestrationWorkers": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "enabled"
+                  ]
+                },
+                "keepWhen": {
+                  "enum": [
+                    "uncommitted",
+                    "any-local-files"
+                  ]
+                }
+              },
+              "required": [
+                "automationRuns",
+                "botWorkspaces",
+                "inactive",
+                "keepWhen",
+                "merged",
+                "orchestrationWorkers",
+                "unchanged"
+              ]
+            },
+            "nativeChatDefaults": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "agentDefaultSurface": {
+                      "enum": [
+                        "terminal",
+                        "chat"
+                      ]
+                    },
+                    "nativeChatProviders": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "null",
+                            "description": "undefined"
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "hostNotifications": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "agentTaskComplete": {
+                  "type": "boolean"
+                },
+                "agentNeedsInput": {
+                  "type": "boolean"
+                },
+                "terminalBell": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "agentNeedsInput",
+                "agentTaskComplete",
+                "enabled",
+                "terminalBell"
+              ]
+            },
+            "trackerAccountHost": {
+              "anyOf": [
+                {
+                  "const": "local"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "nativeChatAutoName": {
+              "type": "boolean"
+            },
+            "providerAccountOrder": {
+              "type": "object",
+              "properties": {
+                "claude": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "codex": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "automaticAccountSwitching": {
+              "type": "boolean"
+            },
+            "pausedAccounts": {
+              "type": "object",
+              "properties": {
+                "claude": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "codex": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "antigravity": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "deleteChatHistoryWithWorkspace": {
+              "type": "boolean"
+            },
+            "deleteOrcaChatsWithWorkspace": {
+              "type": "boolean"
+            },
+            "deleteAgentTranscriptsWithWorkspace": {
+              "type": "boolean"
+            },
+            "nestedWorkerMaxDepth": {
+              "type": "number"
+            },
+            "orchestrationWorkerAutoReleaseEnabled": {
+              "type": "boolean"
+            },
+            "orchestrationCoordinatorApprovalsEnabled": {
+              "type": "boolean"
+            },
+            "nestWorkspaces": {
+              "type": "boolean"
+            },
+            "agentDefaultSurface": {
+              "enum": [
+                "terminal",
+                "chat"
+              ]
+            },
+            "nativeChatIdleStopMinutes": {
+              "type": "number"
+            },
+            "giteaApiBaseUrl": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "nativeChatIdleCompaction": {
+              "type": "boolean"
+            },
+            "refreshLocalBaseRefOnWorktreeCreate": {
+              "type": "boolean"
+            },
+            "localBaseRefSuggestionDismissed": {
+              "type": "boolean"
+            },
+            "branchPrefix": {
+              "enum": [
+                "custom",
+                "none",
+                "git-username"
+              ]
+            },
+            "branchPrefixCustom": {
+              "type": "string"
+            },
+            "terminalThemeDark": {
+              "type": "string"
+            },
+            "terminalUseSeparateLightTheme": {
+              "type": "boolean"
+            },
+            "terminalThemeLight": {
+              "type": "string"
+            },
+            "nativeChatInheritShellEnvironment": {
+              "type": "boolean"
+            },
+            "nativeChatShellEnvironmentVariables": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "antigravityServerAutoUpdateEnabled": {
+              "type": "boolean"
+            },
+            "antigravityGoogleSignIn": {
+              "enum": [
+                "auto",
+                "orca",
+                "agy"
+              ]
+            },
+            "experimentalAccountSwitching": {
+              "type": "boolean"
+            },
+            "hostSettingWrites": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "linear",
+                  "nativeChatAutoName",
+                  "codexShareHistoryAcrossAccounts",
+                  "providerAccountOrder",
+                  "automaticAccountSwitching",
+                  "pausedAccounts",
+                  "deleteChatHistoryWithWorkspace",
+                  "deleteOrcaChatsWithWorkspace",
+                  "deleteAgentTranscriptsWithWorkspace",
+                  "nestedWorkerMaxDepth",
+                  "orchestrationWorkerAutoReleaseEnabled",
+                  "orchestrationCoordinatorApprovalsEnabled",
+                  "nestWorkspaces",
+                  "jira",
+                  "agentDefaultSurface",
+                  "nativeChatIdleStopMinutes",
+                  "nativeChatAutoContinueAfterUsageLimit",
+                  "giteaApiBaseUrl",
+                  "nativeChatIdleCompaction",
+                  "refreshLocalBaseRefOnWorktreeCreate",
+                  "localBaseRefSuggestionDismissed",
+                  "branchPrefix",
+                  "branchPrefixCustom",
+                  "terminalThemeDark",
+                  "terminalUseSeparateLightTheme",
+                  "terminalThemeLight",
+                  "nativeChatInheritShellEnvironment",
+                  "nativeChatShellEnvironmentVariables",
+                  "artifactSharingEnabled",
+                  "agentSkillSharingEnabled",
+                  "antigravityServerAutoUpdateEnabled",
+                  "antigravityGoogleSignIn",
+                  "experimentalAccountSwitching"
+                ]
+              }
+            }
+          },
+          "required": [
+            "codexShareHistoryAcrossAccounts",
+            "nativeChatAutoContinueAfterUsageLimit"
+          ]
+        },
+        "botsBlockedByTeam": {
+          "type": "boolean"
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255; optional extensions allowed; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "settings.getAgentLaunch": {
+      "type": "object",
+      "properties": {
+        "settings": {
+          "type": "object",
+          "properties": {
+            "defaultTuiAgent": {},
+            "newWorkspaceSetupOnly": {
+              "type": "boolean"
+            },
+            "disabledTuiAgents": {
+              "type": "array",
+              "items": {}
+            },
+            "agentCmdOverrides": {
+              "type": "object",
+              "properties": {
+                "minimax-code": {
+                  "type": "string"
+                },
+                "reasonix": {
+                  "type": "string"
+                }
+              }
+            },
+            "agentDefaultArgs": {
+              "type": "object"
+            },
+            "environmentNames": {
+              "type": "object",
+              "properties": {
+                "minimax-code": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "reasonix": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "permissionMode": {
+              "type": "string"
+            },
+            "agentChoices": {
+              "type": "object",
+              "properties": {
+                "defaults": {
+                  "type": "object",
+                  "properties": {
+                    "minimax-code": {
+                      "type": "object",
+                      "properties": {
+                        "model": {
+                          "type": "string"
+                        },
+                        "options": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "reasonix": {
+                      "type": "object",
+                      "properties": {
+                        "model": {
+                          "type": "string"
+                        },
+                        "options": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "userArgs": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            },
+            "agentPermission": {
+              "type": "object",
+              "properties": {
+                "default": {
+                  "type": "string"
+                },
+                "overrides": {
+                  "type": "object",
+                  "properties": {
+                    "minimax-code": {
+                      "enum": [
+                        "ask",
+                        "accept-edits",
+                        "auto",
+                        "full-access",
+                        "own"
+                      ]
+                    },
+                    "reasonix": {
+                      "enum": [
+                        "ask",
+                        "accept-edits",
+                        "auto",
+                        "full-access",
+                        "own"
+                      ]
+                    }
+                  }
+                },
+                "userArgs": {
+                  "type": "object",
+                  "properties": {
+                    "claude": {
+                      "type": "string"
+                    },
+                    "claude-agent-teams": {
+                      "type": "string"
+                    },
+                    "codebuddy": {
+                      "type": "string"
+                    },
+                    "openclaude": {
+                      "type": "string"
+                    },
+                    "codex": {
+                      "type": "string"
+                    },
+                    "autohand": {
+                      "type": "string"
+                    },
+                    "ante": {
+                      "type": "string"
+                    },
+                    "trae": {
+                      "type": "string"
+                    },
+                    "opencode": {
+                      "type": "string"
+                    },
+                    "opencode2": {
+                      "type": "string"
+                    },
+                    "omp": {
+                      "type": "string"
+                    },
+                    "qoder": {
+                      "type": "string"
+                    },
+                    "qoder-cn": {
+                      "type": "string"
+                    },
+                    "gemini": {
+                      "type": "string"
+                    },
+                    "antigravity": {
+                      "type": "string"
+                    },
+                    "aider": {
+                      "type": "string"
+                    },
+                    "goose": {
+                      "type": "string"
+                    },
+                    "amp": {
+                      "type": "string"
+                    },
+                    "kiro": {
+                      "type": "string"
+                    },
+                    "crush": {
+                      "type": "string"
+                    },
+                    "cline": {
+                      "type": "string"
+                    },
+                    "command-code": {
+                      "type": "string"
+                    },
+                    "continue": {
+                      "type": "string"
+                    },
+                    "cursor": {
+                      "type": "string"
+                    },
+                    "droid": {
+                      "type": "string"
+                    },
+                    "kimi": {
+                      "type": "string"
+                    },
+                    "mistral-vibe": {
+                      "type": "string"
+                    },
+                    "qwen-code": {
+                      "type": "string"
+                    },
+                    "rovo": {
+                      "type": "string"
+                    },
+                    "hermes": {
+                      "type": "string"
+                    },
+                    "copilot": {
+                      "type": "string"
+                    },
+                    "grok": {
+                      "type": "string"
+                    },
+                    "muse": {
+                      "type": "string"
+                    },
+                    "zcode": {
+                      "type": "string"
+                    },
+                    "devin": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255; optional extensions allowed; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "settings.getTerminalQuickCommands": {
+      "type": "object",
+      "properties": {
+        "terminalQuickCommands": {
+          "type": "array",
+          "items": {}
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255; optional extensions allowed; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "ui.get": {
+      "type": "object",
+      "properties": {
+        "ui": {
+          "type": "object",
+          "properties": {
+            "lastActiveRepoId": {},
+            "lastActiveWorktreeId": {},
+            "activeView": {
+              "type": "string"
+            },
+            "sidebarWidth": {
+              "type": "integer"
+            },
+            "rightSidebarOpen": {
+              "type": "boolean"
+            },
+            "rightSidebarTab": {
+              "type": "string"
+            },
+            "rightSidebarExplorerView": {
+              "type": "string"
+            },
+            "rightSidebarWidth": {
+              "type": "integer"
+            },
+            "markdownTocPanelWidth": {
+              "type": "integer"
+            },
+            "combinedDiffFileTreeWidth": {
+              "type": "integer"
+            },
+            "groupBy": {
+              "type": "string"
+            },
+            "sortBy": {
+              "type": "string"
+            },
+            "projectOrderBy": {
+              "type": "string"
+            },
+            "showActiveOnly": {
+              "type": "boolean"
+            },
+            "hideSleepingWorkspaces": {
+              "type": "boolean"
+            },
+            "workspaceHostScope": {
+              "type": "string"
+            },
+            "visibleWorkspaceHostIds": {},
+            "showSleepingWorkspaces": {
+              "type": "boolean"
+            },
+            "hideDefaultBranchWorkspace": {
+              "type": "boolean"
+            },
+            "hideAutomationGeneratedWorkspaces": {
+              "type": "boolean"
+            },
+            "hideCliCreatedWorkspaces": {
+              "type": "boolean"
+            },
+            "hideDetachedHeadWorkspaces": {
+              "type": "boolean"
+            },
+            "alwaysShowDefaultBranchWorkspace": {
+              "type": "boolean"
+            },
+            "_explorerDisplayRootMigrated": {
+              "type": "boolean"
+            },
+            "explorerDisplayRootByWorktree": {
+              "type": "object",
+              "properties": {}
+            },
+            "showDotfilesByWorktree": {
+              "type": "object",
+              "properties": {}
+            },
+            "filterRepoIds": {
+              "type": "array",
+              "items": {}
+            },
+            "collapsedGroups": {
+              "type": "array",
+              "items": {}
+            },
+            "editorFontZoomLevel": {
+              "type": "integer"
+            },
+            "worktreeCardProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "_worktreeCardModeDefaulted": {
+              "type": "boolean"
+            },
+            "agentActivityDisplayMode": {
+              "type": "string"
+            },
+            "workspaceStatuses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "color": {
+                    "type": "string"
+                  },
+                  "icon": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "workspaceBoardOpacity": {
+              "type": "integer"
+            },
+            "workspaceBoardColumnWidth": {
+              "type": "integer"
+            },
+            "syncTaskStatusFromWorkspaceBoard": {
+              "type": "boolean"
+            },
+            "_workspaceStatusesDefaultOrderMigrated": {
+              "type": "boolean"
+            },
+            "_workspaceStatusesReorderedDefaultRepaired": {
+              "type": "boolean"
+            },
+            "_workspaceStatusesDefaultWorkflowMigrated": {
+              "type": "boolean"
+            },
+            "_workspaceStatusesDefaultVisualsMigrated": {
+              "type": "boolean"
+            },
+            "statusBarItems": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "statusBarVisible": {
+              "type": "boolean"
+            },
+            "usagePercentageDisplay": {
+              "type": "string"
+            },
+            "statusBarUsageMode": {
+              "type": "string"
+            },
+            "dismissedUpdateVersion": {},
+            "dismissedUnexpectedSignoutVersion": {},
+            "lastUpdateCheckAt": {},
+            "trustedOrcaHooks": {
+              "type": "object",
+              "properties": {}
+            },
+            "setupScriptPromptDismissedRepoIds": {
+              "type": "array",
+              "items": {}
+            },
+            "acknowledgedAgentsByPaneKey": {
+              "type": "object",
+              "properties": {}
+            },
+            "setupGuideSidebarDismissed": {
+              "type": "boolean"
+            },
+            "setupGuideBrowserMilestoneMigrated": {
+              "type": "boolean"
+            },
+            "setupGuideBrowserMilestoneLegacyComplete": {
+              "type": "boolean"
+            },
+            "browserImportHintHidden": {
+              "type": "boolean"
+            },
+            "trayMinimizeNoticeShown": {
+              "type": "boolean"
+            },
+            "osc52ClipboardDefaultOnNoticePending": {
+              "type": "boolean"
+            },
+            "mobileEmulatorTabIntroDismissed": {
+              "type": "boolean"
+            },
+            "mobileEmulatorAgentSetupDismissed": {
+              "type": "boolean"
+            },
+            "pluginsAlphaNoticeDismissed": {
+              "type": "boolean"
+            },
+            "projectOrderManualDefaultNoticeDismissed": {
+              "type": "boolean"
+            },
+            "usagePercentageDisplayChangeNoticeDismissed": {
+              "type": "boolean"
+            },
+            "statusBarCompactChangeNoticeDismissed": {
+              "type": "boolean"
+            },
+            "workspaceCleanup": {
+              "type": "object",
+              "properties": {
+                "dismissals": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            },
+            "featureTipsSeenIds": {
+              "type": "array",
+              "items": {}
+            },
+            "featureInteractions": {
+              "type": "object",
+              "properties": {
+                "agent-browser-use": {
+                  "type": "object",
+                  "properties": {
+                    "firstInteractedAt": {
+                      "type": "integer"
+                    },
+                    "interactionCount": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "browser-extensions": {
+                  "type": "object",
+                  "properties": {
+                    "firstInteractedAt": {
+                      "type": "number"
+                    },
+                    "interactionCount": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "firstInteractedAt",
+                    "interactionCount"
+                  ]
+                }
+              }
+            },
+            "contextualToursSeenIds": {
+              "type": "array",
+              "items": {}
+            },
+            "browserDefaultZoomLevel": {
+              "type": "integer"
+            },
+            "gitGraphFiltersByWorktree": {
+              "type": "object",
+              "properties": {}
+            },
+            "sidebarOpen": {
+              "type": "boolean"
+            },
+            "showWorkspaceLineage": {
+              "type": "boolean"
+            },
+            "showInactiveWorkspaces": {
+              "type": "boolean"
+            },
+            "agentsVisibleHostIds": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "agentsFilterRepoIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "agentsHideWorkspacesFromOtherDevices": {
+              "type": "boolean"
+            },
+            "agentsHideAutomationGeneratedWorkspaces": {
+              "type": "boolean"
+            },
+            "agentsHideCliCreatedWorkspaces": {
+              "type": "boolean"
+            },
+            "agentsShowChildAgents": {
+              "type": "boolean"
+            },
+            "agentsCompactMode": {
+              "type": "boolean"
+            },
+            "agentsShowSearch": {
+              "type": "boolean"
+            },
+            "agentsReadFilter": {
+              "type": "string",
+              "enum": [
+                "all",
+                "unread"
+              ]
+            },
+            "agentsGroupBy": {
+              "type": "string",
+              "enum": [
+                "none",
+                "status",
+                "project",
+                "worktree",
+                "agent"
+              ]
+            },
+            "workspaceHostOrder": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "automationHostFilter": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "all"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "host"
+                    },
+                    "hostKey": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "hostKey"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "manualRepoOrder": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "hostId": {
+                    "type": "string"
+                  },
+                  "repoId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "hostId",
+                  "repoId"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "hideWorkspacesFromOtherDevices": {
+              "type": "boolean"
+            },
+            "showAgentModels": {
+              "type": "boolean"
+            },
+            "_portsStatusBarDefaultAdded": {
+              "type": "boolean"
+            },
+            "_kimiStatusBarDefaultAdded": {
+              "type": "boolean"
+            },
+            "_minimaxStatusBarDefaultAdded": {
+              "type": "boolean"
+            },
+            "_antigravityStatusBarDefaultAdded": {
+              "type": "boolean"
+            },
+            "_grokStatusBarDefaultAdded": {
+              "type": "boolean"
+            },
+            "_cursorStatusBarDefaultAdded": {
+              "type": "boolean"
+            },
+            "_zcodeStatusBarDefaultAdded": {
+              "type": "boolean"
+            },
+            "_museStatusBarDefaultAdded": {
+              "type": "boolean"
+            },
+            "pendingUpdateNudgeId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "dismissedUpdateNudgeId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "releaseChannelOverride": {
+              "anyOf": [
+                {},
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "notificationPermissionRequested": {
+              "type": "boolean"
+            },
+            "updateReassuranceSeen": {
+              "type": "boolean"
+            },
+            "seenMacosUpdateRequirement": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "activityClearedAtByPaneKey": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "number"
+              }
+            },
+            "manuallyUnreadTurnsByPaneKey": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "number"
+              }
+            },
+            "browserDefaultUrl": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "browserDefaultSearchEngine": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "google",
+                    "duckduckgo",
+                    "bing",
+                    "kagi"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "browserKagiSessionLink": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "browserDevToolsDock": {
+              "type": "object",
+              "properties": {
+                "side": {
+                  "type": "string",
+                  "enum": [
+                    "bottom",
+                    "right"
+                  ]
+                },
+                "bottomFraction": {
+                  "type": "number"
+                },
+                "rightFraction": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "side",
+                "bottomFraction",
+                "rightFraction"
+              ]
+            },
+            "windowBounds": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    },
+                    "width": {
+                      "type": "number"
+                    },
+                    "height": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "width",
+                    "height"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "windowMaximized": {
+              "type": "boolean"
+            },
+            "_sortBySmartMigrated": {
+              "type": "boolean"
+            },
+            "_inlineAgentsDefaultedForExperiment": {
+              "type": "boolean"
+            },
+            "_inlineAgentsDefaultedForAllUsers": {
+              "type": "boolean"
+            },
+            "usageEmptyStateDismissed": {
+              "type": "boolean"
+            },
+            "codexTerminalServerIsolationNoticeSeen": {
+              "type": "boolean"
+            },
+            "codexSharedSettingsNoticeSeen": {
+              "type": "boolean"
+            },
+            "claudeDiffPanelNoticeSeen": {
+              "type": "boolean"
+            },
+            "claudeAccountSignInNoticeSeen": {
+              "type": "boolean"
+            },
+            "petVisible": {
+              "type": "boolean"
+            },
+            "petId": {
+              "type": "string"
+            },
+            "customPets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            },
+            "petSize": {
+              "type": "number"
+            },
+            "sidekickVisible": {
+              "type": "boolean"
+            },
+            "sidekickId": {
+              "type": "string"
+            },
+            "customSidekicks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            },
+            "sidekickSize": {
+              "type": "number"
+            },
+            "taskResumeState": {
+              "type": "object",
+              "properties": {
+                "githubMode": {
+                  "type": "string",
+                  "enum": [
+                    "items",
+                    "project"
+                  ]
+                },
+                "githubItemsPreset": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "githubItemsQuery": {
+                  "type": "string"
+                },
+                "githubProjectHiddenFieldIdsByView": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "linearMode": {
+                  "type": "string",
+                  "enum": [
+                    "issues",
+                    "projects",
+                    "views",
+                    "in-orca"
+                  ]
+                },
+                "linearPreset": {
+                  "type": "string",
+                  "enum": [
+                    "assigned",
+                    "created",
+                    "all",
+                    "completed"
+                  ]
+                },
+                "linearQuery": {
+                  "type": "string"
+                },
+                "linearContext": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "project",
+                        "view"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "workspaceId": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "type": "string",
+                      "enum": [
+                        "issue",
+                        "project"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "workspaceId"
+                  ],
+                  "additionalProperties": false
+                },
+                "jiraPreset": {
+                  "type": "string",
+                  "enum": [
+                    "assigned",
+                    "reported",
+                    "all",
+                    "done"
+                  ]
+                },
+                "jiraQuery": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "contextualToursAutoEligible": {
+              "type": "boolean"
+            },
+            "notificationsMutedByWorktree": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "boolean"
+              }
+            },
+            "sidebarBotsHeight": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "sidebarProjectsFirst": {
+              "type": "boolean"
+            },
+            "_antigravityStatusBarDefaultRestored": {
+              "type": "boolean"
+            },
+            "_copilotStatusBarDefaultAdded": {
+              "type": "boolean"
+            },
+            "_deepseekStatusBarDefaultAdded": {
+              "type": "boolean"
+            },
+            "_gitBlameStatusBarDefaultAdded": {
+              "type": "boolean"
+            },
+            "statusBarUsageFormat": {
+              "type": "object",
+              "properties": {
+                "template": {
+                  "type": "string"
+                },
+                "byProvider": {
+                  "type": "object",
+                  "properties": {
+                    "cursor": {
+                      "type": "string"
+                    },
+                    "claude": {
+                      "type": "string"
+                    },
+                    "codex": {
+                      "type": "string"
+                    },
+                    "gemini": {
+                      "type": "string"
+                    },
+                    "antigravity": {
+                      "type": "string"
+                    },
+                    "kimi": {
+                      "type": "string"
+                    },
+                    "copilot": {
+                      "type": "string"
+                    },
+                    "grok": {
+                      "type": "string"
+                    },
+                    "muse": {
+                      "type": "string"
+                    },
+                    "zcode": {
+                      "type": "string"
+                    },
+                    "opencode-go": {
+                      "type": "string"
+                    },
+                    "minimax": {
+                      "type": "string"
+                    },
+                    "deepseek": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "required": [
+                "template"
+              ]
+            },
+            "worktreeCardsUpdateNoticeSeen": {
+              "type": "boolean"
+            },
+            "worktreeCardsIntroNoticeSeen": {
+              "type": "boolean"
+            },
+            "worktreeCardsV2IntroNoticeSeen": {
+              "type": "boolean"
+            },
+            "worktreeCardsMinimalDisplayIntroSeen": {
+              "type": "boolean"
+            },
+            "speechModelUpdateNoticeSeen": {
+              "type": "boolean"
+            },
+            "browserExtensionSidePanelWidth": {
+              "type": "number"
+            },
+            "windowFullScreen": {
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255; optional extensions allowed; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "ui.getJiraQuickFilters": {
+      "type": "object",
+      "properties": {
+        "statuses": {
+          "type": "array",
+          "items": {}
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255; optional extensions allowed; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "ui.getJiraSavedFilters": {
+      "type": "object",
+      "properties": {
+        "filters": {
+          "type": "array",
+          "items": {}
+        },
+        "activeFilterId": {}
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255; optional extensions allowed; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "diagnostics.memory": {
+      "type": "object",
+      "properties": {
+        "app": {
+          "type": "object",
+          "properties": {
+            "main": {
+              "type": "object",
+              "properties": {
+                "cpu": {
+                  "type": "number"
+                },
+                "memory": {
+                  "type": "integer"
+                }
+              }
+            },
+            "renderer": {
+              "type": "object",
+              "properties": {
+                "cpu": {
+                  "type": "number"
+                },
+                "memory": {
+                  "type": "integer"
+                }
+              }
+            },
+            "other": {
+              "type": "object",
+              "properties": {
+                "cpu": {
+                  "type": "number"
+                },
+                "memory": {
+                  "type": "integer"
+                }
+              }
+            },
+            "cpu": {
+              "type": "number"
+            },
+            "memory": {
+              "type": "integer"
+            },
+            "history": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "worktrees": {
+          "type": "array",
+          "items": {}
+        },
+        "host": {
+          "type": "object",
+          "properties": {
+            "totalMemory": {
+              "type": "integer"
+            },
+            "freeMemory": {
+              "type": "integer"
+            },
+            "availableMemory": {
+              "type": "integer"
+            },
+            "availableMemorySource": {
+              "type": "string"
+            },
+            "usedMemory": {
+              "type": "integer"
+            },
+            "memoryUsagePercent": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "cpuCoreCount": {
+              "type": "integer"
+            },
+            "loadAverage1m": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        },
+        "processMemoryMetric": {
+          "type": "string"
+        },
+        "totalCpu": {
+          "type": "number"
+        },
+        "totalMemory": {
+          "type": "integer"
+        },
+        "collectedAt": {
+          "type": "integer"
+        },
+        "unattributedTerminalCount": {
+          "type": "number"
+        },
+        "agentProcesses": {
+          "type": "object",
+          "properties": {
+            "cpu": {
+              "type": "number"
+            },
+            "memory": {
+              "type": "number"
+            },
+            "privateMemory": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "cpu",
+            "memory"
+          ]
+        },
+        "teammates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "cpu": {
+                "type": "number"
+              },
+              "memory": {
+                "type": "number"
+              },
+              "privateMemory": {
+                "type": "number"
+              },
+              "teammateId": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "sessions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "cpu": {
+                      "type": "number"
+                    },
+                    "memory": {
+                      "type": "number"
+                    },
+                    "privateMemory": {
+                      "type": "number"
+                    },
+                    "sessionId": {
+                      "type": "string"
+                    },
+                    "paneKey": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "pid": {
+                      "type": "number"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "cpu",
+                    "memory",
+                    "paneKey",
+                    "pid",
+                    "sessionId"
+                  ]
+                }
+              },
+              "chats": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "memory": {
+                      "type": "number"
+                    },
+                    "cpu": {
+                      "type": "number"
+                    },
+                    "agentSessionId": {
+                      "type": "string"
+                    },
+                    "agent": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "agent",
+                    "agentSessionId",
+                    "cpu",
+                    "memory",
+                    "name"
+                  ]
+                }
+              },
+              "history": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            },
+            "required": [
+              "cpu",
+              "history",
+              "memory",
+              "name",
+              "sessions",
+              "teammateId"
+            ]
+          }
+        },
+        "browserProcesses": {
+          "type": "object",
+          "properties": {
+            "cpu": {
+              "type": "number"
+            },
+            "memory": {
+              "type": "number"
+            },
+            "privateMemory": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "cpu",
+            "memory"
+          ]
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255; optional extensions allowed; compared with v1.4.301 source"
+    },
+    "stats.summary": {
+      "type": "object",
+      "properties": {
+        "totalAgentsSpawned": {
+          "type": "integer"
+        },
+        "totalPRsCreated": {
+          "type": "integer"
+        },
+        "totalAgentTimeMs": {
+          "type": "integer"
+        },
+        "firstEventAt": {}
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255; optional extensions allowed; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "updater.getStatus": {
+      "type": "object",
+      "properties": {
+        "appVersion": {
+          "type": "string"
+        },
+        "runtimeId": {
+          "type": "string"
+        },
+        "support": {
+          "type": "object",
+          "properties": {
+            "installMode": {
+              "type": "string"
+            },
+            "automatic": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        },
+        "status": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string"
+            },
+            "failurePhase": {
+              "enum": [
+                "install",
+                "download"
+              ]
+            },
+            "automaticDownload": {
+              "type": "boolean"
+            },
+            "requiredByTeam": {
+              "type": "boolean"
+            },
+            "requiredByOrca": {
+              "type": "boolean"
+            },
+            "installOnQuit": {
+              "const": true
+            },
+            "automaticInstallHeld": {
+              "const": true
+            },
+            "teamRestart": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "deadlineAt": {
+                      "type": "number"
+                    },
+                    "phase": {
+                      "enum": [
+                        "ready",
+                        "manual",
+                        "snoozed",
+                        "waiting-for-agents",
+                        "retry-next-launch"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "deadlineAt",
+                    "phase"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "deadlineAt": {
+                      "type": "number"
+                    },
+                    "phase": {
+                      "const": "countdown"
+                    },
+                    "countdownEndsAt": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "countdownEndsAt",
+                    "deadlineAt",
+                    "phase"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "pinnedVersion": {
+          "type": "string"
+        },
+        "pinnedVersionSupported": {
+          "const": true
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255; optional extensions allowed; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "terminalDaemon.limit": {
+      "type": "object",
+      "properties": {
+        "maxTerminals": {
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "systemPtyLimit": {
+          "type": "integer"
+        },
+        "editable": {
+          "type": "boolean"
+        },
+        "daemonNonce": {
+          "type": "string"
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255; optional extensions allowed; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "terminalDaemon.severedStatus": {
+      "type": "object",
+      "properties": {
+        "severed": {},
+        "daemon": {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string"
+            },
+            "pid": {
+              "type": "integer"
+            },
+            "detail": {
+              "type": "string"
+            },
+            "processCeiling": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255; optional extensions allowed; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "notifications.getMissedSince": {
+      "type": "object",
+      "properties": {
+        "epoch": {
+          "type": "string"
+        },
+        "notifications": {
+          "type": "array",
+          "items": {
+            "$ref": "notifications.schema.json#/$defs/MobileNotificationDispatchEvent_1"
+          }
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255 and installed result declarations; compared with v1.4.301 source"
+    },
+    "browser.profileDetectBrowsers": {
+      "type": "object",
+      "properties": {
+        "browsers": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255 and installed result declarations; compared with v1.4.301 source"
+    },
+    "workspacePorts.scan": {
+      "type": "object",
+      "properties": {
+        "ports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "bindHost": {
+                "type": "string"
+              },
+              "connectHost": {
+                "type": "string"
+              },
+              "port": {
+                "type": "integer"
+              },
+              "pid": {
+                "type": "integer"
+              },
+              "processName": {
+                "type": "string"
+              },
+              "protocol": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "worktreeId": {
+                "type": "string"
+              },
+              "repoId": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "platform": {
+          "type": "string"
+        },
+        "scannedAt": {
+          "type": "integer"
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255 and installed result declarations; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "speech.openAiKey.status": {
+      "type": "object",
+      "properties": {
+        "configured": {
+          "type": "boolean"
+        },
+        "protection": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "seen-live scratch 1.4.255 and installed result declarations; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "computer.listWindows": {
+      "type": "object",
+      "properties": {
+        "app": {
+          "type": "object"
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "index": {
+                "type": "integer"
+              },
+              "app": {
+                "type": "object"
+              },
+              "title": {
+                "type": "string"
+              },
+              "width": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "height": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "x": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "y": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "screenIndex": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "isMinimized": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "isOffscreen": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "platform": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "x-kind": "result",
+      "x-evidence": "installed native sidecar response and CLI computer formatter; compared with v1.4.301 source"
+    }
+  }
+}

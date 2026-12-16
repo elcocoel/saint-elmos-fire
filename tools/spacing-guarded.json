@@ -1,0 +1,19 @@
+{
+  "_": "The layouts whose containers own their gaps (tools/check-spacing.mjs; apps/fire/tests/e2e/spacing_rhythm_e2e.mjs checks the pixels). A rule that gives one of `children` a block margin must name one of `containers`.",
+  "layouts": [
+    { "name": "Settings page", "containers": ["fm-settings-page-content", "fm-settings-page-group", "fm-settings-section-card"],
+      "children": ["fm-settings-page-group", "fm-settings-page-head", "fm-settings-page-card", "fm-settings-section-card", "fm-mcp-settings", "fm-setting-row", "fm-terminal-look-advanced", "fm-reading-advanced", "fm-session-advanced", "fm-terminal-more", "fm-worktree-sources", "fm-open-in-settings"] },
+    { "name": "Menu", "containers": ["fm-menu"], "children": ["fm-menu-item", "fm-menu-head", "fm-menu-option", "fm-settings-entry"] },
+    { "name": "Voice pop-over", "containers": ["fm-voice-picker", "fm-popover--voice"], "children": ["fm-voice-section", "fm-voice-scope"] },
+    { "name": "Model pop-over", "containers": ["fm-model-choice"], "children": ["fm-model-search", "fm-model-list"] },
+    { "name": "Models pop-over", "containers": ["fm-models-list"], "children": ["fm-models-group"] },
+    { "name": "Window", "containers": ["fm-handoff", "fm-handoff-body", "fm-handoff-field"], "children": ["fm-handoff-body", "fm-handoff-foot", "fm-handoff-field", "fm-handoff-source", "fm-handoff-description", "fm-handoff-label", "fm-addproject-action", "fm-addproject-typed"] },
+    { "name": "First run", "containers": ["fr-area", "fr-download-plan", "fr-install-summary", "fr-stage", "fr-app-groups", "fr-quad", "fr-band", "fr-setup-rail", "fr-settle"],
+      "children": ["fr-rail-head", "fr-picker-head", "fr-machine-components", "fr-budget-label", "fr-ram-control", "fr-memory-legend", "fr-language-tiles", "fr-language-prompt", "fr-download-head", "fr-plan-columns", "fr-receipt-total", "fr-stage-head", "fr-model-list", "fr-area", "fr-download-plan", "fr-install-summary", "fr-appearance"] },
+    { "name": "Bot page", "containers": ["fm-bot-scroll", "fm-bot-section", "fm-bot-group", "fm-bot-list", "fm-bot-card"],
+      "children": ["fm-bot-header", "fm-bot-section", "fm-bot-group", "fm-bot-group-head", "fm-bot-section-title", "fm-bot-row", "fm-bot-chat", "fm-bot-search", "fm-bot-list", "fm-bot-card", "fm-bot-list-head", "fm-bot-note", "fm-bot-paging"] },
+    { "name": "Side panel", "containers": ["fm-sidebody", "fm-section", "fm-fold-inner"], "children": ["fm-section", "fm-shead", "fm-fold", "fm-row-wrap", "fm-row"] },
+    { "name": "File list", "containers": ["fm-world-rows", "fm-explorer-list"], "children": ["fm-world-row", "fm-explorer-row", "fm-tree-action-row"] },
+    { "name": "Diff list", "containers": ["fm-changes-group"], "children": ["fm-changes-row"] }
+  ]
+}

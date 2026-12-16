@@ -1,0 +1,301 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "intake-results.schema.json",
+  "$defs": {
+    "host.gitBash.isAvailable": {
+      "type": "boolean",
+      "x-kind": "result",
+      "x-evidence": "installed handler and scratch result; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "host.platform": {
+      "type": "object",
+      "properties": {
+        "platform": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "platform"
+      ],
+      "x-kind": "result",
+      "x-evidence": "installed handler and scratch result; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "host.pwsh.isAvailable": {
+      "type": "boolean",
+      "x-kind": "result",
+      "x-evidence": "installed handler and scratch result; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "host.wsl.isAvailable": {
+      "type": "boolean",
+      "x-kind": "result",
+      "x-evidence": "installed handler and scratch result; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "mobileRelay.hosts.list": {
+      "type": "object",
+      "properties": {
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rowChanges": {
+                "const": true
+              },
+              "managedOverSsh": {
+                "const": true
+              },
+              "wsl": {
+                "type": "object",
+                "properties": {
+                  "distro": {
+                    "type": "string"
+                  },
+                  "clientsNeedUpdate": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "distro"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "hosts"
+      ],
+      "x-kind": "result",
+      "x-evidence": "installed handler and scratch result; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "mobileRelay.projectSections": {
+      "type": "object",
+      "properties": {
+        "catalog": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "catalog"
+      ],
+      "x-kind": "result",
+      "x-evidence": "installed handler and scratch result; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "skills.discover": {
+      "type": "object",
+      "properties": {
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "providers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "sourceKind": {
+                "type": "string"
+              },
+              "sourceLabel": {
+                "type": "string"
+              },
+              "rootPath": {
+                "type": "string"
+              },
+              "directoryPath": {
+                "type": "string"
+              },
+              "skillFilePath": {
+                "type": "string"
+              },
+              "installed": {
+                "type": "boolean"
+              },
+              "rootPaths": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "updatedAt": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "pluginName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "sourceKind": {
+                "type": "string"
+              },
+              "providers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "exists": {
+                "type": "boolean"
+              },
+              "skippedReason": {
+                "type": "string"
+              },
+              "pluginName": {
+                "type": "string"
+              },
+              "readers": {
+                "enum": [
+                  "owner",
+                  "borrowers"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "label"
+            ]
+          }
+        },
+        "scannedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "skills",
+        "sources",
+        "scannedAt"
+      ],
+      "x-kind": "result",
+      "x-evidence": "installed handler and scratch result; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "ssh.listTargetSummaries": {
+      "type": "object",
+      "properties": {
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "generation": {
+                "type": "number"
+              },
+              "connected": {
+                "type": "boolean"
+              },
+              "connectionStatus": {
+                "type": "string"
+              },
+              "remotePlatform": {
+                "type": "string"
+              },
+              "managedServer": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "connected"
+            ]
+          }
+        }
+      },
+      "required": [
+        "targets"
+      ],
+      "x-kind": "result",
+      "x-evidence": "installed handler and scratch result; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "ssh.listTargets": {
+      "type": "object",
+      "properties": {
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "generation": {
+                "type": "number"
+              },
+              "connected": {
+                "type": "boolean"
+              },
+              "connectionStatus": {
+                "type": "string"
+              },
+              "remotePlatform": {
+                "type": "string"
+              },
+              "managedServer": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "connected"
+            ]
+          }
+        }
+      },
+      "required": [
+        "targets"
+      ],
+      "x-kind": "result",
+      "x-evidence": "installed handler and scratch result; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "ui.mutateJiraSavedFilters": {
+      "$ref": "integration-results.schema.json#/$defs/ui.getJiraSavedFilters",
+      "x-kind": "result",
+      "x-evidence": "installed handler and scratch result; compared with v1.4.301 source"
+    }
+  }
+}

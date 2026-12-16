@@ -1,0 +1,10 @@
+/* A space that scrolls by itself (ScrollArea.tsx): what is around it stays, and an end fades while there is more past it, far enough in to
+   reach the last row when the gap between two rows stands on the edge. */
+.fm-scroll { min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
+.fm-scroll-in { position: relative; }
+.fm-scroll[data-more-above] { mask-image: linear-gradient(to bottom, transparent, currentColor var(--space-8)); }
+.fm-scroll[data-more-below] { mask-image: linear-gradient(to top, transparent, currentColor var(--space-8)); }
+.fm-scroll[data-more-above][data-more-below] { mask-image: linear-gradient(to bottom, transparent, currentColor var(--space-8), currentColor calc(100% - var(--space-8)), transparent); }
+.fm-scroll-end { position: absolute; inset-inline: 0; height: var(--stroke); pointer-events: none; }
+.fm-scroll-end[data-end='top'] { top: 0; }
+.fm-scroll-end[data-end='bottom'] { bottom: 0; }

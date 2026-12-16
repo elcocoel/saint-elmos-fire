@@ -1,0 +1,5697 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "accounts",
+  "$defs": {
+    "Object_1": {
+      "type": "object",
+      "properties": {}
+    },
+    "ClaudeAccountSignIn_2": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "configDir": {
+          "type": "string"
+        },
+        "runtime": {
+          "anyOf": [
+            {
+              "const": "host"
+            },
+            {
+              "const": "wsl"
+            }
+          ]
+        },
+        "wslDistro": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "accountId",
+        "configDir"
+      ]
+    },
+    "ClaudeRateLimitAccountsState_3": {
+      "type": "object",
+      "properties": {
+        "accounts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ClaudeManagedAccountSummary_4"
+          }
+        },
+        "activeAccountId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeAccountIdsByRuntime": {
+          "$ref": "#/$defs/ClaudeManagedAccountRuntimeSelection_5"
+        },
+        "systemDefaultEmail": {
+          "type": "string"
+        },
+        "systemDefaultOrganizationUuid": {
+          "type": "string"
+        },
+        "systemDefaultHome": {
+          "type": "string"
+        },
+        "systemDefaultMayBeCopied": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "runningSessions": {
+          "type": "object",
+          "properties": {
+            "restarting": {
+              "type": "number"
+            },
+            "notMoved": {
+              "type": "number"
+            },
+            "canRestart": {
+              "type": "number"
+            },
+            "askId": {
+              "type": "string"
+            },
+            "fresh": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "notMoved",
+            "restarting"
+          ]
+        }
+      },
+      "required": [
+        "accounts",
+        "activeAccountId"
+      ]
+    },
+    "ClaudeManagedAccountSummary_4": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "managedAuthRuntime": {
+          "anyOf": [
+            {
+              "const": "host"
+            },
+            {
+              "const": "wsl"
+            }
+          ]
+        },
+        "wslDistro": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "authMethod": {
+          "anyOf": [
+            {
+              "const": "unknown"
+            },
+            {
+              "const": "subscription-oauth"
+            }
+          ]
+        },
+        "organizationUuid": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "organizationName": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "number"
+        },
+        "lastAuthenticatedAt": {
+          "type": "number"
+        },
+        "needsSignIn": {
+          "const": true
+        },
+        "runsOnSystemDefault": {
+          "const": true
+        },
+        "home": {
+          "type": "string"
+        },
+        "displayName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "authMethod",
+        "createdAt",
+        "updatedAt",
+        "lastAuthenticatedAt"
+      ]
+    },
+    "ClaudeManagedAccountRuntimeSelection_5": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "wsl": {
+          "$ref": "#/$defs/Record_6"
+        }
+      },
+      "required": [
+        "host",
+        "wsl"
+      ]
+    },
+    "Record_6": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "Object_7": {
+      "type": "object",
+      "properties": {}
+    },
+    "Pick_8": {
+      "type": "object",
+      "properties": {
+        "opencode": {
+          "$ref": "#/$defs/ManagedDataAccountsState_9"
+        },
+        "devin": {
+          "$ref": "#/$defs/ManagedDataAccountsState_9"
+        }
+      }
+    },
+    "ManagedDataAccountsState_9": {
+      "type": "object",
+      "properties": {
+        "accounts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ManagedDataAccountSummary_10"
+          }
+        },
+        "activeAccountId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "accounts",
+        "activeAccountId"
+      ]
+    },
+    "ManagedDataAccountSummary_10": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "integrations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "integrations",
+        "createdAt"
+      ]
+    },
+    "AccountsSnapshot_11": {
+      "type": "object",
+      "properties": {
+        "opencode": {
+          "$ref": "#/$defs/ManagedDataAccountsState_9"
+        },
+        "devin": {
+          "$ref": "#/$defs/ManagedDataAccountsState_9"
+        },
+        "claude": {
+          "$ref": "#/$defs/ClaudeRateLimitAccountsState_3"
+        },
+        "codex": {
+          "$ref": "#/$defs/CodexRateLimitAccountsState_12"
+        },
+        "rateLimits": {
+          "$ref": "#/$defs/RateLimitState_16"
+        }
+      },
+      "required": [
+        "claude",
+        "codex",
+        "rateLimits"
+      ]
+    },
+    "CodexRateLimitAccountsState_12": {
+      "type": "object",
+      "properties": {
+        "accounts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CodexManagedAccountSummary_13"
+          }
+        },
+        "activeAccountId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "activeAccountIdsByRuntime": {
+          "$ref": "#/$defs/CodexManagedAccountRuntimeSelection_14"
+        },
+        "systemDefault": {
+          "$ref": "#/$defs/CodexSystemDefaultIdentity_15"
+        }
+      },
+      "required": [
+        "accounts",
+        "activeAccountId"
+      ]
+    },
+    "CodexManagedAccountSummary_13": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "managedHomeRuntime": {
+          "anyOf": [
+            {
+              "const": "host"
+            },
+            {
+              "const": "wsl"
+            }
+          ]
+        },
+        "wslDistro": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "providerAccountId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "workspaceLabel": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "workspaceAccountId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "number"
+        },
+        "lastAuthenticatedAt": {
+          "type": "number"
+        },
+        "displayName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "createdAt",
+        "updatedAt",
+        "lastAuthenticatedAt"
+      ]
+    },
+    "CodexManagedAccountRuntimeSelection_14": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "wsl": {
+          "$ref": "#/$defs/Record_6"
+        }
+      },
+      "required": [
+        "host",
+        "wsl"
+      ]
+    },
+    "CodexSystemDefaultIdentity_15": {
+      "type": "object",
+      "properties": {
+        "hasAuth": {
+          "type": "boolean"
+        },
+        "authKind": {
+          "anyOf": [
+            {
+              "const": "none"
+            },
+            {
+              "const": "oauth"
+            },
+            {
+              "const": "api-key"
+            }
+          ]
+        },
+        "email": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "providerAccountId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "workspaceLabel": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "hasAuth",
+        "authKind",
+        "email",
+        "providerAccountId",
+        "workspaceLabel"
+      ]
+    },
+    "RateLimitState_16": {
+      "type": "object",
+      "properties": {
+        "claude": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ProviderRateLimits_17"
+            }
+          ]
+        },
+        "codex": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ProviderRateLimits_17"
+            }
+          ]
+        },
+        "gemini": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ProviderRateLimits_17"
+            }
+          ]
+        },
+        "opencodeGo": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ProviderRateLimits_17"
+            }
+          ]
+        },
+        "kimi": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ProviderRateLimits_17"
+            }
+          ]
+        },
+        "antigravity": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ProviderRateLimits_17"
+            }
+          ]
+        },
+        "minimax": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ProviderRateLimits_17"
+            }
+          ]
+        },
+        "grok": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ProviderRateLimits_17"
+            }
+          ]
+        },
+        "cursor": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ProviderRateLimits_17"
+            }
+          ]
+        },
+        "zcode": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ProviderRateLimits_17"
+            }
+          ]
+        },
+        "muse": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ProviderRateLimits_17"
+            }
+          ]
+        },
+        "minimaxCookieConfigured": {
+          "type": "boolean"
+        },
+        "minimaxApiKeyConfigured": {
+          "type": "boolean"
+        },
+        "opencodeGoApiKeyConfigured": {
+          "type": "boolean"
+        },
+        "grokAuthConfigured": {
+          "type": "boolean"
+        },
+        "cursorAuthConfigured": {
+          "type": "boolean"
+        },
+        "zcodePlanApiKeyConfigured": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "claudeTarget": {
+          "$ref": "#/$defs/RateLimitRuntimeTarget_28"
+        },
+        "codexTarget": {
+          "$ref": "#/$defs/RateLimitRuntimeTarget_28"
+        },
+        "inactiveClaudeAccounts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InactiveAccountUsage_29"
+          }
+        },
+        "inactiveCodexAccounts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InactiveAccountUsage_29"
+          }
+        },
+        "antigravityAccounts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AntigravityAccountUsage_30"
+          }
+        },
+        "copilot": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "enum": [
+                    "cursor",
+                    "claude",
+                    "codex",
+                    "gemini",
+                    "antigravity",
+                    "kimi",
+                    "copilot",
+                    "grok",
+                    "muse",
+                    "zcode",
+                    "opencode-go",
+                    "minimax",
+                    "deepseek"
+                  ]
+                },
+                "session": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "usedPercent": {
+                          "type": "number"
+                        },
+                        "windowMinutes": {
+                          "type": "number"
+                        },
+                        "resetsAt": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "resetDescription": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "resetDescription",
+                        "resetsAt",
+                        "usedPercent",
+                        "windowMinutes"
+                      ]
+                    }
+                  ]
+                },
+                "weekly": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "usedPercent": {
+                          "type": "number"
+                        },
+                        "windowMinutes": {
+                          "type": "number"
+                        },
+                        "resetsAt": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "resetDescription": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "resetDescription",
+                        "resetsAt",
+                        "usedPercent",
+                        "windowMinutes"
+                      ]
+                    }
+                  ]
+                },
+                "fableWeekly": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "usedPercent": {
+                          "type": "number"
+                        },
+                        "windowMinutes": {
+                          "type": "number"
+                        },
+                        "resetsAt": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "resetDescription": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "resetDescription",
+                        "resetsAt",
+                        "usedPercent",
+                        "windowMinutes"
+                      ]
+                    }
+                  ]
+                },
+                "monthly": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "usedPercent": {
+                          "type": "number"
+                        },
+                        "windowMinutes": {
+                          "type": "number"
+                        },
+                        "resetsAt": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "resetDescription": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "resetDescription",
+                        "resetsAt",
+                        "usedPercent",
+                        "windowMinutes"
+                      ]
+                    }
+                  ]
+                },
+                "extraUsage": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "disabledReason": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "resetsAt": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "unit": {
+                          "const": "currency"
+                        },
+                        "balance": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "currencyCode": {
+                          "type": "string"
+                        },
+                        "spent": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "spendLimit": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "spentPercent": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "balance",
+                        "currencyCode",
+                        "disabledReason",
+                        "enabled",
+                        "resetsAt",
+                        "spendLimit",
+                        "spent",
+                        "spentPercent",
+                        "unit"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "disabledReason": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "resetsAt": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "unit": {
+                          "const": "credits"
+                        },
+                        "balance": {
+                          "type": "number"
+                        },
+                        "unlimited": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "balance",
+                        "disabledReason",
+                        "enabled",
+                        "resetsAt",
+                        "unit",
+                        "unlimited"
+                      ]
+                    }
+                  ]
+                },
+                "prepaidBalance": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "entries": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "currencyCode": {
+                                "type": "string"
+                              },
+                              "total": {
+                                "type": "number"
+                              },
+                              "granted": {
+                                "type": "number"
+                              },
+                              "toppedUp": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "currencyCode",
+                              "granted",
+                              "toppedUp",
+                              "total"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "entries"
+                      ]
+                    }
+                  ]
+                },
+                "buckets": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "usedPercent": {
+                        "type": "number"
+                      },
+                      "windowMinutes": {
+                        "type": "number"
+                      },
+                      "resetsAt": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ]
+                      },
+                      "resetDescription": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "group": {
+                        "type": "string"
+                      },
+                      "windowName": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "resetDescription",
+                      "resetsAt",
+                      "usedPercent",
+                      "windowMinutes"
+                    ]
+                  }
+                },
+                "rateLimitResetCredits": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "availableCount": {
+                          "type": "number"
+                        },
+                        "totalEarnedCount": {
+                          "type": "number"
+                        },
+                        "nextExpiresAt": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "credits": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string"
+                              },
+                              "expiresAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              "grantedAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "expiresAt",
+                              "grantedAt",
+                              "status"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "availableCount"
+                      ]
+                    }
+                  ]
+                },
+                "claudeResetGrants": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "grants": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "session",
+                                  "weekly",
+                                  "fable",
+                                  "full"
+                                ]
+                              },
+                              "resetsLeft": {
+                                "type": "number"
+                              },
+                              "endsAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              "clears": {
+                                "type": "array",
+                                "items": {
+                                  "enum": [
+                                    "five_hour",
+                                    "seven_day",
+                                    "seven_day_overage_included",
+                                    "seven_day_opus",
+                                    "seven_day_sonnet",
+                                    "seven_day_cowork",
+                                    "seven_day_omelette",
+                                    "seven_day_oauth_apps"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "clears",
+                              "endsAt",
+                              "id",
+                              "kind",
+                              "resetsLeft"
+                            ]
+                          }
+                        },
+                        "exhausted": {
+                          "type": "array",
+                          "items": {
+                            "enum": [
+                              "five_hour",
+                              "seven_day",
+                              "seven_day_overage_included",
+                              "seven_day_opus",
+                              "seven_day_sonnet",
+                              "seven_day_cowork",
+                              "seven_day_omelette",
+                              "seven_day_oauth_apps"
+                            ]
+                          }
+                        },
+                        "atLimit": {
+                          "type": "boolean"
+                        },
+                        "nextGrantId": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "exhausted",
+                        "grants"
+                      ]
+                    }
+                  ]
+                },
+                "planType": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "updatedAt": {
+                  "type": "number"
+                },
+                "error": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "error",
+                    "idle",
+                    "unavailable",
+                    "fetching",
+                    "ok"
+                  ]
+                },
+                "usageMetadata": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "enum": [
+                        "cli",
+                        "oauth",
+                        "web",
+                        "live-session"
+                      ]
+                    },
+                    "attemptedSources": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "cli",
+                          "oauth",
+                          "web",
+                          "live-session"
+                        ]
+                      }
+                    },
+                    "failureKind": {
+                      "enum": [
+                        "unknown",
+                        "server",
+                        "missing-credentials",
+                        "stale-token",
+                        "refreshable-credentials-without-token",
+                        "delegated-refresh-required",
+                        "deferred-by-live-session",
+                        "keychain-unavailable",
+                        "missing-scope",
+                        "no-subscription",
+                        "network",
+                        "parse",
+                        "rate-limited",
+                        "cli-unavailable",
+                        "usage-unavailable"
+                      ]
+                    },
+                    "credentialSource": {
+                      "type": "string"
+                    },
+                    "authProvenance": {
+                      "type": "string"
+                    },
+                    "lastSuccessfulSource": {
+                      "enum": [
+                        "cli",
+                        "oauth",
+                        "web",
+                        "live-session"
+                      ]
+                    },
+                    "retryAtMs": {
+                      "type": "number"
+                    },
+                    "unverifiableOwner": {
+                      "type": "boolean"
+                    },
+                    "ownerNotSetUp": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "not-configured"
+                            },
+                            "ownerLabel": {
+                              "type": "string"
+                            },
+                            "signInSavedHereOnly": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "ownerLabel",
+                            "signInSavedHereOnly"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "claude-unknown"
+                            },
+                            "ownerLabel": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "ownerLabel"
+                          ]
+                        }
+                      ]
+                    },
+                    "readingAccount": {
+                      "type": "object",
+                      "properties": {
+                        "accountId": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "runtime": {
+                          "enum": [
+                            "host",
+                            "wsl"
+                          ]
+                        },
+                        "wslDistro": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "accountId",
+                        "runtime",
+                        "wslDistro"
+                      ]
+                    },
+                    "attemptedAccount": {
+                      "type": "object",
+                      "properties": {
+                        "accountId": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "runtime": {
+                          "enum": [
+                            "host",
+                            "wsl"
+                          ]
+                        },
+                        "wslDistro": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "accountId",
+                        "runtime",
+                        "wslDistro"
+                      ]
+                    },
+                    "authFailureAccount": {
+                      "type": "object",
+                      "properties": {
+                        "accountId": {
+                          "type": "string"
+                        },
+                        "runtime": {
+                          "enum": [
+                            "host",
+                            "wsl"
+                          ]
+                        },
+                        "wslDistro": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "accountId",
+                        "runtime",
+                        "wslDistro"
+                      ]
+                    },
+                    "account": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "email": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "email",
+                        "id"
+                      ]
+                    },
+                    "unsupportedUsage": {
+                      "type": "boolean"
+                    },
+                    "signedOutAt": {
+                      "type": "number"
+                    }
+                  }
+                }
+              },
+              "required": [
+                "error",
+                "provider",
+                "session",
+                "status",
+                "updatedAt",
+                "weekly"
+              ]
+            }
+          ]
+        },
+        "deepseek": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "enum": [
+                    "cursor",
+                    "claude",
+                    "codex",
+                    "gemini",
+                    "antigravity",
+                    "kimi",
+                    "copilot",
+                    "grok",
+                    "muse",
+                    "zcode",
+                    "opencode-go",
+                    "minimax",
+                    "deepseek"
+                  ]
+                },
+                "session": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "usedPercent": {
+                          "type": "number"
+                        },
+                        "windowMinutes": {
+                          "type": "number"
+                        },
+                        "resetsAt": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "resetDescription": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "resetDescription",
+                        "resetsAt",
+                        "usedPercent",
+                        "windowMinutes"
+                      ]
+                    }
+                  ]
+                },
+                "weekly": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "usedPercent": {
+                          "type": "number"
+                        },
+                        "windowMinutes": {
+                          "type": "number"
+                        },
+                        "resetsAt": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "resetDescription": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "resetDescription",
+                        "resetsAt",
+                        "usedPercent",
+                        "windowMinutes"
+                      ]
+                    }
+                  ]
+                },
+                "fableWeekly": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "usedPercent": {
+                          "type": "number"
+                        },
+                        "windowMinutes": {
+                          "type": "number"
+                        },
+                        "resetsAt": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "resetDescription": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "resetDescription",
+                        "resetsAt",
+                        "usedPercent",
+                        "windowMinutes"
+                      ]
+                    }
+                  ]
+                },
+                "monthly": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "usedPercent": {
+                          "type": "number"
+                        },
+                        "windowMinutes": {
+                          "type": "number"
+                        },
+                        "resetsAt": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "resetDescription": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "resetDescription",
+                        "resetsAt",
+                        "usedPercent",
+                        "windowMinutes"
+                      ]
+                    }
+                  ]
+                },
+                "extraUsage": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "disabledReason": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "resetsAt": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "unit": {
+                          "const": "currency"
+                        },
+                        "balance": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "currencyCode": {
+                          "type": "string"
+                        },
+                        "spent": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "spendLimit": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "spentPercent": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "balance",
+                        "currencyCode",
+                        "disabledReason",
+                        "enabled",
+                        "resetsAt",
+                        "spendLimit",
+                        "spent",
+                        "spentPercent",
+                        "unit"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "disabledReason": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "resetsAt": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "unit": {
+                          "const": "credits"
+                        },
+                        "balance": {
+                          "type": "number"
+                        },
+                        "unlimited": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "balance",
+                        "disabledReason",
+                        "enabled",
+                        "resetsAt",
+                        "unit",
+                        "unlimited"
+                      ]
+                    }
+                  ]
+                },
+                "prepaidBalance": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "entries": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "currencyCode": {
+                                "type": "string"
+                              },
+                              "total": {
+                                "type": "number"
+                              },
+                              "granted": {
+                                "type": "number"
+                              },
+                              "toppedUp": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "currencyCode",
+                              "granted",
+                              "toppedUp",
+                              "total"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "entries"
+                      ]
+                    }
+                  ]
+                },
+                "buckets": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "usedPercent": {
+                        "type": "number"
+                      },
+                      "windowMinutes": {
+                        "type": "number"
+                      },
+                      "resetsAt": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ]
+                      },
+                      "resetDescription": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "group": {
+                        "type": "string"
+                      },
+                      "windowName": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "resetDescription",
+                      "resetsAt",
+                      "usedPercent",
+                      "windowMinutes"
+                    ]
+                  }
+                },
+                "rateLimitResetCredits": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "availableCount": {
+                          "type": "number"
+                        },
+                        "totalEarnedCount": {
+                          "type": "number"
+                        },
+                        "nextExpiresAt": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "credits": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string"
+                              },
+                              "expiresAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              "grantedAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "expiresAt",
+                              "grantedAt",
+                              "status"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "availableCount"
+                      ]
+                    }
+                  ]
+                },
+                "claudeResetGrants": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "grants": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "session",
+                                  "weekly",
+                                  "fable",
+                                  "full"
+                                ]
+                              },
+                              "resetsLeft": {
+                                "type": "number"
+                              },
+                              "endsAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              "clears": {
+                                "type": "array",
+                                "items": {
+                                  "enum": [
+                                    "five_hour",
+                                    "seven_day",
+                                    "seven_day_overage_included",
+                                    "seven_day_opus",
+                                    "seven_day_sonnet",
+                                    "seven_day_cowork",
+                                    "seven_day_omelette",
+                                    "seven_day_oauth_apps"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "clears",
+                              "endsAt",
+                              "id",
+                              "kind",
+                              "resetsLeft"
+                            ]
+                          }
+                        },
+                        "exhausted": {
+                          "type": "array",
+                          "items": {
+                            "enum": [
+                              "five_hour",
+                              "seven_day",
+                              "seven_day_overage_included",
+                              "seven_day_opus",
+                              "seven_day_sonnet",
+                              "seven_day_cowork",
+                              "seven_day_omelette",
+                              "seven_day_oauth_apps"
+                            ]
+                          }
+                        },
+                        "atLimit": {
+                          "type": "boolean"
+                        },
+                        "nextGrantId": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "exhausted",
+                        "grants"
+                      ]
+                    }
+                  ]
+                },
+                "planType": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "updatedAt": {
+                  "type": "number"
+                },
+                "error": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "error",
+                    "idle",
+                    "unavailable",
+                    "fetching",
+                    "ok"
+                  ]
+                },
+                "usageMetadata": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "enum": [
+                        "cli",
+                        "oauth",
+                        "web",
+                        "live-session"
+                      ]
+                    },
+                    "attemptedSources": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "cli",
+                          "oauth",
+                          "web",
+                          "live-session"
+                        ]
+                      }
+                    },
+                    "failureKind": {
+                      "enum": [
+                        "unknown",
+                        "server",
+                        "missing-credentials",
+                        "stale-token",
+                        "refreshable-credentials-without-token",
+                        "delegated-refresh-required",
+                        "deferred-by-live-session",
+                        "keychain-unavailable",
+                        "missing-scope",
+                        "no-subscription",
+                        "network",
+                        "parse",
+                        "rate-limited",
+                        "cli-unavailable",
+                        "usage-unavailable"
+                      ]
+                    },
+                    "credentialSource": {
+                      "type": "string"
+                    },
+                    "authProvenance": {
+                      "type": "string"
+                    },
+                    "lastSuccessfulSource": {
+                      "enum": [
+                        "cli",
+                        "oauth",
+                        "web",
+                        "live-session"
+                      ]
+                    },
+                    "retryAtMs": {
+                      "type": "number"
+                    },
+                    "unverifiableOwner": {
+                      "type": "boolean"
+                    },
+                    "ownerNotSetUp": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "not-configured"
+                            },
+                            "ownerLabel": {
+                              "type": "string"
+                            },
+                            "signInSavedHereOnly": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "ownerLabel",
+                            "signInSavedHereOnly"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "claude-unknown"
+                            },
+                            "ownerLabel": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "ownerLabel"
+                          ]
+                        }
+                      ]
+                    },
+                    "readingAccount": {
+                      "type": "object",
+                      "properties": {
+                        "accountId": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "runtime": {
+                          "enum": [
+                            "host",
+                            "wsl"
+                          ]
+                        },
+                        "wslDistro": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "accountId",
+                        "runtime",
+                        "wslDistro"
+                      ]
+                    },
+                    "attemptedAccount": {
+                      "type": "object",
+                      "properties": {
+                        "accountId": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "runtime": {
+                          "enum": [
+                            "host",
+                            "wsl"
+                          ]
+                        },
+                        "wslDistro": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "accountId",
+                        "runtime",
+                        "wslDistro"
+                      ]
+                    },
+                    "authFailureAccount": {
+                      "type": "object",
+                      "properties": {
+                        "accountId": {
+                          "type": "string"
+                        },
+                        "runtime": {
+                          "enum": [
+                            "host",
+                            "wsl"
+                          ]
+                        },
+                        "wslDistro": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "accountId",
+                        "runtime",
+                        "wslDistro"
+                      ]
+                    },
+                    "account": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "email": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "email",
+                        "id"
+                      ]
+                    },
+                    "unsupportedUsage": {
+                      "type": "boolean"
+                    },
+                    "signedOutAt": {
+                      "type": "number"
+                    }
+                  }
+                }
+              },
+              "required": [
+                "error",
+                "provider",
+                "session",
+                "status",
+                "updatedAt",
+                "weekly"
+              ]
+            }
+          ]
+        },
+        "copilotAuthConfigured": {
+          "type": "boolean"
+        },
+        "deepseekApiKeyConfigured": {
+          "type": "boolean"
+        },
+        "antigravityTarget": {
+          "type": "object",
+          "properties": {
+            "runtime": {
+              "enum": [
+                "host",
+                "wsl"
+              ]
+            },
+            "wslDistro": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "runtime",
+            "wslDistro"
+          ]
+        }
+      },
+      "required": [
+        "claude",
+        "codex",
+        "gemini",
+        "opencodeGo",
+        "kimi",
+        "antigravity",
+        "minimax",
+        "grok",
+        "cursor",
+        "zcode",
+        "muse",
+        "minimaxCookieConfigured",
+        "minimaxApiKeyConfigured",
+        "opencodeGoApiKeyConfigured",
+        "grokAuthConfigured",
+        "cursorAuthConfigured",
+        "claudeTarget",
+        "codexTarget",
+        "inactiveClaudeAccounts",
+        "inactiveCodexAccounts"
+      ]
+    },
+    "ProviderRateLimits_17": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "anyOf": [
+            {
+              "enum": [
+                "cursor",
+                "copilot",
+                "deepseek"
+              ]
+            },
+            {
+              "enum": [
+                "claude",
+                "copilot",
+                "deepseek"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "copilot",
+                "deepseek"
+              ]
+            },
+            {
+              "enum": [
+                "gemini",
+                "copilot",
+                "deepseek"
+              ]
+            },
+            {
+              "enum": [
+                "antigravity",
+                "copilot",
+                "deepseek"
+              ]
+            },
+            {
+              "enum": [
+                "kimi",
+                "copilot",
+                "deepseek"
+              ]
+            },
+            {
+              "enum": [
+                "grok",
+                "copilot",
+                "deepseek"
+              ]
+            },
+            {
+              "enum": [
+                "muse",
+                "copilot",
+                "deepseek"
+              ]
+            },
+            {
+              "enum": [
+                "zcode",
+                "copilot",
+                "deepseek"
+              ]
+            },
+            {
+              "enum": [
+                "opencode-go",
+                "copilot",
+                "deepseek"
+              ]
+            },
+            {
+              "enum": [
+                "minimax",
+                "copilot",
+                "deepseek"
+              ]
+            }
+          ]
+        },
+        "session": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/RateLimitWindow_18"
+            }
+          ]
+        },
+        "weekly": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/RateLimitWindow_18"
+            }
+          ]
+        },
+        "fableWeekly": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/RateLimitWindow_18"
+            }
+          ]
+        },
+        "monthly": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/RateLimitWindow_18"
+            }
+          ]
+        },
+        "extraUsage": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/CurrencyExtraUsageBalance_19"
+            },
+            {
+              "$ref": "#/$defs/CreditExtraUsageBalance_20"
+            }
+          ]
+        },
+        "buckets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RateLimitBucket_21"
+          }
+        },
+        "rateLimitResetCredits": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_22"
+            }
+          ]
+        },
+        "planType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "updatedAt": {
+          "type": "number"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "const": "error"
+            },
+            {
+              "const": "unavailable"
+            },
+            {
+              "const": "idle"
+            },
+            {
+              "const": "ok"
+            },
+            {
+              "const": "fetching"
+            }
+          ]
+        },
+        "usageMetadata": {
+          "$ref": "#/$defs/UsageRateLimitMetadata_24"
+        },
+        "prepaidBalance": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "available": {
+                  "type": "boolean"
+                },
+                "entries": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "currencyCode": {
+                        "type": "string"
+                      },
+                      "total": {
+                        "type": "number"
+                      },
+                      "granted": {
+                        "type": "number"
+                      },
+                      "toppedUp": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "currencyCode",
+                      "granted",
+                      "toppedUp",
+                      "total"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "available",
+                "entries"
+              ]
+            }
+          ]
+        },
+        "claudeResetGrants": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "grants": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "session",
+                          "weekly",
+                          "fable",
+                          "full"
+                        ]
+                      },
+                      "resetsLeft": {
+                        "type": "number"
+                      },
+                      "endsAt": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ]
+                      },
+                      "clears": {
+                        "type": "array",
+                        "items": {
+                          "enum": [
+                            "five_hour",
+                            "seven_day",
+                            "seven_day_overage_included",
+                            "seven_day_opus",
+                            "seven_day_sonnet",
+                            "seven_day_cowork",
+                            "seven_day_omelette",
+                            "seven_day_oauth_apps"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "clears",
+                      "endsAt",
+                      "id",
+                      "kind",
+                      "resetsLeft"
+                    ]
+                  }
+                },
+                "exhausted": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "five_hour",
+                      "seven_day",
+                      "seven_day_overage_included",
+                      "seven_day_opus",
+                      "seven_day_sonnet",
+                      "seven_day_cowork",
+                      "seven_day_omelette",
+                      "seven_day_oauth_apps"
+                    ]
+                  }
+                },
+                "atLimit": {
+                  "type": "boolean"
+                },
+                "nextGrantId": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "exhausted",
+                "grants"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "provider",
+        "session",
+        "weekly",
+        "updatedAt",
+        "error",
+        "status"
+      ]
+    },
+    "RateLimitWindow_18": {
+      "type": "object",
+      "properties": {
+        "usedPercent": {
+          "type": "number"
+        },
+        "windowMinutes": {
+          "type": "number"
+        },
+        "resetsAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "resetDescription": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "usedPercent",
+        "windowMinutes",
+        "resetsAt",
+        "resetDescription"
+      ]
+    },
+    "CurrencyExtraUsageBalance_19": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "disabledReason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "resetsAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "unit": {
+          "const": "currency"
+        },
+        "balance": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "currencyCode": {
+          "type": "string"
+        },
+        "spent": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "spendLimit": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "spentPercent": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "required": [
+        "enabled",
+        "disabledReason",
+        "resetsAt",
+        "unit",
+        "balance",
+        "currencyCode",
+        "spent",
+        "spendLimit",
+        "spentPercent"
+      ]
+    },
+    "CreditExtraUsageBalance_20": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "disabledReason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "resetsAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "unit": {
+          "const": "credits"
+        },
+        "balance": {
+          "type": "number"
+        },
+        "unlimited": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled",
+        "disabledReason",
+        "resetsAt",
+        "unit",
+        "balance",
+        "unlimited"
+      ]
+    },
+    "RateLimitBucket_21": {
+      "type": "object",
+      "properties": {
+        "usedPercent": {
+          "type": "number"
+        },
+        "windowMinutes": {
+          "type": "number"
+        },
+        "resetsAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "resetDescription": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        },
+        "windowName": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "usedPercent",
+        "windowMinutes",
+        "resetsAt",
+        "resetDescription",
+        "name"
+      ]
+    },
+    "Object_22": {
+      "type": "object",
+      "properties": {
+        "availableCount": {
+          "type": "number"
+        },
+        "totalEarnedCount": {
+          "type": "number"
+        },
+        "nextExpiresAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "credits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Object_23"
+          }
+        }
+      },
+      "required": [
+        "availableCount"
+      ]
+    },
+    "Object_23": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "grantedAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "expiresAt",
+        "grantedAt"
+      ]
+    },
+    "UsageRateLimitMetadata_24": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "anyOf": [
+            {
+              "const": "cli"
+            },
+            {
+              "const": "oauth"
+            },
+            {
+              "const": "web"
+            },
+            {
+              "const": "live-session"
+            }
+          ]
+        },
+        "attemptedSources": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "const": "cli"
+              },
+              {
+                "const": "oauth"
+              },
+              {
+                "const": "web"
+              },
+              {
+                "const": "live-session"
+              }
+            ]
+          }
+        },
+        "failureKind": {
+          "anyOf": [
+            {
+              "const": "unknown"
+            },
+            {
+              "const": "server"
+            },
+            {
+              "const": "missing-credentials"
+            },
+            {
+              "const": "stale-token"
+            },
+            {
+              "const": "refreshable-credentials-without-token"
+            },
+            {
+              "const": "delegated-refresh-required"
+            },
+            {
+              "const": "deferred-by-live-session"
+            },
+            {
+              "const": "keychain-unavailable"
+            },
+            {
+              "const": "missing-scope"
+            },
+            {
+              "const": "no-subscription"
+            },
+            {
+              "const": "network"
+            },
+            {
+              "const": "parse"
+            },
+            {
+              "const": "rate-limited"
+            },
+            {
+              "const": "cli-unavailable"
+            },
+            {
+              "const": "usage-unavailable"
+            }
+          ]
+        },
+        "credentialSource": {
+          "type": "string"
+        },
+        "authProvenance": {
+          "type": "string"
+        },
+        "lastSuccessfulSource": {
+          "anyOf": [
+            {
+              "const": "cli"
+            },
+            {
+              "const": "oauth"
+            },
+            {
+              "const": "web"
+            },
+            {
+              "const": "live-session"
+            }
+          ]
+        },
+        "retryAtMs": {
+          "type": "number"
+        },
+        "unverifiableOwner": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "ownerNotSetUp": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Object_25"
+            },
+            {
+              "$ref": "#/$defs/Object_26"
+            }
+          ]
+        },
+        "account": {
+          "$ref": "#/$defs/Object_27"
+        },
+        "readingAccount": {
+          "type": "object",
+          "properties": {
+            "accountId": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "runtime": {
+              "enum": [
+                "host",
+                "wsl"
+              ]
+            },
+            "wslDistro": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "accountId",
+            "runtime",
+            "wslDistro"
+          ]
+        },
+        "attemptedAccount": {
+          "type": "object",
+          "properties": {
+            "accountId": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "runtime": {
+              "enum": [
+                "host",
+                "wsl"
+              ]
+            },
+            "wslDistro": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "accountId",
+            "runtime",
+            "wslDistro"
+          ]
+        },
+        "authFailureAccount": {
+          "type": "object",
+          "properties": {
+            "accountId": {
+              "type": "string"
+            },
+            "runtime": {
+              "enum": [
+                "host",
+                "wsl"
+              ]
+            },
+            "wslDistro": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "accountId",
+            "runtime",
+            "wslDistro"
+          ]
+        },
+        "unsupportedUsage": {
+          "type": "boolean"
+        },
+        "signedOutAt": {
+          "type": "number"
+        }
+      }
+    },
+    "Object_25": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "not-configured"
+        },
+        "ownerLabel": {
+          "type": "string"
+        },
+        "signInSavedHereOnly": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "ownerLabel",
+        "signInSavedHereOnly"
+      ]
+    },
+    "Object_26": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "claude-unknown"
+        },
+        "ownerLabel": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "ownerLabel"
+      ]
+    },
+    "Object_27": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "email": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "email"
+      ]
+    },
+    "RateLimitRuntimeTarget_28": {
+      "type": "object",
+      "properties": {
+        "runtime": {
+          "anyOf": [
+            {
+              "const": "host"
+            },
+            {
+              "const": "wsl"
+            }
+          ]
+        },
+        "wslDistro": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "runtime",
+        "wslDistro"
+      ]
+    },
+    "InactiveAccountUsage_29": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "rateLimits": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ProviderRateLimits_17"
+            }
+          ]
+        },
+        "updatedAt": {
+          "type": "number"
+        },
+        "isFetching": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "accountId",
+        "rateLimits",
+        "updatedAt",
+        "isFetching"
+      ]
+    },
+    "AntigravityAccountUsage_30": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "email": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "rateLimits": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ProviderRateLimits_17"
+            }
+          ]
+        },
+        "displayName": {
+          "type": "string"
+        },
+        "selected": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "accountId",
+        "email",
+        "active",
+        "rateLimits"
+      ]
+    },
+    "Object_31": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/CodexResetCreditExpectedScope_32"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/AccountsSnapshot_11"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "const": "reset"
+            },
+            {
+              "const": "nothingToReset"
+            },
+            {
+              "const": "noCredit"
+            },
+            {
+              "const": "alreadyRedeemed"
+            }
+          ]
+        }
+      },
+      "required": [
+        "scope",
+        "snapshot",
+        "outcome"
+      ]
+    },
+    "CodexResetCreditExpectedScope_32": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/RateLimitRuntimeTarget_28"
+        },
+        "accountId": {
+          "type": "string"
+        },
+        "accountRevision": {
+          "type": "number"
+        },
+        "offerRevision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "accountId",
+        "accountRevision",
+        "offerRevision"
+      ]
+    },
+    "Object_33": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/CodexResetCreditExpectedScope_32"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/AccountsSnapshot_11"
+        },
+        "status": {
+          "const": "rejectedBeforeProvider"
+        },
+        "retryDisposition": {
+          "const": "discardAttempt"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "const": "targetChanged"
+            },
+            {
+              "const": "accountChanged"
+            },
+            {
+              "const": "accountRevisionChanged"
+            },
+            {
+              "const": "accountRuntimeChanged"
+            },
+            {
+              "const": "offerUnavailable"
+            },
+            {
+              "const": "offerChanged"
+            }
+          ]
+        }
+      },
+      "required": [
+        "scope",
+        "snapshot",
+        "status",
+        "retryDisposition",
+        "reason"
+      ]
+    },
+    "HostAccountSignInStatus_34": {
+      "type": "object",
+      "properties": {
+        "flowId": {
+          "type": "string"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "const": "claude"
+            },
+            {
+              "const": "codex"
+            }
+          ]
+        },
+        "revision": {
+          "type": "number"
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "const": "starting"
+            },
+            {
+              "const": "failed"
+            },
+            {
+              "const": "waiting"
+            },
+            {
+              "const": "cancelled"
+            },
+            {
+              "const": "verifying"
+            },
+            {
+              "const": "signedIn"
+            }
+          ]
+        },
+        "prompt": {
+          "$ref": "#/$defs/HostAccountSignInPrompt_35"
+        },
+        "error": {
+          "type": "string"
+        },
+        "errorCode": {
+          "type": "string"
+        },
+        "claude": {
+          "$ref": "#/$defs/ClaudeRateLimitAccountsState_3"
+        },
+        "codex": {
+          "$ref": "#/$defs/CodexRateLimitAccountsState_12"
+        }
+      },
+      "required": [
+        "flowId",
+        "provider",
+        "revision",
+        "phase"
+      ]
+    },
+    "HostAccountSignInPrompt_35": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "userCode": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "needsCode": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "url",
+        "userCode",
+        "needsCode"
+      ]
+    },
+    "Object_36": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/AccountsSnapshot_11"
+        },
+        "rosterRevision": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "snapshot"
+      ]
+    },
+    "Object_37": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "subscriptionId": {
+          "type": "string"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/AccountsSnapshot_11"
+        },
+        "rosterRevision": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "subscriptionId",
+        "snapshot"
+      ]
+    },
+    "Object_38": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "Object_39": {
+      "type": "object",
+      "properties": {
+        "unsubscribed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "unsubscribed"
+      ]
+    },
+    "AntigravityAccountState_40": {
+      "type": "object",
+      "properties": {
+        "accounts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AntigravityAccountSummary_41"
+          }
+        },
+        "activeAccountId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "currentAccount": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_42"
+            }
+          ]
+        },
+        "selectedAccountId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "restoresSelectionAtLaunch": {
+          "const": true
+        },
+        "chatUsesAgy": {
+          "type": "boolean"
+        },
+        "chatAgyVersion": {
+          "type": "string"
+        },
+        "agyInstalled": {
+          "type": "boolean"
+        },
+        "chatAgySignedOut": {
+          "type": "boolean"
+        },
+        "chatGoogleSignInInUse": {
+          "enum": [
+            "orca",
+            "agy"
+          ]
+        },
+        "chatKeyOnAgy": {
+          "type": "boolean"
+        },
+        "agyAdcAuth": {
+          "const": true
+        },
+        "resolvedWslDistro": {
+          "type": "string"
+        },
+        "runningTerminals": {
+          "type": "object",
+          "properties": {
+            "previousAccountId": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "accountId": {
+              "type": "string"
+            },
+            "terminals": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "ptyId": {
+                    "type": "string"
+                  },
+                  "accountId": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "accountId",
+                  "ptyId"
+                ]
+              }
+            },
+            "accountEmails": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "keepRunning": {
+              "const": true
+            }
+          },
+          "required": [
+            "accountEmails",
+            "accountId",
+            "previousAccountId",
+            "terminals"
+          ]
+        },
+        "runningSessions": {
+          "type": "object",
+          "properties": {
+            "restarting": {
+              "type": "number"
+            },
+            "notMoved": {
+              "type": "number"
+            },
+            "canRestart": {
+              "type": "number"
+            },
+            "askId": {
+              "type": "string"
+            },
+            "fresh": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "notMoved",
+            "restarting"
+          ]
+        }
+      },
+      "required": [
+        "accounts",
+        "activeAccountId",
+        "currentAccount",
+        "selectedAccountId"
+      ]
+    },
+    "AntigravityAccountSummary_41": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "email": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "subject": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "authMethod": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "number"
+        },
+        "displayName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "subject",
+        "authMethod",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Object_42": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "subject": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "authMethod": {
+          "type": "string"
+        },
+        "identityKnown": {
+          "type": "boolean"
+        },
+        "unread": {
+          "const": true
+        },
+        "expiredAt": {
+          "type": "number"
+        },
+        "expiresIn": {
+          "type": "number"
+        },
+        "cannotRefresh": {
+          "const": true
+        }
+      },
+      "required": [
+        "email",
+        "subject",
+        "authMethod",
+        "identityKnown"
+      ]
+    },
+    "Object_43": {
+      "type": "object",
+      "properties": {
+        "flowId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "number"
+            },
+            "auth": {
+              "enum": [
+                "unknown",
+                "signedIn",
+                "signedOut"
+              ]
+            },
+            "flow": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "flowId": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "phase": {
+                      "enum": [
+                        "starting",
+                        "failed",
+                        "cancelled",
+                        "expired",
+                        "waiting",
+                        "verifying",
+                        "signedIn"
+                      ]
+                    },
+                    "intent": {
+                      "enum": [
+                        "signIn",
+                        "changeAccount"
+                      ]
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "hostOpenedBrowser": {
+                      "const": true
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "flowId",
+                    "phase"
+                  ]
+                }
+              ]
+            },
+            "invalidation": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "auth",
+            "flow",
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "flowId"
+      ]
+    },
+    "AntigravityChatSignInStatus_44": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "number"
+        },
+        "auth": {
+          "anyOf": [
+            {
+              "const": "unknown"
+            },
+            {
+              "const": "signedIn"
+            },
+            {
+              "const": "signedOut"
+            }
+          ]
+        },
+        "flow": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/AntigravityChatSignInState_45"
+            }
+          ]
+        },
+        "invalidation": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "revision",
+        "auth",
+        "flow"
+      ]
+    },
+    "AntigravityChatSignInState_45": {
+      "type": "object",
+      "properties": {
+        "flowId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "const": "starting"
+            },
+            {
+              "const": "failed"
+            },
+            {
+              "const": "waiting"
+            },
+            {
+              "const": "cancelled"
+            },
+            {
+              "const": "verifying"
+            },
+            {
+              "const": "signedIn"
+            },
+            {
+              "const": "expired"
+            }
+          ]
+        },
+        "url": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "intent": {
+          "enum": [
+            "signIn",
+            "changeAccount"
+          ]
+        },
+        "hostOpenedBrowser": {
+          "const": true
+        }
+      },
+      "required": [
+        "flowId",
+        "phase"
+      ]
+    },
+    "Object_46": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "oauth-personal"
+        },
+        "gcpProject": {
+          "type": "string"
+        },
+        "gcpLocation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "method"
+      ]
+    },
+    "Object_47": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "oauth-business"
+        },
+        "gcpProject": {
+          "type": "string"
+        },
+        "gcpLocation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "method",
+        "gcpProject",
+        "gcpLocation"
+      ]
+    },
+    "MiniMaxCredentialsStatus_48": {
+      "type": "object",
+      "properties": {
+        "configured": {
+          "type": "boolean"
+        },
+        "cookieConfigured": {
+          "type": "boolean"
+        },
+        "apiKeyConfigured": {
+          "type": "boolean"
+        },
+        "cookieProtection": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "sealed"
+            },
+            {
+              "const": "plaintext"
+            }
+          ]
+        },
+        "apiKeyProtection": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "sealed"
+            },
+            {
+              "const": "plaintext"
+            }
+          ]
+        },
+        "sessionCookieSupported": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "cookieUnreadable": {
+          "anyOf": [
+            {
+              "const": "sealed-elsewhere"
+            },
+            {
+              "const": "unreadable"
+            }
+          ]
+        },
+        "apiKeyUnreadable": {
+          "anyOf": [
+            {
+              "const": "sealed-elsewhere"
+            },
+            {
+              "const": "unreadable"
+            }
+          ]
+        }
+      },
+      "required": [
+        "configured",
+        "cookieConfigured",
+        "apiKeyConfigured",
+        "cookieProtection",
+        "apiKeyProtection"
+      ]
+    },
+    "ZcodePlanCredentialsStatus_49": {
+      "type": "object",
+      "properties": {
+        "detailsUnavailable": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "apiKeyConfigured": {
+          "type": "boolean"
+        },
+        "zcodeCliConfigured": {
+          "type": "boolean"
+        },
+        "apiKeyProtection": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "sealed"
+            },
+            {
+              "const": "plaintext"
+            }
+          ]
+        },
+        "apiKeyUnreadable": {
+          "anyOf": [
+            {
+              "const": "sealed-elsewhere"
+            },
+            {
+              "const": "unreadable"
+            }
+          ]
+        }
+      },
+      "required": [
+        "apiKeyConfigured",
+        "zcodeCliConfigured",
+        "apiKeyProtection"
+      ]
+    },
+    "accounts.setHostLaunchEnv": {
+      "$ref": "#/$defs/Object_1",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:57",
+      "x-bundle-offset": 12203092
+    },
+    "accounts.beginClaudeSignIn": {
+      "$ref": "#/$defs/ClaudeAccountSignIn_2",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:70",
+      "x-bundle-offset": 12203349
+    },
+    "accounts.finishClaudeSignIn": {
+      "$ref": "#/$defs/ClaudeRateLimitAccountsState_3",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:81",
+      "x-bundle-offset": 12203568
+    },
+    "accounts.cancelClaudeSignIn": {
+      "$ref": "#/$defs/Object_7",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:92",
+      "x-bundle-offset": 12203789
+    },
+    "accounts.listData": {
+      "$ref": "#/$defs/Pick_8",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:104",
+      "x-bundle-offset": 12204019
+    },
+    "accounts.addDataFromHome": {
+      "$ref": "#/$defs/ManagedDataAccountsState_9",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:110",
+      "x-bundle-offset": 12204139
+    },
+    "accounts.selectData": {
+      "$ref": "#/$defs/ManagedDataAccountsState_9",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:121",
+      "x-bundle-offset": 12204419
+    },
+    "accounts.removeData": {
+      "$ref": "#/$defs/ManagedDataAccountsState_9",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:128",
+      "x-bundle-offset": 12204561
+    },
+    "accounts.list": {
+      "$ref": "#/$defs/AccountsSnapshot_11",
+      "x-kind": "result",
+      "x-evidence": "read-from-code and seen-live; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:135",
+      "x-bundle-offset": 12204703,
+      "x-seen-live": {
+        "checked": 6,
+        "passed": 6,
+        "failed": 0,
+        "run": "25 Nov 2026 scratch session"
+      }
+    },
+    "accounts.selectClaude": {
+      "$ref": "#/$defs/ClaudeRateLimitAccountsState_3",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:154",
+      "x-bundle-offset": 12204947
+    },
+    "accounts.selectCodex": {
+      "$ref": "#/$defs/CodexRateLimitAccountsState_12",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:163",
+      "x-bundle-offset": 12205128
+    },
+    "accounts.selectCodexForTarget": {
+      "$ref": "#/$defs/CodexRateLimitAccountsState_12",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:169",
+      "x-bundle-offset": 12205261
+    },
+    "accounts.consumeCodexResetCredit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Object_31"
+        },
+        {
+          "$ref": "#/$defs/Object_33"
+        }
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:177",
+      "x-bundle-offset": 12205421
+    },
+    "accounts.removeClaude": {
+      "$ref": "#/$defs/ClaudeRateLimitAccountsState_3",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:184",
+      "x-bundle-offset": 12205601
+    },
+    "accounts.removeCodex": {
+      "$ref": "#/$defs/CodexRateLimitAccountsState_12",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:190",
+      "x-bundle-offset": 12205736
+    },
+    "accounts.addClaudeFromConfigDir": {
+      "not": {},
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:196",
+      "x-bundle-offset": 12205869
+    },
+    "accounts.addCodexFromHome": {
+      "$ref": "#/$defs/CodexRateLimitAccountsState_12",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:206",
+      "x-bundle-offset": 12206072
+    },
+    "accounts.hostSignInStart": {
+      "$ref": "#/$defs/HostAccountSignInStatus_34",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:221",
+      "x-bundle-offset": 12206385
+    },
+    "accounts.hostSignInWait": {
+      "$ref": "#/$defs/HostAccountSignInStatus_34",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:228",
+      "x-bundle-offset": 12206520
+    },
+    "accounts.hostSignInSubmitCode": {
+      "$ref": "#/$defs/HostAccountSignInStatus_34",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:235",
+      "x-bundle-offset": 12206678
+    },
+    "accounts.hostSignInCancel": {
+      "$ref": "#/$defs/HostAccountSignInStatus_34",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:242",
+      "x-bundle-offset": 12206830
+    },
+    "accounts.subscribe": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_36"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "snapshot"
+                },
+                "rosterRevision": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_37"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "ready"
+                },
+                "rosterRevision": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_38"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "end"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "usageDelta"
+            },
+            "rosterRevision": {
+              "type": "number"
+            },
+            "updates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "enum": [
+                      "claude",
+                      "codex"
+                    ]
+                  },
+                  "accountId": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "rateLimits": {
+                    "type": "object",
+                    "properties": {
+                      "provider": {
+                        "enum": [
+                          "cursor",
+                          "claude",
+                          "codex",
+                          "gemini",
+                          "antigravity",
+                          "kimi",
+                          "copilot",
+                          "grok",
+                          "muse",
+                          "zcode",
+                          "opencode-go",
+                          "minimax",
+                          "deepseek"
+                        ]
+                      },
+                      "session": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "usedPercent": {
+                                "type": "number"
+                              },
+                              "windowMinutes": {
+                                "type": "number"
+                              },
+                              "resetsAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              "resetDescription": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "resetDescription",
+                              "resetsAt",
+                              "usedPercent",
+                              "windowMinutes"
+                            ]
+                          }
+                        ]
+                      },
+                      "weekly": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "usedPercent": {
+                                "type": "number"
+                              },
+                              "windowMinutes": {
+                                "type": "number"
+                              },
+                              "resetsAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              "resetDescription": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "resetDescription",
+                              "resetsAt",
+                              "usedPercent",
+                              "windowMinutes"
+                            ]
+                          }
+                        ]
+                      },
+                      "fableWeekly": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "usedPercent": {
+                                "type": "number"
+                              },
+                              "windowMinutes": {
+                                "type": "number"
+                              },
+                              "resetsAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              "resetDescription": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "resetDescription",
+                              "resetsAt",
+                              "usedPercent",
+                              "windowMinutes"
+                            ]
+                          }
+                        ]
+                      },
+                      "monthly": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "usedPercent": {
+                                "type": "number"
+                              },
+                              "windowMinutes": {
+                                "type": "number"
+                              },
+                              "resetsAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              "resetDescription": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "resetDescription",
+                              "resetsAt",
+                              "usedPercent",
+                              "windowMinutes"
+                            ]
+                          }
+                        ]
+                      },
+                      "extraUsage": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "enabled": {
+                                "type": "boolean"
+                              },
+                              "disabledReason": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "resetsAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              "unit": {
+                                "const": "currency"
+                              },
+                              "balance": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              "currencyCode": {
+                                "type": "string"
+                              },
+                              "spent": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              "spendLimit": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              "spentPercent": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "balance",
+                              "currencyCode",
+                              "disabledReason",
+                              "enabled",
+                              "resetsAt",
+                              "spendLimit",
+                              "spent",
+                              "spentPercent",
+                              "unit"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "enabled": {
+                                "type": "boolean"
+                              },
+                              "disabledReason": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "resetsAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              "unit": {
+                                "const": "credits"
+                              },
+                              "balance": {
+                                "type": "number"
+                              },
+                              "unlimited": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "balance",
+                              "disabledReason",
+                              "enabled",
+                              "resetsAt",
+                              "unit",
+                              "unlimited"
+                            ]
+                          }
+                        ]
+                      },
+                      "prepaidBalance": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "available": {
+                                "type": "boolean"
+                              },
+                              "entries": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object"
+                                }
+                              }
+                            },
+                            "required": [
+                              "available",
+                              "entries"
+                            ]
+                          }
+                        ]
+                      },
+                      "buckets": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "usedPercent": {
+                              "type": "number"
+                            },
+                            "windowMinutes": {
+                              "type": "number"
+                            },
+                            "resetsAt": {
+                              "anyOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "type": "number"
+                                }
+                              ]
+                            },
+                            "resetDescription": {
+                              "anyOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "group": {
+                              "type": "string"
+                            },
+                            "windowName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "resetDescription",
+                            "resetsAt",
+                            "usedPercent",
+                            "windowMinutes"
+                          ]
+                        }
+                      },
+                      "rateLimitResetCredits": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "availableCount": {
+                                "type": "number"
+                              },
+                              "totalEarnedCount": {
+                                "type": "number"
+                              },
+                              "nextExpiresAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              "credits": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object"
+                                }
+                              }
+                            },
+                            "required": [
+                              "availableCount"
+                            ]
+                          }
+                        ]
+                      },
+                      "claudeResetGrants": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "grants": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object"
+                                }
+                              },
+                              "exhausted": {
+                                "type": "array",
+                                "items": {
+                                  "enum": [
+                                    "five_hour",
+                                    "seven_day",
+                                    "seven_day_overage_included",
+                                    "seven_day_opus",
+                                    "seven_day_sonnet",
+                                    "seven_day_cowork",
+                                    "seven_day_omelette",
+                                    "seven_day_oauth_apps"
+                                  ]
+                                }
+                              },
+                              "atLimit": {
+                                "type": "boolean"
+                              },
+                              "nextGrantId": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "exhausted",
+                              "grants"
+                            ]
+                          }
+                        ]
+                      },
+                      "planType": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "updatedAt": {
+                        "type": "number"
+                      },
+                      "error": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "status": {
+                        "enum": [
+                          "error",
+                          "idle",
+                          "unavailable",
+                          "fetching",
+                          "ok"
+                        ]
+                      },
+                      "usageMetadata": {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "enum": [
+                              "cli",
+                              "oauth",
+                              "web",
+                              "live-session"
+                            ]
+                          },
+                          "attemptedSources": {
+                            "type": "array",
+                            "items": {
+                              "enum": [
+                                "cli",
+                                "oauth",
+                                "web",
+                                "live-session"
+                              ]
+                            }
+                          },
+                          "failureKind": {
+                            "enum": [
+                              "unknown",
+                              "server",
+                              "missing-credentials",
+                              "stale-token",
+                              "refreshable-credentials-without-token",
+                              "delegated-refresh-required",
+                              "deferred-by-live-session",
+                              "keychain-unavailable",
+                              "missing-scope",
+                              "no-subscription",
+                              "network",
+                              "parse",
+                              "rate-limited",
+                              "cli-unavailable",
+                              "usage-unavailable"
+                            ]
+                          },
+                          "credentialSource": {
+                            "type": "string"
+                          },
+                          "authProvenance": {
+                            "type": "string"
+                          },
+                          "lastSuccessfulSource": {
+                            "enum": [
+                              "cli",
+                              "oauth",
+                              "web",
+                              "live-session"
+                            ]
+                          },
+                          "retryAtMs": {
+                            "type": "number"
+                          },
+                          "unverifiableOwner": {
+                            "type": "boolean"
+                          },
+                          "ownerNotSetUp": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "not-configured"
+                                  },
+                                  "ownerLabel": {
+                                    "type": "string"
+                                  },
+                                  "signInSavedHereOnly": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "ownerLabel",
+                                  "signInSavedHereOnly"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "claude-unknown"
+                                  },
+                                  "ownerLabel": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "ownerLabel"
+                                ]
+                              }
+                            ]
+                          },
+                          "readingAccount": {
+                            "type": "object",
+                            "properties": {
+                              "accountId": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "runtime": {
+                                "enum": [
+                                  "host",
+                                  "wsl"
+                                ]
+                              },
+                              "wslDistro": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "accountId",
+                              "runtime",
+                              "wslDistro"
+                            ]
+                          },
+                          "attemptedAccount": {
+                            "type": "object",
+                            "properties": {
+                              "accountId": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "runtime": {
+                                "enum": [
+                                  "host",
+                                  "wsl"
+                                ]
+                              },
+                              "wslDistro": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "accountId",
+                              "runtime",
+                              "wslDistro"
+                            ]
+                          },
+                          "authFailureAccount": {
+                            "type": "object",
+                            "properties": {
+                              "accountId": {
+                                "type": "string"
+                              },
+                              "runtime": {
+                                "enum": [
+                                  "host",
+                                  "wsl"
+                                ]
+                              },
+                              "wslDistro": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "accountId",
+                              "runtime",
+                              "wslDistro"
+                            ]
+                          },
+                          "account": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "email": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "email",
+                              "id"
+                            ]
+                          },
+                          "unsupportedUsage": {
+                            "type": "boolean"
+                          },
+                          "signedOutAt": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "error",
+                      "provider",
+                      "session",
+                      "status",
+                      "updatedAt",
+                      "weekly"
+                    ]
+                  },
+                  "isFetching": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "accountId",
+                  "isFetching",
+                  "provider",
+                  "rateLimits"
+                ]
+              }
+            }
+          },
+          "required": [
+            "rosterRevision",
+            "type",
+            "updates"
+          ]
+        }
+      ],
+      "x-kind": "stream-frame",
+      "x-evidence": "read-from-code and seen-live; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:250",
+      "x-bundle-offset": 12206968,
+      "x-seen-live": {
+        "checked": 37,
+        "passed": 37,
+        "failed": 0,
+        "run": "25 Nov 2026 scratch session",
+        "branchesSeen": "2 of 3"
+      }
+    },
+    "accounts.unsubscribe": {
+      "$ref": "#/$defs/Object_39",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/accounts.ts:299",
+      "x-bundle-offset": 12207675
+    },
+    "accounts.antigravityList": {
+      "$ref": "#/$defs/AntigravityAccountState_40",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/antigravity-accounts.ts:43",
+      "x-bundle-offset": 12230900
+    },
+    "accounts.antigravityAddCurrent": {
+      "$ref": "#/$defs/AntigravityAccountState_40",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/antigravity-accounts.ts:49",
+      "x-bundle-offset": 12231014
+    },
+    "accounts.antigravitySelect": {
+      "$ref": "#/$defs/AntigravityAccountState_40",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/antigravity-accounts.ts:55",
+      "x-bundle-offset": 12231144
+    },
+    "accounts.antigravityRemove": {
+      "$ref": "#/$defs/AntigravityAccountState_40",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/antigravity-accounts.ts:62",
+      "x-bundle-offset": 12231289
+    },
+    "accounts.antigravityChatSignInStart": {
+      "$ref": "#/$defs/Object_43",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/antigravity-accounts.ts:69",
+      "x-bundle-offset": 12231434
+    },
+    "accounts.antigravityChatSignInSubscribe": {
+      "$ref": "#/$defs/AntigravityChatSignInStatus_44",
+      "x-kind": "stream-frame",
+      "x-evidence": "read-from-code and seen-live; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/antigravity-accounts.ts:76",
+      "x-bundle-offset": 12231569,
+      "x-seen-live": {
+        "checked": 2,
+        "passed": 2,
+        "failed": 0,
+        "run": "25 Nov 2026 scratch session",
+        "branchesSeen": "1 of 1"
+      }
+    },
+    "accounts.antigravityChatSignInCancel": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/AntigravityChatSignInState_45"
+        }
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/antigravity-accounts.ts:94",
+      "x-bundle-offset": 12231876
+    },
+    "accounts.antigravityChatSignInComplete": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/AntigravityChatSignInState_45"
+        }
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/antigravity-accounts.ts:100",
+      "x-bundle-offset": 12232004
+    },
+    "accounts.antigravityChatAuthGet": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/Object_46"
+        },
+        {
+          "$ref": "#/$defs/Object_47"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "method": {
+              "const": "gemini-api-key"
+            },
+            "gcpProject": {
+              "type": "string"
+            },
+            "gcpLocation": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "method"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "method": {
+              "const": "agent-platform"
+            },
+            "gcpProject": {
+              "type": "string"
+            },
+            "gcpLocation": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "method"
+          ]
+        }
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/antigravity-accounts.ts:107",
+      "x-bundle-offset": 12232150
+    },
+    "accounts.antigravityChatAuthApply": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Object_46"
+        },
+        {
+          "$ref": "#/$defs/Object_47"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "method": {
+              "const": "gemini-api-key"
+            },
+            "gcpProject": {
+              "type": "string"
+            },
+            "gcpLocation": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "method"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "method": {
+              "const": "agent-platform"
+            },
+            "gcpProject": {
+              "type": "string"
+            },
+            "gcpLocation": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "method"
+          ]
+        }
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/antigravity-accounts.ts:113",
+      "x-bundle-offset": 12232276
+    },
+    "accounts.minimaxCredentialsStatus": {
+      "$ref": "#/$defs/MiniMaxCredentialsStatus_48",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/usage-credentials.ts:24",
+      "x-bundle-offset": 12248227
+    },
+    "accounts.minimaxSaveApiKey": {
+      "$ref": "#/$defs/MiniMaxCredentialsStatus_48",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/usage-credentials.ts:33",
+      "x-bundle-offset": 12248370
+    },
+    "accounts.minimaxClearApiKey": {
+      "$ref": "#/$defs/MiniMaxCredentialsStatus_48",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/usage-credentials.ts:43",
+      "x-bundle-offset": 12248549
+    },
+    "accounts.minimaxSaveSessionCookie": {
+      "$ref": "#/$defs/MiniMaxCredentialsStatus_48",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/usage-credentials.ts:52",
+      "x-bundle-offset": 12248705
+    },
+    "accounts.minimaxClearSessionCookie": {
+      "$ref": "#/$defs/MiniMaxCredentialsStatus_48",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/usage-credentials.ts:62",
+      "x-bundle-offset": 12248891
+    },
+    "accounts.zcodePlanCredentialsStatus": {
+      "$ref": "#/$defs/ZcodePlanCredentialsStatus_49",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/usage-credentials.ts:71",
+      "x-bundle-offset": 12249054
+    },
+    "accounts.zcodePlanSaveApiKey": {
+      "$ref": "#/$defs/ZcodePlanCredentialsStatus_49",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/usage-credentials.ts:80",
+      "x-bundle-offset": 12249199
+    },
+    "accounts.zcodePlanClearApiKey": {
+      "$ref": "#/$defs/ZcodePlanCredentialsStatus_49",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/accounts/usage-credentials.ts:90",
+      "x-bundle-offset": 12249372
+    }
+  }
+}

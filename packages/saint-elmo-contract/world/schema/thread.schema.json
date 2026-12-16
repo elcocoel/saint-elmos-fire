@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "thread.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "home", "section", "kind", "families", "title", "states"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "version": {"const": 1},
+    "home": {"type": "string", "minLength": 1},
+    "section": {"type": "string", "minLength": 1},
+    "kind": {"const": "thread"},
+    "families": {"type": "array", "uniqueItems": true, "minItems": 1, "items": {"type": "string"}},
+    "title": {"type": "string"},
+    "history": {"type": "string"},
+    "inbox": {
+      "type": "object", "additionalProperties": false,
+      "required": ["command", "search", "groupBy", "groups", "statuses", "agents"],
+      "properties": {
+        "command": {"type": "string"},
+        "search": {"type": "string"},
+        "groupBy": {"type": "string"},
+        "groups": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "label"],
+            "properties": {"id": {"enum": ["none", "state", "project", "workspace", "agent"]}, "label": {"type": "string"}}
+          }
+        },
+        "statusOrder": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+        "statuses": {"type": "object", "additionalProperties": {"type": "string"}},
+        "agents": {"type": "object", "additionalProperties": {"type": "string"}},
+        "reopen": {"type": "string"}
+      }
+    },
+    "composer": {
+      "type": "object", "additionalProperties": false, "required": ["command", "placeholder", "send", "failed"],
+      "properties": {
+        "command": {"type": "string"}, "placeholder": {"type": "string"},
+        "send": {"type": "string"}, "failed": {"type": "string"}
+      }
+    },
+    "states": {
+      "type": "object", "additionalProperties": false,
+      "required": ["select", "empty", "loading", "disconnected", "earlierFailed", "retry"],
+      "properties": {
+        "select": {"type": "string"}, "empty": {"type": "string"}, "loading": {"type": "string"},
+        "disconnected": {"type": "string"},
+        "earlierFailed": {"type": "string"}, "retry": {"type": "string"},
+        "inboxEmpty": {"type": "string"}, "noResults": {"type": "string"},
+        "unavailableThread": {"type": "string"}, "truncated": {"type": "string"}, "openFailed": {"type": "string"}
+      }
+    }
+  },
+  "$defs": {
+    "PageArgs": {
+      "type": "object", "additionalProperties": false,
+      "properties": {"before": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1, "maximum": 100}}
+    },
+    "Page": {
+      "type": "object", "required": ["items", "hasOlder", "oldestSequence"],
+      "properties": {
+        "items": {"type": "array", "items": {"type": "object", "required": ["itemId", "kind"],
+          "properties": {
+            "itemId": {"type": "string"}, "kind": {"type": "string"}, "sequence": {"type": ["integer", "null"]},
+            "observedAt": {"type": ["integer", "null"]}, "role": {"type": ["string", "null"]},
+            "text": {"type": ["string", "null"]}, "tool": {"type": "object",
+              "properties": {"name": {"type": ["string", "null"]}, "input": {"type": "string"},
+                "output": {"type": "string"}, "partial": {"type": "boolean"}, "state": {"type": ["string", "null"]}}}
+          }
+        }},
+        "hasOlder": {"type": "boolean"}, "oldestSequence": {"type": ["integer", "null"]}
+      }
+    },
+    "Inbox": {
+      "type": "object", "additionalProperties": false, "required": ["threads", "truncated"],
+      "properties": {
+        "threads": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["id", "title"], "properties": {
+            "id": {"type": "string"}, "title": {"type": "string"}, "chat": {"type": "string"}, "thread": {"type": "string"},
+            "project": {"type": "string"}, "workspace": {"type": "string"}, "preview": {"type": "string"}, "agent": {"type": "string"},
+            "state": {"type": "string"}, "updatedAt": {"type": "integer"}
+          }
+        }},
+        "truncated": {"type": "boolean"}
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "@elmo/tokens",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "description": "One theme system for every Fire app: the token layer (tokens.generated.css), the theme factory and the fonts. Imported as @elmo/tokens/…"
+}

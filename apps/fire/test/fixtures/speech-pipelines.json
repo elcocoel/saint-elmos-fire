@@ -1,0 +1,80 @@
+[
+ {
+  "id": "nemotron_pvad_candidate",
+  "label": "Nemotron + Faithful pVAD",
+  "description": "Nemotron with continuous enrolled-speaker pVAD",
+  "components": [
+   {
+    "id": "browser",
+    "service": "capture"
+   },
+   {
+    "id": "silero",
+    "service": "vad"
+   },
+   {
+    "id": "smart_turn_v3",
+    "service": "turn_detection"
+   },
+   {
+    "id": "ordered_segments",
+    "service": "segmentation"
+   },
+   {
+    "id": "nemotron",
+    "service": "transcription"
+   },
+   {
+    "id": "regex",
+    "service": "text_processing"
+   },
+   {
+    "id": "qwen",
+    "service": "text_processing"
+   },
+   {
+    "id": "mode",
+    "service": "delivery"
+   }
+  ]
+ },
+ {
+  "id": "gpt_realtime_mini",
+  "label": "GPT Realtime Mini",
+  "description": "GPT Realtime Mini transcription and voice",
+  "components": [
+   {
+    "id": "browser",
+    "service": "capture"
+   },
+   {
+    "id": "silero",
+    "service": "vad"
+   },
+   {
+    "id": "smart_turn_v3",
+    "service": "turn_detection"
+   },
+   {
+    "id": "ordered_segments",
+    "service": "segmentation"
+   },
+   {
+    "id": "openai_realtime",
+    "service": "transcription"
+   },
+   {
+    "id": "regex",
+    "service": "text_processing"
+   },
+   {
+    "id": "qwen",
+    "service": "text_processing"
+   },
+   {
+    "id": "mode",
+    "service": "delivery"
+   }
+  ]
+ }
+]

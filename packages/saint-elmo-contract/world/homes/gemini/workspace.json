@@ -1,0 +1,29 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1,
+  "home": "gemini",
+  "section": "workspace",
+  "kind": "tree",
+  "families": ["workspaces"],
+  "header": {
+    "title": "Current workspace directories",
+    "tools": [{"id": "refresh", "label": "Refresh directories", "icon": "refresh"}],
+    "root": {"label": "Workspace", "entity": "workspace", "field": "name"},
+    "query": {"id": "directories", "placeholder": "Find a directory", "clear": "Clear search", "icon": "search", "fields": ["path"]}
+  },
+  "source": {
+    "kind": "world", "entity": "workspaceDirectory", "scope": "workspace",
+    "key": "path", "parent": "parent", "title": "path", "type": "kind"
+  },
+  "nodes": {"directory": {"icon": "folder", "titleMark": true}},
+  "actions": [],
+  "states": {
+    "empty": "No workspace directories.",
+    "emptyBranch": "No directories.",
+    "noMatches": "No matching directories.",
+    "unavailable": "Gemini CLI could not load workspace directories.",
+    "loading": "Loading workspace directories…",
+    "noRoot": "No Gemini CLI workspace selected.",
+    "actionFailed": "Gemini CLI could not complete the action."
+  }
+}

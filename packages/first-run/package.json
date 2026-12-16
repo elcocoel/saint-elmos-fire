@@ -1,0 +1,8 @@
+{
+  "name": "@elmo/first-run",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "description": "The first-run conversation's centre panel and its six frames. Imported as @elmo/first-run/…"
+}

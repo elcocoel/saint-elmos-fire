@@ -1,0 +1,216 @@
+// The shell's real main.cjs with Fire's windows, headless: a stand-in Electron keeps every window it builds (its
+// bounds, focus, what it was sent, its key handler), the engine reports its port and answers at once, and a scenario
+// drives the windows through the shell's own handlers (the page's bridge, New Window's keys, the tray, closing,
+// quitting) and prints what it saw. windows.test.mts runs it in a scratch folder:
+//   WINDOWS_SCENARIO=first|relaunch|restart WINDOWS_ROOT=<scratch folder> node apps/desktop/test/windows-fixture.cjs
+const {EventEmitter} = require('node:events');
+const fs = require('node:fs');
+const Module = require('node:module');
+const path = require('node:path');
+const {PassThrough} = require('node:stream');
+const {promisify} = require('node:util');
+
+const root = process.env.WINDOWS_ROOT;
+const scenario = process.env.WINDOWS_SCENARIO;
+Object.defineProperty(process, 'platform', {value: 'linux'});
+process.env.XDG_DATA_HOME = path.join(root, 'share');
+process.env.XDG_STATE_HOME = path.join(root, 'state');
+process.env.XDG_CACHE_HOME = path.join(root, 'cache');
+process.resourcesPath = path.join(root, 'resources');
+const main = path.join(__dirname, '..', 'main.cjs');
+const ORIGIN = 'http://127.0.0.1:18848';
+const display = {x: 0, y: 0, width: 1536, height: 834};
+const all = [];
+let focused = null, ids = 0, command = null, tray = null, broker = null;
+const appEvents = {}, paths = {};
+
+class WebContents extends EventEmitter {
+  constructor() { super(); this.id = ++ids; this.mainFrame = {url: ''}; this.sent = []; this.reloads = 0; this.asked = []; }
+  isLoading() { return false; } setWindowOpenHandler() {} // A page is blank the first two times it is asked.
+  async executeJavaScript() { this.asked.push(!!this.window?.visible); return this.asked.length > 2; }
+  send(name, event, detail) { this.sent.push([event, detail]); }
+  reload() { this.reloads++; } reloadIgnoringCache() { this.reloads++; }
+}
+class BrowserWindow extends EventEmitter {
+  constructor(options) {
+    super();
+    this.options = options;
+    this.bounds = {x: options.x, y: options.y, width: options.width, height: options.height};
+    this.destroyed = false; this.visible = false; this.maximized = false; this.fullScreen = false;
+    this.webContents = new WebContents();
+    this.webContents.window = this;
+    all.push(this);
+  }
+  get args() {
+    const read = prefix => this.options.webPreferences?.additionalArguments?.find(a => a.startsWith(prefix))?.slice(prefix.length);
+    return {window: read('--fire-window=') && JSON.parse(read('--fire-window=')), caps: read('--fire-caps=') && JSON.parse(read('--fire-caps='))};
+  }
+  async loadURL(url) { this.webContents.mainFrame.url = url; }
+  loadFile() {}
+  show() { this.visible = true; this.focus(); }
+  showInactive() { this.visible = true; }
+  focus() { if (focused && focused !== this) focused.emit('blur'); focused = this; this.emit('focus'); }
+  restore() {} maximize() { this.maximized = true; } setFullScreen(on) { this.fullScreen = on; }
+  isFocused() { return focused === this; } isVisible() { return this.visible; } isMinimized() { return false; }
+  isMaximized() { return this.maximized; } isFullScreen() { return this.fullScreen; }
+  isDestroyed() { return this.destroyed; }
+  getBounds() { return {...this.bounds}; }
+  setBounds(bounds) { this.bounds = {...bounds}; this.emit('move'); }
+  close() {
+    const event = {defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }};
+    this.emit('close', event);
+    if (!event.defaultPrevented) this.destroy();
+  }
+  destroy() {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    if (focused === this) focused = null;
+    this.emit('closed');
+    if (!all.some(w => !w.destroyed)) for (const h of appEvents['window-all-closed'] || []) h();
+  }
+}
+const app = {
+  commandLine: {appendSwitch() {}}, getVersion: () => '0.2.3', requestSingleInstanceLock: () => true,
+  setPath: (name, value) => { paths[name] = value; }, getPath: name => paths[name],
+  setAppUserModelId() {}, whenReady: () => Promise.resolve(),
+  on: (name, handler) => (appEvents[name] ??= []).push(handler),
+  quit() {
+    if (app.quitting) return;
+    app.quitting = true;
+    for (const h of appEvents['before-quit'] || []) h();
+    for (const w of all.filter(w => !w.destroyed)) w.close();
+  },
+};
+const electron = {
+  app, BrowserWindow, dialog: {showMessageBox: async () => ({response: 2})},
+  ipcMain: {handle: (name, handler) => { if (name === 'fire:command') command = handler; }},
+  Menu: {buildFromTemplate: items => items, setApplicationMenu() {}},
+  nativeImage: {createFromPath: () => ({resize: () => ({})})},
+  nativeTheme: {shouldUseDarkColors: false, on() {}, off() {}},
+  net: {isOnline: () => true},
+  Notification: class { static isSupported() { return true; } show() {} },
+  powerMonitor: {on() {}}, powerSaveBlocker: {start: () => 1, stop() {}},
+  screen: {getPrimaryDisplay: () => ({workArea: display}), getDisplayMatching: () => ({workArea: display}),
+    getAllDisplays: () => [{workArea: display}]},
+  session: {fromPartition: () => ({webRequest: {onBeforeRequest() {}}, setPermissionCheckHandler() {},
+    setPermissionRequestHandler() {}, on() {}, cookies: {set: async () => {}}})},
+  shell: {openPath: async () => '', openExternal: async () => {}},
+  Tray: class { on() {} setToolTip() {} setContextMenu(menu) { tray = menu; } destroy() {} },
+};
+class Payloads {
+  constructor(folder) { this.root = folder; this.state = {current: 'v1'}; }
+  async prepareNewest() { return false; } async prepare() {} async check() {} status() { return {}; } async stage() {}
+  async painted() {} async rollback() { return false; } async clearBlame() {}
+}
+const execFile = () => { throw Error('the shell runs uv through promisify(execFile)'); };
+execFile[promisify.custom] = async () => ({stdout: path.join(root, 'python') + '\n'});
+const child = {...require('node:child_process'), execFile, spawn: () => {
+  broker = Object.assign(new EventEmitter(), {stdin: new PassThrough(), stdout: new PassThrough()});
+  queueMicrotask(() => broker.stdout.write('{"port":18848}\n'));
+  return broker;
+}};
+global.fetch = async () => ({ok: true, json: async () => ({origins: {fire: ORIGIN}})});
+const load = Module._load;
+Module._load = function (request, parent) {
+  if (request === 'electron') return electron;
+  if (parent?.filename === main && request === 'node:child_process') return child;
+  if (parent?.filename === main && request === './payload.cjs') return {Payloads};
+  return load.apply(this, arguments);
+};
+
+const open = () => all.filter(w => !w.destroyed && w.webContents.mainFrame.url === ORIGIN);
+const pageOf = key => open().find(w => w.args.window?.key === key);
+const mainPage = () => pageOf('main');
+const splashes = () => all.filter(w => !w.destroyed && !w.args.window);
+const ask = (w, message) => command({sender: w.webContents, senderFrame: w.webContents.mainFrame}, message)
+  .then(value => ({value}), error => ({error: error.message}));
+const keys = (w, input) => {
+  const event = {defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }};
+  w.webContents.emit('before-input-event', event, {type: 'keyDown', control: false, alt: false, shift: false, meta: false, ...input});
+  return event.defaultPrevented;
+};
+const describe = w => ({key: w.args.window.key, number: w.args.window.number, title: w.options.title ?? null,
+  bounds: w.getBounds(), visible: w.visible, focused: w.isFocused(), notify: w.args.caps.includes('notify'),
+  windowCaps: w.args.caps.filter(c => c.startsWith('window'))});
+const settle = () => new Promise(resolve => setTimeout(resolve, 20));
+async function until(test, ms = 5000) {
+  const end = Date.now() + ms;
+  while (!test()) { if (Date.now() > end) throw Error('timed out'); await settle(); }
+}
+const listFile = () => path.join(paths.userData, 'windows.json');
+const saved = () => fs.existsSync(listFile()) ? JSON.parse(fs.readFileSync(listFile(), 'utf8')) : null;
+
+async function first() {
+  const seen = {};
+  await until(() => mainPage()?.visible);
+  const m = mainPage();
+  seen.main = describe(m);
+  seen.asked = m.webContents.asked;
+  seen.opened = await ask(m, {type: 'window.open'});
+  await until(() => open().length === 2);
+  seen.keys = {altGr: keys(m, {control: true, alt: true, key: 'ń'}), shifted: keys(m, {control: true, shift: true, key: 'N'}),
+    chord: keys(m, {control: true, alt: true, key: 'n'})};
+  await until(() => open().length === 3);
+  const [, second, third] = open();
+  seen.windows = open().map(describe);
+  seen.secondNotify = await ask(second, {type: 'notify', title: 'x'});
+  seen.secondState = await ask(second, {type: 'window.state'});
+  seen.list = await ask(third, {type: 'window.list'});
+  seen.closeMain = await ask(second, {type: 'window.close', key: 'main'});
+  third.setBounds({x: 300, y: 200, width: 900, height: 600});
+  second.close();
+  await settle();
+  seen.afterClose = saved();
+  seen.reopened = await ask(third, {type: 'window.open', focus: false});
+  await until(() => open().length === 3);
+  seen.focus = await ask(m, {type: 'window.focus', key: third.args.window.key});
+  seen.focused = open().filter(w => w.isFocused()).map(w => w.args.window.number);
+  seen.missing = await ask(m, {type: 'window.focus', key: 'nobody'});
+  seen.tray = tray.map(i => i.label ?? i.type);
+  seen.lastWindowsEvent = m.webContents.sent.filter(([name]) => name === 'windows').at(-1)?.[1];
+  const fourth = open().find(w => w.args.window.number === 2);
+  fourth.maximized = true; fourth.emit('maximize');
+  app.quit();
+  seen.saved = saved();
+  seen.allClosed = all.every(w => w.destroyed);
+  return seen;
+}
+
+async function relaunch() {
+  await until(() => mainPage()?.visible);
+  await until(() => open().length >= 2);
+  await settle();
+  const seen = {windows: open().map(describe), maximized: open().map(w => w.maximized), saved: saved()};
+  seen.keys = {chord: keys(open()[1], {control: true, alt: true, key: 'N'})};
+  await until(() => open().length === seen.windows.length + 1);
+  seen.added = describe(open().at(-1));
+  return seen;
+}
+
+async function restart() {
+  const seen = {};
+  await until(() => mainPage()?.visible);
+  await ask(mainPage(), {type: 'window.open'});
+  await until(() => open().length === 2);
+  seen.under = splashes().length;
+  await until(() => !splashes().length);
+  mainPage().setBounds({x: 300, y: 60, width: 900, height: 600});
+  mainPage().maximized = true; mainPage().emit('maximize');
+  const key = open()[1].args.window.key;
+  const before = all.length;
+  broker.stdout.write(JSON.stringify({generation: 1, exit: 1}) + '\n');
+  await until(() => open().length === 0);
+  const [cover] = all.slice(before).filter(w => !w.destroyed && !w.args.window);
+  const during = {splash: !!cover, maximized: cover?.maximized, shown: cover?.options.show, bounds: cover?.getBounds(), saved: saved()};
+  await until(() => open().length === 2, 8000);
+  return {...seen, during, after: open().map(describe), sameKey: open()[1].args.window.key === key};
+}
+
+require(main);
+({first, relaunch, restart})[scenario]().then(seen => {
+  process.stdout.write(JSON.stringify(seen) + '\n');
+  process.exit(0);
+}, error => {
+  process.stdout.write(JSON.stringify({error: error.stack}) + '\n');
+  process.exit(1);
+});

@@ -1,0 +1,533 @@
+{
+ "source": "Which of Orca's settings Fire unifies, keeps or leaves to the app (no single-setting overrides)",
+ "rule": "Who owns a feature: the user can always tell whether a setting is Fire's own or the connected app's",
+ "groups": [
+  {
+   "id": "look",
+   "title": "Look",
+   "kind": "unified",
+   "what": "Colours, themes, fonts, terminal colours and cursor, the app's language.",
+   "settings": [
+    "Appearance \u00b7 light app theme, browse themes, Match Terminal",
+    "Appearance \u00b7 dark app theme, browse themes, Match Terminal",
+    "Appearance \u00b7 file/folder icon theme",
+    "Appearance \u00b7 app language",
+    "Terminal typography \u00b7 font family",
+    "Terminal typography \u00b7 font size",
+    "Terminal typography \u00b7 font weight",
+    "Terminal typography \u00b7 bold font weight",
+    "Terminal typography \u00b7 line height",
+    "Terminal typography \u00b7 ligatures",
+    "Terminal theme \u00b7 mode, preview and theme undo",
+    "Terminal theme \u00b7 light theme",
+    "Terminal theme \u00b7 dark theme",
+    "Terminal theme \u00b7 light divider color",
+    "Terminal theme \u00b7 dark divider color",
+    "Terminal theme \u00b7 show divider in preview",
+    "Terminal theme \u00b7 window material",
+    "Terminal theme \u00b7 background opacity",
+    "Terminal theme \u00b7 horizontal padding",
+    "Terminal theme \u00b7 vertical padding",
+    "Terminal theme \u00b7 hide pointer while typing",
+    "Terminal theme \u00b7 cursor shape",
+    "Terminal theme \u00b7 cursor blinking",
+    "Terminal theme \u00b7 cursor opacity",
+    "Terminal theme \u00b7 inactive pane opacity / dim",
+    "Terminal theme \u00b7 pane divider thickness",
+    "Terminal theme \u00b7 import Kitty config/theme",
+    "Terminal theme \u00b7 import Ghostty config/theme",
+    "Terminal theme \u00b7 import Warp themes",
+    "Terminal theme \u00b7 import YAML theme",
+    "Terminal theme \u00b7 reset light or dark color overrides",
+    "Chat appearance \u00b7 match terminal interface",
+    "Terminal color override \u00b7 foreground (light/dark)",
+    "Terminal color override \u00b7 background (light/dark)",
+    "Terminal color override \u00b7 cursor (light/dark)",
+    "Terminal color override \u00b7 cursor text (light/dark)",
+    "Terminal color override \u00b7 selection background (light/dark)",
+    "Terminal color override \u00b7 selection foreground (light/dark)",
+    "Terminal color override \u00b7 bold text (light/dark)",
+    "Terminal color override \u00b7 ANSI black (light/dark)",
+    "Terminal color override \u00b7 ANSI red (light/dark)",
+    "Terminal color override \u00b7 ANSI green (light/dark)",
+    "Terminal color override \u00b7 ANSI yellow (light/dark)",
+    "Terminal color override \u00b7 ANSI blue (light/dark)",
+    "Terminal color override \u00b7 ANSI magenta (light/dark)",
+    "Terminal color override \u00b7 ANSI cyan (light/dark)",
+    "Terminal color override \u00b7 ANSI white (light/dark)",
+    "Terminal color override \u00b7 ANSI bright black (light/dark)",
+    "Terminal color override \u00b7 ANSI bright red (light/dark)",
+    "Terminal color override \u00b7 ANSI bright green (light/dark)",
+    "Terminal color override \u00b7 ANSI bright yellow (light/dark)",
+    "Terminal color override \u00b7 ANSI bright blue (light/dark)",
+    "Terminal color override \u00b7 ANSI bright magenta (light/dark)",
+    "Terminal color override \u00b7 ANSI bright cyan (light/dark)",
+    "Terminal color override \u00b7 ANSI bright white (light/dark)"
+   ]
+  },
+  {
+   "id": "viewing",
+   "title": "Reading code and diffs",
+   "kind": "unified",
+   "what": "How a diff shows (side by side or inline, wrap, whitespace, unchanged parts folded), how the file editor saves and spellchecks, review notes, hidden files.",
+   "settings": [
+    "Appearance \u00b7 default Git-ignored files visibility",
+    "Input \u00b7 middle-click paste from selection",
+    "Editor \u00b7 auto save",
+    "Editor \u00b7 auto-save delay",
+    "Editor \u00b7 rich Markdown spellcheck",
+    "Editor \u00b7 Markdown review notes",
+    "Diff \u00b7 default inline or side-by-side",
+    "Diff \u00b7 default file tree shown/hidden",
+    "Diff \u00b7 word wrap",
+    "Diff \u00b7 show whitespace differences",
+    "Diff \u00b7 collapse unchanged regions"
+   ]
+  },
+  {
+   "id": "terminal-feel",
+   "title": "Terminal feel",
+   "kind": "unified",
+   "what": "Scrollback, scroll speed, copy on select, right-click paste, Option as Alt, inline images.",
+   "settings": [
+    "Terminal \u00b7 Option as Alt policy",
+    "Terminal \u00b7 scrollback rows, including custom",
+    "Terminal \u00b7 word separators",
+    "Terminal \u00b7 normal scroll speed",
+    "Terminal \u00b7 fast scroll speed",
+    "Terminal \u00b7 discrete scroll in full-screen TUI",
+    "Terminal \u00b7 right-click to paste",
+    "Terminal \u00b7 focus follows mouse",
+    "Terminal \u00b7 copy on select",
+    "Terminal \u00b7 allow TUI clipboard writes (OSC 52)",
+    "Terminal \u00b7 GPU acceleration",
+    "Terminal \u00b7 inline images"
+   ]
+  },
+  {
+   "id": "notifications",
+   "title": "Notifications",
+   "kind": "unified",
+   "what": "Telling you when an agent finishes or needs you: system notices, sounds, the bell, when to stay quiet.",
+   "settings": [
+    "Notifications \u00b7 enable system notifications",
+    "Notifications \u00b7 agent task-complete toggle",
+    "Notifications \u00b7 agent needs-input toggle",
+    "Notifications \u00b7 terminal bell toggle",
+    "Notifications \u00b7 notify about hidden workspaces",
+    "Notifications \u00b7 suppress while focused",
+    "Notifications \u00b7 sound preset / custom file",
+    "Notifications \u00b7 sound volume",
+    "Notifications \u00b7 per-host toggles and send test notification",
+    "Experimental \u00b7 terminal attention",
+    "Notification and attention feed, system toasts, dismiss/backfill",
+    "Status bar specialized notices: updater, paired server update, skill progress, restart/resume outcome and usage changes"
+   ]
+  },
+  {
+   "id": "voice",
+   "title": "Voice",
+   "kind": "unified",
+   "what": "Dictation and speech models.",
+   "settings": [
+    "Voice \u00b7 speech model select/download/delete",
+    "Voice \u00b7 OpenAI transcription key set/clear"
+   ]
+  },
+  {
+   "id": "shortcuts",
+   "title": "Keyboard shortcuts",
+   "kind": "unified",
+   "what": "Every key binding: new tab, split, switch pane, save, search, the 40 'new agent tab' keys.",
+   "settings": [
+    "Shortcuts \u00b7 search/filter settings, record/reset/remove binding, conflicts, open keybindings file",
+    "Shortcuts \u00b7 precedence policy in terminal (Orca first/terminal first)",
+    "Shortcuts \u00b7 legacy profile import and keybindings file actions",
+    "Force Reload \u00b7 Mod+Shift+R \u00b7 app.forceReload",
+    "Create worktree \u00b7 Mod+N, Mod+Shift+N \u00b7 workspace.create",
+    "Delete Workspace \u00b7 Mod+Shift+Backspace \u00b7 workspace.delete",
+    "Toggle Workspace Board \u00b7 \u2014 \u00b7 workspace.openBoard",
+    "Toggle Agent Dashboard \u00b7 \u2014 \u00b7 dashboard.toggle",
+    "Open Plugins \u00b7 Mac Mod+Alt+X, Linux/Win Mod+Shift+Y \u00b7 view.plugins",
+    "Toggle Right Sidebar \u00b7 Mod+L \u00b7 sidebar.right.toggle",
+    "Show Explorer \u00b7 Mod+Shift+E \u00b7 sidebar.explorer.toggle",
+    "Show Search \u00b7 Mod+Shift+F \u00b7 sidebar.search.toggle",
+    "Show Source Control \u00b7 Mod+Shift+G \u00b7 sidebar.sourceControl.toggle",
+    "Show Ports \u00b7 Mac Mod+Shift+I, Linux/Win \u2014 \u00b7 sidebar.ports.toggle",
+    "Toggle Floating Terminal \u00b7 Mod+Alt+A \u00b7 floatingTerminal.toggle",
+    "Maximize Floating Workspace Panel \u00b7 Mac Mod+Alt+Shift+A, Linux/Win \u2014 \u00b7 floatingWorkspace.maximize",
+    "Minimize Floating Workspace Panel \u00b7 \u2014 \u00b7 floatingWorkspace.minimize",
+    "New terminal tab \u00b7 Mod+T \u00b7 tab.newTerminal",
+    "New markdown tab \u00b7 Mod+Shift+M \u00b7 tab.newMarkdown",
+    "Next terminal tab \u00b7 Ctrl+PageDown \u00b7 tab.nextTerminal",
+    "Previous terminal tab \u00b7 Ctrl+PageUp \u00b7 tab.previousTerminal",
+    "Toggle Quick Commands menu \u00b7 \u2014 \u00b7 tab.openQuickCommandsMenu",
+    "Replace in editor \u00b7 Mac Mod+Alt+F, Linux/Win Mod+H \u00b7 editor.replace",
+    "Save File \u00b7 Mod+S \u00b7 editor.save",
+    "Go to Previous Change \u00b7 Shift+F7 \u00b7 editor.previousChange",
+    "Go to Next Change \u00b7 F7 \u00b7 editor.nextChange",
+    "Add Review Note \u00b7 Mod+Shift+A \u00b7 editor.addReviewNote",
+    "Send Review Notes to Agent \u00b7 \u2014 \u00b7 sourceControl.sendReviewNotes",
+    "Undo file operation \u00b7 Mod+Z \u00b7 fileExplorer.undo",
+    "Redo file operation \u00b7 Mac Mod+Shift+Z, Linux/Win Mod+Shift+Z, Ctrl+Y \u00b7 fileExplorer.redo",
+    "Copy file path \u00b7 Mac Mod+Alt+C, Linux/Win Alt+Shift+C \u00b7 fileExplorer.copyPath",
+    "Copy relative file path \u00b7 Mod+Alt+Shift+C \u00b7 fileExplorer.copyRelativePath",
+    "Delete file \u00b7 Mac Mod+Backspace, Delete, Linux/Win Delete \u00b7 fileExplorer.delete",
+    "Search Settings \u00b7 Mod+F \u00b7 settings.search",
+    "Copy terminal selection \u00b7 Mac Mod+C, Linux/Win Ctrl+Shift+C, Ctrl+C \u00b7 terminal.copySelection",
+    "Select all terminal text \u00b7 Mac Mod+A, Linux/Win Ctrl+Shift+A \u00b7 terminal.selectAll",
+    "Paste into terminal \u00b7 Mac Mod+V, Linux/Win Ctrl+V, Ctrl+Shift+V, Shift+Insert \u00b7 terminal.paste",
+    "Search active pane \u00b7 Mod+F \u00b7 terminal.search",
+    "Clear active pane \u00b7 \u2014 \u00b7 terminal.clear",
+    "Focus next pane \u00b7 Mod+BracketRight \u00b7 terminal.focusNextPane",
+    "Focus previous pane \u00b7 Mod+BracketLeft \u00b7 terminal.focusPreviousPane",
+    "Equalize pane sizes \u00b7 \u2014 \u00b7 terminal.equalizePaneSizes",
+    "Expand / collapse pane \u00b7 Mod+Shift+Enter \u00b7 terminal.expandPane",
+    "Set Title\u2026 \u00b7 \u2014 \u00b7 terminal.setTitle",
+    "Switch between Chat UI and terminal \u00b7 Mac Mod+Shift+J, Linux/Win Mod+Shift+F11, Mod+Shift+J \u00b7 terminal.toggleNativeChat",
+    "Clear Pane Title \u00b7 \u2014 \u00b7 terminal.clearPaneTitle",
+    "Close active pane \u00b7 Mod+W \u00b7 terminal.closePane",
+    "Split terminal right \u00b7 Mac Mod+D, Linux/Win Mod+Shift+D \u00b7 terminal.splitRight",
+    "Split terminal down \u00b7 Mac Mod+Shift+D, Linux/Win Alt+Shift+D \u00b7 terminal.splitDown",
+    "Switch input source / language (native) \u00b7 \u2014 \u00b7 terminal.switchInputSource",
+    "New Claude tab \u00b7 \u2014 \u00b7 tab.newAgent.claude",
+    "New Claude Agent Teams tab \u00b7 \u2014 \u00b7 tab.newAgent.claude-agent-teams",
+    "New CodeBuddy tab \u00b7 \u2014 \u00b7 tab.newAgent.codebuddy",
+    "New OpenClaude tab \u00b7 \u2014 \u00b7 tab.newAgent.openclaude",
+    "New Codex tab \u00b7 \u2014 \u00b7 tab.newAgent.codex",
+    "New Devin tab \u00b7 \u2014 \u00b7 tab.newAgent.devin",
+    "New Ante tab \u00b7 \u2014 \u00b7 tab.newAgent.ante",
+    "New Trae tab \u00b7 \u2014 \u00b7 tab.newAgent.trae",
+    "New Muse tab \u00b7 \u2014 \u00b7 tab.newAgent.muse",
+    "New DeepSeek Harness tab \u00b7 \u2014 \u00b7 tab.newAgent.dsh",
+    "New ZCode tab \u00b7 \u2014 \u00b7 tab.newAgent.zcode",
+    "New Autohand Code tab \u00b7 \u2014 \u00b7 tab.newAgent.autohand",
+    "New OpenCode tab \u00b7 \u2014 \u00b7 tab.newAgent.opencode",
+    "New OpenCode 2 tab \u00b7 \u2014 \u00b7 tab.newAgent.opencode2",
+    "New MiMo Code tab \u00b7 \u2014 \u00b7 tab.newAgent.mimo-code",
+    "New Pi tab \u00b7 \u2014 \u00b7 tab.newAgent.pi",
+    "New OMP tab \u00b7 \u2014 \u00b7 tab.newAgent.omp",
+    "New Prime Agent tab \u00b7 \u2014 \u00b7 tab.newAgent.prime-agent",
+    "New Qoder CLI tab \u00b7 \u2014 \u00b7 tab.newAgent.qoder",
+    "New Qoder CLI China tab \u00b7 \u2014 \u00b7 tab.newAgent.qoder-cn",
+    "New Gemini tab \u00b7 \u2014 \u00b7 tab.newAgent.gemini",
+    "New Antigravity tab \u00b7 \u2014 \u00b7 tab.newAgent.antigravity",
+    "New Aider tab \u00b7 \u2014 \u00b7 tab.newAgent.aider",
+    "New Goose tab \u00b7 \u2014 \u00b7 tab.newAgent.goose",
+    "New Amp tab \u00b7 \u2014 \u00b7 tab.newAgent.amp",
+    "New Kilocode tab \u00b7 \u2014 \u00b7 tab.newAgent.kilo",
+    "New Kiro tab \u00b7 \u2014 \u00b7 tab.newAgent.kiro",
+    "New Charm tab \u00b7 \u2014 \u00b7 tab.newAgent.crush",
+    "New Auggie tab \u00b7 \u2014 \u00b7 tab.newAgent.aug",
+    "New Cline tab \u00b7 \u2014 \u00b7 tab.newAgent.cline",
+    "New Codebuff tab \u00b7 \u2014 \u00b7 tab.newAgent.codebuff",
+    "New Freebuff tab \u00b7 \u2014 \u00b7 tab.newAgent.freebuff",
+    "New Command Code tab \u00b7 \u2014 \u00b7 tab.newAgent.command-code",
+    "New Continue tab \u00b7 \u2014 \u00b7 tab.newAgent.continue",
+    "New Cursor tab \u00b7 \u2014 \u00b7 tab.newAgent.cursor",
+    "New Droid tab \u00b7 \u2014 \u00b7 tab.newAgent.droid",
+    "New Kimi tab \u00b7 \u2014 \u00b7 tab.newAgent.kimi",
+    "New Mistral Vibe tab \u00b7 \u2014 \u00b7 tab.newAgent.mistral-vibe",
+    "New Qwen Code tab \u00b7 \u2014 \u00b7 tab.newAgent.qwen-code",
+    "New Rovo Dev tab \u00b7 \u2014 \u00b7 tab.newAgent.rovo",
+    "New Hermes tab \u00b7 \u2014 \u00b7 tab.newAgent.hermes",
+    "New OpenClaw tab \u00b7 \u2014 \u00b7 tab.newAgent.openclaw",
+    "New GitHub Copilot tab \u00b7 \u2014 \u00b7 tab.newAgent.copilot",
+    "New Grok tab \u00b7 \u2014 \u00b7 tab.newAgent.grok",
+    "New Jcode tab \u00b7 \u2014 \u00b7 tab.newAgent.jcode"
+   ]
+  },
+  {
+   "id": "phone",
+   "title": "Phone",
+   "kind": "unified",
+   "what": "Using your agents from a phone.",
+   "settings": [
+    "Appearance \u00b7 show Orca Mobile sidebar button",
+    "Mobile \u00b7 paired device access, relay/local route and address preference",
+    "Mobile \u00b7 device/machine display name"
+   ]
+  },
+  {
+   "id": "permissions",
+   "title": "macOS permissions",
+   "kind": "unified",
+   "what": "Microphone, camera, screen recording, accessibility, full disk access and the like.",
+   "settings": [
+    "macOS permission \u00b7 camera status/request",
+    "macOS permission \u00b7 microphone status/request",
+    "macOS permission \u00b7 Screen Recording status/request",
+    "macOS permission \u00b7 Accessibility status/request",
+    "macOS permission \u00b7 Full Disk Access status/request",
+    "macOS permission \u00b7 Automation status/request",
+    "macOS permission \u00b7 Local Network status/request",
+    "macOS permission \u00b7 USB devices status/request",
+    "macOS permission \u00b7 Bluetooth status/request"
+   ]
+  },
+  {
+   "id": "sidebar",
+   "title": "Rail and sidebar",
+   "kind": "unified",
+   "what": "Which sections show on the rail (Skills, Artifacts, Automations, Agent Dashboard), how workspaces nest, which worktrees show.",
+   "settings": [
+    "General \u00b7 external worktrees default visibility by source",
+    "General \u00b7 Nest Workspaces",
+    "Appearance \u00b7 show Automations sidebar button",
+    "Skills \u00b7 show Skills sidebar button",
+    "Artifacts \u00b7 enable artifact sharing",
+    "Experimental \u00b7 agent dashboard toggle",
+    "Appearance \u00b7 show Artifacts sidebar button",
+    "Toggle right sidebar and switch Explorer/Search/Source Control/Checks/Ports"
+   ]
+  },
+  {
+   "id": "confirm",
+   "title": "Asking before deleting",
+   "kind": "unified",
+   "what": "Whether deleting a workspace, an automation or an artifact asks first.",
+   "settings": [
+    "General \u00b7 Ask Before Deleting Workspaces",
+    "General \u00b7 Ask Before Deleting Automations",
+    "General \u00b7 Ask Before Deleting Artifacts"
+   ]
+  },
+  {
+   "id": "open-in",
+   "title": "Open in your apps",
+   "kind": "unified",
+   "what": "The list of outside apps a workspace or file can open in (your editor, Finder, a terminal).",
+   "settings": [
+    "General \u00b7 Open In Apps (enabled apps, title, command, add/edit/remove)"
+   ]
+  },
+  {
+   "id": "window",
+   "title": "Window",
+   "kind": "unified",
+   "what": "Menus, tray, restart and quit, crash recovery, pop-outs, the floating workspace, keep awake, the status strip.",
+   "settings": [
+    "Search settings; scope to project/host; settings back/Escape guard and discard confirmation",
+    "Appearance \u00b7 minimize to tray on close",
+    "Appearance \u00b7 show menu bar icon",
+    "Appearance \u00b7 status-bar indicator selection",
+    "Floating Workspace \u00b7 enable",
+    "Floating Workspace \u00b7 terminal directory",
+    "Floating Workspace \u00b7 button location (floating/status bar)",
+    "Experimental \u00b7 agent dashboard in-window/pop-out",
+    "Native Orca/File/Edit/View/Appearance/Window/Help menu and tray controls",
+    "Status strip: active execution host, SSH, ports, resource usage, agent attention and usage",
+    "Restart, quit keeping sessions, quit completely and confirm stops",
+    "Process crash/stall recovery, reload/developer tools and OS compatibility notices",
+    "Orca Space pop-out and workspace content view",
+    "Plugin panels/native pop-out and alerts",
+    "Keep-awake status/menu: always, while agent works, off",
+    "Reload, force reload, developer tools"
+   ]
+  },
+  {
+   "id": "updates",
+   "title": "Updates",
+   "kind": "unified",
+   "what": "When the app updates, which channel, release notes.",
+   "settings": [
+    "Updates \u00b7 release channel",
+    "Updates \u00b7 delay releases / skip delay once",
+    "Updates \u00b7 check/download/restart to update and release notes",
+    "Updates \u00b7 choose specific release build / custom or local build where offered",
+    "Updates \u00b7 check/update all paired servers",
+    "Release prompt, platform requirement notice, update delay/held-install state and retry"
+   ]
+  },
+  {
+   "id": "setup",
+   "title": "Setup and command-line tools",
+   "kind": "unified",
+   "what": "Installing an app's shell command and its skill, Windows (WSL) registration.",
+   "settings": [
+    "CLI \u00b7 install/repair shell command and copy/install CLI skill",
+    "CLI \u00b7 WSL registration and status, install/repair"
+   ]
+  },
+  {
+   "id": "help",
+   "title": "Onboarding and feedback",
+   "kind": "unified",
+   "what": "Getting started, tips, sending feedback.",
+   "settings": [
+    "Privacy \u00b7 diagnostic file create, review, send/discard and delete sent file",
+    "Onboarding flow and checklist; Getting Started, Explore Orca, contextual/feature tips",
+    "Send Feedback / Report Crash with review, attachments/reference and result"
+   ]
+  },
+  {
+   "id": "usage",
+   "title": "Usage",
+   "kind": "unified",
+   "what": "Tokens, cost and agent time.",
+   "settings": [
+    "Stats & Usage dashboard, activity/tokens/cost/cache/agent time and share card"
+   ]
+  },
+  {
+   "id": "history",
+   "title": "Session history search",
+   "kind": "unified",
+   "what": "Searching inside past sessions.",
+   "settings": [
+    "History \u00b7 index/search inside sessions, this host/all hosts, clear search data"
+   ]
+  },
+  {
+   "id": "mcp",
+   "title": "Tools for agents (MCP)",
+   "kind": "unified",
+   "what": "The extra tools agents can use (MCP servers).",
+   "settings": [
+    "Project \u00b7 MCP config (read, reveal, inspect server types/errors)"
+   ]
+  },
+  {
+   "id": "projects",
+   "title": "Projects and worktrees",
+   "kind": "app's own",
+   "what": "How Orca makes a worktree: base branch, setup and archive scripts, sparse checkout, where folders go, agent trust.",
+   "settings": [
+    "General \u00b7 Workspace Directory, global default and host override/reset",
+    "General \u00b7 Windows default project runtime",
+    "Project \u00b7 project icon source (emoji, image, avatar, favicon) and color",
+    "Project \u00b7 project location per host",
+    "Project \u00b7 default worktree base/ref",
+    "Project \u00b7 worktree directory override",
+    "Project \u00b7 Windows/WSL runtime override",
+    "Project \u00b7 setup script",
+    "Project \u00b7 archive script",
+    "Project \u00b7 setup/archive command source, committed YAML vs local vs both",
+    "Project \u00b7 when to run setup (ask/run/skip)",
+    "Project \u00b7 wait for setup before starting agent",
+    "Project \u00b7 agent folder trust (remember, trust repo, let agents ask)",
+    "Project \u00b7 sparse checkout preset management",
+    "Project \u00b7 default tabs/commands",
+    "Project \u00b7 symlink ignored files / paths into worktrees",
+    "Project \u00b7 fork sync mode (ask/safe auto/off)"
+   ]
+  },
+  {
+   "id": "git",
+   "title": "Git behaviour",
+   "kind": "app's own",
+   "what": "Branch name prefix, renaming branches, Orca's AI actions in Source Control.",
+   "settings": [
+    "Git \u00b7 branch prefix",
+    "Git \u00b7 auto-rename branch and worktree",
+    "Git \u00b7 staged/unstaged group order",
+    "Git \u00b7 show Source Control AI actions, global and project override",
+    "Git \u00b7 Source Control AI action recipe for each action (agent, model/options, Chat/CLI, CLI args and command template), global and project override",
+    "Git \u00b7 Source Control AI custom fallback command, global and project override",
+    "Git \u00b7 branch-name command template and reset"
+   ]
+  },
+  {
+   "id": "shell",
+   "title": "Shell and processes",
+   "kind": "app's own",
+   "what": "Which shell runs, its arguments, how many terminals may run, Windows shell choices.",
+   "settings": [
+    "Terminal \u00b7 default shell",
+    "Terminal \u00b7 custom shell executable",
+    "Terminal \u00b7 shell argument mode/login shell",
+    "Terminal \u00b7 custom shell arguments",
+    "Terminal \u00b7 Windows PowerShell version",
+    "Terminal \u00b7 Windows administrator mode and restart confirmation",
+    "Terminal \u00b7 maximum running terminals",
+    "Terminal \u00b7 Windows default shell"
+   ]
+  },
+  {
+   "id": "agents",
+   "title": "Agents and providers",
+   "kind": "app's own",
+   "what": "Provider keys and endpoints, chat behaviour (continue after a usage limit, CI lines, pull requests), plugins.",
+   "settings": [
+    "Chat behavior \u00b7 continue when usage limit resets",
+    "Chat behavior \u00b7 CI result lines",
+    "Chat behavior \u00b7 show opened pull requests",
+    "Chat behavior \u00b7 turn diff summary",
+    "Plugins \u00b7 enable system plugins and developer source mode",
+    "Provider \u00b7 share Codex history across accounts",
+    "Provider \u00b7 MiniMax API endpoint",
+    "Provider \u00b7 MiniMax group ID",
+    "Provider \u00b7 MiniMax usage model list",
+    "Provider \u00b7 GLM plan site",
+    "Provider \u00b7 OpenCode Go API key save/clear"
+   ]
+  },
+  {
+   "id": "ssh",
+   "title": "SSH hosts",
+   "kind": "app's own",
+   "what": "Remote machines Orca runs workspaces on.",
+   "settings": [
+    "SSH \u00b7 reconnect on launch",
+    "SSH \u00b7 reuse SSH connection",
+    "SSH \u00b7 reuse proxy connection",
+    "SSH \u00b7 allow remote CLI browser-tab control",
+    "SSH \u00b7 display label",
+    "SSH \u00b7 host or alias",
+    "SSH \u00b7 username",
+    "SSH \u00b7 port",
+    "SSH \u00b7 identity file",
+    "SSH \u00b7 ProxyCommand",
+    "SSH \u00b7 Jump Host"
+   ]
+  },
+  {
+   "id": "network",
+   "title": "Network",
+   "kind": "app's own",
+   "what": "Proxy and download mirror.",
+   "settings": [
+    "Advanced \u00b7 HTTP/1.1 compatibility / restart",
+    "Advanced \u00b7 HTTP proxy and authentication",
+    "Advanced \u00b7 proxy bypass rules",
+    "Advanced \u00b7 Node.js download mirror"
+   ]
+  },
+  {
+   "id": "privacy",
+   "title": "Privacy",
+   "kind": "app's own",
+   "what": "Orca's anonymous usage telemetry.",
+   "settings": [
+    "Privacy \u00b7 anonymous usage telemetry"
+   ]
+  },
+  {
+   "id": "experimental",
+   "title": "Experimental engine features",
+   "kind": "app's own",
+   "what": "Agent sleep after idle, Windows (WSL) hosts, throwaway VM runtimes.",
+   "settings": [
+    "Experimental \u00b7 agent sleep",
+    "Experimental \u00b7 agent sleep after idle minutes",
+    "Experimental \u00b7 expose WSL hosts",
+    "Experimental \u00b7 ephemeral VM runtimes toggle",
+    "Experimental \u00b7 move projects to WSL and offer migration"
+   ]
+  },
+  {
+   "id": "gone",
+   "title": "Orca's own window only",
+   "kind": "omitted",
+   "what": "Orca's title bar name, its app icon, the pet overlay, its workspace card style, Windows install repair.",
+   "settings": [
+    "Appearance \u00b7 titlebar app name",
+    "Appearance \u00b7 change app icon, replace or reset custom icon",
+    "Experimental \u00b7 pet overlay",
+    "Experimental \u00b7 new workspace card style",
+    "Titlebar show/hide app name and native restore controls",
+    "Profile state repair/restart, safe graphics restart, Windows install-permission recovery"
+   ]
+  }
+ ]
+}

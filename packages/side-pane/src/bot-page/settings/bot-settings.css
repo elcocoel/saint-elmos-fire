@@ -1,0 +1,177 @@
+/* A bot's settings view in its right panel (BotSettingsView.tsx, BotSettingsPages.tsx): Orca 1.4.309's settings view
+   (inset groups of rows, a radio list per choice) in Fire's tokens. Spacing belongs to the containers: the view's
+   blocks are --rhythm-group apart, a group's title and card --rhythm-label, a card's rows --rhythm-item; no child
+   carries an outer margin. */
+@import '../../view-switch.css';
+
+.fm-bot-settings { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+.fm-bot-settings-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-row);
+  padding: var(--space-1) var(--space-2);
+  border-block-end: var(--stroke) solid var(--hairline);
+}
+.fm-bot-settings-title { flex: 1; min-width: 0; margin: 0; overflow: hidden; color: var(--text-primary); font: var(--type-item); font-weight: var(--font-weight-semibold); white-space: nowrap; text-overflow: ellipsis; }
+.fm-bot-settings-refused { margin: 0; padding: var(--space-1) var(--space-3); color: var(--status-error); font: var(--type-caption); }
+.fm-bot-settings-scroll {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--rhythm-group);
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
+}
+:is(.fm-bot-settings-scroll, .fm-bot-settings-group, .fm-bot-settings-card, .fm-bot-settings-identity, .fm-bot-settings-picker) > * { margin-block: 0; }
+
+.fm-bot-settings-group { display: flex; flex-direction: column; gap: var(--rhythm-label); }
+.fm-bot-settings-group-title { margin: 0; padding-inline: var(--space-2); color: var(--text-secondary); font: var(--type-caption); font-weight: var(--font-weight-medium); }
+.fm-bot-settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rhythm-item);
+  padding: var(--space-1);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-card);
+  background: var(--surface-elevated);
+}
+
+/* A row: its text, its value, then a switch or a caret; the whole row opens its page. */
+.fm-bot-settings-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-row);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-row);
+  color: var(--text-primary);
+  font: var(--type-item);
+}
+.fm-bot-settings-row-open {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.fm-bot-settings-row:has(> .fm-bot-settings-row-open:hover) { background: var(--tint); }
+.fm-bot-settings-row-open:focus-visible, .fm-bot-settings-choice:focus-visible { outline: var(--stroke-heavy) solid var(--accent); outline-offset: var(--stroke); }
+.fm-bot-settings-row-text { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+.fm-bot-settings-row-title { display: inline-flex; align-items: center; gap: var(--space-1); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fm-bot-settings-row-detail { color: var(--text-secondary); font: var(--type-caption); }
+.fm-bot-settings-row-value { flex: none; max-width: 50%; display: inline-flex; align-items: center; gap: var(--space-1); overflow: hidden; color: var(--text-secondary); font: var(--type-caption); white-space: nowrap; text-overflow: ellipsis; }
+.fm-bot-settings-caret { flex: none; width: var(--icon-md); height: var(--icon-md); color: var(--text-tertiary); }
+.fm-bot-settings-row-tools { display: inline-flex; flex: none; align-items: center; gap: var(--space-1); }
+.fm-bot-settings-badge {
+  padding-inline: var(--space-1);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+  font: var(--type-badge);
+}
+
+/* A choice among Orca's: a row with a check on the chosen one. */
+.fm-bot-settings-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--size-row);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-primary);
+  font: var(--type-item);
+  text-align: start;
+  cursor: pointer;
+}
+.fm-bot-settings-choice:hover { background: var(--tint); }
+.fm-bot-settings-choice[aria-checked='true'] { font-weight: var(--font-weight-medium); }
+.fm-bot-settings-choice:disabled { cursor: default; }
+.fm-bot-settings-check { flex: none; width: var(--icon-md); height: var(--icon-md); color: var(--accent); }
+
+/* The bot's card: its picture, its name in place, Share; the picker under it. */
+.fm-bot-settings-identity { display: flex; flex-direction: column; gap: var(--rhythm-item); padding: var(--space-3); border-radius: var(--radius-card); background: var(--tint); }
+.fm-bot-settings-identity-head { display: flex; align-items: center; gap: var(--space-2); }
+.fm-bot-settings-picture { display: inline-grid; flex: none; padding: 0; border: 0; border-radius: var(--radius-row); background: transparent; cursor: pointer; }
+.fm-bot-settings-name {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1);
+  border: var(--stroke) solid transparent;
+  border-radius: var(--radius-field);
+  background: transparent;
+  color: var(--text-primary);
+  font: var(--type-item);
+  font-weight: var(--font-weight-semibold);
+}
+.fm-bot-settings-name:hover { border-color: var(--edge); }
+.fm-bot-settings-name:focus { border-color: var(--accent); outline: none; background: var(--surface-sunken); }
+.fm-bot-settings-picker { display: flex; flex-direction: column; gap: var(--rhythm-item); }
+.fm-bot-settings-swatches { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.fm-bot-settings-swatch {
+  display: inline-grid;
+  place-items: center;
+  width: var(--size-button-small);
+  height: var(--size-button-small);
+  padding: 0;
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-row);
+  background: transparent;
+  cursor: pointer;
+}
+.fm-bot-settings-swatch[aria-checked='true'] { border-color: var(--accent); box-shadow: 0 0 0 var(--stroke) var(--accent); }
+.fm-bot-settings-chip {
+  padding: var(--space-1) var(--space-2);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  cursor: pointer;
+}
+.fm-bot-settings-chip[aria-checked='true'] { border-color: var(--accent); color: var(--text-primary); }
+.fm-bot-settings-upload { align-self: flex-start; }
+
+/* Text and fields: Look for, Soul, Memory, a tool. */
+.fm-bot-settings-text, .fm-bot-settings-field {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-2);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-field);
+  background: var(--surface-sunken);
+  color: var(--text-primary);
+  font: var(--type-item);
+  resize: vertical;
+}
+.fm-bot-settings-text:focus, .fm-bot-settings-field:focus { border-color: var(--accent); outline: none; }
+.fm-bot-settings-text--long { min-height: var(--size-list); }
+.fm-bot-settings-prose { padding: var(--space-3); color: var(--text-primary); font: var(--type-item); white-space: pre-wrap; overflow-wrap: anywhere; }
+.fm-bot-settings-form { padding: var(--space-2); }
+.fm-bot-settings-inline { display: flex; align-items: center; gap: var(--space-2); }
+.fm-bot-settings-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.fm-bot-settings-confirm { padding: var(--space-2); }
+.fm-bot-settings-danger { align-self: flex-start; color: var(--status-error); }
+.fm-bot-settings-tabs { display: flex; gap: var(--space-1); }
+.fm-bot-settings-tabs > button {
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-item);
+  cursor: pointer;
+}
+.fm-bot-settings-tabs > button[aria-selected='true'] { background: var(--tint); color: var(--text-primary); font-weight: var(--font-weight-semibold); }

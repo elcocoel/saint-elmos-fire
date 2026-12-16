@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "copilot-arguments.schema.json",
+  "$defs": {
+    "DiffArgs": {"type":"object","required":["filePath"],"additionalProperties":false,
+      "properties":{"filePath":{"type":"string","minLength":1,"maxLength":4096}}},
+    "TaskOutputArgs": {"type":"object","required":["taskId"],"additionalProperties":false,
+      "properties":{"taskId":{"type":"string","minLength":1,"maxLength":1024}}},
+    "TaskOutput": {"type":"object","required":["status"],
+      "properties":{"status":{"type":"string"},"output":{"type":"string"}}}
+  }
+}

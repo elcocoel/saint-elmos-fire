@@ -1,0 +1,11 @@
+{
+  "version":1,"home":"opencode","section":"permissions","kind":"settings-form","families":["settings"],
+  "title":"Permissions","source":"https://opencode.ai/docs/permissions/",
+  "inventory":"permissionScope","workspaceScoped":true,"configuredOnly":true,
+  "groups":[
+    {"id":"rules","label":"Rules","fields":[
+      {"id":"rules","kind":"list","label":"Configured permissions","help":"The last matching rule applies.","mark":true}]},
+    {"id":"approvals","label":"Approvals","fields":[
+      {"id":"saved","kind":"list","label":"Always allow","help":"Saved approvals for this project.","mark":true}]}
+  ]
+}

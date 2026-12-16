@@ -1,0 +1,7 @@
+// Public GitHub owner/repository for both release feeds.
+FIRE_RELEASE_REPO = elcocoel/fire-releases
+// Oldest shell compatible with this payload.
+FIRE_MINIMUM_SHELL = 0.2.0
+FIRE_PAYLOAD_KEY = BzHRHQgCXpL3jHCX/Fg2JBuYD2Gl+3meo0bvMVXLcas=
+FIRE_BACKUP_KEY = YJuhOptjtv83fV3KPHjKm/R6Z01ZvYWW1m3C8wpYLo4=
+FIRE_SPARKLE_KEY = iDNaGyTK8Ybtw+0iCQOt8TE9eaako2eF3V2JRuVfkVQ=

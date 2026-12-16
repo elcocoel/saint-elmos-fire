@@ -1,0 +1,127 @@
+/* Ported from stablyai/orca @ ccd4592: the look of components/native-chat/attachments/chips/
+ * NativeChatImageAttachmentPreview.tsx (each chip size-14, rounded-md, bordered, bg-chat-canvas, the image
+ * object-cover, hover border-ring, focus ring-2; the pending image opacity-50 with a spinner bar along its foot
+ * (bg-chat-canvas/90, py-0.5, a size-3 spinner); the pending file a size-4 spinner over its truncated name,
+ * text-xs muted; the kind glyph size-5; the × button absolute -right-1.5 -top-1.5, size-4, round, bordered,
+ * bg-chat-canvas, muted, shadow-xs, hover bg-accent, its X size-3; the unavailable chip h-14 max-w-40, dashed,
+ * bg-background, px-2 gap-2, an ImageOff size-4 beside the name and its hint, text-xs).
+ * MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
+ * Changes: every value is a Fire token, with the mapping the transcript's image strip uses
+ * (native-chat-media.css): borders --edge, ring --border-focus and --shadow-ring, rounded-md --radius-row,
+ * text-xs --type-item, muted --type-item-secondary-tone, glyphs --text-tertiary, Orca's chat canvas the composer's
+ * own ground (--surface-muted, Fire's composer box), its accent hover --tint, shadow-xs --shadow-control,
+ * opacity-50 --opacity-muted. Sizes as sums of tokens: 56 px is --s12 + --s2; max-w-40 is --s12 * 3 + --s4. */
+
+.fm-chip {
+  position: relative;
+  width: calc(var(--s12) + var(--s2));
+  height: calc(var(--s12) + var(--s2));
+  flex-shrink: 0;
+}
+.fm-chip--unavailable { width: auto; max-width: calc(var(--s12) * 3 + var(--s4)); }
+
+.fm-chip-thumb {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0;
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-row);
+  background: var(--surface-muted);
+  color: var(--type-item-secondary-tone);
+  cursor: pointer;
+  transition: border-color var(--duration-snappy) var(--ease-default);
+}
+.fm-chip-thumb[data-file] { cursor: default; }
+.fm-chip-thumb[data-text-preview] { cursor: pointer; }
+.fm-chip-thumb:hover { border-color: var(--border-focus); }
+.fm-chip-thumb:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-chip-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fm-chip-image[data-pending] { opacity: var(--opacity-muted); }
+
+.fm-chip-stack {
+  display: flex;
+  max-width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-1);
+  font: var(--type-item);
+}
+.fm-chip-kind { width: var(--icon-lg); height: var(--icon-lg); color: var(--text-tertiary); }
+.fm-chip-glyph { width: var(--space-4); height: var(--space-4); flex-shrink: 0; color: var(--text-tertiary); }
+.fm-chip-truncate { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-chip-caption { color: var(--type-item-secondary-tone); }
+
+.fm-chip-spinner {
+  width: var(--space-4);
+  height: var(--space-4);
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+  animation: fm-chip-spin calc(var(--duration-normal) * 5) linear infinite;
+}
+.fm-chip-spinner--small { width: var(--icon-md); height: var(--icon-md); }
+@keyframes fm-chip-spin { to { transform: rotate(1turn); } }
+
+.fm-chip-progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  padding: calc(var(--space-1) / 2) 0;
+  border-radius: 0 0 var(--radius-row) var(--radius-row);
+  /* Orca's bg-chat-canvas/90: the bar at --opacity-hover (0.9), spinner and all. */
+  background: var(--surface-muted);
+  opacity: var(--opacity-hover);
+  pointer-events: none;
+}
+
+.fm-chip-remove {
+  position: absolute;
+  top: calc(var(--space-1) * -1.5);
+  right: calc(var(--space-1) * -1.5);
+  display: flex;
+  width: var(--space-4);
+  height: var(--space-4);
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-full);
+  background: var(--surface-muted);
+  box-shadow: var(--shadow-control);
+  color: var(--type-item-secondary-tone);
+  cursor: pointer;
+  transition: background-color var(--duration-snappy) var(--ease-default), color var(--duration-snappy) var(--ease-default);
+}
+.fm-chip-remove svg { width: var(--icon-md); height: var(--icon-md); }
+.fm-chip-remove:hover { background: var(--tint); color: var(--text-primary); }
+.fm-chip-remove:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+
+.fm-chip-unavailable {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  border: var(--stroke) dashed var(--edge);
+  border-radius: var(--radius-row);
+  background: var(--background);
+}
+.fm-chip-unavailable-words { display: flex; min-width: 0; flex-direction: column; font: var(--type-item); }
+.fm-chip-name { color: var(--text-primary); }
+.fm-chip-hint { color: var(--type-item-secondary-tone); }
+
+.fm-chip-viewer-fallback {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item);
+}
+.fm-chip-viewer-fallback svg { width: var(--space-4); height: var(--space-4); }

@@ -1,0 +1,8 @@
+{
+  "name": "@elmo/layout",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "description": "The window as a file: Herdr's node vocabulary (row, column, stack, block; size, min, max, hidden, floating), checked as data only, drawn over a door's own parts by name. Shipped layouts in layouts/, personal ones in <Fire folder>/layouts/. Imported as @elmo/layout/…"
+}

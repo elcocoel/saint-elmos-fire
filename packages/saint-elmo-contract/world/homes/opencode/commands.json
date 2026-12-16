@@ -1,0 +1,12 @@
+{
+  "version":1,"home":"opencode","section":"commands","kind":"list-with-details","families":["chats"],
+  "source":"https://github.com/anomalyco/opencode/blob/c0ad18b402eb2827fc1ee71c171b1177b3fc02d1/packages/tui/src/component/command-palette.tsx",
+  "header":{"title":"Commands","search":{"label":"Search commands","fields":["name","description","shortcut"]},
+    "fixedGroup":{"field":"group","order":["Suggested","Prompt","Session","Slash commands"]}},
+  "collections":[{"id":"commands","family":"chats","entity":"nativeCommand","scope":"workspace",
+    "row":{"title":"name","titleMark":{"field":"group","in":["Slash commands"]},"fallback":"Command","excerpt":"description",
+      "meta":[{"field":"shortcut","label":"Default shortcut","format":"mark"}]}}],
+  "detail":{"blocks":[{"id":"description","label":"Description","kind":"text","field":"description"}]},"actions":[],
+  "states":{"empty":"No commands available.","noMatches":"No matching commands.","loading":"Loading commands…",
+    "unavailable":"OpenCode could not load commands.","previewEmpty":"No command details.","actionFailed":"OpenCode could not run this command."}
+}

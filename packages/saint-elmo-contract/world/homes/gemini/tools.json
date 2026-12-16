@@ -1,0 +1,12 @@
+{
+  "version":1,"home":"gemini","section":"tools","kind":"list-with-details","families":["agents"],
+  "header":{"title":"Recorded Tools","search":{"label":"Find a tool","fields":["name"]}},
+  "collections":[{"id":"tools","family":"agents","entity":"recordedTool","scope":"chat",
+    "row":{"title":"name","titleMark":true,"fallback":"Tool","meta":[{"field":"calls","label":"Recorded calls","format":"count"}]}}],
+  "detail":{"fields":[{"field":"calls","label":"Recorded calls","format":"count"}],
+            "blocks":[{"id":"name","label":"Tool","kind":"text","field":"name","mark":true}]},
+  "actions":[],
+  "states":{"empty":"No tool calls recorded for this session.","noMatches":"No matching tools.","loading":"Loading recorded tools…",
+    "unavailable":"Gemini CLI tool recordings are unavailable.","previewEmpty":"No tool details.",
+    "actionFailed":"Gemini CLI could not complete the action."}
+}

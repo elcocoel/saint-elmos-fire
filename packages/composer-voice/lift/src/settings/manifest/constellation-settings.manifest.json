@@ -1,0 +1,1003 @@
+{
+  "$schema": "./constellation-settings.schema.json",
+  "manifestVersion": 1,
+  "meta": {
+    "name": "Constellation Settings",
+    "summary": "The retained declarative settings contract consumed by shared Swift packages and the canonical web surface.",
+    "boundSwiftSources": [
+      "apps/packages/HarnessUI/Sources/HarnessUI/Surfaces/ConstellationSettingsShell.swift",
+      "apps/packages/HarnessUI/Sources/HarnessUI/Surfaces/ConstellationSettingsPage.swift",
+      "apps/packages/HarnessCore/Sources/HarnessCore/Domain/ConnectCeremony.swift",
+      "apps/packages/HarnessCore/Sources/HarnessCore/Domain/SubscriptionRoute.swift"
+    ],
+    "boundRuntimeSources": [
+      "backend/engine/jarvis/web/server.py",
+      "backend/engine/jarvis/model_routing.py"
+    ]
+  },
+  "health": {
+    "ok": {
+      "label": "Ready",
+      "tone": "ok"
+    },
+    "warn": {
+      "label": "Needs setup",
+      "tone": "warn"
+    },
+    "error": {
+      "label": "Unavailable",
+      "tone": "error"
+    },
+    "unknown": {
+      "label": "Unknown",
+      "tone": "unknown"
+    }
+  },
+  "credentialRouteKinds": [
+    {
+      "kind": "apiKey",
+      "label": "API key",
+      "icon": "key"
+    },
+    {
+      "kind": "customEndpoint",
+      "label": "Custom endpoint",
+      "icon": "network"
+    },
+    {
+      "kind": "providerAccount",
+      "label": "Provider account",
+      "icon": "person.badge.key"
+    },
+    {
+      "kind": "subscription",
+      "label": "Subscription",
+      "icon": "creditcard"
+    }
+  ],
+  "routeAvailability": {
+    "configured": {
+      "label": "Configured",
+      "tone": "ok",
+      "action": "Manage"
+    },
+    "available": {
+      "label": "Available",
+      "tone": "warn",
+      "action": "Connect"
+    },
+    "unavailable": {
+      "label": "Unavailable",
+      "tone": "error",
+      "action": "Details"
+    }
+  },
+  "subscriptionCatalog": [
+    {
+      "id": "openai",
+      "name": "ChatGPT",
+      "shortName": "GPT",
+      "icon": "service:openai",
+      "runtimeProviderId": "codex",
+      "reasoningMode": "codex_local",
+      "nativeConnector": "openAICodexAuth"
+    },
+    {
+      "id": "anthropic",
+      "name": "Claude",
+      "shortName": "CLA",
+      "icon": "service:anthropic",
+      "runtimeProviderId": "claude",
+      "reasoningMode": "claude_cli",
+      "nativeConnector": "claudeCodeAuth"
+    },
+    {
+      "id": "google",
+      "name": "Gemini",
+      "shortName": "GEM",
+      "icon": "service:gemini",
+      "runtimeProviderId": "gemini",
+      "nativeConnector": "geminiCLIAuth",
+      "unavailableCopy": "Gemini subscription routing is prepared, but the runtime has not exposed Gemini yet."
+    }
+  ],
+  "modelRouting": {
+    "note": "Model-id -> reasoning-mode family map. Shared source for model/reasoning-mode coherence, mirrored in backend/engine/jarvis/model_routing.py. Only raw providers get a concrete family; Hermes owns its own namespace.",
+    "fallbackReasoningMode": "hermes_local",
+    "families": [
+      {
+        "reasoningMode": "claude_cli",
+        "runtimeProviderId": "claude",
+        "defaultModel": "claude-sonnet-5",
+        "modelMatch": [
+          "claude-",
+          "claude ",
+          "sonnet",
+          "opus",
+          "haiku",
+          "fable"
+        ]
+      },
+      {
+        "reasoningMode": "codex_local",
+        "runtimeProviderId": "codex",
+        "defaultModel": "gpt-5.6-sol",
+        "modelMatch": [
+          "gpt-",
+          "gpt ",
+          "o1",
+          "o3",
+          "o4",
+          "chatgpt",
+          "codex"
+        ]
+      }
+    ]
+  },
+  "themeCatalog": [
+    {
+      "id": "constellation",
+      "name": "Brush",
+      "description": "Lavender-stone light and deep cathedral dark with a restrained violet identity.",
+      "nativeColorway": "ConstellationColorway",
+      "defaultMode": "dark",
+      "swatches": [
+        "#231F24",
+        "#2B2730",
+        "#B69BD4",
+        "#F4F2F5",
+        "#40D99F",
+        "#E5614A"
+      ]
+    },
+    {
+      "id": "meridian",
+      "name": "Windlass",
+      "description": "Civic-hall dark with copper warmth and a calmer public-work register.",
+      "nativeColorway": "MeridianColorway",
+      "defaultMode": "dark",
+      "swatches": [
+        "#0B0E12",
+        "#151A21",
+        "#D4884A",
+        "#F5F0E8",
+        "#5BAA8A",
+        "#D45A5A"
+      ]
+    },
+    {
+      "id": "pitch",
+      "name": "Fire",
+      "description": "Light matte Switch Board identity: white chrome, coal text, straw focus, apple danger.",
+      "nativeColorway": "PitchColorway",
+      "defaultMode": "light",
+      "swatches": [
+        "#F9FAFB",
+        "#FFFFFF",
+        "#CBBC9D",
+        "#171717",
+        "#7F072A",
+        "#E5E7EB"
+      ]
+    },
+    {
+      "id": "saint-elmo",
+      "name": "Saint Elmo",
+      "description": "Typed Theme Factory colorway: quiet vellum and coal, scarce straw, and complete light/dark geometry.",
+      "nativeColorway": "CSSOnlyProjection",
+      "projection": "css",
+      "defaultMode": "dark",
+      "swatches": [
+        "#F1EEE6",
+        "#171411",
+        "#D2AD61",
+        "#F2ECDF",
+        "#75AA8E",
+        "#C97186"
+      ]
+    }
+  ],
+  "appearanceProjection": {
+    "themeSettingsKey": "constellation.appearance.themeId",
+    "modeSettingsKey": "constellation.appearance.mode",
+    "defaultThemeId": "pitch",
+    "defaultMode": "system",
+    "modes": [
+      {
+        "id": "system",
+        "label": "System"
+      },
+      {
+        "id": "light",
+        "label": "Light"
+      },
+      {
+        "id": "dark",
+        "label": "Dark"
+      }
+    ]
+  },
+  "connectorToggleProjection": {
+    "runtimeAgent": "default",
+    "settingsField": "mcp_toggles"
+  },
+  "providerCatalog": [
+    {
+      "id": "anthropic",
+      "name": "Anthropic",
+      "icon": "service:anthropic",
+      "connectionProvider": "anthropic",
+      "secretField": "anthropic_api_key",
+      "credentialKind": "apiKey",
+      "secretLabel": "Anthropic API key",
+      "secretPlaceholder": "sk-ant-…",
+      "consoleUrl": "https://console.anthropic.com/settings/keys",
+      "editable": true
+    },
+    {
+      "id": "anthropic_oauth",
+      "name": "Claude Subscription",
+      "icon": "service:anthropic",
+      "connectionProvider": "anthropic_oauth",
+      "secretField": "claude_code_oauth_token",
+      "credentialKind": "subscription",
+      "secretLabel": "Claude Code OAuth token",
+      "secretPlaceholder": "sk-ant-oat…",
+      "consoleUrl": "https://claude.ai",
+      "editable": false
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "icon": "service:openai",
+      "connectionProvider": "openai",
+      "secretField": "openai_api_key",
+      "credentialKind": "apiKey",
+      "secretLabel": "OpenAI API key",
+      "secretPlaceholder": "sk-…",
+      "consoleUrl": "https://platform.openai.com/api-keys",
+      "editable": true
+    }
+  ],
+  "credentialLabels": {
+    "codex_auth_json": "ChatGPT subscription login",
+    "claude_credentials_json": "Claude subscription login",
+    "anthropic_auth_token": "Anthropic auth token",
+    "claude_code_oauth_token": "Claude Code OAuth token",
+    "anthropic_api_key": "Anthropic API key",
+    "openai_api_key": "OpenAI API key"
+  },
+  "providerIcons": {
+    "anthropic": "service:anthropic",
+    "openai": "service:openai",
+    "google": "wand.and.stars",
+    "groq": "bolt",
+    "custom": "network",
+    "default": "brain.head.profile"
+  },
+  "providerDisplayNames": {
+    "anthropic": "Anthropic",
+    "openai": "OpenAI",
+    "google": "Gemini",
+    "groq": "Groq",
+    "custom": "Custom"
+  },
+  "connectorIcons": {
+    "github": "service:github",
+    "gdocs": "doc.text",
+    "figma": "service:figma",
+    "harness": "checklist",
+    "nimbalyst": "terminal",
+    "default": "cable.connector"
+  },
+  "fallbackIcons": {
+    "availabilitySource": "waveform.path.ecg",
+    "consoleCredential": "key",
+    "connectorError": "exclamationmark.triangle",
+    "empty": "minus.circle",
+    "modelProvider": "brain.head.profile",
+    "reauthorize": "arrow.clockwise"
+  },
+  "rules": {
+    "workspace": {
+      "ready": {
+        "rowsFrom": "org"
+      },
+      "gated": {
+        "pill": {
+          "title": "Needs setup",
+          "health": "warn"
+        }
+      }
+    },
+    "connection": {
+      "connected": {
+        "pill": {
+          "title": "Connected",
+          "health": "ok"
+        },
+        "action": "Update"
+      },
+      "disconnected": {
+        "pill": {
+          "title": "Needs setup",
+          "health": "warn"
+        },
+        "action": "Connect"
+      },
+      "unknown": {
+        "pill": {
+          "title": "Unknown",
+          "health": "unknown"
+        },
+        "action": "Connect"
+      }
+    }
+  },
+  "appFamilyLabel": "SAINT ELMO",
+  "protocol": {
+    "actions": {
+      "signOut": "signOut",
+      "connectProviderPrefix": "connect:",
+      "connectSubscriptionPrefix": "subscription-auth:",
+      "logoutSubscriptionPrefix": "subscription-logout:",
+      "toggleConnectorPrefix": "toggleConnector:",
+      "toggleCredentialProjectionPrefix": "toggleCredentialProjection:",
+      "setThemePrefix": "setTheme:",
+      "setAppearanceModePrefix": "setAppearanceMode:",
+      "setSettingPrefix": "setSetting:"
+    }
+  },
+  "copy": {
+    "common": {
+      "account": "Account",
+      "add": "Add",
+      "addAgent": "Add agent",
+      "allAgents": "All agents",
+      "allAgentsInRoom": "Everyone from the folder is already in the room.",
+      "accountReady": "Account ready",
+      "accountSynced": "Account synced",
+      "active": "Active",
+      "advanced": "Advanced",
+      "available": "Available",
+      "availabilitySource": "Availability Source",
+      "checking": "Checking",
+      "checkingProgress": "Checking…",
+      "connect": "Connect",
+      "connected": "Connected",
+      "connectorCatalog": "Connectors",
+      "credentialShared": "Shared",
+      "credentialPrivate": "Private",
+      "configured": "Configured",
+      "configureConnectorsFor": "Configure connectors for",
+      "custom": "Custom",
+      "dark": "Dark",
+      "details": "Details",
+      "defaultOption": "Default",
+      "empty": "Empty",
+      "gated": "Gated",
+      "hydrating": "Loading…",
+      "inherited": "Inherited",
+      "keyless": "Local mode",
+      "light": "Light",
+      "local": "Local",
+      "localCache": "Local cache",
+      "manage": "Manage",
+      "meetingsBreadcrumb": "Workspace / Meetings",
+      "modelDefaults": "Model Defaults",
+      "needsAuth": "Needs auth",
+      "needsSetup": "Needs setup",
+      "noActiveOrg": "No active org",
+      "noApiCredentials": "No API credentials",
+      "noCredential": "No credential",
+      "notChecked": "Not checked",
+      "notSelected": "Not selected",
+      "online": "Online",
+      "onRuntime": "Connected",
+      "open": "Open",
+      "operator": "operator",
+      "perMachine": "Per machine",
+      "perInstance": "Per instance",
+      "perUser": "Per user",
+      "pitch": "Pitch",
+      "providers": "Providers",
+      "ready": "Ready",
+      "rediscover": "Rediscover",
+      "rediscovering": "Rediscovering",
+      "refresh": "Refresh",
+      "resolved": "Resolved",
+      "resume": "Resume",
+      "resuming": "Resuming…",
+      "runtimePending": "Checking…",
+      "runtimeWitnessed": "Confirmed",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving",
+      "scoped": "Scoped",
+      "secret": "Secret",
+      "select": "Select",
+      "selected": "Selected",
+      "signedOut": "Signed out",
+      "signOut": "Sign Out",
+      "settingsTitle": "Settings",
+      "subscription": "Subscription",
+      "subscriptions": "subscriptions",
+      "supported": "Supported",
+      "system": "System",
+      "syne": "Syne",
+      "team": "Team",
+      "unavailable": "Unavailable",
+      "retry": "Try again",
+      "unknown": "Unknown",
+      "update": "Update",
+      "use": "Use",
+      "whereToGetIt": "Where to get it",
+      "witnessed": "Confirmed",
+      "notConnected": "Not connected",
+      "needsAttention": "Needs attention",
+      "logout": "Logout",
+      "avenueCli": "CLI",
+      "avenuePortable": "Portable",
+      "pending": "Finishing…"
+    },
+    "card": {
+      "account": "Account",
+      "workspace": "Workspace",
+      "connectionPriority": "Connection Priority",
+      "modelRouting": "Model Routing",
+      "runtimeModels": "Models",
+      "runtime": "Runtime",
+      "builtInConnectors": "Built-in Connectors",
+      "appearance": "Appearance",
+      "appPreferences": "App Preferences",
+      "customMCP": "Custom MCP",
+      "about": "About"
+    },
+    "row": {
+      "identity": "Identity",
+      "session": "Session",
+      "signOut": "Sign out",
+      "activeWorkspace": "Active Workspace",
+      "role": "Role",
+      "subscriptions": "Subscriptions",
+      "subscriptionsFirst": "Subscriptions First",
+      "honestStatus": "Honest Status",
+      "modelDefault": "Model default",
+      "mode": "Mode",
+      "agent": "Agent",
+      "availabilitySource": "Availability Source",
+      "noInstances": "No Instances",
+      "noProviders": "No Providers",
+      "noModels": "No Models",
+      "baseURL": "Base URL",
+      "localVoice": "Run voice on this Mac",
+      "runtimeHome": "Runtime Home",
+      "readinessContract": "Ready when agents are",
+      "noConnectors": "No connectors",
+      "theme": "Theme",
+      "typography": "Typography",
+      "signing": "Signing",
+      "panelWidths": "Panel Widths",
+      "bridgeRegistry": "Bridge Registry",
+      "family": "Family",
+      "settingsCapability": "Settings Capability",
+      "system": "System"
+    },
+    "action": {
+      "signOut": "Sign Out",
+      "cancel": "Cancel",
+      "iveAuthorized": "I've authorized",
+      "submitCode": "Submit code",
+      "save": "Save",
+      "selectAgent": "Select Agent",
+      "removeKeychainCredentialHelp": "Remove Keychain credential"
+    },
+    "placeholder": {
+      "displayName": "Display name, optional",
+      "baseURL": "Base URL, for example https://api.example.com/v1",
+      "modelID": "Model ID",
+      "pasteAPIKey": "Paste API key",
+      "replacementAPIKey": "Replacement API key, optional for custom"
+    },
+    "description": {
+      "session": "Your requests use your signed-in session.",
+      "signOut": "Signs you out of this app.",
+      "identityGated": "Sign in to connect your agents.",
+      "workspaceManaged": "Shared across your Saint Elmo apps.",
+      "role": "You're signed in.",
+      "workspaceGated": "Sign in to activate your workspace.",
+      "subscriptionsFirst": "Connect ChatGPT or Claude. Everything else is in Advanced.",
+      "honestStatus": "Connected means the provider is actually signed in.",
+      "runtimeWitnessed": "Confirmed",
+      "endpointForm": "Connect an OpenAI-compatible endpoint.",
+      "providerSecretForm": "Paste the private access code from this provider.",
+      "subscriptionAuthenticated": "Subscription route is authenticated on this Mac.",
+      "customProvider": "Use this for OpenAI-compatible services. Add a base URL, model ID, and API key.",
+      "providerConnection": "Connect an account, or add an API key in Advanced.",
+      "checkingModels": "Checking available models...",
+      "modelsChecked": "Available models checked from provider.",
+      "modelDefaultPreserved": "Default is preserved until provider availability is checked.",
+      "selectRuntimeInstance": "Pick an agent before changing model defaults.",
+      "availabilitySource": "Shows which models this agent can use.",
+      "noInstances": "No agents yet.",
+      "noProviders": "This agent hasn't reported any models yet.",
+      "noModels": "No models available yet.",
+      "runtimeBaseURL": "The server your agents run on.",
+      "localVoice": "On: run voice on this Mac (downloads several GB on first start). Off: use the cloud. Takes effect after restarting Fire.",
+      "runtimeHome": "Confirmed runtime folder used for native supervision.",
+      "readinessContract": "The floor opens once your agents are ready.",
+      "loadingConnectors": "Loading connectors…",
+      "emptyConnectors": "No connectors available yet.",
+      "connectorFallback": "Built-in connector.",
+      "appearanceTheme": "Pick the shared theme and mode. The same selection feeds web, native Mac, and iOS.",
+      "typography": "Syne remains the brand face; the app shell uses the quieter switchboard register.",
+      "signing": "Signed with the Saint Elmo developer certificate.",
+      "panelWidths": "Workspace panel widths are persisted with app storage as you resize them.",
+      "bridgeRegistry": "Custom and IDE connectors show here.",
+      "family": "Saint Elmo app",
+      "settingsCapability": "Shared settings surface.",
+      "identityPending": "Sign in so Fire can remember your work.",
+      "workspacePending": "Your workspace appears after sign-in.",
+      "runtimeHomeMissing": "Choose where your agents run.",
+      "noProviderRoutes": "No account connected yet.",
+      "modelRuntimeHomeMissing": "Choose where your agents run to see available models.",
+      "modelReadinessFallback": "Model defaults are set per agent.",
+      "bridgeWaiting": "Checking connections…",
+      "hydrateAccountSignIn": "Sign in to load your account and settings.",
+      "witnessRuntimeSignIn": "Sign in to see your settings.",
+      "runtimeSubscriptionSignIn": "Sign in to use a subscription on this device.",
+      "runtimeSubscriptionNoAgent": "Connect an agent first, then choose the subscription to run its turns.",
+      "runtimeSubscriptionEnterCode": "Enter the authorization code shown by the provider.",
+      "bridgeSignIn": "Sign in to see connections."
+    },
+    "feedback": {
+      "accountHydrated": "Account settings loaded.",
+      "accountSaved": "Account settings saved.",
+      "accountRemoved": "Account setting removed.",
+      "connectionNoActiveOrg": "Sign in with an active organization before storing a connection.",
+      "connectionCloudNotConfigured": "The account credential store is not configured on this runtime.",
+      "connectionEncryptionUnavailable": "Server-side secret encryption is not configured on the runtime.",
+      "connectionUnsupportedProvider": "That provider is not supported for account connections.",
+      "connectionMissingSecret": "Enter a non-empty secret.",
+      "connectionNoToken": "No account credential was available for the write — sign in again.",
+      "connectionWriteDenied": "The account store denied this write.",
+      "connectionWriteFailed": "The runtime failed to store the connection.",
+      "connectionWriteFallback": "Failed to store the connection."
+    },
+    "value": {
+      "credentialReasonRotatesInPlace": "This login refreshes itself, and two people cannot refresh one login without breaking it. Share an API key instead.",
+      "credentialReasonNotInYourVault": "It was found in a provider CLI on the runtime rather than in your account. Connect it above and you can share it.",
+      "credentialReasonUnknown": "The runtime did not say why.",
+      "hermesProfileUnset": "Hermes profile unset",
+      "defaultUnset": "default unset",
+      "reasoningUnset": "reasoning unset",
+      "runtimeHomeMissing": "not set up yet",
+      "runtimeHomeSelected": "set up",
+      "legacyPortUnknown": "legacy port unknown",
+      "pidUnknown": "pid unknown",
+      "authenticated": "authenticated",
+      "needsAuthentication": "needs authentication",
+      "notInstalled": "not installed",
+      "hermesProfile": "Hermes profile",
+      "modelDefault": "model_default",
+      "live": "live",
+      "rateLimited": "rate limited",
+      "unauthorized": "unauthorized",
+      "down": "down",
+      "uninstalled": "uninstalled",
+      "operatorInitials": "OP",
+      "enabled": "enabled",
+      "disabled": "disabled"
+    },
+    "fallback": {
+      "availabilityNotWitnessed": "Checking…",
+      "builtInRuntimeConnector": "Built-in connector.",
+      "connectorCatalogEmpty": "No connectors available yet.",
+      "connectorCatalogNeedsRuntime": "Connect to see built-in connectors.",
+      "credentialsHeldEmpty": "No credentials yet.",
+      "credentialsHeldEmptyDetail": "Connect a provider above, then choose what your workspace may spend.",
+      "credentialsHeldNeedsRuntime": "Connect to see what you hold.",
+      "credentialsHeldUnreadable": "The runtime could not report what you hold.",
+      "workspaceUnnamed": "your workspace",
+      "credentialStorageDisclosure": "Encrypted and stored privately on your account. The server never sees or logs it.",
+      "identityNeedsSignIn": "Sign in to continue.",
+      "keylessIdentityGated": "Sign-in isn't set up in this build, so account connections are unavailable here.",
+      "keylessWorkspace": "No workspace in this build.",
+      "modelsNoCredential": "No working account for this provider yet.",
+      "modelsSource": "Shows which models are available.",
+      "modelsWorkingCredential": "This provider is connected and working.",
+      "noActiveWorkspace": "Sign in to activate your workspace.",
+      "noAdvancedCredentialRoutes": "No advanced credential routes are configured in the manifest.",
+      "noProviderCatalog": "The provider catalog is empty.",
+      "noSubscriptionConnected": "No ChatGPT, Claude, or Gemini account connected yet.",
+      "runtimeEndpointMissing": "Connecting…",
+      "runtimeEndpointReady": "Connected and ready.",
+      "runtimeEndpointUnresolved": "Connecting…",
+      "secretPlaceholder": "••••••••",
+      "workspaceNeedsOrg": "Choose an organization to connect accounts.",
+      "providerGroupConnected": "Your agents can use this provider.",
+      "providerGroupNoSource": "No account is connected for this provider yet.",
+      "providerGroupUnknown": "Still checking this provider.",
+      "sourceUnknown": "Couldn't check this source just now.",
+      "sourceAwaitingCode": "Paste the one-time code from the page that opened.",
+      "sourcePending": "Finish authorizing in the page that opened, then come back here.",
+      "sourceNotInstalled": "Not installed on this device.",
+      "sourceNativeReady": "Signed in on this device.",
+      "sourceNativeSignedOut": "Signed out on this device.",
+      "sourcePortableHeld": "Authorized for your Fire account — works on every device.",
+      "sourcePortableAbsent": "Not authorized for your Fire account yet."
+    },
+    "template": {
+      "savedMeetingCount": "{count} saved meeting",
+      "savedMeetingsCount": "{count} saved meetings",
+      "runtimeModelProbeFailed": "Runtime model probe failed ({status}).",
+      "advancedCredentialDescription": "Advanced API path. Store a {secretLabel} only when a subscription connection is not the right fit.",
+      "credentialSharedDescription": "Everyone in {workspace} can spend this. Turn it off and it is yours alone again.",
+      "credentialPrivateDescription": "Yours alone. Share it and everyone in {workspace} can spend it.",
+      "credentialCannotBeShared": "Cannot be shared. {reason}",
+      "connectorDescriptionWithCounts": "{description} {readCount} read / {dispatchCount} dispatch tools.",
+      "providerCredentialDescription": "Enter your {secretLabel}; it is encrypted and stored on your account so every surface can use it.",
+      "providerReadinessConnected": "{count} {subscriptionWord} connected: {names}.",
+      "subscriptionRuntimeMissing": "{name} isn't available yet.",
+      "reauthorizeProvider": "Reauthorize {name}",
+      "toolCount": "{count} tools",
+      "userSignedIn": "Signed in as {displayName}.",
+      "workspaceActive": "Active workspace: {name}.",
+      "bridgeRegistryWitnessed": "Connections: {count} live.",
+      "runtimeModelSelected": "{agent} now uses {model}.",
+      "appearanceThemeSelected": "Appearance set to {theme} · {mode}.",
+      "connectorToggled": "{name} connector {state}.",
+      "connectorBroadcastFailed": "{name} saved as the default, but the write failed for: {agents}.",
+      "runtimeSubscriptionProbeFailed": "Couldn't check your subscription: {error}",
+      "runtimeSubscriptionFinishFirst": "Finish authorizing {provider} in the page that opened, then tap Connect again.",
+      "runtimeSubscriptionCodeBurned": "That {provider} code was invalid, already used, or expired — start again to get a fresh one (codes expire fast, so paste quickly).",
+      "subscriptionConnectOpen": "Open {provider} sign-in",
+      "subscriptionConnectDeviceCode": "At the {provider} page, enter this code: {code}",
+      "subscriptionConnectPasteHint": "Paste the one-time code {provider} shows after you authorize.",
+      "subscriptionConnectInstruction": "Authorize {provider} in the page that opens, then come back here.",
+      "credentialSaved": "Credential saved in Keychain: {maskedKey}",
+      "providerRoutesConnected": "{count} provider {routeWord} connected: {names}.",
+      "providerRouteSingular": "route",
+      "providerRoutePlural": "routes",
+      "runtimeHomeSelected": "Runtime home selected: {home}",
+      "modelReadiness": "{profileLabel} uses {reasoning} · {model}",
+      "systemReadiness": "{runtime}",
+      "displayValueSeparator": " · ",
+      "nameListSeparator": ", ",
+      "bridgeCountSingular": "1 bridge",
+      "bridgeCountPlural": "{count} bridges",
+      "bridgeDescriptionSingular": "1 live bridge · {legacyPort}",
+      "bridgeDescriptionPlural": "{count} live bridges · {legacyPort}",
+      "bridgePID": "pid {pid}",
+      "legacyPort": "legacy :{port}",
+      "bridgeStarted": "{pid} · started {startedAt}",
+      "latencyMilliseconds": "{latency} ms",
+      "modelAgentDescription": "{id} · {reasoning}",
+      "providerHeader": "{reasoning} · {availability}",
+      "providerHeaderDetail": "{reasoning} · {availability} · {detail}",
+      "modelDetail": "{channel}: {modelID} · {status}",
+      "modelDetailMessage": "{channel}: {modelID} · {status} · {message}",
+      "overrideError": "App settings additions cannot override canonical settings sections: {conflicts}",
+      "providerKeyEmpty": "API key cannot be empty.",
+      "providerKeySaved": "{provider} key saved.",
+      "providerKeySaveFailed": "Failed to save key: {error}",
+      "providerKeyRemoved": "{provider} key removed.",
+      "providerKeyRemoveFailed": "Failed to remove key: {error}",
+      "providerBaseURLInvalid": "Base URL must be a valid http(s) URL.",
+      "providerModelRequired": "Model ID is required for custom providers.",
+      "providerAPIKeyRequired": "API key is required.",
+      "providerCustomSaved": "{provider} saved.",
+      "providerAccountSyncFailed": "Saved on this device; account store sync failed: {error}",
+      "providerOpenedCredential": "Opened {name}. Return here to store the usable API credential in Keychain.",
+      "providerCustomEndpointPrompt": "Add the endpoint URL, model ID, and API key below.",
+      "providerNoRouteConnector": "{name} has no configured connector for this route. Use API key or custom endpoint.",
+      "providerEndpointConfigured": "Base URL, model, and Keychain secret are present.",
+      "providerEndpointAvailable": "Add a base URL, model ID, and API key for an OpenAI-compatible provider.",
+      "providerAPIKeyConfigured": "Keychain credential is stored on this Mac.",
+      "providerAPIKeyAvailable": "Open the provider console, create or copy an API key, then store it in Keychain.",
+      "providerRuntimeSubscriptionSeed": "Sign in and refresh to connect your subscription.",
+      "providerPortalMissing": "No browser connector is configured for {name}.",
+      "providerPortalOpen": "Open {name}'s {routeLabel} portal in your browser. If the provider exposes API access there, return with the generated key.",
+      "providerAccountRouteLabel": "account",
+      "providerSubscriptionRouteLabel": "subscription/billing",
+      "claudeCodeAlreadyAuthenticated": "Claude Code is already authenticated.",
+      "claudeCodeLoginStart": "Starting Claude Code login. Complete the browser flow when it opens.",
+      "codexAlreadyAuthenticated": "Codex CLI is already authenticated.",
+      "codexLoginStart": "Starting Codex login. Complete the ChatGPT browser flow when it opens.",
+      "geminiAlreadyAuthenticated": "Gemini CLI is already authenticated.",
+      "geminiLoginStart": "Starting Gemini CLI login. Complete the Google browser flow when it opens.",
+      "claudeCodeUnavailable": "Claude Code CLI is not available on PATH.",
+      "codexUnavailable": "Codex CLI is not available on PATH.",
+      "geminiUnavailable": "Gemini CLI is not available on PATH.",
+      "claudeCodeAvailableDetail": "Sign in with your Claude account.",
+      "codexAvailableDetail": "Sign in with your ChatGPT account.",
+      "geminiAvailableDetail": "Sign in with your Google account.",
+      "claudeCodeConfiguredDetail": "Claude account connected.",
+      "codexConfiguredDetail": "ChatGPT account connected.",
+      "geminiConfiguredDetail": "Google account connected.",
+      "claudeCodeDefaultAuthMethod": "Claude.ai",
+      "codexDefaultAuthMethod": "ChatGPT",
+      "geminiDefaultAuthMethod": "Google OAuth",
+      "parenthesized": " ({value})",
+      "runtimeSubscriptionMissing": "{provider} isn't available on your setup.",
+      "runtimeSubscriptionAuthenticated": "Connected{tier} — runs {model}.",
+      "runtimeSubscriptionNotAuthenticatedReason": "Not connected: {reason}.",
+      "runtimeSubscriptionNotAuthenticated": "Not connected. Sign in where your agents run.",
+      "runtimeSubscriptionSelected": "{agentLabel} now runs on {providerName} · {modelLabel}.",
+      "runtimeSubscriptionProviderNotAuthenticated": "{providerName} isn't connected. Sign in where your agents run, then refresh.",
+      "providerLocalSyncFailed": "Saved locally, but account sync failed: {error}",
+      "providerLocalRemoveSyncFailed": "Removed locally, but account sync failed: {error}",
+      "keychainSaveFailedStatus": "Keychain save failed with status: {status}",
+      "keychainDeleteFailedStatus": "Keychain delete failed with status: {status}",
+      "runtimeUnexpectedResponse": "The runtime returned an unexpected response.",
+      "runtimeRejectedWithCode": "Runtime rejected the connection ({status}: {code}).",
+      "runtimeRejectedHTTP": "Runtime rejected the connection (HTTP {status}).",
+      "claudeCodeLoginStartFailed": "Could not start Claude Code login. Confirm `claude` is installed and available.",
+      "claudeCodeLoginFailed": "Claude Code login failed to start.",
+      "codexLoginStartFailed": "Could not start Codex login. Confirm `codex` is installed and available.",
+      "codexLoginFailed": "Codex login failed to start.",
+      "geminiOAuthNotSelected": "Google OAuth not selected",
+      "geminiOAuthSelected": "Google OAuth selected",
+      "geminiLoginStartFailed": "Could not start Gemini CLI login. Confirm `gemini` is installed and available.",
+      "geminiLoginFailed": "Gemini CLI login failed to start.",
+      "providerGroupReady": "Ready through {names}.",
+      "sourceOnOtherDevice": "Signed in on {machine}. Sign in there to manage it."
+    }
+  },
+  "sections": [
+    {
+      "key": "subscriptions",
+      "id": "Subscriptions",
+      "title": "Subscriptions",
+      "icon": "lock",
+      "headerCopy": "Connect your ChatGPT or Claude account.",
+      "blocks": [
+        {
+          "kind": "subscriptions",
+          "from": "subscriptionCatalog"
+        }
+      ]
+    },
+    {
+      "key": "connectors",
+      "id": "Connectors",
+      "title": "Connectors",
+      "icon": "cable.connector",
+      "headerCopy": "Set the built-in connector default for all agents. Per-agent customizations stay protected. Custom MCP servers stay in Advanced.",
+      "blocks": [
+        {
+          "kind": "connectorCatalog",
+          "card": {
+            "title": "Built-in Connectors",
+            "icon": "cable.connector"
+          }
+        }
+      ]
+    },
+    {
+      "key": "boundaries",
+      "id": "Boundaries",
+      "title": "Boundaries",
+      "icon": "shield",
+      "headerCopy": "Set how much agency the agents have before they ask you.",
+      "blocks": [
+        {
+          "kind": "static",
+          "card": {
+            "title": "Agent Boundaries",
+            "icon": "shield"
+          },
+          "rows": [
+            {
+              "id": "boundaries.permissionStyle",
+              "label": "Permission style",
+              "description": "How much the agent may do before asking.",
+              "icon": "slider.horizontal.3",
+              "control": {
+                "kind": "select",
+                "settingsKey": "constellation.boundaries.permissionStyle",
+                "defaultValue": "cautious",
+                "options": [
+                  {
+                    "value": "cautious",
+                    "label": "Cautious"
+                  },
+                  {
+                    "value": "balanced",
+                    "label": "Balanced"
+                  },
+                  {
+                    "value": "direct",
+                    "label": "Direct"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "boundaries.fileChanges",
+              "label": "Ask before changing files",
+              "description": "Choose when file edits need confirmation.",
+              "icon": "doc.text",
+              "control": {
+                "kind": "select",
+                "settingsKey": "constellation.boundaries.fileChanges",
+                "defaultValue": "alwaysAsk",
+                "options": [
+                  {
+                    "value": "alwaysAsk",
+                    "label": "Always ask"
+                  },
+                  {
+                    "value": "outsideProject",
+                    "label": "Outside project only"
+                  },
+                  {
+                    "value": "neverAsk",
+                    "label": "Never ask"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "boundaries.paidActions",
+              "label": "Ask before paid actions",
+              "description": "Confirm anything that may spend money or credits.",
+              "icon": "dollarsign",
+              "control": {
+                "kind": "select",
+                "settingsKey": "constellation.boundaries.paidActions",
+                "defaultValue": "alwaysAsk",
+                "options": [
+                  {
+                    "value": "alwaysAsk",
+                    "label": "Always ask"
+                  },
+                  {
+                    "value": "aboveLimit",
+                    "label": "Above limit"
+                  },
+                  {
+                    "value": "neverAllow",
+                    "label": "Never allow"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "kind": "workspaceGrants",
+          "card": {
+            "title": "Workspace grants",
+            "icon": "folder.badge.gearshape"
+          }
+        }
+      ]
+    },
+    {
+      "key": "appearance",
+      "id": "Appearance",
+      "title": "Appearance",
+      "icon": "paintbrush",
+      "headerCopy": "Choose the shared Saint Elmo look.",
+      "blocks": [
+        {
+          "kind": "static",
+          "card": {
+            "title": "Appearance",
+            "icon": "paintbrush"
+          },
+          "rows": [
+            {
+              "id": "appearance.theme",
+              "label": "Theme",
+              "description": "Pick the shared theme and mode. The same selection feeds web, native Mac, and iOS.",
+              "icon": "sun.max",
+              "control": {
+                "kind": "themeSelector",
+                "source": "themeCatalog"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "advanced",
+      "id": "Advanced",
+      "title": "Advanced",
+      "icon": "wrench.and.screwdriver",
+      "headerCopy": "Advanced API credentials. Subscription connections stay first; custom runtime controls appear here only when they are actually editable.",
+      "blocks": [
+        {
+          "kind": "advancedCredentials",
+          "card": {
+            "title": "Advanced API Credentials",
+            "icon": "key"
+          },
+          "from": "providerCatalog"
+        },
+        {
+          "kind": "sharedCredentials",
+          "card": {
+            "title": "Shared With Your Workspace",
+            "icon": "person.2"
+          }
+        }
+      ]
+    },
+    {
+      "key": "review",
+      "id": "Review",
+      "title": "Review",
+      "icon": "doc.text.magnifyingglass",
+      "headerCopy": "Review the account, workspace, runtime, provider, and settings state in one place.",
+      "blocks": [
+        {
+          "kind": "readiness",
+          "rows": [
+            {
+              "id": "overview.identity",
+              "title": "Identity",
+              "target": "review",
+              "healthKey": "identity"
+            },
+            {
+              "id": "overview.workspace",
+              "title": "Workspace",
+              "target": "review",
+              "healthKey": "workspace"
+            },
+            {
+              "id": "overview.provider",
+              "title": "Subscriptions",
+              "target": "subscriptions",
+              "healthKey": "provider"
+            },
+            {
+              "id": "overview.models",
+              "title": "Model Defaults",
+              "target": "advanced",
+              "healthKey": "models"
+            },
+            {
+              "id": "overview.system",
+              "title": "System",
+              "target": "advanced",
+              "healthKey": "system"
+            }
+          ]
+        },
+        {
+          "kind": "static",
+          "card": {
+            "title": "About",
+            "icon": "info.circle"
+          },
+          "rows": [
+            {
+              "id": "results.family",
+              "label": "Family",
+              "description": "Saint Elmo app",
+              "icon": "info.circle",
+              "control": {
+                "kind": "text",
+                "value": "Switch Board"
+              }
+            },
+            {
+              "id": "results.capability",
+              "label": "Settings Capability",
+              "description": "Shared settings — one source for every door.",
+              "icon": "checkmark.seal",
+              "control": {
+                "kind": "text",
+                "value": "Manifest-bound"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

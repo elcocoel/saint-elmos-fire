@@ -1,0 +1,37 @@
+/* The themes to pick from (ThemePicker.tsx): groups of rows in a space that scrolls. One theme's drawing is the last block
+   here, and nothing above it depends on its size. */
+.fm-themes { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.fm-themes-scroll { flex: 1; }
+.fm-themes-list { position: relative; display: grid; gap: var(--rhythm-group); }
+.fm-themes-group { display: grid; gap: var(--rhythm-label); min-width: 0; }
+/* A group's name stands over its rows' icons, on a whole pixel, as every part of an icon does. */
+.fm-themes-label { block-size: round(up, 1lh, 1px); padding-inline-start: var(--space-2); color: var(--type-item-secondary-tone); font: var(--type-caption); } /* ui-gate-ok: the step it rounds to */
+/* As many columns as fit: more width is more of them in a row. */
+.fm-themes-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--space-12) * 3 + var(--space-6))), 1fr)); gap: var(--space-1); }
+.fm-themes .fm-themes-choice {
+  position: relative; display: flex; align-items: center; gap: var(--space-2); box-sizing: border-box; min-width: 0; min-height: var(--space-8); scroll-margin-block: var(--space-6);
+  padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--overlay-item-radius); background: none;
+  color: var(--text-primary); font: var(--type-item); text-align: start; cursor: pointer;
+}
+.fm-themes .fm-themes-choice:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
+/* The chosen one: a soft fill and the name in semibold. */
+.fm-themes .fm-themes-choice[aria-checked='true'] { background: color-mix(in srgb, var(--text-primary) 8%, transparent); font-weight: var(--font-weight-semibold); }
+/* Fire's DM Sans comes in one weight, so semibold alone draws nothing: a hairline of the text's own colour gives it. */
+.fm-themes-choice[aria-checked='true'] .fm-theme-face-name { -webkit-text-stroke: 0.03em currentColor; } /* ui-gate-ok: a share of the letter, no length of the layout */
+/* The keys are here: a ring of its own, as an overlay takes a button's outline and shadow away (overlay.css, Focus). */
+.fm-themes-choice:focus-visible::after { position: absolute; inset: 0; border: var(--stroke) solid var(--text-secondary); border-radius: inherit; content: ""; pointer-events: none; }
+
+/* One theme, drawn (ThemeFace): a tiny window in its own tokens, in the mode shown, then its name in the panel's text
+   colour. The outline is the panel's, so a theme close to the panel's own colours still has an edge. */
+.fm-theme-face { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.fm-theme-face-window { flex: none; display: block; }
+.fm-theme-face-window [data-paint='background'] { fill: var(--background); }
+.fm-theme-face-window [data-paint='side'] { fill: var(--miniature-side); }
+.fm-theme-face-window [data-paint='text'] { fill: var(--text-primary); }
+.fm-theme-face-window [data-paint='quiet'] { fill: var(--text-tertiary); opacity: 0.75; }
+.fm-theme-face-window [data-paint='line'] { fill: var(--text-secondary); opacity: 0.7; }
+.fm-theme-face-window [data-paint='field'] { fill: var(--miniature-field); }
+.fm-theme-face-window [data-paint='edge'] { fill: none; stroke: var(--border); opacity: 0.7; }
+.fm-theme-face-window [data-paint='accent'] { fill: var(--accent); }
+.fm-theme-face-window [data-paint='outline'] { fill: none; stroke: var(--hairline); }
+.fm-theme-face-name { min-width: 0; overflow-wrap: anywhere; }

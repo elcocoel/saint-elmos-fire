@@ -1,0 +1,47 @@
+// fire host file (new, step 2 of git history): the TypeScript setup the tests
+// run with (`tsx --tsconfig tsconfig.json`, from the repo root). The compiler options are the lifted
+// packages/composer-voice/lift/tsconfig.json's (Fire's, verbatim there); only the paths are ours:
+//   `@/`          -> the lifted tree's src/ (as in Fire), except the settings manifest, which is the
+//                    roster's catalog (packages/tokens/src/theme-catalog.ts), as in the Vite preset
+//   `@elmo/<package>/` -> packages/<package>/src/ (one package importing another)
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "allowJs": false,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@/settings/manifest/constellation-settings.manifest.json": ["./packages/tokens/src/theme-catalog.ts"],
+      "@/*": ["./packages/composer-voice/lift/src/*"],
+      "@elmo/tokens/*": ["./packages/tokens/src/*"],
+      "@elmo/ui/*": ["./packages/ui/src/*"],
+      "@elmo/orca-client/*": ["./packages/orca-client/src/*"],
+      "@elmo/transcript/*": ["./packages/transcript/src/*"],
+      "@elmo/chat-lifecycle/*": ["./packages/chat-lifecycle/src/*"],
+      "@elmo/side-pane/*": ["./packages/side-pane/src/*"],
+      "@elmo/composer-voice/*": ["./packages/composer-voice/src/*"],
+      "@elmo/files/*": ["./packages/files/src/*"],
+      "@elmo/surface/*": ["./packages/surface/src/*"],
+      "@elmo/first-run/*": ["./packages/first-run/src/*"],
+      "@elmo/layout/*": ["./packages/layout/src/*"],
+      "@elmo/fire-floor/*": ["./packages/fire-floor/src/*"],
+      "@elmo/orca-sidebar/generated/*": ["./packages/orca-sidebar/src/generated/*"],
+      "@elmo/orca-terminal/generated/*": ["./packages/orca-terminal/src/generated/*"],
+      "@elmo/orca-windows/generated/*": ["./packages/orca-windows/src/generated/*"],
+      "@elmo/orca-bots/generated/*": ["./packages/orca-bots/src/generated/*"],
+      "@elmo/orca-chat/generated/*": ["./packages/orca-chat/src/generated/*"]
+    }
+  },
+  "include": ["apps/*/src/**/*", "packages/*/src/**/*", "packages/*/test/**/*", "packages/composer-voice/lift/src/**/*", "packages/composer-voice/lift/test/**/*"],
+  "exclude": ["node_modules"]
+}

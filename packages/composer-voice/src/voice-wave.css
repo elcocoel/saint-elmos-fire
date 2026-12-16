@@ -1,0 +1,14 @@
+/* fire host file: Fire's listening wave, a little less tall.
+ *
+ * The transcript box overlapped the animated voice input wave; the wave is a little less tall instead of taking more
+ * space.
+ *
+ * Fire's flow wave (control-dock.css, lifted, unchanged) is 32 px tall and fills the dock's 32 px status row, whose
+ * top edge is the dock's resize line (se-control-dock-resize-handle). Loud speech draws the wave's peaks up to
+ * 3 px from the box's top, so they run into that line, which reads as the transcript's edge. Drawn at 70 % of
+ * its height, same width and centred, the peaks stay about 7 px clear. Nothing moves: a transform takes no space,
+ * and the stroke keeps its width (the lifted lines are non-scaling-stroke). Loaded by every door, after
+ * control-dock.css. */
+.se-status-bar-zone--announcement [data-status-presence="listening"] .se-voice-signal-flow {
+  transform: scaleY(0.7);
+}

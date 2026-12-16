@@ -1,0 +1,12 @@
+[
+  {"id":"sessions","label":"Sessions","icon":"list","view":"workspace-tree"},
+  {"id":"search-sessions","label":"Search sessions","icon":"search","view":"hermes.sessions"},
+  {"id":"profiles","label":"Profiles","icon":"agents","view":"hermes.profiles"},
+  {"id":"projects","label":"Projects","icon":"folders","view":"hermes.projects"},
+  {"id":"capabilities","label":"Capabilities","icon":"plug","view":"hermes.unavailable"},
+  {"id":"messaging","label":"Messaging","icon":"activity","view":"hermes.unavailable"},
+  {"id":"artifacts","label":"Artifacts","icon":"files","view":"hermes.unavailable"},
+  {"id":"scheduled-jobs","label":"Scheduled jobs","icon":"calendar","view":"hermes.schedules"},
+  {"id":"kanban","label":"Kanban","icon":"board","view":"kanban"},
+  {"id":"settings","label":"Settings","icon":"dashboard","view":"hermes.unavailable"}
+]

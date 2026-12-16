@@ -1,0 +1,82 @@
+{
+  "orca": {
+    "version": "1.4.309",
+    "tag": "v1.4.309",
+    "commit": "6c21a7f1b26fa222553c9dbaffd73342982b6369",
+    "repository": "https://github.com/stablyai/orca",
+    "license": "MIT, LICENSE beside this file"
+  },
+  "why": "Fire's chat pane follows Orca's own: the worker chip's counts, words, order and grouping, the workers' approval cards, and the chat's background work, copied byte for byte from one Orca release. Fire's bridge (packages/orca-chat/src) feeds them from the engine's frames and names what Fire draws.",
+  "entries": [
+    "src/shared/orchestration/dock/worker-dock.ts",
+    "src/renderer/src/components/native-chat/tools/tasks/dock/worker-dock-summary.ts",
+    "src/renderer/src/components/native-chat/tools/tasks/dock/worker-dock-labels.ts",
+    "src/renderer/src/components/native-chat/tools/tasks/dock/worker-dock-card-order.ts",
+    "src/renderer/src/components/native-chat/tools/tasks/dock/worker-dock-groups.ts",
+    "src/renderer/src/components/native-chat/tools/tasks/dock/worker-dock-older-host-roster.ts",
+    "src/renderer/src/components/native-chat/tools/tasks/dock/worker-dock-stop-check.ts",
+    "src/renderer/src/components/native-chat/worker-approvals/worker-approval-card-model.ts",
+    "src/shared/orchestration/workers/worker-activity-badge.ts",
+    "src/shared/agent-status/presentation/agent-type-label.ts",
+    "src/renderer/src/components/native-chat/tools/tasks/background-task-roster.ts",
+    "src/shared/agent-status/presentation/background-tasks/background-task-roster.ts",
+    "src/shared/agent-session/background-tasks/agent-session-command-details.ts",
+    "src/renderer/src/components/agent/status/agent-child-row-text.ts",
+    "src/shared/agent-session/view/structured-session-background-tasks-view.ts",
+    "src/shared/orchestration/orchestration-crew.ts",
+    "src/shared/agent-status/presentation/agent-list-status.ts",
+    "src/shared/orchestration/approvals/worker-approval-time-left.ts",
+    "src/shared/agent-session/view/structured-session-foreground-commands.ts",
+    "src/shared/agent-session/view/structured-agent-session-live-turn.ts",
+    "src/shared/time-format/short-time-ago.ts",
+    "src/shared/orchestration/progress-note-age.ts",
+    "src/shared/agent-session/requests/structured-agent-session-send-delivery.ts",
+    "src/renderer/src/components/native-chat/session/options/controls/native-chat-harness-switcher-options.ts",
+    "src/renderer/src/components/agent-cli-update/agent-cli-product-name.ts",
+    "src/shared/agent-launch/installation/agent-cli-update.ts",
+    "src/shared/app-lifecycle/identity/app-version.ts",
+    "src/shared/native-chat/input/session-options/native-chat-model-search.ts",
+    "src/main/ipc/notifications/notification-options.ts",
+    "src/shared/agent-session/journal/automatic-switch-note.ts",
+    "src/shared/native-chat/transcript/notices/agent-account-switch-notice.ts",
+    "src/shared/native-chat/transcript/continuation/native-chat-usage-limit-cut.ts",
+    "src/shared/automations/automation-run-message.ts",
+    "src/shared/native-chat/input/queued-messages/queued-message-edit.ts",
+    "src/shared/agent-session/options/permissions/agent-session-interaction-mode.ts",
+    "src/shared/agent-session/conversation-context/structured-agent-session-context-usage.ts",
+    "src/shared/native-chat/native-chat-context-usage-summary.ts",
+    "src/shared/text/format-bytes.ts",
+    "src/shared/workspace-cleanup/orca-chat-history-disk-usage.ts",
+    "src/shared/workspace-cleanup/old-orca-chats.ts",
+    "src/shared/perf-notices/perf-notice-settings.ts",
+    "src/renderer/src/components/perf-notices/perf-notice-ledger.ts"
+  ],
+  "assets": [
+    "LICENSE",
+    "src/renderer/src/i18n/en-runtime-required.json"
+  ],
+  "shims": {
+    "src/renderer/src/i18n/i18n.ts": "Orca's translate() runs on i18next (not in Fire's packages) and loads every language's catalog. The shim answers in English from Orca's own English catalog (copied beside it as an asset), with i18next's plural pick and Orca's English plural default.",
+    "src/renderer/src/i18n/use-translate.ts": "Orca's translation scope is React context; the copied functions only take its Translate type.",
+    "src/renderer/src/components/native-chat/tools/tasks/dock/WorkerDockRow.tsx": "Orca's dock row is a React component whose imports reach the whole renderer; the copied summary and groups read only its row view type, kept as Orca writes it.",
+    "src/renderer/src/components/native-chat/tools/tasks/dock/WorkerDockHeadActions.tsx": "Orca's dock header buttons (React, its Button); the copied groups read only its Stop all scope type.",
+    "src/renderer/src/components/agent/status/AgentStateDot.tsx": "Orca's state dot (React, lucide-react, radix-ui: not in Fire's packages); the copied child row text calls only agentStateLabel, kept as Orca writes it.",
+    "src/renderer/src/lib/agent-session/launch/structured-agent-session-launch-label.ts": "Orca names a chat's agent from the desktop's agent catalog, which imports every agent's icon image; the shim names it from Orca's shared agent names (agent-type-label.ts), which Orca's desktop and phone both use."
+  },
+  "alias": {
+    "@/*": "lift/src/renderer/src/*",
+    "why": "Orca's renderer imports itself as '@/…'. packages/orca-chat/tsconfig.json maps it to the lift; the repo's own '@/' is the composer's, so this package type-checks and tests under its own tsconfig, and the page imports the generated bundle (src/generated/chat.js)."
+  },
+  "packages": {
+    "@noble/hashes": 1,
+    "@xterm/xterm": 1,
+    "node:crypto": 2,
+    "node:zlib": 1,
+    "react": 2,
+    "semver": 1,
+    "smol-toml": 1,
+    "tweetnacl": 2,
+    "ws": 1,
+    "zod": 174
+  }
+}

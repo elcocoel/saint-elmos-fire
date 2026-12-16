@@ -1,0 +1,75 @@
+/* fire host file: the voice picker (ChatVoicePicker.tsx) (Voice settings shows
+ * Fire's "Speech pipeline" card, with no "Advanced" fold, which was too hard to find). In the overlay language of the model picker: the chip is Orca's ghost xs
+ * trigger (.fm-picker-trigger, native-chat.css), the popover is .fm-popover with the overlay's rows, labels, controls and
+ * divider (overlay.css), the switch is the model popover's segmented row (.fm-option-row + .fm-segmented). Every size,
+ * colour and font is a token; nothing is hand-rolled. (Was "Voice for this chat", the card at the top of Voice
+ * settings; its rows, play buttons and gender marks carry over.) */
+
+/* ── the chip, in the model slot's end column (or just before Fire's send button) ── */
+.fm-voice-chip-anchor { display: none; }
+.fm-voice-chip-host { display: inline-flex; min-width: 0; flex: 0 1 auto; align-items: center; }
+.se-composer-control-row > .fm-voice-chip-host { align-self: center; }
+.fm-voice-chip { max-width: calc(var(--space-8) * 5); }
+.fm-voice-chip-code { flex: none; color: var(--text-primary); }
+.fm-voice-chip-dot { flex: none; color: var(--text-tertiary); }
+
+/* ── the popover ── */
+.fm-popover--voice { padding: 0; overflow: hidden; }
+.fm-voice-picker { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; }
+.fm-voice-section { display: flex; min-height: 0; flex: none; flex-direction: column; gap: var(--overlay-gap); padding: var(--overlay-padding); }
+.fm-voice-voices { flex: 1 1 auto; padding-bottom: 0; }
+.fm-voice-picker > .fm-overlay-divider { margin: 0; }
+
+.fm-voice-languages,
+.fm-voice-list {
+  display: grid;
+  min-height: 0;
+  align-content: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.fm-voice-languages { max-height: calc(var(--overlay-row-height) * 8); }
+.fm-voice-list { flex: 1 1 auto; max-height: calc(var(--overlay-row-height) * 12); padding-bottom: var(--overlay-padding); }
+.fm-voice-group { display: grid; }
+.fm-voice-list .fm-voice-group > .fm-overlay-label {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--overlay-surface);
+}
+
+/* a voice: Fire's play button, the pick (name, quiet line, gender, check) */
+.fm-voice-row { display: flex; min-width: 0; align-items: center; gap: var(--space-1); }
+.fm-voice-play { flex: none; padding: 0; border-color: transparent; color: var(--type-item-secondary-tone); }
+.fm-voice-play svg { width: var(--icon-md); height: var(--icon-md); }
+.fm-voice-play:hover:not(:disabled) { color: var(--type-item-tone); }
+.fm-voice-play[aria-pressed='true'] { color: var(--accent); }
+.fm-voice-pick { min-width: 0; flex: 1; }
+.fm-voice-gender { width: var(--icon-md); height: var(--icon-md); flex: none; color: var(--type-item-secondary-tone); }
+.fm-voice-check { display: grid; width: var(--icon-menu); height: var(--icon-menu); flex: none; place-items: center; }
+.fm-voice-check svg { width: var(--icon-menu); height: var(--icon-menu); }
+
+/* the language row and list, the fold */
+.fm-voice-native { flex: none; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+.fm-voice-caret { width: var(--icon-md); height: var(--icon-md); flex: none; color: var(--type-item-secondary-tone); transition: transform var(--duration-fast) var(--standard-ease); }
+[aria-expanded='true'] > .fm-voice-caret { transform: rotate(180deg); }
+.fm-voice-fold .fm-overlay-item-name { color: var(--type-item-secondary-tone); }
+.fm-voice-fold:hover .fm-overlay-item-name { color: var(--type-item-tone); }
+.fm-voice-elsewhere { display: grid; }
+.fm-voice-note { margin: var(--space-1) 0; padding-inline: var(--space-2); color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+.fm-voice-error { color: var(--status-error); }
+/* the box can't speak yet: the engine's own line may carry a folder, so it wraps anywhere */
+.fm-voice-waiting { overflow-wrap: anywhere; }
+
+/* where it applies: the model popover's option row */
+.fm-voice-scope { flex: none; padding: var(--space-1); border-top: var(--overlay-divider); }
+.fm-voice-scope .fm-voice-note { margin-top: 0; }
+
+/* an error or state line above the composer or a watched chat (ChatFloor AttentionRow, overlay.css .fm-line) */
+.fm-attention-line { flex: none; margin: var(--space-2) var(--space-3); }
+
+/* Under the pop-over's header, Language and Voice are chapters; the chosen language is a
+ * control in the body (a filled selector), not part of a head; chapters are apart by space, not a line. */
+.fm-popover--voice .fm-voice-language-trigger { background: var(--overlay-item-hover); }
+.fm-popover--voice .fm-voice-language-trigger:hover:not(:disabled) { background: var(--overlay-item-selected); }
+.fm-popover--voice .fm-voice-picker > .fm-overlay-divider { display: none; }

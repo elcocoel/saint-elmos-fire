@@ -1,0 +1,15 @@
+{
+  "version":1,"home":"opencode","section":"files","kind":"tree","families":["files"],
+  "citation":"https://github.com/anomalyco/opencode/blob/c0ad18b402eb2827fc1ee71c171b1177b3fc02d1/packages/session-ui/src/components/file-search.tsx",
+  "header":{"title":"Files","root":{"label":"Workspace","entity":"workspace","field":"name"},
+    "tools":[{"id":"refresh","label":"Refresh files","icon":"refresh"}],
+    "query":{"id":"paths","placeholder":"Search files","clear":"Clear search","icon":"search","fields":["relativePath"]}},
+  "source":{"kind":"world","entity":"file","scope":"workspace","key":"relativePath","parent":"parent","title":"basename","type":"entryType",
+    "membership":"workspace","mark":{"field":"change","label":"Change"}},
+  "nodes":{"directory":{"icon":"folder","titleMark":true},"file":{"icon":"file","titleMark":true}},
+  "actions":[{"id":"preview","label":"Open file","slots":["file"],"command":"files.opencode.read","target":"root",
+    "arguments":{"path":{"field":"relativePath"}}}],
+  "open":{"action":"preview","placement":"center","title":"File","collection":"entries","text":"text","type":"role","markText":true,"empty":"This file is empty."},
+  "states":{"empty":"No files.","emptyBranch":"No files in this directory.","noMatches":"No matching files.","unavailable":"OpenCode could not load files.",
+    "loading":"Loading files…","noRoot":"No workspace selected.","actionFailed":"OpenCode could not preview this file."}
+}

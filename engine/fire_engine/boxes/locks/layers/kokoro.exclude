@@ -1,0 +1,5 @@
+# mlx-audio declares librosa (and with it numba, llvmlite, scikit-learn); Kokoro never imports them.
+librosa
+numba
+llvmlite
+scikit-learn

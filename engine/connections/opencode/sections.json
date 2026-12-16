@@ -1,0 +1,17 @@
+[
+  {"id":"sessions","label":"Sessions","icon":"folders","view":"workspace-tree","openOnPick":true},
+  {"id":"worktrees","label":"Worktrees","icon":"branch","view":"description"},
+  {"id":"subagents","label":"Subagents","icon":"workflow","view":"description"},
+  {"id":"agents","label":"Agents","icon":"agents","view":"description"},
+  {"id":"permissions","label":"Permissions","icon":"checklist","view":"description"},
+  {"id":"skills","label":"Skills","icon":"book","view":"description"},
+  {"id":"plugins","label":"Plugins","icon":"apps","headerIcon":"plug","view":"description"},
+  {"id":"stats","label":"Stats","icon":"activity","view":"description"},
+  {"id":"settings","label":"Settings","icon":"dashboard","view":"description"},
+  {"id":"models","label":"Models","icon":"list","view":"description"},
+  {"id":"commands","label":"Commands","icon":"search","view":"description"},
+  {"id":"files","label":"Files","icon":"files","view":"description"},
+  {"id":"terminal","label":"Terminal","icon":"terminal","view":"description"},
+  {"id":"mcp","label":"MCPs","icon":"plug","view":"description"},
+  {"id":"integrations","label":"Integrations","icon":"link","headerIcon":"plug","view":"description"}
+]

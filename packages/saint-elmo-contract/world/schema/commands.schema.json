@@ -1,0 +1,295 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "commands.schema.json",
+ "title": "Fire's command list: one entry per command, one call shape, one answer (draft, 25 Nov 2026)",
+ "description": "Draft for packages/saint-elmo-contract/schema/commands.schema.json. The same list serves Fire's buttons, the bridges (inbound: a home says which commands it supports on which targets) and agents driving Fire (outbound: Agency's discover/invoke and the fire_window tools chats_panes_view / chats_panes_act, names unchanged). The call and the answer keep Agency's shape ({operation, action, arguments} \u2192 {ok, code, message, result, door}); action is the command name.",
+ "$defs": {
+  "CommandName": {
+   "type": "string",
+   "pattern": "^([a-z][a-zA-Z]*(\\.[a-z][a-zA-Z]*)+|undo|read_window_below)$",
+   "description": "family.verb, plural families as Agency names them: chats.send, workspaces.create, panes.split. Two Agency names predate the rule and stay: undo, read_window_below."
+  },
+  "Entry": {
+   "description": "One command in the list. Lives in a family file (world/families/<family>.json, `commands`).",
+   "type": "object",
+   "required": [
+    "name",
+    "authority",
+    "target",
+    "effect"
+   ],
+   "properties": {
+    "name": {
+     "$ref": "#/$defs/CommandName"
+    },
+    "authority": {
+     "enum": [
+      "home",
+      "door",
+      "engine"
+     ],
+     "description": "home: the connected app owns the effect (Orca, a bridge). door: Fire's window owns it (needs a live door). engine: Fire's engine (roles, hidden chats, pins)."
+    },
+    "target": {
+     "type": "string",
+     "description": "The entity kind it acts on (world.schema.json#/$defs/Kind), or 'none'."
+    },
+    "effect": {
+     "enum": [
+      "read",
+      "write",
+      "destructive"
+     ]
+    },
+    "confirm": {
+     "enum": [
+      "none",
+      "human"
+     ],
+     "default": "none",
+     "description": "human: only the user answers (today's control_human_only: a working chat's stop and close)."
+    },
+    "undo": {
+     "type": "boolean",
+     "description": "Agency's undo covers it (view commands)."
+    },
+    "params": {
+     "type": "string",
+     "description": "JSON pointer to the params schema."
+    },
+    "result": {
+     "type": "string",
+     "description": "JSON pointer to the result schema."
+    },
+    "orca": {
+     "description": "How the Orca home does it.",
+     "type": "object",
+     "properties": {
+      "method": {
+       "type": "string"
+      },
+      "methods": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "note": {
+       "type": "string"
+      }
+     }
+    },
+    "ahp": {
+     "type": "object",
+     "description": "How an AHP home does it: the contract capability that gates it and the AHP or x-saint-elmo parts used.",
+     "properties": {
+      "capability": {
+       "type": "string"
+      },
+      "uses": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "engine": {
+     "type": "string",
+     "description": "Today's engine route, kept as the thin alias of POST /api/commands."
+    },
+    "home": {"type": "string", "description": "The connected home that serves this command."},
+    "homeMethod": {"type": "string", "description": "Connected-home RPC extension method and operation."},
+    "orcaCall": {
+    "type": "boolean",
+    "description": "Dispatch the single orca.method declared here through Fire's gated Orca RPC."
+   },
+   "targetArgument": {
+    "type": "string",
+    "description": "Fill this parameter from target.id when the caller omits the native argument."
+   },
+   "userOnly": {
+    "type": "boolean",
+    "description": "The command uses a user-owned host capability even when its effect is a read."
+   },
+   "selectorPrefix": {
+    "type": "string",
+    "description": "Prefix to add to a target id when Orca needs a selector instead of the bare id."
+   },
+   "userArguments": {
+    "type": "array",
+    "items": { "type": "string" },
+    "description": "Arguments only the user may give, by name or path (updates.hookSettings): they run something, allow it or speak for the user, in a command an agent may otherwise run. An agent's call that gives one is refused (engine/fire_engine/agent_arguments.py)."
+   },
+   "agentArguments": {
+    "type": "object",
+    "description": "What an agent's call says when it says nothing, where the app's own default runs something."
+   },
+   "requiresRoute": {
+     "type": "string",
+     "description": "An additional route the engine must mount before offering this command."
+    },
+    "subscribe": {
+     "type": "string",
+     "description": "The method and route for the event stream returned when invoked."
+    },
+    "targetPrefix": {
+     "type": "string",
+     "description": "The namespace stripped from a world id before passing it to targetArgument."
+    },
+    "ui": {
+     "type": "object",
+     "required": [
+      "file",
+      "uses"
+     ],
+     "properties": {
+      "file": {
+       "type": "string"
+      },
+      "uses": {
+       "type": "string"
+      }
+     },
+     "description": "Where Fire's UI calls it today: the check looks for `uses` in `file`."
+    },
+    "agency": {
+     "type": "boolean",
+     "description": "Offered to agents driving the window (discover lists it). Every write says agency true (with confirm human when the user confirms it) or agency false (the user's own), or is userOnly."
+    },
+    "agencyRule": {
+     "type": "string",
+     "pattern": "^[ACR][0-9]$",
+     "description": "Why an agent may or may not run this write: a rule of world/agency-rules.json (1 Dec 2026)."
+    },
+    "status": {
+     "enum": [
+      "done",
+      "partial",
+      "model",
+      "later"
+     ],
+     "description": "done: model, engine and UI. partial: some homes or no UI. model: typed only. later: named, not started."
+    }
+   }
+  },
+  "Support": {
+   "description": "Per home and target, what a command can do now. A home's handshake (AHP capabilities, Orca's hostCapabilities and admission) fills it.",
+   "type": "object",
+   "required": [
+    "command",
+    "state"
+   ],
+   "properties": {
+    "command": {
+     "$ref": "#/$defs/CommandName"
+    },
+    "target": {
+     "type": "string"
+    },
+    "state": {
+     "enum": [
+      "supported",
+      "readOnly",
+      "unavailable",
+      "denied",
+      "unknown"
+     ]
+    },
+    "reason": {
+     "type": "string"
+    }
+   }
+  },
+  "Call": {
+   "description": "POST /api/commands, and Agency's invoke (unchanged): action is the command name.",
+   "type": "object",
+   "required": [
+    "operation"
+   ],
+   "properties": {
+    "operation": {
+     "enum": [
+      "discover",
+      "invoke"
+     ]
+    },
+    "action": {
+     "$ref": "#/$defs/CommandName"
+    },
+    "arguments": {
+     "type": "object"
+    },
+    "target": {
+     "$ref": "world.schema.json#/$defs/Ref"
+    },
+    "operationId": {
+     "type": "string",
+     "description": "Retries with the same id replay (Orca's clientOperationId; agent.launch's operationId)."
+    },
+    "expectedRevision": {
+     "type": [
+      "integer",
+      "string"
+     ]
+    },
+    "door": {
+     "type": "string"
+    }
+   }
+  },
+  "Answer": {
+   "description": "Agency's answer, unchanged, with two new codes and the changed entity.",
+   "type": "object",
+   "required": [
+    "ok"
+   ],
+   "properties": {
+    "ok": {
+     "type": "boolean"
+    },
+    "code": {
+     "enum": [
+      "chat_unavailable",
+      "chat_ambiguous",
+      "surface_unavailable",
+      "surface_timeout",
+      "door_unknown",
+      "invalid_arguments",
+      "action_unavailable",
+      "control_human_only",
+      "stale",
+      "refused",
+      "outcome_unknown",
+      "not_supported"
+     ],
+     "description": "stale: an expected revision or fence no longer holds. refused: the home said no (its own code in result.homeCode). outcome_unknown: sent, no answer; read before retrying. not_supported: Support says unavailable, with its reason."
+    },
+    "message": {
+     "type": "string"
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "said": {
+       "type": "string"
+      },
+      "view": {},
+      "changed": {
+       "type": "array",
+       "items": {
+        "$ref": "world.schema.json#/$defs/Ref"
+       }
+      },
+      "homeCode": {
+       "type": "string"
+      }
+     }
+    },
+    "door": {
+     "type": "string"
+    }
+   }
+  }
+ }
+}

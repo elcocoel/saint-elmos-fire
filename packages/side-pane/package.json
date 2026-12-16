@@ -1,0 +1,21 @@
+{
+  "name": "@elmo/side-pane",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "description": "The side pane: the rail, the chat panel, and the chat navigator. Imported as @elmo/side-pane/…",
+  "dependencies": {
+    "@tiptap/extension-list": "3.31.3",
+    "@tiptap/markdown": "3.31.3",
+    "@tiptap/react": "3.31.3",
+    "@tiptap/starter-kit": "3.31.3",
+    "@xterm/addon-fit": "0.12.0-beta.332",
+    "@xterm/addon-image": "0.10.0-beta.331",
+    "@xterm/addon-search": "0.17.0-beta.330",
+    "@xterm/addon-unicode11": "0.10.0-beta.330",
+    "@xterm/addon-web-links": "0.13.0-beta.330",
+    "@xterm/addon-webgl": "0.20.0-beta.329",
+    "@xterm/xterm": "6.1.0-beta.336"
+  }
+}

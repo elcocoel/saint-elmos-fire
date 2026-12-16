@@ -1,0 +1,3826 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "repo",
+  "$defs": {
+    "Object_1": {
+      "type": "object",
+      "properties": {
+        "unchanged": {
+          "const": true
+        },
+        "snapshotId": {
+          "type": "string"
+        },
+        "repoIconIds": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "unchanged",
+        "snapshotId"
+      ]
+    },
+    "Object_2": {
+      "type": "object",
+      "properties": {
+        "repos": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Repo_3"
+          }
+        },
+        "repoIconIds": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "repos"
+      ]
+    },
+    "Repo_3": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "displayName": {
+          "type": "string"
+        },
+        "badgeColor": {
+          "type": "string"
+        },
+        "repoIcon": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_4"
+            },
+            {
+              "$ref": "#/$defs/Object_5"
+            },
+            {
+              "$ref": "#/$defs/Object_6"
+            }
+          ]
+        },
+        "upstream": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/GitHubRepositoryIdentity_7"
+            }
+          ]
+        },
+        "addedAt": {
+          "type": "number"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "const": "git"
+            },
+            {
+              "const": "folder"
+            }
+          ]
+        },
+        "folderUpgradeGitRootPath": {
+          "type": "string"
+        },
+        "gitUsername": {
+          "type": "string"
+        },
+        "worktreeBaseRef": {
+          "type": "string"
+        },
+        "worktreeBasePath": {
+          "type": "string"
+        },
+        "hookSettings": {
+          "$ref": "#/$defs/RepoHookSettings_8"
+        },
+        "editorFormatter": {
+          "$ref": "#/$defs/Object_10"
+        },
+        "connectionId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "executionHostId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "local"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "issueSourcePreference": {
+          "anyOf": [
+            {
+              "const": "origin"
+            },
+            {
+              "const": "auto"
+            },
+            {
+              "const": "upstream"
+            }
+          ]
+        },
+        "defaultJiraProject": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/JiraProjectReference_11"
+            }
+          ]
+        },
+        "ghAccount": {
+          "$ref": "#/$defs/GhAccountBinding_12"
+        },
+        "forkSyncMode": {
+          "anyOf": [
+            {
+              "const": "ask"
+            },
+            {
+              "const": "safe-auto"
+            },
+            {
+              "const": "off"
+            }
+          ]
+        },
+        "agentWorkspaceTrust": {
+          "anyOf": [
+            {
+              "const": "pre-trust"
+            },
+            {
+              "const": "agent-asks"
+            }
+          ]
+        },
+        "gitRemoteIdentity": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/GitRemoteIdentity_13"
+            }
+          ]
+        },
+        "externalWorktreeVisibility": {
+          "anyOf": [
+            {
+              "const": "hide"
+            },
+            {
+              "const": "show"
+            }
+          ]
+        },
+        "externalWorktreeVisibilityLegacy": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "externalWorktreeVisibilityPromptDismissedAt": {
+          "type": "number"
+        },
+        "externalWorktreeInboxBaselinePaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "importedExternalWorktreePaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "agentWorktreeVisibility": {
+          "anyOf": [
+            {
+              "const": "hide"
+            },
+            {
+              "const": "show"
+            }
+          ]
+        },
+        "customWorktreeVisibilitySources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CustomWorktreeVisibilitySource_14"
+          }
+        },
+        "worktreeVisibilitySourcePreferences": {
+          "$ref": "#/$defs/WorktreeVisibilitySourcePreferences_15"
+        },
+        "externalWorktreeDiscoverySuppressedAt": {
+          "type": "number"
+        },
+        "symlinkPaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "projectGroupId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "projectGroupOrder": {
+          "type": "number"
+        },
+        "sourceControlAi": {
+          "$ref": "#/$defs/RepoSourceControlAiOverrides_18"
+        },
+        "projectHostSetupMethod": {
+          "anyOf": [
+            {
+              "const": "imported-existing-folder"
+            },
+            {
+              "const": "cloned"
+            }
+          ]
+        },
+        "orcadRetained": {
+          "$ref": "#/$defs/OrcadRetainedMarker_34"
+        },
+        "hadGitWorktreeCatalog": {
+          "const": true
+        },
+        "hiddenAt": {
+          "type": "number"
+        },
+        "workspaceCleanupPolicy": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "const": "off"
+                }
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "const": "custom"
+                },
+                "rules": {
+                  "type": "object",
+                  "properties": {
+                    "botWorkspaces": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "enabled"
+                      ]
+                    },
+                    "merged": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "enabled"
+                      ]
+                    },
+                    "unchanged": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "afterDays": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "afterDays",
+                        "enabled"
+                      ]
+                    },
+                    "inactive": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "afterDays": {
+                          "type": "number"
+                        },
+                        "action": {
+                          "enum": [
+                            "delete",
+                            "archive"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "action",
+                        "afterDays",
+                        "enabled"
+                      ]
+                    },
+                    "automationRuns": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "enabled"
+                      ]
+                    },
+                    "orchestrationWorkers": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "enabled"
+                      ]
+                    },
+                    "keepWhen": {
+                      "enum": [
+                        "uncommitted",
+                        "any-local-files"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "automationRuns",
+                    "botWorkspaces",
+                    "inactive",
+                    "keepWhen",
+                    "merged",
+                    "orchestrationWorkers",
+                    "unchanged"
+                  ]
+                }
+              },
+              "required": [
+                "mode",
+                "rules"
+              ]
+            }
+          ]
+        },
+        "dictationTerms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "term": {
+                "type": "string"
+              },
+              "heardAs": {
+                "type": "string"
+              },
+              "hint": {
+                "const": true
+              }
+            },
+            "required": [
+              "term"
+            ]
+          }
+        },
+        "browserProfileId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "displayName",
+        "badgeColor",
+        "addedAt"
+      ]
+    },
+    "Object_4": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "lucide"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "name"
+      ]
+    },
+    "Object_5": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "emoji"
+        },
+        "emoji": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "emoji"
+      ]
+    },
+    "Object_6": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "image"
+        },
+        "src": {
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "const": "file"
+            },
+            {
+              "const": "upload"
+            },
+            {
+              "const": "favicon"
+            },
+            {
+              "const": "github"
+            }
+          ]
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "src",
+        "source"
+      ]
+    },
+    "GitHubRepositoryIdentity_7": {
+      "type": "object",
+      "properties": {
+        "owner": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "owner",
+        "repo"
+      ]
+    },
+    "RepoHookSettings_8": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "anyOf": [
+            {
+              "const": "override"
+            },
+            {
+              "const": "auto"
+            }
+          ]
+        },
+        "setupRunPolicy": {
+          "anyOf": [
+            {
+              "const": "ask"
+            },
+            {
+              "const": "run-by-default"
+            },
+            {
+              "const": "skip-by-default"
+            }
+          ]
+        },
+        "setupAgentStartupPolicy": {
+          "anyOf": [
+            {
+              "const": "start-immediately"
+            },
+            {
+              "const": "wait-for-setup"
+            }
+          ]
+        },
+        "commandSourcePolicy": {
+          "anyOf": [
+            {
+              "const": "shared-only"
+            },
+            {
+              "const": "local-only"
+            },
+            {
+              "const": "run-both"
+            }
+          ]
+        },
+        "scripts": {
+          "$ref": "#/$defs/Object_9"
+        }
+      },
+      "required": [
+        "mode",
+        "scripts"
+      ]
+    },
+    "Object_9": {
+      "type": "object",
+      "properties": {
+        "setup": {
+          "type": "string"
+        },
+        "archive": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "setup",
+        "archive"
+      ]
+    },
+    "Object_10": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "command",
+        "include"
+      ]
+    },
+    "JiraProjectReference_11": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "siteId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "id",
+        "name",
+        "siteId"
+      ]
+    },
+    "GhAccountBinding_12": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string"
+        },
+        "user": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "user"
+      ]
+    },
+    "GitRemoteIdentity_13": {
+      "type": "object",
+      "properties": {
+        "canonicalKey": {
+          "type": "string"
+        },
+        "remoteName": {
+          "type": "string"
+        },
+        "remoteUrl": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "canonicalKey",
+        "remoteName",
+        "remoteUrl"
+      ]
+    },
+    "CustomWorktreeVisibilitySource_14": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "rootPath": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "rootPath"
+      ]
+    },
+    "WorktreeVisibilitySourcePreferences_15": {
+      "type": "object",
+      "properties": {
+        "builtIn": {
+          "$ref": "#/$defs/Partial_16"
+        },
+        "custom": {
+          "$ref": "#/$defs/Record_17"
+        }
+      }
+    },
+    "Partial_16": {
+      "type": "object",
+      "properties": {
+        "claude": {
+          "anyOf": [
+            {
+              "const": "hide"
+            },
+            {
+              "const": "show"
+            }
+          ]
+        },
+        "gsd": {
+          "anyOf": [
+            {
+              "const": "hide"
+            },
+            {
+              "const": "show"
+            }
+          ]
+        }
+      }
+    },
+    "Record_17": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "const": "hide"
+          },
+          {
+            "const": "show"
+          }
+        ]
+      }
+    },
+    "RepoSourceControlAiOverrides_18": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "customAgentCommand": {
+          "type": "string"
+        },
+        "modelOverridesByOperation": {
+          "$ref": "#/$defs/Partial_19"
+        },
+        "instructionsByOperation": {
+          "$ref": "#/$defs/Partial_24"
+        },
+        "actionOverrides": {
+          "$ref": "#/$defs/Partial_25"
+        },
+        "prCreationDefaults": {
+          "$ref": "#/$defs/Object_33"
+        }
+      }
+    },
+    "Partial_19": {
+      "type": "object",
+      "properties": {
+        "commitMessage": {
+          "$ref": "#/$defs/SourceControlAiModelChoice_20"
+        },
+        "pullRequest": {
+          "$ref": "#/$defs/SourceControlAiModelChoice_20"
+        },
+        "branchName": {
+          "$ref": "#/$defs/SourceControlAiModelChoice_20"
+        }
+      }
+    },
+    "SourceControlAiModelChoice_20": {
+      "type": "object",
+      "properties": {
+        "selectedModelByAgent": {
+          "$ref": "#/$defs/Partial_21"
+        },
+        "selectedModelByAgentByHost": {
+          "$ref": "#/$defs/Partial_22"
+        },
+        "selectedThinkingByModel": {
+          "$ref": "#/$defs/Record_23"
+        }
+      }
+    },
+    "Partial_21": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": "string"
+        },
+        "claude": {
+          "type": "string"
+        },
+        "claude-agent-teams": {
+          "type": "string"
+        },
+        "codebuddy": {
+          "type": "string"
+        },
+        "openclaude": {
+          "type": "string"
+        },
+        "codex": {
+          "type": "string"
+        },
+        "autohand": {
+          "type": "string"
+        },
+        "opencode": {
+          "type": "string"
+        },
+        "opencode2": {
+          "type": "string"
+        },
+        "mimo-code": {
+          "type": "string"
+        },
+        "pi": {
+          "type": "string"
+        },
+        "omp": {
+          "type": "string"
+        },
+        "qoder": {
+          "type": "string"
+        },
+        "qoder-cn": {
+          "type": "string"
+        },
+        "gemini": {
+          "type": "string"
+        },
+        "antigravity": {
+          "type": "string"
+        },
+        "aider": {
+          "type": "string"
+        },
+        "goose": {
+          "type": "string"
+        },
+        "amp": {
+          "type": "string"
+        },
+        "kilo": {
+          "type": "string"
+        },
+        "kiro": {
+          "type": "string"
+        },
+        "crush": {
+          "type": "string"
+        },
+        "aug": {
+          "type": "string"
+        },
+        "cline": {
+          "type": "string"
+        },
+        "codebuff": {
+          "type": "string"
+        },
+        "freebuff": {
+          "type": "string"
+        },
+        "command-code": {
+          "type": "string"
+        },
+        "continue": {
+          "type": "string"
+        },
+        "droid": {
+          "type": "string"
+        },
+        "kimi": {
+          "type": "string"
+        },
+        "mistral-vibe": {
+          "type": "string"
+        },
+        "qwen-code": {
+          "type": "string"
+        },
+        "rovo": {
+          "type": "string"
+        },
+        "hermes": {
+          "type": "string"
+        },
+        "openclaw": {
+          "type": "string"
+        },
+        "copilot": {
+          "type": "string"
+        },
+        "grok": {
+          "type": "string"
+        },
+        "devin": {
+          "type": "string"
+        },
+        "ante": {
+          "type": "string"
+        },
+        "trae": {
+          "type": "string"
+        },
+        "muse": {
+          "type": "string"
+        },
+        "zcode": {
+          "type": "string"
+        },
+        "prime-agent": {
+          "type": "string"
+        },
+        "dsh": {
+          "type": "string"
+        },
+        "jcode": {
+          "type": "string"
+        },
+        "minimax-code": {
+          "type": "string"
+        },
+        "reasonix": {
+          "type": "string"
+        }
+      }
+    },
+    "Partial_22": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "$ref": "#/$defs/Partial_21"
+      }
+    },
+    "Record_23": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "Partial_24": {
+      "type": "object",
+      "properties": {
+        "commitMessage": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "pullRequest": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "branchName": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    "Partial_25": {
+      "type": "object",
+      "properties": {
+        "commitMessage": {
+          "$ref": "#/$defs/Object_26"
+        },
+        "pullRequest": {
+          "$ref": "#/$defs/Object_26"
+        },
+        "branchName": {
+          "$ref": "#/$defs/Object_26"
+        },
+        "fixCommitFailure": {
+          "$ref": "#/$defs/Object_26"
+        },
+        "fixPushFailure": {
+          "$ref": "#/$defs/Object_26"
+        },
+        "fixChecks": {
+          "$ref": "#/$defs/Object_26"
+        },
+        "resolveConflicts": {
+          "$ref": "#/$defs/Object_26"
+        },
+        "resolveComments": {
+          "$ref": "#/$defs/Object_26"
+        }
+      }
+    },
+    "Object_26": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "custom",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "cursor",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "claude",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "claude-agent-teams",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codebuddy",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "openclaude",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "autohand",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "opencode",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "opencode2",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "mimo-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "pi",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "omp",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qoder",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qoder-cn",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "gemini",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "antigravity",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "aider",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "goose",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "amp",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kilo",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kiro",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "crush",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "aug",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "cline",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codebuff",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "freebuff",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "command-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "continue",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "droid",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kimi",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "mistral-vibe",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qwen-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "rovo",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "hermes",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "openclaw",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "copilot",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "grok",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "devin",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "ante",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "trae",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "muse",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "zcode",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "prime-agent",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "dsh",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "jcode",
+                "minimax-code",
+                "reasonix"
+              ]
+            }
+          ]
+        },
+        "commandInputTemplate": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "agentArgs": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "argumentChoices": {
+          "$ref": "#/$defs/ActionArgumentChoices_27"
+        },
+        "launchPreferences": {
+          "$ref": "#/$defs/SourceControlActionLaunchPreferences_29"
+        },
+        "surface": {
+          "anyOf": [
+            {
+              "const": "terminal"
+            },
+            {
+              "const": "chat"
+            }
+          ]
+        }
+      }
+    },
+    "ActionArgumentChoices_27": {
+      "type": "object",
+      "properties": {
+        "syntaxAgent": {
+          "anyOf": [
+            {
+              "enum": [
+                "cursor",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "claude",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "claude-agent-teams",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codebuddy",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "openclaude",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "autohand",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "opencode",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "opencode2",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "mimo-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "pi",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "omp",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qoder",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qoder-cn",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "gemini",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "antigravity",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "aider",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "goose",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "amp",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kilo",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kiro",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "crush",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "aug",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "cline",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codebuff",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "freebuff",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "command-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "continue",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "droid",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kimi",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "mistral-vibe",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qwen-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "rovo",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "hermes",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "openclaw",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "copilot",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "grok",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "devin",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "ante",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "trae",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "muse",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "zcode",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "prime-agent",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "dsh",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "jcode",
+                "minimax-code",
+                "reasonix"
+              ]
+            }
+          ]
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Object_28"
+          }
+        }
+      },
+      "required": [
+        "syntaxAgent",
+        "nodes"
+      ]
+    },
+    "Object_28": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "number"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "text"
+      ]
+    },
+    "SourceControlActionLaunchPreferences_29": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "anyOf": [
+            {
+              "enum": [
+                "cursor",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "claude",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "claude-agent-teams",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codebuddy",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "openclaude",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "autohand",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "opencode",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "opencode2",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "mimo-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "pi",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "omp",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qoder",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qoder-cn",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "gemini",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "antigravity",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "aider",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "goose",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "amp",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kilo",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kiro",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "crush",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "aug",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "cline",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codebuff",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "freebuff",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "command-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "continue",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "droid",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kimi",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "mistral-vibe",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qwen-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "rovo",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "hermes",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "openclaw",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "copilot",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "grok",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "devin",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "ante",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "trae",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "muse",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "zcode",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "prime-agent",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "dsh",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "jcode",
+                "minimax-code",
+                "reasonix"
+              ]
+            }
+          ]
+        },
+        "modelSelection": {
+          "$ref": "#/$defs/ActionModelSelection_30"
+        },
+        "model": {
+          "type": "string"
+        },
+        "options": {
+          "$ref": "#/$defs/Record_23"
+        },
+        "permissionMode": {
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "const": "ask"
+            },
+            {
+              "const": "own"
+            },
+            {
+              "const": "accept-edits"
+            },
+            {
+              "const": "full-access"
+            }
+          ]
+        }
+      },
+      "required": [
+        "agentId"
+      ]
+    },
+    "ActionModelSelection_30": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "anyOf": [
+            {
+              "const": "default"
+            },
+            {
+              "const": "inherit"
+            }
+          ]
+        },
+        "model": {
+          "$ref": "#/$defs/ActionChoiceValue_31"
+        },
+        "options": {
+          "$ref": "#/$defs/Record_32"
+        }
+      },
+      "required": [
+        "base"
+      ]
+    },
+    "ActionChoiceValue_31": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "anyOf": [
+            {
+              "enum": [
+                "cursor",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "claude",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "claude-agent-teams",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codebuddy",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "openclaude",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codex",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "autohand",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "opencode",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "opencode2",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "mimo-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "pi",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "omp",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qoder",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qoder-cn",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "gemini",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "antigravity",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "aider",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "goose",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "amp",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kilo",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kiro",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "crush",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "aug",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "cline",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "codebuff",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "freebuff",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "command-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "continue",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "droid",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "kimi",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "mistral-vibe",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "qwen-code",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "rovo",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "hermes",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "openclaw",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "copilot",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "grok",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "devin",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "ante",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "trae",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "muse",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "zcode",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "prime-agent",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "dsh",
+                "minimax-code",
+                "reasonix"
+              ]
+            },
+            {
+              "enum": [
+                "jcode",
+                "minimax-code",
+                "reasonix"
+              ]
+            }
+          ]
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "agentId",
+        "value"
+      ]
+    },
+    "Record_32": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "$ref": "#/$defs/ActionChoiceValue_31"
+      }
+    },
+    "Object_33": {
+      "type": "object",
+      "properties": {
+        "draft": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "useTemplate": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "generateDetailsOnOpen": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "openAfterCreate": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        }
+      }
+    },
+    "OrcadRetainedMarker_34": {
+      "type": "object",
+      "properties": {
+        "migrationId": {
+          "type": "string"
+        },
+        "environmentId": {
+          "type": "string"
+        },
+        "sourceChangedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "migrationId",
+        "environmentId"
+      ]
+    },
+    "Object_35": {
+      "type": "object",
+      "properties": {
+        "repos": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Repo_3"
+          }
+        },
+        "snapshotId": {
+          "type": "string"
+        },
+        "repoIconIds": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "repos",
+        "snapshotId"
+      ]
+    },
+    "Object_36": {
+      "type": "object",
+      "properties": {
+        "presets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SparsePreset_37"
+          }
+        }
+      },
+      "required": [
+        "presets"
+      ]
+    },
+    "SparsePreset_37": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "repoId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "directories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "repoId",
+        "name",
+        "directories",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Object_38": {
+      "type": "object",
+      "properties": {
+        "preset": {
+          "$ref": "#/$defs/SparsePreset_37"
+        }
+      },
+      "required": [
+        "preset"
+      ]
+    },
+    "Object_39": {
+      "type": "object",
+      "properties": {
+        "repo": {
+          "$ref": "#/$defs/Repo_3"
+        }
+      },
+      "required": [
+        "repo"
+      ]
+    },
+    "Object_40": {
+      "type": "object",
+      "properties": {
+        "repo": {
+          "$ref": "#/$defs/Repo_3"
+        }
+      },
+      "required": [
+        "repo"
+      ]
+    },
+    "Object_41": {
+      "type": "object",
+      "properties": {
+        "repo": {
+          "$ref": "#/$defs/Repo_3"
+        }
+      },
+      "required": [
+        "repo"
+      ]
+    },
+    "Object_42": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "string"
+        },
+        "errorCode": {
+          "type": "string"
+        },
+        "errorParams": {
+          "$ref": "#/$defs/Record_43"
+        },
+        "errorDetail": {
+          "type": "string"
+        },
+        "windowsDriveRefusal": {
+          "$ref": "#/$defs/WslHostWindowsDriveRefusal_44"
+        }
+      },
+      "required": [
+        "error"
+      ]
+    },
+    "Record_43": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          }
+        ]
+      }
+    },
+    "WslHostWindowsDriveRefusal_44": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "wsl_host_windows_drive_path"
+        },
+        "windowsPath": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "windowsPath"
+      ]
+    },
+    "Object_45": {
+      "type": "object",
+      "properties": {
+        "available": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "available"
+      ]
+    },
+    "Object_46": {
+      "type": "object",
+      "properties": {
+        "repo": {
+          "$ref": "#/$defs/Repo_3"
+        }
+      },
+      "required": [
+        "repo"
+      ]
+    },
+    "Object_47": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Object_48"
+            },
+            {
+              "$ref": "#/$defs/Object_49"
+            }
+          ]
+        }
+      },
+      "required": [
+        "target"
+      ]
+    },
+    "Object_48": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "const": "free"
+        },
+        "folderName": {
+          "type": "string"
+        },
+        "existingDirectory": {
+          "const": true
+        }
+      },
+      "required": [
+        "status",
+        "folderName"
+      ]
+    },
+    "Object_49": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "const": "taken"
+        },
+        "folderName": {
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "const": "other-repository"
+            },
+            {
+              "const": "not-empty"
+            }
+          ]
+        },
+        "suggestedFolderName": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "folderName",
+        "reason",
+        "suggestedFolderName"
+      ]
+    },
+    "Object_50": {
+      "type": "object",
+      "properties": {
+        "repo": {
+          "$ref": "#/$defs/Repo_3"
+        }
+      },
+      "required": [
+        "repo"
+      ]
+    },
+    "Object_51": {
+      "type": "object",
+      "properties": {
+        "repo": {
+          "$ref": "#/$defs/Repo_3"
+        }
+      },
+      "required": [
+        "repo"
+      ]
+    },
+    "Object_52": {
+      "type": "object",
+      "properties": {
+        "removed": {
+          "const": true
+        }
+      },
+      "required": [
+        "removed"
+      ]
+    },
+    "Object_53": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "anyOf": [
+            {
+              "const": "rejected"
+            },
+            {
+              "const": "applied"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status"
+      ]
+    },
+    "Object_54": {
+      "type": "object",
+      "properties": {
+        "repo": {
+          "$ref": "#/$defs/Repo_3"
+        }
+      },
+      "required": [
+        "repo"
+      ]
+    },
+    "BaseRefDefaultResult_55": {
+      "type": "object",
+      "properties": {
+        "defaultBaseRef": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "remoteCount": {
+          "type": "number"
+        },
+        "refusedWslDistro": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "defaultBaseRef",
+        "remoteCount"
+      ]
+    },
+    "RuntimeRepoSearchRefs_56": {
+      "type": "object",
+      "properties": {
+        "namespace": {
+          "const": "remote"
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "refDetails": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BaseRefSearchResult_57"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "refs",
+        "truncated"
+      ]
+    },
+    "BaseRefSearchResult_57": {
+      "type": "object",
+      "properties": {
+        "refName": {
+          "type": "string"
+        },
+        "localBranchName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "refName",
+        "localBranchName"
+      ]
+    },
+    "Object_58": {
+      "type": "object",
+      "properties": {
+        "hasHooksFile": {
+          "type": "boolean"
+        },
+        "hooks": {
+          "type": "null"
+        },
+        "setupRunPolicy": {
+          "anyOf": [
+            {
+              "const": "ask"
+            },
+            {
+              "const": "run-by-default"
+            },
+            {
+              "const": "skip-by-default"
+            }
+          ]
+        },
+        "source": {
+          "type": "null"
+        },
+        "setupConfig": {
+          "not": {}
+        },
+        "setupTrust": {
+          "not": {}
+        },
+        "archiveTrust": {
+          "not": {}
+        },
+        "<variant archiveTrust,hasHooksFile,hooks,setupRunPolicy,source>": {}
+      },
+      "required": [
+        "hasHooksFile",
+        "hooks",
+        "setupRunPolicy",
+        "source"
+      ]
+    },
+    "Object_59": {
+      "type": "object",
+      "properties": {
+        "hasHooksFile": {
+          "type": "boolean"
+        },
+        "hooks": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/OrcaHooks_60"
+            }
+          ]
+        },
+        "setupRunPolicy": {
+          "anyOf": [
+            {
+              "const": "ask"
+            },
+            {
+              "const": "run-by-default"
+            },
+            {
+              "const": "skip-by-default"
+            }
+          ]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": "legacy"
+            },
+            {
+              "const": "orca.yaml"
+            }
+          ]
+        },
+        "setupConfig": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SetupConfig_67"
+            }
+          ]
+        },
+        "setupTrust": {
+          "$ref": "#/$defs/Object_68"
+        },
+        "archiveTrust": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_69"
+            }
+          ]
+        },
+        "<variant archiveTrust,hasHooksFile,hooks,setupRunPolicy,source>": {}
+      },
+      "required": [
+        "hasHooksFile",
+        "hooks",
+        "setupRunPolicy",
+        "source",
+        "setupConfig",
+        "archiveTrust"
+      ]
+    },
+    "OrcaHooks_60": {
+      "type": "object",
+      "properties": {
+        "scripts": {
+          "$ref": "#/$defs/Object_61"
+        },
+        "setupAgentStartupPolicy": {
+          "anyOf": [
+            {
+              "const": "start-immediately"
+            },
+            {
+              "const": "wait-for-setup"
+            }
+          ]
+        },
+        "issueCommand": {
+          "type": "string"
+        },
+        "defaultTabs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OrcaDefaultTabTemplate_62"
+          }
+        },
+        "environmentRecipes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OrcaVmRecipe_63"
+          }
+        },
+        "environmentRecipeDiagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OrcaVmRecipeDiagnostic_65"
+          }
+        },
+        "worktree": {
+          "$ref": "#/$defs/OrcaWorktreeDefaults_66"
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "command": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "port": {
+                "type": "number"
+              },
+              "icon": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command",
+              "name"
+            ]
+          }
+        },
+        "secrets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "stage": {
+                "enum": [
+                  "runtime",
+                  "build",
+                  "both"
+                ]
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        }
+      },
+      "required": [
+        "scripts"
+      ]
+    },
+    "Object_61": {
+      "type": "object",
+      "properties": {
+        "setup": {
+          "type": "string"
+        },
+        "archive": {
+          "type": "string"
+        },
+        "initialize": {
+          "type": "string"
+        },
+        "refresh": {
+          "type": "string"
+        }
+      }
+    },
+    "OrcaDefaultTabTemplate_62": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        }
+      }
+    },
+    "OrcaVmRecipe_63": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "create": {
+          "type": "string"
+        },
+        "checkoutMode": {
+          "anyOf": [
+            {
+              "const": "orca-worktree"
+            },
+            {
+              "const": "provisioned-root"
+            }
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "suspend": {
+          "type": "string"
+        },
+        "resume": {
+          "type": "string"
+        },
+        "destroy": {
+          "type": "string"
+        },
+        "destroyDisabled": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "timeoutSeconds": {
+          "$ref": "#/$defs/Partial_64"
+        },
+        "passEnv": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "create"
+      ]
+    },
+    "Partial_64": {
+      "type": "object",
+      "properties": {
+        "create": {
+          "type": "number"
+        },
+        "suspend": {
+          "type": "number"
+        },
+        "resume": {
+          "type": "number"
+        },
+        "destroy": {
+          "type": "number"
+        }
+      }
+    },
+    "OrcaVmRecipeDiagnostic_65": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "number"
+        },
+        "field": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "index",
+        "message"
+      ]
+    },
+    "OrcaWorktreeDefaults_66": {
+      "type": "object",
+      "properties": {
+        "sharedDirectories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "SetupConfig_67": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "anyOf": [
+            {
+              "const": "local"
+            },
+            {
+              "const": "yaml"
+            },
+            {
+              "const": "both"
+            }
+          ]
+        },
+        "command": {
+          "type": "string"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "const": "setup"
+            },
+            {
+              "const": "default-tabs"
+            },
+            {
+              "const": "setup-and-default-tabs"
+            }
+          ]
+        }
+      },
+      "required": [
+        "source",
+        "command",
+        "kind"
+      ]
+    },
+    "Object_68": {
+      "type": "object",
+      "properties": {
+        "contentHash": {
+          "type": "string"
+        },
+        "scriptContent": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "contentHash",
+        "scriptContent"
+      ]
+    },
+    "Object_69": {
+      "type": "object",
+      "properties": {
+        "contentHash": {
+          "type": "string"
+        },
+        "scriptContent": {
+          "type": "string"
+        },
+        "sharedFolder": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "contentHash",
+        "scriptContent"
+      ]
+    },
+    "Object_70": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "hasHooks": {
+          "type": "boolean"
+        },
+        "hooks": {
+          "type": "null"
+        },
+        "mayNeedUpdate": {
+          "type": "boolean"
+        },
+        "unavailable": {
+          "not": {}
+        }
+      },
+      "required": [
+        "status",
+        "hasHooks",
+        "hooks",
+        "mayNeedUpdate"
+      ]
+    },
+    "Object_71": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "const": "error"
+        },
+        "hasHooks": {
+          "type": "boolean"
+        },
+        "hooks": {
+          "type": "null"
+        },
+        "mayNeedUpdate": {
+          "type": "boolean"
+        },
+        "unavailable": {
+          "anyOf": [
+            {
+              "const": "wsl-distro-stopped"
+            },
+            {
+              "const": "wsl-distro-unverifiable"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "hasHooks",
+        "hooks",
+        "mayNeedUpdate",
+        "unavailable"
+      ]
+    },
+    "Object_72": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "const": "ok"
+        },
+        "hasHooks": {
+          "type": "boolean"
+        },
+        "hooks": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/OrcaHooks_60"
+            }
+          ]
+        },
+        "mayNeedUpdate": {
+          "type": "boolean"
+        },
+        "unavailable": {
+          "not": {}
+        }
+      },
+      "required": [
+        "status",
+        "hasHooks",
+        "hooks",
+        "mayNeedUpdate"
+      ]
+    },
+    "SetupScriptImportCandidate_73": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "anyOf": [
+            {
+              "enum": [
+                "codex",
+                "capy",
+                "copilot",
+                "cursor",
+                "devcontainer"
+              ]
+            },
+            {
+              "enum": [
+                "superset",
+                "capy",
+                "copilot",
+                "cursor",
+                "devcontainer"
+              ]
+            },
+            {
+              "enum": [
+                "conductor",
+                "capy",
+                "copilot",
+                "cursor",
+                "devcontainer"
+              ]
+            },
+            {
+              "enum": [
+                "cmux",
+                "capy",
+                "copilot",
+                "cursor",
+                "devcontainer"
+              ]
+            },
+            {
+              "enum": [
+                "package-manager",
+                "capy",
+                "copilot",
+                "cursor",
+                "devcontainer"
+              ]
+            }
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "setup": {
+          "type": "string"
+        },
+        "archive": {
+          "type": "string"
+        },
+        "unsupportedFields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "provider",
+        "label",
+        "files",
+        "setup"
+      ]
+    },
+    "Object_74": {
+      "type": "object",
+      "properties": {
+        "localContent": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "sharedContent": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "effectiveContent": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "localFilePath": {
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "const": "local"
+            },
+            {
+              "const": "none"
+            },
+            {
+              "const": "shared"
+            }
+          ]
+        },
+        "localUntracked": {
+          "const": true
+        },
+        "status": {
+          "const": "error"
+        },
+        "refusedWslDistro": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "localContent",
+        "sharedContent",
+        "effectiveContent",
+        "localFilePath",
+        "source"
+      ]
+    },
+    "Object_75": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "const": true
+        }
+      },
+      "required": [
+        "ok"
+      ]
+    },
+    "repo.list": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Object_1"
+        },
+        {
+          "$ref": "#/$defs/Object_2"
+        },
+        {
+          "$ref": "#/$defs/Object_35"
+        }
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code and seen-live; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:42",
+      "x-bundle-offset": 11856268
+    },
+    "repo.sparsePresets": {
+      "$ref": "#/$defs/Object_36",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:114",
+      "x-bundle-offset": 11857460
+    },
+    "repo.saveSparsePreset": {
+      "$ref": "#/$defs/Object_38",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:122",
+      "x-bundle-offset": 11857597
+    },
+    "repo.add": {
+      "$ref": "#/$defs/Object_39",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:134",
+      "x-bundle-offset": 11857797
+    },
+    "repo.addRemote": {
+      "$ref": "#/$defs/Object_40",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:146",
+      "x-bundle-offset": 11857944
+    },
+    "repo.create": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Object_41"
+        },
+        {
+          "$ref": "#/$defs/Object_42"
+        }
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:154",
+      "x-bundle-offset": 11858067
+    },
+    "repo.gitAvailable": {
+      "$ref": "#/$defs/Object_45",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:164",
+      "x-bundle-offset": 11858204
+    },
+    "repo.clone": {
+      "$ref": "#/$defs/Object_46",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:170",
+      "x-bundle-offset": 11858335
+    },
+    "repo.checkCloneTarget": {
+      "$ref": "#/$defs/Object_47",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:186",
+      "x-bundle-offset": 11858491
+    },
+    "repo.show": {
+      "$ref": "#/$defs/Object_50",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:192",
+      "x-bundle-offset": 11858625
+    },
+    "repo.update": {
+      "$ref": "#/$defs/Object_51",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:203",
+      "x-bundle-offset": 11858764
+    },
+    "repo.rm": {
+      "$ref": "#/$defs/Object_52",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:217",
+      "x-bundle-offset": 11858899
+    },
+    "repo.reorder": {
+      "$ref": "#/$defs/Object_53",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:223",
+      "x-bundle-offset": 11859003
+    },
+    "repo.setBaseRef": {
+      "$ref": "#/$defs/Object_54",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:229",
+      "x-bundle-offset": 11859118
+    },
+    "repo.baseRefDefault": {
+      "$ref": "#/$defs/BaseRefDefaultResult_55",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:240",
+      "x-bundle-offset": 11859257
+    },
+    "repo.searchRefs": {
+      "$ref": "#/$defs/RuntimeRepoSearchRefs_56",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:246",
+      "x-bundle-offset": 11859381
+    },
+    "repo.hooks": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Object_58"
+        },
+        {
+          "$ref": "#/$defs/Object_59"
+        }
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:266",
+      "x-bundle-offset": 11859616
+    },
+    "repo.hooksCheck": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Object_70"
+        },
+        {
+          "$ref": "#/$defs/Object_71"
+        },
+        {
+          "$ref": "#/$defs/Object_72"
+        }
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:272",
+      "x-bundle-offset": 11859722
+    },
+    "repo.setupScriptImports": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SetupScriptImportCandidate_73"
+      },
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:279",
+      "x-bundle-offset": 11859856
+    },
+    "repo.issueCommandRead": {
+      "$ref": "#/$defs/Object_74",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:285",
+      "x-bundle-offset": 11859992
+    },
+    "repo.issueCommandWrite": {
+      "$ref": "#/$defs/Object_75",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/projects/repo.ts:292",
+      "x-bundle-offset": 11860150
+    }
+  }
+}

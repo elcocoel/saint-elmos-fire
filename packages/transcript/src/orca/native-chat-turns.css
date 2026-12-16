@@ -1,0 +1,107 @@
+/* The looks of Orca's turn bar and reasoning row, from
+ * stablyai/orca @ ccd4592 (MIT License, Copyright (c) 2026 Lovecast Inc.; THIRD-PARTY-NOTICES.md):
+ *   NativeChatWorkingStatus.tsx: min-h-8, a bottom rule, text-sm in the chat's faint foreground, tabular
+ *     figures, gap-1; settled, a full-width button that strengthens on hover, its caret (size-3.5) turning
+ *     a quarter when open;
+ *   NativeChatReasoningRow.tsx / NativeChatReasoningDisclosure.tsx: min-h-6, gap-1.5, py-0.5, rounded-md,
+ *     the brain mark, the headline truncated, the caret shown on hover or when open; the body mt-1,
+ *     max-h-80, indented pl-5.5, in the faint foreground.
+ * Orca's faint foreground is --text-tertiary here, its strong one --text-primary. Orca sets these rows in
+ * text-sm like its tool runs and notices; here all of them take the item type (--type-item), one language.
+ */
+
+.fm-turn-bar {
+  display: flex;
+  width: 100%;
+  min-height: var(--space-8);
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+  border-bottom: var(--stroke) solid var(--hairline);
+  background: transparent;
+  color: var(--text-tertiary);
+  font: var(--type-item);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.fm-turn-bar--toggle { cursor: pointer; }
+.fm-turn-bar--toggle:hover { color: var(--text-primary); }
+.fm-turn-bar--toggle:focus-visible { outline: 0; box-shadow: inset 0 0 0 var(--stroke-heavy) var(--border-focus); }
+.fm-turn-bar-caret {
+  width: var(--icon-menu);
+  height: var(--icon-menu);
+  flex: none;
+  transition: rotate var(--touch-duration) var(--touch-ease-color);
+}
+.fm-turn-bar[aria-expanded='true'] .fm-turn-bar-caret { rotate: 90deg; }
+.fm-turn-bar[data-verdict='failedAfter'] { color: var(--status-error); }
+/* Fire: the bar's wall-clock time, pushed to its far right in the secondary tone; it keeps the line's height. */
+.fm-turn-bar-clock {
+  margin-left: auto;
+  padding-left: var(--space-2);
+  flex: none;
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fm-reasoning { min-width: 0; margin: 0 0 var(--space-2); color: var(--text-tertiary); font: var(--type-item); }
+.fm-reasoning-head {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--space-6);
+  align-items: center;
+  gap: calc(var(--space-1) * 1.5);
+  padding: calc(var(--space-1) / 2) 0;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fm-reasoning-head:focus-visible { outline: 0; box-shadow: inset 0 0 0 var(--stroke-heavy) var(--border-focus); }
+.fm-reasoning-icon { width: var(--icon-menu); height: var(--icon-menu); flex: none; }
+.fm-reasoning-headline { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color var(--touch-duration) var(--touch-ease-color); }
+.fm-reasoning-head:hover .fm-reasoning-headline { color: var(--text-secondary); }
+.fm-reasoning-caret {
+  width: var(--icon-menu);
+  height: var(--icon-menu);
+  flex: none;
+  opacity: 0;
+  transition: opacity var(--touch-duration) var(--touch-ease-color), rotate var(--touch-duration) var(--touch-ease-color);
+}
+.fm-reasoning-head:hover .fm-reasoning-caret,
+.fm-reasoning-head:focus-visible .fm-reasoning-caret,
+.fm-reasoning[data-open] .fm-reasoning-caret { opacity: 1; }
+.fm-reasoning[data-open] .fm-reasoning-caret { rotate: 90deg; }
+.fm-reasoning-body {
+  max-height: 20rem;
+  margin-top: var(--space-1);
+  overflow-y: auto;
+  padding-left: calc(var(--space-5) + var(--space-1) / 2);
+  color: var(--text-tertiary);
+  font: var(--type-item);
+}
+.fm-reasoning-plain { white-space: pre-wrap; }
+.fm-reasoning-body p,
+.fm-reasoning-body li { color: inherit; font: inherit; }
+
+.fm-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fm-turn-bar-caret,
+  .fm-reasoning-caret,
+  .fm-reasoning-headline { transition: none; }
+}

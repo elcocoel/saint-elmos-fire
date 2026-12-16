@@ -1,0 +1,23 @@
+{
+  "version":1,"home":"claude-code","section":"agents","kind":"list-with-details","families":["agents"],
+  "header":{"title":"Subagents","search":{"label":"Find a subagent","fields":["name","description"]},
+    "fixedGroup":{"field":"group","order":["Project","User","Session"]}},
+  "collections":[{"id":"agents","family":"agents","entity":"profile","scope":"workspace","row":{
+    "title":"name","titleMark":true,"fallback":"Subagent","excerpt":"description"}}],
+  "detail":{"blocks":[{"id":"description","label":"Description","kind":"text","field":"description"},
+    {"id":"path","label":"Source file","kind":"text","field":"path","mark":true},
+    {"id":"model","label":"Model","kind":"text","field":"defaults.model","mark":true},
+    {"id":"tools","label":"Tools","kind":"text","field":"tools","mark":true},
+    {"id":"disallowed","label":"Disallowed tools","kind":"text","field":"disallowedTools","mark":true},
+    {"id":"prompt","label":"System prompt","kind":"text","field":"prompt"},
+    {"id":"permissions","label":"Permission mode","kind":"text","field":"permissionMode","mark":true},
+    {"id":"skills","label":"Skills","kind":"text","field":"skills","mark":true},
+    {"id":"memory","label":"Memory","kind":"text","field":"memory","mark":true},
+    {"id":"isolation","label":"Isolation","kind":"text","field":"isolation","mark":true},
+    {"id":"background","label":"Background","kind":"text","field":"background","mark":true},
+    {"id":"effort","label":"Effort","kind":"text","field":"effort","mark":true}]},
+  "actions":[],
+  "states":{"empty":"No subagents configured.","noMatches":"No matching subagents.","loading":"Loading subagents…",
+    "unavailable":"Claude Code subagents are unavailable.","previewEmpty":"No additional subagent details.",
+    "actionFailed":"The subagent action failed."}
+}

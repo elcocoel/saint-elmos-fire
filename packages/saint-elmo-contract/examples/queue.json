@@ -1,0 +1,24 @@
+{
+  "title": "Orca's queue on AHP 1.1.0: queue, steer, reorder, delete, the pause after a Stop, Resume",
+  "description": "Words sent while a turn runs wait as a queued card (AHP: chat/pendingMessageSet, kind queued; a host that is idle starts the turn at once, which is Orca's queue-if-active). Steer changes the same card's kind to steering, in place. The pause and the returned holds ride _meta[\"saint-elmo/queue\"]; Resume is x-saint-elmo/queueResume.",
+  "frames": [
+    {"note": "the user speaks while the agent works: queued", "frame": {"jsonrpc": "2.0", "method": "dispatchAction", "params": {"channel": "ahp-chat:/c1", "clientSeq": 11, "action": {"type": "chat/pendingMessageSet", "kind": "queued", "id": "m1", "message": {"text": "and update the docs", "origin": {"kind": "user"}, "_meta": {"saint-elmo/origin": "voice"}}}}}},
+    {"note": "the echo", "frame": {"jsonrpc": "2.0", "method": "action", "params": {"channel": "ahp-chat:/c1", "serverSeq": 60, "origin": {"clientId": "fire-engine-7f3a", "clientSeq": 11}, "action": {"type": "chat/pendingMessageSet", "kind": "queued", "id": "m1", "message": {"text": "and update the docs", "origin": {"kind": "user"}, "_meta": {"saint-elmo/origin": "voice"}}}}}},
+    {"note": "a second card", "frame": {"jsonrpc": "2.0", "method": "dispatchAction", "params": {"channel": "ahp-chat:/c1", "clientSeq": 12, "action": {"type": "chat/pendingMessageSet", "kind": "queued", "id": "m2", "message": {"text": "also the tests", "origin": {"kind": "user"}, "_meta": {"saint-elmo/origin": "typed"}}}}}},
+    {"note": "Orca's Steer on the first card: same id, kind steering", "frame": {"jsonrpc": "2.0", "method": "dispatchAction", "params": {"channel": "ahp-chat:/c1", "clientSeq": 13, "action": {"type": "chat/pendingMessageSet", "kind": "steering", "id": "m1", "message": {"text": "and update the docs", "origin": {"kind": "user"}, "_meta": {"saint-elmo/origin": "voice"}}}}}},
+    {"note": "the host injected it into the running turn", "frame": {"jsonrpc": "2.0", "method": "action", "params": {"channel": "ahp-chat:/c1", "serverSeq": 63, "action": {"type": "chat/pendingMessageRemoved", "kind": "steering", "id": "m1"}}}},
+    {"note": "reorder", "frame": {"jsonrpc": "2.0", "method": "dispatchAction", "params": {"channel": "ahp-chat:/c1", "clientSeq": 14, "action": {"type": "chat/queuedMessagesReordered", "order": ["m2"]}}}},
+    {"note": "delete the second card", "frame": {"jsonrpc": "2.0", "method": "dispatchAction", "params": {"channel": "ahp-chat:/c1", "clientSeq": 15, "action": {"type": "chat/pendingMessageRemoved", "kind": "queued", "id": "m2"}}}},
+    {"note": "Stop", "frame": {"jsonrpc": "2.0", "method": "dispatchAction", "params": {"channel": "ahp-chat:/c1", "clientSeq": 16, "action": {"type": "chat/turnCancelled", "turnId": "t9", "duration": 5120}}}},
+    {"note": "a card that was waiting is held: the queue pauses (Orca's way); the chat's _meta changes through x-saint-elmo/queue", "frame": {"jsonrpc": "2.0", "method": "action", "params": {"channel": "ahp-chat:/c1", "serverSeq": 69, "action": {"type": "x-saint-elmo/queue", "queue": {"queuePause": {"reason": "cancelled"}, "nextQueuedMessageId": null, "cards": {"m3": {"state": "waiting", "position": 0, "paused": true, "pausedReason": "cancelled"}}}}}}},
+    {"note": "a later subscriber sees the same in the snapshot's _meta", "frame": {"jsonrpc": "2.0", "id": 30, "method": "subscribe", "params": {"channel": "ahp-chat:/c1", "_meta": {"saint-elmo/pace": "live"}}}},
+    {"note": "the snapshot shows the paused card", "frame": {"jsonrpc": "2.0", "id": 30, "result": {"snapshot": {"resource": "ahp-chat:/c1", "fromSeq": 70, "state": {
+      "resource": "ahp-chat:/c1", "title": "Fix the sidebar order", "status": 1, "modifiedAt": "2026-11-18T10:20:00.000Z", "turns": [],
+      "queuedMessages": [{"id": "m3", "kind": "queued", "message": {"text": "after the stop", "origin": {"kind": "user"}}}],
+      "_meta": {"saint-elmo/status": "idle", "saint-elmo/queue": {"queuePause": {"reason": "cancelled"}, "nextQueuedMessageId": null, "cards": {"m3": {"state": "waiting", "position": 0, "paused": true, "pausedReason": "cancelled"}}}}
+    }}}}},
+    {"note": "Resume", "frame": {"jsonrpc": "2.0", "id": 31, "method": "x-saint-elmo/queueResume", "params": {"channel": "ahp-chat:/c1"}}},
+    {"note": "resumed (false would mean it wasn't paused, not an error)", "frame": {"jsonrpc": "2.0", "id": 31, "result": {"ok": true, "resumed": true}}},
+    {"note": "the host consumes the card as the next turn", "frame": {"jsonrpc": "2.0", "method": "action", "params": {"channel": "ahp-chat:/c1", "serverSeq": 72, "action": {"type": "chat/turnStarted", "turnId": "t10", "startedAt": "2026-11-18T10:20:05.000Z", "queuedMessageId": "m3", "message": {"text": "after the stop", "origin": {"kind": "user"}}}}}}
+  ]
+}

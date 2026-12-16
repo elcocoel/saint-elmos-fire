@@ -1,0 +1,18 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1,
+  "home": "copilot",
+  "section": "copilot.timeline",
+  "kind": "thread",
+  "families": ["chats"],
+  "title": "Timeline",
+  "history": "chats.copilotTimeline",
+  "states": {
+    "select": "Select a session to view its timeline.",
+    "empty": "No messages in this session.",
+    "loading": "Loading timeline…",
+    "disconnected": "Timeline is unavailable. Check the Copilot connection.",
+    "earlierFailed": "Couldn’t load earlier messages.",
+    "retry": "Retry"
+  }
+}

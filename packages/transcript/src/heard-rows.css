@@ -1,0 +1,43 @@
+/* Fire host file (voice-input fix): a spoken row's life, drawn with the transcript's own tokens.
+   While it is heard, sent or held back its words are the secondary text tone, never the sent message's primary; Orca's
+   own row that settles it takes the same element (one key) and the primary tone. A Not sent row (only ever at
+   the live edge) says why under its words, when there is a why, and offers Send and Discard as the speech controls'
+   own round icon buttons (SpeakerTurn's SpeechButton; no sizes of their own here). */
+.fm-heard-row[data-heard='listening'] p,
+.fm-heard-row[data-heard='sending'] p,
+.fm-heard-row[data-heard='sent'] p,
+.fm-heard-row[data-heard='unsent'] p,
+.fm-heard-row[data-heard='listening'] li,
+.fm-heard-row[data-heard='sending'] li,
+.fm-heard-row[data-heard='sent'] li,
+.fm-heard-row[data-heard='unsent'] li {
+  color: var(--text-secondary);
+}
+
+/* The row holds its words and its controls apart, as an agent's row holds its speech controls (the group rhythm); the
+   transcript spaces the rows. The turn has no bottom margin of its own here, so a pull-up would lay the circles on the
+   words. */
+.fm-heard-row[data-heard='unsent'] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--rhythm-group);
+}
+
+/* Live words: while a row is heard, the end of its words that may still change is the tertiary tone. No cursor, no
+   motion: the words simply appear, and turn secondary when the pause settles them. */
+.fm-heard-row[data-heard='listening'] .fm-heard-tentative {
+  color: var(--text-tertiary);
+}
+
+.fm-heard-unsent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.fm-heard-reason {
+  font: var(--type-item);
+  color: var(--text-tertiary);
+}

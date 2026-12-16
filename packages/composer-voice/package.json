@@ -1,0 +1,8 @@
+{
+  "name": "@elmo/composer-voice",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "description": "Composer and voice: Fire's lifted web tree (moves here in step 8) and our voice pieces; vite-preset.ts builds the lift for every door."
+}

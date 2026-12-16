@@ -1,0 +1,11 @@
+{
+  "name": "@elmo/fire",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "description": "The Fire door: its page and entry. Its window is @elmo/fire-floor. Built with the shared preset (packages/composer-voice/vite-preset.ts).",
+  "scripts": {
+    "build": "NODE_OPTIONS=\"$NODE_OPTIONS --max-old-space-size=2048\" vite build"
+  }
+}

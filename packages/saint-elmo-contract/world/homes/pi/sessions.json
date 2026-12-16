@@ -1,0 +1,20 @@
+{
+  "version":1,"home":"pi","section":"sessions","kind":"list-with-details","families":["chats"],
+  "source":"https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/modes/interactive/components/session-selector.ts",
+  "header":{"title":"Resume Session","search":{"label":"Search sessions","fields":["title","launchDirectory"]},
+    "scope":{"field":"launchDirectory","options":[{"id":"workspace","label":"Current Folder"},{"id":"all","label":"All"}]},
+    "filter":{"field":"sessionNameState","label":"Name","all":"All","showLabel":true,"options":[{"value":"named","label":"Named"}]},
+    "sortPlacement":"filters","sort":[
+      {"id":"threaded","label":"Threaded","field":"updatedAt","format":"time","direction":"desc","parent":"parentChat"},
+      {"id":"recent","label":"Recent","field":"updatedAt","format":"time","direction":"desc"}]},
+  "collections":[{"id":"sessions","family":"chats","entity":"chat","open":"resume",
+    "row":{"title":"title","fallback":"(no messages)","currentChat":"Current session","metaLayout":"columns","meta":[
+      {"field":"launchDirectory","format":"folder-mark","label":"Working folder"},
+      {"field":"messageCount","format":"count","label":"Messages"},
+      {"field":"updatedAt","format":"relative-time-compact","label":"Last active"}]}}],
+  "detail":{"blocks":[]},
+  "actions":[{"id":"resume","label":"Open session","icon":"chat","command":"chats.history","slot":"row",
+    "target":{"kind":"row"},"arguments":{"limit":{"literal":1}},"onResult":"open-chat"}],
+  "states":{"empty":"No sessions found.","noMatches":"No sessions match.","loading":"Loading sessions…",
+    "unavailable":"Pi sessions are unavailable.","previewEmpty":"No session details.","actionFailed":"Could not open this session."}
+}

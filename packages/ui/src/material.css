@@ -1,0 +1,58 @@
+/* fire: the window's material layer.
+ *
+ * A theme the user makes may lay a material over the whole window (@elmo/tokens/made-themes.ts): a fine grain, brushed
+ * lines (fine horizontal streaks, as brushed metal) and a sheen (a soft diagonal light). One layer over every surface,
+ * above the content and never in the way of a click (pointer-events: none), drawn from the token layer's roles:
+ *   --texture-layer     none (off) or block            presentation.ts textureDefaults: none in every roster theme
+ *   --texture-grain     the grain's opacity             0 by default
+ *   --texture-brushed   the brushed lines' opacity      0 by default
+ *   --texture-sheen     the sheen's brightest alpha     0 by default; the made-theme gate keeps words readable under it
+ *   --texture-light-rgb the sheen's light               a made theme's mode: white in light, its text colour in dark
+ * The roster's themes leave --texture-layer at none, so this element isn't drawn at all and they look exactly as before.
+ * The grain is Fire's own (shared/web-ui/surfaces.css .se-surface-canvas::before), in soft light as Fire lays it. */
+
+.me-material {
+  display: var(--texture-layer, none);
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+}
+
+.me-material > i {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.me-material-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  opacity: var(--texture-grain, 0);
+  mix-blend-mode: soft-light;
+}
+
+/* Brushed: the same fractal noise stretched along the line (a low frequency across, a high one down), grey. */
+.me-material-brushed {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 1200 400' preserveAspectRatio='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0015 .75' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E");
+  background-size: 100% 400px; /* stretched across the window: no seam however wide it is */
+  background-repeat: repeat-y;
+  opacity: var(--texture-brushed, 0);
+  mix-blend-mode: soft-light;
+}
+
+/* The sheen: a soft light from the top left, a second fainter band across the middle, as light on metal. */
+.me-material-sheen {
+  background: linear-gradient(
+    115deg,
+    rgb(var(--texture-light-rgb, 255 255 255) / var(--texture-sheen, 0)) 0%,
+    rgb(var(--texture-light-rgb, 255 255 255) / 0) 30%,
+    rgb(var(--texture-light-rgb, 255 255 255) / calc(var(--texture-sheen, 0) * 0.55)) 52%,
+    rgb(var(--texture-light-rgb, 255 255 255) / 0) 74%
+  );
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .me-material { display: none; }
+}

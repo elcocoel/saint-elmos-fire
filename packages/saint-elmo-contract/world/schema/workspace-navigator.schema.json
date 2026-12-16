@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "workspace-navigator.schema.json",
+  "title": "Workspace navigator actions",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "home", "section", "kind", "families", "create", "open", "start"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "version": {"const": 1},
+    "home": {"type": "string"},
+    "section": {"type": "string"},
+    "kind": {"const": "workspace-navigator"},
+    "families": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+    "create": {
+      "type": "object", "additionalProperties": false,
+      "required": ["label", "caption", "command", "resultWorkspace", "form"],
+      "properties": {
+        "label": {"type": "string"},
+        "caption": {"type": "string"},
+        "command": {"type": "string"},
+        "resultWorkspace": {"type": "string"},
+        "form": {"$ref": "list-with-details.schema.json#/$defs/form"}
+      }
+    },
+    "open": {"type": "string"},
+    "start": {"type": "string"}
+  },
+  "$defs": {
+    "FolderArguments": {
+      "type": "object", "additionalProperties": false, "required": ["name"],
+      "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 200},
+                     "project": {"type": "string"}, "path": {"type": "string"}}
+    },
+    "FolderCreated": {
+      "type": "object", "additionalProperties": false, "required": ["workspace"],
+      "properties": {"workspace": {"type": "string", "x-world-kind": "workspace"}}
+    }
+  }
+}

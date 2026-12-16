@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "home": "copilot",
+  "section": "instructions",
+  "kind": "settings-form",
+  "families": [
+    "settings"
+  ],
+  "title": "Instructions",
+  "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference",
+  "inventory": "instructionScope",
+  "workspaceScoped": true,
+  "scopeLabel": "Scope",
+  "fieldNavigation": {"label": "Instruction sources"},
+  "configuredOnly": true,
+  "emptyLabel": "No custom instructions found.",
+  "groups": [
+    {"id": "instructions", "label": "Custom instruction sources", "fields": [
+      {"id":"user","kind":"list","label":"User","help":"","mark":true},
+      {"id":"repository","kind":"list","label":"Repository","help":"","mark":true},
+      {"id":"workspace","kind":"list","label":"Working directory","help":"","mark":true},
+      {"id":"plugin","kind":"list","label":"Plugin","help":"","mark":true},
+      {"id":"other","kind":"list","label":"Other sources","help":"","mark":true}
+    ]}
+  ]
+}

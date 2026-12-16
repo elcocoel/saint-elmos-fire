@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cron-arguments.schema.json",
+  "$defs": {
+    "Job": {
+      "type": "object", "required": ["job"], "additionalProperties": false,
+      "properties": {"job": {"type": "string", "minLength": 1}}
+    },
+    "Schedule": {
+      "type": "object", "required": ["profile", "name", "schedule", "prompt"], "additionalProperties": false,
+      "properties": {
+        "profile": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "schedule": {"type": "string", "minLength": 1},
+        "prompt": {"type": "string", "minLength": 1},
+        "paused": {"type": "boolean"}
+      }
+    },
+    "Enable": {
+      "type": "object", "required": ["job", "enabled"], "additionalProperties": false,
+      "properties": {"job": {"type": "string", "minLength": 1}, "enabled": {"type": "boolean"}}
+    },
+    "TemplateField": {
+      "type": "object", "required": ["id", "label", "kind"], "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"},
+        "label": {"type": "string"}, "kind": {"enum": ["text", "time", "select"]},
+        "required": {"type": "boolean"}, "default": {"type": "string"},
+        "options": {"type": "array", "items": {
+          "type": "object", "required": ["label", "value"],
+          "properties": {"label": {"type": "string"}, "value": {"type": "string"}}
+        }}
+      }
+    },
+    "Instantiate": {
+      "type": "object", "required": ["blueprint", "values"], "additionalProperties": false,
+      "properties": {
+        "blueprint": {"type": "string", "minLength": 1},
+        "values": {"type": "object", "additionalProperties": {"type": "string"}},
+        "paused": {"type": "boolean"}
+      }
+    },
+    "Created": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}},
+    "Enabled": {"type": "object", "required": ["enabled"], "properties": {"enabled": {"type": "boolean"}}},
+    "Fired": {"type": "object", "required": ["fired"], "properties": {"fired": {"const": true}}},
+    "Deleted": {"type": "object", "required": ["deleted"], "properties": {"deleted": {"const": true}}},
+    "Runs": {
+      "type": "object", "required": ["runs"],
+      "properties": {"runs": {"type": "array", "items": {"$ref": "world.schema.json#/$defs/AutomationRun"}}}
+    }
+  }
+}

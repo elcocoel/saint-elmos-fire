@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "markdown",
+  "$defs": {
+    "TabReadArgs": {
+      "type": "object",
+      "properties": {
+        "worktree": {
+          "type": "string"
+        },
+        "tabId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tabId"
+      ]
+    },
+    "TabSaveArgs": {
+      "type": "object",
+      "properties": {
+        "worktree": {
+          "type": "string"
+        },
+        "tabId": {
+          "type": "string"
+        },
+        "baseVersion": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tabId",
+        "baseVersion",
+        "content"
+      ]
+    },
+    "markdown.readTab": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "string"
+        },
+        "filePath": {
+          "type": "string"
+        },
+        "relativePath": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "isDirty": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "draft",
+            "file"
+          ]
+        },
+        "editable": {
+          "type": "boolean"
+        },
+        "readOnlyReason": {
+          "enum": [
+            "unsupported_preview",
+            "unsupported_tab",
+            "unsupported_untitled",
+            "file_too_large"
+          ]
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "byteLength": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tabId",
+        "filePath",
+        "relativePath",
+        "content",
+        "isDirty",
+        "version",
+        "source",
+        "editable"
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "markdown.saveTab": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "isDirty": {
+          "const": false
+        },
+        "content": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tabId",
+        "version",
+        "isDirty",
+        "content"
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    }
+  }
+}

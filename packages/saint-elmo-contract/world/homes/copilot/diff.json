@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "home": "copilot",
+  "section": "diff",
+  "kind": "changes-and-diff",
+  "families": [
+    "files"
+  ],
+  "header": {
+    "title": "Diff",
+    "scope": {
+      "label": "Branch",
+      "field": "branch",
+      "format": "branch"
+    }
+  },
+  "collections": [
+    {
+      "family": "files",
+      "entity": "gitStatus",
+      "workspace": "workspace",
+      "items": "entries",
+      "order": "source",
+      "row": {
+        "path": "path",
+        "pathMark": true,
+        "priorPath": "oldPath",
+        "area": "area",
+        "status": "status",
+        "added": "added",
+        "removed": "removed",
+        "statuses": {
+          "added": {
+            "label": "Added",
+            "mark": "A",
+            "tone": "add"
+          },
+          "modified": {
+            "label": "Modified",
+            "mark": "M",
+            "tone": "change"
+          },
+          "deleted": {
+            "label": "Deleted",
+            "mark": "D",
+            "tone": "remove"
+          },
+          "renamed": {
+            "label": "Renamed",
+            "mark": "R",
+            "tone": "change"
+          },
+          "copied": {
+            "label": "Copied",
+            "mark": "C",
+            "tone": "change"
+          },
+          "untracked": {
+            "label": "Untracked",
+            "mark": "U",
+            "tone": "add"
+          },
+          "conflicted": {
+            "label": "Conflict",
+            "mark": "!",
+            "tone": "remove"
+          },
+          "unmerged": {
+            "label": "Conflict",
+            "mark": "!",
+            "tone": "remove"
+          },
+          "type-changed": {
+            "label": "Type changed",
+            "mark": "T",
+            "tone": "change"
+          }
+        }
+      },
+      "groups": [
+        {
+          "id": "files",
+          "label": "Files",
+          "areas": [
+            "unstaged",
+            "untracked",
+            "conflicted"
+          ]
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "read",
+      "label": "Open diff",
+      "command": "git.copilotDiff",
+      "slot": "selection",
+      "target": "workspace",
+      "arguments": {
+        "filePath": {
+          "from": "row",
+          "field": "path"
+        }
+      }
+    }
+  ],
+  "diff": {
+    "action": "read",
+    "label": "File diff",
+    "before": "originalContent",
+    "after": "modifiedContent",
+    "when": [
+      {
+        "source": {
+          "from": "result",
+          "field": "kind"
+        },
+        "in": [
+          "text"
+        ]
+      }
+    ]
+  },
+  "states": {
+    "loading": "Loading changes\u2026",
+    "empty": "No file changes.",
+    "unavailable": "No Git working tree selected.",
+    "diffLoading": "Loading diff\u2026",
+    "noDiff": "No diff available for this file.",
+    "actionFailed": "The action could not be completed."
+  }
+}

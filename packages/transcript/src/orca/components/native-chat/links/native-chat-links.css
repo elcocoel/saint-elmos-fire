@@ -1,0 +1,32 @@
+/* Ported from stablyai/orca @ ccd4592: the look of src/renderer/src/components/link-actions/LinkActionPopover.tsx (the
+ * popover w-max min-w-52 max-w-[min(21rem,100vw-1rem)] p-1; its head mb-0.5 border-b px-1.5 py-0.5, the path in mono
+ * text-xs muted, two lines at most, broken anywhere, an xs icon button to copy it; each row h-8 gap-1.5 px-1.5 text-13px,
+ * its shortcut keys on the right, an external-link glyph for Reveal).
+ * MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
+ * Changes: the overlay language (overlay.css: its surface, rows and controls) and Fire's
+ * tokens; 13rem and 21rem as sums of --s12 and --s4; the menu layer; the window edge is kept by the
+ * component's placement (8 px), not a viewport width. */
+
+.fm-link-actions {
+  position: fixed;
+  z-index: var(--layer-menu);
+  width: max-content;
+  min-width: calc(var(--s12) * 4 + var(--s4));
+  max-width: calc(var(--s12) * 7);
+  gap: 0;
+}
+
+.fm-link-actions-path {
+  display: -webkit-box;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  word-break: break-all;
+}
+.fm-link-actions-copy { flex-shrink: 0; padding: 0; color: var(--type-item-secondary-tone); }
+.fm-link-actions-copy svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-link-actions-row .fm-overlay-item-name { flex: 1; }
+.fm-link-actions-keys { flex-shrink: 0; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }

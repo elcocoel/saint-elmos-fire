@@ -1,0 +1,28 @@
+{
+  "home": "gemini",
+  "provider": "gemini-cli",
+  "version": "0.71.1",
+  "nativeContract": "https://geminicli.com/docs/reference/configuration/",
+  "families": {
+    "files": {"entities":["MemorySource"],"commands":["files.gemini.readMemory"],"source":["Gemini CLI /memory list","Gemini CLI GEMINI.md"]},
+    "chats": {"entities": ["ModelChoice"], "commands": ["chats.setOption"], "source": ["Gemini CLI ACP session configuration", "Gemini CLI /model and user settings model.name"]},
+    "plugins": {
+      "entities": ["Plugin"],
+      "commands": ["plugins.gemini.setEnabled"],
+      "source": ["Gemini CLI /extensions list", "Gemini CLI extensions enable and disable"]
+    },
+    "agents": {
+      "entities": ["Profile", "SessionUsage"],
+      "source": ["Gemini CLI /agents list", "Gemini CLI agents/*.md", "Gemini CLI /stats", "Gemini CLI conversation journal"]
+    },
+    "workspaces": {
+      "entities": ["Workspace", "WorkspaceDirectory"],
+      "source": ["Gemini CLI projects.json", "Gemini CLI /directory show"]
+    },
+    "settings": {
+      "entities": ["SettingsForm", "SettingsScope", "PermissionScope", "AuthScope"],
+      "commands": ["settings.gemini.update", "auth.gemini.open"],
+      "source": ["Gemini CLI /settings", "Gemini CLI getSettingsSchema()", "Gemini CLI settings.json", "Gemini CLI /permissions trust", "Gemini CLI /policies list"]
+    }
+  }
+}

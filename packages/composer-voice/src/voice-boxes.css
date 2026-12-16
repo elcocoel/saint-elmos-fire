@@ -1,0 +1,104 @@
+/* fire host file: Voice settings' voice boxes (VoiceBoxes.tsx), a copy of Orca's Speech Model rows
+ * (VoiceSpeechModelSection.tsx: py-2.5 rows, a 16px check slot, the name, 10px tags, the size, an 11px line, greyed at
+ * 50% until installed) in the overlay language and Fire's settings card. Every value is a token. */
+
+/* Fire's card it stands in for, hidden while it does */
+.voice-settings-card-stack > [data-fm-replaced='voice-boxes'] { display: none; }
+
+.fm-voice-boxes-body { display: flex; flex-direction: column; gap: 0; }
+.fm-voice-box { display: flex; flex-direction: column; }
+/* the row, and beside it (Orca's action column) the Download or Cancel button */
+.fm-voice-box-row { display: flex; min-width: 0; align-items: center; gap: var(--space-2); }
+
+.fm-voice-box-pick {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: flex-start;
+  gap: calc(var(--space-2) + var(--space-1) / 2);
+  padding: calc(var(--space-2) + var(--space-1) / 2) var(--space-2);
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  text-align: left;
+  cursor: pointer;
+}
+.fm-voice-box-pick:hover:not(:disabled) { background: var(--overlay-item-hover); }
+.fm-voice-box-pick:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-voice-box-pick:disabled { cursor: progress; }
+/* Orca: a local model not installed is greyed (its row; the button beside it stays at full strength) */
+.fm-voice-box[data-installed='false'] .fm-voice-box-pick,
+.fm-voice-box[data-locked='true'] .fm-voice-box-pick { opacity: var(--opacity-disabled); }
+
+.fm-voice-box-mark { display: flex; width: var(--space-4); height: var(--space-4); flex: none; align-items: center; justify-content: center; margin-top: calc(var(--space-1) / 2); }
+.fm-voice-box-mark svg { width: var(--icon-md); height: var(--icon-md); }
+.fm-voice-box[data-locked='true'] .fm-voice-box-mark { color: var(--type-item-secondary-tone); }
+
+.fm-voice-box-body { display: grid; min-width: 0; flex: 1; gap: calc(var(--space-1) / 2); }
+.fm-voice-box-head { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: calc(var(--space-1) * 1.5); }
+.fm-voice-box-name { color: var(--type-item-tone); font: var(--type-item); font-weight: var(--font-weight-medium); }
+.fm-voice-box-tag {
+  padding: calc(var(--space-1) / 4) var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--surface-muted);
+  color: var(--type-item-secondary-tone);
+  font: var(--type-badge);
+}
+.fm-voice-box-tag[data-tag='recommended'] { background: rgb(var(--status-success-rgb) / 0.16); color: var(--status-success); }
+.fm-voice-box-size { color: var(--text-tertiary); font: var(--type-badge); font-weight: var(--font-weight-normal); }
+.fm-voice-box-line { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); font-variant-numeric: tabular-nums; }
+/* a download on its way reads at full strength in its greyed row; a failure is said in the engine's words */
+.fm-voice-box[data-download] .fm-voice-box-pick { opacity: 1; }
+.fm-voice-box-line[data-failed='true'] { color: var(--status-error); }
+
+/* Superwhisper's "Download · <size>"; Orca's "Cancel" while it downloads */
+.fm-voice-box-download {
+  flex: none;
+  align-self: center;
+  margin-right: var(--space-2);
+  padding: calc(var(--space-1) / 2) var(--space-2);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fm-voice-box-download:hover { background: var(--overlay-item-hover); }
+.fm-voice-box-download:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+
+.fm-voice-box-note {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  padding: 0 var(--space-2) 0 calc(var(--space-2) * 2 + var(--space-4));
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+}
+.fm-voice-box-note p { margin: 0; }
+
+/* The downloads list's card shares the host with the boxes: the same divider as between cards. */
+.se-floating-surface.settings-popup-surface .fm-voice-boxes-host > * + * {
+  margin: var(--overlay-padding) calc(-1 * var(--overlay-padding)) 0;
+  padding: var(--overlay-padding) var(--overlay-padding) 0;
+  border-top: var(--overlay-divider);
+}
+.fm-voice-boxes-host > .fr-downloads-card .settings-card__body { padding-inline: var(--overlay-item-padding-inline, var(--space-2)); }
+
+/* Alpha's one Voice page (AlphaVoice.tsx): three labelled groups in one card, the languages as chips */
+.fm-alpha-voice-label { margin: var(--space-2) 0 var(--space-1); padding-inline: var(--space-2); font: var(--type-meta); color: var(--type-item-secondary-tone); }
+.fm-alpha-voice-label:first-child { margin-top: 0; }
+.fm-alpha-voice-languages { display: flex; flex-wrap: wrap; gap: var(--space-1); padding-inline: var(--space-2); }
+
+/* "Add a voice" (OwnVoices.tsx), on the rows' text edge: the buttons, or the chosen file's name and language */
+.fm-own-voices { display: grid; gap: var(--rhythm-item); padding: var(--space-2) var(--space-2) var(--space-2) calc(var(--space-2) * 2 + var(--space-4) + var(--space-1) / 2); }
+.fm-own-voices p { margin: 0; }
+.fm-own-voice-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.fm-own-voice-form { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--rhythm-item) var(--space-3); }
+.fm-own-voice-form > :is(.fm-own-voice-file, .fm-own-voice-buttons) { grid-column: 1 / -1; }
+.fm-own-voice-file { overflow-wrap: anywhere; }
+.fm-own-voice-form > label { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+.fm-own-voice-form > input { min-width: 0; height: var(--overlay-control-height); padding: 0 var(--space-2); border: 0; border-radius: var(--overlay-item-radius); color: var(--type-item-tone); font: var(--type-item); }

@@ -1,0 +1,18 @@
+{
+  "version":1,"home":"opencode","section":"models","kind":"settings-form","families":["settings"],
+  "title":"Select model",
+  "source":"https://github.com/anomalyco/opencode/blob/c0ad18b402eb2827fc1ee71c171b1177b3fc02d1/packages/tui/src/component/dialog-model.tsx",
+  "inventory":"modelScope","workspaceScoped":true,"scopeLabel":"Provider","configuredOnly":true,
+  "groups":[
+    {"id":"catalogue","fields":[
+      {"id":"models","kind":"list","label":"Models","help":""},
+      {"id":"identifiers","kind":"list","label":"Model IDs","help":"","mark":true}]},
+    {"id":"default","label":"Default model","fields":[
+      {"id":"model","kind":"text","label":"Model","help":""},
+      {"id":"price","kind":"text","label":"Price","help":"Input and output per million tokens."},
+      {"id":"inputs","kind":"list","label":"Input","help":""},
+      {"id":"context","kind":"number","label":"Context limit","help":""},
+      {"id":"output","kind":"number","label":"Output limit","help":""},
+      {"id":"variants","kind":"list","label":"Variants","help":"","mark":true}]}
+  ]
+}

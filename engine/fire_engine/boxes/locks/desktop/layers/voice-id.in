@@ -1,0 +1,4 @@
+# Voice ID's encoder (SpeechBrain's ECAPA on CPU torch): installed when someone records their voice.
+speechbrain==1.1.0
+torch==2.11.0
+torchaudio==2.11.0

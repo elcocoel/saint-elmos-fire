@@ -1,0 +1,59 @@
+{
+  "home": "codex",
+  "sourceUrl": "https://developers.openai.com/codex/config-reference",
+  "settings": [
+    {
+      "key": "notify",
+      "type": "strings"
+    },
+    {
+      "key": "tui.notifications",
+      "type": "booleanOrStrings"
+    },
+    {
+      "key": "tui.notification_method",
+      "type": "string",
+      "default": "auto"
+    },
+    {
+      "key": "tui.notification_condition",
+      "type": "string",
+      "default": "unfocused"
+    },
+    {
+      "key": "hooks.Stop",
+      "type": "records"
+    },
+    {
+      "key": "hooks.PermissionRequest",
+      "type": "records"
+    }
+  ],
+  "events": [
+    {
+      "kind": "finished",
+      "native": [
+        "turn/completed (completed)",
+        "agent-turn-complete"
+      ]
+    },
+    {
+      "kind": "needsInput",
+      "native": [
+        "item/commandExecution/requestApproval",
+        "item/fileChange/requestApproval",
+        "item/tool/requestUserInput",
+        "mcpServer/elicitation/request"
+      ]
+    },
+    {
+      "kind": "error",
+      "native": [
+        "turn/completed (failed)",
+        "error (terminal)"
+      ]
+    }
+  ],
+  "transport": "AHP root/sessionSummaryChanged",
+  "dataOnly": true
+}

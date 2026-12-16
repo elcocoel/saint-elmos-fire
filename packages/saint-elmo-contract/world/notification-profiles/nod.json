@@ -1,0 +1,46 @@
+{
+  "home": "nod",
+  "sourceUrl": "https://github.com/n8n-io/nod/blob/nod-v0.9.8/src/web/components/account-settings.tsx",
+  "settings": [
+    {
+      "key": "notifications",
+      "type": "permission"
+    },
+    {
+      "key": "quietHoursEnabled",
+      "type": "boolean"
+    },
+    {
+      "key": "quietStart",
+      "type": "string"
+    },
+    {
+      "key": "quietEnd",
+      "type": "string"
+    }
+  ],
+  "events": [
+    {
+      "kind": "finished",
+      "native": [
+        "GET /api/events refresh → GET /api/state turns[].status (succeeded)"
+      ]
+    },
+    {
+      "kind": "needsInput",
+      "native": [
+        "GET /api/state messages[].approval.state (pending)",
+        "GET /api/state pendingAnswerChoiceMessageIds",
+        "GET /api/state verificationRequests"
+      ]
+    },
+    {
+      "kind": "error",
+      "native": [
+        "GET /api/events refresh → GET /api/state turns[].status (failed)"
+      ]
+    }
+  ],
+  "transport": "AHP root/sessionSummaryChanged",
+  "dataOnly": true
+}

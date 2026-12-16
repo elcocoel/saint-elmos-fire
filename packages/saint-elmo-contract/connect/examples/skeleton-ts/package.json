@@ -1,0 +1,16 @@
+{
+  "name": "fire-bridge",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "A Fire bridge skeleton on AHP's own types and reducers. Runs on plain Node 22, no build step.",
+  "scripts": {
+    "start": "node --experimental-strip-types --no-warnings bridge.ts"
+  },
+  "dependencies": {
+    "@microsoft/agent-host-protocol": "1.1.0"
+  },
+  "engines": {
+    "node": ">=22.6"
+  }
+}

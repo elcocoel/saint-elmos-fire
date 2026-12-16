@@ -1,0 +1,28 @@
+{
+  "version": 1, "home": "hermes", "section": "sessions", "kind": "tree",
+  "citation": "https://github.com/NousResearch/hermes-agent/blob/ae2a81ccc00e9b7c06301523e5bb09608397149c/apps/desktop/src/app/chat/sidebar/index.tsx#L1709",
+  "families": ["chats", "history", "workspaces"],
+  "header": {
+    "title": "Sessions", "tools": [],
+    "root": {"label": "Profile", "entity": "workspace", "field": "name", "where": [{"field": "kind", "equals": "profile"}]},
+    "query": {"id": "search", "placeholder": "Search sessions…", "clear": "Clear search", "icon": "search", "fields": ["title", "cwd"]}
+  },
+  "source": {
+    "kind": "world", "entity": "sessionNavigationNode", "scope": "workspace", "key": "id", "parent": "parent",
+    "title": "title", "type": "type", "membership": "workspace", "chat": "chat", "initiallyExpanded": true,
+    "buckets": [{"id": "pinned", "label": "Pinned"}, {"id": "projects", "label": "Projects"},
+      {"id": "sessions", "label": "Sessions"}],
+    "time": "lastActiveAt"
+  },
+  "nodes": {"bucket": {}, "project": {"icon": "folder"}, "session": {"icon": "message"}},
+  "actions": [
+    {"id": "new", "slots": ["header"], "label": "New session", "icon": "add", "command": "chats.start",
+     "target": "root", "arguments": {"agent": {"literal": "hermes"}}, "resultChat": "sessionId"},
+    {"id": "open", "slots": ["session"], "label": "Open session", "command": "chats.history",
+     "target": {"entity": "chat", "field": "chat"}, "arguments": {"limit": {"literal": 1}}}
+  ],
+  "open": {"action": "open", "placement": "chat"},
+  "states": {"loading": "Loading sessions…", "empty": "No sessions yet", "emptyBranch": "No sessions yet",
+    "noMatches": "No matching sessions.", "unavailable": "Sessions are unavailable.", "noRoot": "No profiles.",
+    "actionFailed": "Couldn’t open the session."}
+}

@@ -1,0 +1,30 @@
+{
+  "version": 1, "home": "copilot", "section": "sessions", "kind": "list-with-details",
+  "families": ["chats"],
+  "header": {
+    "title": "Sessions",
+    "search": {"label": "Search sessions", "fields": ["title", "launchDirectory"]},
+    "refresh": "Refresh sessions",
+    "filter": {"label": "Source", "all": "All", "showLabel": true, "field": "sessionSource",
+      "options": [{"value": "local", "label": "Local"}]},
+    "sort": [{"id": "recent", "label": "Most recent", "field": "updatedAt", "format": "time", "direction": "desc"}]
+  },
+  "collections": [{"id": "sessions", "family": "chats", "entity": "chat",
+    "row": {"title": "title", "fallback": "Session", "currentChat": "Current session", "meta": [
+      {"field": "sessionStatus", "format": "text", "label": "Status", "showLabel": true},
+      {"field": "updatedAt", "format": "relative-time", "label": "Last updated", "showLabel": true, "empty": "—"},
+      {"field": "createdAt", "format": "date", "label": "Created", "showLabel": true, "empty": "—"},
+      {"field": "launchDirectory", "format": "location", "label": "Location", "showLabel": true, "mark": true}
+    ]}
+  }],
+  "detail": {"blocks": [{"id": "folder", "label": "Location", "kind": "text", "field": "launchDirectory", "mark": true}]},
+  "actions": [
+    {"id":"start","label":"New session","icon":"add","command":"chats.start","slot":"header",
+     "target":{"kind":"workspace"},"arguments":{"agent":{"literal":"copilot"}},"resultChat":"sessionId","onResult":"open-chat"},
+    {"id": "resume", "label": "Resume", "icon": "open", "command": "chats.history",
+     "slot": "row", "target": {"kind": "row"}, "arguments": {"limit": {"literal": 1}}, "onResult": "open-chat"}
+  ],
+  "states": {"empty": "No sessions.", "noMatches": "No matching sessions.", "loading": "Loading sessions…",
+    "unavailable": "Sessions are unavailable.", "previewEmpty": "No session details.",
+    "actionFailed": "Couldn’t resume the session."}
+}

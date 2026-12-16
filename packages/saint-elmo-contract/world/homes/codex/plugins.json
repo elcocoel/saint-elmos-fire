@@ -1,0 +1,98 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1,
+  "home": "codex",
+  "section": "plugins",
+  "kind": "gallery",
+  "source": "https://learn.chatgpt.com/docs/skills-and-plugins",
+  "families": ["plugins"],
+  "header": {
+    "title": "Plugins",
+    "search": {"label": "Search plugins", "fields": ["name", "description", "marketplace", "group"]},
+    "facets": [
+      {"id": "marketplace", "label": "Marketplace", "field": "marketplace", "all": "All marketplaces"},
+      {"id": "category", "label": "Category", "field": "group", "all": "All categories"}
+    ]
+  },
+  "collections": [
+    {"id": "plugins", "family": "plugins", "entity": "plugin",
+      "row": {"title": "name", "fallback": "Plugin", "excerpt": "description", "metaSeparator": "dot",
+        "meta": [
+          {"field": "publisher", "label": "Developer", "format": "text"},
+          {"field": "group", "label": "Category", "format": "text"}
+        ]}}
+  ],
+  "detail": {
+    "placement": "center",
+    "data": {"command": "plugins.codex.detail", "unavailable": "Couldn’t load plugin details."},
+    "fields": [
+      {"field": "publisher", "label": "Developer", "format": "text"},
+      {"field": "marketplace", "label": "Marketplace", "format": "text"},
+      {"field": "group", "label": "Category", "format": "text"},
+      {"field": "version", "label": "Version", "format": "mark"},
+      {"field": "enabled", "label": "Status", "format": "boolean", "labels": {"true": "Enabled", "false": "Disabled"},
+        "when": {"field": "installed", "in": [true]}},
+      {"field": "types", "label": "Capabilities", "format": "text-list"},
+      {"field": "skills", "label": "Skills", "format": "text-list", "mark": true},
+      {"field": "apps", "label": "Apps", "format": "text-list"},
+      {"field": "mcpServers", "label": "MCP servers", "format": "text-list", "mark": true},
+      {"field": "hooks", "label": "Hooks", "format": "text-list", "mark": true},
+      {"field": "scheduledTasks", "label": "Scheduled", "format": "text-list"}
+    ],
+    "blocks": [{"id": "about", "kind": "text", "label": "About", "field": "description"}]
+  },
+  "actions": [
+    {"id": "install", "label": "Install", "icon": "add", "appearance": "primary", "command": "plugins.codex.install",
+      "slot": "detail", "target": {"kind": "row"}, "when": [{"field": "installable", "in": [true]}],
+      "onResult": "refresh"},
+    {"id": "uninstall", "label": "Uninstall", "command": "plugins.codex.uninstall",
+      "slot": "detail", "target": {"kind": "row"}, "when": [{"field": "installed", "in": [true]}],
+      "onResult": "refresh"}
+  ],
+  "states": {"loading": "Loading plugins…", "empty": "No plugins to show.", "noMatches": "No matching plugins.",
+    "unavailable": "Failed to load plugins.", "previewEmpty": "Select a plugin.", "actionFailed": "Couldn’t update this plugin."},
+  "gallery": {
+    "card": {"image": "artwork", "source": "marketplace", "badges": [
+      {"id": "installed", "label": "Installed", "tone": "positive", "when": {"field": "installed", "in": [true]}},
+      {"id": "unavailable", "label": "Unavailable", "tone": "warning", "when": {"field": "status", "in": ["Unavailable"]}}
+    ]},
+    "featured": {"rank": "featuredRank", "label": "Featured", "artwork": "artwork"},
+    "pageSize": 24,
+    "installed": {
+      "label": "Installed",
+      "browse": "Browse",
+      "collections": [
+        {"id": "installed", "family": "plugins", "entity": "plugin", "where": [{"field": "installed", "in": [true]}],
+          "row": {"title": "name", "fallback": "Plugin", "excerpt": "description", "metaSeparator": "dot",
+            "meta": [
+              {"field": "marketplace", "label": "Marketplace", "format": "text"},
+              {"field": "version", "label": "Version", "format": "mark"}
+            ]}}
+      ],
+      "detail": {
+        "placement": "center",
+        "data": {"command": "plugins.codex.detail", "unavailable": "Couldn’t load plugin details."},
+        "fields": [
+          {"field": "publisher", "label": "Developer", "format": "text"},
+          {"field": "marketplace", "label": "Marketplace", "format": "text"},
+          {"field": "group", "label": "Category", "format": "text"},
+          {"field": "version", "label": "Version", "format": "mark"},
+          {"field": "enabled", "label": "Status", "format": "boolean", "labels": {"true": "Enabled", "false": "Disabled"}},
+          {"field": "types", "label": "Capabilities", "format": "text-list"},
+          {"field": "skills", "label": "Skills", "format": "text-list", "mark": true},
+          {"field": "apps", "label": "Apps", "format": "text-list"},
+          {"field": "mcpServers", "label": "MCP servers", "format": "text-list", "mark": true},
+          {"field": "hooks", "label": "Hooks", "format": "text-list", "mark": true},
+          {"field": "scheduledTasks", "label": "Scheduled", "format": "text-list"}
+        ],
+        "blocks": [{"id": "about", "kind": "text", "label": "About", "field": "description"}]
+      },
+      "actions": [
+        {"id": "uninstall", "label": "Uninstall", "command": "plugins.codex.uninstall",
+          "slot": "detail", "target": {"kind": "row"}, "onResult": "refresh"}
+      ],
+      "states": {"loading": "Loading plugins…", "empty": "No plugins installed.", "noMatches": "No matching plugins.",
+        "unavailable": "Failed to load plugins.", "previewEmpty": "Select a plugin.", "actionFailed": "Couldn’t update this plugin."}
+    }
+  }
+}

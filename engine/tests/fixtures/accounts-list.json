@@ -1,0 +1,241 @@
+{
+ "_meta": {
+  "runtimeId": "account-1"
+ },
+ "_recorded": "Orca accounts.list {refreshUsage:false}, stablyai/orca @ ccd4592, 19 Nov 2026; emails, ids and paths replaced",
+ "id": "account-2",
+ "ok": true,
+ "result": {
+  "claude": {
+   "accounts": [
+    {
+     "authMethod": "subscription-oauth",
+     "createdAt": 1793733605716,
+     "email": "user@example.com",
+     "home": "/Users/user/Library/Application Support/orca/claude-profiles/00000000-0000-4000-8000-000000000000/home",
+     "id": "account-3",
+     "lastAuthenticatedAt": 1793733605716,
+     "managedAuthRuntime": "host",
+     "organizationName": "user@example.com's Organization",
+     "organizationUuid": "account-4",
+     "updatedAt": 1793733605716,
+     "wslDistro": null
+    }
+   ],
+   "activeAccountId": null,
+   "activeAccountIdsByRuntime": {
+    "host": null,
+    "wsl": {}
+   },
+   "systemDefaultEmail": "user@example.com",
+   "systemDefaultHome": "/Users/user/.claude",
+   "systemDefaultOrganizationUuid": "account-4"
+  },
+  "codex": {
+   "accounts": [],
+   "activeAccountId": null,
+   "activeAccountIdsByRuntime": {
+    "host": null,
+    "wsl": {}
+   },
+   "systemDefault": {
+    "authKind": "oauth",
+    "email": "user@example.com",
+    "hasAuth": true,
+    "providerAccountId": "account-5",
+    "workspaceLabel": null
+   }
+  },
+  "devin": {
+   "accounts": [],
+   "activeAccountId": null
+  },
+  "opencode": {
+   "accounts": [],
+   "activeAccountId": null
+  },
+  "rateLimits": {
+   "antigravity": {
+    "error": "Antigravity usage is not available. The Antigravity CLI (`agy`) was not found on this machine.",
+    "provider": "antigravity",
+    "session": null,
+    "status": "unavailable",
+    "updatedAt": 1795033898014,
+    "usageMetadata": {
+     "attemptedSources": [
+      "cli"
+     ],
+     "authProvenance": "host",
+     "failureKind": "cli-unavailable",
+     "source": "cli"
+    },
+    "weekly": null
+   },
+   "antigravityAccounts": [],
+   "claude": {
+    "error": null,
+    "extraUsage": null,
+    "fableWeekly": {
+     "resetDescription": "Mon 3:00 AM",
+     "resetsAt": 1795402800210,
+     "usedPercent": 11,
+     "windowMinutes": 10080
+    },
+    "monthly": null,
+    "provider": "claude",
+    "session": null,
+    "status": "ok",
+    "updatedAt": 1795033898353,
+    "usageMetadata": {},
+    "weekly": {
+     "resetDescription": "Mon 3:00 AM",
+     "resetsAt": 1795402800210,
+     "usedPercent": 54,
+     "windowMinutes": 10080
+    }
+   },
+   "claudeTarget": {
+    "runtime": "host",
+    "wslDistro": null
+   },
+   "codex": {
+    "error": null,
+    "extraUsage": {
+     "balance": 62484.31481,
+     "disabledReason": null,
+     "enabled": true,
+     "resetsAt": null,
+     "unit": "credits",
+     "unlimited": false
+    },
+    "provider": "codex",
+    "rateLimitResetCredits": {
+     "availableCount": 2,
+     "credits": [
+      {
+       "expiresAt": 1796164378454,
+       "grantedAt": 1793572378454,
+       "status": "available"
+      },
+      {
+       "expiresAt": 1797114466997,
+       "grantedAt": 1794522466997,
+       "status": "available"
+      }
+     ],
+     "nextExpiresAt": 1796164378454,
+     "totalEarnedCount": 0
+    },
+    "session": null,
+    "status": "ok",
+    "updatedAt": 1795033898627,
+    "usageMetadata": {},
+    "weekly": {
+     "resetDescription": "Fri 3:39 PM",
+     "resetsAt": 1795189169000,
+     "usedPercent": 56,
+     "windowMinutes": 10080
+    }
+   },
+   "codexTarget": {
+    "runtime": "host",
+    "wslDistro": null
+   },
+   "cursor": {
+    "error": "No Cursor sign-in on this computer \u2014 sign in with Cursor IDE or `cursor-agent login`",
+    "provider": "cursor",
+    "session": null,
+    "status": "unavailable",
+    "updatedAt": 1795033898053,
+    "usageMetadata": {
+     "failureKind": "missing-credentials"
+    },
+    "weekly": null
+   },
+   "cursorAuthConfigured": false,
+   "gemini": {
+    "error": "Gemini CLI OAuth is disabled in settings",
+    "provider": "gemini",
+    "session": null,
+    "status": "unavailable",
+    "updatedAt": 1795033897949,
+    "weekly": null
+   },
+   "grok": {
+    "error": "Not signed in to Grok \u2014 run grok login",
+    "provider": "grok",
+    "session": null,
+    "status": "unavailable",
+    "updatedAt": 1795033897948,
+    "weekly": null
+   },
+   "grokAuthConfigured": false,
+   "inactiveClaudeAccounts": [],
+   "inactiveCodexAccounts": [],
+   "kimi": {
+    "error": "Not signed in to Kimi Code",
+    "provider": "kimi",
+    "session": null,
+    "status": "unavailable",
+    "updatedAt": 1795033897960,
+    "weekly": null
+   },
+   "minimax": {
+    "error": "MiniMax session cookie not configured",
+    "provider": "minimax",
+    "session": null,
+    "status": "unavailable",
+    "updatedAt": 1795033897949,
+    "usageMetadata": {
+     "failureKind": "missing-credentials",
+     "source": "web"
+    },
+    "weekly": null
+   },
+   "minimaxApiKeyConfigured": false,
+   "minimaxCookieConfigured": false,
+   "muse": {
+    "error": "Muse usage is unavailable. The Muse CLI (`muse`) was not found on this machine.",
+    "provider": "muse",
+    "session": null,
+    "status": "unavailable",
+    "updatedAt": 1795033898014,
+    "usageMetadata": {
+     "attemptedSources": [
+      "cli"
+     ],
+     "failureKind": "cli-unavailable",
+     "source": "cli"
+    },
+    "weekly": null
+   },
+   "opencodeGo": {
+    "error": "No OpenCode Go API key or session cookie configured",
+    "monthly": null,
+    "provider": "opencode-go",
+    "session": null,
+    "status": "unavailable",
+    "updatedAt": 1795033898312,
+    "usageMetadata": {
+     "failureKind": "missing-credentials"
+    },
+    "weekly": null
+   },
+   "opencodeGoApiKeyConfigured": false,
+   "zcode": {
+    "error": "ZCode Coding Plan credentials are not configured",
+    "monthly": null,
+    "provider": "zcode",
+    "session": null,
+    "status": "unavailable",
+    "updatedAt": 1795033897948,
+    "usageMetadata": {
+     "failureKind": "missing-credentials",
+     "source": "web"
+    },
+    "weekly": null
+   },
+   "zcodePlanApiKeyConfigured": false
+  }
+ }
+}

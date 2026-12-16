@@ -1,0 +1,14 @@
+{
+  "version":1,"home":"opencode","section":"skills","kind":"list-with-details","families":["chats"],
+  "source":"https://opencode.ai/docs/skills/",
+  "header":{"title":"Skills","search":{"label":"Search skills","fields":["name","description","path"]}},
+  "collections":[{"id":"skills","family":"chats","entity":"agentSkill","scope":"workspace",
+    "row":{"title":"name","fallback":"Skill","excerpt":"description"}}],
+  "detail":{"placement":"center","fields":[{"field":"origin","label":"Source","format":"text"},{"field":"path","label":"Path","format":"mark"}],
+    "badges":[{"id":"autoinvoke","label":"Auto-invoke","when":{"field":"autoinvoke","in":[true]}}],
+    "blocks":[{"id":"description","label":"Description","kind":"text","field":"description"},
+      {"id":"source","label":"SKILL.md","kind":"text","field":"content","mark":true}]},
+  "actions":[],
+  "states":{"empty":"No skills found.","noMatches":"No matching skills.","loading":"Loading skills…",
+    "unavailable":"OpenCode could not load skills.","previewEmpty":"No skill details.","actionFailed":"OpenCode could not load this skill."}
+}

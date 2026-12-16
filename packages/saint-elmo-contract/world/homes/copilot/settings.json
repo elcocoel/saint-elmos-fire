@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "home": "copilot",
+  "section": "settings",
+  "kind": "settings-form",
+  "families": [
+    "settings"
+  ],
+  "title": "Settings",
+  "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference",
+  "categoryLabel": "Categories",
+  "searchLabel": "Search settings",
+  "commit": {
+    "command": "settings.copilot.setTheme",
+    "mode": "immediate",
+    "label": "Save"
+  },
+  "groups": [
+    {"id": "appearance", "label": "Appearance", "fields": [
+      {"id":"theme","kind":"choice","label":"Theme","help":"Color theme for the Copilot CLI.","default":"default","options":[{"value":"default","label":"Default"},{"value":"github","label":"GitHub"},{"value":"dim","label":"Dim"},{"value":"high-contrast","label":"High contrast"},{"value":"colorblind","label":"Colorblind"}]}
+    ]},
+    {"id": "timeline", "label": "Timeline", "fields": [
+      {"id":"renderMarkdown","kind":"toggle","label":"Render Markdown","help":""},
+      {"id":"renderHexColors","kind":"toggle","label":"Render hex colors","help":""},
+      {"id":"inlineImages","kind":"toggle","label":"Inline images","help":""},
+      {"id":"inlineImageLiveWindow","kind":"number","label":"Inline image live window","help":""},
+      {"id":"scrollbar","kind":"toggle","label":"Scrollbar","help":""},
+      {"id":"pinnedPrompts","kind":"toggle","label":"Pinned prompts","help":""},
+      {"id":"showReasoning","kind":"toggle","label":"Show reasoning","help":""},
+      {"id":"showTimestamps","kind":"toggle","label":"Show timestamps","help":""},
+      {"id":"showToolDurations","kind":"toggle","label":"Show tool durations","help":""}
+    ]},
+    {"id": "input", "label": "Input", "fields": [
+      {"id":"mouse","kind":"toggle","label":"Mouse","help":""},
+      {"id":"copyOnSelect","kind":"toggle","label":"Copy on select","help":""},
+      {"id":"copyOnCodeBlockClick","kind":"toggle","label":"Copy on code block click","help":""},
+      {"id":"compactPaste","kind":"toggle","label":"Compact paste","help":""},
+      {"id":"commandHistoryMaxSize","kind":"number","label":"Command history size","help":""},
+      {"id":"shellShortcut","kind":"toggle","label":"Shell shortcut","help":""},
+      {"id":"editorMode","kind":"text","label":"Editor mode","help":""}
+    ]},
+    {"id": "footer", "label": "Footer & status line", "fields": [
+      {"id":"footer.showSchedules","kind":"toggle","label":"Show schedules","help":""}
+    ]},
+    {"id": "sidebar", "label": "Sidebar", "fields": [
+      {"id":"sidebar.enabled","kind":"toggle","label":"Sidebar enabled","help":""},
+      {"id":"sidebar.showResumableSessions","kind":"toggle","label":"Show resumable sessions","help":""},
+      {"id":"sidebar.showHeaderButtons","kind":"toggle","label":"Show header buttons","help":""},
+      {"id":"sidebar.showCloseButton","kind":"toggle","label":"Show close button","help":""},
+      {"id":"sidebar.hoverFocus","kind":"toggle","label":"Hover focus","help":""},
+      {"id":"sidebar.coloredHints","kind":"toggle","label":"Colored hints","help":""},
+      {"id":"sidebar.accentActiveSession","kind":"toggle","label":"Accent active session","help":""},
+      {"id":"sidebar.exitClosesSession","kind":"toggle","label":"Exit closes session","help":""},
+      {"id":"sidebar.ctrlCClosesSession","kind":"toggle","label":"Ctrl+C closes session","help":""}
+    ]},
+    {"id": "startup", "label": "Startup & alerts", "fields": [
+      {"id":"banner","kind":"toggle","label":"Show banner","help":""},
+      {"id":"bannerStyle","kind":"text","label":"Banner style","help":""},
+      {"id":"companyAnnouncements","kind":"toggle","label":"Company announcements","help":""},
+      {"id":"beep","kind":"toggle","label":"Beep","help":""},
+      {"id":"beepOnSchedule","kind":"toggle","label":"Beep on schedule","help":""},
+      {"id":"notifications", "unified": "notifications","kind":"toggle","label":"Notifications","help":""},
+      {"id":"terminalNotifications", "unified": "notifications","kind":"toggle","label":"Terminal notifications","help":""},
+      {"id":"updateTerminalTitle","kind":"toggle","label":"Update terminal title","help":""},
+      {"id":"terminalProgress","kind":"toggle","label":"Terminal progress","help":""},
+      {"id":"taskbarPresence","kind":"toggle","label":"Taskbar presence","help":""}
+    ]},
+    {"id": "accessibility", "label": "Accessibility", "fields": [
+      {"id":"screenReader","kind":"toggle","label":"Screen reader","help":""},
+      {"id":"streamerMode","kind":"toggle","label":"Streamer mode","help":""}
+    ]},
+    {"id": "model", "label": "Model", "fields": [
+      {"id":"model","kind":"text","label":"Default model","help":"","mark":true},
+      {"id":"autoTier","kind":"text","label":"Auto routing profile","help":""},
+      {"id":"effortLevel","kind":"text","label":"Reasoning effort","help":""},
+      {"id":"contextTier","kind":"text","label":"Context tier","help":""}
+    ]},
+    {"id": "plan", "label": "Plan mode", "fields": [
+      {"id":"planModel","kind":"text","label":"Plan model","help":"","mark":true},
+      {"id":"planEffortLevel","kind":"text","label":"Plan reasoning effort","help":""},
+      {"id":"planContextTier","kind":"text","label":"Plan context tier","help":""}
+    ]},
+    {"id": "subagents", "label": "Subagents", "fields": [
+      {"id":"subagents.contextManagementTools","kind":"toggle","label":"Context management tools","help":""}
+    ]},
+    {"id": "workflows", "label": "Dynamic Workflows", "fields": [
+      {"id":"workflows.maxConcurrentRuns","kind":"number","label":"Maximum concurrent runs","help":""},
+      {"id":"workflows.logPhaseNames","kind":"toggle","label":"Log phase names","help":""}
+    ]},
+    {"id": "sessions", "label": "Session management tools", "fields": [
+      {"id":"sessionManagementTools.enabled","kind":"toggle","label":"Session management tools enabled","help":""},
+      {"id":"sessionManagementTools.scope","kind":"text","label":"Scope","help":""},
+      {"id":"sessionManagementTools.list","kind":"toggle","label":"List sessions","help":""},
+      {"id":"sessionManagementTools.create","kind":"toggle","label":"Create sessions","help":""},
+      {"id":"sessionManagementTools.message","kind":"toggle","label":"Message sessions","help":""},
+      {"id":"sessionManagementTools.close","kind":"toggle","label":"Close sessions","help":""}
+    ]},
+    {"id": "behavior", "label": "Behavior", "fields": [
+      {"id":"askUser","kind":"toggle","label":"Ask user","help":""},
+      {"id":"aiSecretDetection","kind":"toggle","label":"AI secret detection","help":""},
+      {"id":"memory","kind":"toggle","label":"Memory","help":""},
+      {"id":"toolSearch","kind":"toggle","label":"Tool search","help":""},
+      {"id":"contextManagementTools","kind":"toggle","label":"Context management tools","help":""},
+      {"id":"imageGeneration","kind":"toggle","label":"Image generation","help":""},
+      {"id":"imageGenerationWatermark","kind":"toggle","label":"Image generation watermark","help":""},
+      {"id":"stream","kind":"toggle","label":"Stream","help":""},
+      {"id":"continueOnAutoMode","kind":"toggle","label":"Continue on Auto mode","help":""},
+      {"id":"stayInAutopilot","kind":"toggle","label":"Stay in Autopilot","help":""},
+      {"id":"defaultMode","kind":"choice","label":"Default mode","help":"","options":[{"value":"interactive","label":"Interactive"},{"value":"plan","label":"Plan"},{"value":"autopilot","label":"Autopilot"}]}
+    ]},
+    {"id": "hooks", "label": "Hooks", "fields": [
+      {"id":"disableAllHooks","kind":"toggle","label":"Disable all hooks","help":""},
+      {"id":"disabledHooks","kind":"list","label":"Disabled hooks","help":"","mark":true}
+    ]},
+    {"id": "git", "label": "Git", "fields": [
+      {"id":"includeCoAuthoredBy","kind":"toggle","label":"Include Co-authored-by","help":""},
+      {"id":"mergeStrategy","kind":"text","label":"Merge strategy","help":""},
+      {"id":"respectGitignore","kind":"toggle","label":"Respect .gitignore","help":""},
+      {"id":"worktreeBaseRef","kind":"text","label":"Worktree base ref","help":"","mark":true},
+      {"id":"worktreePathTemplate","kind":"text","label":"Worktree path template","help":"","mark":true}
+    ]},
+    {"id": "shell", "label": "Shell", "fields": [
+      {"id":"keepAlive","kind":"text","label":"Keep alive","help":""}
+    ]},
+    {"id": "sharing", "label": "Session sharing", "fields": [
+      {"id":"remoteExport","kind":"toggle","label":"Remote session export","help":""}
+    ]},
+    {"id": "updates", "label": "Updates", "fields": [
+      {"id":"autoUpdate","kind":"toggle","label":"Automatic updates","help":""},
+      {"id":"autoUpdatesChannel","kind":"text","label":"Update channel","help":""}
+    ]},
+    {"id": "telemetry", "label": "Telemetry", "fields": [
+      {"id":"telemetry","kind":"toggle","label":"Telemetry","help":""}
+    ]}
+  ]
+}

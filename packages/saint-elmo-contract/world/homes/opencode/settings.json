@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "home": "opencode",
+  "section": "settings",
+  "kind": "settings-form",
+  "families": ["settings"],
+  "title": "Settings",
+  "source": "https://github.com/anomalyco/opencode/blob/c0ad18b402eb2827fc1ee71c171b1177b3fc02d1/packages/tui/src/component/dialog-config.tsx",
+  "workspaceScoped": true,
+  "scopeLabel": "Configuration source",
+  "searchLabel": "Search settings",
+  "configuredOnly": true,
+  "emptyLabel": "No settings are declared in this source.",
+  "groups": [
+    {"id": "appearance", "label": "Appearance", "fields": [
+      {"id": "theme.name", "label": "Theme", "kind": "text", "default": "opencode", "help": "", "mark": true},
+      {"id": "theme.mode", "label": "Color mode", "kind": "choice", "default": "system", "help": "",
+        "options": [{"value": "system", "label": "system"}, {"value": "dark", "label": "dark"}, {"value": "light", "label": "light"}]},
+      {"id": "animations", "label": "Animations", "kind": "toggle", "default": false, "help": ""}
+    ]},
+    {"id": "sessionUi", "label": "Session", "fields": [
+      {"id": "session.sidebar", "label": "Sidebar", "kind": "choice", "default": "auto", "help": "", "options": [{"value": "hide", "label": "hide"}, {"value": "auto", "label": "auto"}]},
+      {"id": "session.scrollbar", "label": "Scrollbar", "kind": "toggle", "default": false, "help": ""},
+      {"id": "session.submitScroll", "label": "Scroll on send", "kind": "choice", "default": "bottom", "help": "",
+        "options": [{"value": "bottom", "label": "jump to latest"}, {"value": "keep", "label": "keep position"}]},
+      {"id": "session.thinking", "label": "Thinking", "kind": "choice", "default": "hide", "help": "", "options": [{"value": "hide", "label": "hide"}, {"value": "show", "label": "show"}]},
+      {"id": "session.markdown", "label": "Markdown", "kind": "choice", "default": "rendered", "help": "",
+        "options": [{"value": "source", "label": "source"}, {"value": "rendered", "label": "rendered"}]},
+      {"id": "session.grouping", "label": "Tool grouping", "kind": "choice", "default": "auto", "help": "", "options": [{"value": "none", "label": "none"}, {"value": "auto", "label": "auto"}]},
+      {"id": "session.verbosity", "label": "Verbosity", "kind": "choice", "default": "low", "help": "",
+        "options": [{"value": "low", "label": "low"}, {"value": "medium", "label": "medium"}, {"value": "high", "label": "high"}]},
+      {"id": "session.imagePreview", "label": "Transcript images", "kind": "toggle", "default": false, "help": ""},
+      {"id": "session.tps", "label": "TPS", "kind": "toggle", "default": true, "help": ""},
+      {"id": "session.newLocation", "label": "New session location", "kind": "choice", "default": "launch", "help": "",
+        "options": [{"value": "launch", "label": "launch directory"}, {"value": "inherit", "label": "active session"}]},
+      {"id": "session.permissions", "label": "Permissions", "kind": "choice", "default": "prompt", "help": "",
+        "options": [{"value": "prompt", "label": "prompt"}, {"value": "autoaccept", "label": "auto accept"}]}
+    ]},
+    {"id": "tabs", "label": "Tabs", "fields": [
+      {"id": "tabs.mode", "label": "Mode", "kind": "choice", "default": "auto", "help": "",
+        "options": [{"value": "off", "label": "off"}, {"value": "on", "label": "on"}, {"value": "auto", "label": "auto"}]},
+      {"id": "tabs.scope", "label": "Scope", "kind": "choice", "default": "cwd", "help": "", "options": [{"value": "cwd", "label": "current directory"}, {"value": "global", "label": "global"}]},
+      {"id": "tabs.layout", "label": "Layout", "kind": "choice", "default": "horizontal", "help": "",
+        "options": [{"value": "horizontal", "label": "horizontal"}, {"value": "vertical", "label": "vertical"}]},
+      {"id": "tabs.indicators", "label": "Indicators", "kind": "choice", "default": "status", "help": "",
+        "options": [{"value": "status", "label": "status icons"}, {"value": "numbers", "label": "always show numbers"}]}
+    ]},
+    {"id": "diffs", "label": "Diffs", "fields": [
+      {"id": "diffs.view", "label": "Layout", "kind": "choice", "default": "auto", "help": "",
+        "options": [{"value": "auto", "label": "auto"}, {"value": "split", "label": "split"}, {"value": "unified", "label": "unified"}]},
+      {"id": "diffs.wrap", "label": "Wrapping", "kind": "choice", "default": "word", "help": "", "options": [{"value": "none", "label": "none"}, {"value": "word", "label": "word"}]},
+      {"id": "diffs.tree", "label": "File tree", "kind": "toggle", "default": true, "help": ""},
+      {"id": "diffs.single", "label": "Single patch", "kind": "toggle", "default": false, "help": ""}
+    ]},
+    {"id": "input", "label": "Input", "fields": [
+      {"id": "scroll.speed", "unified": "terminal", "label": "Scroll speed", "kind": "number", "default": 3, "help": "", "minimum": 0.001},
+      {"id": "scroll.acceleration", "unified": "terminal", "label": "Acceleration", "kind": "toggle", "default": false, "help": ""},
+      {"id": "mouse", "label": "Mouse", "kind": "toggle", "default": true, "help": ""},
+      {"id": "prompt.editor", "label": "Editor context", "kind": "toggle", "default": true, "help": ""},
+      {"id": "prompt.paste", "label": "Large pastes", "kind": "choice", "default": "compact", "help": "", "options": [{"value": "compact", "label": "compact"}, {"value": "full", "label": "full"}]},
+      {"id": "prompt.imagePreview", "label": "Image previews", "kind": "toggle", "default": false, "help": ""},
+      {"id": "leader.timeout", "label": "Leader timeout", "kind": "number", "default": 2000, "help": "", "integer": true, "minimum": 1}
+    ]},
+    {"id": "alerts", "label": "Alerts", "fields": [
+      {"id": "attention.notifications", "unified": "notifications", "label": "Notifications", "kind": "toggle", "default": false, "help": ""},
+      {"id": "attention.sound", "unified": "notifications", "label": "Sounds", "kind": "toggle", "default": false, "help": ""},
+      {"id": "attention.volume", "unified": "notifications", "label": "Volume", "kind": "number", "default": 0.4, "help": "", "minimum": 0, "maximum": 1},
+      {"id": "highlights", "label": "Release highlights", "kind": "toggle", "default": true, "help": ""}
+    ]},
+    {"id": "terminal", "label": "Terminal", "fields": [
+      {"id": "terminal.title", "label": "Window title", "kind": "toggle", "default": true, "help": ""},
+      {"id": "terminal.copy", "unified": "terminal", "label": "Copy behavior", "kind": "choice", "default": "select", "help": "", "options": [{"value": "manual", "label": "manual"}, {"value": "select", "label": "select"}]}
+    ]},
+    {"id": "debug", "label": "Debug", "fields": [
+      {"id": "debug.devtools", "label": "Developer tools", "kind": "toggle", "default": false, "help": ""}
+    ]},
+    {"id": "source", "label": "Configuration", "fields": [
+      {"id": "configFile", "kind": "path", "label": "Config file", "help": "", "mark": true}
+    ]},
+    {"id": "general", "label": "General", "fields": [
+      {"id": "shell", "kind": "path", "label": "Shell", "help": "", "mark": true},
+      {"id": "model", "kind": "text", "label": "Model", "help": "", "mark": true},
+      {"id": "defaultAgent", "kind": "text", "label": "Default agent", "help": "", "mark": true},
+      {"id": "update", "kind": "text", "label": "Updates", "help": ""},
+      {"id": "share", "kind": "text", "label": "Sharing", "help": ""},
+      {"id": "username", "kind": "text", "label": "Username", "help": ""},
+      {"id": "timezone", "kind": "text", "label": "Time zone", "help": ""}
+    ]},
+    {"id": "session", "label": "Session", "fields": [
+      {"id": "snapshots", "kind": "toggle", "label": "Snapshots", "help": ""}
+    ]},
+    {"id": "extensions", "label": "Extensions", "fields": [
+      {"id": "mcp", "unified": "mcp", "kind": "list", "label": "MCP servers", "help": "", "mark": true},
+      {"id": "skills", "kind": "list", "label": "Skills", "help": "", "mark": true},
+      {"id": "commands", "kind": "list", "label": "Commands", "help": "", "mark": true},
+      {"id": "instructions", "kind": "list", "label": "Instructions", "help": "", "mark": true},
+      {"id": "providers", "kind": "list", "label": "Providers", "help": "", "mark": true}
+    ]}
+  ]
+}

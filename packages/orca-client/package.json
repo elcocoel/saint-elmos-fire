@@ -1,0 +1,8 @@
+{
+  "name": "@elmo/orca-client",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "description": "The page's client for the engine's Orca routes: chats, tree, watch feeds, settings, hand-off and lifecycle calls. Imported as @elmo/orca-client/…"
+}

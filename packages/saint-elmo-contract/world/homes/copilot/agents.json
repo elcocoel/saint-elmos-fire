@@ -1,0 +1,11 @@
+{
+  "version":1,"home":"copilot","section":"agents","kind":"list-with-details","families":["agents"],
+  "header":{"title":"Custom Agents","search":{"label":"Find an agent","fields":["name","label","description"]}},
+  "collections":[{"id":"agents","family":"agents","entity":"profile","scope":"workspace","row":{
+    "title":"label","fallback":"Agent","meta":[{"field":"origin","format":"text","label":"Source"}]}}],
+  "detail":{"blocks":[{"id":"description","label":"Description","kind":"text","field":"description"},
+    {"id":"path","label":"Location","kind":"text","field":"path","mark":true}]},
+  "actions":[],
+  "states":{"empty":"No custom agents.","noMatches":"No matching agents.","loading":"Loading agents…",
+    "unavailable":"Custom agents are unavailable.","previewEmpty":"No agent details.","actionFailed":"Couldn’t load agents."}
+}

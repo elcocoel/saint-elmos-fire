@@ -1,0 +1,21 @@
+{
+  "version":1,"home":"pi","section":"models","kind":"settings-form","families":["settings"],
+  "title":"Models and Thinking","source":"https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/modes/interactive/components/scoped-models-selector.ts",
+  "fieldNavigation":{"label":"Models and Thinking"},"searchLabel":"Search model settings",
+  "commit":{"command":"settings.pi.update","mode":"scope","label":"Save"},
+  "groups":[
+    {"id":"select","label":"Select Model","fields":[
+      {"id":"defaultModelRef","kind":"choice","label":"Default model","help":"Choose the default for new Pi sessions. The current session uses the model selected in Fire’s composer.",
+       "mark":true,"optionsFromReading":true,"optionSearch":"Search models"},
+      {"id":"modelCatalog","kind":"records","label":"Available models","help":"Models reported by this Pi connection."}
+    ]},
+    {"id":"thinking","label":"Thinking","fields":[
+      {"id":"defaultThinkingLevel","kind":"choice","label":"Default thinking level","help":"Thinking level for new Pi sessions. The model determines which levels it supports.","options":[
+        {"label":"off","value":"off"},{"label":"minimal","value":"minimal"},{"label":"low","value":"low"},
+        {"label":"medium","value":"medium"},{"label":"high","value":"high"},{"label":"xhigh","value":"xhigh"}]}
+    ]},
+    {"id":"scoped","label":"Scoped Models","fields":[
+      {"id":"enabledModels","kind":"list","label":"Model cycling order","help":"Model patterns, ordered as Pi cycles them. Use provider/model IDs or glob patterns."}
+    ]}
+  ]
+}

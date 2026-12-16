@@ -1,0 +1,55 @@
+.fm-launch-defaults > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+}
+.fm-launch-defaults > summary svg {
+  width: var(--space-3);
+  height: var(--space-3);
+}
+.fm-launch-defaults[open] > summary svg {
+  transform: rotate(180deg);
+}
+.fm-launch-defaults[open] > summary {
+  margin-block-end: var(--space-2);
+}
+.fm-launch-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--space-7);
+  color: var(--text-secondary);
+}
+.fm-launch-setting :is(input, select) {
+  accent-color: var(--accent);
+}
+.fm-launch-setting select {
+  background: var(--surface-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.fm-launch-setting label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.fm-launch-agents {
+  border-top: 1px solid var(--border-subtle);
+  margin-block-start: var(--space-2);
+}
+
+.fm-launch-agent-default {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.fm-launch-agent-default svg {
+  width: var(--space-3);
+  height: var(--space-3);
+}
+.fm-launch-agent-default[aria-pressed='false'] svg {
+  visibility: hidden;
+}

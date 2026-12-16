@@ -1,0 +1,40 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1,
+  "home": "codex",
+  "section": "projects",
+  "kind": "tree",
+  "citation": "https://learn.chatgpt.com/docs/environments/git-worktrees",
+  "families": ["workspaces", "chats"],
+  "header": {"title": "Projects", "tools": []},
+  "source": {
+    "kind": "world", "entity": "chat", "scope": "home",
+    "key": "id", "parent": "project", "title": "title", "type": "agent", "chat": "id",
+    "where": [{"field": "closed", "notEquals": true}, {"field": "parentChat", "present": false}],
+    "group": {"entity": "project", "title": "name", "type": "project", "includeEmpty": true,
+      "where": [{"field": "native", "equals": true}]},
+    "time": "updatedAt", "order": "recent-first", "initiallyExpanded": true,
+    "dot": {"field": "status", "values": {
+      "working": {"label": "In progress", "tone": "active"},
+      "blocked": {"label": "Needs approval", "tone": "warning"},
+      "failed": {"label": "Failed", "tone": "danger"}
+    }}
+  },
+  "nodes": {"project": {"icon": "folder"}, "codex": {}},
+  "actions": [
+    {"id": "add-project", "label": "Add project", "slots": ["header"], "icon": "add",
+      "command": "projects.codex.add", "target": "none",
+      "form": {"argument": "folder", "label": "Project folder", "submit": "Add project"}},
+    {"id": "new-chat", "label": "New chat", "slots": ["project"], "icon": "add", "inline": true,
+      "command": "chats.start", "target": {"entity": "workspace", "field": "primaryWorkspace"},
+      "arguments": {"agent": {"literal": "codex"}}, "resultChat": "sessionId"},
+    {"id": "open", "label": "Open chat", "slots": ["codex"], "command": "chats.history", "target": "node",
+      "arguments": {"limit": {"literal": 1}}}
+  ],
+  "open": {"action": "open", "placement": "chat"},
+  "states": {
+    "loading": "Loading projects…", "empty": "No projects or chats yet.", "emptyBranch": "No chats yet.",
+    "noMatches": "No chats found.", "unavailable": "Projects are unavailable.",
+    "noRoot": "No projects yet.", "actionFailed": "Codex couldn’t complete the project action."
+  }
+}

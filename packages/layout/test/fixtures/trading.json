@@ -1,0 +1,42 @@
+{
+  "id": "root",
+  "type": "column",
+  "title": "Trading",
+  "children": [
+    {
+      "id": "frame",
+      "type": "row",
+      "children": [
+        { "id": "rail", "type": "block", "content": { "block": "rail" } },
+        { "id": "panel", "type": "block", "content": { "block": "panel" } },
+        {
+          "id": "desk",
+          "type": "column",
+          "size": { "weight": 3 },
+          "children": [
+            {
+              "id": "market",
+              "type": "row",
+              "size": { "weight": 3 },
+              "children": [
+                { "id": "chart", "type": "block", "size": { "weight": 1 }, "content": { "block": "chart" } },
+                { "id": "ticket", "type": "block", "size": { "px": 300 }, "content": { "block": "ticket" } }
+              ]
+            },
+            {
+              "id": "below",
+              "type": "row",
+              "size": { "weight": 2 },
+              "children": [
+                { "id": "positions", "type": "block", "size": { "weight": 3 }, "content": { "block": "positions" } },
+                { "id": "cli", "type": "block", "size": { "weight": 2 }, "content": { "block": "cli" } }
+              ]
+            }
+          ]
+        },
+        { "id": "panes", "type": "block", "size": { "weight": 1 }, "content": { "block": "panes" } }
+      ]
+    },
+    { "id": "usage", "type": "block", "content": { "block": "usage" } }
+  ]
+}

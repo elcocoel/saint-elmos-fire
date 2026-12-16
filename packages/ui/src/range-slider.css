@@ -1,0 +1,30 @@
+.fm-volume-slider {
+  appearance: none;
+  inline-size: 9rem;
+  block-size: var(--size-row);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  touch-action: none;
+  cursor: pointer;
+}
+.fm-volume-slider:disabled { opacity: .45; cursor: default; }
+.fm-volume-slider:focus-visible { outline: 2px solid var(--accent); }
+.fm-volume-track, .fm-volume-track > span {
+  display: block;
+  block-size: var(--space-1);
+  border-radius: 999px;
+}
+.fm-volume-track { background: var(--settings-border); }
+.fm-volume-track > span { position: relative; background: var(--accent); }
+.fm-volume-track > span::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: 0;
+  top: 50%;
+  transform: translate(50%, -50%);
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+  border-radius: 50%;
+  background: var(--accent);
+}

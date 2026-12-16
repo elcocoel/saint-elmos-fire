@@ -1,0 +1,13 @@
+{
+  "version":1,"home":"claude-code","section":"checkpoints","kind":"list-with-details","families":["history"],
+  "header":{"title":"Rewind","search":{"label":"Find a checkpoint","fields":["name","prompt"]}},
+  "collections":[{"id":"checkpoints","family":"history","entity":"sessionCheckpoint","scope":"chat","row":{
+    "title":"name","fallback":"Prompt","meta":[{"field":"timestamp","format":"relative-time","label":"Sent"},
+      {"field":"group","format":"text","label":"Restore options"}]}}],
+  "detail":{"blocks":[{"id":"prompt","label":"Prompt","kind":"text","field":"prompt"},
+    {"id":"files","label":"Tracked files","kind":"text","field":"fileList","mark":true}]},
+  "actions":[],
+  "states":{"empty":"No checkpoints in this conversation.","noMatches":"No matching checkpoints.",
+    "unavailable":"Checkpoints are unavailable.","loading":"Loading checkpoints…",
+    "previewEmpty":"No additional checkpoint information.","actionFailed":"The checkpoint action failed."}
+}

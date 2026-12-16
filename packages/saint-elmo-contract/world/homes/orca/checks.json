@@ -1,0 +1,301 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1,
+  "home": "orca",
+  "section": "checks",
+  "kind": "checks-and-status",
+  "families": [
+    "hostedReview",
+    "github",
+    "gitlab"
+  ],
+  "header": {"title": "Checks", "refresh": "Refresh checks", "scopeLabel": "Branch", "revisionLabel": "Current HEAD", "reviewRevisionLabel": "Review HEAD"},
+  "collections": [
+    {
+      "family": "hostedReview",
+      "entity": "reviewChecks",
+      "scope": "scope",
+      "workspaceKind": "worktree",
+      "mode": "single",
+      "items": "checks",
+      "fields": {"title": "name", "state": "state", "target": "detailTarget", "branch": "branch", "revision": "head", "reviewRevision": "reviewHead", "reviewTitle": "reviewTitle", "reviewNumber": "reviewNumber", "reviewKind": "reviewKind", "reviewState": "reviewState", "updated": "reviewUpdatedAt", "status": "reviewStatus", "stale": "stale", "hasUpstream": "hasUpstream", "operation": "operation"},
+      "row": {
+        "title": "name",
+        "status": "status",
+        "id": [
+          "checkRunId",
+          "workflowRunId",
+          "gitlabJobId",
+          "url",
+          "name"
+        ],
+        "revision": "observedHeadSha",
+        "staleRevision": "notLatestCommitSha",
+        "started": "startedAt",
+        "finished": "completedAt"
+      }
+    }
+  ],
+  "vocabulary": {
+    "statuses": {
+      "failure": {"label": "Failed", "tone": "failure", "rank": 0, "total": "failing"},
+      "error": {"label": "Failed", "tone": "failure", "rank": 0, "total": "failing"},
+      "startup_failure": {"label": "Failed", "tone": "failure", "rank": 0, "total": "failing"},
+      "timed_out": {"label": "Timed out", "tone": "failure", "rank": 0, "total": "failing"},
+      "action_required": {"label": "Action required", "tone": "warning", "rank": 0, "total": "failing"},
+      "cancelled": {"label": "Cancelled", "tone": "cancelled", "rank": 1, "total": "cancelled"},
+      "pending": {"label": "Pending", "tone": "pending", "rank": 2, "total": "pending"},
+      "queued": {"label": "Queued", "tone": "pending", "rank": 2, "total": "pending"},
+      "in_progress": {"label": "In progress", "tone": "pending", "rank": 2, "total": "pending"},
+      "success": {"label": "Successful", "tone": "success", "rank": 3, "total": "passing"},
+      "neutral": {"label": "Neutral", "tone": "muted", "rank": 4, "total": "unresolved"},
+      "allowed_failure": {"label": "Allowed to fail", "tone": "warning", "rank": 4, "total": "unresolved"},
+      "skipped": {"label": "Skipped", "tone": "skipped", "rank": 5, "total": "passing"}
+    },
+    "totals": [
+      {"id": "passing", "label": "passing", "tone": "success"},
+      {"id": "failing", "label": "failing", "tone": "failure"},
+      {"id": "cancelled", "label": "cancelled", "tone": "muted"},
+      {"id": "pending", "label": "pending", "tone": "pending"},
+      {"id": "unresolved", "label": "unresolved", "tone": "muted"}
+    ],
+    "reviewStates": {"open": "Open", "draft": "Draft", "merged": "Merged", "closed": "Closed"},
+    "operations": {"merge": "Merge in progress", "rebase": "Rebase in progress", "cherry-pick": "Cherry-pick in progress", "revert": "Revert in progress"}
+  },
+  "states": {
+    "selectScope": {"title": "No workspace selected", "text": "Select a workspace to view checks."},
+    "noTarget": {"title": "Checks unavailable", "text": "Checks require a Git branch and hosted review context."},
+    "empty": {"title": "No checks configured"},
+    "refreshing": {"title": "Refreshing checks…"},
+    "failed": {"title": "Refresh failed", "text": "Try refreshing again."},
+    "stale": {"title": "Checks may be out of date"},
+    "unavailable": {"title": "Checks unavailable", "text": "The hosted review provider is unavailable for this branch."},
+    "noReview": {"title": "No pull request found", "text": "This branch has no pull request."},
+    "noReview.MR": {"title": "No merge request found", "text": "This branch has no merge request."},
+    "unpublished": {"title": "Branch needs an upstream", "text": "Publish this branch to set its upstream before creating a review."},
+    "commandUncertain": {"title": "The result is unknown. Check the current state before trying again."},
+    "detailLoading": {"title": "Loading check details…"},
+    "detailEmpty": {"title": "No inline details available"},
+    "commandFailed": {"title": "The provider could not complete this action."},
+    "detailFailed": {"title": "Could not load check details"}
+  },
+  "presentation": {
+    "updatedLabel": "{kind} updated",
+    "failure": {
+      "total": "failing",
+      "one": "{count} failing check",
+      "many": "{count} failing checks",
+      "text": "Inspect the details below."
+    },
+    "detail": {
+      "status": "Status:",
+      "started": "Started",
+      "completed": "Completed",
+      "jobs": "Jobs",
+      "failedJobs": "Failed jobs",
+      "log": "Log excerpt",
+      "copy": "Copy log",
+      "annotations": "Annotations",
+      "failureStatuses": [
+        "failure",
+        "failed",
+        "error",
+        "action_required",
+        "cancelled",
+        "stale",
+        "startup_failure",
+        "timed_out"
+      ],
+      "marks": [
+        {
+          "field": "checkRunId",
+          "label": "check #"
+        },
+        {
+          "field": "workflowRunId",
+          "label": "workflow #"
+        }
+      ]
+    }
+  },
+  "reviewControls": {
+    "autoMerge": {
+      "enabled": "autoMergeEnabled",
+      "allowed": "autoMergeAllowed",
+      "state": "open",
+      "enable": "Enable auto-merge",
+      "disable": "Disable auto-merge",
+      "binding": {
+        "command": "github.setPRAutoMerge",
+        "target": "githubRepository",
+        "arguments": {
+          "repo": {
+            "from": "entity",
+            "field": "repo"
+          },
+          "prNumber": {
+            "from": "entity",
+            "field": "reviewNumber"
+          },
+          "prRepo": {
+            "from": "entity",
+            "field": "prRepo"
+          },
+          "enabled": {
+            "from": "input",
+            "field": "enabled"
+          }
+        }
+      }
+    },
+    "comments": {
+      "title": "Comments",
+      "empty": "No comments yet",
+      "loading": "Loading comments…",
+      "failed": "Could not load comments",
+      "add": "Add comment",
+      "post": "Post comment",
+      "fields": {
+        "id": "id",
+        "author": "author",
+        "body": "body",
+        "date": "createdAt",
+        "audience": "audience"
+      },
+      "read": {
+        "command": "github.prComments",
+        "target": "githubRepository",
+        "arguments": {
+          "repo": {
+            "from": "entity",
+            "field": "repo"
+          },
+          "prNumber": {
+            "from": "entity",
+            "field": "reviewNumber"
+          },
+          "prRepo": {
+            "from": "entity",
+            "field": "prRepo"
+          },
+          "noCache": {
+            "literal": true
+          }
+        }
+      },
+      "write": {
+        "command": "github.addIssueComment",
+        "target": "githubRepository",
+        "arguments": {
+          "repo": {
+            "from": "entity",
+            "field": "repo"
+          },
+          "number": {
+            "from": "entity",
+            "field": "reviewNumber"
+          },
+          "prRepo": {
+            "from": "entity",
+            "field": "prRepo"
+          },
+          "type": {
+            "literal": "pr"
+          },
+          "body": {
+            "from": "input",
+            "field": "body"
+          }
+        }
+      }
+    }
+  },
+  "fullDetails": {"open": "View full details", "close": "Close check details", "provider": "Open details", "refresh": "Refresh", "rowUrl": "url"},
+  "actions": [
+    {
+      "placement": "failure", "label": "Fix", "command": "hostedReview.fixChecks", "target": "workspace", "targetField": "workspace",
+      "icon": "repair", "statuses": ["failure", "cancelled", "timed_out"],
+      "hint": "Start the checks agent in this worktree.", "busy": "Starting fix…", "done": "Started an agent for the checks.", "failed": "Could not start the checks agent.", "openChat": "sessionId",
+      "arguments": {"reviewNumber": {"from": "entity", "field": "reviewNumber"}, "reviewHead": {"from": "entity", "field": "reviewHead"}}
+    },
+    {
+      "placement": "detail", "appearance": "primary", "label": "Fix with AI", "command": "hostedReview.fixChecks", "target": "workspace", "targetField": "workspace",
+      "customize": {"command": "hostedReview.prepareCheckFix", "label": "Choose agent to fix check", "menuItem": "Customize launch…",
+        "caption": "Choose the agent and edit the full command input before launch.", "agentLabel": "Agent", "inputLabel": "Command input",
+        "submit": "Start agent", "failed": "Could not load launch options for this workspace."},
+      "icon": "sparkle", "statuses": ["failure", "cancelled", "timed_out"],
+      "hint": "Start the checks agent in this worktree.", "busy": "Starting fix…", "done": "Started an agent for the checks.", "failed": "Could not start the checks agent.", "openChat": "sessionId",
+      "arguments": {"reviewNumber": {"from": "entity", "field": "reviewNumber"}, "reviewHead": {"from": "entity", "field": "reviewHead"}, "checkKey": {"from": "row", "field": "key"}}
+    },
+    {
+      "placement": "review", "label": "Rerun unsuccessful", "command": "github.rerunPRChecks", "target": "githubRepository", "menu": "Rerun",
+      "icon": "refresh", "statuses": ["failure", "cancelled", "timed_out"], "requiresAny": ["workflowRunId", "checkRunId"],
+      "hint": "Queue a new attempt for unsuccessful checks.", "busy": "Requesting rerun…", "done": "Check rerun requested.", "failed": "Could not rerun every selected check.", "refresh": true,
+      "arguments": {"repo": {"from": "entity", "field": "repo"}, "prNumber": {"from": "entity", "field": "reviewNumber"}, "headSha": {"from": "entity", "field": "reviewHead"}, "prRepo": {"from": "entity", "field": "prRepo", "optional": true}, "failedOnly": {"literal": true}}
+    },
+    {
+      "placement": "review", "label": "Rerun all checks", "command": "github.rerunPRChecks", "target": "githubRepository", "menu": "Rerun",
+      "icon": "refresh", "requiresAny": ["workflowRunId", "checkRunId"],
+      "hint": "Queue a new attempt for all checks on this review.", "busy": "Requesting rerun…", "done": "Check rerun requested.", "failed": "Could not rerun every selected check.", "refresh": true,
+      "arguments": {"repo": {"from": "entity", "field": "repo"}, "prNumber": {"from": "entity", "field": "reviewNumber"}, "headSha": {"from": "entity", "field": "reviewHead"}, "prRepo": {"from": "entity", "field": "prRepo", "optional": true}, "failedOnly": {"literal": false}}
+    },
+    {
+      "placement": "detail", "label": "Retry job", "command": "gitlab.retryJob", "target": "gitlabConnection",
+      "icon": "refresh", "statuses": ["failure", "cancelled", "allowed_failure"], "requiresAny": ["gitlabJobId"],
+      "hint": "Queue a new attempt for this job.", "busy": "Retrying job…", "done": "Job retry requested.", "failed": "Could not retry this job.", "refresh": true,
+      "arguments": {"repo": {"from": "entity", "field": "repo"}, "projectRef": {"from": "entity", "field": "projectRef", "optional": true}, "jobId": {"from": "row", "field": "gitlabJobId"}}
+    }
+  ],
+  "details": [
+    {
+      "command": "github.prCheckDetails",
+      "target": "githubRepository",
+      "requiresAny": [
+        "checkRunId",
+        "workflowRunId",
+        "url"
+      ],
+      "arguments": {
+        "repo": {"from": "entity", "field": "repo"},
+        "prRepo": {"from": "entity", "field": "prRepo"},
+        "checkRunId": {"from": "row", "field": "checkRunId"},
+        "workflowRunId": {"from": "row", "field": "workflowRunId"},
+        "url": {"from": "row", "field": "url"},
+        "checkName": {"from": "row", "field": "name"}
+      },
+      "result": {
+        "urls": ["detailsUrl", "url"],
+        "title": "title",
+        "status": "status", "conclusion": "conclusion", "started": "startedAt", "finished": "completedAt",
+        "summary": "summary",
+        "text": "text",
+        "annotations": {"items": "annotations", "title": "title", "message": "message", "path": "path", "line": "startLine", "level": "annotationLevel", "raw": "rawDetails"},
+        "jobs": {
+          "items": "jobs",
+          "title": "name",
+          "status": "status",
+          "conclusion": "conclusion",
+          "started": "startedAt",
+          "finished": "completedAt",
+          "log": "logTail",
+          "steps": {"items": "steps", "title": "name", "status": "status", "conclusion": "conclusion", "started": "startedAt", "finished": "completedAt"}
+        }
+      }
+    },
+    {
+      "command": "gitlab.jobTrace",
+      "target": "gitlabConnection",
+      "requiresAny": [
+        "gitlabJobId"
+      ],
+      "arguments": {
+        "repo": {"from": "entity", "field": "repo"},
+        "projectRef": {"from": "entity", "field": "projectRef"},
+        "jobId": {"from": "row", "field": "gitlabJobId"},
+        "logExcerpt": {"literal": true}
+      },
+      "fullArguments": {"logExcerpt": {"literal": false}},
+      "result": {"log": "trace"}
+    }
+  ]
+}

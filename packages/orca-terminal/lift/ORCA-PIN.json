@@ -1,0 +1,77 @@
+{
+  "orca": {
+    "version": "1.4.309",
+    "tag": "v1.4.309",
+    "commit": "6c21a7f1b26fa222553c9dbaffd73342982b6369",
+    "repository": "https://github.com/stablyai/orca",
+    "license": "MIT, LICENSE beside this file"
+  },
+  "why": "Fire's terminals behave as Orca's: the gutter trim on copy, link detection and the click gestures, link click behaviour, the contrast floor, the JIS Yen key and the context menu's items are Orca's own code, copied byte for byte. Fire's bridge (packages/orca-terminal/src) calls it from Fire's terminal. The context menu's own React files are carried as assets (not run: they are Orca's React and UI kit); the gate reads their items and compares them with Fire's menu. Claude Code's theme from the terminal palette (Orca's claudeCodeThemeFromTerminal) runs in the page; Orca's sync steps run in the gate on scratch files, beside Fire's engine port of them. The menu's rows Add to chat, Fork Agent Session…, Hand off and Copy Orca Session ID quote, fork and name as Orca's own code does (its quote format, fenced code, hidden-character strip, workspace slug, fork prompt); their dialogs' words are read by the gate from Orca's dialog files, carried as assets.",
+  "entries": [
+    "src/shared/terminal/output/terminal-selection-gutter.ts",
+    "src/shared/terminal/links/terminal-http-url-extraction.ts",
+    "src/shared/terminal/links/terminal-links.ts",
+    "src/renderer/src/components/terminal-pane/links/gestures/terminal-link-activation.ts",
+    "src/renderer/src/components/terminal-pane/links/terminal-link-open-hints.ts",
+    "src/renderer/src/components/terminal-pane/links/gestures/terminal-link-click-behavior.ts",
+    "src/shared/terminal-themes/terminal-contrast-correction.ts",
+    "src/renderer/src/components/terminal-pane/input/keyboard/terminal-jis-yen-input.ts",
+    "src/shared/settings/default-link-opening-settings.ts",
+    "src/renderer/src/components/terminal-pane/layout/close/terminal-pane-close-affordance.ts",
+    "src/renderer/src/components/terminal-pane/links/gestures/terminal-link-pointer-gesture.ts",
+    "src/renderer/src/components/terminal-pane/links/terminal-link-action-request.ts",
+    "src/renderer/src/lib/agent-session/context/terminal-context-text.ts",
+    "src/shared/agent-session/conversation-context/agent-session-fork-context.ts",
+    "src/main/claude/theme-sync/claude-code-theme.ts",
+    "src/main/claude/theme-sync/claude-code-theme-sync.ts",
+    "src/renderer/src/components/settings/terminal/session-management/manage-sessions-format.ts",
+    "src/shared/terminal/runtime-policy/terminal-limit-policy.ts",
+    "src/shared/native-chat/input/quotes/native-chat-quote-selection.ts",
+    "src/renderer/src/components/editor/contextual-copy/selection-copy.ts",
+    "src/shared/text/prompt-hidden-characters.ts",
+    "src/shared/workspace/naming/workspace-name.ts",
+    "src/shared/text/surrogate-safe-text-slice.ts",
+    "src/shared/agent-launch/catalog/tui-agent-config.ts"
+  ],
+  "assets": [
+    "LICENSE",
+    "src/renderer/src/components/terminal-pane/context-menu/TerminalContextMenu.tsx",
+    "src/renderer/src/components/terminal-pane/titles/ClearPaneTitleMenuItem.tsx",
+    "src/renderer/src/components/terminal-pane/clipboard/AgentSessionContextCopyMenuItem.tsx",
+    "src/renderer/src/components/agent-session-continuation/AgentSessionContinuationMenuItem.tsx",
+    "src/renderer/src/components/terminal-pane/session-fork/TerminalAgentSessionForkDialog.tsx",
+    "src/renderer/src/components/native-chat/selection-quotes/AddToChatMenu.tsx",
+    "src/renderer/src/components/native-chat/pane/actions/NativeChatCopyOrcaSessionIdMenuItem.tsx",
+    "src/renderer/src/components/editor/review-note-delivery/ReviewNotesSendMenuContent.tsx"
+  ],
+  "shims": {
+    "src/renderer/src/i18n/i18n.ts": "Orca's i18n runtime reaches i18next and every locale; the carried hint text needs only translate, which answers Orca's English fallback.",
+    "src/renderer/src/lib/browser/navigation/http-link-routing.ts": "Orca's link routing reaches its browser store; the carried code names only its source-owner type.",
+    "src/renderer/src/lib/browser/navigation/http-link-destinations.ts": "Orca's link destinations reach its browser, toasts and i18n; the carried hints call only canSourceOwnerOpenInOrca, kept as Orca wrote it.",
+    "src/shared/settings/global-settings-types.ts": "Orca's GlobalSettings reaches 1,100 files of types; the carried code reads the link and terminal keys listed, with Orca's own value types.",
+    "src/renderer/src/i18n/use-translate.ts": "Orca's translate hook reaches React and the locale scope; the carried close label names only its Translate type.",
+    "src/main/agent-hooks/installation/configuration/hooks-json-read.ts": "Orca's reader reaches its file observation and crash-backup recovery; the carried sync reads a settings.json as Orca's does.",
+    "src/main/agent-hooks/installation/configuration/hooks-json-write.ts": "Orca's writer reaches its edit guard, write-path redirection and file observation; the carried sync writes as Orca's does (atomic, mode kept, one .bak).",
+    "src/main/agent-hooks/installation/configuration/hooks-json-write-async.ts": "Orca's async writer reaches its per-path lock; the carried ownership record writes through the carried writer.",
+    "src/main/agent-hooks/installation/locking/managed-hook-install-lock.ts": "Orca's cross-process lock writes Orca's lock files; the gate's runs are one process.",
+    "src/main/claude/structured/launch/claude-config-dir-pin.ts": "Orca's config-dir pin reaches its environment overlay; the carried sync needs only the default folder.",
+    "src/main/claude-accounts/profiles/claude-profile-homes.ts": "Account homes live in Orca's data folder, which Fire never reads.",
+    "src/main/claude-accounts/profiles/routing/claude-profile-installed-router.ts": "Orca's account router is installed only in its desktop process.",
+    "src/main/codex-cli/command.ts": "Orca's command resolution reaches its managed CLIs and WSL; the carried sync names only the Claude command.",
+    "src/main/claude/cli-capabilities/claude-hook-event-versions.ts": "Orca's version probe starts Claude Code through its process host; the gate sets the version, with Orca's custom-theme floor kept.",
+    "src/shared/worktree/id.ts": "Orca's worktree id module reaches its repository and workspace types; Manage sessions' row names need only splitWorktreeIdForFilesystem.",
+    "src/preload/api/terminal/pty-management-api.ts": "The desktop's pty management IPC is not served over Orca's RPC; the carried row format needs only its session type."
+  },
+  "alias": {
+    "@/*": "lift/src/renderer/src/*",
+    "why": "Orca's renderer imports itself as '@/…'. packages/orca-terminal/tsconfig.json maps it to the lift; the repo's own '@/' is the composer's, so this package type-checks and tests under its own tsconfig."
+  },
+  "packages": {
+    "@xterm/xterm": 4,
+    "monaco-editor": 1,
+    "node:crypto": 1,
+    "node:fs": 2,
+    "node:os": 1,
+    "node:path": 2
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "title": "A chat, live: the snapshot, a spoken turn, streaming text, an approval with the home's own choices, the end",
+  "description": "The engine subscribes to the selected chat at the live pace, sends the user's words as chat/turnStarted with its own clientSeq, and follows the actions. The approval uses the app's four choices; voice consent picks one by its kind and group. x-saint-elmo/item rides beside AHP's actions with today's transcript row, for homes that offer it.",
+  "frames": [
+    {"note": "subscribe at the live pace, asking for the last 20 turns", "frame": {"jsonrpc": "2.0", "id": 20, "method": "subscribe", "params": {"channel": "ahp-chat:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55", "view": {"turns": 20}, "_meta": {"saint-elmo/pace": "live"}}}},
+    {"note": "the snapshot: idle, its settings, an empty queue", "frame": {"jsonrpc": "2.0", "id": 20, "result": {"snapshot": {"resource": "ahp-chat:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55", "fromSeq": 41, "state": {
+      "resource": "ahp-chat:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55",
+      "title": "Fix the sidebar order",
+      "status": 33,
+      "modifiedAt": "2026-11-18T09:40:12.511Z",
+      "interactivity": "full",
+      "config": {
+        "schema": {"type": "object", "properties": {
+          "model": {"type": "string", "title": "Model", "enum": ["small", "large"], "chatMutable": true},
+          "effort": {"type": "string", "title": "Effort", "enum": ["low", "medium", "high"], "chatMutable": true},
+          "permissions": {"type": "string", "title": "Permissions", "enum": ["ask", "auto", "full"], "enumLabels": ["Ask", "Auto", "Full access"], "chatMutable": true}
+        }},
+        "values": {"model": "small", "effort": "low", "permissions": "ask"}
+      },
+      "turns": [],
+      "queuedMessages": [],
+      "_meta": {"saint-elmo/status": "done", "saint-elmo/queue": {"queuePause": null, "nextQueuedMessageId": null, "cards": {}}}
+    }}}}},
+    {"note": "the user speaks: the engine sends the turn", "frame": {"jsonrpc": "2.0", "method": "dispatchAction", "params": {"channel": "ahp-chat:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55", "clientSeq": 7, "action": {
+      "type": "chat/turnStarted", "turnId": "t-7f3a-7", "startedAt": "2026-11-18T10:10:00.000Z",
+      "message": {"text": "Run the tests and tell me what failed.", "origin": {"kind": "user"}, "_meta": {"saint-elmo/origin": "voice"}}
+    }}}},
+    {"note": "the echo, with the engine's clientSeq: exactly once", "frame": {"jsonrpc": "2.0", "method": "action", "params": {"channel": "ahp-chat:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55", "serverSeq": 42, "origin": {"clientId": "fire-engine-7f3a", "clientSeq": 7}, "action": {
+      "type": "chat/turnStarted", "turnId": "t-7f3a-7", "startedAt": "2026-11-18T10:10:00.000Z",
+      "message": {"text": "Run the tests and tell me what failed.", "origin": {"kind": "user"}, "_meta": {"saint-elmo/origin": "voice"}},
+      "_meta": {"saint-elmo/turn": "turn-019a7d11"}
+    }}}},
+    {"note": "the text starts", "frame": {"jsonrpc": "2.0", "method": "action", "params": {"channel": "ahp-chat:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55", "serverSeq": 43, "action": {"type": "chat/responsePart", "turnId": "t-7f3a-7", "part": {"kind": "markdown", "id": "p1", "content": "I'll run"}}}}},
+    {"note": "and grows (a delta at least every 250 ms while text streams)", "frame": {"jsonrpc": "2.0", "method": "action", "params": {"channel": "ahp-chat:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55", "serverSeq": 44, "action": {"type": "chat/delta", "turnId": "t-7f3a-7", "partId": "p1", "content": " the test suite first."}}}},
+    {"note": "today's transcript row for that text, for homes that offer items", "frame": {"jsonrpc": "2.0", "method": "action", "params": {"channel": "ahp-chat:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55", "serverSeq": 45, "action": {"type": "x-saint-elmo/item", "isNew": false, "item": {"itemId": "p1", "revision": 2, "sequence": 12, "kind": "message", "role": "assistant", "text": "I'll run the test suite first.", "turnItemId": "turn-019a7d11", "observedAt": 1795011000400}}}}},
+    {"note": "a tool call opens", "frame": {"jsonrpc": "2.0", "method": "action", "params": {"channel": "ahp-chat:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55", "serverSeq": 46, "action": {"type": "chat/toolCallStart", "turnId": "t-7f3a-7", "toolCallId": "call-1", "toolName": "shell", "displayName": "Run command"}}}},
+    {"note": "it needs approval: the app's own four choices", "frame": {"jsonrpc": "2.0", "method": "action", "params": {"channel": "ahp-chat:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55", "serverSeq": 47, "action": {
+      "type": "chat/toolCallReady", "turnId": "t-7f3a-7", "toolCallId": "call-1",
+      "invocationMessage": "npm test", "toolInput": "npm test", "confirmationTitle": "Run npm test?",
+      "options": [
+        {"id": "accept", "label": "Yes", "kind": "approve", "group": 0},
+        {"id": "acceptForSession", "label": "Yes, for this session", "kind": "approve", "group": 1},
+        {"id": "decline", "label": "No", "kind": "deny", "group": 0},
+        {"id": "cancel", "label": "No, and stop", "kind": "deny", "group": 1}
+      ]
+    }}}},
+    {"note": "the user says yes: the engine answers with the home's own option", "frame": {"jsonrpc": "2.0", "method": "dispatchAction", "params": {"channel": "ahp-chat:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55", "clientSeq": 8, "action": {"type": "chat/toolCallConfirmed", "turnId": "t-7f3a-7", "toolCallId": "call-1", "approved": true, "confirmed": "user-action", "selectedOptionId": "accept"}}}},
+    {"note": "the tool call closes", "frame": {"jsonrpc": "2.0", "method": "action", "params": {"channel": "ahp-chat:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55", "serverSeq": 49, "action": {"type": "chat/toolCallComplete", "turnId": "t-7f3a-7", "toolCallId": "call-1", "result": {"success": true, "pastTenseMessage": "Ran npm test"}}}}},
+    {"note": "usage, for the context wheel", "frame": {"jsonrpc": "2.0", "method": "action", "params": {"channel": "ahp-chat:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55", "serverSeq": 50, "action": {"type": "chat/usage", "turnId": "t-7f3a-7", "usage": {"inputTokens": 18234, "outputTokens": 912, "model": "small", "cacheReadTokens": 12000}}}}},
+    {"note": "the turn ends", "frame": {"jsonrpc": "2.0", "method": "action", "params": {"channel": "ahp-chat:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55", "serverSeq": 51, "action": {"type": "chat/turnComplete", "turnId": "t-7f3a-7", "duration": 14210}}}},
+    {"note": "a setting changes: written to its current value (what the check does), or a new one", "frame": {"jsonrpc": "2.0", "method": "dispatchAction", "params": {"channel": "ahp-chat:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55", "clientSeq": 9, "action": {"type": "chat/configChanged", "config": {"effort": "low"}}}}},
+    {"note": "a reconnect after a drop", "frame": {"jsonrpc": "2.0", "id": 21, "method": "reconnect", "params": {"channel": "ahp-root://", "clientId": "fire-engine-7f3a", "lastSeenServerSeq": 49, "subscriptions": ["ahp-root://", "ahp-chat:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55"]}}},
+    {"note": "the bridge replays what was missed", "frame": {"jsonrpc": "2.0", "id": 21, "result": {"type": "replay", "actions": [
+      {"channel": "ahp-chat:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55", "serverSeq": 50, "action": {"type": "chat/usage", "turnId": "t-7f3a-7", "usage": {"inputTokens": 18234, "outputTokens": 912}}},
+      {"channel": "ahp-chat:/019a7c1e-5d2b-7c3e-9f10-2b6d8e4a1c55", "serverSeq": 51, "action": {"type": "chat/turnComplete", "turnId": "t-7f3a-7", "duration": 14210}}
+    ], "missing": []}}}
+  ]
+}

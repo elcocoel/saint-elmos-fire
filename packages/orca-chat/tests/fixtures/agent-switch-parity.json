@@ -1,0 +1,49 @@
+{
+  "why": "One table, two runners: tests/agent-switch-parity.test.ts runs Orca's copied code on each input, engine/tests/test_agent_pick.py runs the engine's port; both must give each expected answer. The delivery rows are Orca 1.4.309's own (src/shared/agent-session/requests/structured-agent-session-send-delivery.test.ts); the rest add the cases Fire's send meets.",
+  "delivery": [
+    { "requested": null, "targetAgent": "antigravity", "currentAgent": "codex", "expected": "queue" },
+    { "requested": "queue-if-active", "targetAgent": "antigravity", "currentAgent": "codex", "expected": "queue" },
+    { "requested": null, "targetAgent": "codex", "currentAgent": "codex", "expected": "steer" },
+    { "requested": null, "targetAgent": null, "currentAgent": "codex", "expected": "steer" },
+    { "requested": "queue-if-active", "targetAgent": null, "currentAgent": "codex", "expected": "queue" },
+    { "requested": null, "targetAgent": "codex", "currentAgent": null, "expected": "steer" }
+  ],
+  "wire": [
+    { "requested": null, "queueSupported": true, "targetSelection": { "agent": "antigravity" }, "currentAgent": "codex",
+      "expected": { "delivery": "queue-if-active", "targetSelection": { "agent": "antigravity" } } },
+    { "requested": null, "queueSupported": true, "targetSelection": null, "currentAgent": "codex", "expected": {} },
+    { "requested": "queue-if-active", "queueSupported": true, "targetSelection": null, "currentAgent": "codex",
+      "expected": { "delivery": "queue-if-active" } },
+    { "requested": "queue-if-active", "queueSupported": false, "targetSelection": null, "currentAgent": "codex", "expected": {} },
+    { "requested": null, "queueSupported": false, "targetSelection": { "agent": "claude", "options": { "model": "opus" } }, "currentAgent": "codex",
+      "expected": { "targetSelection": { "agent": "claude", "options": { "model": "opus" } } } },
+    { "requested": null, "queueSupported": true, "targetSelection": { "agent": "codex" }, "currentAgent": "codex",
+      "expected": { "targetSelection": { "agent": "codex" } } },
+    { "requested": "queue-if-active", "queueSupported": true, "targetSelection": { "agent": "claude", "options": { "model": "sonnet", "effort": "high" }, "permissionMode": "plan" }, "currentAgent": "codex",
+      "expected": { "delivery": "queue-if-active", "targetSelection": { "agent": "claude", "options": { "model": "sonnet", "effort": "high" }, "permissionMode": "plan" } } }
+  ],
+  "pickFor": [
+    { "agent": "codex", "activeAgent": "codex", "options": { "model": "gpt-5" }, "modelLabel": "GPT-5", "expected": null },
+    { "agent": "claude", "activeAgent": "codex", "options": null, "modelLabel": null,
+      "expected": { "agent": "claude", "pickedFromAgent": "codex" } },
+    { "agent": "claude", "activeAgent": "codex", "options": { "model": "opus", "effort": "high" }, "modelLabel": "Opus",
+      "expected": { "agent": "claude", "options": { "model": "opus", "effort": "high" }, "modelLabel": "Opus", "pickedFromAgent": "codex" } }
+  ],
+  "live": [
+    { "picked": null, "activeAgent": "codex", "expected": false, "stale": false },
+    { "picked": { "agent": "claude", "pickedFromAgent": "codex" }, "activeAgent": "codex", "expected": true, "stale": false },
+    { "picked": { "agent": "claude", "pickedFromAgent": "codex" }, "activeAgent": "claude", "expected": false, "stale": true },
+    { "picked": { "agent": "gemini", "pickedFromAgent": "codex" }, "activeAgent": "claude", "expected": false, "stale": true },
+    { "picked": { "agent": "codex", "pickedFromAgent": "codex" }, "activeAgent": "codex", "expected": false, "stale": true }
+  ],
+  "sendable": [
+    { "picked": { "agent": "claude", "options": { "model": "opus" }, "modelLabel": "Opus", "permissionMode": "plan", "pickedFromAgent": "codex" },
+      "expected": { "agent": "claude", "options": { "model": "opus" }, "permissionMode": "plan" } },
+    { "picked": { "agent": "claude", "pickedFromAgent": "codex" }, "expected": { "agent": "claude" } }
+  ],
+  "words": [
+    { "pending": "claude", "expected": "Switches to Claude for your next message" },
+    { "pending": "codex", "expected": "Switches to Codex for your next message" },
+    { "from": "codex", "to": "claude", "expected": "Switched from Codex to Claude" }
+  ]
+}

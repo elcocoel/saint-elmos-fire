@@ -1,0 +1,169 @@
+{
+ "about": "Each screen's corner radius in points, keyed by its portrait size in points (UIScreen fixedCoordinateSpace), as UIKit reported it on the iOS 26.4 Simulator for every device family it runs (6 Dec 2026). Where one size has two radii, the larger is used, so the usage line clears both. Screens with square corners (a Home button) are left out. apps/ios/Sources/PadEdges.swift (ScreenCorner) tells the page the radius as --fm-screen-corner.",
+ "screens": {
+ "402x874": {
+  "radius": 62,
+  "read": {
+  "62": [
+   "iPhone 17 Pro",
+   "iPhone 17",
+   "iPhone 16 Pro"
+  ]
+  }
+ },
+ "440x956": {
+  "radius": 62,
+  "read": {
+  "62": [
+   "iPhone 17 Pro Max",
+   "iPhone 16 Pro Max"
+  ]
+  }
+ },
+ "390x844": {
+  "radius": 47.33,
+  "read": {
+  "47.33": [
+   "iPhone 17e",
+   "iPhone 16e",
+   "iPhone 14",
+   "iPhone 13 Pro",
+   "iPhone 13",
+   "iPhone 12 Pro",
+   "iPhone 12"
+  ]
+  }
+ },
+ "420x912": {
+  "radius": 62,
+  "read": {
+  "62": [
+   "iPhone Air"
+  ]
+  }
+ },
+ "393x852": {
+  "radius": 55,
+  "read": {
+  "55": [
+   "iPhone 16",
+   "iPhone 15 Pro",
+   "iPhone 15",
+   "iPhone 14 Pro"
+  ]
+  }
+ },
+ "430x932": {
+  "radius": 55,
+  "read": {
+  "55": [
+   "iPhone 16 Plus",
+   "iPhone 15 Pro Max",
+   "iPhone 15 Plus",
+   "iPhone 14 Pro Max"
+  ]
+  }
+ },
+ "428x926": {
+  "radius": 53.33,
+  "read": {
+  "53.33": [
+   "iPhone 14 Plus",
+   "iPhone 13 Pro Max",
+   "iPhone 12 Pro Max"
+  ]
+  }
+ },
+ "375x812": {
+  "radius": 44,
+  "read": {
+  "44": [
+   "iPhone 13 mini",
+   "iPhone 12 mini"
+  ],
+  "39": [
+   "iPhone 11 Pro"
+  ]
+  }
+ },
+ "414x896": {
+  "radius": 41.5,
+  "read": {
+  "39": [
+   "iPhone 11 Pro Max"
+  ],
+  "41.5": [
+   "iPhone 11"
+  ]
+  }
+ },
+ "1032x1376": {
+  "radius": 30,
+  "read": {
+  "30": [
+   "iPad Pro 13 inch M5",
+   "iPad Pro 13 inch M4"
+  ]
+  }
+ },
+ "834x1210": {
+  "radius": 30,
+  "read": {
+  "30": [
+   "iPad Pro 11 inch M5",
+   "iPad Pro 11 inch M4"
+  ]
+  }
+ },
+ "1024x1366": {
+  "radius": 18,
+  "read": {
+  "18": [
+   "iPad Air 13 inch M4",
+   "iPad Air 13 inch M3",
+   "iPad Air 13 inch M2",
+   "iPad Pro 12.9 inch 6th generation",
+   "iPad Pro 12.9 inch 5th generation",
+   "iPad Pro 12.9 inch 4th generation",
+   "iPad Pro 12.9 inch 3rd generation"
+  ]
+  }
+ },
+ "820x1180": {
+  "radius": 25,
+  "read": {
+  "18": [
+   "iPad Air 11 inch M4",
+   "iPad Air 11 inch M3",
+   "iPad Air 11 inch M2",
+   "iPad Air 5th generation",
+   "iPad Air 4th generation"
+  ],
+  "25": [
+   "iPad A16",
+   "iPad 10th generation"
+  ]
+  }
+ },
+ "744x1133": {
+  "radius": 21.5,
+  "read": {
+  "21.5": [
+   "iPad mini A17 Pro",
+   "iPad mini 6th generation"
+  ]
+  }
+ },
+ "834x1194": {
+  "radius": 18,
+  "read": {
+  "18": [
+   "iPad Pro 11 inch 4th generation",
+   "iPad Pro 11 inch 3rd generation",
+   "iPad Pro 11 inch 2nd generation",
+   "iPad Pro 11 inch"
+  ]
+  }
+ }
+ }
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "home": "hermes",
+  "section": "settings",
+  "kind": "settings-form",
+  "families": [
+    "settings"
+  ],
+  "title": "Settings",
+  "source": "https://github.com/NousResearch/hermes-agent/blob/ae2a81ccc00e9b7c06301523e5bb09608397149c/hermes_cli/web_routers/config_env.py#L101",
+  "scopeLabel": "Applies to",
+  "categoryLabel": "Settings",
+  "searchLabel": "Search settings",
+  "commit": {
+    "command": "settings.hermes.update",
+    "mode": "scope",
+    "label": "Save changes"
+  },
+  "fieldsFrom": "app",
+  "groups": []
+}

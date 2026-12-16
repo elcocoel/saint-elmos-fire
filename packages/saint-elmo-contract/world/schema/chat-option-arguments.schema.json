@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "chat-option-arguments.schema.json",
+  "$defs": {
+    "SetOption": {
+      "type": "object", "required": ["key", "value"],
+      "properties": {"key": {"type": "string"}, "value": {"type": "string"}}
+    }
+  }
+}

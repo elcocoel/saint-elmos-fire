@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "section.schema.json",
+  "title": "Fire home section",
+  "description": "Data-only descriptions of connected home sections, validated by view kind.",
+  "oneOf": [
+    {"$ref": "list-with-details.schema.json"},
+    {"$ref": "changes-and-diff.schema.json"},
+    {"$ref": "checks-and-status.schema.json"},
+    {"$ref": "tree.schema.json"},
+    {"$ref": "settings-form.schema.json"},
+    {"$ref": "thread.schema.json"},
+    {"$ref": "board.schema.json"},
+    {"$ref": "gallery.schema.json"},
+    {"$ref": "workspace-navigator.schema.json"}
+  ]
+}

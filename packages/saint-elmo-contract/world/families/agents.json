@@ -1,0 +1,386 @@
+{
+  "family": "agents",
+  "title": "Agent kinds, launch profiles, accounts and usage",
+  "status": "partial: Orca account administration and sign-in are available to the owner. Agent availability and usage also have Fire consumers.",
+  "gate": false,
+  "claims": ["accounts", "agent", "agentHooks", "agentTeams", "settings.getAgentLaunch", "settings.mutateAgentLaunch", "settings.mutateNativeChatSessionOptions", "orcaAccount", "usage"],
+  "entities": [
+    {"name": "UsageReport", "schema": "world.schema.json#/$defs/UsageReport"},
+    {"name": "RecordedTool", "schema": "world.schema.json#/$defs/RecordedTool"},
+    {"name": "SessionUsage", "schema": "world.schema.json#/$defs/SessionUsage", "note": "Native session journal counters per model and tool."},
+    {
+      "name": "AgentKind",
+      "schema": "world.schema.json#/$defs/AgentKind",
+      "orca": {
+        "reads": [
+          "agentSession.agents",
+          "preflight.detectAgents"
+        ],
+        "streams": [
+          "agentSession.subscribeAvailability"
+        ]
+      },
+      "ahp": "RootState.agents",
+      "from": [
+        {
+          "stream": "agentSession.subscribeAvailability",
+          "records": {
+            "availability": "agents[]"
+          },
+          "const": {
+            "home": "orca"
+          },
+          "fields": {
+            "id": "agent",
+            "available": "state",
+            "chatProgram": "chatProgram",
+            "reason": "reason"
+          },
+          "map": {
+            "available": {
+              "available": "ready",
+              "refused": "unknown",
+              "unavailable": "notInstalled",
+              "missing": "notInstalled",
+              "unknown": "unknown"
+            }
+          }
+        },
+        {
+          "stream": "agentSession.agents",
+          "records": {
+            "result": "agents[]"
+          },
+          "fields": {
+            "id": "agent",
+            "capabilities": "capabilities",
+            "managedRuntime": "managedRuntime"
+          },
+          "const": {
+            "home": "orca"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Profile",
+      "schema": "world.schema.json#/$defs/Profile",
+      "orca": {
+        "reads": [
+          "settings.getAgentLaunch"
+        ]
+      },
+      "from": [
+        {
+          "stream": "settings.getAgentLaunch",
+          "records": {
+            "result": "settings"
+          },
+          "fields": {
+            "agent": "defaultTuiAgent",
+            "defaults.arguments": "agentDefaultArgs",
+            "defaults.command": "agentCmdOverrides",
+            "defaults.environmentNames": "environmentNames",
+            "defaults.choices": "agentChoices",
+            "defaults.permission": "agentPermission"
+          },
+          "const": {
+            "home": "orca",
+            "id": "launch"
+          },
+          "ignore": [
+            "permissionMode",
+            "newWorkspaceSetupOnly",
+            "disabledTuiAgents"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Account",
+      "schema": "world.schema.json#/$defs/Account",
+      "orca": {
+        "reads": [
+          "accounts.list"
+        ],
+        "streams": [
+          "accounts.subscribe"
+        ]
+      },
+      "from": [
+        {
+          "stream": "accounts.subscribe",
+          "records": {
+            "ready": "snapshot.claude.accounts[]",
+            "snapshot": "snapshot.claude.accounts[]"
+          },
+          "const": {
+            "home": "orca",
+            "provider": "claude"
+          },
+          "fields": {
+            "id": "id",
+            "authMethod": "authMethod"
+          },
+          "ignore": [
+            "createdAt",
+            "email",
+            "home",
+            "lastAuthenticatedAt",
+            "managedAuthRuntime",
+            "needsSignIn",
+            "organizationName",
+            "organizationUuid",
+            "runsOnSystemDefault",
+            "updatedAt",
+            "wslDistro"
+          ],
+          "note": "Account metadata and personal details are outside the chat launch slice."
+        },
+        {
+          "stream": "accounts.subscribe",
+          "records": {
+            "ready": "snapshot.codex.accounts[]",
+            "snapshot": "snapshot.codex.accounts[]"
+          },
+          "const": {
+            "home": "orca",
+            "provider": "codex"
+          },
+          "fields": {
+            "id": "id"
+          },
+          "ignore": [
+            "createdAt",
+            "email",
+            "lastAuthenticatedAt",
+            "managedHomeRuntime",
+            "providerAccountId",
+            "updatedAt",
+            "workspaceAccountId",
+            "workspaceLabel",
+            "wslDistro"
+          ],
+          "note": "Account metadata and personal details are outside the chat launch slice."
+        },
+        {
+          "stream": "accounts.subscribe",
+          "records": {
+            "ready": "snapshot.opencode.accounts[]",
+            "snapshot": "snapshot.opencode.accounts[]"
+          },
+          "const": {
+            "home": "orca",
+            "provider": "opencode"
+          },
+          "fields": {
+            "id": "id"
+          },
+          "ignore": [
+            "createdAt",
+            "integrations",
+            "label"
+          ],
+          "note": "Account metadata and personal details are outside the chat launch slice."
+        },
+        {
+          "stream": "accounts.subscribe",
+          "records": {
+            "ready": "snapshot.devin.accounts[]",
+            "snapshot": "snapshot.devin.accounts[]"
+          },
+          "const": {
+            "home": "orca",
+            "provider": "devin"
+          },
+          "fields": {
+            "id": "id"
+          },
+          "ignore": [
+            "createdAt",
+            "integrations",
+            "label"
+          ],
+          "note": "Account metadata and personal details are outside the chat launch slice."
+        }
+      ]
+    },
+    {
+      "name": "UsagePool",
+      "schema": "world.schema.json#/$defs/UsagePool",
+      "orca": {
+        "reads": [
+          "accounts.list"
+        ],
+        "streams": [
+          "accounts.subscribe"
+        ]
+      },
+      "ahp": "x-saint-elmo/accountUsage",
+      "from": [
+        {
+          "stream": "accounts.subscribe",
+          "records": {
+            "ready": "snapshot.rateLimits{}",
+            "snapshot": "snapshot.rateLimits{}"
+          },
+          "const": {
+            "home": "orca"
+          },
+          "fields": {
+            "id": "$key",
+            "provider": "$key",
+            "readAt": "updatedAt"
+          },
+          "ignore": [
+            "buckets",
+            "error",
+            "extraUsage",
+            "fableWeekly",
+            "monthly",
+            "planType",
+            "provider",
+            "rateLimitResetCredits",
+            "runtime",
+            "session",
+            "status",
+            "usageMetadata",
+            "weekly",
+            "wslDistro"
+          ],
+          "note": "Existing UsagePool windows are assembled from the engine usage projection."
+        }
+      ]
+    },
+    {
+      "name": "AgentLaunchSettings",
+      "schema": "world.schema.json#/$defs/AgentLaunchSettings",
+      "from": [
+        {
+          "stream": "settings.getAgentLaunch",
+          "records": {
+            "result": "settings"
+          },
+          "fields": {
+            "defaultTuiAgent": "defaultTuiAgent",
+            "newWorkspaceSetupOnly": "newWorkspaceSetupOnly",
+            "disabledTuiAgents": "disabledTuiAgents",
+            "agentCmdOverrides": "agentCmdOverrides",
+            "agentDefaultArgs": "agentDefaultArgs",
+            "environmentNames": "environmentNames",
+            "permissionMode": "permissionMode",
+            "agentChoices": "agentChoices",
+            "agentPermission": "agentPermission"
+          },
+          "const": {
+            "home": "orca",
+            "id": "launch"
+          }
+        }
+      ]
+    },
+    {"name": "CredentialStatus", "schema": "world.schema.json#/$defs/CredentialStatus", "from": [{"stream": "accounts.minimaxCredentialsStatus", "records": {"result": ""}, "const": {"home": "orca", "id": "minimax"}, "fields": {"configured": "configured", "apiKeyConfigured": "apiKeyConfigured", "cookieConfigured": "cookieConfigured", "apiKeyProtection": "apiKeyProtection", "cookieProtection": "cookieProtection", "sessionCookieSupported": "sessionCookieSupported", "apiKeyUnreadable": "apiKeyUnreadable", "cookieUnreadable": "cookieUnreadable"}, "keepNull": true}, {"stream": "accounts.zcodePlanCredentialsStatus", "records": {"result": ""}, "const": {"home": "orca", "id": "zcode-plan"}, "fields": {"apiKeyConfigured": "apiKeyConfigured", "apiKeyProtection": "apiKeyProtection", "zcodeCliConfigured": "zcodeCliConfigured", "apiKeyUnreadable": "apiKeyUnreadable", "detailsUnavailable": "detailsUnavailable"}, "keepNull": true}]}
+  ],
+  "commands": [
+    {"name": "agents.hermes.profileSoul", "home": "hermes", "homeMethod": "x-saint-elmo/profile soul", "authority": "home",
+     "target": "profile", "effect": "read", "engine": "POST /api/commands", "status": "done", "userOnly": true,
+     "timeoutSeconds": 20, "result": "world.schema.json#/$defs/ProfileSoul"},
+    { "name": "agents.models", "authority": "home", "target": "workspace", "effect": "read", "orca": { "method": "agentSession.modelCatalog" }, "ahp": { "capability": "models", "uses": ["RootState.agents"] }, "engine": "GET /api/workspaces/models", "ui": { "file": "packages/orca-client/src/chat-lifecycle-api.ts", "uses": "/api/workspaces/models" }, "status": "done" },
+    { "name": "agents.setDefault", "authority": "engine", "target": "agentKind", "effect": "write", "engine": "POST /api/workspaces/default", "ui": { "file": "packages/orca-client/src/chat-lifecycle-api.ts", "uses": "/api/workspaces/default" }, "status": "done", "note": "Fire's own pins today; Orca's launch defaults (settings.mutateAgentLaunch) when Fire takes them over", "agency": true, "agencyRule": "A4" },
+    { "name": "agents.launchSettings", "authority": "home", "target": "workspace", "effect": "read", "orca": { "methods": ["settings.getAgentLaunch", "settings.get", "agentSession.createSupport"] }, "engine": "GET /api/orca/composer", "ui": { "file": "packages/orca-client/src/orca-composer.ts", "uses": "readComposerSettings" }, "status": "done" },
+    { "name": "agents.setLaunchSettings", "authority": "home", "target": "workspace", "effect": "write", "orca": { "methods": ["settings.mutateAgentLaunch", "settings.mutateNativeChatSessionOptions", "settings.update"] }, "engine": "POST /api/orca/composer", "ui": { "file": "packages/orca-client/src/orca-composer.ts", "uses": "setComposerSetting" }, "status": "done", "note": "Model and effort go to the host's saved option picks. Agent preferences and permission overrides use the host's typed mutations. Queue follow-ups is a Fire override of the host's read-only setting.", "agency": false, "agencyRule": "R6" },
+    { "name": "accounts.usage", "authority": "home", "target": "none", "effect": "read", "orca": { "method": "accounts.list" }, "ahp": { "capability": "accountUsage", "uses": ["x-saint-elmo/accountUsage"] }, "engine": "GET /api/usage", "ui": { "file": "packages/orca-client/src/usage-api.ts", "uses": "'/api/usage'" }, "status": "done" },
+    {"name": "agents.launch", "authority": "home", "target": "workspace", "effect": "write", "orca": {"method": "agent.launch"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "agents.launchReplay", "authority": "home", "target": "workspace", "effect": "write", "orca": {"method": "agent.launchReplay"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "agents.prepareCodexForWslPane", "authority": "home", "target": "machine", "effect": "write", "orca": {"method": "agentHooks.prepareCodexForWslPane"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "agents.prepareTeamLaunch", "authority": "home", "target": "hostTab", "effect": "write", "orca": {"method": "agentTeams.prepareLaunch"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "agents.teamTmux", "authority": "home", "target": "hostTab", "effect": "write", "orca": {"method": "agentTeams.tmuxCompat"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "agents.launchProfile", "authority": "home", "target": "none", "effect": "read", "userOnly": true, "orca": {"method": "settings.getAgentLaunch"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "agents.mutateLaunchProfile", "authority": "home", "target": "profile", "effect": "write", "orca": {"method": "settings.mutateAgentLaunch"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R6"},
+    {"name": "agents.nativeSessionOptions", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "settings.mutateNativeChatSessionOptions"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R6"},
+    {"name": "agents.registered", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "agentSession.agents"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "agents.setHostLaunchEnv", "authority": "home", "target": "machine", "effect": "write", "orca": {"method": "accounts.setHostLaunchEnv"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.beginClaudeSignIn", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.beginClaudeSignIn"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.beginClaudeSignIn", "result": "accounts.schema.json#/$defs/accounts.beginClaudeSignIn", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.finishClaudeSignIn", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.finishClaudeSignIn"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.finishClaudeSignIn", "result": "accounts.schema.json#/$defs/accounts.finishClaudeSignIn", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.cancelClaudeSignIn", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.cancelClaudeSignIn"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.cancelClaudeSignIn", "result": "accounts.schema.json#/$defs/accounts.cancelClaudeSignIn", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.listData", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "accounts.listData"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.listData", "result": "accounts.schema.json#/$defs/accounts.listData", "userOnly": true},
+    {"name": "accounts.addDataFromHome", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.addDataFromHome"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.addDataFromHome", "result": "accounts.schema.json#/$defs/accounts.addDataFromHome", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.selectData", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.selectData"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.selectData", "result": "accounts.schema.json#/$defs/accounts.selectData", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.removeData", "authority": "home", "target": "none", "effect": "destructive", "orca": {"method": "accounts.removeData"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.removeData", "result": "accounts.schema.json#/$defs/accounts.removeData", "confirm": "human", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.selectClaude", "authority": "home", "target": "account", "effect": "write", "orca": {"method": "accounts.selectClaude"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.selectClaude", "result": "accounts.schema.json#/$defs/accounts.selectClaude", "targetArgument": "accountId", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.selectCodex", "authority": "home", "target": "account", "effect": "write", "orca": {"method": "accounts.selectCodex"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.selectCodex", "result": "accounts.schema.json#/$defs/accounts.selectCodex", "targetArgument": "accountId", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.selectCodexForTarget", "authority": "home", "target": "account", "effect": "write", "orca": {"method": "accounts.selectCodexForTarget"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.selectCodexForTarget", "result": "accounts.schema.json#/$defs/accounts.selectCodexForTarget", "targetArgument": "accountId", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.consumeCodexResetCredit", "authority": "home", "target": "none", "effect": "destructive", "orca": {"method": "accounts.consumeCodexResetCredit"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.consumeCodexResetCredit", "result": "accounts.schema.json#/$defs/accounts.consumeCodexResetCredit", "confirm": "human", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.removeClaude", "authority": "home", "target": "account", "effect": "destructive", "orca": {"method": "accounts.removeClaude"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.removeClaude", "result": "accounts.schema.json#/$defs/accounts.removeClaude", "confirm": "human", "targetArgument": "accountId", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.removeCodex", "authority": "home", "target": "account", "effect": "destructive", "orca": {"method": "accounts.removeCodex"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.removeCodex", "result": "accounts.schema.json#/$defs/accounts.removeCodex", "confirm": "human", "targetArgument": "accountId", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.addClaudeFromConfigDir", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.addClaudeFromConfigDir"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.addClaudeFromConfigDir", "result": "accounts.schema.json#/$defs/accounts.addClaudeFromConfigDir", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.addCodexFromHome", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.addCodexFromHome"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.addCodexFromHome", "result": "accounts.schema.json#/$defs/accounts.addCodexFromHome", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.hostSignInStart", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.hostSignInStart"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.hostSignInStart", "result": "accounts.schema.json#/$defs/accounts.hostSignInStart", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.hostSignInWait", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "accounts.hostSignInWait"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.hostSignInWait", "result": "accounts.schema.json#/$defs/accounts.hostSignInWait", "timeoutSeconds": 65, "userOnly": true},
+    {"name": "accounts.hostSignInSubmitCode", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.hostSignInSubmitCode"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.hostSignInSubmitCode", "result": "accounts.schema.json#/$defs/accounts.hostSignInSubmitCode", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.hostSignInCancel", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.hostSignInCancel"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.hostSignInCancel", "result": "accounts.schema.json#/$defs/accounts.hostSignInCancel", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.subscribe", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "accounts.subscribe"}, "engine": "POST /api/orca/world-calls/accounts.subscribe", "status": "partial", "subscribe": "POST /api/orca/world-stream/accounts.subscribe", "params": "intake-arguments.schema.json#/$defs/accounts.subscribe", "result": "accounts.schema.json#/$defs/accounts.subscribe", "userOnly": true},
+    {"name": "accounts.unsubscribe", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.unsubscribe"}, "engine": "POST /api/orca/world-calls/accounts.unsubscribe", "status": "partial", "params": "intake-arguments.schema.json#/$defs/accounts.unsubscribe", "result": "accounts.schema.json#/$defs/accounts.unsubscribe", "agency": false, "agencyRule": "R8"},
+    {"name": "accounts.antigravityList", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "accounts.antigravityList"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.antigravityList", "result": "accounts.schema.json#/$defs/accounts.antigravityList", "userOnly": true},
+    {"name": "accounts.antigravityAddCurrent", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.antigravityAddCurrent"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.antigravityAddCurrent", "result": "accounts.schema.json#/$defs/accounts.antigravityAddCurrent", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.antigravitySelect", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.antigravitySelect"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.antigravitySelect", "result": "accounts.schema.json#/$defs/accounts.antigravitySelect", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.antigravityRemove", "authority": "home", "target": "none", "effect": "destructive", "orca": {"method": "accounts.antigravityRemove"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.antigravityRemove", "result": "accounts.schema.json#/$defs/accounts.antigravityRemove", "confirm": "human", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.antigravityChatSignInStart", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.antigravityChatSignInStart"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.antigravityChatSignInStart", "result": "accounts.schema.json#/$defs/accounts.antigravityChatSignInStart", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.antigravityChatSignInSubscribe", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "accounts.antigravityChatSignInSubscribe"}, "engine": "POST /api/orca/world-calls/accounts.antigravityChatSignInSubscribe", "status": "partial", "subscribe": "POST /api/orca/world-stream/accounts.antigravityChatSignInSubscribe", "params": "intake-arguments.schema.json#/$defs/accounts.antigravityChatSignInSubscribe", "result": "accounts.schema.json#/$defs/accounts.antigravityChatSignInSubscribe", "userOnly": true},
+    {"name": "accounts.antigravityChatSignInCancel", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.antigravityChatSignInCancel"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.antigravityChatSignInCancel", "result": "accounts.schema.json#/$defs/accounts.antigravityChatSignInCancel", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.antigravityChatSignInComplete", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.antigravityChatSignInComplete"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.antigravityChatSignInComplete", "result": "accounts.schema.json#/$defs/accounts.antigravityChatSignInComplete", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.antigravityChatAuthGet", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "accounts.antigravityChatAuthGet"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.antigravityChatAuthGet", "result": "accounts.schema.json#/$defs/accounts.antigravityChatAuthGet", "userOnly": true},
+    {"name": "accounts.antigravityChatAuthApply", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.antigravityChatAuthApply"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.antigravityChatAuthApply", "result": "accounts.schema.json#/$defs/accounts.antigravityChatAuthApply", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.minimaxCredentialsStatus", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "accounts.minimaxCredentialsStatus"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.minimaxCredentialsStatus", "result": "accounts.schema.json#/$defs/accounts.minimaxCredentialsStatus", "userOnly": true},
+    {"name": "accounts.minimaxSaveApiKey", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.minimaxSaveApiKey"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.minimaxSaveApiKey", "result": "accounts.schema.json#/$defs/accounts.minimaxSaveApiKey", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.minimaxClearApiKey", "authority": "home", "target": "none", "effect": "destructive", "orca": {"method": "accounts.minimaxClearApiKey"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.minimaxClearApiKey", "result": "accounts.schema.json#/$defs/accounts.minimaxClearApiKey", "confirm": "human", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.minimaxSaveSessionCookie", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.minimaxSaveSessionCookie"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.minimaxSaveSessionCookie", "result": "accounts.schema.json#/$defs/accounts.minimaxSaveSessionCookie", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.minimaxClearSessionCookie", "authority": "home", "target": "none", "effect": "destructive", "orca": {"method": "accounts.minimaxClearSessionCookie"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.minimaxClearSessionCookie", "result": "accounts.schema.json#/$defs/accounts.minimaxClearSessionCookie", "confirm": "human", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.zcodePlanCredentialsStatus", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "accounts.zcodePlanCredentialsStatus"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.zcodePlanCredentialsStatus", "result": "accounts.schema.json#/$defs/accounts.zcodePlanCredentialsStatus", "userOnly": true},
+    {"name": "accounts.zcodePlanSaveApiKey", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "accounts.zcodePlanSaveApiKey"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.zcodePlanSaveApiKey", "result": "accounts.schema.json#/$defs/accounts.zcodePlanSaveApiKey", "agency": false, "agencyRule": "R3"},
+    {"name": "accounts.zcodePlanClearApiKey", "authority": "home", "target": "none", "effect": "destructive", "orca": {"method": "accounts.zcodePlanClearApiKey"}, "engine": "POST /api/commands", "status": "partial", "orcaCall": true, "params": "intake-arguments.schema.json#/$defs/accounts.zcodePlanClearApiKey", "result": "accounts.schema.json#/$defs/accounts.zcodePlanClearApiKey", "confirm": "human", "agency": false, "agencyRule": "R3"}
+  ],
+  "events": [
+    { "name": "accounts.changed", "entity": "UsagePool", "orca": "accounts.subscribe", "engine": "GET /api/orca/live", "ui": { "file": "packages/side-pane/src/UsageMeter.tsx", "uses": "useAccountRevision()" }, "status": "done", "note": "Each complete snapshot replaces the accounts and feeds the merged usage strip; a closed stream falls back to the cached accounts.list read." },
+    {"name": "accounts.antigravityChatSignInSubscribe", "orca": "accounts.antigravityChatSignInSubscribe", "status": "partial", "dataOnly": true, "engine": "POST /api/orca/world-stream/accounts.antigravityChatSignInSubscribe", "schema": "events.schema.json#/$defs/OrcaScopedFrame"}
+  ],
+  "later": {
+    "accounts.antigravityChatApiKeyClear": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "accounts.antigravityChatApiKeySave": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "accounts.antigravityChatApiKeyStatus": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "accounts.antigravityChatAuthDetect": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "accounts.antigravityLoginSubscribe": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "accounts.antigravityLoginUnsubscribe": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "accounts.antigravityMoveUnheldTerminals": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "accounts.antigravityReadCurrent": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "accounts.antigravityRename": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "accounts.antigravityReorder": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "accounts.deepseekClearApiKey": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "accounts.deepseekCredentialsStatus": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "accounts.deepseekSaveApiKey": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "accounts.renameClaude": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "accounts.renameCodex": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "accounts.useClaudeResetGrant": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "orcaAccount.selectOrg": "Later, feature orca-account: Orca account sign-in (Orca Cloud, which Bots connectors need). New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "orcaAccount.signIn.cancel": "Later, feature orca-account: Orca account sign-in (Orca Cloud, which Bots connectors need). New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "orcaAccount.signIn.complete": "Later, feature orca-account: Orca account sign-in (Orca Cloud, which Bots connectors need). New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "orcaAccount.signIn.start": "Later, feature orca-account: Orca account sign-in (Orca Cloud, which Bots connectors need). New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "orcaAccount.signIn.wait": "Later, feature orca-account: Orca account sign-in (Orca Cloud, which Bots connectors need). New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "orcaAccount.signOut": "Later, feature orca-account: Orca account sign-in (Orca Cloud, which Bots connectors need). New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "orcaAccount.status": "Later, feature orca-account: Orca account sign-in (Orca Cloud, which Bots connectors need). New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "orcaAccount.subscribe": "Later, feature orca-account: Orca account sign-in (Orca Cloud, which Bots connectors need). New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "orcaAccount.unsubscribe": "Later, feature orca-account: Orca account sign-in (Orca Cloud, which Bots connectors need). New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "usage.call": "Later, feature accounts: Account switching and usage: rename and order accounts, DeepSeek and Antigravity keys, reset grants. New since Orca 1.4.255; Fire maps it when that feature lands."
+  },
+  "out": {
+    "agent.list": "Orca's CLI surface for scripts (orca agent list/show/read/send/wait); Orca's window uses agentSession.*, which Fire maps.",
+    "agent.read": "Orca's CLI surface for scripts (orca agent list/show/read/send/wait); Orca's window uses agentSession.*, which Fire maps.",
+    "agent.send": "Orca's CLI surface for scripts (orca agent list/show/read/send/wait); Orca's window uses agentSession.*, which Fire maps.",
+    "agent.show": "Orca's CLI surface for scripts (orca agent list/show/read/send/wait); Orca's window uses agentSession.*, which Fire maps.",
+    "agent.wait": "Orca's CLI surface for scripts (orca agent list/show/read/send/wait); Orca's window uses agentSession.*, which Fire maps."
+  },
+  "notes": [
+    "Launch overrides, environment inheritance, and owning the chat or CLI default remain product decisions. The Orca profile exposes environment variable names only.",
+    "WSL hook preparation needs a WSL host. Agent Teams operations require Orca\u2019s actual team, pane and authentication context. Launch replay can resolve an earlier launch operation."
+  ]
+}

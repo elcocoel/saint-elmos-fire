@@ -1,0 +1,51 @@
+{
+  "version": 1, "home": "nod", "section": "settings", "kind": "settings-form",
+  "families": ["settings"], "title": "Settings", "categoryLabel": "Settings",
+  "source": "https://github.com/n8n-io/nod/blob/nod-v0.9.8/src/web/components/account-settings.tsx#L410",
+  "commit": {"command": "settings.nod.update", "mode": "immediate", "label": "Save changes"},
+  "groups": [
+    {"id": "general", "label": "General", "fields": [
+      {"id": "theme", "label": "Appearance", "help": "", "kind": "choice",
+        "options": [{"value": "system", "label": "System"}, {"value": "light", "label": "Light"}, {"value": "dark", "label": "Dark"}]},
+      {"id": "locale", "label": "Region", "help": "Date and number formatting.", "kind": "text", "mark": true},
+      {"id": "hourCycle", "label": "Clock", "help": "", "kind": "choice",
+        "options": [{"value": "auto", "label": "Automatic"}, {"value": "h12", "label": "12-hour"}, {"value": "h23", "label": "24-hour"}]},
+      {"id": "timeZone", "label": "Time zone", "help": "Used for schedules and quiet hours.", "kind": "text", "mark": true}
+    ]},
+    {"id": "notifications", "label": "Automatic preparation", "fields": [
+      {"id": "notifications", "unified": "notifications", "label": "Notifications", "help": "Notification permission belongs to the Nod browser or desktop session.", "kind": "handoff", "instruction": "Settings → Notifications"},
+      {"id": "proactivePaused", "label": "Pause automatic preparation", "help": "", "kind": "toggle"},
+      {"id": "quietHoursEnabled", "unified": "notifications", "label": "Quiet hours", "help": "Pause routine preparation and notifications during these hours.", "kind": "toggle"},
+      {"id": "quietStart", "unified": "notifications", "label": "From", "help": "HH:MM", "kind": "text", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"},
+      {"id": "quietEnd", "unified": "notifications", "label": "Until", "help": "HH:MM", "kind": "text", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}
+    ]},
+    {"id": "models", "label": "Models", "fields": [
+      {"id": "chatModel", "label": "When you talk to Nod", "help": "", "kind": "text", "mark": true},
+      {"id": "backups", "label": "If it’s busy or unavailable", "help": "", "kind": "list", "mark": true},
+      {"id": "scheduleModel", "label": "Schedules", "help": "", "kind": "text", "mark": true},
+      {"id": "backgroundModel", "label": "Work Nod starts on its own", "help": "", "kind": "text", "mark": true},
+      {"id": "connections", "label": "Connections", "help": "", "kind": "list", "mark": true},
+      {"id": "connectModel", "label": "Connect a model", "help": "Provider sign-in and model routing are managed in Nod.", "kind": "handoff", "instruction": "Settings → Models"}
+    ]},
+    {"id": "voice", "label": "Voice & audio", "fields": [
+      {"id": "microphone", "label": "Microphone", "help": "Nod manages device permissions in its own session.", "kind": "handoff", "instruction": "Settings → Voice & audio"},
+      {"id": "voice", "label": "Voice", "help": "", "kind": "text", "mark": true},
+      {"id": "speechReply", "label": "Spoken replies", "help": "", "kind": "choice",
+        "options": [{"value": "auto", "label": "Auto"}, {"value": "voice", "label": "After audio"}, {"value": "always", "label": "Always"}, {"value": "never", "label": "Off"}]}
+    ]},
+    {"id": "memory", "label": "Memory", "fields": [
+      {"id": "memorySaving", "label": "Save new notes", "help": "", "kind": "toggle"},
+      {"id": "sensitiveMemory", "label": "Include sensitive details", "help": "Such as health, religion and politics.", "kind": "toggle"},
+      {"id": "notes", "label": "Notes", "help": "Manage notes, archive and skills in Nod.", "kind": "handoff", "instruction": "Settings → Memory"}
+    ]},
+    {"id": "computer", "label": "Computer use", "fields": [
+      {"id": "computerUse", "label": "Let Nod use apps on this computer", "help": "Computer use works in the Nod desktop app.", "kind": "toggle"},
+      {"id": "keptOut", "label": "Kept out of computer use", "help": "Nod never uses these apps.", "kind": "list", "mark": true}
+    ]},
+    {"id": "privacy", "label": "Privacy & data", "fields": [
+      {"id": "usageData", "label": "Share usage data", "help": "Usage data includes how you use Nod, without your messages or screen recordings.", "kind": "toggle"},
+      {"id": "traces", "label": "Share conversation traces", "help": "Kept for 14 days. Never used to train AI models.", "kind": "toggle"},
+      {"id": "localFilesEnabled", "label": "Local files", "help": "Manage local file access in Nod.", "kind": "toggle"}
+    ]}
+  ]
+}

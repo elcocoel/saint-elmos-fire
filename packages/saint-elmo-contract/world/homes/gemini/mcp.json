@@ -1,0 +1,14 @@
+{
+  "version": 1, "home": "gemini", "section": "mcp", "kind": "list-with-details",
+  "families": ["plugins"],
+  "header": {"title":"Configured MCP servers","search":{"label":"Find an MCP server","fields":["name","origin"]}},
+  "collections": [{"id":"servers","family":"plugins","entity":"mcpServer","scope":"workspace","row":{
+    "title":"name","fallback":"MCP Server","meta":[{"field":"status","format":"text","label":"Configured status"}],
+    "dot":{"field":"status","tones":{"Configured":"neutral","Disabled":"warning","Activation unavailable":"neutral"}}
+  }}],
+  "detail": {"fields":[{"field":"transport","format":"text","label":"Transport"},{"field":"origin","format":"text","label":"Source"}],
+    "blocks":[{"id":"name","label":"Server","kind":"text","field":"name","mark":true}]},
+  "actions": [],
+  "states": {"empty":"No MCP servers configured.","noMatches":"No matching servers.","loading":"Loading MCP servers…",
+    "unavailable":"Gemini CLI could not load configured servers.","previewEmpty":"No server details.","actionFailed":"Gemini CLI could not complete the action."}
+}

@@ -1,0 +1,24 @@
+{
+  "version": 1, "home": "hermes", "section": "artifacts", "kind": "list-with-details",
+  "source": "https://github.com/NousResearch/hermes-agent/blob/ae2a81ccc00e9b7c06301523e5bb09608397149c/apps/desktop/src/app/artifacts/index.tsx#L114",
+  "families": ["files", "chats"],
+  "header": {"title": "Artifacts", "search": {"label": "Search artifacts...", "fields": ["name", "location", "sessionTitle"]},
+    "refresh": "Refresh artifacts", "filter": {"label": "Artifacts", "all": "All", "field": "kind", "tabs": true, "options": [
+      {"label": "Images", "value": "image"}, {"label": "Files", "value": "file"}, {"label": "Links", "value": "link"}]},
+    "sort": [{"id": "recent", "label": "Recent", "field": "at", "format": "time", "direction": "desc"}]},
+  "collections": [{"id": "artifacts", "entity": "artifact", "family": "files",
+    "row": {"title": "name", "titleMark": {"field": "kind", "in": ["image", "file"]}, "fallback": "Artifact",
+      "meta": [{"label": "Session", "field": "sessionTitle", "format": "text"}]}}],
+  "detail": {"placement": "center", "initial": "first", "fields": [
+    {"label": "Session", "field": "sessionTitle", "format": "text"},
+    {"label": "Created", "field": "at", "format": "time"}], "blocks": [
+      {"id": "location", "kind": "text", "label": "Location", "field": "location", "mark": true,
+        "copy": {"label": "Copy location", "success": "Copied", "failure": "Couldn’t copy location."}}
+    ]},
+  "actions": [{"id": "chat", "label": "Chat", "icon": "chat", "command": "chats.history", "slot": "detail",
+    "target": {"kind": "reference", "entity": "chat", "field": "chat"}, "arguments": {"limit": {"literal": 1}},
+    "onResult": "open-chat", "closeSection": true}],
+  "states": {"loading": "Indexing recent session artifacts", "empty": "No artifacts found",
+    "noMatches": "No artifacts found", "unavailable": "Artifacts failed to load", "previewEmpty": "Select an artifact.",
+    "actionFailed": "Open failed"}
+}

@@ -1,0 +1,109 @@
+{
+ "about": "What each speech environment downloads per platform, in bytes: the sum of the files its lock pins for that platform (tools/release/runtime_sizes.py measures it from the package indexes; lockSha256 is the lock it measured). Setup adds it to a voice choice's total while the environment is missing.",
+ "asr-latest": {
+  "linux-arm64": {
+   "bytes": 134866312,
+   "lockSha256": "9ea3cafbc841b7f7db6215117294b423f0fbed6004a660972b8bcd680c994ecf"
+  },
+  "linux-x64": {
+   "bytes": 163967190,
+   "lockSha256": "9ea3cafbc841b7f7db6215117294b423f0fbed6004a660972b8bcd680c994ecf"
+  },
+  "mac-arm64": {
+   "bytes": 151280731,
+   "lockSha256": "285fce20fde3716950722fa2e3001ef338d386f327d98148d57cb01d5ed32fa0"
+  },
+  "win-x64": {
+   "bytes": 111546133,
+   "lockSha256": "5575aea73f52c63dced99559f655a07ce66ce63f49c3d945e0f5e5b05d8003e5"
+  }
+ },
+ "chatterbox": {
+  "linux-arm64": {
+   "bytes": 378221451,
+   "lockSha256": "d44afe97788b41f4caedfe77e728f2f04ae6f580f4b029361df6fe1ac7869d9d"
+  },
+  "linux-x64": {
+   "bytes": 472550718,
+   "lockSha256": "88e74d50e45bbd2217280302dda476476ca1e763d2c5c9f3695bb2f27e5d84f4"
+  },
+  "win-x64": {
+   "bytes": 456945636,
+   "lockSha256": "2e08db6253b819d28f06644195e8fa0499221c4ccefa96ce28a7fe6e39c8863f"
+  }
+ },
+ "convert": {
+  "mac-arm64": {
+   "bytes": 272671775,
+   "lockSha256": "e69e3e0f22d2241d7054ebe3b1822cc743104600416f3bffe67110ac77e86923"
+  }
+ },
+ "core": {
+  "linux-arm64": {
+   "bytes": 62128255,
+   "lockSha256": "a1f4f4b2d63c89a0394559d2d8d976342c4185f534b54b4677092be4d7bd6933"
+  },
+  "linux-x64": {
+   "bytes": 64876180,
+   "lockSha256": "a1f4f4b2d63c89a0394559d2d8d976342c4185f534b54b4677092be4d7bd6933"
+  },
+  "mac-arm64": {
+   "bytes": 40811895,
+   "lockSha256": "5f875134fe7c6bd17a5cd4315bd941126eb689396614f36451af0928889ce994"
+  },
+  "win-x64": {
+   "bytes": 59066625,
+   "lockSha256": "004fe59b75cec6a12385fa06bf6416b9fa598ef4365bc634e08a14153c9fde1c"
+  }
+ },
+ "kitten": {
+  "linux-arm64": {
+   "bytes": 113988361,
+   "lockSha256": "e74ee157f14fc2b79d91412f3236ebc5d5a72c2296a3274f02d346907c364917"
+  },
+  "linux-x64": {
+   "bytes": 131838795,
+   "lockSha256": "e74ee157f14fc2b79d91412f3236ebc5d5a72c2296a3274f02d346907c364917"
+  },
+  "mac-arm64": {
+   "bytes": 67186938,
+   "lockSha256": "632358dbf41299ec178fdc4724a49762dc7a035338e3a8391f1b0c53356e42e9"
+  },
+  "win-x64": {
+   "bytes": 79510397,
+   "lockSha256": "e74ee157f14fc2b79d91412f3236ebc5d5a72c2296a3274f02d346907c364917"
+  }
+ },
+ "layer:turn": {
+  "linux-arm64": {
+   "bytes": 50160758,
+   "lockSha256": "ffe3f87508ef87a7d5132888bc99000dd0f1dc14ad3663c7e846307115fad893"
+  },
+  "linux-x64": {
+   "bytes": 51749778,
+   "lockSha256": "ffe3f87508ef87a7d5132888bc99000dd0f1dc14ad3663c7e846307115fad893"
+  },
+  "mac-arm64": {
+   "bytes": 39839485,
+   "lockSha256": "d84b12376d45b6af9c7ca2c2360668d9eeb01b7b3411a8a89b5a5cc654f9f93b"
+  },
+  "win-x64": {
+   "bytes": 37934471,
+   "lockSha256": "9e4868f27c6ab619b135ef842f6879294582bf46f620c31de5264abe138fb6b1"
+  }
+ },
+ "voxcpm2": {
+  "linux-arm64": {
+   "bytes": 541428047,
+   "lockSha256": "5f1b988def9b2c6516fa621e3a45057c46d5ca62ae76004101ed14b7a73dbfd4"
+  },
+  "linux-x64": {
+   "bytes": 598024481,
+   "lockSha256": "5f1b988def9b2c6516fa621e3a45057c46d5ca62ae76004101ed14b7a73dbfd4"
+  },
+  "win-x64": {
+   "bytes": 441215420,
+   "lockSha256": "380215ce7b3bf5f06411a07eb3b320482f115ba22cb20e044a43c81d93970937"
+  }
+ }
+}

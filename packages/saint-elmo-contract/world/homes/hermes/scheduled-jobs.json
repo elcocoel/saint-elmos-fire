@@ -1,0 +1,119 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1,
+  "home": "hermes",
+  "section": "scheduled-jobs",
+  "kind": "list-with-details",
+  "families": ["automations", "workspaces"],
+  "header": {
+    "title": "Scheduled jobs",
+    "count": {"one": "job", "other": "jobs"},
+    "search": {"label": "Search scheduled jobs", "fields": ["name", "schedule", "schedulerOwnerName"]},
+    "filter": {"label": "Profile", "all": "All profiles", "field": "workspace",
+      "source": {"entity": "workspace", "label": "name", "value": "id", "where": {"field": "kind", "equals": "profile"}}},
+    "sort": [{"id": "name", "label": "Name", "field": "name", "format": "text", "direction": "asc"}]
+  },
+  "collections": [{
+    "id": "jobs", "family": "automations", "entity": "automation",
+    "row": {
+      "title": "name", "fallback": "Untitled job",
+      "dot": {"field": "state", "tones": {
+        "paused": "warning", "scheduled": "active", "enabled": "active", "running": "active", "error": "danger"
+      }}
+    }
+  }],
+  "supplement": {
+    "entity": "automationBlueprint", "family": "automations", "label": "Blueprints",
+    "title": "name", "excerpt": "description", "caption": "profile", "scope": "workspace",
+    "action": "blueprint", "startAction": "create", "chooseLabel": "Start from",
+    "defaultLabel": "Custom cron", "unavailable": "Hermes could not load blueprints."
+  },
+  "detail": {
+    "initial": "first",
+    "placement": "center",
+    "actions": "before",
+    "badges": [
+      {"id": "script", "label": "Script", "when": {"field": "scriptOnly", "in": [true]}},
+      {"id": "paused", "label": "Paused", "tone": "warning", "when": {"field": "state", "in": ["paused"]}},
+      {"id": "scheduled", "label": "Scheduled", "tone": "active", "when": {"field": "state", "in": ["scheduled", "enabled"]}},
+      {"id": "running", "label": "Running", "tone": "active", "when": {"field": "state", "in": ["running"]}},
+      {"id": "error", "label": "Error", "tone": "danger", "when": {"field": "state", "in": ["error"]}},
+      {"id": "disabled", "label": "Disabled", "when": {"field": "state", "in": ["disabled"]}},
+      {"id": "completed", "label": "Completed", "when": {"field": "state", "in": ["completed"]}}
+    ],
+    "fields": [
+      {"label": "Frequency", "field": "schedule", "format": "text"},
+      {"label": "Last", "field": "lastRunAt", "format": "time", "empty": "—"},
+      {"label": "Next", "field": "nextRunAt", "format": "time", "empty": "—"},
+      {"label": "Deliver to", "field": "deliveryLabel", "format": "text"},
+      {"label": "Profile", "field": "schedulerOwnerName", "format": "text"}
+    ],
+    "blocks": [
+      {"id": "script", "kind": "text", "label": "Script", "field": "script", "mark": true},
+      {"id": "prompt", "kind": "text", "label": "Prompt", "field": "prompt"},
+      {
+        "id": "runs", "kind": "records", "label": "Run history", "layout": "line",
+        "command": "automations.recentRuns", "items": "runs", "key": "id", "title": "firstLine", "titleFallback": "title",
+        "leading": {"label": "Status", "field": "state", "format": "text"},
+        "fields": [
+          {"label": "Started", "field": "at", "format": "time"}
+        ],
+        "empty": "No runs yet.",
+        "unavailable": "Hermes could not load recent runs.",
+        "loading": "Loading recent runs…"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "create", "label": "New cron", "command": "automations.schedule", "slot": "header", "icon": "add",
+      "target": {"kind": "none"}, "onResult": "refresh",
+      "form": {
+        "submitLabel": "Create job",
+        "fields": [
+          {"id": "profile", "kind": "select", "label": "Profile", "required": true,
+            "source": {"entity": "workspace", "label": "name", "value": "id", "where": {"field": "kind", "equals": "profile"}}},
+          {"id": "name", "kind": "text", "label": "Name", "required": true},
+          {"id": "schedule", "kind": "text", "label": "Schedule", "required": true, "placeholder": "0 9 * * 1-5"},
+          {"id": "prompt", "kind": "textarea", "label": "Prompt", "required": true},
+          {"id": "paused", "kind": "checkbox", "label": "Create paused"}
+        ]
+      }
+    },
+    {
+      "id": "blueprint", "label": "New cron", "command": "automations.instantiate", "slot": "row",
+      "target": {"kind": "row"}, "onResult": "refresh",
+      "form": {
+        "submitLabel": "Create job",
+        "rowFields": {"field": "fields", "argument": "values"},
+        "fields": [{"id": "paused", "kind": "checkbox", "label": "Create paused"}]
+      }
+    },
+    {
+      "id": "resume", "label": "Resume", "command": "automations.setEnabled", "slot": "detail", "icon": "play",
+      "target": {"kind": "row"}, "arguments": {"enabled": {"literal": true}},
+      "when": [{"field": "enabled", "in": [false]}], "onResult": "refresh"
+    },
+    {
+      "id": "pause", "label": "Pause", "command": "automations.setEnabled", "slot": "detail", "icon": "pause",
+      "target": {"kind": "row"}, "arguments": {"enabled": {"literal": false}},
+      "when": [{"field": "enabled", "in": [true]}], "onResult": "refresh"
+    },
+    {
+      "id": "run", "label": "Trigger now", "command": "automations.trigger", "slot": "detail", "appearance": "primary",
+      "target": {"kind": "row"}, "onResult": "refresh"
+    },
+    {
+      "id": "delete", "label": "Delete job", "command": "automations.remove", "slot": "row-menu",
+      "target": {"kind": "row"}, "onResult": "refresh"
+    }
+  ],
+  "states": {
+    "loading": "Loading scheduled jobs…",
+    "empty": "No jobs are scheduled.",
+    "noMatches": "No jobs match this search.",
+    "unavailable": "Hermes scheduled jobs are unavailable.",
+    "previewEmpty": "No runs yet.",
+    "actionFailed": "Hermes could not confirm the scheduled job change."
+  }
+}

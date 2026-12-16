@@ -1,0 +1,31 @@
+{
+  "orca": {
+    "version": "1.4.310",
+    "tag": "v1.4.310",
+    "commit": "7c936cc5dd3f0223d0841aba906aa9f738243b04",
+    "repository": "https://github.com/stablyai/orca",
+    "license": "MIT, LICENSE beside this file"
+  },
+  "why": "Fire's workspace groups follow Orca's window ownership: a workspace, and a bot, belongs to exactly one window at a time; Open in New Window assigns its claim to a window and takes it from any other (a bot's claim takes its home workspace's); Move Back to Main Window releases it; a workspace or bot that is gone drops its claims. That claim logic (window-claims.ts, window-claim-mutations.ts, and the codec it reads) is Orca's own, copied byte for byte. Fire draws each window as a group inside its one window: Fire's bridge (packages/orca-windows/src/index.ts) maps a group to a window and calls this code.",
+  "entries": [
+    "src/shared/window-ownership/window-claims.ts",
+    "src/shared/window-ownership/window-claim-mutations.ts"
+  ],
+  "assets": [
+    "LICENSE"
+  ],
+  "shims": {
+    "src/shared/settings/global-settings-types.ts": "Orca's settings type reaches every settings section's types. The carried execution-host and task-source code read GlobalSettings as a type only; the shim makes it opaque.",
+    "src/shared/repository/repo-types.ts": "Orca's repository record type reaches the git, host and project types. The carried identity code reads Repo as a type only; the shim makes it opaque.",
+    "src/shared/worktree/types.ts": "Orca's worktree types re-export most of Orca's shared types (1000 files). The carried claim, identity and attachment code reads five of them as types only; the shim declares the three whose fields it reads as Orca's file does (WorkspaceAttachmentOrigin, WorkspaceAttachment, WorkspaceLinkedItem, lines 14-49) and makes Worktree and WorkspaceCreatorProvenance opaque.",
+    "src/shared/folder-workspaces/folder-workspace-types.ts": "Orca's folder workspace record type reaches the worktree types. The carried folder-workspace identity code reads it as a type only; the shim makes it opaque.",
+    "src/shared/jira/jira-types.ts": "Orca's Jira types. The carried work-item link code reads two of them as types only; the shim makes them opaque.",
+    "src/shared/linear/issue-types.ts": "Orca's Linear issue type. The carried work-item link code reads it as a type only; the shim makes it opaque.",
+    "src/shared/linear/workspace-types.ts": "Orca's Linear workspace types. The carried work-item link code reads two of them as types only; the shim makes them opaque.",
+    "src/shared/workspace-layout/tab-groups/tab-types.ts": "Orca's tab types reach the editor, terminal and agent session types. The carried split selection code reads WorkspaceVisibleTabType as a type only; the shim makes it opaque.",
+    "src/shared/project/project-types.ts": "Orca's project types reach the repository and host types. The carried task-provider code reads ProjectProviderIdentity as a type only; the shim declares it as Orca's file does (lines 34-39).",
+    "src/shared/worktree/meta-types.ts": "Orca's worktree metadata type reaches the attachment and agent types. The carried attachment code reads WorktreeMeta as a type only; the shim makes it opaque.",
+    "src/shared/ui-chrome/ui-chrome-types.ts": "Orca's UI chrome types. The carried workspace name code reads JiraIssueKeyCasing as a type only; the shim makes it opaque."
+  },
+  "packages": {}
+}

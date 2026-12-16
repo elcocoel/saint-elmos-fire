@@ -1,0 +1,26 @@
+.fm-file-edit-dialog {
+  color: var(--text-primary);
+  background: var(--surface-card);
+  border: var(--stroke) solid var(--border);
+  border-radius: var(--radius-row);
+  min-inline-size: min(56rem, calc(100vw - var(--space-8)));
+  max-inline-size: calc(100vw - var(--space-8));
+  padding: var(--space-4);
+}
+.fm-file-edit-dialog > header { display: flex; align-items: center; gap: var(--space-2); }
+.fm-file-edit-dialog h2 { flex: 1; font: var(--type-section); overflow-wrap: anywhere; }
+.fm-file-edit-dialog p:empty { display: none; }
+.fm-file-edit-body { block-size: min(34rem, 60vh); overflow: auto; margin-block-start: var(--space-3); }
+.fm-file-edit-body .fm-file-monaco { block-size: 100%; }
+.fm-file-edit-body .fm-rich-file { min-block-size: 20rem; padding: var(--space-3); }
+.fm-markdown-review-notes {
+  overflow: auto;
+  max-block-size: 45%;
+  border-block-start: var(--stroke) solid var(--border);
+  padding: var(--space-3);
+}
+.fm-markdown-review-notes h3 { font: var(--type-item); margin-block: 0 var(--space-2); }
+.fm-markdown-review-notes p { white-space: pre-wrap; }
+.fm-markdown-review-form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); }
+.fm-markdown-review-form input { inline-size: 4.5rem; }
+.fm-markdown-review-form textarea { flex: 1 1 12rem; resize: vertical; }

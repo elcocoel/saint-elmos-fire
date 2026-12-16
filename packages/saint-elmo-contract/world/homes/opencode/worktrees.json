@@ -1,0 +1,15 @@
+{
+  "version":1,"home":"opencode","section":"worktrees","kind":"tree","families":["workspaces"],
+  "citation":"https://github.com/anomalyco/opencode/blob/c0ad18b402eb2827fc1ee71c171b1177b3fc02d1/packages/app/src/new-session/workspace/controller.ts#L165",
+  "header":{"title":"Worktrees","tools":[{"id":"refresh","label":"Refresh worktrees","icon":"refresh"}],
+    "query":{"id":"worktrees","placeholder":"Search worktrees","clear":"Clear search","icon":"search","fields":["path","branch"]},
+    "filter":{"label":"Workspace","modes":[{"id":"all","label":"All worktrees","where":[{"field":"checkoutKind","present":true}]}]}},
+  "source":{"kind":"world","entity":"workspace","scope":"home","key":"id","parent":"project","title":"path","type":"checkoutKind",
+    "group":{"entity":"project","title":"name","type":"project"},"mark":{"field":"branch","label":"Branch"},"initiallyExpanded":true},
+  "nodes":{"project":{"icon":"folder"},"base":{"icon":"folder","titleMark":true},"worktree":{"icon":"branch","titleMark":true}},
+  "actions":[{"id":"create","label":"New worktree","icon":"add","slots":["header"],"command":"workspaces.opencode.create",
+    "target":"workspace","form":{"argument":"name","label":"Worktree name","submit":"Create worktree"}}],
+  "states":{"empty":"No worktrees.","emptyBranch":"No worktrees for this project.","noMatches":"No matching worktrees.",
+    "unavailable":"OpenCode could not load worktrees.","loading":"Loading worktrees…","noRoot":"No project selected.",
+    "actionFailed":"OpenCode could not complete this action."}
+}

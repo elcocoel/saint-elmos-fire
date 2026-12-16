@@ -1,0 +1,39 @@
+// How Fire shows on the desktop, in one place for Windows and Linux: its app id, the icon every window carries and the
+// names GTK gives its own windows. The menu entry and the hicolor icons come from the package (.deb, .rpm, the AUR's)
+// or, for the AppImage, from the user's own integration tool (Gear Lever, AppImageLauncher); Fire never writes them.
+const path = require('node:path');
+
+// builder.cjs's appId, and its Linux desktopName without ".desktop". Windows groups windows and notifications by it
+// (AppUserModelID). On Linux Electron takes CHROME_DESKTOP (desktopName) for every BrowserWindow's Wayland app_id and
+// X11 WM_CLASS, and the desktop matches the window to com.elementarycomplexity.fire.desktop by it.
+const APP_ID = 'com.elementarycomplexity.fire';
+const NAME = 'Fire';
+
+/** The icon every window carries, from the shell's resources (builder.cjs): Windows' .ico, which holds every size it
+ *  draws, and the PNG elsewhere. Without one a Linux window has none until the desktop matches its entry. */
+function windowIcon(resources, platform = process.platform) {
+  return path.join(resources, platform === 'win32' ? 'icon.ico' : 'icon.png');
+}
+
+/** The tray's icon: on Windows the .ico, of which Windows takes the size its scaling asks for; on Linux a 24 px PNG, with
+ *  tray@2x.png beside it. */
+function trayIcon(resources, platform = process.platform) {
+  return path.join(resources, platform === 'win32' ? 'icon.ico' : 'tray.png');
+}
+
+/** Linux: the switches that name GTK's own windows (message boxes, file choosers, GTK's leader window) after the app
+ *  id. Electron names every BrowserWindow from desktopName, but GTK takes the executable's name, "fire-desktop". GTK
+ *  reads --name and --class from the command line at its start, which comes after main.cjs's top level has run. */
+function linuxSwitches(platform = process.platform) {
+  return platform === 'linux' ? [['name', APP_ID], ['class', APP_ID]] : [];
+}
+
+/** Windows and Linux: Chromium's overlay scroll bars, as the Mac's. A bar takes no room and hides while nothing scrolls, so
+ *  lists keep their full width (the side panel's rows, 248 px as on the Mac) and no bar flashes as the composer grows.
+ *  Chromium shows them only while scrolling; the composer field's thumb, which also shows near the edge, is the
+ *  page's (packages/composer-voice/src/field-thumb.ts). */
+function scrollbarSwitches() {
+  return [['enable-features', 'OverlayScrollbar']];
+}
+
+module.exports = {APP_ID, NAME, windowIcon, trayIcon, linuxSwitches, scrollbarSwitches};

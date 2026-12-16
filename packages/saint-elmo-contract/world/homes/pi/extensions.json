@@ -1,0 +1,13 @@
+{
+  "version":1,"home":"pi","section":"extensions","kind":"list-with-details","families":["plugins"],
+  "source":"https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/package-manager-cli.ts",
+  "header":{"title":"Extensions and Packages","search":{"label":"Search packages","fields":["name","origin"]},
+    "fixedGroup":{"field":"group","order":["User packages","Project packages"]}},
+  "collections":[{"id":"packages","family":"plugins","entity":"plugin","scope":"workspace",
+    "row":{"title":"name","titleMark":true,"fallback":"Package","meta":[
+      {"field":"status","format":"text","label":"Resources","when":{"field":"status","in":["Filtered"]}}]}}],
+  "detail":{"blocks":[{"id":"path","label":"Installed path","field":"origin","kind":"text","mark":true}]},
+  "actions":[],
+  "states":{"empty":"No packages installed.","noMatches":"No packages match.","loading":"Loading packages…",
+    "unavailable":"Pi could not read packages.","previewEmpty":"No installed path reported.","actionFailed":"Pi could not complete the action."}
+}

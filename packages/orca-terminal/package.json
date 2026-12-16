@@ -1,0 +1,8 @@
+{
+  "name": "@elmo/orca-terminal",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "description": "Orca's terminal code (gutter trim on copy, link detection and click gestures, link click behaviour, contrast floor, JIS Yen, pane close, the context menu's items), copied verbatim in lift/ from one Orca release, and Fire's bridge that calls it from Fire's terminal. Type-checks and tests under its own tsconfig: Orca's '@/' is not the composer's."
+}

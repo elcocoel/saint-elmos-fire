@@ -1,0 +1,659 @@
+/* First-run layout. Visual roles come from the token layer and shared overlay primitives. */
+
+/* the overlay: the window dimmed behind, the panel in the middle */
+.fr-overlay {
+  position: fixed;
+  inset: 0;
+  /* a window; one step over the others, as Voice settings' "Run setup again" opens it over them */
+  z-index: calc(var(--layer-window) + 1);
+  display: grid;
+  place-items: center;
+  padding: var(--space-12) var(--space-4) var(--space-4);
+  background: var(--overlay-backdrop);
+}
+
+.fr-panel {
+  position: relative;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--composition-document), 100%);
+  height: min(var(--composition-settings-content), 100%);
+  overflow: hidden;
+  background: var(--overlay-surface);
+  color: var(--text-primary);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+}
+.fr-panel:focus { outline: 0; }
+/* Alpha's one plain page (PlainSetup.tsx) fills the frame the person sizes (SetupSurface.tsx), Fire's own resizing
+   surface. A drag writes its size on the surface alone: nothing inside inherits it. */
+@property --se-surface-x { syntax: '*'; inherits: false; }
+@property --se-surface-y { syntax: '*'; inherits: false; }
+@property --se-surface-width { syntax: '*'; inherits: false; }
+@property --se-surface-height { syntax: '*'; inherits: false; }
+.fr-surface { display: contents; }
+.fr-surface-frame:focus { outline: 0; }
+.fr-panel[data-plain] { container-type: size; width: 100%; height: 100%; }
+/* The handles: a line along the edge, or a dot on the corner, under the pointer and with the keys. */
+.fr-surface-frame > .se-interactive-surface__resize:is(:hover, :focus-visible)::before,
+.fr-surface-frame > .se-interactive-surface__resize:is(:hover, :focus-visible)::after { display: block; opacity: 1; }
+.fr-surface-frame > .se-interactive-surface__resize:focus-visible::after { background: var(--accent); }
+.fr-surface-frame > .se-interactive-surface__resize:focus-visible::before { border-color: var(--accent); background: var(--accent); }
+/* Title bar, the line for the person's AI, four areas, bottom bar: hairlines run edge to edge between them and meet. The
+   areas share the height: each row gets what it holds before another takes more, and what is left is the bottom row's,
+   for the downloads. This machine asks for no height of its own (the voice beside it is taller), so opening them moves
+   nothing. Each area
+   keeps its heading and scrolls by itself, its inner margin being the bars'. How it grows: a tile is never much wider,
+   there are more of them in a row. */
+.fr-panel[data-plain] { --fr-inset: var(--overlay-panel-padding); --fr-block: calc(var(--composition-widget-list) + var(--space-2)); }
+.fr-panel[data-plain] .fr-body { padding: 0; }
+.fr-panel[data-plain] .fr-content { gap: 0; overflow: hidden; }
+.fr-panel[data-plain] .fr-content > .fr-line { padding: var(--fr-inset); }
+.fr-panel[data-plain] .fr-foot { flex: none; grid-template: none / minmax(0, 1fr) auto; min-height: calc(var(--size-control) + var(--space-1)); box-sizing: border-box; padding: var(--space-2) var(--fr-inset); }
+.fr-panel[data-plain] .fr-action-note { grid-row: 1; grid-column: 1; justify-self: start; }
+.fr-panel[data-plain] .fr-actions { grid-row: 1; grid-column: 2; justify-content: end; }
+.fr-panel[data-plain] .fr-actions .fr-later { margin-inline-end: 0; }
+.fr-band { display: grid; flex: none; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: var(--rhythm-group) var(--space-2); padding: var(--space-5) var(--fr-inset) var(--fr-inset); border-bottom: var(--overlay-divider); }
+.fr-band > * { margin: 0; }
+.fr-band-title { grid-column: 1 / -1; color: var(--text-primary); font: var(--type-heading); text-wrap: balance; }
+.fr-band-line { display: grid; align-items: center; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--overlay-item-hover); color: var(--text-primary); font: var(--type-ui); overflow-wrap: anywhere; user-select: text; }
+.fr-band > button { height: 100%; min-width: calc(var(--space-12) * 2 + var(--space-8)); }
+.fr-band-note { grid-column: 1 / -1; font: var(--type-item-secondary); }
+.fr-middle { flex: 1; }
+.fr-middle > .fm-scroll-in { height: 100%; }
+.fr-quads { display: grid; height: 100%; grid-template: 'apps appearance' minmax(0, max-content) 'voice machine' minmax(0, auto) / minmax(0, 3fr) minmax(0, 2fr); }
+.fr-quad { display: flex; flex-direction: column; gap: var(--space-2); box-sizing: border-box; min-width: 0; min-height: 0; padding-top: var(--space-3); }
+.fr-quad[data-area='apps'] { grid-area: apps; }
+.fr-quad[data-area='appearance'] { grid-area: appearance; border-inline-start: var(--overlay-divider); }
+.fr-quad[data-area='voice'] { grid-area: voice; border-top: var(--overlay-divider); }
+.fr-quad[data-area='machine'] { grid-area: machine; border-top: var(--overlay-divider); border-inline-start: var(--overlay-divider); }
+.fr-quad-head { flex: none; padding-inline: var(--fr-inset); }
+.fr-quad-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); min-height: var(--size-row); }
+.fr-quad-title > .fr-area-label { color: var(--text-primary); font: var(--type-section); letter-spacing: normal; text-transform: none; }
+.fr-quad-title .fr-choices { gap: var(--space-1); }
+.fr-quad-body, .fr-quad > .fm-themes > .fm-themes-scroll { padding: var(--space-1) var(--fr-inset) var(--fr-inset); } /* the top: room for a ring around the first row */
+.fr-quad-body { flex: 1 1 auto; }
+.fr-quad[data-area='machine'] > .fr-quad-body { flex: 1 1 0; height: 0; }
+.fr-quad > .fm-themes { flex: 1 1 auto; }
+.fr-quad > .fm-themes > .fm-themes-scroll { flex: 1 1 auto; }
+.fr-quad .fm-themes-list { margin-inline: calc(-1 * var(--space-2)); } /* the icons stand on the margin, a chosen one's fill reaches past it */
+
+/* Background work stays visible beside the page title. */
+.fr-cues { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.fr-head .fr-cues { margin-left: auto; }
+.fr-cue {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: var(--stroke) solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--glass-nav);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+}
+.fr-cue svg { width: var(--icon-menu); height: var(--icon-menu); transform: rotate(-90deg); }
+.fr-cue circle { fill: none; stroke-width: 2; }
+.fr-cue-track { stroke: var(--hairline); }
+.fr-cue-done { stroke: var(--accent); stroke-linecap: round; }
+
+/* One small progress window stays in the reserved strip above every setup page. */
+.fr-background-progress {
+  position: fixed;
+  z-index: calc(var(--layer-window) + 2);
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-4);
+  max-inline-size: calc(100% - var(--space-8));
+  color: var(--text-primary);
+}
+.fr-background-progress > summary { list-style: none; background: var(--overlay-surface); border-color: transparent; box-shadow: var(--overlay-shadow); } /* rule 7: the pill reads by its fill and shadow; the list under it keeps the one edge */
+.fr-background-progress > summary::-webkit-details-marker { display: none; }
+.fr-background-progress > summary svg { inline-size: var(--icon-menu); block-size: var(--icon-menu); }
+.fr-background-detail {
+  position: absolute;
+  inset-inline-end: 0;
+  inline-size: min(var(--size-float), calc(100vw - var(--space-8)));
+  margin-block-start: var(--space-2);
+  padding: var(--overlay-panel-padding);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  background: var(--overlay-surface);
+  box-shadow: var(--overlay-shadow);
+  animation: fr-progress-enter var(--touch-duration-settle) var(--touch-ease);
+}
+/* The downloads list (DownloadsList.tsx): the same in the pill and in Voice settings. Rows: name, size, state; the
+   groups (the ears, the small voice, the rest by tier) are separated by a line, with no headings. */
+.fr-downloads { display: grid; max-block-size: calc(100vh - var(--space-12) * 2); overflow-y: auto; }
+.fr-downloads-group { list-style: none; margin: 0; padding: 0; }
+.fr-downloads-group + .fr-downloads-group { margin-block-start: var(--space-2); padding-block-start: var(--space-2); border-block-start: var(--overlay-divider); }
+.fr-download {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(var(--space-12), auto);
+  align-items: center;
+  gap: var(--space-4);
+  min-block-size: var(--space-8);
+  font: var(--type-item-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.fr-download-name { overflow: hidden; color: var(--type-item-tone); text-overflow: ellipsis; white-space: nowrap; }
+.fr-download-size { color: var(--text-tertiary); text-align: end; }
+.fr-download-state { color: var(--text-secondary); text-align: end; }
+.fr-download[data-state='ready'] .fr-download-state { color: var(--type-item-tone); }
+.fr-download-retry {
+  justify-self: end;
+  padding: calc(var(--space-1) / 2) var(--space-2);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--status-error);
+  font: var(--type-item-secondary);
+  cursor: pointer;
+}
+.fr-download-error { grid-column: 1 / -1; color: var(--status-error); overflow-wrap: anywhere; padding-block-end: var(--space-1); }
+.fr-download-retry:hover { background: var(--overlay-item-hover); }
+.fr-download-retry:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fr-downloads-card .fr-downloads { max-block-size: none; }
+@keyframes fr-progress-enter { from { opacity: 0; transform: translateY(calc(-1 * var(--space-2))); } to { opacity: 1; transform: translateY(0); } }
+
+/* the words and controls */
+.fr-body {
+  --fr-command-height: var(--size-control);
+  display: flex; flex: 1; min-height: 0; flex-direction: column;
+  width: 100%; margin-inline: auto;
+  padding: var(--overlay-panel-padding);
+}
+.fr-head { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-5); }
+.fr-title { margin: 0; color: var(--text-primary); font: var(--type-display); }
+.fr-line { margin: 0; color: var(--text-secondary); font: var(--type-body); }
+.fr-panel > .fm-surface-head { flex: none; }
+.fr-panel > .fm-surface-head .fr-cues { margin-left: auto; }
+.fr-content { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: var(--space-4); overflow-y: auto; } /* under the header the body's own padding is the room (rule 2) */
+
+.fr-foot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3) var(--space-4); padding-top: var(--space-4); border-top: var(--overlay-divider); }
+/* What stops the step (an error) has its own line over the step bars and the buttons, so it never squeezes between them
+   or runs into the step bars on a narrow window; the content scrolls, this stays in view. */
+.fr-action-note { grid-row: 1; grid-column: 1 / -1; justify-self: end; max-inline-size: 100%; margin: 0; color: var(--text-primary); font: var(--type-ui); overflow-wrap: anywhere; }
+.fr-foot:has(> .fr-action-note) > :not(.fr-action-note) { grid-row: 2; }
+.fr-actions { grid-column: 3; display: flex; align-items: center; gap: var(--space-2); }
+.fr-actions [data-nav-placeholder] { visibility: hidden; }
+.fr-actions .fr-button--primary {
+  flex: none;
+  inline-size: var(--size-setup-action);
+  white-space: nowrap;
+  block-size: calc(var(--size-control) + var(--space-2));
+  justify-content: space-between;
+}
+.fr-steps { display: grid; justify-items: start; gap: var(--space-1); color: var(--text-secondary); font: var(--type-ui); white-space: nowrap; }
+.fr-step-bars { display: flex; gap: var(--space-1); }
+.fr-steps i { display: block; width: var(--space-4); height: var(--space-1); border-radius: var(--radius-pill); background: var(--edge-strong); }
+.fr-steps i[data-state='done'] { background: var(--text-tertiary); }
+.fr-steps i[data-state='now'] { width: var(--space-8); background: var(--text-primary); }
+
+.fr-theme:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fr-app-layout { display: grid; gap: var(--space-4); align-items: start; }
+.fr-app-groups { display: grid; gap: var(--rhythm-group); align-items: start; }
+.fr-app-layout { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--space-6); padding-block-end: var(--space-4); }
+.fr-app-layout .fm-section-band { padding-inline: 0; } /* rule 8: chapter labels sit on the body's inset */
+/* 2 · your agent: the connection is the page's main thing, appearance beside it, secondary. */
+.fr-app-layout--agent { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); }
+.fr-agent-state { display: flex; align-items: center; gap: var(--space-3); margin: 0; padding: var(--space-3) var(--space-2);
+  color: var(--text-primary); font: var(--type-heading); }
+.fr-agent-state[data-agent-state='failed'] { color: var(--status-error); }
+.fr-agent-state[data-agent-state='none'], .fr-agent-state[data-agent-state='connecting'] { color: var(--text-secondary); }
+.fr-setup-message { box-sizing: border-box; width: 100%; padding: var(--overlay-item-padding); border: var(--overlay-divider); border-radius: var(--overlay-item-radius); background: var(--tint); color: var(--text-primary); font: var(--type-item); }
+.fr-setup-message:focus-visible { outline: var(--stroke) solid var(--accent); box-shadow: var(--shadow-ring); }
+
+/* rows: plain, a hairline between them, no boxes */
+.fr-rows { display: flex; flex-direction: column; }
+.fr-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; }
+.fr-row[data-action] { min-height: 48px; padding-block: 0; }
+.fr-row + .fr-row { border-top: var(--stroke) solid var(--edge); }
+.fr-row-text { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: var(--space-1); }
+.fr-row-name { color: var(--text-primary); font: var(--type-ui); }
+.fr-row-detail { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+.fr-mark { display: flex; flex: none; align-items: center; justify-content: center; width: var(--space-6); height: var(--space-6); color: var(--text-primary); }
+.fr-rows > label.fr-row { cursor: pointer; }
+.fr-check { position: relative; display: grid; flex: none; width: var(--icon-menu); height: var(--icon-menu); }
+.fr-check input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.fr-check-mark { display: grid; place-items: center; border: var(--stroke) solid var(--text-secondary); border-radius: var(--radius-sm); color: var(--accent-text); pointer-events: none; }
+.fr-check-mark svg { width: var(--icon-xs); height: var(--icon-xs); visibility: hidden; }
+.fr-check input:checked + .fr-check-mark, [aria-checked='true'] > .fr-check > .fr-check-mark { border-color: currentColor; background: var(--accent-subtle); }
+.fr-check input:checked + .fr-check-mark svg, [aria-checked='true'] > .fr-check > .fr-check-mark svg { visibility: visible; }
+.fr-check input:disabled + .fr-check-mark { color: var(--text-tertiary); border-color: var(--text-tertiary); }
+.fr-check input:focus-visible + .fr-check-mark { box-shadow: var(--shadow-ring); }
+@media (forced-colors: active) {
+  .fr-check input { opacity: 1; }
+  .fr-check-mark { visibility: hidden; }
+}
+.fr-meter { width: var(--space-12); height: var(--space-1); overflow: hidden; border-radius: var(--radius-pill); background: var(--hairline); }
+.fr-meter i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.fr-state { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+.fr-state[data-state='connected'] { color: var(--status-success); }
+.fr-state svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fr-else { margin: 0; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+/* what went wrong, in the engine's words, where it happened */
+.fr-error { color: var(--status-error); }
+.fr-state[data-state='failed'] { color: var(--status-error); }
+.fr-row > .fr-row-detail[data-progress] { flex: none; max-width: 50%; text-align: right; }
+/* "Set up later": the quiet way out, first in the foot's actions */
+.fr-later { margin-right: var(--space-2); }
+
+/* 1 · the voice playing */
+.fr-playing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--tint);
+  color: var(--type-item-tone);
+  font: var(--type-item);
+}
+.fr-bars { display: flex; align-items: center; gap: var(--space-1); height: var(--space-5); }
+.fr-bars b { display: block; width: var(--stroke-heavy); height: 100%; border-radius: var(--radius-pill); background: var(--accent); animation: fr-bar 1.1s var(--ease-default) infinite alternate; }
+.fr-bars b:nth-child(2n) { animation-delay: -0.35s; }
+.fr-bars b:nth-child(3n) { animation-delay: -0.7s; }
+@keyframes fr-bar { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
+.fr-round { display: inline-flex; align-items: center; justify-content: center; width: var(--fr-command-height); height: var(--fr-command-height); border: var(--stroke) solid var(--edge-strong); border-radius: var(--radius-pill); background: var(--tint); color: var(--text-primary); cursor: pointer; }
+.fr-round svg { width: var(--icon-menu); height: var(--icon-menu); }
+
+/* 1 · what was found, and the languages this Mac can run */
+.fr-found-tick { display: inline-block; width: var(--icon-menu); height: var(--icon-menu); margin-right: var(--space-1); vertical-align: -0.125em; color: var(--status-success); }
+.fr-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* 2 · the roster's themes, each tile drawn in its own theme's tokens, light or dark as the Mac is */
+.fr-appearance { display: grid; gap: var(--space-3); min-width: 0; }
+.fr-appearance-preview {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  overflow: hidden;
+  border: var(--stroke) solid var(--edge-strong);
+  border-radius: var(--radius-control);
+  background: var(--background);
+  color: var(--text-primary);
+}
+.fr-preview-rail { display: grid; align-content: start; justify-items: center; gap: var(--space-3); padding: var(--space-3); border-inline-end: var(--stroke) solid var(--edge); background: var(--surface-card); }
+.fr-preview-rail svg, .fr-preview-input svg { width: var(--icon-menu); height: var(--icon-menu); color: var(--accent-text); }
+.fr-preview-rail i { width: var(--space-3); height: var(--space-1); background: var(--edge-strong); border-radius: var(--radius-pill); }
+.fr-preview-chat { display: grid; gap: var(--space-2); padding: var(--space-4); }
+.fr-preview-chat > span { font: var(--type-item-secondary); color: var(--text-secondary); }
+.fr-preview-chat strong { font: var(--type-heading); }
+.fr-preview-input { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: var(--stroke) solid var(--edge); border-radius: var(--overlay-item-radius); background: var(--surface-card); color: var(--text-secondary); font: var(--type-item-secondary); }
+.fr-themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--space-12) + var(--space-6))), 1fr)); gap: var(--space-2); }
+.fr-theme {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--radius-control);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.fr-theme:hover { background: var(--overlay-item-hover); }
+.fr-theme[aria-checked='true'] { border-color: var(--accent); background: var(--accent-subtle); box-shadow: inset 0 0 0 var(--stroke) var(--accent); }
+.fr-theme-swatch { display: block; height: var(--space-10); padding: var(--space-1); border: var(--stroke) solid var(--edge); border-radius: var(--overlay-item-radius); background: var(--background); }
+.fr-theme-card { display: flex; height: 100%; flex-direction: column; gap: var(--space-1); padding: var(--space-2); border-radius: var(--radius-badge); background: var(--surface-card); }
+.fr-theme-card i { display: block; height: var(--space-1); border-radius: var(--radius-pill); }
+.fr-theme-card i:first-child { width: 60%; background: var(--text-primary); }
+.fr-theme-card i:last-child { width: var(--space-6); height: var(--space-2); margin-top: auto; background: var(--accent); }
+.fr-theme-name { color: var(--text-primary); font: var(--type-item-secondary); }
+
+/* Voice settings' "Run setup again" (RunSetupInVoiceSettings), in the settings stack's own card */
+.fm-setup-again-body { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+
+/* the panel's edges, like a story: a quiet cue where a click moves on or back (pointer-events pass to the panel) */
+.fr-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: max(var(--size-control), 10%);
+  color: var(--text-secondary);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--touch-duration) var(--touch-ease);
+}
+/* A visible cue for the optional edge shortcut. */
+.fr-edge svg {
+  box-sizing: content-box;
+  width: var(--icon-menu);
+  height: var(--icon-menu);
+  padding: var(--space-2);
+  border: var(--stroke) solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--glass-nav);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--text-primary);
+}
+.fr-edge[data-side='back'] { left: 0; background: linear-gradient(to right, var(--tint), transparent); }
+.fr-edge[data-side='next'] { right: 0; background: linear-gradient(to left, var(--tint), transparent); }
+.fr-panel[data-edge='back'] .fr-edge[data-side='back'],
+.fr-panel[data-edge='next'] .fr-edge[data-side='next'] { opacity: 1; }
+.fr-panel[data-edge] { cursor: pointer; }
+
+.fr-panel[data-speech-setup] .fr-body { max-width: none; }
+.fr-panel[data-speech-setup] .fr-content { overflow-anchor: none; }
+.fr-setup-page { flex: none; }
+/* Keep the controls in place when a shorter result replaces the one below them. */
+.fr-setup-page:has(.fr-settle) { min-block-size: calc(100% + var(--fr-scroll-offset, 0px)); }
+.fr-setup-status { margin: 0; padding-block: var(--space-4); font: var(--type-body); color: var(--text-secondary); }
+.fr-settle {
+  display: grid;
+  --fr-column-gap: var(--space-6);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+  align-items: start;
+  gap: var(--rhythm-section) var(--fr-column-gap);
+  padding: 0 0 var(--space-2);
+}
+.fr-area { min-width: 0; }
+.fr-settle::before {
+  content: '';
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: stretch;
+  justify-self: start;
+  inline-size: var(--stroke);
+  margin-inline-start: calc(-1 * var(--fr-column-gap) / 2);
+  background: var(--hairline);
+  pointer-events: none;
+}
+.fr-area-label { margin: 0; }
+.fr-settle .fm-section-band { padding: 0 0 var(--space-1); }
+.fr-machine-components { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.fr-machine-component { display: flex; align-items: center; gap: var(--space-1); font: var(--type-ui); }
+.fr-machine-component svg { width: var(--icon-md); height: var(--icon-md); margin-right: var(--space-1); color: var(--text-secondary); }
+.fr-component-label { color: var(--text-secondary); }
+.fr-memory-meter {
+  display: flex;
+  height: var(--space-2);
+  background: var(--surface-muted);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+.fr-ram-control > .fr-memory-meter { margin-inline: calc(var(--size-icon) / 2); } /* under the slider's thumb */
+.fr-memory-meter > span { flex: none; }
+.fr-memory-meter > span + span { box-shadow: inset var(--stroke-heavy) 0 var(--overlay-surface); }
+.fr-memory-meter [data-ram-segment='peak'] { background: var(--accent); }
+.fr-memory-meter [data-ram-segment='spare'] { background: var(--accent-subtle); }
+.fr-memory-meter [data-ram-segment='over'] { background: var(--status-warning); }
+.fr-memory-legend { margin: 0; font: var(--type-item); color: var(--text-secondary); }
+
+
+
+
+.fr-picker-head, .fr-picker-tools { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); }
+.fr-pick-count { padding-inline-end: var(--space-2); margin-inline-end: var(--space-2); border-inline-end: var(--overlay-divider); font: var(--type-item); color: var(--text-primary); }
+.fr-picker-head { gap: var(--space-2); }
+.fr-picker-tools { align-items: center; flex-wrap: nowrap; max-inline-size: 100%; gap: var(--space-2); }
+.fr-bulk { display: inline-grid; place-items: center; padding-inline: var(--space-3); white-space: nowrap; }
+.fr-bulk::before, .fr-bulk > span { grid-area: 1 / 1; }
+.fr-bulk::before { content: attr(data-width-label); visibility: hidden; }
+.fr-bulk:disabled { color: var(--text-tertiary); cursor: default; }
+.fr-language-prompt { margin: 0; color: var(--text-secondary); font: var(--type-item-secondary); }
+.fr-language-area {
+  -webkit-user-select: none; user-select: none;
+}
+.fr-language-area:focus { outline: 0; }
+.fr-language-area input { -webkit-user-select: text; user-select: text; }
+.fr-language-tiles {
+  position: relative; display: flex; align-content: start; flex-wrap: wrap; gap: var(--space-2);
+  padding: var(--space-2); cursor: crosshair;
+  -webkit-user-select: none; user-select: none;
+}
+html[data-fr-selecting], html[data-fr-selecting] * {
+  -webkit-user-select: none !important; user-select: none !important; cursor: crosshair !important;
+}
+.fr-selection-box {
+  pointer-events: none; position: absolute; z-index: 2; box-sizing: border-box;
+  border: var(--stroke-heavy) solid var(--accent-text); background: var(--accent-subtle);
+  box-shadow: 0 0 0 var(--stroke) var(--overlay-surface);
+}
+.fr-selection-label {
+  position: absolute; left: calc(-1 * var(--stroke-heavy)); bottom: 100%; white-space: nowrap; padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control) var(--radius-control) 0 0; font: var(--type-button);
+  background: var(--text-primary); color: var(--overlay-surface);
+}
+.fr-selection-label[data-right] { left: auto; right: calc(-1 * var(--stroke-heavy)); }
+.fr-language-tiles .fm-chip-toggle[data-preview='add'][aria-pressed] {
+  color: var(--overlay-surface); background: var(--text-primary); border-color: var(--text-primary);
+}
+.fr-language-tiles .fm-chip-toggle[data-preview='remove'] {
+  color: var(--text-primary); background: var(--overlay-surface); border: var(--stroke) dashed var(--text-primary);
+}
+html[data-fr-selecting] .fr-language-tiles .fm-chip-toggle:focus { outline: none; box-shadow: none; }
+.fr-language-tiles .fm-chip-toggle { min-height: var(--size-row); }
+/* A chip's tip (its greeting, English name and state), drawn under the chip itself after a short rest. Only the tip
+   under the pointer exists: hidden tips take no room, so the chips near the edge never widen the page into a sideways
+   scroll (they did at 1093 × 535 and narrower, the Windows windows at 125 and 150 %). */
+.fr-language-tiles .fm-chip-toggle[data-tip] { position: relative; }
+.fr-language-tiles .fm-chip-toggle[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute; z-index: 3; inset-block-start: calc(100% + var(--space-1)); inset-inline-start: 0;
+  display: none;
+  padding: var(--space-1) var(--space-2); white-space: nowrap; pointer-events: none;
+  border: var(--stroke) solid var(--overlay-edge); border-radius: var(--overlay-item-radius);
+  background: var(--overlay-surface); box-shadow: var(--overlay-shadow);
+  color: var(--text-primary); font: var(--type-item-secondary);
+}
+.fr-language-tiles .fm-chip-toggle[data-tip]:hover::after { display: block; animation: fr-tip-in var(--touch-duration-settle) var(--touch-ease) 600ms both; }
+@keyframes fr-tip-in { from { opacity: 0; } to { opacity: 1; } }
+/* Where the web view anchors (Chromium on Windows and Linux, current WebKit), the tip is placed in the tiles, under its
+   chip; it ends at the chip's far edge instead when it would run past them, and sits above the chip on the last row. */
+@supports (anchor-scope: all) {
+  .fr-language-tiles .fm-chip-toggle[data-tip] { position: static; anchor-name: --fr-chip; anchor-scope: --fr-chip; }
+  .fr-language-tiles .fm-chip-toggle[data-tip]::after {
+    inset: auto; margin-block-start: var(--space-1);
+    position-anchor: --fr-chip; position-area: block-end span-inline-end; position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+  }
+}
+html[data-fr-selecting] .fr-language-tiles .fm-chip-toggle[data-tip]::after { display: none; }
+.fr-language-tiles .fm-chip-toggle[aria-pressed='true'] { color: var(--accent-text); background: var(--accent-subtle); }
+.fr-language-tiles .fm-chip-toggle:disabled {
+  opacity: 1;
+  background: var(--surface-muted);
+  border-color: var(--overlay-edge);
+  border-style: dashed;
+  color: var(--text-tertiary);
+  cursor: not-allowed;
+}
+.fr-language-tiles .fm-chip-toggle svg { flex: none; }
+.fr-download-plan { grid-column: 1; grid-row: 2; overflow-anchor: none; }
+.fr-download-head { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); }
+.fr-set-progress { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin-inline-start: auto; color: var(--text-secondary); font: var(--type-item-secondary); }
+.fr-set-progress [data-progress] { padding-inline-start: var(--space-2); border-left: var(--overlay-divider); }
+.fr-presets { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.fr-download-models {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6);
+  margin: var(--space-3) 0 0; padding: 0; list-style: none;
+}
+.fr-stage { position: relative; min-width: 0; align-self: start; }
+.fr-stage-head { display: flex; align-items: center; gap: var(--space-2); }
+.fr-stage-symbols { display: flex; align-items: center; gap: var(--space-1); margin-inline-start: auto; color: var(--accent-text); }
+.fr-stage-symbols svg { width: var(--space-4); height: var(--space-4); }
+.fr-stage-symbols svg:nth-child(2) { width: var(--space-3); }
+.fr-flow-arrow { position: absolute; left: 100%; top: var(--space-2); width: var(--space-6); height: var(--space-4); color: var(--text-secondary); }
+.fr-download-detail { color: var(--text-secondary); font: var(--type-item-secondary); margin: var(--space-2) 0 0; }
+.fr-model-list { list-style: none; padding: 0; margin: 0; }
+.fr-model-list li + li { border-top: var(--overlay-divider); }
+.fm-overlay-item.fr-model-choice { align-items: start; padding-block: var(--space-1); }
+.fr-model-choice:has(input:disabled) { cursor: default; }
+.fr-model-choice .fr-check { margin-top: var(--space-1); }
+.fr-model-choice:has(input:focus-visible) { box-shadow: var(--shadow-ring); }
+.fr-option-copy { display: grid; flex: 1; min-width: 0; gap: var(--stroke); font: var(--type-item-secondary); color: var(--text-secondary); }
+.fr-option-name { display: flex; align-items: baseline; gap: var(--space-2); }
+.fr-option-name strong { flex: 1; min-width: 0; }
+.fr-option-ram { flex: none; font: var(--type-meta); color: var(--text-secondary); }
+.fr-option-copy strong { color: var(--text-primary); font: var(--type-ui); }
+.fr-model-choice[data-selected="true"] .fr-option-copy strong { font-weight: var(--font-weight-semibold); }
+.fr-setup-rail { grid-column: 2; grid-row: 1 / 3; position: sticky; top: 0; display: grid; gap: var(--rhythm-section); } /* top 0: level with the left column's head at rest, whichever column is taller */
+/* The language add-on: a small box to tick, its languages and its size on one line. */
+.fr-addon { display: flex; align-items: center; gap: var(--space-2); color: var(--text-primary); font: var(--type-item-secondary); cursor: pointer; }
+.fr-addon .fr-check input:checked + .fr-check-mark { border-color: var(--accent); background: var(--accent); color: var(--accent-foreground); }
+.fr-addon-size { color: var(--text-secondary); white-space: nowrap; }
+.fr-addon-size::before { content: "· "; }
+.fr-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--fr-block) - var(--stroke))), 1fr)); grid-auto-rows: 1fr; gap: var(--space-2); }
+/* A tile reads by its fill (rule 7: no outline inside the panel); the chosen voice by the accent's. */
+.fr-tile, .fm-overlay-item.fr-tile {
+  display: flex; align-items: center; gap: var(--space-2); box-sizing: border-box; min-width: 0;
+  min-height: calc(var(--size-control) + var(--space-5)); padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control); background: var(--overlay-item-hover);
+}
+.fm-overlay-item.fr-tile:hover:not(:disabled) { background: var(--overlay-item-selected); }
+.fm-overlay-item.fr-tile[aria-checked='true'], .fm-overlay-item.fr-tile[aria-checked='true']:hover:not(:disabled) { background: linear-gradient(var(--accent-subtle), var(--accent-subtle)), var(--overlay-item-hover); }
+.fr-tile[aria-checked='true'] > .fr-check > .fr-check-mark { border-color: var(--accent); background: var(--accent); color: var(--accent-foreground); }
+.fr-tile[aria-checked='true'] strong { font-weight: var(--font-weight-semibold); }
+.fr-tile > .fr-check { width: var(--space-6); height: var(--space-6); place-items: center; }
+.fr-tile .fr-check-mark { width: var(--icon-menu); height: var(--icon-menu); }
+.fr-tile > :is(.fr-state, button) { flex: none; }
+.fr-tile > button { background: var(--overlay-item-selected); }
+.fr-tile > button:hover:not(:disabled) { background: var(--accent-subtle); }
+/* What it downloads: one line across the rail, its total at the end; the receipt opens under it. */
+.fr-mac .fm-disclosure-summary { width: 100%; box-sizing: border-box; }
+.fr-mac .fm-disclosure-summary > strong { margin-inline-start: auto; font-weight: inherit; font-variant-numeric: tabular-nums; }
+.fr-quad .fr-install-summary > ul { padding-inline: var(--space-3); } /* under its line's own words */
+.fr-mac .fr-install-summary[open] > .fm-disclosure-summary > svg { transform: rotate(180deg); }
+/* Too narrow for two columns, or too low for two rows: the areas stand under each other and the middle scrolls as one; the
+   bars and the line stay. */
+@container (max-width: 52rem) or (max-height: 30rem) {
+  .fr-middle > .fm-scroll-in, .fr-quads { height: auto; }
+  .fr-quads { grid-template: none / minmax(0, 1fr); }
+  .fr-quad[data-area] { grid-area: auto; border-inline-start: 0; }
+  .fr-quad + .fr-quad { border-top: var(--overlay-divider); }
+  .fr-quad > :is(.fr-quad-body, .fm-themes), .fr-quad > .fm-themes > .fm-themes-scroll { flex: none; height: auto; overflow: visible; overscroll-behavior: auto; mask-image: none; }
+  .fr-quad[data-area='machine'] > .fr-quad-body { flex: none; height: auto; }
+}
+@container (max-width: 40rem) {
+  .fr-band { grid-template-columns: minmax(0, 1fr); padding-block: var(--fr-inset); }
+  .fr-band > button { height: auto; }
+}
+@container (max-height: 40rem) {
+  .fr-band { gap: var(--space-2); padding-block: var(--space-3); }
+}
+@container (max-width: 40rem) and (max-height: 40rem) {
+  .fr-band-title { font: var(--type-section); }
+}
+/* CSS container conditions use literals. Match the token layer's compact and float widths. */
+@container (max-width: 48rem) {
+  .fr-app-layout, .fr-app-layout--agent { grid-template-columns: minmax(0, 1fr); }
+  .fr-settle { grid-template-columns: minmax(0, 1fr); }
+  .fr-settle::before { display: none; }
+  .fr-setup-rail { display: contents; }
+  .fr-download-plan { grid-row: 3; }
+  .fr-setup-rail .fr-install-summary { grid-row: 4; }
+}
+@container (max-width: 30rem) {
+  .fr-body { padding-inline: var(--space-4); }
+  .fr-title { font: var(--type-heading); }
+  .fr-foot { grid-template-columns: auto minmax(0, 1fr); }
+  .fr-action-note { justify-self: start; }
+  .fr-actions { grid-column: 1 / -1; justify-content: end; gap: var(--space-1); }
+  .fr-foot:has(> .fr-action-note) > .fr-actions { grid-row: 3; }
+  .fr-actions .fm-overlay-control { padding-inline: var(--space-2); }
+  .fr-actions .fr-button--primary { inline-size: var(--composition-card); white-space: normal; }
+  .fr-foot:not(:has(> .fr-action-note)) { grid-template-rows: minmax(calc(var(--size-control) + var(--space-2)), auto) auto; }
+  .fr-actions .fr-later { margin-inline-end: 0; }
+  .fr-head .fr-cues { margin-inline-start: 0; justify-content: start; }
+  .fr-download-models { grid-template-columns: 1fr; gap: var(--space-5); }
+  .fr-flow-arrow { left: var(--space-2); top: 100%; width: var(--space-5); height: var(--space-5); transform: rotate(90deg); }
+}
+
+.fr-group-label { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+/* A row whose control sits under its name (light or dark). */
+.fr-row--stack { flex-direction: column; align-items: stretch; gap: var(--space-2); }
+.fr-row-detail[data-fit='over'] { color: var(--status-warning); }
+
+.fr-modes { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.fr-options { display: flex; flex-direction: column; gap: var(--space-3); }
+.fr-row[data-coming] .fr-row-name { color: var(--text-secondary); }
+.fr-state[data-state='coming'] { color: var(--text-tertiary); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fr-bars b { animation: none; }
+  .fr-edge { transition: none; }
+  .fr-language-tiles .fm-chip-toggle[data-tip]:hover::after { animation-duration: 0s; }
+}
+
+/* the preview's own bar (not part of the frames): the six frames, the roster's themes and modes */
+.fr-preview {
+  position: fixed;
+  top: var(--space-2);
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1);
+  transform: translateX(-50%);
+  border: var(--stroke) solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--glass-nav);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow-chip-lift);
+  font: var(--type-item);
+  white-space: nowrap;
+}
+.fr-preview-group { display: flex; gap: var(--space-1); }
+.fr-preview button { padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-secondary); font: inherit; cursor: pointer; }
+.fr-preview button:hover { background: var(--overlay-item-hover); color: var(--text-primary); }
+.fr-preview button[aria-pressed='true'] { background: var(--overlay-item-selected); color: var(--text-primary); box-shadow: var(--shadow-chip); }
+.fr-preview-rule { width: var(--stroke); height: var(--space-4); background: var(--hairline); }
+
+.fr-budget-label { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); font: var(--type-ui); }
+.fr-budget-label strong, .fr-receipt-line > :last-child { font-variant-numeric: tabular-nums; }
+.fr-ram-control { position: relative; height: var(--fr-command-height); display: grid; align-items: center; }
+.fr-ram-control input { appearance: none; position: absolute; inset: 0; margin: 0; width: 100%; background: transparent; cursor: pointer; }
+/* The slider is one field: its track and ends are the meter under the transparent input. Focus fills the field, as the
+   surfaces' rule does (overlay.css, "a field has one fill"), never the input: its fill painted over the whole track, so
+   after a key press only the knob was left (Windows package proof, 1366 × 768 at 150 %). */
+.fr-panel .fr-ram-control input:focus-visible { background: transparent; }
+.fr-ram-control:has(> input:focus-visible) { background: var(--overlay-item-selected); border-radius: var(--overlay-item-radius); }
+.fr-ram-control input::-webkit-slider-thumb { appearance: none; width: var(--size-icon); height: var(--size-icon); border-radius: var(--radius-pill); background: var(--accent); border: var(--stroke) solid var(--accent-text); }
+.fr-memory-legend[data-fit='over'] { color: var(--status-warning); }
+.fr-plan-columns .fr-download-models { margin: 0; }
+.fr-install-summary p { margin: var(--space-2) 0 0; color: var(--status-error); font: var(--type-item-secondary); overflow-wrap: anywhere; }
+.fr-install-summary ul { list-style: none; padding: 0; }
+.fr-install-summary li { padding-block: var(--space-1); }
+.fr-receipt-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-2); font: var(--type-item-secondary); color: var(--text-secondary); }
+.fr-receipt-line > :last-child { text-align: end; font: var(--type-meta); }
+.fr-receipt-total { grid-template-columns: minmax(0, 1fr) minmax(0, auto); border-top: var(--overlay-divider); padding-top: var(--space-2); color: var(--text-primary); font: var(--type-ui); }
+.fr-receipt-total > strong:last-child { font: var(--type-ui); font-weight: var(--font-weight-semibold); }
+.fr-install-summary small { display: block; font: var(--type-item-secondary); }
+.fr-local-key { display: inline-flex; gap: var(--space-1); align-items: center; margin-inline-start: var(--space-2); }
+
+/* An installed box's Remove and its one-line consent (frames.tsx RemoveBox). */
+.fr-model-list li { position: relative; }
+.fr-remove {
+  position: absolute; inset-block-start: var(--space-1); inset-inline-end: var(--space-2);
+  display: flex; align-items: center; gap: var(--space-2);
+  opacity: 0; pointer-events: none; transition: opacity var(--touch-duration-settle) var(--touch-ease);
+}
+/* Shown on the row's hover or keyboard focus, and always while it says what went wrong; the row keeps its height. */
+.fr-model-list li:hover .fr-remove, .fr-remove:focus-within, .fr-remove:has(.fr-remove-error) { opacity: 1; pointer-events: auto; }
+.fr-remove-button { background: var(--overlay-surface); }
+.fr-remove-button { font: var(--type-item-secondary); }
+.fr-remove-error { color: var(--status-error); font: var(--type-item-secondary); }
+.fr-remove-consent { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-2); }
+.fr-remove-consent p { flex: 1 1 100%; margin: 0; color: var(--text-primary); font: var(--type-item-secondary); }
+.fr-remove-confirm:not(.fm-overlay-control--danger) { color: var(--status-error); }
+.fr-model-list li:hover:has(.fr-remove) .fr-option-ram, .fr-model-list li:has(.fr-remove:focus-within) .fr-option-ram { visibility: hidden; }
+
+/* The first run's rhythm, set once on its sections (packages/tokens rhythm roles): a section's head and what it heads
+   are --rhythm-group apart, as are its other parts; a label and what it names (a stage and its list, the allowance and
+   its slider), or a note under something, --rhythm-label. The columns' sections are --rhythm-section apart (.fr-settle,
+   .fr-setup-rail). Nothing inside carries an outer margin of its own (tools/check-spacing.mjs,
+   apps/fire/tests/e2e/spacing_rhythm_e2e.mjs). */
+.fr-panel :is(.fr-area, .fr-download-plan, .fr-install-summary, .fr-stage) > * { margin-block: 0; }
+.fr-panel :is(.fr-area, .fr-download-plan, .fr-install-summary) > * + * { margin-block-start: var(--rhythm-group); }
+.fr-panel :is(.fr-area, .fr-download-plan, .fr-install-summary, .fr-stage) > * + :is(p, ul, .fr-ram-control, .fr-memory-meter, .fr-model-list) { margin-block-start: var(--rhythm-label); }
+.fr-panel .fr-stage > * + * { margin-block-start: var(--rhythm-label); }
+.fr-panel .fr-area > * + .fr-budget-label { margin-block-start: var(--rhythm-group); }

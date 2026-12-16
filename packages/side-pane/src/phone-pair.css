@@ -1,0 +1,34 @@
+/* fire host file: "Pair a phone" (PhonePair.tsx), in the overlay language (packages/ui/src/overlay.css).
+ * The QR keeps dark modules on a light tile in every mode: phone cameras read that way round. */
+
+.fm-phone-row-state { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+
+.fm-phone-window { width: var(--overlay-width-panel); }
+.fm-phone-body { align-items: center; }
+
+.fm-phone-qr {
+  box-sizing: border-box;
+  width: calc(var(--space-12) * 5);
+  aspect-ratio: 1;
+  padding: var(--space-1);
+  border-radius: var(--overlay-item-radius);
+  background: var(--surface-card);
+  color: var(--text-primary);
+}
+.fm-phone-qr[data-ready='false'] { background: var(--overlay-item-hover); }
+.fm-phone-qr svg { display: block; width: 100%; height: 100%; }
+[data-constellation-mode='dark'] .fm-phone-qr[data-ready='true'] { background: var(--text-primary); color: var(--text-inverted); }
+@media (prefers-color-scheme: dark) {
+  [data-constellation-mode='system'] .fm-phone-qr[data-ready='true'] { background: var(--text-primary); color: var(--text-inverted); }
+}
+
+.fm-phone-line { margin: 0; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); text-align: center; }
+.fm-phone-line[data-tone='error'] { color: var(--status-error); }
+
+.fm-phone-devices { display: flex; flex-direction: column; gap: var(--overlay-gap); align-self: stretch;
+  padding-top: var(--space-2); border-top: var(--overlay-divider); }
+.fm-phone-device { display: flex; align-items: center; gap: var(--space-2); min-height: var(--overlay-row-height);
+  padding: 0 var(--space-1) 0 var(--space-2); }
+.fm-phone-device svg { width: var(--icon-menu); height: var(--icon-menu); flex: none; }
+.fm-phone-device-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-phone-device-state { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }

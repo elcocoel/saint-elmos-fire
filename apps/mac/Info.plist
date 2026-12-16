@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Fire</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIconName</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Fire</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.elementarycomplexity.fire</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>fire</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>LSMultipleInstancesProhibited</key>
+	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Fire can control another app when you ask it to.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Fire passes the camera to its window when a page requests it.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSInputMonitoringUsageDescription</key>
+	<string>Fire listens for the modifier gesture you enable to summon the HUD.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Fire uses the local network to connect your devices.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Fire passes the microphone to its window for voice conversations.</string>
+    <key>FireReleaseRepository</key>
+    <string>$(FIRE_RELEASE_REPO)</string>
+    <key>FirePayloadKeys</key>
+    <array><string>$(FIRE_PAYLOAD_KEY)</string><string>$(FIRE_BACKUP_KEY)</string></array>
+    <key>SUFeedURL</key>
+    <string>https://github.com/$(FIRE_RELEASE_REPO)/releases/latest/download/fire-appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>$(FIRE_SPARKLE_KEY)</string>
+    <key>SUEnableAutomaticChecks</key><true/>
+    <key>SUScheduledCheckInterval</key><integer>86400</integer>
+    <key>SURequireSignedFeed</key><true/>
+    <key>SUVerifyUpdateBeforeExtraction</key><true/>
+    <key>SUAutomaticallyUpdate</key><true/>
+    <key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+</dict>
+</plist>

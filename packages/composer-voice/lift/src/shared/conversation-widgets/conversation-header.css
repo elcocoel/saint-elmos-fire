@@ -1,0 +1,198 @@
+[data-widget="conversation-header"] {
+  display: contents;
+}
+
+.se-conversation-header {
+  flex: none;
+  min-width: 0; /* token-exempt — flex/grid overflow containment */
+  border-bottom: 1px solid var(--border-subtle); /* token-exempt — canonical hairline divider */
+  background: var(--surface-card);
+}
+
+.se-conversation-header__row {
+  min-width: 0; /* token-exempt — flex/grid overflow containment */
+}
+
+.se-conversation-header--incumbent .se-conversation-header__row {
+  display: flex;
+  max-width: 1600px; /* token-exempt — preserves the incumbent production measure */
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  margin-inline: auto;
+  padding: var(--s3) var(--s6);
+}
+
+.se-conversation-header__identity {
+  display: flex;
+  min-width: 0; /* token-exempt — flex/grid overflow containment */
+  align-items: center;
+  gap: var(--s3);
+}
+
+.se-conversation-header--incumbent .se-conversation-header__identity {
+  align-items: baseline;
+}
+
+.se-conversation-header__agent,
+.se-conversation-header__state,
+.se-conversation-header__session {
+  min-width: 0; /* token-exempt — long identity copy truncates */
+  overflow: hidden;
+  font-family: var(--font-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.se-conversation-header__agent {
+  color: var(--text-primary);
+  font-size: var(--body-medium-size);
+  font-weight: 600;
+  line-height: calc(var(--body-medium-size) + var(--line-spacing-body));
+}
+
+.se-conversation-header__state,
+.se-conversation-header__session {
+  color: var(--text-secondary);
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-widest); /* token-exempt — canonical tracked all-caps chrome */
+  line-height: calc(var(--tracked-font-size) + var(--line-spacing-body));
+  text-transform: uppercase;
+}
+
+.se-conversation-header--centered-session .se-conversation-header__row {
+  display: grid;
+  min-height: var(--s12);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); /* token-exempt — centered three-zone composition */
+  align-items: center;
+  gap: var(--s4);
+  padding-inline: var(--s5);
+}
+
+/* One participant renders exactly as a single portrait always did; more than
+   one stacks, so a room's roster reads as one identity rather than as a list
+   the header has to make room for. */
+.se-conversation-header__portraits {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.se-conversation-header__portraits .se-conversation-header__portrait + .se-conversation-header__portrait {
+  margin-inline-start: calc(var(--s2) * -1);
+}
+
+.se-conversation-header__portrait {
+  position: relative;
+  display: flex;
+  width: var(--s8);
+  height: var(--s8);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface-card), 0 0 0 3px var(--accent); /* token-exempt — established portrait keyline */
+  color: var(--accent-foreground);
+  font-size: var(--tracked-font-size);
+  font-weight: 600;
+}
+
+/* A participant the authority could not name wears a neutral mark, never the
+   accent a resolved identity earns (Doctrine 1). */
+.se-conversation-header__portrait[data-resolved="false"] {
+  background: var(--surface-muted);
+  box-shadow: 0 0 0 2px var(--surface-card), 0 0 0 3px var(--border-subtle); /* token-exempt — established portrait keyline */
+  color: var(--text-secondary);
+}
+
+.se-conversation-header__portrait img {
+  position: absolute;
+  inset: 0; /* token-exempt — avatar fills its portrait wrapper */
+  width: 100%; /* token-exempt — avatar fills its portrait wrapper */
+  height: 100%; /* token-exempt — avatar fills its portrait wrapper */
+  object-fit: cover;
+}
+
+.se-conversation-header__session-control {
+  grid-column: 2;
+  display: flex;
+  min-width: 0; /* token-exempt — long identity copy truncates */
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  justify-self: stretch;
+}
+
+.se-conversation-header__session {
+  flex: 0 1 auto;
+  text-align: center;
+}
+
+.se-conversation-header__edit-session {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-widest); /* token-exempt — canonical tracked all-caps chrome */
+  line-height: calc(var(--tracked-font-size) + var(--line-spacing-body));
+  opacity: 0;
+  pointer-events: none;
+  text-transform: uppercase;
+  transition: color var(--duration-fast) var(--ease-out), opacity var(--duration-fast) var(--ease-out);
+}
+
+.se-conversation-header:hover .se-conversation-header__edit-session,
+.se-conversation-header:focus-within .se-conversation-header__edit-session,
+.se-conversation-header__edit-session:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.se-conversation-header__edit-session:hover,
+.se-conversation-header__edit-session:focus-visible {
+  color: var(--text-primary);
+}
+
+.se-conversation-header__wrap {
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: var(--s1) var(--s3);
+  font-family: var(--font-display);
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-widest); /* token-exempt — canonical tracked all-caps chrome */
+  text-transform: uppercase;
+  transition: color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+}
+
+.se-conversation-header__wrap:hover,
+.se-conversation-header__wrap:focus-visible {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.se-conversation-header__trailing {
+  min-width: 0; /* token-exempt — trailing slot overflow containment */
+  grid-column: 3;
+  justify-self: end;
+}
+
+@media (min-width: 640px) { /* token-exempt — preserves incumbent responsive breakpoint */
+  .se-conversation-header--incumbent .se-conversation-header__row {
+    padding-inline: var(--s8);
+  }
+}
+
+@media (min-width: 1024px) { /* token-exempt — preserves incumbent responsive breakpoint */
+  .se-conversation-header--incumbent .se-conversation-header__row {
+    padding-inline: var(--s12);
+  }
+}

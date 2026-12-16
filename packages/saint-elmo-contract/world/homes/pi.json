@@ -1,0 +1,20 @@
+{
+  "home": "pi",
+  "provider": "pi",
+  "version": "1.6.1",
+  "nativeContract": "@earendil-works/pi-coding-agent/dist/core/session-manager.d.ts",
+  "families": {
+    "homes": {"entities": ["Home"], "source": ["Shipped connection profile"]},
+    "workspaces": {"entities": ["Project", "Workspace"], "source": ["Pi session cwd"]},
+    "chats": {
+      "entities": ["Chat", "Turn", "Item", "SessionTreeNode", "SessionContext", "SessionTasks", "AgentSkill", "NativeCommand"],
+      "commands": ["chats.start", "chats.send", "chats.stop", "chats.approve", "chats.history", "chats.options",
+        "chats.setOption", "chats.pi.listPrompts", "chats.previewSessionBranch", "chats.piSubagentOutput", "queue.remove", "queue.resume", "attachments.readImage"],
+      "source": ["Pi RPC", "Pi session journal parent links and label entries"]
+    },
+    "agents": {"entities": ["SessionUsage"], "source": ["Pi get_session_stats RPC"]},
+    "settings": {"entities": ["SettingsForm", "SettingsScope", "AuthScope"], "commands": ["settings.pi.update"], "source": ["Pi /settings", "Pi schemas/settings.schema.json", "Pi settings.json", "Pi ModelRuntime provider inventory"]},
+    "plugins": {"entities": ["Plugin", "McpServer"], "source": ["Pi PackageManager", "Pi MCP loadMcpConfig"]},
+    "history": {"entities": ["VaultRecord"], "source": ["Pi session journal"]}
+  }
+}

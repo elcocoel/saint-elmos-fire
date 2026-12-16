@@ -1,0 +1,380 @@
+/* Ported from stablyai/orca @ ccd4592: the looks of the tool run and its lines, written out from the Tailwind
+ * classes of src/renderer/src/components/native-chat/tools/runs/NativeChatToolRun.tsx, NativeChatToolRunMembers.tsx,
+ * NativeChatToolRunCallCounts.tsx, tools/lines/NativeChatToolLine.tsx, NativeChatToolIcon.tsx,
+ * NativeChatToolAnnotations.tsx, messages/reasoning/NativeChatReasoningRow.tsx / NativeChatReasoningDisclosure.tsx
+ * and prompts/NativeChatAwaitingInputRow.tsx.
+ * MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
+ * Changes:
+ *   - Plain fm-tool-* classes for OrcaToolRun.tsx; every size, colour and font is a Fire token.
+ *   - Type: Orca's text-sm / text-xs become the overlays' pair, --type-item (12px/1.375) for the words and
+ *     --type-item-secondary for the faint ones.
+ *   - Orca's three chat tones become: faint (chat-foreground-faint) -> --type-item-secondary-tone, its icons and
+ *     marks -> --text-tertiary; chat-foreground and chat-foreground-strong -> --type-item-tone.
+ *     chat-code-border -> --edge, chat-code-surface -> --tint, destructive -> --status-error, ring -> --border-focus.
+ *   - Orca's sizes, in tokens: header min-h-6 (24px) py-0.5 gap-1.5; line min-h-6.5 (26px) gap-2; 16px glyph slot
+ *     with a 14px glyph; the members box ml-1.75 pl-3.25 with its left rule, at most min(50dvh, 18rem + what is
+ *     open in it), fading 1.5rem at a scrolled edge; detail ml-6, command box max-h-64 p-2.
+ *   - Not imported anywhere yet; the host imports it.
+ */
+
+.fm-tool-run,
+.fm-tool-line,
+.fm-tool-thought,
+.fm-tool-ask {
+  min-width: 0;
+  font: var(--type-item);
+  color: var(--type-item-tone);
+}
+
+/* Shared button reset: Orca's rows are text-left buttons with no chrome. */
+.fm-tool-run-button,
+.fm-tool-line-button,
+.fm-tool-thought-button,
+.fm-tool-ask-button {
+  appearance: none;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  border-radius: var(--radius-row);
+}
+.fm-tool-run-button:focus-visible,
+.fm-tool-line-button:focus-visible,
+.fm-tool-thought-button:focus-visible,
+.fm-tool-ask-button:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 calc(var(--stroke) * 2) var(--border-focus);
+}
+
+.fm-tool-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── the glyph slot (NativeChatToolIcon: size-4 slot, size-3.5 glyph) ── */
+.fm-tool-glyph-slot {
+  display: flex;
+  width: var(--space-4);
+  height: var(--space-4);
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+}
+.fm-tool-glyph-slot[data-failed] { color: color-mix(in srgb, var(--status-error) 70%, transparent); }
+.fm-tool-glyph { width: var(--icon-menu); height: var(--icon-menu); }
+
+/* ── the run's header (NativeChatToolRun) ── */
+.fm-tool-run-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.fm-tool-run-button {
+  display: flex;
+  min-height: var(--space-6);
+  min-width: 0;
+  flex: 1 1 0%;
+  align-items: flex-start;
+  gap: calc(var(--space-1) * 1.5);
+  padding: calc(var(--space-1) / 2) 0;
+  font: var(--type-item);
+  color: var(--type-item-secondary-tone);
+  cursor: pointer;
+}
+/* A line in the header's look that opens nothing (an image operation). */
+.fm-tool-run-button[data-static] { cursor: default; }
+/* Marks sit in a box one line tall, so they centre on the first line of a wrapped summary. */
+.fm-tool-run-mark {
+  display: flex;
+  height: 1lh;
+  flex-shrink: 0;
+  align-items: center;
+}
+.fm-tool-run-sentence {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: break-word;
+  color: var(--type-item-secondary-tone);
+  transition: color 150ms ease;
+}
+.fm-tool-run-sentence[data-live] {
+  max-width: 72%;
+  flex-shrink: 0;
+  color: var(--type-item-tone);
+  animation: fm-tool-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+.fm-tool-run-counts {
+  flex-shrink: 0;
+  font: var(--type-item-secondary);
+  font-variant-numeric: tabular-nums;
+  color: var(--type-item-secondary-tone);
+  transition: color 150ms ease;
+}
+.fm-tool-run-check { width: var(--icon-md); height: var(--icon-md); flex-shrink: 0; color: var(--text-tertiary); }
+.fm-tool-run-latest-slot { min-width: 0; flex-shrink: 1; }
+.fm-tool-run-latest {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--type-item-secondary);
+  color: var(--type-item-secondary-tone);
+}
+
+/* The disclosure chevron (NativeChatReasoningChevron): shown on hover or focus, turned and kept when open. */
+.fm-tool-disclosure-chevron {
+  width: var(--icon-menu);
+  height: var(--icon-menu);
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+.fm-tool-disclosure-chevron[data-open] { transform: rotate(90deg); }
+@media (hover: hover) {
+  .fm-tool-disclosure-chevron { opacity: 0; }
+  .fm-tool-run-button:hover .fm-tool-disclosure-chevron,
+  .fm-tool-thought-button:hover .fm-tool-disclosure-chevron,
+  .fm-tool-ask-button:hover .fm-tool-disclosure-chevron,
+  .fm-tool-run-button:focus-visible .fm-tool-disclosure-chevron,
+  .fm-tool-thought-button:focus-visible .fm-tool-disclosure-chevron,
+  .fm-tool-ask-button:focus-visible .fm-tool-disclosure-chevron,
+  .fm-tool-disclosure-chevron[data-open] { opacity: 1; }
+
+  .fm-tool-run-button:not([data-static]):hover .fm-tool-run-sentence,
+  .fm-tool-run-button:not([data-static]):hover .fm-tool-run-counts { color: var(--type-item-tone); }
+}
+
+/* ── the members box (NativeChatToolRunMembers) ── */
+.fm-tool-run-members {
+  position: relative;
+  margin-top: calc(var(--space-1) / 2);
+  margin-left: calc(var(--space-2) - var(--stroke));
+  padding-left: calc(var(--space-3) + var(--stroke));
+  border-left: var(--stroke) solid var(--edge);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  /* Room for the list plus what the reader has opened in it, up to half the window. */
+  max-height: min(50dvh, calc(var(--space-12) * 6 + var(--fm-tool-opened-detail, 0px)));
+}
+.fm-tool-run-members[data-fade-top] {
+  mask-image: linear-gradient(to bottom, transparent, black var(--space-6));
+}
+.fm-tool-run-members[data-fade-bottom] {
+  mask-image: linear-gradient(to top, transparent, black var(--space-6));
+}
+.fm-tool-run-members[data-fade-top][data-fade-bottom] {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black var(--space-6),
+    black calc(100% - var(--space-6)),
+    transparent
+  );
+}
+
+/* ── one call (NativeChatToolLine) ── */
+.fm-tool-line-button {
+  display: flex;
+  width: 100%;
+  min-height: calc(var(--space-6) + var(--space-1) / 2);
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  font: var(--type-item);
+  color: var(--type-item-tone);
+  cursor: default;
+}
+.fm-tool-line-button[data-detail] { cursor: pointer; }
+.fm-tool-line-verb {
+  flex-shrink: 0;
+  color: var(--type-item-secondary-tone);
+  transition: color 150ms ease;
+}
+/* A tool with no verb shows its name, which truncates instead. */
+.fm-tool-line-verb[data-word='name'] {
+  min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fm-tool-line-target {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--type-item-tone);
+  transition: color 150ms ease;
+}
+@media (hover: hover) {
+  .fm-tool-line-button:hover .fm-tool-line-verb { color: var(--type-item-tone); }
+  .fm-tool-line-button:hover .fm-tool-line-target { color: var(--text-primary); }
+}
+.fm-tool-line-end {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: calc(var(--space-1) * 1.5);
+  margin-left: auto;
+  padding-left: var(--space-2);
+}
+.fm-tool-line-meta {
+  display: flex;
+  flex-shrink: 0;
+  gap: calc(var(--space-1) * 1.5);
+  margin-left: auto;
+  font: var(--type-item-secondary);
+  font-variant-numeric: tabular-nums;
+  color: var(--type-item-secondary-tone);
+}
+.fm-tool-line-exit[data-nonzero] { color: var(--status-error); }
+.fm-tool-line-chevron {
+  width: var(--icon-menu);
+  height: var(--icon-menu);
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+  transition: transform 150ms ease;
+}
+.fm-tool-line-chevron[data-open] { transform: rotate(90deg); }
+.fm-tool-line-detail {
+  margin-left: var(--space-6);
+  padding: var(--space-1) 0;
+}
+.compact-transcript-content .fm-tool-line-detail { padding-block: var(--fm-transcript-box-inset); }
+.fm-tool-line-detail > * + * { margin-top: calc(var(--space-1) * 1.5); }
+.fm-tool-line-command {
+  margin: 0;
+  max-height: calc(var(--space-8) * 8);
+  overflow: auto;
+  scrollbar-width: thin;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-row);
+  background: var(--tint);
+  padding: var(--space-2);
+  font: var(--font-weight-normal) var(--font-size-sm)/var(--line-height-snug) var(--font-mono);
+  color: var(--type-item-tone);
+}
+
+/* An MCP tool's "Server / tool" (NativeChatToolName). */
+.fm-tool-name {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: calc(var(--space-1) * 1.5);
+  vertical-align: bottom;
+}
+.fm-tool-name-part { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-tool-name-sep { font-weight: var(--font-weight-normal); color: var(--text-tertiary); }
+.fm-tool-name-tool { font-weight: var(--font-weight-normal); }
+
+/* ── a thought among the calls (NativeChatReasoningRow) ── */
+.fm-tool-thought { color: var(--type-item-secondary-tone); }
+.fm-tool-thought-button {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--space-6);
+  align-items: center;
+  gap: calc(var(--space-1) * 1.5);
+  padding: calc(var(--space-1) / 2) 0;
+  cursor: pointer;
+}
+.fm-tool-thought-headline {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--type-item-secondary-tone);
+  transition: color 150ms ease;
+}
+@media (hover: hover) {
+  .fm-tool-thought-button:hover .fm-tool-thought-headline { color: var(--type-item-tone); }
+}
+/* Indented past the glyph slot and its gap (pl-5.5), bounded (max-h-80). */
+.fm-tool-thought-body {
+  margin-top: var(--space-1);
+  max-height: calc(var(--space-10) * 8);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-left: calc(var(--space-4) + var(--space-1) * 1.5);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  font: var(--type-item-secondary);
+  color: var(--type-item-secondary-tone);
+}
+
+/* ── an ask (NativeChatAwaitingInputRow) ── */
+.fm-tool-ask-row {
+  display: flex;
+  width: 100%;
+  min-height: var(--space-6);
+  align-items: center;
+  gap: calc(var(--space-1) * 1.5);
+  padding: calc(var(--space-1) / 2) 0;
+  font: var(--type-item);
+  color: var(--type-item-secondary-tone);
+}
+.fm-tool-ask-button { cursor: pointer; }
+.fm-tool-ask-label { flex-shrink: 0; }
+.fm-tool-ask-label[data-pending] { animation: fm-tool-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+.fm-tool-ask-subject {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--type-item-tone);
+}
+.fm-tool-ask-question {
+  padding-left: calc(var(--space-4) + var(--space-1) * 1.5);
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  color: var(--type-item-tone);
+}
+.fm-tool-ask-questions {
+  margin: 0;
+  padding-left: calc(var(--space-4) + var(--space-1) * 1.5);
+  list-style: decimal;
+  color: var(--type-item-tone);
+}
+.fm-tool-ask-questions > li { overflow-wrap: break-word; }
+.fm-tool-ask-questions > li + li { margin-top: var(--space-1); }
+.fm-tool-ask-questions > li::marker { color: var(--text-tertiary); }
+
+/* Tailwind's animate-pulse. */
+@keyframes fm-tool-pulse {
+  50% { opacity: 0.5; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fm-tool-run-sentence[data-live],
+  .fm-tool-ask-label[data-pending] { animation: none; }
+  .fm-tool-disclosure-chevron,
+  .fm-tool-line-chevron,
+  .fm-tool-run-sentence,
+  .fm-tool-line-verb,
+  .fm-tool-line-target,
+  .fm-tool-thought-headline { transition: none; }
+}
+
+/* A call's file is a link (Orca's NativeChatToolFileTarget: cursor-pointer, rounded-sm,
+ * underline-offset-2, hover:underline, the focus ring) */
+.fm-tool-line-link { border-radius: var(--radius-sm); cursor: pointer; text-underline-offset: calc(var(--space-1) / 2); }
+.fm-tool-line-link:hover { text-decoration: underline; }
+.fm-tool-line-link:focus-visible { box-shadow: var(--shadow-ring); outline: 0; }

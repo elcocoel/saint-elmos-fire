@@ -1,0 +1,13 @@
+{
+  "version":1,"home":"copilot","section":"mcp","kind":"list-with-details","families":["plugins"],
+  "header":{"title":"Configured MCP Servers","search":{"label":"Find an MCP server","fields":["name","origin"]}},
+  "collections":[{"id":"servers","family":"plugins","entity":"mcpServer","row":{
+    "title":"name","titleMark":true,"fallback":"MCP server","meta":[{"field":"origin","format":"text","label":"Source"},
+      {"field":"status","format":"text","label":"Configuration"}],
+    "dot":{"field":"status","tones":{"Configured":"neutral","Disabled":"warning"}}}}],
+  "detail":{"fields":[{"field":"transport","format":"text","label":"Transport"}],
+    "blocks":[{"id":"tools","label":"Tools allowed by configuration","kind":"text","field":"tools","mark":true}]},
+  "actions":[],
+  "states":{"empty":"No MCP servers configured.","noMatches":"No matching MCP servers.","loading":"Loading MCP servers…",
+    "unavailable":"MCP server configuration is unavailable.","previewEmpty":"No server details.","actionFailed":"Couldn’t load servers."}
+}

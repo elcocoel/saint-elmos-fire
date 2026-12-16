@@ -1,0 +1,75 @@
+{
+  "default": "pitch",
+  "themes": {
+    "pitch": {
+      "light": {
+        "background": "#f9fafb",
+        "text": "#171717",
+        "status": "#5f6470",
+        "accent": "#cbbc9d"
+      },
+      "dark": {
+        "background": "#1f1a1f",
+        "text": "#f5f0f6",
+        "status": "#c7bec9",
+        "accent": "#cbbc9d"
+      }
+    },
+    "saint-elmo": {
+      "light": {
+        "background": "#f1eee6",
+        "text": "#211d18",
+        "status": "#625b50",
+        "accent": "#b38a3e"
+      },
+      "dark": {
+        "background": "#171411",
+        "text": "#f2ecdf",
+        "status": "#c1b7a7",
+        "accent": "#d2ad61"
+      }
+    },
+    "constellation": {
+      "light": {
+        "background": "#e7e1e8",
+        "text": "#27212a",
+        "status": "#574d5a",
+        "accent": "#76558f"
+      },
+      "dark": {
+        "background": "#1f1a1f",
+        "text": "#f5f0f6",
+        "status": "#c7bec9",
+        "accent": "#b69bd4"
+      }
+    },
+    "meridian": {
+      "light": {
+        "background": "#e5ddd1",
+        "text": "#25211d",
+        "status": "#574f46",
+        "accent": "#914616"
+      },
+      "dark": {
+        "background": "#0b0e12",
+        "text": "#f5f0e8",
+        "status": "#c4b9aa",
+        "accent": "#d4884a"
+      }
+    },
+    "brush-legacy": {
+      "light": {
+        "background": "#f6f5f2",
+        "text": "#18181b",
+        "status": "#52525b",
+        "accent": "#955d00"
+      },
+      "dark": {
+        "background": "#0c0c0e",
+        "text": "#ececf0",
+        "status": "#a5a5ae",
+        "accent": "#f0a830"
+      }
+    }
+  }
+}

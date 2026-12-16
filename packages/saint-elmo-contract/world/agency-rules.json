@@ -1,0 +1,57 @@
+{
+ "$comment": "Why an agent may or may not run each write in world/families (its agencyRule), 1 Dec 2026. agent: agency true. confirm: agency true and confirm human (the user confirms in Fire; until Fire can ask, agents are told to ask their user). user: agency false. userOnly keeps its own meaning (the owner's session). Every write is marked (engine/tests/test_world_agency.py).",
+ "rules": {
+  "R1": {
+   "class": "user",
+   "words": "Speaks for the user to people: posts, comments, reviews, merges, issue and ticket writes on GitHub, GitLab, Linear or Jira; sharing; pushing."
+  },
+  "R2": {
+   "class": "user",
+   "words": "Speaks into an agent's chat, or starts or resumes agent work: the user's own for now."
+  },
+  "R3": {
+   "class": "user",
+   "words": "Accounts, money, credentials, sign-in, keys, cookies, browser identities and profiles, OS permissions, connecting a service."
+  },
+  "R4": {
+   "class": "user",
+   "words": "Acts in another program as the user, or runs code: typing into a terminal, clicks and keys in native apps or the emulator, scripts in a page, the microphone, setup scripts."
+  },
+  "R5": {
+   "class": "user",
+   "words": "Installs, updates or removes software, plugins, skills, models or services on the machine, or runs a plugin's code."
+  },
+  "R6": {
+   "class": "user",
+   "words": "The user's settings and the apps' launch configuration."
+  },
+  "R8": {
+   "class": "user",
+   "words": "The page's own plumbing (uploads in chunks, subscriptions, acks, viewport sync): no use to an agent, and it could break the user's live views."
+  },
+  "C1": {
+   "class": "confirm",
+   "words": "Ends, closes, stops or removes something recoverable, or discards work: the agent may ask; Fire asks the user, who alone answers."
+  },
+  "A1": {
+   "class": "agent",
+   "words": "Arranges, opens, focuses, marks, names, moves, reorders: reversible, the user's view and lists."
+  },
+  "A2": {
+   "class": "agent",
+   "words": "Local, reversible work in a workspace: files and folders, git stage/unstage/branch/commit/fetch/pull, new workspaces, worktrees, repos."
+  },
+  "A3": {
+   "class": "agent",
+   "words": "Orca's embedded browser as the orca CLI already lets agents drive it: navigate, read, click, type, tabs, screenshots."
+  },
+  "A4": {
+   "class": "agent",
+   "words": "A chat's own options and the agent's own pending requests: model and effort, cancel, dismiss, acknowledge. Not whether its app asks first (the permission mode): that is the user's."
+  },
+  "R9": {
+   "class": "user",
+   "words": "Behind a view the contract keeps as the user's own: the composer, the workspace board and navigator, a terminal's stop."
+  }
+ }
+}

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nod-arguments.schema.json",
+  "$defs": {
+    "NoArguments": {"type": "object", "additionalProperties": false},
+    "Enable": {"type": "object", "required": ["enabled", "revision"], "additionalProperties": false,
+      "properties": {"enabled": {"type": "boolean"},
+        "revision": {"type": "integer", "minimum": 0}}},
+    "Revision": {"type": "object", "required": ["revision"], "additionalProperties": false,
+      "properties": {"revision": {"type": "integer", "minimum": 0}}},
+    "TimingFields": {"type": "object", "required": ["frequency", "timeZone"],
+      "properties": {
+        "frequency": {"enum": ["custom", "once", "daily", "weekdays", "weekends", "weekly", "monthly"], "type": "string"},
+        "date": {"type": "string", "format": "date"}, "time": {"type": "string", "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"},
+        "weekDay": {"type": "string", "pattern": "^[0-6]$"}, "monthDay": {"type": "string", "pattern": "^(?:[1-9]|[12][0-9]|3[01])$"},
+        "timeZone": {"type": "string", "minLength": 1}
+      },
+      "allOf": [
+        {"if": {"properties": {"frequency": {"const": "custom"}}}, "then": {"not": {"required": ["time"]}}, "else": {"required": ["time"]}},
+        {"if": {"properties": {"frequency": {"const": "once"}}}, "then": {"required": ["date"]}, "else": {"not": {"required": ["date"]}}},
+        {"if": {"properties": {"frequency": {"const": "weekly"}}}, "then": {"required": ["weekDay"]}, "else": {"not": {"required": ["weekDay"]}}},
+        {"if": {"properties": {"frequency": {"const": "monthly"}}}, "then": {"required": ["monthDay"]}, "else": {"not": {"required": ["monthDay"]}}}
+      ]},
+    "Timing": {"$ref": "#/$defs/TimingFields", "unevaluatedProperties": false},
+    "InstructionFields": {"type": "object", "required": ["title", "prompt"],
+      "properties": {"title": {"type": "string", "minLength": 1}, "prompt": {"type": "string", "minLength": 1}}},
+    "LegacyTiming": {"type": "object", "required": ["timeZone"], "oneOf": [{"required": ["cron"]}, {"required": ["runAt"]}],
+      "properties": {"timeZone": {"type": "string", "minLength": 1}, "cron": {"type": "string", "minLength": 1},
+        "runAt": {"type": "string", "format": "date-time"}}},
+    "Edit": {"type": "object", "required": ["revision"], "properties": {"revision": {"type": "integer", "minimum": 0}},
+      "allOf": [{"$ref": "#/$defs/InstructionFields"}, {"oneOf": [{"$ref": "#/$defs/TimingFields"}, {"$ref": "#/$defs/LegacyTiming"}]}],
+      "unevaluatedProperties": false},
+    "Preview": {"oneOf": [{"$ref": "#/$defs/Timing"}, {"$ref": "#/$defs/LegacyTiming", "required": ["cron"], "unevaluatedProperties": false}]},
+    "Opening": {"type": "object", "required": ["opening"], "additionalProperties": false,
+      "properties": {"opening": {"type": "string", "enum": ["schedule", "rules"]}}},
+    "Opened": {"type": "object", "required": ["chat"], "properties": {
+      "chat": {"type": "string", "x-world-kind": "chat"}}},
+    "NextRun": {"type": "object", "required": ["nextRun"], "properties": {
+      "nextRun": {"type": ["string", "null"], "format": "date-time"}}},
+    "Stop": {"type": "object", "required": ["turnId"], "additionalProperties": false,
+      "properties": {"turnId": {"type": "string", "format": "uuid"}}},
+    "Enabled": {"type": "object", "required": ["enabled"], "properties": {"enabled": {"type": "boolean"}}},
+    "Started": {"type": "object", "required": ["turnId"], "properties": {"turnId": {"type": "string", "format": "uuid"}}},
+    "OK": {"type": "object", "required": ["ok"], "properties": {"ok": {"const": true}}},
+    "Deleted": {"type": "object", "required": ["deleted"], "properties": {"deleted": {"const": true}}},
+    "Runs": {"type": "object", "required": ["runs"],
+      "properties": {"runs": {"type": "array", "items": {"$ref": "world.schema.json#/$defs/AutomationRun"}}}}
+  }
+}

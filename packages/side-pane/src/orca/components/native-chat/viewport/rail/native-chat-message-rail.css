@@ -1,0 +1,128 @@
+/* Ported from stablyai/orca @ ccd4592: NativeChatMessageRail.tsx's Tailwind classes, in Fire's tokens.
+ * MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
+ * Orca: `absolute top-1/2 right-2.5 z-10 flex w-6 -translate-y-1/2 flex-col`, dimmed to 40% at rest and
+ * fading back after 700 ms; hover, keyboard focus, an open preview or scrolling (data-awake) light it at once.
+ * Ticks: a 3px pill, 12px wide at 50% of the text colour, 20px and full colour when lit; `py-1` per tick,
+ * `py-0.5` past 20 ticks; an older message still paging in pulses. The card uses the overlay primitives.
+ * The pill is 2px at 40% (lit: 80%);
+ * the half pixel each side keeps every tick, the rail and the hover card exactly where they were. */
+
+.fm-rail-host {
+  --fm-rail-offset: 10px;
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+/* the transcript keeps clear of the rail while it is shown (Orca: rail-dependent padding) */
+.fm-rail-host[data-rail-visible] .compact-transcript-content { padding-right: calc(var(--space-8) + var(--space-3)); }
+
+.fm-message-rail {
+  position: absolute;
+  top: 50%;
+  right: var(--fm-rail-offset);
+  z-index: 10;
+  display: flex;
+  width: var(--space-6);
+  flex-direction: column;
+  transform: translateY(-50%);
+  opacity: 0.4;
+  transition: opacity 500ms ease-out 700ms;
+}
+.fm-message-rail:hover,
+.fm-message-rail[data-state='open'],
+.fm-message-rail:has(:focus-visible),
+.fm-message-rail[data-awake] {
+  opacity: 1;
+  transition: opacity 150ms ease-out 0ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fm-message-rail { transition: none; }
+}
+
+.fm-message-rail-tick {
+  display: flex;
+  width: 100%;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--space-1) + 0.5px) 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+.fm-message-rail-tick[data-tight] { padding: calc(var(--space-1) / 2 + 0.5px) 0; }
+.fm-message-rail-tick:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+
+.fm-message-rail-mark {
+  width: 12px;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--text-primary) 40%, transparent);
+  transition: width 150ms, background-color 150ms;
+}
+.fm-message-rail-tick[data-lit] .fm-message-rail-mark { width: 20px; background: color-mix(in srgb, var(--text-primary) 80%, transparent); }
+.fm-message-rail-tick[aria-busy='true'] .fm-message-rail-mark { animation: fm-message-rail-pulse 1s ease-in-out infinite; }
+@keyframes fm-message-rail-pulse { 50% { opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) {
+  .fm-message-rail-mark { transition: none; }
+  .fm-message-rail-tick[aria-busy='true'] .fm-message-rail-mark { animation: none; opacity: 0.6; }
+}
+
+/* the preview card (Orca: HoverCardContent side=left, w-72, two lines of the message, three of the reply) */
+.fm-message-rail-card {
+  position: absolute;
+  right: calc(100% + 8px);
+  width: 18rem;
+  max-width: calc(100vw - var(--space-8));
+  gap: var(--space-1);
+  pointer-events: auto;
+}
+.fm-message-rail-card-text,
+.fm-message-rail-card-reply {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+}
+.fm-message-rail-card-text { -webkit-line-clamp: 2; color: var(--type-item-tone); font: var(--type-item); }
+.fm-message-rail-card-reply { -webkit-line-clamp: 3; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+
+.fm-chat-find {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: calc(100% - var(--space-8));
+  padding: var(--space-1) var(--space-2);
+  border: var(--overlay-divider);
+  border-radius: var(--radius-sm);
+  background: var(--overlay-surface);
+  color: var(--text-primary);
+  box-shadow: var(--overlay-shadow);
+  font: var(--type-item-secondary);
+}
+.fm-chat-find input {
+  width: min(var(--overlay-width-menu), 30vw) /* ui-gate-ok: preserve controls on small viewports */;
+  min-width: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  border: 0;
+}
+.fm-chat-find button {
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  padding: var(--space-1);
+}
+.fm-chat-find button:hover:not(:disabled) { background: var(--accent-subtle); }
+.fm-chat-find button:disabled { opacity: var(--opacity-disabled); }
+[data-chat-find-active] { outline: var(--stroke) solid var(--edge); }
+::highlight(fire-chat-match) { background: var(--accent-subtle); color: var(--text-primary); }

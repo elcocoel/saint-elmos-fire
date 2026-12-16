@@ -1,0 +1,8 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"claude-section-arguments.schema.json",
+  "$defs":{"Diff":{"type":"object","required":["filePath"],"additionalProperties":false,
+    "properties":{"filePath":{"type":"string","minLength":1}}},
+    "TogglePlugin":{"type":"object","required":["enabled"],"additionalProperties":false,"properties":{"enabled":{"type":"boolean"}}},
+    "PluginState":{"type":"object","required":["saved","enabled"],"properties":{"saved":{"const":true},"enabled":{"type":"boolean"}}}}
+}

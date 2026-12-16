@@ -1,0 +1,81 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1,
+  "home": "orca",
+  "section": "explorer",
+  "kind": "tree",
+  "families": ["files", "workspaces", "terminals"],
+  "header": {
+    "title": "Explorer",
+    "tools": [
+      {"id": "collapse", "label": "Collapse All", "icon": "collapse"},
+      {"id": "refresh", "label": "Refresh Explorer", "icon": "refresh"},
+      {"id": "more", "label": "More Explorer Actions", "icon": "more"}
+    ],
+    "root": {"label": "Explorer root", "all": "Repository root", "reset": "Back to workspace root"},
+    "queryLabel": "Explorer search mode",
+    "queries": [
+      {"id": "names", "label": "Names", "placeholder": "Find files", "clear": "Clear file filter", "icon": "filter"},
+      {"id": "contents", "label": "Contents", "placeholder": "Search file contents", "clear": "Clear search", "icon": "search"}
+    ]
+  },
+  "source": {
+    "kind": "directory",
+    "key": "path",
+    "title": "name",
+    "branch": "isDirectory",
+    "order": "branches-first",
+    "commands": {
+      "children": "files.readDir",
+      "query": "files.workspaceSearch",
+      "watch": "files.watch",
+      "roots": "worktree.show",
+      "ignored": "git.checkIgnored"
+    }
+  },
+  "nodes": {
+    "branch": {"icon": "folder", "expandedIcon": "folder-open"},
+    "leaf": {"icon": "file", "open": "file"}
+  },
+  "actions": [
+    {"id": "undo", "label": "Undo File Operation", "slots": ["root"]},
+    {"id": "redo", "label": "Redo File Operation", "slots": ["root"]},
+    {"id": "trash", "label": "Trash", "slots": ["root"]},
+    {"id": "copy", "label": "Copy", "slots": ["branch", "leaf"]},
+    {"id": "cut", "label": "Cut", "slots": ["branch", "leaf"]},
+    {"id": "paste", "label": "Paste", "slots": ["root", "branch", "leaf"]},
+    {"id": "newFile", "label": "New File", "slots": ["root", "branch"], "command": "files.createFile", "target": "workspace"},
+    {"id": "newFolder", "label": "New Folder", "slots": ["root", "branch"], "command": "files.createDirNoClobber", "target": "workspace"},
+    {"id": "dotfiles", "label": "Show Dotfiles", "slots": ["root"]},
+    {"id": "ignored", "label": "Show Git Ignored Files", "slots": ["root"]},
+    {"id": "back", "label": "Back to workspace root", "slots": ["root"]},
+    {"id": "root", "label": "Set as Explorer root", "slots": ["branch"]},
+    {"id": "terminal", "label": "Open in Terminal", "slots": ["root", "branch"], "command": "terminals.createTab", "target": "workspace"},
+    {"id": "openManager", "label": "Open in file manager", "slots": ["root"]},
+    {"id": "downloadFolder", "label": "Download Folder", "slots": ["branch"]},
+    {"id": "project", "label": "Add as Project…", "slots": ["branch"], "command": "repo.add", "target": "none"},
+    {"id": "find", "label": "Find in Folder", "slots": ["branch"]},
+    {"id": "collapse", "label": "Collapse Folder", "slots": ["branch"]},
+    {"id": "source", "label": "View File", "slots": ["leaf"]},
+    {"id": "preview", "label": "Open Markdown Preview", "slots": ["leaf"]},
+    {"id": "native", "label": "Open with default app", "slots": ["leaf"]},
+    {"id": "download", "label": "Download", "slots": ["leaf"]},
+    {"id": "copyPath", "label": "Copy Path", "plural": "Copy Paths", "slots": ["branch", "leaf"]},
+    {"id": "copyRelative", "label": "Copy Relative Path", "plural": "Copy Relative Paths", "slots": ["branch", "leaf"]},
+    {"id": "reveal", "label": "Reveal in file manager", "slots": ["branch", "leaf"]},
+    {"id": "duplicate", "label": "Duplicate", "slots": ["branch", "leaf"], "command": "files.copy", "target": "workspace"},
+    {"id": "rename", "label": "Rename", "slots": ["branch", "leaf"], "command": "files.rename", "target": "workspace"},
+    {"id": "draft", "label": "Add Path to Chat", "slots": ["branch", "leaf"]},
+    {"id": "moveToTrash", "label": "Move to Trash", "slots": ["branch", "leaf"], "command": "files.rename", "target": "workspace"},
+    {"id": "delete", "label": "Delete", "slots": ["branch", "leaf"], "command": "files.delete", "target": "workspace"}
+  ],
+  "states": {
+    "empty": "No files in this folder",
+    "emptyBranch": "Empty folder",
+    "unavailableBranch": "Could not open this folder.",
+    "noMatches": "No files match this filter",
+    "unavailable": "Could not load this folder.",
+    "loading": "Loading files…",
+    "noRoot": "Select a workspace to browse files."
+  }
+}

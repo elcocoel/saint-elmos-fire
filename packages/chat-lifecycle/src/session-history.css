@@ -1,0 +1,51 @@
+/* Orca's Agent Session History pop up (SessionHistory.tsx), in Fire's tokens. */
+.fm-history { display: grid; gap: var(--space-2); min-width: 0; }
+.fm-history-sub { margin: 0; color: var(--text-secondary); font: var(--type-caption); }
+.fm-history-scopes { display: flex; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-row); background: var(--tint); }
+.fm-history-scopes button {
+  flex: 1;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-item);
+  cursor: pointer;
+}
+.fm-history-scopes button[aria-selected='true'] { background: var(--surface-elevated); color: var(--text-primary); font-weight: var(--font-weight-medium); }
+.fm-history-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-row);
+  padding-inline: var(--space-2);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-field);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+}
+.fm-history-search svg { flex: none; width: var(--icon-md); height: var(--icon-md); }
+.fm-history-search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text-primary); font: var(--type-item); }
+.fm-history-count { display: flex; justify-content: space-between; color: var(--text-secondary); font: var(--type-caption); }
+.fm-history-list { display: grid; gap: var(--space-2); max-height: calc(100dvh - var(--space-12) * 6); overflow-y: auto; }
+.fm-history-group { display: grid; gap: var(--space-1); }
+.fm-history-group-head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-1) var(--space-2); font: var(--type-item); font-weight: var(--font-weight-semibold); }
+.fm-history-badge { min-width: var(--size-icon-small); padding-inline: var(--space-1); border-radius: var(--radius-pill); background: var(--tint); font: var(--type-badge); text-align: center; }
+.fm-history-row {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-row);
+  cursor: pointer;
+}
+.fm-history-row[aria-selected='true'] { background: var(--tint); }
+.fm-history-row-top { display: flex; align-items: center; gap: var(--space-2); }
+.fm-history-row-top b { flex: 1; min-width: 0; overflow: hidden; font: var(--type-item); font-weight: var(--font-weight-semibold); white-space: nowrap; text-overflow: ellipsis; }
+.fm-history-fold { display: inline-grid; place-items: center; padding: 0; border: 0; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.fm-history-fold svg { width: var(--icon-md); height: var(--icon-md); }
+.fm-history-line { overflow: hidden; color: var(--text-secondary); font: var(--type-caption); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.fm-history-line[data-full] { display: block; overflow: visible; }
+.fm-history-line b { color: var(--text-primary); font-weight: var(--font-weight-medium); }
+.fm-history-meta { display: flex; align-items: center; gap: var(--space-1); color: var(--text-secondary); font: var(--type-caption); }
+.fm-history-keys { display: flex; align-items: center; gap: var(--space-1); padding-top: var(--space-2); border-block-start: var(--stroke) solid var(--hairline); color: var(--text-secondary); font: var(--type-caption); }
+.fm-history-keys kbd { display: inline-grid; place-items: center; min-width: var(--size-icon); padding: var(--space-1); border: var(--stroke) solid var(--edge); border-radius: var(--radius-sm); }

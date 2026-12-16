@@ -1,0 +1,14 @@
+{
+  "version":1,"home":"opencode","section":"plugins","kind":"list-with-details","families":["plugins"],
+  "source":"https://github.com/anomalyco/opencode/blob/c0ad18b402eb2827fc1ee71c171b1177b3fc02d1/packages/cli/src/commands/handlers/plugin/list.ts",
+  "header":{"title":"Plugins","search":{"label":"Search plugins","fields":["name","version","origin"]},
+    "filter":{"label":"Plugins","all":"All","field":"group","options":[{"value":"Installed","label":"Installed"},{"value":"Built-in","label":"Built-in"}]}},
+  "collections":[{"id":"plugins","family":"plugins","entity":"plugin","scope":"workspace",
+    "row":{"title":"name","titleMark":true,"fallback":"Plugin","meta":[
+      {"field":"version","label":"Version","format":"mark"},{"field":"origin","label":"Source","format":"mark"},
+      {"field":"status","label":"Status","format":"text"}]}}],
+  "detail":{"blocks":[{"id":"error","label":"Error","kind":"text","field":"error","mark":true}]},
+  "actions":[],
+  "states":{"empty":"No plugins found.","noMatches":"No matching plugins.","loading":"Loading plugins…",
+    "unavailable":"OpenCode could not load plugins.","previewEmpty":"No plugin details.","actionFailed":"OpenCode could not complete this action."}
+}

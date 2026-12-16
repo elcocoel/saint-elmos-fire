@@ -1,0 +1,47 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1,
+  "home": "pi",
+  "section": "tree",
+  "kind": "tree",
+  "families": ["chats"],
+  "header": {
+    "title": "Session Tree",
+    "tools": [
+      {"id": "collapse", "label": "Collapse All", "icon": "collapse"},
+      {"id": "refresh", "label": "Refresh Session Tree", "icon": "refresh"}
+    ],
+    "root": {"label": "Session", "entity": "chat", "field": "title"},
+    "query": {"id": "search", "placeholder": "Search entries", "clear": "Clear search", "icon": "search", "fields": ["title", "label", "role"]},
+    "filter": {"label": "Filter mode", "modes": [
+      {"id": "default", "label": "Default", "where": [{"field": "inDefault", "equals": true}]},
+      {"id": "no-tools", "label": "No tools", "where": [{"field": "inDefault", "equals": true}, {"field": "role", "notEquals": "tool"}]},
+      {"id": "user-only", "label": "User only", "where": [{"field": "role", "equals": "user"}]},
+      {"id": "labeled-only", "label": "Labeled only", "where": [{"field": "label", "present": true}]},
+      {"id": "all", "label": "All"}
+    ]}
+  },
+  "source": {
+    "kind": "world", "entity": "sessionTreeNode", "scope": "chat",
+    "key": "entryId", "parent": "parentEntryId", "title": "title", "type": "role", "tag": "label",
+    "active": "onActivePath", "current": "current", "order": "active-first",
+    "initiallyExpanded": true, "indent": "branch-points"
+  },
+  "nodes": {
+    "user": {"label": "user:", "icon": "user"},
+    "assistant": {"label": "assistant:", "icon": "message"},
+    "tool": {"label": "tool:", "icon": "tool"},
+    "entry": {"icon": "branch"}
+  },
+  "actions": [
+    {"id": "preview", "label": "Preview branch", "slots": ["user", "assistant", "tool", "entry"],
+      "command": "chats.previewSessionBranch", "target": "root", "arguments": {"entry": {"field": "entryId"}}}
+  ],
+  "open": {"action": "preview", "placement": "center", "title": "Branch preview",
+    "collection": "entries", "text": "text", "type": "role", "empty": "No messages on this branch."},
+  "states": {
+    "loading": "Loading session entries…", "empty": "No entries to show.", "emptyBranch": "No entries in this branch.",
+    "noMatches": "No entries match this search.", "unavailable": "Pi session entries are unavailable.",
+    "noRoot": "No Pi sessions are available.", "actionFailed": "Pi could not preview this branch."
+  }
+}

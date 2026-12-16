@@ -1,0 +1,603 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		021206A06B938D3B30CCAFA7 /* MacShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E6F2C6C4A6C0BF4379A7506 /* MacShell.swift */; };
+		02E740C4A49FD219574058B7 /* HUDGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01B2A0DFA725F31B2622F282 /* HUDGeometry.swift */; };
+		0C71E053C1D510637B6326CD /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9C940651533CCA251D50FF12 /* Cocoa.framework */; };
+		140BC2E9DABB496A169C1663 /* Payloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACE936F39B114DDB65F7449C /* Payloads.swift */; };
+		33387BDDFAF8F6816C39B3DE /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = AF7F421FE94369A5D364DF8F /* AppIcon.icns */; };
+		38AA0514023CB6EC3D1CC27D /* fire-splash in Resources */ = {isa = PBXBuildFile; fileRef = 87AB6620675236CE34F2176C /* fire-splash */; };
+		5C9D1EB27280B3F353E6342C /* hud-modifier-monitor.m in Sources */ = {isa = PBXBuildFile; fileRef = 0B4C33F15862FC4D0EDA1ADF /* hud-modifier-monitor.m */; };
+		64ABD8A61BF43B9545F2092D /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D739E5B9F8D90EE5657F2CE /* main.swift */; };
+		725AABA236D16DCB13CD8A25 /* THIRD-PARTY-NOTICES.md in Resources */ = {isa = PBXBuildFile; fileRef = CD60ECFD32BA31116FB5024E /* THIRD-PARTY-NOTICES.md */; };
+		7297581430271E7925D99073 /* HUDModifierMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36FDD7FED7361ACC9912102E /* HUDModifierMonitor.swift */; };
+		77965399FB69568558D5EC72 /* ShellServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAFCBCA28F814DA3182804F9 /* ShellServices.swift */; };
+		82ED25BEAA63E1477BF9CD0F /* HUDPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CFC7A1772E073E33B96B782 /* HUDPreferences.swift */; };
+		863973EA4C2FC116E77C70DE /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = C876A9062041AD2E6CC26BE4 /* Sparkle */; };
+		8F02D2E6E003C1427180090A /* LaunchScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B944F4B99C06B31D91A1977 /* LaunchScreen.swift */; };
+		474A26E3B8FC9444573FA0EA /* FireWindows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76A9FCF9989289F2741CA2E3 /* FireWindows.swift */; };
+		738EFDEA3F05BA7F4F47CCD4 /* FireWindowShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = F32D28BC1DB56B02150AB766 /* FireWindowShell.swift */; };
+		9A2E6256AC15199CA4902C6B /* Contract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8986DCE281C04CD81B5F5A42 /* Contract.swift */; };
+		A93F919D085A499BD7601B1F /* AccountPort.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20755869FAF59EADF1DD6E94 /* AccountPort.swift */; };
+		C6CCE96C5DA240BDA9211914 /* HUDWindowContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC1A8EEBF75A044E0802E017 /* HUDWindowContext.swift */; };
+		CF4DADD70064C91A60539535 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 31F84A5BC5472A6426FF53E5 /* CoreGraphics.framework */; };
+		DBFAAFCA6A99C047328B1B7B /* HUDSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54A4F9B449321608DAD203FC /* HUDSettings.swift */; };
+		FB0073205CF4251D78B0E122 /* WebPanels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2966CD46499032F9D61099E6 /* WebPanels.swift */; };
+		FF1DFE87BAB3996A94C55188 /* EngineHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9F246FFCB89C55252050183 /* EngineHost.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		790F4AA8E5881D7C62E9C881 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A69A8495A4B301F270B03245 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A89C0F6E5208A86D5C997C09;
+			remoteInfo = "hud-modifier-monitor";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		01B2A0DFA725F31B2622F282 /* HUDGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HUDGeometry.swift; sourceTree = "<group>"; };
+		0B4C33F15862FC4D0EDA1ADF /* hud-modifier-monitor.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "hud-modifier-monitor.m"; sourceTree = "<group>"; };
+		20755869FAF59EADF1DD6E94 /* AccountPort.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountPort.swift; sourceTree = "<group>"; };
+		2966CD46499032F9D61099E6 /* WebPanels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebPanels.swift; sourceTree = "<group>"; };
+		2B944F4B99C06B31D91A1977 /* LaunchScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchScreen.swift; sourceTree = "<group>"; };
+		76A9FCF9989289F2741CA2E3 /* FireWindows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FireWindows.swift; sourceTree = "<group>"; };
+		F32D28BC1DB56B02150AB766 /* FireWindowShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FireWindowShell.swift; sourceTree = "<group>"; };
+		2CFC7A1772E073E33B96B782 /* HUDPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HUDPreferences.swift; sourceTree = "<group>"; };
+		31F84A5BC5472A6426FF53E5 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
+		36FDD7FED7361ACC9912102E /* HUDModifierMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HUDModifierMonitor.swift; sourceTree = "<group>"; };
+		54A4F9B449321608DAD203FC /* HUDSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HUDSettings.swift; sourceTree = "<group>"; };
+		5D739E5B9F8D90EE5657F2CE /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		7EBA9EE049590A21652BBDAC /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		87AB6620675236CE34F2176C /* fire-splash */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "fire-splash"; path = "Resources/fire-splash"; sourceTree = SOURCE_ROOT; };
+		8986DCE281C04CD81B5F5A42 /* Contract.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Contract.swift; sourceTree = "<group>"; };
+		8E6F2C6C4A6C0BF4379A7506 /* MacShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacShell.swift; sourceTree = "<group>"; };
+		9C940651533CCA251D50FF12 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
+		ACE936F39B114DDB65F7449C /* Payloads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Payloads.swift; sourceTree = "<group>"; };
+		AF7F421FE94369A5D364DF8F /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
+		BAFCBCA28F814DA3182804F9 /* ShellServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellServices.swift; sourceTree = "<group>"; };
+		BF294BDDD05C900427F4CC9C /* Fire.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Fire.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C43EAC9332FEE77536642D0A /* hud-modifier-gesture.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "hud-modifier-gesture.h"; sourceTree = "<group>"; };
+		C9F246FFCB89C55252050183 /* EngineHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineHost.swift; sourceTree = "<group>"; };
+		CC1A8EEBF75A044E0802E017 /* HUDWindowContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HUDWindowContext.swift; sourceTree = "<group>"; };
+		CD60ECFD32BA31116FB5024E /* THIRD-PARTY-NOTICES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = "THIRD-PARTY-NOTICES.md"; sourceTree = "<group>"; };
+		EF2D1363AA83DC26EBF06B3F /* hud-modifier-monitor */ = {isa = PBXFileReference; includeInIndex = 0; path = "hud-modifier-monitor"; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		2CDE7BFB96FB864B426D518E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0C71E053C1D510637B6326CD /* Cocoa.framework in Frameworks */,
+				CF4DADD70064C91A60539535 /* CoreGraphics.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A9E82F105A5B1B61B91EECB7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				863973EA4C2FC116E77C70DE /* Sparkle in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		4F46BF7881B8380B9580C2DB /* mac */ = {
+			isa = PBXGroup;
+			children = (
+				7EBA9EE049590A21652BBDAC /* Release.xcconfig */,
+			);
+			name = mac;
+			path = .;
+			sourceTree = "<group>";
+		};
+		5E01123567E53FBB67C52502 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				AF7F421FE94369A5D364DF8F /* AppIcon.icns */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		696DEFD3DB37D32549766A9A = {
+			isa = PBXGroup;
+			children = (
+				87AB6620675236CE34F2176C /* fire-splash */,
+				4F46BF7881B8380B9580C2DB /* mac */,
+				B469B19668999E4CC94414FF /* fire */,
+				CA9F9F4A3CAEF2E32BE59290 /* Native */,
+				5E01123567E53FBB67C52502 /* Resources */,
+				791350BFF75EE7631E5CECB5 /* Sources */,
+				8DD0A0216A841FF63DA5DA2F /* Frameworks */,
+				DE62954EC90BBF25AF903DE3 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		791350BFF75EE7631E5CECB5 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				20755869FAF59EADF1DD6E94 /* AccountPort.swift */,
+				8986DCE281C04CD81B5F5A42 /* Contract.swift */,
+				C9F246FFCB89C55252050183 /* EngineHost.swift */,
+				01B2A0DFA725F31B2622F282 /* HUDGeometry.swift */,
+				36FDD7FED7361ACC9912102E /* HUDModifierMonitor.swift */,
+				2CFC7A1772E073E33B96B782 /* HUDPreferences.swift */,
+				54A4F9B449321608DAD203FC /* HUDSettings.swift */,
+				CC1A8EEBF75A044E0802E017 /* HUDWindowContext.swift */,
+				2B944F4B99C06B31D91A1977 /* LaunchScreen.swift */,
+				76A9FCF9989289F2741CA2E3 /* FireWindows.swift */,
+				F32D28BC1DB56B02150AB766 /* FireWindowShell.swift */,
+				8E6F2C6C4A6C0BF4379A7506 /* MacShell.swift */,
+				5D739E5B9F8D90EE5657F2CE /* main.swift */,
+				ACE936F39B114DDB65F7449C /* Payloads.swift */,
+				BAFCBCA28F814DA3182804F9 /* ShellServices.swift */,
+				2966CD46499032F9D61099E6 /* WebPanels.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		8DD0A0216A841FF63DA5DA2F /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				9C940651533CCA251D50FF12 /* Cocoa.framework */,
+				31F84A5BC5472A6426FF53E5 /* CoreGraphics.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		B469B19668999E4CC94414FF /* fire */ = {
+			isa = PBXGroup;
+			children = (
+				CD60ECFD32BA31116FB5024E /* THIRD-PARTY-NOTICES.md */,
+			);
+			name = "fire";
+			path = ../..;
+			sourceTree = "<group>";
+		};
+		CA9F9F4A3CAEF2E32BE59290 /* Native */ = {
+			isa = PBXGroup;
+			children = (
+				C43EAC9332FEE77536642D0A /* hud-modifier-gesture.h */,
+				0B4C33F15862FC4D0EDA1ADF /* hud-modifier-monitor.m */,
+			);
+			path = Native;
+			sourceTree = "<group>";
+		};
+		DE62954EC90BBF25AF903DE3 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				EF2D1363AA83DC26EBF06B3F /* hud-modifier-monitor */,
+				BF294BDDD05C900427F4CC9C /* Fire.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A89C0F6E5208A86D5C997C09 /* hud-modifier-monitor */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 41D8A41A1B0935EA4A470145 /* Build configuration list for PBXNativeTarget "hud-modifier-monitor" */;
+			buildPhases = (
+				F9AF7BE6EADBF4C17FF95952 /* Sources */,
+				2CDE7BFB96FB864B426D518E /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "hud-modifier-monitor";
+			packageProductDependencies = (
+			);
+			productName = "hud-modifier-monitor";
+			productReference = EF2D1363AA83DC26EBF06B3F /* hud-modifier-monitor */;
+			productType = "com.apple.product-type.tool";
+		};
+		EBC9A49C52E4CC2360673118 /* Fire */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CD0C55567B0608359871D65D /* Build configuration list for PBXNativeTarget "Fire" */;
+			buildPhases = (
+				E8633CDC54F24F899868E560 /* Sources */,
+				9F55B4D0D23E06E7834A3A46 /* Resources */,
+				A9E82F105A5B1B61B91EECB7 /* Frameworks */,
+				DEA714D93D16DCB79902E25B /* Embed modifier gesture helper */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E724EB86DAFE60EF8CDD0E85 /* PBXTargetDependency */,
+			);
+			name = Fire;
+			packageProductDependencies = (
+				C876A9062041AD2E6CC26BE4 /* Sparkle */,
+			);
+			productName = Fire;
+			productReference = BF294BDDD05C900427F4CC9C /* Fire.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A69A8495A4B301F270B03245 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					A89C0F6E5208A86D5C997C09 = {
+						DevelopmentTeam = 8A58BDNCCC;
+						ProvisioningStyle = Manual;
+					};
+					EBC9A49C52E4CC2360673118 = {
+						DevelopmentTeam = 8A58BDNCCC;
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = 466B94FCCE94FEA15A9F8CE7 /* Build configuration list for PBXProject "Fire" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 696DEFD3DB37D32549766A9A;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				7D8D663C3B826A2F1994F9D4 /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = DE62954EC90BBF25AF903DE3 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				EBC9A49C52E4CC2360673118 /* Fire */,
+				A89C0F6E5208A86D5C997C09 /* hud-modifier-monitor */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		9F55B4D0D23E06E7834A3A46 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				33387BDDFAF8F6816C39B3DE /* AppIcon.icns in Resources */,
+				725AABA236D16DCB13CD8A25 /* THIRD-PARTY-NOTICES.md in Resources */,
+				38AA0514023CB6EC3D1CC27D /* fire-splash in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		DEA714D93D16DCB79902E25B /* Embed modifier gesture helper */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/hud-modifier-monitor",
+			);
+			name = "Embed modifier gesture helper";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_FOLDER_PATH)/hud-modifier-monitor",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/cp \"${BUILT_PRODUCTS_DIR}/hud-modifier-monitor\" \"${TARGET_BUILD_DIR}/${EXECUTABLE_FOLDER_PATH}/hud-modifier-monitor\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		E8633CDC54F24F899868E560 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A93F919D085A499BD7601B1F /* AccountPort.swift in Sources */,
+				9A2E6256AC15199CA4902C6B /* Contract.swift in Sources */,
+				FF1DFE87BAB3996A94C55188 /* EngineHost.swift in Sources */,
+				02E740C4A49FD219574058B7 /* HUDGeometry.swift in Sources */,
+				7297581430271E7925D99073 /* HUDModifierMonitor.swift in Sources */,
+				82ED25BEAA63E1477BF9CD0F /* HUDPreferences.swift in Sources */,
+				DBFAAFCA6A99C047328B1B7B /* HUDSettings.swift in Sources */,
+				C6CCE96C5DA240BDA9211914 /* HUDWindowContext.swift in Sources */,
+				8F02D2E6E003C1427180090A /* LaunchScreen.swift in Sources */,
+				738EFDEA3F05BA7F4F47CCD4 /* FireWindowShell.swift in Sources */,
+				474A26E3B8FC9444573FA0EA /* FireWindows.swift in Sources */,
+				021206A06B938D3B30CCAFA7 /* MacShell.swift in Sources */,
+				140BC2E9DABB496A169C1663 /* Payloads.swift in Sources */,
+				77965399FB69568558D5EC72 /* ShellServices.swift in Sources */,
+				FB0073205CF4251D78B0E122 /* WebPanels.swift in Sources */,
+				64ABD8A61BF43B9545F2092D /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F9AF7BE6EADBF4C17FF95952 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5C9D1EB27280B3F353E6342C /* hud-modifier-monitor.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		E724EB86DAFE60EF8CDD0E85 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A89C0F6E5208A86D5C997C09 /* hud-modifier-monitor */;
+			targetProxy = 790F4AA8E5881D7C62E9C881 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		285BB9D7B713388669BB8151 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_NAME = "hud-modifier-monitor";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		4957910DCD4D6FFB68624F8E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7EBA9EE049590A21652BBDAC /* Release.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "Fire.entitlements";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 4;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.elementarycomplexity.fire;
+				PRODUCT_NAME = "Fire";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		5A243428E772B18A4F03DC48 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = B8F498CE9A75B6D2B5E0BDF86C5297B118F12370;
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 8A58BDNCCC;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.4;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		6BB6386BEAA65C681670F12B /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7EBA9EE049590A21652BBDAC /* Release.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "Fire.entitlements";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 4;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.elementarycomplexity.fire;
+				PRODUCT_NAME = "Fire";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		D41B97CECC0FF738E38445A6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = B8F498CE9A75B6D2B5E0BDF86C5297B118F12370;
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 8A58BDNCCC;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.4;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		E370B3B9045B9B4447DFE5C3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_NAME = "hud-modifier-monitor";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		41D8A41A1B0935EA4A470145 /* Build configuration list for PBXNativeTarget "hud-modifier-monitor" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E370B3B9045B9B4447DFE5C3 /* Debug */,
+				285BB9D7B713388669BB8151 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		466B94FCCE94FEA15A9F8CE7 /* Build configuration list for PBXProject "Fire" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A243428E772B18A4F03DC48 /* Debug */,
+				D41B97CECC0FF738E38445A6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CD0C55567B0608359871D65D /* Build configuration list for PBXNativeTarget "Fire" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4957910DCD4D6FFB68624F8E /* Debug */,
+				6BB6386BEAA65C681670F12B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		7D8D663C3B826A2F1994F9D4 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle.git";
+			requirement = {
+				kind = exactVersion;
+				version = 2.9.4;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		C876A9062041AD2E6CC26BE4 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7D8D663C3B826A2F1994F9D4 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A69A8495A4B301F270B03245 /* Project object */;
+}

@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saint-elmo.local/world/schema/mcp-registration.schema.json",
+  "title": "Add or remove an MCP registration in an app’s own configuration",
+  "type": "object",
+  "required": ["app", "source"],
+  "additionalProperties": false,
+  "if": {"properties": {"app": {"const": "orca"}}},
+  "then": {"required": ["project"]},
+  "else": {"not": {"required": ["project"]}},
+  "properties": {
+    "app": {"enum": ["fire", "codex", "copilot", "gemini", "pi", "claude-code", "opencode", "hermes", "orca"]},
+    "registrationScope": {"type": "string", "pattern": "^[a-f0-9]{64}$", "description": "The profile shown for this destination."},
+    "source": {
+      "type": "object",
+      "required": ["home", "id"],
+      "additionalProperties": false,
+      "properties": {
+        "home": {"$ref": "world.schema.json#/$defs/HomeId"},
+        "id": {"type": "string", "minLength": 1},
+        "identity": {"type": "string", "pattern": "^@[a-f0-9]{64}$"}
+      }
+    },
+    "project": {"type": "string", "minLength": 1, "maxLength": 4096, "description": "Selected Orca worktree ID."},
+    "remove": {"type": "boolean", "description": "Remove a previously copied server from its destination."},
+    "confirmation": {"type": "string", "maxLength": 96, "description": "The confirmation issued for this exact change."}
+  },
+  "if": {"properties": {"app": {"const": "hermes"}}},
+  "then": {"required": ["registrationScope"]},
+  "else": {"not": {"required": ["registrationScope"]}},
+  "$defs": {
+    "Result": {"oneOf": [
+      {"type": "object", "required": ["registered"], "additionalProperties": false, "properties": {
+        "registered": {"type": "boolean"}
+      }},
+      {"type": "object", "required": ["confirmation"], "additionalProperties": false, "properties": {
+        "confirmation": {"type": "string"},
+        "preview": {"type": "object", "required": ["title", "path", "tracked"], "additionalProperties": false, "properties": {
+          "title": {"type": "string"}, "path": {"type": "string"}, "tracked": {"type": "boolean"}
+        }}
+      }}
+    ]}
+  }
+}

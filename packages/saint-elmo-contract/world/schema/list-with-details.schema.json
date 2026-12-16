@@ -1,0 +1,595 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "list-with-details.schema.json",
+  "title": "Fire list with details, version 1",
+  "description": "A data-only description of a home section. Array order sets the control order and defaults. Typed collections are keyed by World reference, with optional grouping, filtering and an inline or centered detail.",
+  "$ref": "#/$defs/description",
+  "unevaluatedProperties": false,
+  "required": ["kind"],
+  "properties": {"kind": {"const": "list-with-details"}},
+  "$defs": {
+    "description": {
+      "type": "object",
+      "required": [
+        "version",
+        "home",
+        "section",
+        "families",
+        "header",
+        "collections",
+        "detail",
+        "actions",
+        "states"
+      ],
+      "properties": {
+        "version": {"const": 1},
+        "home": {"$ref": "#/$defs/id"},
+        "section": {"$ref": "#/$defs/id"},
+        "source": {"type": "string", "format": "uri"},
+        "families": {"type": "array", "items": {"$ref": "#/$defs/field"}, "uniqueItems": true, "minItems": 1},
+        "header": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title"],
+          "properties": {
+            "title": {"$ref": "#/$defs/label"},
+            "refresh": {"$ref": "#/$defs/label"},
+            "count": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["one", "other"],
+              "properties": {"one": {"$ref": "#/$defs/label"}, "other": {"$ref": "#/$defs/label"}}
+            },
+            "search": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label", "fields"],
+              "properties": {
+                "label": {"$ref": "#/$defs/label"}, "server": {"type": "boolean"},
+                "focus": {"type": "boolean"},
+                "matchMarks": {"type": "boolean"},
+                "shortcuts": {"type": "object", "additionalProperties": false, "required": ["open", "close", "move", "filter"],
+                  "properties": {"open": {"$ref": "#/$defs/label"}, "close": {"$ref": "#/$defs/label"},
+                    "move": {"$ref": "#/$defs/label"}, "filter": {"$ref": "#/$defs/label"}}},
+                "quickActions": {"type": "object", "additionalProperties": false, "required": ["label", "actions"],
+                  "properties": {"label": {"$ref": "#/$defs/label"}, "actions": {"type": "array", "uniqueItems": true, "minItems": 1,
+                    "items": {"$ref": "#/$defs/id"}}}},
+                "settings": {"type": "object", "additionalProperties": false, "required": ["label", "items"],
+                  "properties": {"label": {"$ref": "#/$defs/label"}, "items": {"type": "array", "minItems": 1,
+                    "items": {"type": "object", "additionalProperties": false, "required": ["label", "destination"],
+                      "properties": {"label": {"$ref": "#/$defs/label"}, "destination": {"$ref": "#/$defs/label"},
+                        "keywords": {"$ref": "#/$defs/label"}}}}}},
+                "create": {"type": "object", "additionalProperties": false, "required": ["action", "argument", "label"],
+                  "properties": {"action": {"$ref": "#/$defs/id"}, "argument": {"$ref": "#/$defs/field"},
+                    "label": {"type": "string", "pattern": "[{]query[}]", "maxLength": 180}}},
+                "fields": {"type": "array", "items": {"$ref": "#/$defs/field"}, "minItems": 1, "uniqueItems": true}
+              }
+            },
+            "scope": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["field", "options"],
+              "properties": {
+                "field": {"$ref": "#/$defs/field"},
+                "aliases": {"$ref": "#/$defs/field"},
+                "host": {"$ref": "#/$defs/field"},
+                "exact": {"type":"boolean"}, "useStartWorkspace": {"type":"boolean"},
+                "server": {"type": "boolean", "description": "The engine narrows the records to the scope's paths (GET /api/world scopePath); the list still filters them itself."},
+                "workspaceTitle": {"type":"string","pattern":"\\{workspace\\}"},
+                "options": {"type": "array", "items": {"$ref": "#/$defs/scope"}, "minItems": 1}
+              }
+            },
+            "filter": {
+              "type": "object", "additionalProperties": false, "required": ["label"],
+              "anyOf": [{"required": ["all"]}, {"required": ["tabs", "options"], "properties": {"tabs": {"const": true}}}],
+              "oneOf": [
+                {"required": ["source", "field"], "not": {"anyOf": [{"required": ["options"]}, {"required": ["by"]}]}},
+                {"required": ["options", "field"], "not": {"anyOf": [{"required": ["source"]}, {"required": ["by"]}]}},
+                {"required": ["options", "by"], "not": {"anyOf": [{"required": ["field"]}, {"required": ["source"]}, {"required": ["query"]}]}}
+              ],
+              "properties": {
+                "label": {"$ref": "#/$defs/label"}, "all": {"$ref": "#/$defs/label"}, "showLabel": {"type": "boolean"},
+                "tabs": {"type": "boolean"}, "presentOnly": {"type": "boolean"},
+                "field": {"$ref": "#/$defs/field"}, "source": {"$ref": "#/$defs/optionSource"},
+                "options": {"type": "array", "minItems": 1, "items": {
+                  "type": "object", "additionalProperties": false, "required": ["label", "value"],
+                  "properties": {"label": {"$ref": "#/$defs/label"}, "value": {"$ref": "#/$defs/label"}}
+                }},
+                "query": {"const": "repo"},
+                "by": {"const": "collection"}
+              }
+            },
+            "facets": {"type": "array", "minItems": 1, "items": {
+              "type": "object", "additionalProperties": false, "required": ["id", "label", "all", "field"],
+              "properties": {"id": {"$ref": "#/$defs/id"}, "label": {"$ref": "#/$defs/label"},
+                "all": {"$ref": "#/$defs/label"}, "field": {"$ref": "#/$defs/field"}, "tab": {"$ref": "#/$defs/label"}}
+            }},
+            "workspace": {"type": "object", "additionalProperties": false, "required": ["label", "source"],
+              "properties": {"label": {"$ref": "#/$defs/label"}, "source": {"$ref": "#/$defs/optionSource"}}},
+            "group": {"type": "array", "items": {"$ref": "#/$defs/group"}, "minItems": 1},
+            "fixedGroup": {
+              "type": "object", "additionalProperties": false, "required": ["field"],
+              "properties": {
+                "field": {"$ref": "#/$defs/field"},
+                "format": {"enum": ["text", "provider", "location", "project", "calendar-day"]},
+                "order": {"type": "array", "items": {"$ref": "#/$defs/label"}, "uniqueItems": true},
+                "unlabeled": {"$ref": "#/$defs/label"}
+              }
+            },
+            "sort": {"type": "array", "items": {"$ref": "#/$defs/sort"}, "minItems": 1},
+            "sortPlacement": {"const": "filters"},
+            "page": {
+              "type": "object", "additionalProperties": false, "required": ["size"],
+              "description": "A long list in pages (GET /api/world limit and offset): the first at once, more as it scrolls or as soon as a search, a sort or a grouping needs all of them; each without the omit fields.",
+              "properties": {
+                "size": {"type": "integer", "minimum": 50, "maximum": 2000},
+                "omit": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$", "not": {"enum": ["id", "home"]}}, "uniqueItems": true, "maxItems": 16}
+              }
+            }
+          },
+          "not": {"required": ["group", "fixedGroup"]}
+        },
+        "collections": {"type": "array", "items": {"$ref": "#/$defs/collection"}, "minItems": 1},
+        "supplement": {
+          "type": "object", "additionalProperties": false,
+          "required": ["entity", "family", "label", "title", "action", "startAction", "chooseLabel", "defaultLabel", "unavailable"],
+          "properties": {
+            "entity": {"$ref": "#/$defs/field"}, "family": {"$ref": "#/$defs/field"},
+            "label": {"$ref": "#/$defs/label"}, "title": {"$ref": "#/$defs/field"},
+            "excerpt": {"$ref": "#/$defs/field"}, "caption": {"$ref": "#/$defs/field"},
+            "scope": {"const": "workspace"},
+            "action": {"$ref": "#/$defs/id"}, "startAction": {"$ref": "#/$defs/id"},
+            "chooseLabel": {"$ref": "#/$defs/label"}, "defaultLabel": {"$ref": "#/$defs/label"},
+            "unavailable": {"$ref": "#/$defs/label"}
+          }
+        },
+        "detail": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["blocks"],
+          "properties": {
+            "blocks": {"type": "array", "items": {"$ref": "#/$defs/detailBlock"}},
+            "actions": {"const": "before"},
+            "initial": {"const": "first"},
+            "fieldsLayout": {"const": "grid"},
+            "placement": {"const": "center"},
+            "data": {"type": "object", "additionalProperties": false, "required": ["command", "unavailable"],
+              "properties": {"command": {"$ref": "commands.schema.json#/$defs/CommandName"},
+                "when": {"type": "array", "items": {"$ref": "#/$defs/condition"}}, "unavailable": {"$ref": "#/$defs/label"},
+                "alternatives": {"type": "array", "minItems": 1, "items": {
+                  "type": "object", "additionalProperties": false, "required": ["command", "when"],
+                  "properties": {"command": {"$ref": "commands.schema.json#/$defs/CommandName"},
+                    "when": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/condition"}}}}}}},
+            "heading": {"type": "object", "additionalProperties": false,
+              "properties": {
+                "mark": {"$ref": "#/$defs/field"}, "refresh": {"$ref": "#/$defs/label"},
+                "attribution": {"type": "object", "additionalProperties": false, "required": ["author", "verb", "updated", "updatedLabel"],
+                  "properties": {"author": {"$ref": "#/$defs/field"}, "verb": {"$ref": "#/$defs/label"},
+                    "updated": {"$ref": "#/$defs/field"}, "updatedLabel": {"$ref": "#/$defs/label"}}},
+                "link": {"type": "object", "additionalProperties": false, "required": ["field", "open", "copy"],
+                  "properties": {"field": {"$ref": "#/$defs/field"}, "fallback": {"$ref": "#/$defs/field"},
+                    "open": {"$ref": "#/$defs/label"}, "copy": {"type": "object", "additionalProperties": false,
+                      "required": ["label", "success", "failure"], "properties": {"label": {"$ref": "#/$defs/label"},
+                        "success": {"$ref": "#/$defs/label"}, "failure": {"$ref": "#/$defs/label"}}}}}
+              }},
+            "fields": {"type": "array", "items": {"$ref": "#/$defs/display"}},
+            "variants": {"type": "object", "additionalProperties": {
+              "type": "object", "additionalProperties": false, "required": ["blocks"],
+              "properties": {
+                "fields": {"type": "array", "items": {"$ref": "#/$defs/display"}},
+                "blocks": {"type": "array", "items": {"$ref": "#/$defs/detailBlock"}}
+              }
+            }},
+            "badges": {"type": "array", "items": {
+              "type": "object", "additionalProperties": false, "required": ["id", "label", "when"],
+              "properties": {
+                "id": {"$ref": "#/$defs/id"}, "label": {"$ref": "#/$defs/label"},
+                "when": {"$ref": "#/$defs/condition"}, "tone": {"$ref": "#/$defs/tone"}
+              }
+            }}
+          }
+        },
+        "actions": {"type": "array", "items": {"$ref": "#/$defs/action"}},
+        "states": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["loading", "empty", "noMatches", "unavailable", "previewEmpty", "actionFailed"],
+          "properties": {
+            "loading": {"$ref": "#/$defs/label"},
+            "empty": {"$ref": "#/$defs/label"},
+            "noMatches": {"$ref": "#/$defs/label"},
+            "unavailable": {"$ref": "#/$defs/label"},
+            "previewEmpty": {"$ref": "#/$defs/label"},
+            "noChat": {"$ref": "#/$defs/label"},
+            "actionFailed": {"$ref": "#/$defs/label"}
+          }
+        },
+        "$schema": {"const": "../../schema/section.schema.json"}
+      }
+    },
+    "label": {"type": "string", "minLength": 1, "maxLength": 180},
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+    "field": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*(\\.[A-Za-z][A-Za-z0-9]*)*$"},
+    "display": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "field", "format"],
+      "properties": {
+        "label": {"$ref": "#/$defs/label"},
+        "field": {"$ref": "#/$defs/field"},
+        "fallback": {"$ref": "#/$defs/field"},
+        "format": {"enum": ["text", "mark", "provider", "project", "workspace-name", "workspace-project", "location", "folder-mark", "time", "date", "count", "relative-time", "relative-time-long", "relative-time-compact", "boolean", "text-list"]},
+        "mark": {"type": "boolean"}, "showLabel": {"type": "boolean"},
+        "trimPrefix": {"$ref": "#/$defs/label"},
+        "values": {"type": "object", "additionalProperties": {"$ref": "#/$defs/label"}},
+        "suffix": {"$ref": "#/$defs/label"},
+        "empty": {"$ref": "#/$defs/label"},
+        "when": {"$ref": "#/$defs/condition"},
+        "labels": {
+          "type": "object", "additionalProperties": false, "required": ["true", "false"],
+          "properties": {"true": {"$ref": "#/$defs/label"}, "false": {"$ref": "#/$defs/label"}}
+        }
+      },
+      "if": {"properties": {"format": {"const": "boolean"}}},
+      "then": {"required": ["labels"]},
+      "else": {"not": {"required": ["labels"]}}
+    },
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "label": {"$ref": "#/$defs/label"},
+        "field": {"$ref": "#/$defs/field"},
+        "format": {"enum": ["text", "provider", "location", "project"]},
+        "order": {"type": "array", "items": {"$ref": "#/$defs/label"}, "uniqueItems": true}
+      }
+    },
+    "sort": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "field", "format", "direction"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "label": {"$ref": "#/$defs/label"},
+        "field": {"$ref": "#/$defs/field"},
+        "fallback": {"$ref": "#/$defs/field"},
+        "format": {"enum": ["text", "time", "count"]},
+        "direction": {"enum": ["asc", "desc"]},
+        "parent": {"$ref": "#/$defs/field"}
+      }
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label"],
+      "properties": {"id": {"enum": ["workspace", "project", "all"]}, "label": {"$ref": "#/$defs/label"}}
+    },
+    "tone": {"enum": ["neutral", "positive", "warning", "danger", "active"]},
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "fallback"],
+      "properties": {
+        "titleMark": {"anyOf": [{"type": "boolean"}, {"$ref": "#/$defs/condition"}]},
+        "title": {"$ref": "#/$defs/field"},
+        "fallback": {"$ref": "#/$defs/label"},
+        "excerpt": {"$ref": "#/$defs/field"},
+        "choice": {
+          "type": "object", "additionalProperties": false, "required": ["field", "label"],
+          "properties": {"field": {"$ref": "#/$defs/field"}, "label": {"$ref": "#/$defs/label"}}
+        },
+        "currentChat": {"$ref": "#/$defs/label"},
+        "currentChatField": {"$ref": "#/$defs/field"},
+        "titleSuffix": {"$ref": "#/$defs/display"},
+        "meta": {"type": "array", "items": {"$ref": "#/$defs/display"}},
+        "metaSeparator": {"const": "dot"},
+        "metaLayout": {"const": "columns"},
+        "dot": {
+          "type": "object", "additionalProperties": false, "required": ["field", "tones"],
+          "properties": {
+            "field": {"$ref": "#/$defs/field"}, "tones": {"type": "object", "additionalProperties": {"$ref": "#/$defs/tone"}}
+          }
+        },
+        "workspace": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["field", "current", "unavailable"],
+          "properties": {
+            "field": {"$ref": "#/$defs/field"},
+            "branch": {"$ref": "#/$defs/field"},
+            "current": {"$ref": "#/$defs/label"},
+            "folderCurrent": {"$ref": "#/$defs/label"},
+            "unavailable": {"$ref": "#/$defs/label"}
+          }
+        }
+      }
+    },
+    "collection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "family", "entity", "row"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "family": {"$ref": "#/$defs/field"},
+        "entity": {"$ref": "#/$defs/field"},
+        "scope": {"enum": ["workspace", "chat"]},
+        "label": {"$ref": "#/$defs/label"},
+        "search": {"type": "array", "items": {"$ref": "#/$defs/field"}, "minItems": 1, "uniqueItems": true},
+        "where": {"type": "array", "items": {"$ref": "#/$defs/condition"}},
+        "open": {"oneOf": [{"$ref": "#/$defs/id"}, {"type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {"$ref": "#/$defs/id"}}]},
+        "recent": {"type": "object", "additionalProperties": false, "required": ["label", "field", "direction", "limit"],
+          "properties": {"label": {"$ref": "#/$defs/label"}, "field": {"$ref": "#/$defs/field"},
+            "direction": {"enum": ["asc", "desc"]}, "limit": {"type": "integer", "minimum": 1, "maximum": 50}}},
+        "row": {"$ref": "#/$defs/row"}
+      }
+    },
+    "target": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {"kind": {"enum": ["none", "row", "workspace", "chat"]}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "entity", "field"],
+          "properties": {
+            "kind": {"enum": ["reference"]},
+            "entity": {"$ref": "#/$defs/field"},
+            "field": {"$ref": "#/$defs/field"}
+          }
+        }
+      ]
+    },
+    "value": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["field"],
+          "properties": {"field": {"$ref": "#/$defs/field"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["literal"],
+          "properties": {"literal": {"type": ["string", "number", "boolean", "null"]}}
+        }
+      ]
+    },
+    "condition": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["field", "in"],
+          "properties": {
+            "field": {"$ref": "#/$defs/field"},
+            "in": {
+              "type": "array",
+              "items": {"type": ["string", "number", "boolean"]},
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["field", "absent"],
+          "properties": {"field": {"$ref": "#/$defs/field"}, "absent": {"const": true}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["field", "present"],
+          "properties": {"field": {"$ref": "#/$defs/field"}, "present": {"const": true}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["field", "greaterThan"],
+          "properties": {"field": {"$ref": "#/$defs/field"}, "greaterThan": {"type": "number"}}
+        }
+      ]
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "command", "slot", "target", "onResult"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "label": {"$ref": "#/$defs/label"},
+        "icon": {"enum": ["open", "play", "chat", "handoff", "add", "pause", "edit", "stop", "delete"]},
+        "appearance": {"const": "primary"},
+        "closeSection": {"type": "boolean"},
+        "command": {"$ref": "commands.schema.json#/$defs/CommandName"},
+        "slot": {"enum": ["header", "row", "row-menu", "detail", "choice"]},
+        "toggle": {"$ref": "#/$defs/field"},
+        "detailPosition": {"oneOf": [
+          {"type": "object", "additionalProperties": false, "required": ["field"],
+            "properties": {"field": {"$ref": "#/$defs/label"}, "menu": {"type": "boolean"}}},
+          {"type": "object", "additionalProperties": false, "required": ["area"],
+            "properties": {"area": {"const": "footer"}}}
+        ]},
+        "collection": {"$ref": "#/$defs/id"}, "headerText": {"type": "boolean"},
+        "target": {"$ref": "#/$defs/target"},
+        "arguments": {"type": "object", "additionalProperties": {"$ref": "#/$defs/value"}},
+        "choices": {"type": "object", "additionalProperties": false, "required": ["field", "argument"],
+          "properties": {"field": {"$ref": "#/$defs/field"}, "argument": {"$ref": "#/$defs/field"}}},
+        "when": {"type": "array", "items": {"$ref": "#/$defs/condition"}},
+        "requiresWorkspace": {"enum": ["worktree", "folder"]},
+        "workspaceArgument": {"$ref": "#/$defs/field"},
+        "dialog": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "submit"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "submit": {"$ref": "commands.schema.json#/$defs/CommandName"}
+          }
+        },
+        "galleryOnly": {"const": true},
+        "review": {"type": "object", "additionalProperties": false, "required": ["command"],
+          "properties": {"command": {"$ref": "commands.schema.json#/$defs/CommandName"}}},
+        "confirmContext": {"type": "object", "additionalProperties": false, "required": ["label", "field"],
+          "properties": {"label": {"$ref": "#/$defs/label"}, "field": {"$ref": "#/$defs/field"}}},
+        "resultNotice": {"type": "object", "additionalProperties": false, "required": ["field", "message"],
+          "properties": {"field": {"$ref": "#/$defs/field"}, "message": {"$ref": "#/$defs/label"}}},
+        "form": {"$ref": "#/$defs/form"},
+        "resultChat": {"$ref": "#/$defs/field"},
+        "resultWorkspace": {"$ref": "#/$defs/field"},
+        "success": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["field", "equals"],
+          "properties": {"field": {"$ref": "#/$defs/field"}, "equals": {"type": ["string", "number", "boolean"]}}
+        },
+        "terminal": {
+          "type": "object", "additionalProperties": false, "required": ["handle", "read", "send"],
+          "properties": {"handle": {"$ref": "#/$defs/field"}, "read": {"type": "string"},
+                         "send": {"type": "string"}, "stop": {"type": "string"}}
+        },
+        "browser": {"type": "object", "additionalProperties": false,
+          "properties": {"resultId": {"$ref": "#/$defs/field"}}},
+        "onResult": {"enum": ["refresh", "open-chat", "open-workspace", "open-terminal", "open-browser"]}
+      }
+    },
+    "optionSource": {
+      "type": "object", "additionalProperties": false, "required": ["entity", "label", "value"],
+      "properties": {
+        "entity": {"$ref": "#/$defs/field"}, "label": {"$ref": "#/$defs/field"},
+        "value": {"$ref": "#/$defs/field"},
+        "preferred": {"$ref": "#/$defs/field"},
+        "where": {
+          "type": "object", "additionalProperties": false, "required": ["field", "equals"],
+          "properties": {"field": {"$ref": "#/$defs/field"}, "equals": {"type": ["string", "boolean", "number"]}}
+        }
+      }
+    },
+    "form": {
+      "type": "object", "additionalProperties": false, "required": ["submitLabel", "fields"],
+      "properties": {
+        "submitLabel": {"$ref": "#/$defs/label"}, "inline": {"type": "boolean"}, "markdown": {"type": "boolean"},
+        "preview": {
+          "type": "object", "additionalProperties": false,
+          "required": ["command", "arguments", "required", "field", "label", "loading", "empty", "unavailable"],
+          "properties": {
+            "command": {"$ref": "commands.schema.json#/$defs/CommandName"},
+            "arguments": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/field"}},
+            "required": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/field"}},
+            "field": {"$ref": "#/$defs/field"}, "timezoneField": {"$ref": "#/$defs/field"},
+            "label": {"$ref": "#/$defs/label"}, "loading": {"$ref": "#/$defs/label"},
+            "empty": {"$ref": "#/$defs/label"}, "unavailable": {"$ref": "#/$defs/label"}
+          }
+        },
+        "rowFields": {
+          "type": "object", "additionalProperties": false, "required": ["field", "argument"],
+          "properties": {"field": {"$ref": "#/$defs/field"}, "argument": {"$ref": "#/$defs/field"}}
+        },
+        "fields": {"type": "array", "minItems": 1, "items": {
+          "type": "object", "additionalProperties": false, "required": ["id", "label", "kind"],
+          "properties": {
+            "id": {"$ref": "#/$defs/field"}, "label": {"$ref": "#/$defs/label"},
+            "kind": {"enum": ["text", "textarea", "checkbox", "select", "date", "clock", "timezone"]},
+            "defaultField": {"$ref": "#/$defs/field"}, "default": {"type": "string"},
+            "required": {"type": "boolean"}, "placeholder": {"$ref": "#/$defs/label"},
+            "when": {"$ref": "#/$defs/condition"},
+            "source": {"$ref": "#/$defs/optionSource"}, "menu": {"type": "boolean"},
+            "options": {"type": "array", "minItems": 1, "items": {
+              "type": "object", "additionalProperties": false, "required": ["label", "value"],
+              "properties": {"label": {"$ref": "#/$defs/label"}, "value": {"type": "string"}}
+            }},
+            "range": {"type": "object", "additionalProperties": false, "required": ["min", "max"],
+              "properties": {"min": {"type": "integer", "minimum": 0, "maximum": 99},
+                "max": {"type": "integer", "minimum": 0, "maximum": 99}}}
+          },
+          "if": {"properties": {"kind": {"const": "select"}}},
+          "then": {"oneOf": [{"required": ["source"]}, {"required": ["options"]}, {"required": ["range"]}]},
+          "else": {"not": {"anyOf": [{"required": ["source"]}, {"required": ["options"]}, {"required": ["range"]}]}}
+        }}
+      }
+    },
+    "detailBlock": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["id", "kind", "label", "field"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"}, "kind": {"const": "link"}, "label": {"$ref": "#/$defs/label"},
+            "field": {"$ref": "#/$defs/field"}, "fallback": {"$ref": "#/$defs/field"}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "kind", "label", "command", "items", "key", "title", "fields", "empty", "unavailable", "loading"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"}, "kind": {"const": "records"}, "label": {"$ref": "#/$defs/label"},
+            "command": {"$ref": "commands.schema.json#/$defs/CommandName"},
+            "items": {"$ref": "#/$defs/field"}, "key": {"$ref": "#/$defs/field"}, "title": {"$ref": "#/$defs/field"},
+            "fields": {"type": "array", "items": {"$ref": "#/$defs/display"}},
+            "leading": {"$ref": "#/$defs/display"}, "titleFallback": {"$ref": "#/$defs/field"},
+            "layout": {"const": "line"},
+            "disclosure": {"type": "object", "additionalProperties": false,
+              "properties": {"text": {"$ref": "#/$defs/field"}, "firstOpen": {"type": "boolean"},
+                "fields": {"type": "array", "items": {"$ref": "#/$defs/display"}}}},
+            "empty": {"$ref": "#/$defs/label"}, "unavailable": {"$ref": "#/$defs/label"}, "loading": {"$ref": "#/$defs/label"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "kind", "label"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "kind": {"const": "text"},
+            "label": {"$ref": "#/$defs/label"},
+            "field": {"$ref": "#/$defs/field"},
+            "fallbackRole": {"$ref": "#/$defs/label"}, "mark": {"type": "boolean"},
+            "empty": {"$ref": "#/$defs/label"},
+            "copy": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label", "success", "failure"],
+              "properties": {
+                "label": {"$ref": "#/$defs/label"},
+                "success": {"$ref": "#/$defs/label"},
+                "failure": {"$ref": "#/$defs/label"}
+              }
+            }
+          },
+          "anyOf": [{"required": ["field"]}, {"required": ["fallbackRole"]}, {"required": ["empty"]}]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "kind", "label", "field", "role", "text", "roles"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "kind": {"const": "messages"},
+            "label": {"$ref": "#/$defs/label"},
+            "field": {"$ref": "#/$defs/field"},
+            "role": {"$ref": "#/$defs/field"},
+            "text": {"$ref": "#/$defs/field"},
+            "roles": {"type": "object", "additionalProperties": {"$ref": "#/$defs/label"}, "minProperties": 1},
+            "limit": {"type": "integer", "minimum": 1},
+            "omitTitleFor": {"$ref": "#/$defs/label"}, "author": {"$ref": "#/$defs/field"}, "empty": {"$ref": "#/$defs/label"},
+            "when": {"type": "array", "items": {"$ref": "#/$defs/condition"}}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "kind", "label"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "kind": {"const": "workspace"},
+            "label": {"$ref": "#/$defs/label"}
+          }
+        }
+      ]
+    }
+  }
+}

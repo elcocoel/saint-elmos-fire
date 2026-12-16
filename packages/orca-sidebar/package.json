@@ -1,0 +1,14 @@
+{
+  "name": "@elmo/orca-sidebar",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "description": "Orca's organizer (sidebar planner, sort, row filter, host scope), copied verbatim in lift/ from one Orca release, and Fire's reader that feeds it from shipped Orca reads. Type-checks and tests under its own tsconfig: Orca's '@/' is not the composer's.",
+  "devDependencies": {
+    "@types/ws": "8.18.2",
+    "smol-toml": "1.9.1",
+    "tweetnacl": "1.0.3",
+    "zod": "4.6.7"
+  }
+}

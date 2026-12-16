@@ -1,0 +1,282 @@
+{
+  "version": 1,
+  "home": "hermes",
+  "section": "capabilities",
+  "kind": "gallery",
+  "source": "https://github.com/NousResearch/hermes-agent/blob/ae2a81ccc00e9b7c06301523e5bb09608397149c/apps/desktop/src/app/capabilities/catalog/catalog-discovery.tsx",
+  "families": ["plugins", "workspaces"],
+  "header": {
+    "title": "Capabilities",
+    "search": {"label": "Search capabilities", "fields": ["name", "description", "skillCategory"], "server": true},
+    "workspace": {
+      "label": "Configuring",
+      "source": {"entity": "workspace", "value": "id", "label": "name", "preferred": "selectedProfile", "where": {"field": "kind", "equals": "profile"}}
+    },
+    "filter": {
+      "label": "Capabilities",
+      "field": "category",
+      "tabs": true,
+      "options": [
+        {"label": "Skills", "value": "skills"},
+        {"label": "Plugins", "value": "plugins"},
+        {"label": "Connectors", "value": "connectors"},
+        {"label": "Tools", "value": "tools"}
+      ]
+    },
+    "facets": [
+      {"id": "category", "label": "Category", "all": "All", "field": "skillCategory", "tab": "skills"},
+      {"id": "source", "label": "Source", "all": "All", "field": "origin", "tab": "skills"}
+    ]
+  },
+  "collections": [
+    {
+      "id": "discover",
+      "entity": "capabilityListing",
+      "family": "plugins",
+      "search": ["name", "description", "author", "origin", "skillCategory"],
+      "row": {"title": "name", "fallback": "Capability", "excerpt": "description"}
+    }
+  ],
+  "detail": {
+    "placement": "center",
+    "fields": [
+      {"label": "Status", "field": "status", "format": "text"},
+      {"label": "Author", "field": "author", "format": "text"},
+      {"label": "Source", "field": "origin", "format": "text"},
+      {"label": "Category", "field": "skillCategory", "format": "text"},
+      {"label": "Version", "field": "version", "format": "mark"}
+    ],
+    "blocks": [
+      {"id": "description", "label": "Description", "kind": "text", "field": "description"},
+      {"id": "source", "label": "Source and documentation", "kind": "link", "field": "website"}
+    ]
+  },
+  "actions": [
+    {
+      "id": "enable",
+      "label": "Enable",
+      "command": "plugins.hermes.setSkillEnabled",
+      "slot": "row",
+      "target": {"kind": "reference", "entity": "capability", "field": "installedRef"},
+      "toggle": "enabled",
+      "when": [{"field": "category", "in": ["skills"]}, {"field": "enabled", "in": [false]}],
+      "arguments": {"enabled": {"literal": true}},
+      "onResult": "refresh"
+    },
+    {
+      "id": "disable",
+      "label": "Enable",
+      "command": "plugins.hermes.setSkillEnabled",
+      "slot": "row",
+      "target": {"kind": "reference", "entity": "capability", "field": "installedRef"},
+      "toggle": "enabled",
+      "when": [{"field": "category", "in": ["skills"]}, {"field": "enabled", "in": [true]}],
+      "arguments": {"enabled": {"literal": false}},
+      "onResult": "refresh"
+    },
+    {
+      "id": "install-row",
+      "label": "Install",
+      "command": "plugins.hermes.install",
+      "slot": "row",
+      "target": {"kind": "row"},
+      "when": [{"field": "installable", "in": [true]}],
+      "review": {"command": "plugins.hermes.reviewInstall"},
+      "confirmContext": {"field": "profileLabel", "label": "Hermes profile"},
+      "success": {"field": "installed", "equals": true},
+      "onResult": "refresh"
+    },
+    {
+      "id": "install-detail",
+      "label": "Install",
+      "command": "plugins.hermes.install",
+      "slot": "detail",
+      "target": {"kind": "row"},
+      "when": [{"field": "installable", "in": [true]}],
+      "review": {"command": "plugins.hermes.reviewInstall"},
+      "confirmContext": {"field": "profileLabel", "label": "Hermes profile"},
+      "success": {"field": "installed", "equals": true},
+      "onResult": "refresh"
+    },
+    {
+      "id": "enable-plugin-card", "label": "Enable", "slot": "row",
+      "command": "plugins.hermes.setPluginEnabled", "review": {"command": "plugins.hermes.reviewPlugin"},
+      "target": {"kind": "reference", "entity": "capability", "field": "installedRef"}, "toggle": "enabled",
+      "when": [{"field": "category", "in": ["plugins"]}, {"field": "enabled", "in": [false]}],
+      "arguments": {"enabled": {"literal": true}},
+      "confirmContext": {"field": "profileLabel", "label": "Hermes profile"},
+      "resultNotice": {"field": "restartRequired", "message": "Restart the Hermes gateway to apply this change there."},
+      "onResult": "refresh"
+    },
+    {
+      "id": "disable-plugin-card", "label": "Disable", "slot": "row",
+      "command": "plugins.hermes.setPluginEnabled", "review": {"command": "plugins.hermes.reviewPlugin"},
+      "target": {"kind": "reference", "entity": "capability", "field": "installedRef"}, "toggle": "enabled",
+      "when": [{"field": "category", "in": ["plugins"]}, {"field": "enabled", "in": [true]}],
+      "arguments": {"enabled": {"literal": false}},
+      "confirmContext": {"field": "profileLabel", "label": "Hermes profile"},
+      "resultNotice": {"field": "restartRequired", "message": "Restart the Hermes gateway to apply this change there."},
+      "onResult": "refresh"
+    }
+  ],
+  "states": {
+    "loading": "Loading capabilities…",
+    "empty": "No capabilities to discover.",
+    "noMatches": "No capabilities match.",
+    "unavailable": "Could not load capabilities.",
+    "previewEmpty": "Select a capability.",
+    "actionFailed": "Hermes could not complete the action."
+  },
+  "gallery": {
+    "card": {
+      "source": "origin",
+      "image": "artwork",
+      "badges": [
+        {
+          "id": "installed",
+          "label": "Installed",
+          "when": {"field": "status", "in": ["Installed"]},
+          "tone": "positive"
+        },
+        {
+          "id": "official",
+          "label": "Official",
+          "when": {"field": "origin", "in": ["Official", "Official optional", "Built In"]}
+        },
+        {"id": "verified", "label": "Verified", "when": {"field": "origin", "in": ["Verified"]}}
+      ]
+    },
+    "featured": {"rank": "featuredRank", "label": "Discover {filter}", "artwork": "artwork"},
+    "shelves": {"field": "shelf", "order": ["Official", "Verified"], "limit": 4, "seeAll": "See all"},
+    "pageSize": 24,
+    "remote": {"sourceFacet": "source", "categoryFacet": "category"},
+    "installed": {
+      "label": "Installed",
+      "browse": "Discover",
+      "tabs": ["skills", "plugins"],
+      "collections": [
+        {
+          "id": "capabilities",
+          "entity": "capability",
+          "family": "plugins",
+          "row": {
+            "title": "name",
+            "titleMark": {"field": "category", "in": ["plugins", "connectors"]},
+            "fallback": "Capability",
+            "excerpt": "description",
+            "meta": [
+              {
+                "label": "Source",
+                "field": "origin",
+                "format": "mark",
+                "when": {"field": "category", "in": ["skills"]}
+              },
+              {
+                "label": "Version",
+                "field": "version",
+                "format": "mark",
+                "when": {"field": "category", "in": ["skills"]}
+              },
+              {
+                "label": "Source",
+                "field": "origin",
+                "format": "text",
+                "when": {"field": "category", "in": ["plugins", "connectors", "tools"]}
+              },
+              {
+                "label": "Status",
+                "field": "status",
+                "format": "text",
+                "when": {"field": "category", "in": ["plugins", "connectors", "tools"]}
+              }
+            ]
+          }
+        }
+      ],
+      "actions": [
+        {
+          "id": "enable-skill",
+          "label": "Enable",
+          "command": "plugins.hermes.setSkillEnabled",
+          "slot": "row",
+          "target": {"kind": "row"},
+          "toggle": "enabled",
+          "when": [{"field": "category", "in": ["skills"]}, {"field": "enabled", "in": [false]}],
+          "arguments": {"enabled": {"literal": true}},
+          "onResult": "refresh"
+        },
+        {
+          "id": "disable-skill",
+          "label": "Enable",
+          "command": "plugins.hermes.setSkillEnabled",
+          "slot": "row",
+          "target": {"kind": "row"},
+          "toggle": "enabled",
+          "when": [{"field": "category", "in": ["skills"]}, {"field": "enabled", "in": [true]}],
+          "arguments": {"enabled": {"literal": false}},
+          "onResult": "refresh"
+        },
+        {
+          "id": "enable-plugin", "label": "Enable", "slot": "row", "galleryOnly": true,
+          "command": "plugins.hermes.setPluginEnabled", "review": {"command": "plugins.hermes.reviewPlugin"},
+          "target": {"kind": "row"}, "toggle": "enabled",
+          "when": [{"field": "category", "in": ["plugins"]}, {"field": "enabled", "in": [false]}],
+          "arguments": {"enabled": {"literal": true}},
+          "confirmContext": {"field": "profileLabel", "label": "Hermes profile"},
+          "resultNotice": {"field": "restartRequired", "message": "Restart the Hermes gateway to apply this change there."},
+          "onResult": "refresh"
+        },
+        {
+          "id": "disable-plugin", "label": "Disable", "slot": "row", "galleryOnly": true,
+          "command": "plugins.hermes.setPluginEnabled", "review": {"command": "plugins.hermes.reviewPlugin"},
+          "target": {"kind": "row"}, "toggle": "enabled",
+          "when": [{"field": "category", "in": ["plugins"]}, {"field": "enabled", "in": [true]}],
+          "arguments": {"enabled": {"literal": false}},
+          "confirmContext": {"field": "profileLabel", "label": "Hermes profile"},
+          "resultNotice": {"field": "restartRequired", "message": "Restart the Hermes gateway to apply this change there."},
+          "onResult": "refresh"
+        },
+        {
+          "id": "uninstall-plugin", "label": "Uninstall", "slot": "detail", "galleryOnly": true,
+          "command": "plugins.hermes.uninstallPlugin", "target": {"kind": "row"},
+          "when": [{"field": "category", "in": ["plugins"]}, {"field": "removable", "in": [true]}],
+          "confirmContext": {"field": "profileLabel", "label": "Hermes profile"},
+          "success": {"field": "installed", "equals": false}, "onResult": "refresh"
+        },
+        {
+          "id": "uninstall-skill", "label": "Uninstall", "slot": "detail", "galleryOnly": true,
+          "command": "plugins.hermes.uninstallSkill", "target": {"kind": "row"},
+          "when": [{"field": "category", "in": ["skills"]}, {"field": "removable", "in": [true]}],
+          "confirmContext": {"field": "profileLabel", "label": "Hermes profile"},
+          "success": {"field": "installed", "equals": false}, "onResult": "refresh"
+        }
+      ],
+      "detail": {
+        "placement": "center",
+        "initial": "first",
+        "fields": [
+          {"label": "Status", "field": "status", "format": "text"},
+          {"label": "Source", "field": "origin", "format": "mark"},
+          {"label": "Category", "field": "skillCategory", "format": "text"},
+          {"label": "Version", "field": "version", "format": "mark"},
+          {"label": "Transport", "field": "transport", "format": "mark"},
+          {"label": "Plugin", "field": "providedBy", "format": "mark"},
+          {"label": "Uses", "field": "uses", "format": "count"},
+          {"label": "Tools", "field": "tools", "format": "text-list", "mark": true}
+        ],
+        "blocks": [
+          {"id": "description", "label": "Description", "kind": "text", "field": "description"},
+          {"id": "path", "label": "Location", "kind": "text", "field": "path", "mark": true}
+        ]
+      },
+      "states": {
+        "loading": "Loading capabilities…",
+        "empty": "No capabilities are installed here.",
+        "noMatches": "No capabilities match.",
+        "unavailable": "Could not load capabilities.",
+        "previewEmpty": "Select a capability.",
+        "actionFailed": "Could not open the capability."
+      }
+    }
+  }
+}

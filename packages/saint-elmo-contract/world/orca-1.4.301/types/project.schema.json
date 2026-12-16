@@ -1,0 +1,590 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "project",
+  "$defs": {
+    "Object_1": {
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Project_2"
+          }
+        }
+      },
+      "required": [
+        "projects"
+      ]
+    },
+    "Project_2": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "displayName": {
+          "type": "string"
+        },
+        "badgeColor": {
+          "type": "string"
+        },
+        "repoIcon": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Object_3"
+            },
+            {
+              "$ref": "#/$defs/Object_4"
+            },
+            {
+              "$ref": "#/$defs/Object_5"
+            }
+          ]
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "const": "git"
+            },
+            {
+              "const": "folder"
+            }
+          ]
+        },
+        "providerIdentity": {
+          "$ref": "#/$defs/ProjectProviderIdentity_6"
+        },
+        "gitRemoteIdentity": {
+          "$ref": "#/$defs/GitRemoteIdentity_7"
+        },
+        "localWindowsRuntimePreference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Object_8"
+            },
+            {
+              "$ref": "#/$defs/Object_9"
+            },
+            {
+              "$ref": "#/$defs/Object_10"
+            }
+          ]
+        },
+        "sourceRepoIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "number"
+        },
+        "shortCode": {
+          "type": "string"
+        },
+        "isStandalone": {
+          "type": "boolean"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "displayName": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "folder",
+                  "git"
+                ]
+              },
+              "repoId": {
+                "type": "string"
+              },
+              "sourcePath": {
+                "type": "string"
+              },
+              "sourceHostId": {
+                "anyOf": [
+                  {
+                    "const": "local"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "providerIdentity": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "const": "github"
+                  },
+                  "owner": {
+                    "type": "string"
+                  },
+                  "repo": {
+                    "type": "string"
+                  },
+                  "host": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "owner",
+                  "provider",
+                  "repo"
+                ]
+              },
+              "gitRemoteIdentity": {
+                "type": "object",
+                "properties": {
+                  "canonicalKey": {
+                    "type": "string"
+                  },
+                  "remoteName": {
+                    "type": "string"
+                  },
+                  "remoteUrl": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "canonicalKey",
+                  "remoteName",
+                  "remoteUrl"
+                ]
+              },
+              "defaultRemote": {
+                "type": "string"
+              },
+              "defaultBaseBranch": {
+                "type": "string"
+              },
+              "relativePath": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "displayName",
+              "id",
+              "kind"
+            ]
+          }
+        },
+        "config": {
+          "type": "object",
+          "properties": {
+            "mcpServers": {
+              "type": "object",
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "url": {
+                        "type": "string"
+                      },
+                      "command": {
+                        "type": "string"
+                      },
+                      "args": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "envVarNames": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              }
+            },
+            "disabledSkills": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "boolean"
+              }
+            },
+            "agentDefaults": {
+              "type": "object",
+              "properties": {
+                "agent": {
+                  "type": "string"
+                },
+                "model": {
+                  "type": "string"
+                },
+                "effort": {
+                  "type": "string"
+                },
+                "permissionMode": {
+                  "type": "string"
+                }
+              }
+            },
+            "instructionsPath": {
+              "type": "string"
+            },
+            "envVars": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "secretDeclarations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "stage": {
+                    "enum": [
+                      "runtime",
+                      "build",
+                      "both"
+                    ]
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            },
+            "secretConnectors": {
+              "type": "object",
+              "properties": {
+                "awsSecretsManager": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "roleArn": {
+                      "type": "string"
+                    },
+                    "region": {
+                      "type": "string"
+                    },
+                    "localProfile": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "region"
+                  ]
+                },
+                "onepassword": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "vault": {
+                      "type": "string"
+                    },
+                    "connectHost": {
+                      "type": "string"
+                    },
+                    "account": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "enabled"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "cloudTarget": {
+          "type": "object",
+          "properties": {
+            "machineSize": {
+              "enum": [
+                "standard",
+                "large"
+              ]
+            },
+            "region": {
+              "type": "string"
+            },
+            "activeBuildId": {
+              "type": "string"
+            },
+            "githubInstallationId": {
+              "type": "string"
+            },
+            "secretProviderMode": {
+              "enum": [
+                "cloud-vault",
+                "external-vault",
+                "hybrid"
+              ]
+            },
+            "externalVault": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "provider": {
+                      "const": "aws-secrets-manager"
+                    },
+                    "roleArn": {
+                      "type": "string"
+                    },
+                    "region": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "provider",
+                    "region",
+                    "roleArn"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "provider": {
+                      "const": "onepassword"
+                    },
+                    "connectHost": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "provider"
+                  ]
+                }
+              ]
+            },
+            "installScriptOverride": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "machineSize",
+            "secretProviderMode"
+          ]
+        },
+        "configUpdatedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "displayName",
+        "badgeColor",
+        "sourceRepoIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Object_3": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "lucide"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "name"
+      ]
+    },
+    "Object_4": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "emoji"
+        },
+        "emoji": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "emoji"
+      ]
+    },
+    "Object_5": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "image"
+        },
+        "src": {
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "const": "file"
+            },
+            {
+              "const": "upload"
+            },
+            {
+              "const": "favicon"
+            },
+            {
+              "const": "github"
+            }
+          ]
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "src",
+        "source"
+      ]
+    },
+    "ProjectProviderIdentity_6": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "const": "github"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "owner",
+        "repo"
+      ]
+    },
+    "GitRemoteIdentity_7": {
+      "type": "object",
+      "properties": {
+        "canonicalKey": {
+          "type": "string"
+        },
+        "remoteName": {
+          "type": "string"
+        },
+        "remoteUrl": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "canonicalKey",
+        "remoteName",
+        "remoteUrl"
+      ]
+    },
+    "Object_8": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "inherit-global"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "Object_9": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "windows-host"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "Object_10": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "wsl"
+        },
+        "distro": {
+          "type": "string"
+        },
+        "git": {
+          "const": "windows-host"
+        }
+      },
+      "required": [
+        "kind",
+        "distro"
+      ]
+    },
+    "Object_11": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "$ref": "#/$defs/Project_2"
+        }
+      },
+      "required": [
+        "project"
+      ]
+    },
+    "project.list": {
+      "$ref": "#/$defs/Object_1",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301",
+      "x-handler": "src/main/runtime/rpc/methods/projects/project-runtime-rpc-methods.ts:13",
+      "x-bundle-offset": 11847950
+    },
+    "project.update": {
+      "$ref": "#/$defs/Object_11",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/projects/project-runtime-rpc-methods.ts:22",
+      "x-bundle-offset": 11848105
+    }
+  }
+}

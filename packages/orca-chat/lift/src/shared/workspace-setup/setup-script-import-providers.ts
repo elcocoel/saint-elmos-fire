@@ -1,0 +1,16 @@
+// Lifted from: orca src/shared/workspace-setup/setup-script-import-providers.ts @ v1.4.309 (6c21a7f1b26f)
+// Mode: verbatim
+// Modifications: none
+export const SETUP_SCRIPT_IMPORT_PROVIDERS = [
+  'superset',
+  'conductor',
+  'codex',
+  'cmux',
+  'cursor',
+  'copilot',
+  'capy',
+  'devcontainer',
+  'package-manager'
+] as const
+
+export type SetupScriptImportProvider = (typeof SETUP_SCRIPT_IMPORT_PROVIDERS)[number]

@@ -1,0 +1,1087 @@
+// Fire host file. The window: a rail, the Orca panel and the
+// conversation, edge to edge. The rail holds the
+// one collapse control, then the homes (one icon per
+// connected home with its app's logo, Orca always; a "+" opens the setup card; Now and
+// Projects are gone; a door's own buttons beside the "+", as Fire's setup), and Fire's appearance controller (theme ×
+// mode, the same controller and storage keys Fire's settings use). The shell also
+// remembers the last chat this browser chose and comes back to it on reload. The
+// panel's edge is a sash (Petals' SideRail): drag to resize, the width is kept.
+// The window from a file: where the parts go is a layout (@elmo/layout), Fire's own
+// being layouts/fire.json; this shell hands its parts to the layout by name (rail, panel, panes, usage) and keeps
+// every behaviour it had. Left out, the layout is Fire's own.
+'use client';
+
+import { useDismiss } from '@elmo/ui/dismiss';
+import { SurfaceHead } from '@elmo/ui/SurfaceHead';
+import { EffortSegments } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent as ReactTouchEvent, memo } from 'react';
+import { CircleHalf, Gear, Plus, Sidebar } from '@phosphor-icons/react';
+import { Tooltip } from '@elmo/ui/Tooltip';
+import settingsManifest from '@/settings/manifest/constellation-settings.manifest.json';
+import type { SettingsManifest } from '@/settings/manifest';
+import { useAppearanceController } from '@/lib/appearance/useAppearanceMode';
+import { allChats, hiddenNeedingYou, needsYou, type OrcaTree, type SidebarPreferences } from '@elmo/orca-client/orca-tree';
+import { OrcaPanel } from './OrcaPanel';
+import { BotPageFrameBody, BotPageRail, useBotPageFrame } from './bot-page/BotPageFrame';
+import { BotSurfaceContext, type BotSurfaceHost } from './bot-page/BotGroupSurface';
+import { BotFolderContext } from './bot-page/bot-folder';
+import { botHomes } from '@elmo/orca-client/bot-space-facts';
+import { BotOpenContext } from './bot-page/bot-open';
+import { HomeSectionBody, HomeSectionButton, HomeSectionHost, HomeSectionRail, sectionVisible,
+  UnavailableHomeSection, WORKSPACE_TREE_VIEW, type HomeSectionViews, type HomeSectionViewProps } from './HomeSections';
+import { browseWorkspaces, type WorkspaceSettings } from './workspace-sidebar';
+import { useSidebarOrganizer } from './orca-organizer';
+import { readSidebarPreferences, saveSidebarPreferences, useSidebarPreferences, useWorkspaceVisibility } from './workspace-preferences';
+import type { WorkspaceNavigatorDescription } from './WorkspaceNavigatorAction';
+import { workspaceCommand } from '@elmo/orca-client/workspace-api';
+import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
+import { readLastChat, readPanelState, writeLastChat, writePanelOpen } from './last-chat';
+import { usePanelSize } from './panel-width';
+import { OrcaMenu } from '@elmo/chat-lifecycle/OrcaMenu';
+import { UpdateLink } from './UpdateLink';
+import { useModelLine } from '@elmo/orca-client/chat-facts';
+import { UsageMeter } from './UsageMeter';
+import { ModelsMeter } from './ModelsMeter';
+import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
+import { availableHomes, connectedHomes, connectHome, disconnectHome, fallBackHome, ORCA_HOME, pickedHome, pickHome, progressState, progressWords, railHomes, refreshHomes as rescanHomes, useHomes, usePickedHome, type Home, type HomeSection } from '@elmo/orca-client/homes';
+import { surfaceActions } from '@elmo/surface/actions';
+import { action, fail, ok } from '@elmo/surface/command-kit';
+import { commandButton, provideView, runCommand, runCommandNow } from '@elmo/surface/commands';
+import { useScopedCommands } from '@elmo/surface/keys';
+import { frameCommands, frameView, type FrameHost, type QuickAction } from './frame-commands';
+import { ConnectCard, HomeMenu, HomeProgressCard } from './ConnectCard';
+import { PhonePairRailButton, PhonePairRow, PhonePairWindow } from './PhonePair';
+import { LayoutView, placeOf, type Parts, type Side } from '@elmo/layout/render';
+import { findBlock, freeFloatsAllowed, type Layout } from '@elmo/layout/schema';
+import { shippedLayout } from '@elmo/layout/store';
+import { pageArranger } from '@elmo/layout/arranger';
+import { useKeyboard } from './keyboard';
+import { usePhone } from './phone';
+import type { TerminalPaneTarget } from './TerminalPane';
+import { ORCA_TERMINAL_BINDING } from './terminal-tabs';
+
+import { shortcutsEnabled } from '@elmo/ui/shortcuts';
+
+const RIGHT_SIDEBAR_STORAGE = 'fire.sidebar.right-section';
+
+const manifest = settingsManifest as unknown as SettingsManifest;
+/** Fire's own frame (layouts/fire.json), when a door passes none. */
+const FIRE_FRAME = { name: 'fire', layout: shippedLayout('fire')! } as const;
+type PanelState = 'open' | 'closed' | 'auto';
+const WIDE = '(min-width: 53.75rem)';
+const liveTerminals = import.meta.env?.VITE_FIRE_TERMINAL !== 'off';
+const TerminalPane = lazy(() => import('./TerminalPane'));
+
+/** What a door with terminal tabs does for the shell (CompanionShell's `terminalHost`). */
+export type TerminalHost = {
+  /** Open the terminal as a tab in the focused pane (or show it where it is). */
+  open: (target: TerminalPaneTarget) => void;
+  /** Switch between Chat UI and terminal pressed outside a terminal: the pane's chat when a terminal is in front. A chat
+   *  shows only its own terminal, as Orca's does; Orca's chats run without one, so it says so (`reason`). */
+  toggle: () => { said: string } | { reason: string };
+};
+
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
+  useEffect(() => {
+    const list = window.matchMedia(query);
+    const update = () => setMatches(list.matches);
+    update();
+    list.addEventListener('change', update);
+    return () => list.removeEventListener('change', update);
+  }, [query]);
+  return matches;
+}
+
+function AppearanceMenu({ onClose, onPairPhone, onSettings }: { onClose: () => void; onPairPhone?: () => void; onSettings?: () => void }) {
+  const appearance = useAppearanceController(manifest);
+  const [modelLine, setModelLine] = useModelLine();
+  const ref = useRef<HTMLDivElement>(null);
+  useDismiss(true, onClose, [ref, '[data-appearance-trigger]']);
+  return (
+    <div className="fm-menu" role="menu" aria-label="Appearance" ref={ref}>
+      <SurfaceHead icon={<CircleHalf aria-hidden="true" />} title="Appearance" onClose={onClose} />
+      <div className="fm-menu-head">Theme</div>
+      {manifest.themeCatalog.map((theme) => (
+        <button
+          key={theme.id}
+          type="button"
+          role="menuitemradio"
+          className="fm-menu-item"
+          aria-checked={appearance.themeId === theme.id}
+          onClick={() => appearance.setTheme(theme.id)}
+        >
+          {(theme as { name?: string }).name ?? theme.id}
+        </button>
+      ))}
+      <div className="fm-menu-head" id="fm-appearance-mode">Mode</div>
+      <div className="fm-option-row fm-menu-option">
+        <EffortSegments efforts={manifest.appearanceProjection.modes.map((mode) => ({ value: mode.id, label: mode.label }))}
+          current={appearance.mode} labelledBy="fm-appearance-mode" onChoose={(mode) => appearance.setMode(mode)} />
+      </div>
+      <div className="fm-menu-head">Side panel</div>
+      <div className="fm-option-row fm-menu-option" id="fm-appearance-model-line">
+        <span>Model line</span>
+        <EffortSegments efforts={[{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }]}
+          current={modelLine ? 'on' : 'off'} labelledBy="fm-appearance-model-line" onChoose={(value) => setModelLine(value === 'on')} />
+      </div>
+      {/* the person's arrangement of the window (@elmo/layout: arrange mode, layout.arrange), only in a door that turns
+          it on (allowFreeFloats); Fire has no Arrange… */}
+      {pageArranger() && freeFloatsAllowed() && <>
+        <div className="fm-menu-head">Window</div>
+        <button type="button" className="fm-menu-item" role="menuitem" {...commandButton('layout.arrange')}
+          onClick={() => { onClose(); void runCommand('layout.arrange'); }}>Arrange…</button>
+      </>}
+      {/* Fire on a phone over the same Wi-Fi (PhonePair.tsx): only where the engine has a phone door. */}
+      {onPairPhone ? <PhonePairRow onOpen={() => { onClose(); onPairPhone(); }} /> : null}
+      {onSettings && <div className="fm-settings-entry">
+        <button type="button" className="fm-menu-item" role="menuitem" onClick={onSettings}>Settings…</button>
+      </div>}
+    </div>
+  );
+}
+
+/** A section's button runs its command (one function: the rail's buttons stay memoised). */
+/** Orca's sidebar entries whose screen in Fire is not yet Orca's own (lifted from Orca, with Orca's way back): in
+ *  Orca's organization they are not offered until it is, rather than opening a screen that can't do what Orca's does.
+ *  Each leaves this list when its lifted screen lands. Search stays reachable by its keys
+ *  (its quick actions, such as a new workspace, return where they came from); its entry waits with the others. */
+const AWAITING_ORCA_ENTRY: ReadonlySet<string> = new Set(['tasks', 'automations', 'agent-dashboard']);
+const AWAITING_ORCA_SCREEN: ReadonlySet<string> = new Set(['tasks', 'automations', 'agent-dashboard']);
+const runSection = (section: HomeSection) => { void runCommand('sections.toggle', { section: section.id }); };
+
+/** The window's shell: the rail, the panel, the frame. Memoised: it draws again only when one of its props changes (the
+ *  floor gives it steady ones, packages/fire-floor/src/CompanionFloor.tsx), not on each render of the window. */
+export const CompanionShell = memo(function CompanionShell({
+  onOpenBot,
+  botPagesInGroups = false,
+  onShowWorkspace,
+  tree,
+  treeHome,
+  windowRows,
+  treeError,
+  refreshTree,
+  selectedId,
+  onSelect,
+  railTools,
+  onSettings,
+  onOpenSettings,
+  renderSettings,
+  onOpenInWorkspace,
+  notificationHomes,
+  panel: panelOverride,
+  railLead,
+  orcaConnection,
+  statusItems,
+  statusIndicators,
+  homesPick = true,
+  homeSectionViews,
+  workspaceNavigator,
+  phonePairPlacement,
+  frame = FIRE_FRAME,
+  blocks,
+  terminalHost,
+  contextRailFoot,
+  orcaOrganizer = false,
+  children,
+}: {
+  tree: OrcaTree | null;
+  treeHome?: string | null;
+  windowRows?: HomeSectionViewProps['windowRows'];
+  treeError: string | null;
+  refreshTree?: () => Promise<void>;
+  selectedId: string | null;
+  onSelect: (sessionId: string) => void;
+  /** An Orca bot's row: open the bot in its own pane (bot-space.ts); absent, the row only folds. */
+  onOpenBot?: (botId: string) => void;
+  /** The sidebar selected an Orca workspace: the panes show that workspace's own layout (Orca's setActiveWorktree). */
+  onShowWorkspace?: (id: string) => void;
+  /** A door's own rail buttons, beside the "+" (Fire's setup button, @elmo/first-run). */
+  railTools?: ReactNode;
+  onSettings?: () => void;
+  onOpenSettings?: HomeSectionViewProps['onOpenSettings'];
+  notificationHomes?: ReadonlySet<string>;
+  renderSettings?: (workspaceSettings: WorkspaceSettings | undefined, rail: RailSettings) => ReactNode;
+  onOpenInWorkspace?: Parameters<typeof OrcaPanel>[0]['onOpenInWorkspace'];
+  /** A door's own panel, drawn in place of the Orca panel (the sash stays). */
+  panel?: ReactNode;
+  /** A door's own rail content, right after the panel toggle and before the homes. */
+  railLead?: ReactNode;
+  /** Orca's latest verified connection on the live stream, when this door is listening. */
+  orcaConnection?: boolean;
+  statusItems?: ReactNode;
+  statusIndicators?: Partial<Record<'host' | 'ssh' | 'ports' | 'resources' | 'attention' | 'usage', boolean>>;
+  /** false: a connected home's click picks nothing (no pick, no panel open, no pressed mark, no needs-you badge). */
+  homesPick?: boolean;
+  /** Opt in to the connected home’s declared feature rail and supply views keyed by home id, then view key. */
+  homeSectionViews?: HomeSectionViews;
+  workspaceNavigator?: WorkspaceNavigatorDescription;
+  phonePairPlacement?: 'top' | 'bottom';
+  /** The window's layout (checked, @elmo/layout): which part goes where. Left out: Fire's own. */
+  frame?: { readonly name: string; readonly layout: Layout };
+  /** A door's own blocks (@elmo/layout registerBlocks), by the names its layout places them with, drawn next to the
+   *  shared ones (rail, panel, panes, usage), which a door's own can't replace. Left out: the shared ones alone. */
+  blocks?: Parts;
+  /** A door whose panes hold terminals as tabs (Fire's floor): Search's terminals open there, never over the window,
+   *  and Switch between Chat UI and terminal is theirs. Left out: the terminal shows over the window. */
+  terminalHost?: TerminalHost;
+  /** A door's own place at the foot of the right rail (Fire's floating workspace button), below its sections. */
+  contextRailFoot?: ReactNode;
+  /** A bot's page is drawn in the bot's own workspace group (bot-page/BotGroupSurface.tsx), not in the window's right
+   *  frame; the frame keeps the window's tools. */
+  botPagesInGroups?: boolean;
+  /** The door offers Orca's organization for the Orca panel (Settings › Sidebar). Left out: the panel
+   *  as it was. */
+  orcaOrganizer?: boolean;
+  children: ReactNode;
+}) {
+  // 'auto' until the person toggles it: open on a wide window, closed on a narrow one.
+  const [panel, setPanel] = useState<PanelState>(() => readPanelState() ?? 'auto');
+  const [terminal, setTerminal] = useState<TerminalPaneTarget>();
+  const terminalTabs = useRef<TerminalPaneTarget[]>([]);
+  const home = usePickedHome();
+  const shell = useRef<HTMLDivElement>(null);
+  // The layout's panel: its usual width (size px), the drag's bounds (min, max), and which side of the panes it is on.
+  const panelNode = findBlock(frame.layout, 'panel')?.node;
+  const panelSize = usePanelSize(shell);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const lifecycle = useChatLifecycle();
+  const savedSidebarPrefs = useSidebarPreferences();
+  const nativeSidebarPrefs = (treeHome === undefined || treeHome === home) ? tree?.sidebar?.preferences : undefined;
+  const preferences = savedSidebarPrefs[home] ?? nativeSidebarPrefs ?? {};
+  const externalVisibility = useWorkspaceVisibility(!!renderSettings);
+  const updateWorkspacePrefs = (patch: SidebarPreferences) => {
+    const saved = { ...readSidebarPreferences(), [home]: { ...preferences, ...patch } };
+    if (!saveSidebarPreferences(saved)) lifecycle?.notify?.('Could not save workspace view.');
+  };
+  const [duplicatePins, setPins] = useState(() => {
+    try { return window.localStorage.getItem('fire.sidebar.duplicate-pins') === 'true'; } catch { return false; }
+  });
+  // A setting every Fire device shares (@elmo/surface/shared-settings): a change on another device arrives as a storage event.
+  useEffect(() => {
+    const follow = (event: StorageEvent) => {
+      if (event.key === 'fire.sidebar.duplicate-pins') setPins(event.newValue === 'true');
+    };
+    globalThis.addEventListener?.('storage', follow);
+    return () => globalThis.removeEventListener?.('storage', follow);
+  }, []);
+  const setDuplicatePins = (value: boolean) => {
+    setPins(value);
+    try { window.localStorage.setItem('fire.sidebar.duplicate-pins', String(value)); } catch { /* storage is optional */ }
+  };
+  const [sidebarOrganizer, setSidebarOrganizer] = useSidebarOrganizer();
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  // The button's words follow what is on screen. 'auto' hides the panel on a narrow window, where the
+  // button used to say "Hide panel" while the panel was hidden; the media query is watched, so a resize updates it.
+  const wide = useMediaQuery(WIDE);
+  // On a phone (phone.ts) the rail and the panel come up together as one sheet over the chat, from the panel button at
+  // the top left; a chat picked, a tap outside, a swipe back or the same button puts them away. Kept apart from the
+  // desktop's panel state, which a phone never writes.
+  const phone = usePhone();
+  useKeyboard(); // html[data-keyboard]: the on-screen keyboard is up (keyboard.ts)
+  const [sheet, setSheet] = useState(false);
+  const panelVisible = phone ? sheet : panel === 'open' || (panel === 'auto' && wide);
+  const setVisible = (open: boolean) => {
+    if (phone) { setSheet(open); return; }
+    setPanel(open ? 'open' : 'closed'); writePanelOpen(open);
+  };
+  useEffect(() => { if (!phone) setSheet(false); }, [phone]);
+  useEffect(() => {
+    if (!sheet) return;
+    const away = (event: KeyboardEvent) => { if (event.key === 'Escape') setSheet(false); };
+    window.addEventListener('keydown', away);
+    return () => window.removeEventListener('keydown', away);
+  }, [sheet]);
+  const swipe = useSwipeAway(sheet, () => setSheet(false));
+
+  // Come back to the last chat this browser chose, once, when the tree first lists it.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || !tree || (treeHome != null && treeHome !== home)) return;
+    restored.current = true;
+    const chats = allChats(tree);
+    // A link may name the chat to open (?chat=<session id>); a page without a location (tests, other doors) names none.
+    const requested = typeof window === 'undefined' || !window.location ? null : new URLSearchParams(window.location.search).get('chat');
+    const linked = requested && chats.find(chat => chat.sessionId === requested && chat.selectable);
+    if (linked) {
+      if (linked.sessionId !== selectedId) onSelect(linked.sessionId);
+    } else if (!selectedId) {
+      const last = readLastChat();
+      const chat = last && chats.find(candidate => candidate.sessionId === last);
+      if (chat && chat.selectable) onSelect(chat.sessionId);
+    }
+  }, [tree, treeHome, home, selectedId, onSelect]);
+
+  const select = (sessionId: string) => {
+    setTerminal(undefined);
+    writeLastChat(sessionId);
+    onSelect(sessionId);
+    setSheet(false);
+  };
+  const needs = needsYou([...allChats(tree), ...hiddenNeedingYou(tree)]); // a hidden chat that needs you counts
+  // One icon per connected home, Orca always; the picked home fills the panel and carries the "needs you"
+  // dot that Now carried. The rail and the "+" card follow the engine's home updates; the card rescans when it opens.
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [progressFor, setProgressFor] = useState<string | null>(null);
+  const { homes: homeRows, loaded, refresh: refreshHomes } = useHomes();
+  useEffect(() => {
+    if (connectOpen) void rescanHomes(fetch, true);
+  }, [connectOpen]);
+  // Orca's verified connection on the live stream, when this door listens, wins over a homes answer read before it.
+  const allHomes = orcaConnection === undefined ? homeRows : homeRows.map((row): Home => {
+    if (row.id !== ORCA_HOME || (row.state !== 'connected' && row.state !== 'reconnecting')) return row;
+    if (orcaConnection) return { ...row, state: 'connected', reason: undefined, action: undefined, secondaryAction: undefined };
+    return row.state === 'reconnecting' ? row : { ...row, state: 'reconnecting', reason: 'Reconnecting to Orca…' };
+  });
+  // Disconnect at once (a second's wait reads as a failure): an app being
+  // disconnected leaves the rail the moment the confirm lands, or comes back, with the engine's words, if it says no.
+  // Keep it hidden while the disconnect is in flight and through the resulting homes snapshot.
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(() => new Set());
+  const [menuError, setMenuError] = useState<string | undefined>(undefined);
+  const homes = railHomes(allHomes).filter((h) => !leaving.has(h.id));
+  // Orca as an app: Orca disconnected but on this Mac waits on the "+" card, one click to connect.
+  const available = availableHomes(allHomes);
+  const orcaConnected = allHomes.some((h) => h.id === ORCA_HOME && h.state === 'connected');
+  const progressHome = progressFor ? homes.find((h) => h.id === progressFor) : undefined;
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [menuTop, setMenuTop] = useState<number | undefined>(undefined);
+  const menuHome = menuFor ? homes.find((h) => h.id === menuFor) : undefined;
+  // The Disconnect popup opens right next to the icon it's for, at the icon's height in the rail.
+  const openMenu = (h: Home) => (event: { preventDefault: () => void; currentTarget?: unknown }) => {
+    event.preventDefault();
+    const top = (event.currentTarget as { offsetTop?: number } | undefined)?.offsetTop;
+    setMenuTop(typeof top === 'number' ? top : undefined);
+    setMenuFor(h.id);
+  };
+  const leave = (id: string, on: boolean) => setLeaving((prev) => {
+    const next = new Set(prev);
+    if (on) next.add(id); else next.delete(id);
+    return next;
+  });
+  /** Off the rail now (and the panel to the next app); the POST after. A refusal puts it back, picked as it was. */
+  const disconnectNow = async (h: Home): Promise<void> => {
+    const wasPicked = pickedHome() === h.id;
+    leave(h.id, true);
+    setProgressFor((open) => (open === h.id ? null : open));
+    if (wasPicked) fallBackHome(h.id);
+    try {
+      await disconnectHome(h.id);
+    } catch (failed) {
+      leave(h.id, false);
+      if (wasPicked) pickHome(h.id);
+      throw failed;
+    }
+    await refreshHomes();
+    leave(h.id, false);
+  };
+  const disconnectFromMenu = (h: Home) => {
+    setMenuFor(null);
+    setMenuError(undefined);
+    void disconnectNow(h).catch((failed) => {
+      setMenuError(failed instanceof Error ? failed.message : String(failed));
+      setMenuFor(h.id);
+    });
+  };
+  const disconnectRef = useRef(disconnectNow);
+  disconnectRef.current = disconnectNow;
+  // By voice (@elmo/surface): an agent lists the apps and disconnects one by name, as the right-click does.
+  const homesNow = useRef<Home[]>(homes);
+  homesNow.current = homes;
+  const allNow = useRef<readonly Home[]>(allHomes);
+  allNow.current = allHomes;
+  useEffect(() => {
+    const find = (name: string) => {
+      const wanted = name.trim().toLowerCase();
+      return homesNow.current.find((h) => h.id === wanted || h.name.toLowerCase() === wanted);
+    };
+    const offs = [
+      surfaceActions.register(action('apps.list', "The apps connected to Fire, the ones on their way, and a built-in app the user disconnected (state 'available': apps.connect brings it back), with where each stands.", {}, [],
+        () => ok({ apps: allNow.current.map((h) => ({ id: h.id, name: h.name, state: h.state })) }))),
+      surfaceActions.register(action('apps.disconnect', "Disconnect an app from Fire, as its logo's right-click does: its chats leave the panel and its bridge stops. Its agent can connect it again; a built-in app (Orca) connects again with apps.connect or the + card.",
+        { app: { type: 'string', description: "The app's name or id, from apps.list." } }, ['app'], async (args) => {
+          const home = find(String(args.app ?? ''));
+          if (!home) return fail('not_found', `No app named ${String(args.app)} is connected.`, { apps: homesNow.current.map((h) => h.name) });
+          try {
+            await disconnectRef.current(home);
+          } catch (failed) {
+            return fail('action_failed', failed instanceof Error ? failed.message : String(failed));
+          }
+          return ok({ said: `Disconnected ${home.name}: its chats left Fire. ${home.builtIn ? 'It connects again from the + on the rail.' : 'Its agent can connect it again.'}` });
+        })),
+      surfaceActions.register(action('apps.connect', "Connect a built-in app again (Orca, when it's on this computer and the user disconnected it), as the + card's Connect does: no paste, and its chats come back in the panel. Other apps are connected by their own agent, from the + card's message.",
+        { app: { type: 'string', description: "The app's name or id, from apps.list (state 'available')." } }, ['app'], async (args) => {
+          const wanted = String(args.app ?? '').trim().toLowerCase();
+          const home = allNow.current.find((h) => h.state === 'available' && (h.id === wanted || h.name.toLowerCase() === wanted));
+          if (!home) return fail('not_found', `No built-in app named ${String(args.app)} is waiting to be connected.`, { available: availableHomes(allNow.current).map((h) => h.name) });
+          try {
+            await connectHome(home.id);
+          } catch (failed) {
+            return fail('action_failed', failed instanceof Error ? failed.message : String(failed));
+          }
+          return ok({ said: `Connected ${home.name}: its chats are back in the panel.` });
+        })),
+    ];
+    return () => { for (const off of offs) off(); };
+  }, []);
+  const [sectionPick, setSectionPick] = useState<{ home: string; id: string } | null>(null);
+  const featureHome = homeSectionViews && homesPick && panelNode && panelOverride == null
+    ? homes.find((h) => h.id === home && (h.state === 'connected' || h.state === 'reconnecting') && h.sections?.length)
+    : undefined;
+  const [workspacePick, setWorkspacePick] = useState<{ home: string; before: string | null; id: string } | null>(null);
+  const activateWorkspace = (id: string) => {
+    setWorkspacePick({ home, before: selectedId, id });
+    if (home === ORCA_HOME) onShowWorkspace?.(id);
+  };
+  const workspaceEntries = featureHome ? browseWorkspaces(tree?.projects ?? []) : [];
+  const railWorkspace = featureHome ? (() => {
+    const selected = selectedId ? allChats(tree).find((chat) => chat.sessionId === selectedId)?.workspace : undefined;
+    const explicit = workspacePick?.home === home && workspacePick.before === selectedId ? workspacePick.id : null;
+    const id = explicit ?? selected?.id ?? tree?.sidebar?.activeWorkspace;
+    return id === selected?.id ? selected : workspaceEntries.find((entry) => entry.workspace.id === id)?.workspace;
+  })() : undefined;
+  const sectionViews = featureHome && homeSectionViews && Object.hasOwn(homeSectionViews, home)
+    ? homeSectionViews[home] : undefined;
+  const sectionView = (section: HomeSection) => {
+    if (section.openOnPick && (sectionPick?.home !== home || sectionPick.id !== section.id)) return undefined;
+    if (sectionViews && Object.hasOwn(sectionViews, section.id)) return sectionViews[section.id];
+    if (section.view !== WORKSPACE_TREE_VIEW && sectionViews && Object.hasOwn(sectionViews, section.view)) return sectionViews[section.view];
+    return section.unavailable ? UnavailableHomeSection : undefined;
+  };
+  const organized = featureHome?.id === ORCA_HOME && featureHome.sections?.some((section) => section.placement === 'right');
+  const visibleSections = featureHome?.sections?.filter((section) =>
+    (section.view === WORKSPACE_TREE_VIEW || sectionView(section))
+    && !(organized && AWAITING_ORCA_SCREEN.has(section.id))
+    && sectionVisible(section, railWorkspace, tree?.sidebar?.railSettings)) ?? [];
+  const desktopTools = organized && !phone && !!findBlock(frame.layout, 'panes');
+  const globalSections = organized
+    ? visibleSections.filter((section) => !section.placement && section.view !== WORKSPACE_TREE_VIEW
+      && !AWAITING_ORCA_ENTRY.has(section.id))
+    : visibleSections;
+  const rightSections = organized ? visibleSections.filter((section) => section.placement === 'right') : [];
+  const [rightByHome, setRightByHome] = useState<Record<string, string | null>>(() => {
+    try { return JSON.parse(localStorage.getItem(RIGHT_SIDEBAR_STORAGE) ?? '{}') || {}; }
+    catch { return {}; }
+  });
+  const rightPick = rightByHome[home] ?? null;
+  const setRightPick = (choose: string | null | ((from: string | null) => string | null)) => {
+    const id = typeof choose === 'function' ? choose(rightPick) : choose;
+    const next = { ...rightByHome, [home]: id };
+    setRightByHome(next);
+    try { localStorage.setItem(RIGHT_SIDEBAR_STORAGE, JSON.stringify(next)); } catch { /* storage is optional */ }
+  };
+  const rightSection = desktopTools ? rightSections.find((section) => section.id === rightPick) : undefined;
+  const activeSection = visibleSections.find((section) => sectionPick?.home === home && sectionPick.id === section.id
+    && (!desktopTools || section.placement !== 'right'))
+    ?? visibleSections.find((section) => section.view === WORKSPACE_TREE_VIEW);
+  // What the rail showed before a quick action's key opened Search: Search's jump puts it back (Orca's palette closes).
+  const searchReturn = useRef<{ home: string; pick: typeof sectionPick; visible: boolean } | null>(null);
+  const selectSection = (section: HomeSection) => {
+    searchReturn.current = null;
+    const usingTreePicker = section.openOnPick && sectionView(section);
+    setSectionPick(usingTreePicker || (organized && panelVisible && activeSection?.id === section.id) ? null : { home, id: section.id });
+    setVisible(true);
+  };
+  const openTerminal = (target: TerminalPaneTarget) => {
+    if (terminalHost) { terminalHost.open({ ...target, workspace: target.workspace ?? railWorkspace?.id }); return; }
+    const index = terminalTabs.current.findIndex(row => row.home === target.home && row.handle === target.handle);
+    const known = terminalTabs.current[index];
+    const focused = { ...target, workspace: railWorkspace?.id, memory: known?.memory ?? {} };
+    if (known) terminalTabs.current[index] = focused;
+    else terminalTabs.current = [...terminalTabs.current.slice(-63), focused];
+    setTerminal(focused);
+  };
+  const stepTerminalTab = (step: number): boolean => {
+    if (!terminal) return false;
+    const available = terminalTabs.current.filter(row => row.home === terminal.home && row.workspace === terminal.workspace);
+    if (available.length < 2) return false;
+    const current = available.findIndex(row => row.handle === terminal.handle);
+    if (current < 0) return false;
+    setTerminal(available[(current + step + available.length) % available.length]);
+    return true;
+  };
+  const lastRight = useRef<Record<string, string>>({});
+  const [keyboardAction, setKeyboardAction] = useState<HomeSectionViewProps['keyboardAction']>();
+  // What a section's button, its key and the command sections.toggle do (frame-commands.ts).
+  const toggleSection = (id: string) => {
+    // Search's key names the files search; an app without it opens its own search.
+    const section = visibleSections.find((row) => row.id === id)
+      ?? (id === 'workspace-search' ? visibleSections.find((row) => row.id === 'search') : undefined);
+    if (!section) return;
+    if (desktopTools && section.placement === 'right') setRightPick((before) => (before === section.id ? null : section.id));
+    else selectSection(section);
+  };
+  const toggleTools = () => {
+    if (!rightSections.length) return;
+    if (rightSection) { lastRight.current[home] = rightSection.id; setRightPick(null); }
+    else setRightPick(rightSections.find((section) => section.id === lastRight.current[home])?.id ?? rightSections[0].id);
+  };
+  /** Search opens and runs one of its quick actions (its keys, search.quickAction); a reason when it can't now. */
+  const quickAction = (actionId: QuickAction): string | null => {
+    const search = visibleSections.find((row) => row.id === 'search');
+    if (!search || home !== ORCA_HOME) return 'Search is not in this window.';
+    if (actionId !== 'create-worktree' && !railWorkspace) return 'Pick a workspace first.';
+    if (desktopTools && search.placement === 'right') setRightPick(search.id);
+    else {
+      if (!(sectionPick?.home === home && sectionPick.id === search.id)) {
+        searchReturn.current = { home, pick: sectionPick?.home === home ? sectionPick : null, visible: panelVisible };
+      }
+      setSectionPick({ home, id: search.id }); setVisible(true);
+    }
+    const action = { id: actionId, handled: () => setKeyboardAction((before) => (before === action ? undefined : before)) };
+    setKeyboardAction(action);
+    return null;
+  };
+  // Switch between Chat UI and terminal, pressed outside a terminal (the window as data). With terminal tabs (Fire's
+  // floor) the door answers: a chat shows only its own terminal. Over the window the workspace's last terminal
+  // comes back. In a terminal its pane answers first (TerminalPane), and an agent's call closes the one shown.
+  useScopedCommands('terminal pane', () => null, {
+    'terminal.toggleChat': { description: 'Leave the terminal for the chat it was opened over (Switch between Chat UI and terminal). In panes with terminal tabs a chat shows only its own terminal; over the window the workspace’s last terminal comes back.', run: (_args, context) => {
+      if (context.key && (!shortcutsEnabled || !renderSettings)) return fail('unavailable', 'Keyboard shortcuts are off.');
+      if (context.key && document.querySelector('dialog[open], [aria-modal="true"], .fm-connected-settings')) return fail('unavailable', 'A window is open over the chats.');
+      if (terminalHost) {
+        const answer = terminalHost.toggle();
+        return 'said' in answer ? ok({ said: answer.said }) : fail('unavailable', answer.reason);
+      }
+      if (terminal) {
+        if (context.key) return fail('unavailable', 'The terminal has the key.');
+        setTerminal(undefined);
+        return ok({ said: 'The chat shows.' });
+      }
+      const recent = terminalTabs.current.findLast(row => row.home === home && row.workspace === railWorkspace?.id);
+      if (!recent) return fail('unavailable', 'This workspace has no terminal open.');
+      setTerminal(recent);
+      return ok({ said: 'The terminal shows.' });
+    } },
+  }, { anywhere: true });
+  const sectionProps = (section: HomeSection | undefined, at = railWorkspace) => {
+    const view = section && sectionView(section);
+    return featureHome && section && view ? {
+      home: featureHome, section, view, windowRows, workspace: at, chatId: selectedId,
+      homeChats: treeHome === undefined || treeHome === home ? allChats(tree) : [],
+      projectName: workspaceEntries.find(({ workspace }) => workspace.id === at?.id)?.project.name,
+      onOpenChat: (id: string) => { setTerminal(undefined); onSelect(id); }, onOpenSettings, onActivateWorkspace: activateWorkspace,
+      onOpenTerminal: liveTerminals && findBlock(frame.layout, 'panes') ? openTerminal : undefined,
+      keyboardAction: section.id === 'search' ? keyboardAction : undefined,
+      onCloseSection: () => {
+        if (desktopTools && section.placement === 'right') { setRightPick(null); return; }
+        const back = searchReturn.current;
+        searchReturn.current = null;
+        if (section.id === 'search' && back?.home === home) {
+          setSectionPick(back.pick);
+          if (!back.visible) setVisible(false);
+        } else setSectionPick(null);
+      },
+      ...(view.ownsHeader ? {
+        refreshSectionTree: refreshTree,
+        startWorkspace: tree?.start?.worktreeId,
+        workspaceLocations: workspaceEntries.flatMap(({ project, workspace }) => workspace.path ? [{
+          id: workspace.id, path: workspace.path, machine: workspace.machine, project: project.id,
+          kind: workspace.kind ?? (workspace.id.startsWith('folder:') ? 'folder' : 'worktree'),
+          projectName: project.name, workspaceName: workspace.name, branch: workspace.branch,
+        }] : []),
+      } : {}),
+    } : null;
+  };
+  const leftView = sectionProps(activeSection);
+  const rightView = sectionProps(rightSection);
+  // Orca Bots: a bot's pane has the bot's page on the right, as Orca's bot page has (bot-page/BotPagePanel.tsx).
+  const pageBot = desktopTools && home === ORCA_HOME && !botPagesInGroups ? railWorkspace?.bot ?? null : null;
+  const botFrame = useBotPageFrame(pageBot);
+  const explorerView = pageBot ? sectionProps(rightSections.find((section) => section.id === 'explorer')) : null;
+  // The bot's Files are its folder: titled with the folder's name, as Orca's explorer is, not its hidden group's ("Bots").
+  const filesView = explorerView && pageBot ? { ...explorerView, projectName: pageBot.folder ?? pageBot.name } : null;
+  // One of Orca's terminals as a tab (an agent's from the tree, a terminal worker's from a bot's page).
+  const openAgentTerminal = liveTerminals && findBlock(frame.layout, 'panes') ? (workspace: string, handle: string, title: string) =>
+    openTerminal({ home: ORCA_HOME, handle, workspace, title, binding: ORCA_TERMINAL_BINDING, canSplit: true, onStopped: () => {} })
+    : undefined;
+  // With workspace groups each bot's page sits in its own group (bot-page/BotGroupSurface.tsx), and reads its bot here.
+  const botSurface: BotSurfaceHost | null = desktopTools && home === ORCA_HOME && botPagesInGroups ? {
+    home: (id) => {
+      const found = botHomes(tree).find((workspace) => workspace.id === id);
+      return found?.bot ? { ...found, bot: found.bot } : null;
+    },
+    current: selectedId,
+    openChat: (id) => { setTerminal(undefined); onSelect(id); },
+    openTerminal: openAgentTerminal,
+    files: (at) => {
+      const view = sectionProps(rightSections.find((section) => section.id === 'explorer'), at);
+      return view ? <HomeSectionBody {...view} projectName={at.bot.folder ?? at.bot.name} />
+        : <p className="fm-world-note">Files aren't available here.</p>;
+    },
+  } : null;
+  const leftUsesCenter = !phone && !panelOverride && panelVisible && leftView?.view.centerDetail
+    && !!findBlock(frame.layout, 'panes') && !rightView?.view.centerDetail;
+  const [centerDetail, setCenterDetail] = useState<HTMLDivElement | null>(null);
+  // `data-section-detail` on <main> while a section's detail fills the center (shell.css hides the chat then). Set here,
+  // before paint, rather than by a `:has()` rule: such a rule made every node added anywhere in the window (a long
+  // list's rows as it scrolls) recompute the window's styles, about three times the style work.
+  const mainRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    if (!main || !centerDetail) return;
+    const sync = () => main.toggleAttribute('data-section-detail',
+      [...centerDetail.childNodes].some((node) => node.nodeType === Node.ELEMENT_NODE || node.nodeType === Node.TEXT_NODE));
+    sync();
+    const watch = new MutationObserver(sync);
+    watch.observe(centerDetail, { childList: true });
+    return () => { watch.disconnect(); main.removeAttribute('data-section-detail'); };
+  }, [centerDetail]);
+  const dockedView = organized && leftView &&
+    (leftView.section.placement === 'project-header' || leftView.section.placement === 'project-footer') ? leftView : null;
+  const projectButton = (placement: 'project-header' | 'project-footer') => {
+    const section = visibleSections.find((item) => item.placement === placement);
+    return section ? <HomeSectionButton section={section} compact active={activeSection?.id === section.id}
+      onSelect={runSection} tooltipSide={placement === 'project-header' ? 'bottom' : 'top'} /> : null;
+  };
+  const centerSurface = leftUsesCenter && leftView?.view.centerSurface ? leftView : null;
+  const rightLabel = `${featureHome?.name} workspace tools`;
+  const ownRailTools = !!phonePairPlacement && allHomes.some((row) => row.id === ORCA_HOME && row.sections?.length);
+  const openSettings = onSettings && (() => { setMenuOpen(false); if (phone) setSheet(false); onSettings(); });
+  const openPairing = () => { setMenuOpen(false); setPhoneOpen(true); };
+  const pairButton = ownRailTools ? <PhonePairRailButton onOpen={() => void runCommand('phone.pair')} open={phoneOpen} /> : null;
+  /** An app's logo: its chats in the panel, or its progress card while it connects (apps.select). */
+  const selectApp = (id: string) => {
+    const h = homes.find((row) => row.id === id);
+    if (!h) return;
+    if (progressState(h)) { setProgressFor((open) => (open === h.id ? null : h.id)); return; }
+    if (!homesPick) return;
+    setSectionPick(null);
+    if (h.id !== home) setWorkspacePick(null);
+    pickHome(h.id);
+    setVisible(true);
+  };
+  // The parts, by the names a layout places them with (@elmo/layout's BLOCKS); the layout says where each goes.
+  const rail = (
+      <nav className="fm-rail" aria-label="Fire"
+        data-sections={featureHome && globalSections.length || !desktopTools && rightSections.length ? '' : undefined}>
+        {/* a layout without the panel has no panel to show or hide */}
+        {panelNode ? (
+        <Tooltip label={panelVisible ? 'Hide panel' : 'Show panel'} side="right">
+          <button
+            type="button"
+            className="fm-icon"
+            aria-label={panelVisible ? 'Hide panel' : 'Show panel'}
+            aria-pressed={panelVisible}
+            {...commandButton('layout.toggle')}
+          >
+            <Sidebar aria-hidden="true" focusable="false" />
+          </button>
+        </Tooltip>
+        ) : null}
+        {phonePairPlacement === 'top' ? pairButton : null}
+        {featureHome && globalSections.length ? (
+          <HomeSectionRail label={`${featureHome.name} features`} sections={globalSections} active={activeSection}
+            onSelect={runSection} tooltipSide={organized ? 'right' : undefined} />
+        ) : null}
+        {!desktopTools && rightSections.length ? (
+          <HomeSectionRail label={rightLabel} sections={rightSections} active={activeSection} onSelect={runSection} tooltipSide="right" />
+        ) : null}
+        {railLead}
+        <div className="fm-rail-homes" role="group" aria-label="Homes">
+          {homes.map((h) => {
+            const reconnecting = h.state === 'reconnecting';
+            const progress = reconnecting && !h.action ? undefined : progressState(h);
+            return progress ? (
+              <Tooltip key={h.id} label={`${h.name}: ${progressWords(h)}`} side="right">
+                <button
+                  type="button"
+                  className="fm-icon fm-icon--home"
+                  aria-label={`${h.name}: ${h.state}`}
+                  aria-pressed={homesPick ? h.id === home : undefined}
+                  aria-haspopup="dialog"
+                  aria-expanded={progressFor === h.id}
+                  data-home={h.id}
+                  data-progress={progress}
+                  data-progress-trigger=""
+                  data-menu-trigger=""
+                  {...commandButton('apps.select', { app: h.id })}
+                  onContextMenu={openMenu(h)}
+                >
+                  <AgentIcon agent={h.agent} size={18} />
+                </button>
+              </Tooltip>
+            ) : (
+              <Tooltip key={h.id} label={reconnecting ? 'Reconnecting to Orca…' : h.name} side="right">
+                <button
+                  type="button"
+                  className="fm-icon fm-icon--home"
+                  aria-label={`${h.name}'s chats`}
+                  aria-pressed={homesPick ? h.id === home : undefined}
+                  data-home={h.id}
+                  data-progress={reconnecting ? 'busy' : undefined}
+                  data-menu-trigger=""
+                  onContextMenu={openMenu(h)}
+                  {...(homesPick ? commandButton('apps.select', { app: h.id }) : {})}
+                >
+                  <AgentIcon agent={h.agent} size={18} />
+                  {homesPick && h.id === home && needs ? <span className="fm-icon-badge" aria-label={`${needs} need you`} />
+                    : notificationHomes?.has(h.id) ? <span className="fm-icon-badge" role="img" aria-label="Unread notifications" /> : null}
+                </button>
+              </Tooltip>
+            );
+          })}
+          {available.length ? (
+            <Tooltip label={'Connect an agent'} side="right">
+              <button
+                type="button"
+                className="fm-icon"
+                aria-label="Connect an agent"
+                aria-haspopup="dialog"
+                aria-expanded={connectOpen}
+                data-connect-trigger=""
+                {...commandButton('apps.add')}
+              >
+                <Plus aria-hidden="true" focusable="false" />
+              </button>
+            </Tooltip>
+          ) : null}
+          {railTools}
+          {openSettings ? (
+            <Tooltip label="Settings" side="right">
+              <button type="button" className="fm-icon" aria-label="Settings"
+                aria-haspopup="dialog" data-command="app.settings"
+                onClick={() => {
+                  setMenuOpen(false); if (phone) setSheet(false);
+                  // Fire's Settings window registers app.settings; a door without it opens its own.
+                  const answer = runCommandNow('app.settings');
+                  if (!(answer instanceof Promise) && answer.code === 'action_unavailable') onSettings?.();
+                }}>
+                <Gear aria-hidden="true" focusable="false" />
+              </button>
+            </Tooltip>
+          ) : null}
+        </div>
+        {connectOpen && available.length ? (
+          <ConnectCard available={available} onClose={() => setConnectOpen(false)} />
+        ) : null}
+        {progressHome ? <HomeProgressCard home={progressHome} onClose={() => setProgressFor(null)} /> : null}
+        {menuHome ? <HomeMenu key={`${menuHome.id}:${menuError ?? ''}`} home={menuHome} top={menuTop} error={menuError}
+          onClose={() => { setMenuFor(null); setMenuError(undefined); }} onDisconnect={disconnectFromMenu}
+          onShowProgress={() => { setProgressFor(menuHome.id); setMenuFor(null); }} /> : null}
+        <span className="fm-rail-spacer" />
+        {/* A newer release is ready: one click applies it (update-link.ts). */}
+        <UpdateLink />
+        {/* What stays in Orca (settings, projects, sign-in) opens Orca at the right spot. */}
+        {orcaConnected && !ownRailTools ? <OrcaMenu /> : null}
+        {phonePairPlacement === 'bottom' ? pairButton : null}
+        <Tooltip label={'Appearance'} side="right">
+          <button
+            type="button"
+            className="fm-icon"
+            aria-label="Appearance"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            data-appearance-trigger=""
+            {...commandButton('appearance.menu')}
+          >
+            <CircleHalf aria-hidden="true" focusable="false" />
+          </button>
+        </Tooltip>
+        {menuOpen ? <AppearanceMenu onClose={() => setMenuOpen(false)} onPairPhone={ownRailTools ? undefined : openPairing}
+          onSettings={ownRailTools ? undefined : openSettings} /> : null}
+        {phoneOpen ? <PhonePairWindow onClose={() => setPhoneOpen(false)} /> : null}
+      </nav>
+  );
+  const parts: Parts = {
+    // its column: --fm-rail-track (shell.css), the rail's width; on a phone none, the rail lives in the sheet
+    rail: { own: (slot) => (slot.axis === 'row' ? 'var(--fm-rail-track)' : null), render: () => rail },
+    panel: {
+      // a held sash writes its size on this grid alone (panel-width.ts)
+      track: (slot, fallback) => slot.axis === 'row' ? 'var(--fm-panel-width-held, var(--fm-panel-track))'
+        : slot.axis === 'column' ? `var(--fm-panel-height-held, var(--fm-panel-height-track, ${fallback}))` : null,
+      own: () => 'minmax(0, 1fr)',
+      sash: ({ axis, side, scale, style }) => {
+        const size = axis === 'row' ? 'panel-width' : 'panel-height';
+        return <PanelSash axis={axis} side={side} size={size} style={style} {...panelSize.sash(size, axis, side, scale)} />;
+      },
+      render: () => (
+      panelOverride ?? (leftView && !dockedView && !centerSurface ? (
+        <HomeSectionHost key={`${home}:${leftView.section.id}:${railWorkspace?.id ?? ''}`} {...leftView} centerDetail={leftUsesCenter ? centerDetail : undefined} />
+      ) : <BotOpenContext.Provider value={onOpenBot ?? null}><OrcaPanel tree={tree} error={treeError} selectedId={selectedId} onSelect={select}
+        deleteWorkspaces={!!renderSettings && home === ORCA_HOME}
+        onOpenInWorkspace={onOpenInWorkspace}
+        onOpenAgentTerminal={openAgentTerminal}
+        orcaOrder={orcaOrganizer && sidebarOrganizer === 'orca' && home === ORCA_HOME}
+        projectNavigation={organized ? {
+          navigator: workspaceNavigator?.home === featureHome?.id ? workspaceNavigator : undefined,
+          header: projectButton('project-header'), footer: projectButton('project-footer'),
+          // Orca's SidebarNav: the same features the rail carries, listed at the top of the list as Orca's sidebar lists them.
+          nav: featureHome ? { sections: globalSections, active: activeSection?.id ?? null, onSelect: runSection } : undefined,
+          activityOpen: dockedView?.section.id === 'activity',
+          view: dockedView && !centerSurface ? <HomeSectionBody key={dockedView.section.id} {...dockedView}
+            centerDetail={leftUsesCenter ? centerDetail : undefined} /> : undefined,
+        } : undefined}
+        workspacePanel={refreshTree && tree?.sidebar ? {
+          refresh: refreshTree, visible: panelVisible, setVisible, duplicatePins,
+          preferences, externalVisibility, updatePrefs: updateWorkspacePrefs, onWorkspaceActivated: featureHome ? activateWorkspace : undefined,
+        } : undefined}
+        empty={loaded && !allHomes.some((h) => h.state === 'connected' || h.state === 'reconnecting')} available={available}
+        centerSurface={centerSurface && centerDetail
+          ? <HomeSectionBody key={centerSurface.section.id} {...centerSurface} centerDetail={centerDetail} /> : null} /></BotOpenContext.Provider>)
+      ),
+    },
+    panes: {
+      render: () => (
+        <>
+          {phone ? (
+            <button
+              type="button"
+              className="fm-icon fm-phone-sheet-button"
+              aria-label="Show panel"
+              title="Show panel"
+              aria-expanded={sheet}
+              {...commandButton('layout.show')}
+            >
+              <Sidebar aria-hidden="true" focusable="false" />
+            </button>
+          ) : null}
+          <main className="fm-main" ref={mainRef} data-terminal-open={terminal ? '' : undefined}>
+            <BotSurfaceContext.Provider value={botSurface}>{children}</BotSurfaceContext.Provider>
+            {(rightView?.view.centerDetail || leftUsesCenter) && <div className="fm-section-detail" ref={setCenterDetail} />}
+            {terminal && <div className="fm-section-detail fm-terminal-slot">
+              <Suspense fallback={<p role="status">Opening terminal…</p>}>
+                <TerminalPane key={JSON.stringify([terminal.home, terminal.handle])} target={{ ...terminal, onStopped: handle => {
+                  const layout = terminal.memory?.layout;
+                  if (layout?.handles.every(pane => layout.stopped.includes(pane))) {
+                    terminalTabs.current = terminalTabs.current.filter(row => row !== terminal);
+                  }
+                  terminal.onStopped(handle);
+                }}}
+                  stepTab={stepTerminalTab}
+                  dismiss={() => {
+                    const index = terminalTabs.current.findIndex(row => row.home === terminal.home && row.handle === terminal.handle);
+                    if (index >= 0) terminalTabs.current.push(...terminalTabs.current.splice(index, 1));
+                    setTerminal(undefined);
+                    terminal.trigger?.focus();
+                  }} />
+              </Suspense>
+            </div>}
+            {desktopTools && pageBot ? <>
+              {botFrame.open ? <div className="fm-context-frame" data-bot-page="">
+                <BotFolderContext.Provider value={railWorkspace ? { workspace: railWorkspace.id,
+                  path: railWorkspace.path ?? railWorkspace.location?.path ?? null, openTerminal: openAgentTerminal } : null}>
+                  <BotPageFrameBody key={pageBot.id} bot={pageBot} revision={railWorkspace} tab={botFrame.tab} onTab={botFrame.pick}
+                    onClose={botFrame.close} current={selectedId}
+                    onOpenChat={(id) => { setTerminal(undefined); onSelect(id); }}
+                    files={filesView ? <HomeSectionBody {...filesView} /> : <p className="fm-world-note">Files aren't available here.</p>} />
+                </BotFolderContext.Provider>
+                <PanelSash axis="row" side="end" size="tools-width" {...panelSize.sash('tools-width', 'row', 'end')} />
+              </div> : null}
+              <nav className="fm-context-rail" aria-label="Workspace sidebar">
+                <BotPageRail bot={pageBot} open={botFrame.open} tab={botFrame.tab} onToggle={botFrame.toggle} />
+                {contextRailFoot}
+              </nav>
+            </> : desktopTools ? <>
+              {rightView ? <div className="fm-context-frame">
+                <HomeSectionHost key={`${rightView.section.id}:${railWorkspace?.id ?? ''}`} contextual {...rightView}
+                  centerDetail={rightView.view.centerDetail ? centerDetail : undefined} />
+                <PanelSash axis="row" side="end" size="tools-width" {...panelSize.sash('tools-width', 'row', 'end')} />
+              </div> : null}
+              <nav className="fm-context-rail" aria-label="Workspace sidebar">
+                <HomeSectionRail label={rightLabel} sections={rightSections} active={rightSection} tooltipSide="left"
+                  onSelect={runSection} />
+                {contextRailFoot}
+              </nav>
+            </> : null}
+          </main>
+          {phone ? <span className="fm-phone-scrim" aria-hidden="true" onClick={() => setSheet(false)} /> : null}
+        </>
+      ),
+    },
+    usage: {
+      own: () => 'auto',
+      render: () => (
+      /* Orca's usage meter in Orca's place: a thin strip across the very bottom of the window. */
+      <footer className="fm-usage-strip" aria-label="Status">
+        {statusIndicators?.usage !== false && <UsageMeter short={phone}
+          onUsageDetails={onOpenSettings && (() => onOpenSettings('Stats & Usage'))} sessionId={tree?.live && allChats(tree).some(chat =>
+            chat.sessionId === selectedId && chat.selectable && chat.agent === 'codex') ? selectedId ?? undefined : undefined} />}
+        {!phone && statusIndicators?.host && railWorkspace && <span className="fm-status-note" aria-label="Execution Host">
+          {railWorkspace.machine || 'Local'}
+        </span>}
+        {!phone && statusIndicators?.ssh && railWorkspace?.railSsh && <span className="fm-status-note">SSH</span>}
+        {!phone && statusIndicators?.ports && (() => {
+          const ports = visibleSections.find(section => section.id === 'ports');
+          return ports && <button type="button" className="fm-status-note fm-overlay-control" onClick={() => {
+            if (desktopTools && ports.placement === 'right') setRightPick(ports.id);
+            else selectSection(ports);
+          }}>Ports</button>;
+        })()}
+        {!phone && statusIndicators?.attention && needs > 0 && <span className="fm-status-note" role="status">
+          {needs === 1 ? '1 agent needs attention' : `${needs} agents need attention`}
+        </span>}
+        {statusItems}
+        {!phone && statusIndicators?.resources !== false && <ModelsMeter />}
+      </footer>
+      ),
+    },
+  };
+  if (blocks) for (const [name, part] of Object.entries(blocks)) if (part && !parts[name]) parts[name] = part;
+  const panelAt = panelNode ? placeOf(frame.layout, 'panel', parts) : null;
+  // The frame's commands (frame-commands.ts): the buttons below, the keys above and an agent run the same ones.
+  const host: FrameHost = {
+    label: 'Fire',
+    keys: shortcutsEnabled && !!renderSettings,
+    panelId: panelNode?.id ?? null,
+    panelShown: panelVisible,
+    showPanel: setVisible,
+    panelAxis: panelAt?.axis === 'column' ? 'column' : 'row',
+    size: panelSize.size,
+    resize: panelSize.commit,
+    tools: !!desktopTools,
+    sections: visibleSections.map((section) => ({ id: section.id, label: section.label,
+      side: desktopTools && section.placement === 'right' ? 'right' as const : 'panel' as const })),
+    openSection: activeSection && activeSection.view !== WORKSPACE_TREE_VIEW ? activeSection.id : null,
+    openTool: rightSection?.id ?? null,
+    sectionState: () => ({ sectionPick, rightPick, visible: panelVisible }),
+    restoreSections: (state) => {
+      const was = state as { sectionPick: typeof sectionPick; rightPick: string | null; visible: boolean };
+      setSectionPick(was.sectionPick);
+      setRightPick(was.rightPick);
+      setVisible(was.visible);
+    },
+    toggleSection,
+    toggleTools,
+    quickAction,
+    apps: homes.map((h) => ({ id: h.id, name: h.name, state: h.state, connecting: !!progressState(h) })),
+    app: home,
+    selectApp: (id) => {
+      const h = homes.find((row) => row.id === id);
+      if (h && !progressState(h) && !homesPick) throw new Error('This window shows one app; there is no app to pick.');
+      selectApp(id);
+    },
+    appState: () => ({ home, sectionPick, workspacePick, visible: panelVisible, progressFor }),
+    restoreApp: (state) => {
+      const was = state as { home: string; sectionPick: typeof sectionPick; workspacePick: typeof workspacePick; visible: boolean; progressFor: string | null };
+      if (was.home !== pickedHome()) pickHome(was.home);
+      setSectionPick(was.sectionPick);
+      setWorkspacePick(was.workspacePick);
+      setVisible(was.visible);
+      setProgressFor(was.progressFor);
+    },
+    connectCard: connectOpen,
+    setConnectCard: setConnectOpen,
+    appearanceMenu: menuOpen,
+    setAppearanceMenu: setMenuOpen,
+    openPairing,
+  };
+  const hostRef = useRef(host);
+  hostRef.current = host;
+  useEffect(() => {
+    const offs = frameCommands(() => hostRef.current).map((command) => surfaceActions.register(command));
+    offs.push(provideView('window', () => frameView(hostRef.current)));
+    return () => { for (const off of offs) off(); };
+  }, []);
+  const settings = home === ORCA_HOME && tree?.sidebar && refreshTree ? {
+    duplicatePins, setDuplicatePins,
+    ...(orcaOrganizer ? { organizer: sidebarOrganizer, setOrganizer: setSidebarOrganizer } : {}),
+    projects: tree.projects.filter((project) => !!project.repo),
+    workspace: railWorkspace?.id,
+    selectedRepo: workspaceEntries.find(entry => entry.workspace.id === railWorkspace?.id)?.project.repo ?? undefined,
+    renameProject: async (repo: string, name: string) => {
+      try {
+        await workspaceCommand({ action: 'project', repo, name });
+        await refreshTree();
+        return true;
+      } catch (error) {
+        if (error instanceof Error) lifecycle?.notify?.(error.message);
+        return false;
+      }
+    },
+  } : undefined;
+  const usual = panelNode?.size && 'px' in panelNode.size ? `${panelNode.size.px}px` : undefined;
+  const sizingStyle = {
+    ...panelSize.style,
+    '--fm-panel-usual': panelAt?.axis === 'column' ? undefined : usual,
+    '--fm-panel-min': panelNode?.min === undefined ? undefined : `${panelNode.min}px`,
+    '--fm-panel-max': panelNode?.max === undefined ? undefined : `${panelNode.max}px`,
+  } as CSSProperties;
+  return (<>
+    <LayoutView layout={frame.layout} parts={parts} rootRef={shell}
+      root={{
+        className: 'fm-shell',
+        'data-panel': panel,
+        'data-layout': frame.name,
+        'data-panel-side': panelAt?.side ?? 'start',
+        'data-panel-axis': panelAt?.axis ?? 'row',
+        'data-tools-open': (pageBot ? botFrame.open : rightView) ? '' : undefined,
+        'data-own-panel': panelOverride == null ? undefined : '',
+        'data-sheet': phone ? (sheet ? 'open' : 'closed') : undefined,
+        ...(phone ? swipe : {}),
+        style: sizingStyle,
+      }} />
+    {renderSettings?.(settings, { homes: [...connectedHomes(homes), ...allHomes.filter((h) => h.settingsOnly)], refresh: refreshHomes })}
+  </>);
+});
+
+export type RailSettings = { homes: readonly Home[]; refresh: () => Promise<void> };
+
+function PanelSash({ axis, side, size, style, ...handlers }: ReturnType<ReturnType<typeof usePanelSize>['sash']> & {
+  axis: 'row' | 'column';
+  side: Side;
+  size: 'panel-width' | 'panel-height' | 'tools-width';
+  style?: CSSProperties;
+}) {
+  return (
+    <span className="fm-sash" aria-hidden="true" title="Drag to resize"
+      data-sash-axis={axis} data-sash-side={side} data-sash-size={size} style={style} {...handlers}>
+      <span className="fm-sash-line" />
+    </span>
+  );
+}
+
+/** The sheet's offset under the finger, written on the two elements that move (the rail and the panel): not
+ *  inherited (@property in shell.css), so a move restyles them alone, not the whole window as a variable on the shell
+ *  did (the divider-drag pattern). The shell is marked once while the finger is down. */
+export function sheetDrag(shell: HTMLElement, px: number | null): void {
+  const movers = shell.querySelectorAll<HTMLElement>(':scope .fm-rail, :scope .fm-sidebar');
+  if (px === null) {
+    for (const el of movers) el.style.removeProperty('--fm-sheet-drag');
+    shell.removeAttribute('data-sheet-dragging');
+    return;
+  }
+  for (const el of movers) el.style.setProperty('--fm-sheet-drag', `${px}px`);
+  if (!shell.hasAttribute('data-sheet-dragging')) shell.setAttribute('data-sheet-dragging', '');
+}
+
+/** A swipe back toward the left edge puts the sheet away: the sheet follows the finger (--fm-sheet-drag, sheetDrag) and
+ *  goes when let go past a third of its width or flicked; else it settles back. Touch only; a vertical scroll is left
+ *  alone. Returns the handlers for the shell (the sheet and the scrim both start it). */
+function useSwipeAway(open: boolean, away: () => void) {
+  const start = useRef<{ x: number; y: number; t: number; on: boolean | null } | null>(null);
+  const setDrag = (target: EventTarget | null, px: number | null) => {
+    const shell = (target as HTMLElement | null)?.closest?.('.fm-shell') as HTMLElement | null;
+    if (!shell) return;
+    sheetDrag(shell, px);
+  };
+  return {
+    onTouchStart: (event: ReactTouchEvent) => {
+      if (!open || event.touches.length !== 1) { start.current = null; return; }
+      const touch = event.touches[0]!;
+      start.current = { x: touch.clientX, y: touch.clientY, t: event.timeStamp, on: null };
+    },
+    onTouchMove: (event: ReactTouchEvent) => {
+      const from = start.current;
+      if (!from) return;
+      const touch = event.touches[0]!;
+      const dx = touch.clientX - from.x;
+      const dy = touch.clientY - from.y;
+      // the first clear move decides: sideways is the sheet's, up and down is the list's scroll
+      if (from.on === null && Math.hypot(dx, dy) > 8) from.on = Math.abs(dx) > Math.abs(dy);
+      if (from.on) setDrag(event.currentTarget, Math.min(0, dx));
+    },
+    onTouchEnd: (event: ReactTouchEvent) => {
+      const from = start.current;
+      start.current = null;
+      if (!from?.on) return;
+      const touch = event.changedTouches[0]!;
+      const dx = touch.clientX - from.x;
+      const sheet = (event.currentTarget as HTMLElement).closest?.('.fm-shell')?.querySelector('.fm-sidebar') as HTMLElement | null;
+      const width = (sheet?.getBoundingClientRect().right ?? window.innerWidth);
+      const flick = dx / Math.max(1, event.timeStamp - from.t) < -0.5;
+      setDrag(event.currentTarget, null);
+      if (dx < -width / 3 || (flick && dx < -24)) away();
+    },
+    onTouchCancel: (event: ReactTouchEvent) => { start.current = null; setDrag(event.currentTarget, null); },
+  };
+}

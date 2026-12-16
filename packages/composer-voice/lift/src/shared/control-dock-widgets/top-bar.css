@@ -1,0 +1,39 @@
+/* Shared app chrome; preserved from the operational Fire top bar. */
+.brand-fire {
+  display: inline-block;
+  width: 52px;
+  height: 23px;
+  flex: none;
+  background-color: var(--settings-text);
+  -webkit-mask: url('/brand/fire-wordmark.svg') no-repeat left center / contain;
+  mask: url('/brand/fire-wordmark.svg') no-repeat left center / contain;
+}
+
+.compact-app-header {
+  padding-top: env(safe-area-inset-top);
+}
+
+.compact-app-control {
+  width: calc(var(--s6) + var(--s1));
+  height: calc(var(--s6) + var(--s1));
+  flex: none;
+  font-size: var(--icon-menu);
+}
+
+@media (max-width: 820px) {
+  .compact-app-header {
+    min-height: var(--workspace-top-bar-block-size);
+  }
+
+  .compact-app-header-row {
+    height: auto;
+    min-height: var(--s12);
+    gap: var(--s2);
+    padding-right: max(var(--s2), env(safe-area-inset-right));
+    padding-left: max(var(--s2), env(safe-area-inset-left));
+  }
+
+  .desktop-workspace-nav {
+    display: none;
+  }
+}

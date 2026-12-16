@@ -1,0 +1,58 @@
+{
+  "id": "parakeet",
+  "label": "Parakeet (newest)",
+  "kind": "ears",
+  "venv": "asr-latest",
+  "files": [
+    {
+      "source": "hf",
+      "repo": "csukuangfj2/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming",
+      "rev": "8c3a10fb13408c7a7054f6898958bf1c64a8d6c7",
+      "path": "encoder.int8.onnx",
+      "size": 654040552,
+      "sha256": "6716910b7a0833997fec7a410494c995d70124001a0e9b66d6370d6aced577e0"
+    },
+    {
+      "source": "hf",
+      "repo": "csukuangfj2/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming",
+      "rev": "8c3a10fb13408c7a7054f6898958bf1c64a8d6c7",
+      "path": "decoder.int8.onnx",
+      "size": 7257753,
+      "sha256": "a5e223392c90e75f8144cdb5eb95af7625db389e39edef2bd1a9c872b3298fe6"
+    },
+    {
+      "source": "hf",
+      "repo": "csukuangfj2/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming",
+      "rev": "8c3a10fb13408c7a7054f6898958bf1c64a8d6c7",
+      "path": "joiner.int8.onnx",
+      "size": 1735860,
+      "sha256": "869f43f7d24595c55581ad3bf249a935fb8a71389fbdaa7504b9f46f93140f8a"
+    },
+    {
+      "source": "hf",
+      "repo": "csukuangfj2/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming",
+      "rev": "8c3a10fb13408c7a7054f6898958bf1c64a8d6c7",
+      "path": "tokens.txt",
+      "size": 8952,
+      "sha256": "dc0b4584ab2e4ddbf888425c076c61b736e7356a015250db7d307e6f1a8188ff"
+    }
+  ],
+  "steps": [],
+  "pinned": true,
+  "check": {
+    "kind": "transcribe",
+    "clip": "check.wav",
+    "expect": [
+      "ready",
+      "listen"
+    ],
+    "worker": "asr_worker_parakeet_unified.py"
+  },
+  "licences": [
+    {
+      "name": "csukuangfj2/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming",
+      "licence": "NVIDIA Open Model License",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming/tree/8c3a10fb13408c7a7054f6898958bf1c64a8d6c7"
+    }
+  ]
+}

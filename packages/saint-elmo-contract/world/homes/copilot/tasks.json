@@ -1,0 +1,24 @@
+{
+  "version":1,"home":"copilot","section":"tasks","kind":"checks-and-status","families":["chats"],
+  "header":{"title":"Tasks","refresh":"Refresh tasks","scopeLabel":"Session","revisionLabel":"Revision"},
+  "collections":[{"family":"chats","entity":"sessionTasks","scope":"chat","scopeKind":"chat","mode":"single",
+    "items":"tasks","fields":{"title":"category","category":"category","state":"state","target":"target"},
+    "row":{"id":["id"],"title":"name","status":"status","started":"started","finished":"finished"}}],
+  "vocabulary":{"statuses":{
+    "running":{"label":"Running","tone":"pending","rank":0},
+    "failed":{"label":"Failed","tone":"failure","rank":1,"total":"failed"},
+    "completed":{"label":"Completed","tone":"success","rank":2},
+    "unknown":{"label":"Status unavailable","tone":"muted","rank":3}
+  },"totals":[{"id":"failed","label":"Failed","tone":"failure"}]},
+  "details":[{"command":"chats.copilotTaskOutput","target":"chat","requiresAny":["id"],
+    "arguments":{"taskId":{"from":"row","field":"id"}},"result":{"status":"status","log":"output"}}],
+  "presentation":{"updatedLabel":"Updated","failure":{"total":"failed","one":"{count} task failed","many":"{count} tasks failed",
+    "text":"Open a failed task to see its output."},"detail":{"status":"Status","started":"Started","completed":"Finished",
+    "jobs":"Tasks","failedJobs":"Failed tasks","log":"Output","copy":"Copy output","annotations":"Notes",
+    "failureStatuses":["failed"],"marks":[{"field":"model","label":"Model "}]}},
+  "states":{"noTarget":{"title":"Select a session."},"empty":{"title":"None recorded."},
+    "refreshing":{"title":"Loading tasks…"},"failed":{"title":"Tasks could not be refreshed."},
+    "stale":{"title":"These tasks may be out of date."},"unavailable":{"title":"Tasks are unavailable."},
+    "detailLoading":{"title":"Loading task output…"},"detailEmpty":{"title":"No task output."},
+    "detailFailed":{"title":"Task output is unavailable."}}
+}

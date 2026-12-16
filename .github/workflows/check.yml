@@ -1,0 +1,58 @@
+# The gate (tools/check.sh), as CONTRIBUTING.md asks for it before a pull request, and the sign-off on every commit.
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: ./setup.sh
+      - run: uv pip install --python .venv/bin/python -r engine/requirements-test.txt -c engine/constraints.txt
+      - run: tools/check.sh
+        env:
+          CHECK_BASE: origin/main
+
+  sign-off:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Every commit has a Signed-off-by line
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          missing=0
+          for commit in $(git rev-list --no-merges "$BASE"..HEAD); do
+            git show -s --format=%B "$commit" | grep -qE '^Signed-off-by: .+ <.+@.+>$' && continue
+            git show -s --format='No sign-off: %h %s' "$commit"
+            missing=1
+          done
+          if [ "$missing" = 1 ]; then
+            echo 'Add it with: git rebase --signoff origin/main (CONTRIBUTING.md, "Licence and sign-off")'
+            exit 1
+          fi

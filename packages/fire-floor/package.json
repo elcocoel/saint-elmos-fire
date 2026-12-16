@@ -1,0 +1,11 @@
+{
+  "name": "@elmo/fire-floor",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "description": "Fire's window around its chats, whole: the floor of split panes and tab groups, the lane voice and typing follow, the turn's working light, steering and the queue, files and terminals in panes, the panes' commands for agents, settings and notifications. Fire's page draws it; any door that shows Fire's chats mounts the same component with its own layout and blocks. Imported as @elmo/fire-floor/…",
+  "dependencies": {
+    "js-yaml": "4.3.2"
+  }
+}

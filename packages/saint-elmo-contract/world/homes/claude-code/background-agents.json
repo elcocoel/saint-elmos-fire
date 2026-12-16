@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "home": "claude-code",
+  "section": "background-agents",
+  "kind": "checks-and-status",
+  "families": [
+    "chats"
+  ],
+  "header": {
+    "title": "Background agents",
+    "refresh": "Refresh background agents",
+    "scopeLabel": "Session",
+    "revisionLabel": "Revision"
+  },
+  "collections": [
+    {
+      "family": "chats",
+      "entity": "backgroundAgentGroup",
+      "scope": "home",
+      "scopeKind": "home",
+      "fields": {
+        "title": "title",
+        "state": "state",
+        "status": "status"
+      },
+      "row": {
+        "id": [
+          "id"
+        ],
+        "title": "name",
+        "status": "status",
+        "summaryOnly": true,
+        "summary": "waitingFor",
+        "mark": "cwd",
+        "started": "startedAt"
+      },
+      "mode": "groups",
+      "items": "items",
+      "expandedGroups": true
+    }
+  ],
+  "vocabulary": {
+    "statuses": {
+      "blocked": {
+        "label": "Needs input",
+        "tone": "warning",
+        "rank": 0
+      },
+      "working": {
+        "label": "Working",
+        "tone": "pending",
+        "rank": 0
+      },
+      "done": {
+        "label": "Completed",
+        "tone": "success",
+        "rank": 0
+      },
+      "failed": {
+        "label": "Failed",
+        "tone": "failure",
+        "rank": 0
+      },
+      "stopped": {
+        "label": "Stopped",
+        "tone": "cancelled",
+        "rank": 0
+      }
+    },
+    "totals": [],
+    "groups": [
+      {
+        "states": [
+          "blocked",
+          "working",
+          "done"
+        ]
+      }
+    ]
+  },
+  "states": {
+    "noTarget": {
+      "title": "Select a Claude Code session."
+    },
+    "empty": {
+      "title": "No background agents."
+    },
+    "refreshing": {
+      "title": "Loading background agents…"
+    },
+    "failed": {
+      "title": "Background agents could not be refreshed."
+    },
+    "stale": {
+      "title": "This information may be out of date."
+    },
+    "unavailable": {
+      "title": "Background agents are unavailable."
+    },
+    "detailLoading": {
+      "title": "Loading details…"
+    },
+    "detailEmpty": {
+      "title": "No additional details."
+    },
+    "detailFailed": {
+      "title": "Details unavailable."
+    }
+  }
+}

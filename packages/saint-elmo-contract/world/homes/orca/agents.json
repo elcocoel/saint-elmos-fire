@@ -1,0 +1,206 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1,
+  "home": "orca",
+  "section": "agents",
+  "kind": "list-with-details",
+  "families": ["history", "chats", "terminals"],
+  "header": {
+    "title": "Agent Session History",
+    "count": {"one": "session", "other": "sessions"},
+    "search": {"label": "Search sessions", "fields": ["title", "agent", "firstPrompt", "recentPrompt"]},
+    "scope": {
+      "field": "cwd",
+      "aliases": "cwdAliases",
+      "host": "machine",
+      "server": true,
+      "options": [
+        {"id": "workspace", "label": "Workspace"},
+        {"id": "project", "label": "Project"},
+        {"id": "all", "label": "All"}
+      ]
+    },
+    "group": [
+      {"id": "project", "label": "Project", "field": "cwd", "format": "project"},
+      {"id": "provider", "label": "Agent", "field": "agent", "format": "provider"},
+      {"id": "none", "label": "None"}
+    ],
+    "sort": [
+      {"id": "updated", "label": "Last updated", "field": "lastActiveAt", "fallback": "modifiedAt", "format": "time", "direction": "desc"},
+      {"id": "created", "label": "Created", "field": "createdAt", "format": "time", "direction": "desc"}
+    ],
+    "page": {"size": 250, "omit": ["raw"]}
+  },
+  "collections": [{
+    "id": "sessions",
+    "family": "history",
+    "entity": "vaultRecord",
+    "row": {
+      "title": "title",
+      "fallback": "Untitled session",
+      "excerpt": "recentPrompt",
+      "meta": [
+        {"label": "Provider", "field": "agent", "format": "provider"},
+        {"label": "Messages", "field": "messageCount", "format": "count", "suffix": "msgs"},
+        {"label": "Updated", "field": "lastActiveAt", "fallback": "modifiedAt", "format": "relative-time"},
+        {"label": "Model", "field": "model", "format": "text"}
+      ],
+      "workspace": {
+        "field": "cwd",
+        "branch": "branch",
+        "current": "Current worktree",
+        "folderCurrent": "Current folder",
+        "unavailable": "Unavailable worktree"
+      }
+    }
+  }],
+  "detail": {
+    "actions": "before",
+    "blocks": [
+      {
+        "id": "prompt",
+        "kind": "text",
+        "label": "Recent prompt",
+        "field": "recentPrompt",
+        "fallbackRole": "user",
+        "copy": {"label": "Copy", "success": "Copied", "failure": "Could not copy"}
+      },
+      {
+        "id": "turns",
+        "kind": "messages",
+        "label": "Latest turns",
+        "field": "previewMessages",
+        "role": "role",
+        "text": "text",
+        "roles": {"user": "You", "assistant": "Agent"},
+        "limit": 3,
+        "omitTitleFor": "user"
+      },
+      {"id": "worktree", "kind": "workspace", "label": "Workspace"},
+      {"id": "account", "kind": "text", "label": "Account", "empty": "Unknown"}
+    ]
+  },
+  "actions": [
+    {
+      "id": "refresh",
+      "label": "Refresh",
+      "command": "aiVault.listSessions",
+      "slot": "header",
+      "target": {"kind": "none"},
+      "arguments": {"force": {"literal": true}},
+      "onResult": "refresh"
+    },
+    {
+      "id": "resume-in-worktree",
+      "label": "Resume in Worktree",
+      "icon": "play",
+      "appearance": "primary",
+      "command": "chats.reopen",
+      "slot": "detail",
+      "target": {"kind": "reference", "entity": "chat", "field": "chat"},
+      "when": [{"field": "machine", "in": ["local"]}, {"field": "messageCount", "greaterThan": 0}],
+      "onResult": "open-chat"
+    },
+    {
+      "id": "resume-in-terminal",
+      "label": "Resume in Worktree",
+      "icon": "play",
+      "appearance": "primary",
+      "command": "history.resumeInTerminal",
+      "slot": "detail",
+      "target": {"kind": "row"},
+      "requiresWorkspace": "worktree",
+      "workspaceArgument": "workspace",
+      "when": [
+        {"field": "machine", "in": ["local"]}, {"field": "structuredSession", "absent": true},
+        {"field": "codexHome", "absent": true}, {"field": "accountHome", "absent": true},
+        {"field": "logPath", "present": true}, {"field": "messageCount", "greaterThan": 0}
+      ],
+      "terminal": {"handle": "terminal", "read": "terminals.read", "send": "terminals.send", "stop": "terminals.close"},
+      "onResult": "open-terminal"
+    },
+    {
+      "id": "resume-in-folder-terminal",
+      "label": "Resume in Folder",
+      "icon": "play",
+      "appearance": "primary",
+      "command": "history.resumeInTerminal",
+      "slot": "detail",
+      "target": {"kind": "row"},
+      "requiresWorkspace": "folder",
+      "workspaceArgument": "workspace",
+      "when": [
+        {"field": "machine", "in": ["local"]}, {"field": "structuredSession", "absent": true},
+        {"field": "codexHome", "absent": true}, {"field": "accountHome", "absent": true},
+        {"field": "logPath", "present": true}, {"field": "messageCount", "greaterThan": 0}
+      ],
+      "terminal": {"handle": "terminal", "read": "terminals.read", "send": "terminals.send", "stop": "terminals.close"},
+      "onResult": "open-terminal"
+    },
+    {
+      "id": "resume-in-new-chat",
+      "label": "Resume in New Chat",
+      "icon": "chat",
+      "command": "history.resumeInChat",
+      "slot": "detail",
+      "target": {"kind": "row"},
+      "requiresWorkspace": "worktree",
+      "when": [
+        {"field": "machine", "in": ["local"]}, {"field": "agent", "in": ["codex"]},
+        {"field": "structuredSession", "absent": true}, {"field": "codexHome", "absent": true},
+        {"field": "messageCount", "greaterThan": 0}
+      ],
+      "onResult": "open-chat",
+      "resultChat": "sessionId"
+    },
+    {
+      "id": "hand-off",
+      "label": "Hand Off to Another Agent",
+      "icon": "handoff",
+      "command": "history.prepareHandoff",
+      "slot": "detail",
+      "target": {"kind": "row"},
+      "requiresWorkspace": "worktree",
+      "when": [{"field": "machine", "in": ["local"]}, {"field": "messageCount", "greaterThan": 0}],
+      "dialog": {"id": "agent-continuation", "submit": "history.startHandoff"},
+      "onResult": "open-chat",
+      "resultChat": "sessionId"
+    },
+    {
+      "id": "open-row",
+      "label": "Open chat",
+      "command": "chats.reopen",
+      "slot": "row",
+      "icon": "open",
+      "target": {"kind": "reference", "entity": "chat", "field": "chat"},
+      "onResult": "open-chat"
+    },
+    {
+      "id": "delete",
+      "label": "Delete saved session",
+      "command": "history.delete",
+      "slot": "row-menu",
+      "target": {"kind": "row"},
+      "arguments": {
+        "agent": {"field": "agent"},
+        "sessionId": {"field": "nativeId"},
+        "filePath": {"field": "logPath"}
+      },
+      "when": [
+        {"field": "agent", "in": ["gemini", "copilot", "cursor", "hermes", "devin", "openclaw", "droid", "pi", "omp", "claude", "codebuddy", "rovo", "grok", "cline"]},
+        {"field": "machine", "in": ["local"]},
+        {"field": "structuredSession", "absent": true}
+      ],
+      "success": {"field": "outcome", "equals": "deleted"},
+      "onResult": "refresh"
+    }
+  ],
+  "states": {
+    "loading": "Loading session history…",
+    "empty": "No agent sessions found.",
+    "noMatches": "No sessions match this search.",
+    "unavailable": "Session history is unavailable.",
+    "previewEmpty": "No conversation preview is available.",
+    "actionFailed": "The action could not be completed."
+  }
+}

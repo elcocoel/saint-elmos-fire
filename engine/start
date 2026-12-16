@@ -1,0 +1,51 @@
+#!/bin/bash
+# The shell owns the socket on stdin. Direct launches use the account’s saved port too.
+set -eu
+: "${FIRE_DIR:?}" "${FIRE_LOG_DIR:?}" "${FIRE_SESSION_SECRET:?}" "${FIRE_SHELL_VERSION:?}" "${FIRE_PAYLOAD_VERSION:?}"
+saved_port="$(cat "$FIRE_DIR/port")"
+if [[ ! "$saved_port" =~ ^[1-9][0-9]{4}$ ]] || (( saved_port < 18848 || saved_port > 18999 )) || [[ "${FIRE_PORT:-$saved_port}" != "$saved_port" ]]; then
+    echo "Fire could not use this account’s saved port." >&2
+    exit 1
+fi
+export FIRE_PORT="$saved_port"
+export FIRE_PARENT_PID="${FIRE_PARENT_PID:-$PPID}"
+cd -P "$(dirname "$0")"
+if [[ "$(uname -s)" == Linux ]]; then
+    : "${FIRE_UV_HOME:=$FIRE_DIR/rt/uv}"
+    export FIRE_UV_HOME UV_PYTHON_INSTALL_DIR="$FIRE_UV_HOME/python" UV_CACHE_DIR="$FIRE_UV_HOME/cache" UV_NO_CONFIG=1
+    "$FIRE_UV" python install --no-bin 3.12.13
+    exec "$("$FIRE_UV" python find --managed-python 3.12.13)" -u -m fire_engine.desktop_start "$@"
+fi
+root="$(dirname "$PWD")"
+export FIRE_STATE="$FIRE_DIR/state" FIRE_WEB_DIST="$root/web"
+rt="$FIRE_DIR/rt"
+export FIRE_ASR_LATEST_PYTHON="$rt/.venv-asr-latest/bin/python"
+export TRANSFORMERS_OFFLINE=1 HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
+mkdir -p "$FIRE_STATE" "$FIRE_LOG_DIR" "$FIRE_DIR/rt"
+[[ -r "$FIRE_WEB_DIST/index.html" ]] || { echo "Fire's page is missing from the payload." >&2; exit 1; }
+if [[ -f fire_engine/__init__.pyc && ! -f fire_engine/__init__.py ]]; then
+    export PYTHONDONTWRITEBYTECODE=1
+    export HF_HOME="$rt/hf" FIRE_UV_HOME="$rt/uv"
+    export FIRE_KITTEN_PYTHON="$rt/.venv-kitten/bin/python"
+    # uv and its build children share a separate process group. A quit or a
+    # dead shell must stop preparation before a later launch can retry it.
+    set -m
+    ./bootstrap </dev/null &
+    setup_pid=$!
+    (
+        while kill -0 "$FIRE_PARENT_PID" 2>/dev/null; do sleep 1; done
+        kill -TERM -- "-$setup_pid" 2>/dev/null || true
+    ) </dev/null &
+    watch_pid=$!
+    trap 'kill -TERM -- "-$setup_pid" "-$watch_pid" 2>/dev/null || true; wait; exit 143' TERM HUP INT
+    result=0
+    wait "$setup_pid" || result=$?
+    kill -TERM -- "-$watch_pid" 2>/dev/null || true
+    wait "$watch_pid" 2>/dev/null || true
+    trap - TERM HUP INT
+    set +m
+    [[ "$result" == 0 ]] || exit 78
+fi
+# Apps key the end of setup on this exact line; the plain one after it, in the same write, is what the splash keeps.
+printf 'progress: Starting Fire on port %s...\nprogress: Starting\xe2\x80\xa6\n' "${FIRE_PORT}"
+exec "$rt/.venv/bin/python" -m fire_engine "$@"

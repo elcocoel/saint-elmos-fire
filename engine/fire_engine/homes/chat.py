@@ -1,0 +1,722 @@
+"""The lane's chat with homes (Fire contract): Orca's chats as before, a connected home's through the contract.
+
+``HomesChat`` stands where the lane's ``OrcaChat`` stood. Every id that isn't ``<home>~<id>`` goes to Orca exactly as
+before (anything not defined here is Orca's: ``rpc``, the tree, attachments, uploads). A home's chat is read from the
+engine's mirror of its chat channel (subscribed on first read, kept current by the home's actions through AHP's
+reducers) and drawn as the history page the lane already diffs, so the page needs no change: a turn item, the user's
+message, the reply's text parts, tool calls, and an approval item while a tool call waits for confirmation.
+
+Writes go as AHP client actions, each only when the engine's own check passed it **and** the user's grants allow it
+(``Homes.allows``): sending, the queue and stop need ``drive``, approvals ``answer``, settings ``settings``. Anything
+else is refused in words, with nothing sent. One send per request, never retried.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import time
+import uuid
+import zlib
+from datetime import datetime, timezone
+from pathlib import PurePosixPath
+
+from websockets.exceptions import ConnectionClosed
+
+from fire_engine.homes.client import HomeRpcError
+from fire_engine.homes.supervisor import Homes, chat_id, short_title, split_chat_id, tree_state, _folder, _ms
+from fire_engine.orca_chat import ChatInfo, OptionRefused, OrcaCallError, SendReceipt
+from fire_engine.orca_rpc import OrcaUnavailable
+
+logger = logging.getLogger(__name__)
+
+TOOL_STATES = {"streaming": "running", "pending-confirmation": "running", "running": "running",
+               "auth-required": "running", "pending-result-confirmation": "running", "completed": "completed",
+               "cancelled": "cancelled"}
+HELD_BACK = "{home} didn't offer this to Fire."
+# Who runs whom (the contract's x-saint-elmo/crew, Orca's crew shape): asked per listed chat, a few at a time,
+# each answer bounded, and kept a short while so the panel's poll doesn't ask every chat on every beat.
+CREW_TTL_S = 10.0
+CREW_TIMEOUT_S = 3.0
+CREW_AT_ONCE = 4
+CREW_MAX_CHATS = 200
+CREW_SECTIONS = ("managedBy", "managing", "talkingWith")
+#: How long a setting's write waits for the app's answer (its echo, or its refusal in its own words).
+SETTING_ECHO_S = 5.0
+#: The setting Orca's permission chip shows, as the bridges name it (the contract template's "Permissions").
+PERMISSION_KEYS = ("permissions", "permissionMode")
+#: The settings that decide whether an app asks the user before it acts: those, and ACP's "mode" (acp_home.py).
+ASKING_KEYS = (*PERMISSION_KEYS, "mode")
+#: Shown elsewhere in the composer: the model picker's list and its Effort row.
+MODEL_KEYS = ("model", "effort")
+
+
+async def _confirm_write(client, seq: int, operation: str, timeout: float, observed=None):
+    """Wait for the AHP client sequence, or for the native effect of a cancel."""
+    try:
+        answer = await client.wait_for(
+            lambda c: next(iter(c.echo_of(seq)), None) or (observed(c) if observed else None), timeout)
+    except asyncio.TimeoutError as exc:
+        raise OrcaCallError(f"The home did not confirm {operation}. Check the chat before trying again.") from exc
+    if isinstance(answer, dict) and answer.get("rejectionReason"):
+        raise OrcaCallError(str(answer["rejectionReason"]))
+    return answer
+
+
+def _choices(prop: dict) -> list[dict]:
+    """A setting's values with its app's own labels (``enumLabels``), else the values themselves."""
+    labels = prop.get("enumLabels") if isinstance(prop.get("enumLabels"), list) else []
+    return [{"value": value, "label": str(labels[i]) if i < len(labels) and labels[i] else value}
+            for i, value in enumerate(prop.get("enum") or []) if isinstance(value, str)]
+
+
+def chat_settings_view(state: dict, *, writable: bool) -> tuple[dict | None, list[dict]]:
+    """A chat's own settings, as its app declares them in its config (AHP ChatState.config): the permission one, for
+    Orca's chip, and every other one with values (not the model and effort, which the model picker shows), each with
+    its title, current value, the app's choices and whether it can be changed here (chatMutable, and not read-only)."""
+    config = state.get("config") or {}
+    props = (config.get("schema") or {}).get("properties") or {}
+    values = config.get("values") or {}
+    permission, settings = None, []
+    for key, prop in props.items():
+        if not isinstance(prop, dict) or key in MODEL_KEYS or key.startswith("saint-elmo/"):
+            continue
+        choices = _choices(prop)
+        if not choices:
+            continue
+        view = {"key": key, "title": str(prop.get("title") or key), "value": values.get(key, prop.get("default")),
+                "choices": choices, "editable": bool(prop.get("chatMutable")) and writable}
+        if key in PERMISSION_KEYS and permission is None:
+            permission = view
+        else:
+            settings.append(view)
+    return permission, settings
+
+
+def _iso_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+def _text(value) -> str:
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict):
+        return str(value.get("markdown") or value.get("value") or value.get("text") or "")
+    return ""
+
+
+def _revision(body: dict) -> int:
+    return zlib.crc32(json.dumps(body, sort_keys=True, default=str).encode())
+
+
+class HomesChat:
+    def __init__(self, orca, homes: Homes) -> None:
+        self._orca = orca
+        self._homes = homes
+        self._crews: dict[str, tuple[float, dict]] = {}
+        #: The engine's Layers (doors.py sets it): its defaults per app mark and pin the chat's default model/effort.
+        self.layers = None
+
+    def __getattr__(self, name):
+        return getattr(self._orca, name)
+
+    # ── which home ───────────────────────────────────────────────────────────
+
+    def _home(self, session_id: str):
+        split = split_chat_id(session_id)
+        if split is None:
+            return None, None, None
+        home_id, session = split
+        home = self._homes.connected(home_id)
+        if home is None:
+            raise OrcaCallError(f"{home_id} is not connected to Fire right now.")
+        return home_id, home, session
+
+    async def _chat_state(self, home, session: str) -> tuple[str, dict]:
+        client = home.link.client
+        try:
+            if session not in client.states:
+                await client.subscribe(session)
+            state = client.states.get(session) or {}
+            channel = state.get("defaultChat") or ((state.get("chats") or [{}])[0] or {}).get("resource")
+            if not channel:
+                raise OrcaCallError("The home's session has no chat.")
+            if channel not in client.states:
+                await client.subscribe(channel)
+        except HomeRpcError as exc:
+            # The app couldn't open the chat (an ACP agent refusing session/load, say): its words, never a crash.
+            raise OrcaCallError(f"The app couldn't open this chat: {exc.message or exc}") from exc
+        return channel, client.states.get(channel) or {}
+
+    def _refuse(self, home_id: str, what: str) -> str | None:
+        return None if self._homes.allows(home_id, what) else HELD_BACK.format(home=home_id)
+
+    @staticmethod
+    def _read_only(home, session: str, state: dict) -> str | None:
+        """A chat its app marks read-only (``interactivity: "read-only"``), and nothing else. Zero rules: Fire
+        decides nothing about who may write a chat; the app says, and it's shown as it says."""
+        if state.get("interactivity") == "read-only":
+            return "This chat is read-only: its app marks it so."
+        return None
+
+    # ── reads ────────────────────────────────────────────────────────────────
+
+    def home_chats(self) -> list[ChatInfo]:
+        chats = []
+        for home_id, home in self._homes.homes.items():
+            if self._homes.connected(home_id) is None:
+                continue
+            agent = (home.entry or {}).get("agent") or home_id
+            for summary in home.link.sessions.values():
+                if (summary.get("_meta") or {}).get("saint-elmo/check"):
+                    continue
+                state, _ = tree_state(summary)
+                chats.append(ChatInfo(session_id=chat_id(home_id, summary["resource"]),
+                                      title=short_title(summary.get("title")), agent=agent,
+                                      worktree=_folder(summary), state=state, is_active=False))
+        return chats
+
+    async def list_chats(self) -> list[ChatInfo]:
+        """Orca's chats and every connected home's. Orca off or away never takes the other apps' chats with it (the lane
+        selects from this list)."""
+        try:
+            orca = await self._orca.list_chats()
+        except OrcaUnavailable:
+            orca = []
+        return orca + self.home_chats()
+
+    async def history(self, session_id: str, limit: int = 30) -> dict:
+        home_id, home, session = self._home(session_id)
+        if home is None:
+            return await self._orca.history(session_id, limit)
+        _, state = await self._chat_state(home, session)
+        return page_of(state, limit, tool_details=self._tool_details(home))
+
+    @staticmethod
+    def _tool_details(home):
+        return (home.link.client.profile or {}).get("toolDetails") == 1
+
+    async def home_tool_detail(self, session_id: str, item_id: str) -> dict | None:
+        """Resolve a scoped history item to the provider's tool call in that chat only."""
+        _, home, session = self._home(session_id)
+        if home is None or not self._tool_details(home):
+            return None
+        turn_id, separator, call_id = item_id.partition(":")
+        if not separator or not call_id:
+            return None
+        _, state = await self._chat_state(home, session)
+        turn = next((turn for turn in [*(state.get("turns") or []), state.get("activeTurn")]
+                     if turn and turn.get("id") == turn_id), None)
+        if turn is None or not any(part.get("kind") == "toolCall"
+                                   and (part.get("toolCall") or {}).get("toolCallId") == call_id
+                                   for part in turn.get("responseParts") or []):
+            return None
+        client = home.link.client
+        try:
+            detail = await client.request("x-saint-elmo/toolDetail", {"session": session, "toolCallId": call_id})
+        except (HomeRpcError, ConnectionError, TimeoutError) as exc:
+            raise OrcaCallError("The app did not return this tool’s detail.") from exc
+        if not isinstance(detail, dict) or not isinstance(detail.get("text"), str):
+            return None
+        return {"text": detail["text"], "partial": detail.get("partial") is True}
+
+    # ── the chat navigator's reads, from the engine's mirror (the whole chat channel) ──
+
+    async def home_outline(self, session_id: str) -> dict | None:
+        """A home chat's outline, as Orca's conversationOutline answers it: every user message, oldest first, with a
+        preview and its reply's opening. Read from the engine's mirror, so it never goes to Orca. None: not a home chat."""
+        home_id, home, session = self._home(session_id)
+        if home is None:
+            return None
+        _, state = await self._chat_state(home, session)
+        entries, replies = [], {}
+        for item in page_of(state, 0)["items"]:
+            body = item.get("body") or {}
+            turn = (item.get("turnScope") or {}).get("turnItemId")
+            text = "".join(str(b.get("text") or "") for b in body.get("blocks") or [] if isinstance(b, dict))
+            if body.get("kind") == "message" and body.get("role") == "user":
+                entries.append({"itemId": item["itemId"], "sequence": item["sequence"], "preview": text[:200],
+                                "imageCount": 0, **({"turnKey": turn} if turn else {})})
+            elif body.get("kind") == "message" and body.get("role") == "assistant" and turn and text and turn not in replies:
+                replies[turn] = text[:200]
+        for entry in entries:
+            if entry.get("turnKey") in replies:
+                entry["reply"] = replies[entry["turnKey"]]
+        return {"sessionId": session_id, "entries": entries, "omittedEntries": 0}
+
+    async def home_older(self, session_id: str, before: int, limit: int) -> dict | None:
+        """A home chat's items just before a sequence, oldest first, from the engine's mirror (the navigator's jump and
+        "Load earlier"), shaped as navigator.older_page's. None: not a home chat."""
+        from fire_engine.orca_chat import normalize_item
+
+        home_id, home, session = self._home(session_id)
+        if home is None:
+            return None
+        _, state = await self._chat_state(home, session)
+        older = [i for i in page_of(state, 0, tool_details=self._tool_details(home))["items"]
+                 if i["sequence"] < int(before)]
+        chunk = older[-max(1, min(int(limit), 200)):]
+        return {"sessionId": session_id, "items": [normalize_item(i) for i in chunk], "hasOlder": len(older) > len(chunk),
+                "oldestSequence": chunk[0]["sequence"] if chunk else None}
+
+    # ── who runs whom (x-saint-elmo/crew) ──────────────────────────────────
+
+    def invalidate_crew(self, home_id: str) -> None:
+        self._crews.pop(home_id, None)
+
+    async def crews(self, *, max_age: float = CREW_TTL_S) -> dict[str, dict]:
+        """Each connected home's crew, for the homes that offer it (passed and granted), keyed by the panel's ids:
+        ``{<home>~<id>: CrewSnapshot}``, every id in the rows mapped to ``<home>~<id>``, rows marked source "home"."""
+        out: dict[str, dict] = {}
+        for home_id in list(self._homes.homes):
+            home = self._homes.connected(home_id)
+            if home is None or not self._homes.allows(home_id, "crew"):
+                continue
+            cached = self._crews.get(home_id)
+            if cached is None or time.monotonic() - cached[0] >= max_age:
+                cached = (time.monotonic(), await self._home_crew(home_id, home))
+                self._crews[home_id] = cached
+            out.update(cached[1])
+        return out
+
+    async def _home_crew(self, home_id: str, home) -> dict[str, dict]:
+        listed = [uri for uri, summary in home.link.sessions.items()
+                  if uri.startswith("ahp-session:/") and not ((summary or {}).get("_meta") or {}).get("saint-elmo/check")]
+        gate = asyncio.Semaphore(CREW_AT_ONCE)
+
+        async def ask(uri: str):
+            # One chat per session (the contract): ahp-session:/<id> holds ahp-chat:/<id>.
+            channel = "ahp-chat:/" + uri.split(":/", 1)[1]
+            async with gate:
+                try:
+                    answer = await asyncio.wait_for(home.link.client.request("x-saint-elmo/crew", {"channel": channel}),
+                                                    CREW_TIMEOUT_S)
+                except Exception as exc:  # a busy or refusing chat: no crew rather than a wrong one
+                    logger.info("homes: %s did not answer the crew of %s (%s)", home_id, uri, exc)
+                    return uri, None
+            return uri, answer
+
+        answers = await asyncio.gather(*(ask(uri) for uri in listed[:CREW_MAX_CHATS]))
+        out: dict[str, dict] = {}
+        for uri, answer in answers:
+            snapshot = _crew_in_panel_ids(home_id, answer)
+            if snapshot is not None:
+                out[chat_id(home_id, uri)] = snapshot
+        return out
+
+    async def item_at(self, session_id: str, sequence: int) -> dict | None:
+        if split_chat_id(session_id) is None:
+            return await self._orca.item_at(session_id, sequence)
+        page = await self.history(session_id, 10_000)
+        return next((i for i in page["items"] if i.get("sequence") == sequence), None)
+
+    async def chat_options(self, session_id: str) -> dict:
+        home_id, home, session = self._home(session_id)
+        if home is None:
+            return await self._orca.chat_options(session_id)
+        _, state = await self._chat_state(home, session)
+        return self._options_view(session_id, home_id, home, session, state)
+
+    async def chat_options_summary(self, session_id: str) -> dict:
+        if split_chat_id(session_id) is None:
+            read = getattr(self._orca, "chat_options_summary", self._orca.chat_options)
+            return await read(session_id)
+        return await self.chat_options(session_id)
+
+    def mirrored_options(self, home_id: str) -> dict[str, dict]:
+        """Options of the chats already mirrored by the home link, with no new subscriptions."""
+        home = self._homes.connected(home_id)
+        if home is None:
+            return {}
+        states = home.link.client.states
+        views = {}
+        for session in home.link.sessions.keys() & states.keys():
+            state = states[session]
+            channel = state.get("defaultChat") or ((state.get("chats") or [{}])[0] or {}).get("resource")
+            if channel in states:
+                session_id = chat_id(home_id, session)
+                views[session_id] = self._options_view(session_id, home_id, home, session, states[channel])
+        return views
+
+    def _options_view(self, session_id: str, home_id: str, home, session: str, state: dict) -> dict:
+        root = home.link.client.states.get("ahp-root://") or {}
+        props = ((state.get("config") or {}).get("schema") or {}).get("properties") or {}
+        # The Effort row: the chat's own effort setting, its values and labels (every model offers the same ones).
+        effort = props.get("effort") if isinstance(props.get("effort"), dict) else {}
+        efforts = _choices(effort)
+        # The default for new chats of this app: Fire's pin (fire_engine/app_defaults.py), else the app's own.
+        scope = self.layers.chat_scope(session_id) if self.layers is not None else None
+        if scope and self.layers.app_holds_default(home):  # the app saves any model set on it as its own (Cursor)
+            scope = None
+        pinned = self.layers.defaults.get(scope) if scope else {}
+        listed = [m for agent in root.get("agents") or [] for m in agent.get("models") or []]
+        ids = [m.get("id") for m in listed]
+        app_default = next((a.get("_meta", {}).get("saint-elmo/defaultModel") for a in root.get("agents") or []
+                            if isinstance(a.get("_meta"), dict) and a["_meta"].get("saint-elmo/defaultModel")), None)
+        default_model = pinned.get("model") if pinned.get("model") in ids else app_default if app_default in ids else None
+        default_effort = pinned.get("effort") if pinned.get("effort") in [e["value"] for e in efforts] else effort.get("default")
+        models = [{"id": m.get("id"), "label": m.get("name") or m.get("id"),
+                   "isDefault": m.get("id") == default_model if default_model else i == 0,
+                   "efforts": [e["value"] for e in efforts], "effortOptions": efforts,
+                   "defaultEffort": default_effort, "description": None, "supportsFastMode": False}
+                  for i, m in enumerate(listed)]
+        values = (state.get("config") or {}).get("values") or {}
+        # Orca's permission chip and the rest of the app's settings, from the chat's own config.
+        writable = self._read_only(home, session, state) is None
+        permission, settings = chat_settings_view(state, writable=writable)
+        usage = None
+        turns = [*(state.get("turns") or []), *([state["activeTurn"]] if state.get("activeTurn") else [])]
+        for turn in reversed(turns):
+            if turn.get("usage"):
+                usage = turn["usage"]
+                break
+        return {"sessionId": session_id, "agent": (home.entry or {}).get("agent") or home_id,
+                "model": values.get("model"), "effort": values.get("effort"), "fastMode": None,
+                **({"modelEditable": False} if not writable else {}),
+                "permissionMode": values.get("permissions") or values.get("permissionMode"),
+                "reportedPermissionMode": None, "permissionModes": [], "interactionMode": None, "planSupported": False,
+                "models": models, "context": None, "acceptsImages": False,
+                "permission": permission, "settings": settings,
+                # The model menu's "make default" pins: Fire's own default per app (never the app's settings).
+                **({"pinsDefault": True, "pinned": pinned} if scope and self._homes.allows(home_id, "models") else {}),
+                **({"usage": usage} if usage else {})}
+
+    async def chat_where(self, session_id: str) -> dict:
+        home_id, home, session = self._home(session_id)
+        if home is None:
+            return await self._orca.chat_where(session_id)
+        summary = home.link.sessions.get(session) or {}
+        # Read-only chats carry on here: whether a send goes into a live copy (the app offers ``continue``), or the
+        # composer says in one quiet line that it can't.
+        channel, state = await self._chat_state(home, session)
+        read_only = self._read_only(home, session, state)
+        location = {}
+        if self._homes.allows(home_id, "where"):
+            try:
+                reply = await home.link.client.request("x-saint-elmo/where", {"channel": channel}, timeout_s=3)
+                if isinstance(reply, dict):
+                    location = {key: value for key, value in reply.items() if isinstance(value, str)}
+            except (HomeRpcError, ConnectionClosed, OSError):
+                pass  # The session summary still supplies the folder when the optional read fails.
+        path = location.get("path") or _folder(summary) or None
+        name = path or location.get("checkout") or ""
+        folder = PurePosixPath(name.replace("\\", "/"))
+        checkout = folder.name or ("Root" if folder.anchor else None)
+        # A live copy names the chat it continues (its bridge's ``saint-elmo/continues``), so its line says so for as
+        # long as it's open: "Carried on in a live copy of …; the app's own chat is untouched."
+        source = (summary.get("_meta") or {}).get("saint-elmo/continues")
+        continues = None
+        if isinstance(source, str) and source.startswith("ahp-session:/"):
+            origin = home.link.sessions.get(source) or {}
+            continues = {"sessionId": chat_id(home_id, source), "title": short_title(origin.get("title"), "a chat"),
+                         "app": str((home.entry or {}).get("name") or home_id)}
+        return {"sessionId": session_id, "machine": None, "checkout": checkout,
+                "kind": None, "path": path, "branch": location.get("branch"), "head": location.get("head"),
+                "worktreeId": location.get("worktreeId"), "home": home_id, "readOnly": read_only,
+                "carriesOn": bool(read_only) and self._homes.allows(home_id, "continue"), "continues": continues}
+
+    async def read_only_reason(self, session_id: str) -> str | None:
+        """Why a send to this chat of another app is refused (one writer per chat), in words; None when it can be
+        written to, or for Orca's own chats."""
+        home_id, home, session = self._home(session_id)
+        if home is None:
+            return None
+        _, state = await self._chat_state(home, session)
+        return self._read_only(home, session, state)
+
+    # ── writes ───────────────────────────────────────────────────────────────
+
+    async def queue_follow_ups(self) -> bool:
+        return await self._orca.queue_follow_ups()
+
+    async def send(self, session_id: str, text: str, *, queue: bool = False, attachments: list | None = None) -> SendReceipt:
+        try:
+            home_id, home, session = self._home(session_id)
+        except OrcaCallError as exc:
+            return SendReceipt(ok=False, client_operation_id="", user_item_id="", error=str(exc), worded=True)
+        if home is None:
+            if attachments:
+                return await self._orca.send(session_id, text, queue=queue, attachments=attachments)
+            return await self._orca.send(session_id, text, queue=queue)
+        refusal = self._refuse(home_id, "drive")
+        blocks: list[dict] = []
+        if refusal is None and attachments:
+            # Every layer for any app (fire_engine/homes/layers.py): the files go as AHP's Message.attachments, only
+            # this chat's own uploads or files of its folder, and only when its app takes attachments.
+            layers = getattr(self, "layers", None)
+            if layers is None or not self._homes.allows(home_id, "attachments"):
+                refusal = HELD_BACK.format(home=home_id)
+            else:
+                blocks = layers.attachment_blocks(session_id, attachments)
+                if not blocks:
+                    refusal = "None of those files belong to this chat, so nothing was sent."
+        if refusal:
+            return SendReceipt(ok=False, client_operation_id="", user_item_id="", error=refusal, worded=True)
+        channel, state = await self._chat_state(home, session)
+        refusal = self._read_only(home, session, state)
+        if refusal:
+            return SendReceipt(ok=False, client_operation_id="", user_item_id="", error=refusal, worded=True)
+        message = {"text": text, "origin": {"kind": "user"}, **({"attachments": blocks} if blocks else {})}
+        client = home.link.client
+        turn_id = f"me-{uuid.uuid4().hex[:12]}"
+        waiting = bool(state.get("activeTurn"))
+        steer = waiting and not queue and self._homes.allows(home_id, "steer")
+        action = ({"type": "chat/pendingMessageSet", "kind": "steering" if steer else "queued", "id": turn_id,
+                   "message": message} if waiting else
+                  {"type": "chat/turnStarted", "turnId": turn_id, "startedAt": _iso_now(), "message": message})
+        seq = await client.dispatch(channel, action)
+        try:
+            echo = await _confirm_write(client, seq, "sending the prompt", 80 if not waiting else 15)
+        except OrcaCallError as exc:
+            return SendReceipt(ok=False, client_operation_id=f"{home_id}:{seq}", user_item_id="", error=str(exc), worded=True)
+        native_item = ((echo.get("action") or {}).get("_meta") or {}).get("saint-elmo/userItemId")
+        return SendReceipt(ok=True, client_operation_id=f"{home_id}:{seq}",
+                           user_item_id=native_item if isinstance(native_item, str) else f"{turn_id}:user",
+                           error=None, queued={"messageId": turn_id, "state": "waiting"} if waiting and not steer else None)
+
+    async def cancel(self, session_id: str) -> dict:
+        home_id, home, session = self._home(session_id)
+        if home is None:
+            return await self._orca.cancel(session_id)
+        refusal = self._refuse(home_id, "drive")
+        if refusal:
+            raise OrcaCallError(refusal)
+        channel, state = await self._chat_state(home, session)
+        refusal = self._read_only(home, session, state)
+        if refusal:
+            raise OrcaCallError(refusal)
+        active = state.get("activeTurn")
+        if not active:
+            return {"value": {"cancelled": False}}
+        # AHP requires the turn's duration on chat/turnCancelled (a bridge on AHP's reducers can't apply it without one):
+        # from the turn's own start, as the check sends it.
+        started = _ms(active.get("startedAt"))
+        duration = max(0, int(time.time() * 1000) - started) if started else 0
+        client = home.link.client
+        turn_id = active["id"]
+        seq = await client.dispatch(channel, {"type": "chat/turnCancelled", "turnId": turn_id, "duration": duration})
+
+        def stopped(c):
+            return any(turn.get("id") == turn_id and turn.get("state") == "cancelled"
+                       for turn in (c.states.get(channel) or {}).get("turns") or [])
+
+        await _confirm_write(client, seq, "stopping the turn", 18, stopped)
+        return {"value": {"cancelled": True}}
+
+    async def respond_approval(self, session_id: str, item_id: str, expected_revision: int, option_id: str) -> dict:
+        home_id, home, session = self._home(session_id)
+        if home is None:
+            return await self._orca.respond_approval(session_id, item_id, expected_revision, option_id)
+        refusal = self._refuse(home_id, "answer")
+        if refusal:
+            raise OrcaCallError(refusal)
+        channel, state = await self._chat_state(home, session)
+        refusal = self._read_only(home, session, state)
+        if refusal:
+            raise OrcaCallError(refusal)
+        active = state.get("activeTurn") or {}
+        call = next((p.get("toolCall") for p in active.get("responseParts") or []
+                     if p.get("kind") == "toolCall" and f"{active.get('id')}:{(p.get('toolCall') or {}).get('toolCallId')}:approval" == item_id), None)
+        if not call or call.get("status") != "pending-confirmation":
+            raise OrcaCallError("That approval is no longer waiting.")
+        option = next((o for o in call.get("options") or [] if o.get("id") == option_id), None)
+        if option is None:
+            raise OrcaCallError("That approval choice is no longer available.")
+        client = home.link.client
+        seq = await client.dispatch(channel, {"type": "chat/toolCallConfirmed", "turnId": active["id"],
+                                               "toolCallId": call["toolCallId"], "approved": option.get("kind", "approve") == "approve",
+                                               "confirmed": "user-action", "selectedOptionId": option_id})
+        await _confirm_write(client, seq, "the approval answer", SETTING_ECHO_S)
+        return {"value": {"ok": True}}
+
+    async def queued_message(self, session_id: str, action: str, message_id: str, fields: dict | None = None) -> dict:
+        home_id, home, session = self._home(session_id)
+        if home is None:
+            return await self._orca.queued_message(session_id, action, message_id, fields)
+        refusal = self._refuse(home_id, "drive")
+        if refusal:
+            raise OrcaCallError(refusal)
+        channel, state = await self._chat_state(home, session)
+        refusal = self._read_only(home, session, state)
+        if refusal:
+            raise OrcaCallError(refusal)
+        waiting = next((m for m in state.get("queuedMessages") or [] if m.get("id") == message_id), None)
+        if action == "delete" and waiting:
+            await home.link.client.dispatch(channel, {"type": "chat/pendingMessageRemoved", "kind": waiting.get("kind", "queued"),
+                                                      "id": message_id})
+            return {"value": {"ok": True}}
+        if action == "resume" and self._homes.allows(home_id, "queuePause"):  # Resume after a Stop (queuePause)
+            await asyncio.wait_for(home.link.client.request("x-saint-elmo/queueResume", {"channel": channel}), 15.0)
+            return {"value": {"ok": True}}
+        if action == "send" and waiting and self._homes.allows(home_id, "steer"):
+            await home.link.client.dispatch(channel, {"type": "chat/pendingMessageSet", "kind": "steering",
+                                                      "id": message_id, "message": waiting.get("message")})
+            return {"value": {"ok": True}}
+        raise OrcaCallError(f"{home_id} doesn't take that from Fire yet.")
+
+    async def set_chat_option(self, session_id: str, key: str, value: str) -> dict:
+        home_id, home, session = self._home(session_id)
+        if home is None:
+            return await self._orca.set_chat_option(session_id, key, value)
+        if key in ("default:model", "default:effort"):  # a pin: Fire's default for this app's new chats, not the chat's
+            return await self._pin_default(session_id, key.partition(":")[2], value)
+        refusal = self._refuse(home_id, "settings")
+        if refusal:
+            raise OrcaCallError(refusal)
+        channel, state = await self._chat_state(home, session)
+        refusal = self._read_only(home, session, state)
+        if refusal:
+            raise OrcaCallError(refusal)
+        if key == "permissionMode":  # Orca's chip's key: the chat's own permission setting, as its app names it
+            permission, _ = chat_settings_view(state, writable=True)
+            key = permission["key"] if permission else key
+        client = home.link.client
+        seq = await client.dispatch(channel, {"type": "chat/configChanged", "config": {key: value}})
+        if key == "remember:model":
+            await _confirm_write(client, seq, "saving the model", 40)
+            return {"ok": True, "key": key, "value": value, "options": await self.chat_options(session_id)}
+        # The app's answer is what counts: its refusal comes back in its own words; no echo in time is a yes.
+        try:
+            echo = (await client.wait_for(lambda c: c.echo_of(seq), SETTING_ECHO_S))[0]
+        except asyncio.TimeoutError:
+            echo = {}
+        if echo.get("rejectionReason"):
+            raise OptionRefused(str(echo["rejectionReason"]), by_orca=True)
+        return {"ok": True, "key": key, "value": value, "options": await self.chat_options(session_id)}
+
+    async def _pin_default(self, session_id: str, key: str, value: str) -> dict:
+        """Make the chat's model (or effort) the default for new chats of its app; writes nothing of the app's."""
+        scope = self.layers.chat_scope(session_id) if self.layers is not None else None
+        _, home, _ = self._home(session_id)
+        if scope is None or self.layers.app_holds_default(home):
+            raise OrcaCallError("Fire keeps no default for this chat's app: the app keeps its own.")
+        options = await self.chat_options(session_id)
+        allowed = ({m["id"] for m in options["models"]} if key == "model" else
+                   {e["value"] for m in options["models"][:1] for e in m.get("effortOptions") or []})
+        if value and value not in allowed:
+            raise OrcaCallError(f"{value!r} is not one of this app's {key} choices.")
+        self.layers.defaults.pin(scope, key, value or None)
+        logger.info("default: %s %s = %s (from %s)", scope, key, value, session_id)
+        return {"ok": True, "key": f"default:{key}", "value": value, "options": await self.chat_options(session_id)}
+
+
+def page_of(state: dict, limit: int = 30, *, tool_details: bool = False) -> dict:
+    """A contract chat's state as the history page the lane diffs (Orca's item shapes), newest ``limit`` items."""
+    items: list[dict] = []
+    actionable: list[str] = []
+    turns = list(state.get("turns") or [])
+    active = state.get("activeTurn")
+    latest = None
+    for turn, running in [*((t, False) for t in turns), *([(active, True)] if active else [])]:
+        turn_id = str(turn.get("id"))
+        started = _ms(turn.get("startedAt"))
+        if running:
+            body = {"kind": "turn", "state": "running", "outcome": None, "startedAt": started}
+        else:
+            ended = turn.get("state")
+            outcome = (turn.get("_meta") or {}).get("saint-elmo/turnOutcome") or {
+                "complete": "success", "cancelled": "cancellation"}.get(ended, "error")
+            finished = (started or 0) + int(turn.get("duration") or 0) or started or 1
+            state_name = {"complete": "completed", "cancelled": "interrupted"}.get(ended, ended or "error")
+            body = {"kind": "turn", "state": state_name, "outcome": outcome,
+                    "startedAt": started, "completedAt": finished}
+        turn_item = {"itemId": turn_id, "body": body, "observedAt": started}
+        items.append(turn_item)
+        latest = {"itemId": turn_id, "turn": body}
+        scope = {"kind": "turn", "turnItemId": turn_id}
+        message = turn.get("message") or {}
+        system_message = (message.get("origin") or {}).get("kind") == "systemNotification"
+        role = "system" if system_message else "user"
+        native_item = (message.get("_meta") or {}).get("saint-elmo/nativeItemId")
+        items.append({"itemId": native_item or f"{turn_id}:{role}", "turnScope": scope, "observedAt": started,
+                      "body": {"kind": "message", "role": role, "blocks": [{"type": "text", "text": str(message.get("text") or "")}]}})
+        for part in turn.get("responseParts") or []:
+            kind = part.get("kind")
+            if kind == "markdown":
+                meta = part.get("_meta") or {}
+                items.append({"itemId": f"{turn_id}:{part.get('id')}", "turnScope": scope, "observedAt": started,
+                              **({"nativeItemId": meta["saint-elmo/nativeItemId"]} if "saint-elmo/nativeItemId" in meta else {}),
+                              "body": {"kind": "message", "role": "user" if meta.get("saint-elmo/role") == "user" else "assistant",
+                                       "blocks": [{"type": "text", "text": str(part.get("content") or "")}]}})
+            elif kind == "reasoning":
+                items.append({"itemId": f"{turn_id}:{part.get('id')}", "turnScope": scope, "observedAt": started,
+                              "body": {"kind": "message", "role": "reasoning", "blocks": [{"type": "text", "text": str(part.get("content") or "")}]}})
+            elif kind == "error":  # the app's own words for a failed turn, as Orca draws an error line
+                words = str((part.get("error") or {}).get("message") or "").strip()
+                if words:
+                    items.append({"itemId": f"{turn_id}:{part.get('id') or 'error'}", "turnScope": scope,
+                                  "observedAt": started,
+                                  "body": {"kind": "status", "type": "text", "text": words, "tone": "error"}})
+            elif kind == "toolCall":
+                call = part.get("toolCall") or {}
+                status = call.get("status")
+                tool_state = TOOL_STATES.get(status, "running")
+                if status == "completed" and call.get("success") is False:
+                    tool_state = "failed"
+                items.append({"itemId": f"{turn_id}:{call.get('toolCallId')}", "turnScope": scope, "observedAt": started,
+                              "body": {"kind": "tool-call", "name": call.get("displayName") or call.get("toolName"),
+                                       "state": tool_state, "input": call.get("toolInput") or _text(call.get("invocationMessage")),
+                                       **({"detailAvailable": True} if tool_details and status == "completed" else {})}})
+                if call.get("options") and (status == "pending-confirmation" or call.get("confirmed") == "user-action"):
+                    approval_id = f"{turn_id}:{call.get('toolCallId')}:approval"
+                    pending = status == "pending-confirmation" and running
+                    chosen = (call.get("selectedOption") or {}).get("id")
+                    items.append({"itemId": approval_id, "turnScope": scope, "observedAt": started, "body": {
+                        "kind": "approval", "title": _text(call.get("confirmationTitle")) or _text(call.get("invocationMessage")),
+                        "detail": call.get("toolInput"),
+                        "options": [{"id": o.get("id"), "label": o.get("label"), "kind": o.get("kind")} for o in call.get("options") or []],
+                        "resolution": {"state": "pending"} if pending else {"state": "resolved", "selectedOptionId": chosen}},
+                        **({"nativeItemId": call["_meta"]["saint-elmo/nativeItemId"]}
+                           if "saint-elmo/nativeItemId" in (call.get("_meta") or {}) else {})})
+                    if pending:
+                        actionable.append(approval_id)
+    for sequence, item in enumerate(items):
+        item["sequence"] = sequence
+        item["revision"] = _revision(item["body"])
+    waiting = [m for m in state.get("queuedMessages") or [] if m.get("kind", "queued") == "queued"]
+    queue = (state.get("_meta") or {}).get("saint-elmo/queue") or {}
+    pause = queue.get("queuePause")
+    queued = [{"messageId": m.get("id"), "position": i, "state": "waiting",
+               "body": {"blocks": [{"type": "text", "text": str((m.get("message") or {}).get("text") or "")}]}}
+              for i, m in enumerate(waiting)]
+    return {"items": items[-limit:] if limit else items, "latestTurn": latest or {}, "working": bool(active),
+            "actionablePromptIds": actionable, "queuedMessages": queued, "queuePause": pause,
+            "nextQueuedMessageId": queue.get("nextQueuedMessageId") if queue else (queued[0]["messageId"] if queued else None), "epoch": "home", "fence": None}
+
+
+__all__ = ["HomesChat", "page_of"]
+
+
+def _panel_id(home_id: str, value):
+    """A home's own id (a session or chat URI) as the panel's ``<home>~<id>``; anything else stays as the home said it."""
+    if isinstance(value, str) and (value.startswith("ahp-session:/") or value.startswith("ahp-chat:/")):
+        return chat_id(home_id, "ahp-session:/" + value.split(":/", 1)[1])
+    return value
+
+
+def _crew_in_panel_ids(home_id: str, answer) -> dict | None:
+    """A home's CrewSnapshot with the panel's ids and each row's source, or None when it isn't one."""
+    if not isinstance(answer, dict) or answer.get("status") not in ("ok", "unknown"):
+        return None
+    sections = answer.get("sections")
+    if not isinstance(sections, dict) or not all(isinstance(sections.get(k), list) for k in CREW_SECTIONS):
+        return None
+    mapped: dict[str, list] = {}
+    for key in CREW_SECTIONS:
+        rows = []
+        for row in sections[key]:
+            if not isinstance(row, dict) or not isinstance(row.get("partyKey"), str) or row.get("role") not in ("manager", "worker", "peer"):
+                continue
+            row = dict(row)
+            row["partyKey"] = _panel_id(home_id, row["partyKey"])
+            if "sendAddress" in row:
+                row["sendAddress"] = _panel_id(home_id, row["sendAddress"])
+            target = row.get("openTarget")
+            if isinstance(target, dict) and target.get("kind") == "chat":
+                row["openTarget"] = {**target, "sessionId": _panel_id(home_id, target.get("sessionId"))}
+            row["source"] = row.get("source") if row.get("source") in ("home", "user") else "home"
+            rows.append(row)
+        mapped[key] = rows
+    role = "worker" if mapped["managedBy"] else "manager" if mapped["managing"] else None
+    return {"status": answer["status"], "role": role, "sections": mapped}

@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "history-arguments.schema.json",
+  "$defs": {
+    "TerminalResume": {
+      "type": "object", "additionalProperties": false,
+      "properties": {"workspace": {"type": "string", "x-world-kind": "workspace"}}
+    },
+    "SavedTarget": {
+      "type": "object",
+      "properties": {"record": {"type": "string", "minLength": 1, "maxLength": 8192}},
+      "required": ["record"],
+      "additionalProperties": false
+    },
+    "StartHandoff": {
+      "type": "object",
+      "properties": {
+        "record": {"type": "string", "minLength": 1, "maxLength": 8192},
+        "agent": {"type": "string", "minLength": 1},
+        "prompt": {"type": "string", "minLength": 1, "maxLength": 200000},
+        "model": {"type": "string"},
+        "effort": {"type": "string"}
+      },
+      "required": ["record", "agent", "prompt"],
+      "additionalProperties": false
+    },
+    "OpenedChat": {
+      "type": "object",
+      "properties": {
+        "sessionId": {"type": "string", "minLength": 1, "x-world-kind": "chat"},
+        "worktreeId": {"type": "string", "minLength": 1, "x-world-kind": "workspace"}
+      },
+      "required": ["sessionId", "worktreeId"]
+    },
+    "WorkspaceChatStart": {
+      "type": "object",
+      "properties": {
+        "worktree": {"type": "string", "minLength": 1},
+        "agent": {"type": "string", "minLength": 1},
+        "model": {"type": ["string", "null"]},
+        "effort": {"type": ["string", "null"]},
+        "prompt": {"type": ["string", "null"]}
+      },
+      "required": ["agent"]
+    },
+    "WorkspaceChatStarted": {
+      "type": "object",
+      "properties": {"sessionId": {"type": "string", "minLength": 1, "x-world-kind": "chat"}},
+      "required": ["sessionId"]
+    },
+    "List": {
+      "type": "object",
+      "properties": {
+        "limit": {"type": "integer", "minimum": 0},
+        "includeAntigravityIdeSessions": {"type": "boolean"},
+        "unlimited": {"type": "boolean"},
+        "force": {"type": "boolean"},
+        "afterFingerprint": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+        "scopePaths": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 4096}},
+        "scopeOnly": {"type": "boolean"},
+        "executionHostId": {"type": "string", "pattern": "^runtime:.+"}
+      },
+      "additionalProperties": false
+    },
+    "Delete": {
+      "type": "object",
+      "properties": {
+        "agent": {"$ref": "aiVault.schema.json#/$defs/AiVaultSession_24/properties/agent"},
+        "sessionId": {"type": "string", "minLength": 1, "maxLength": 512},
+        "filePath": {"type": "string", "minLength": 1, "maxLength": 4096}
+      },
+      "required": ["agent", "filePath"],
+      "additionalProperties": false
+    }
+  }
+}

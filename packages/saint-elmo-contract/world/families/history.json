@@ -1,0 +1,74 @@
+{
+  "family": "history",
+  "title": "Saved history: transcripts on disk, with or without a live chat",
+  "status": "engine and model: host vault inventory, index status, search and resume/delete commands",
+  "gate": false,
+  "claims": ["aiVault"],
+  "entities": [
+    {"name": "SessionCheckpoint", "schema": "world.schema.json#/$defs/SessionCheckpoint"},
+    {"name": "SessionNavigationNode", "schema": "world.schema.json#/$defs/SessionNavigationNode"},
+    {"name": "VaultRecord", "schema": "world.schema.json#/$defs/VaultRecord", "orca": {"reads": ["aiVault.listSessions"]},
+      "from": [
+        {"stream": "aiVault.listSessions", "records": {"result": "sessions[]"}, "const": {"home": "orca"},
+          "fields": {
+            "accountHome": "accountHome", "accountWslDistro": "accountWslDistro", "id": "id", "machine": "executionHostId",
+            "executionHostPlatform": "executionHostPlatform", "agent": "agent", "nativeId": "sessionId", "title": "title",
+            "titleKind": "titleKind", "cwd": "cwd", "cwdAliases": "cwdAliases", "branch": "branch",
+            "model": "model", "logPath": "filePath", "codexHome": "codexHome", "createdAt": "createdAt",
+            "lastActiveAt": "updatedAt", "modifiedAt": "modifiedAt", "messageCount": "messageCount", "totalTokens": "totalTokens",
+            "previewMessages": "previewMessages", "previewMessagesTruncated": "previewMessagesTruncated", "antigravityOpeningPrompt": "antigravityOpeningPrompt", "antigravityArtifactPath": "antigravityArtifactPath",
+            "firstPrompt": "firstUserPrompt", "recentPrompt": "lastUserPrompt", "queuedMessageCount": "queuedMessageCount", "subagentTranscriptCount": "subagentTranscriptCount",
+            "resumeCommand": "resumeCommand", "subagent": "subagent", "structuredSession": "structuredSession", "hostPairingRevision": "hostPairingRevision",
+            "chat": "structuredSession.sessionId"
+          }}
+      ]},
+    {"name": "VaultSearchIndex", "schema": "world.schema.json#/$defs/VaultSearchIndex", "orca": {"reads": ["aiVault.searchStatus"]},
+      "from": [
+        {"stream": "aiVault.searchStatus", "records": {"result": ""}, "const": {"home": "orca", "id": "index"},
+          "fields": {
+            "enabled": "enabled", "phase": "phase", "filesIndexed": "filesIndexed", "filesDue": "filesDue",
+            "filesFailed": "filesFailed", "degradedRoots": "degradedRoots", "lastReconcileAt": "lastReconcileAt", "lastSweepCompletedAt": "lastSweepCompletedAt",
+            "generation": "generation", "supportedAgents": "supportedAgents", "supportsQoderHistory": "supportsQoderHistory", "supportsJcodeHistory": "supportsJcodeHistory",
+            "messagesIndexed": "messagesIndexed", "sessionsByAgent": "sessionsByAgent"
+          }}
+      ]},
+    {"name": "VaultSearchHit", "schema": "world.schema.json#/$defs/VaultSearchHit", "orca": {"reads": ["aiVault.searchSessions"]}, "note": "Use GET /api/world with query. The command also exposes the page cursor, generation and host coverage.",
+      "from": [
+        {"stream": "aiVault.searchSessions", "records": {"result": "hits[]"}, "const": {"home": "orca"},
+          "fields": {
+            "agent": "agent", "nativeId": "sessionId", "title": "title", "cwd": "cwd",
+            "branch": "branch", "lastActiveAt": "updatedAt", "messageCount": "messageCount", "score": "score",
+            "transcript": "source", "evidence": "evidence", "accountHome": "accountHome", "accountWslDistro": "accountWslDistro",
+            "machine": "executionHostId", "resumeCommand": "resumeCommand", "structuredSession": "structuredSession"
+          }}
+      ]}
+  ],
+  "commands": [
+    {"name": "history.list", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "aiVault.listSessions"}, "ahp": {"capability": "closeReopen", "uses": ["x-saint-elmo/closed"]}, "engine": "GET /api/tree", "ui": {"file": "packages/orca-client/src/orca-tree.ts", "uses": "closed"}, "status": "done"},
+    {"name": "history.preview", "authority": "home", "target": "chat", "effect": "read", "orca": {"methods": ["aiVault.listSessions", "aiVault.resolveSessionTitles"]}, "engine": "GET /api/chats/{session_id}/closed-preview", "ui": {"file": "packages/chat-lifecycle/src/LiveChatActions.tsx", "uses": "closedChatPreview(id)"}, "status": "done"},
+    {"name": "history.revealSavedLocation", "authority": "door", "target": "chat", "effect": "write", "engine": "POST /api/chats/{session_id}/reveal-saved-location", "ui": {"file": "packages/orca-client/src/live-chat-controls.ts", "uses": "chat(id, 'reveal-saved-location')"}, "status": "done", "note": "The scoped saved record supplies the local path.", "agency": true, "agencyRule": "A1"},
+    {"name": "history.search", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "aiVault.searchSessions"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "history.resume", "authority": "home", "target": "vaultRecord", "effect": "write", "orca": {"method": "aiVault.prepareSessionResume"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "history.resumeInTerminal", "authority": "home", "target": "vaultRecord", "targetArgument": "record", "effect": "write", "userOnly": true, "orca": {"methods": ["aiVault.listSessions", "worktree.list", "folderWorkspace.list", "aiVault.prepareSessionResume", "settings.getAgentLaunch", "session.tabs.createTerminal"]}, "engine": "POST /api/history/resume-terminal", "params": "history-arguments.schema.json#/$defs/TerminalResume", "result": "world.schema.json#/$defs/TerminalResume", "status": "done"},
+    {"name": "history.delete", "authority": "home", "target": "vaultRecord", "params": "history-arguments.schema.json#/$defs/Delete", "result": "aiVault.schema.json#/$defs/aiVault.deleteSession", "effect": "destructive", "orca": {"method": "aiVault.deleteSession"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "confirm": "human", "agency": true, "agencyRule": "C1"},
+    {"name": "aiVault.searchSessions", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "aiVault.searchSessions"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "aiVault.searchStatus", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "aiVault.searchStatus"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "aiVault.resolveSessionTitles", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "aiVault.resolveSessionTitles"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "aiVault.listSessions", "authority": "home", "target": "none", "params": "history-arguments.schema.json#/$defs/List", "effect": "read", "orca": {"method": "aiVault.listSessions"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "aiVault.setSearchEnabled", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "aiVault.setSearchEnabled"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "note": "Orca requires its paired device’s settings-write authority. No local-socket fallback.", "agency": false, "agencyRule": "R6"},
+    {"name": "aiVault.prepareSessionResume", "authority": "home", "target": "vaultRecord", "effect": "write", "orca": {"method": "aiVault.prepareSessionResume"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "aiVault.deleteSession", "authority": "home", "target": "vaultRecord", "params": "history-arguments.schema.json#/$defs/Delete", "result": "aiVault.schema.json#/$defs/aiVault.deleteSession", "effect": "destructive", "orca": {"method": "aiVault.deleteSession"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "confirm": "human", "agency": true, "agencyRule": "C1"}
+  ],
+  "events": [
+  ],
+  "later": {
+    "aiVault.prepareSessionHandoff": "Later, feature rewind-handoff: Rewind checkpoints and hand-off of a chat to another agent. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "aiVault.prepareSessionHandoffPrompt": "Later, feature rewind-handoff: Rewind checkpoints and hand-off of a chat to another agent. New since Orca 1.4.255; Fire maps it when that feature lands."
+  },
+  "out": {},
+  "notes": [
+    "Wave 3 leaves cross-host/account index visibility, deletion confirmation and resume/replace or terminal placement to the eventual surface. Fire forwards scope filters and index consent to Orca.",
+    "Changing index consent requires an authenticated paired Orca client. The desktop clear-index action has no independent headless RPC.",
+    "The resume command prepares a provider target. Launch and tab placement are owned by the chat and placement families."
+  ]
+}

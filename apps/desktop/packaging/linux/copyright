@@ -1,0 +1,37 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Fire
+Upstream-Contact: Elco <fire@dearsaintelmo.com>
+Source: https://elementarycomplexity.com/fire
+
+Files: *
+Copyright: 2025-2026 Elco
+License: AGPL-3.0-only
+ This program is free software: you can redistribute it and/or modify it under
+ the terms of the GNU Affero General Public License as published by the Free
+ Software Foundation, version 3.
+ .
+ This program is distributed in the hope that it will be useful, but WITHOUT
+ ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more
+ details: https://www.gnu.org/licenses/agpl-3.0.html
+Comment:
+ The code, libraries and fonts Fire carries from other projects, with their
+ licenses, are listed in /opt/Fire/resources/THIRD-PARTY-NOTICES.md.
+ .
+ The connection kit (saint_elmo_kit) and the example bridges are Fire's own
+ under the MIT license, each with its LICENSE file.
+ .
+ The Fire name, logo and art are reserved and not under this license: see
+ TRADEMARKS.md in Fire's source.
+
+Files: opt/Fire/fire-desktop opt/Fire/*.so opt/Fire/*.pak opt/Fire/*.bin opt/Fire/*.dat opt/Fire/chrome-sandbox opt/Fire/chrome_crashpad_handler opt/Fire/locales/*
+Copyright: 2013-2026 GitHub Inc. and the Electron contributors; The Chromium Authors
+License: MIT and BSD-3-Clause and other
+ Electron is MIT-licensed (/opt/Fire/LICENSE.electron.txt). Chromium and the
+ libraries it bundles carry their own licenses, listed in full in
+ /opt/Fire/LICENSES.chromium.html.
+
+Files: opt/Fire/resources/helpers/*
+Copyright: 2023-2026 Astral Software Inc.
+License: MIT or Apache-2.0
+ uv, the Python installer Fire sets itself up with.

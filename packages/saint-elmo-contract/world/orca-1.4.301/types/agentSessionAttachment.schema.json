@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "agentSessionAttachment",
+  "$defs": {
+    "Object_1": {
+      "type": "object",
+      "properties": {
+        "snapshot": {
+          "type": "string"
+        },
+        "size": {
+          "type": "number"
+        },
+        "contentBase64": {
+          "type": "string"
+        },
+        "bytesRead": {
+          "type": "number"
+        },
+        "eof": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "snapshot",
+        "size",
+        "contentBase64",
+        "bytesRead",
+        "eof"
+      ]
+    },
+    "Object_2": {
+      "type": "object",
+      "properties": {
+        "uploadId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "uploadId"
+      ]
+    },
+    "Object_3": {
+      "type": "object",
+      "properties": {
+        "receivedBytes": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "receivedBytes"
+      ]
+    },
+    "AgentSessionAttachmentUploadCommitResult_4": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "byteLength": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "path",
+        "name",
+        "byteLength"
+      ]
+    },
+    "Object_5": {
+      "type": "object",
+      "properties": {
+        "aborted": {
+          "const": true
+        }
+      },
+      "required": [
+        "aborted"
+      ]
+    },
+    "RuntimeFilePreviewResult_6": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "isBinary": {
+          "type": "boolean"
+        },
+        "isImage": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "mimeType": {
+          "type": "string"
+        },
+        "imageDimensions": {
+          "$ref": "#/$defs/RasterImageDimensions_7"
+        }
+      },
+      "required": [
+        "content",
+        "isBinary"
+      ]
+    },
+    "RasterImageDimensions_7": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ]
+    },
+    "agentSessionAttachment.readTextChunk": {
+      "$ref": "#/$defs/Object_1",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/structured-sessions/attachments/structured-agent-session-attachments.ts:32",
+      "x-bundle-offset": 12622038
+    },
+    "agentSessionAttachment.uploadStart": {
+      "$ref": "#/$defs/Object_2",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/structured-sessions/attachments/structured-agent-session-attachments.ts:41",
+      "x-bundle-offset": 12622221
+    },
+    "agentSessionAttachment.uploadAppend": {
+      "$ref": "#/$defs/Object_3",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/structured-sessions/attachments/structured-agent-session-attachments.ts:50",
+      "x-bundle-offset": 12622400
+    },
+    "agentSessionAttachment.uploadCommit": {
+      "$ref": "#/$defs/AgentSessionAttachmentUploadCommitResult_4",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/structured-sessions/attachments/structured-agent-session-attachments.ts:59",
+      "x-bundle-offset": 12622580
+    },
+    "agentSessionAttachment.uploadAbort": {
+      "$ref": "#/$defs/Object_5",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/structured-sessions/attachments/structured-agent-session-attachments.ts:68",
+      "x-bundle-offset": 12622776
+    },
+    "agentSessionAttachment.read": {
+      "$ref": "#/$defs/RuntimeFilePreviewResult_6",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/structured-sessions/attachments/structured-agent-session-attachments.ts:77",
+      "x-bundle-offset": 12622970
+    }
+  }
+}

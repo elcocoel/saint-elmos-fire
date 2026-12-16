@@ -1,0 +1,12 @@
+{
+  "version":1,"home":"pi","section":"usage","kind":"checks-and-status","families":["agents"],
+  "header":{"title":"Session Statistics","refresh":"Refresh usage","scopeLabel":"Session","revisionLabel":"Revision"},
+  "collections":[{"family":"agents","entity":"sessionUsage","scope":"chat","scopeKind":"chat","mode":"metrics",
+    "items":"metrics","fields":{"title":"title","state":"state"},
+    "row":{"id":["id"],"title":"name","display":"display","machineTitle":"machineTitle","machineValue":"machineValue","valueMark":"valueMark","value":{"field":"value","unit":"","total":"total"}}}],
+  "vocabulary":{"statuses":{},"totals":[]},
+  "states":{"noTarget":{"title":"Select a session."},"empty":{"title":"No usage recorded for this session."},
+    "refreshing":{"title":"Loading usage…"},"failed":{"title":"Pi could not refresh usage."},
+    "stale":{"title":"These measurements may be out of date."},"unavailable":{"title":"Session Statistics is unavailable."},
+    "detailLoading":{"title":"Loading details…"},"detailEmpty":{"title":"No details."},"detailFailed":{"title":"Details are unavailable."}}
+}

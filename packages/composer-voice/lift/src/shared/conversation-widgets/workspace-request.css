@@ -1,0 +1,81 @@
+/* The "Choose a workspace" card. Tokens only — the sibling widgets carry
+   their spacing as Tailwind arbitrary values and are grandfathered in the
+   design-literal baseline; a new surface should not add to that debt. */
+
+.se-workspace-request {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: var(--border-hairline) solid var(--status-warning-border);
+  background: var(--status-warning-surface);
+  padding: var(--s3) var(--s6);
+  gap: var(--s4);
+}
+
+.se-workspace-request__facts {
+  min-width: 0; /* token-exempt — flex/grid overflow containment */
+}
+
+.se-workspace-request__title {
+  color: var(--status-warning);
+  font-family: var(--font-display);
+  font-size: var(--type-label);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.se-workspace-request__line {
+  margin-block-start: var(--s1);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: var(--type-body-sm);
+}
+
+.se-workspace-request__quiet {
+  color: var(--status-warning-quiet);
+}
+
+.se-workspace-request__problem {
+  margin-block-start: var(--s1);
+  color: var(--status-error);
+  font-family: var(--font-body);
+  font-size: var(--type-body-sm);
+}
+
+.se-workspace-request__actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.se-workspace-request__actions button {
+  padding: var(--s2) var(--s3);
+  font-family: var(--font-display);
+  font-size: var(--type-label);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.se-workspace-request__actions button:disabled {
+  cursor: wait;
+  opacity: 0.6; /* token-exempt — the shared disabled-affordance opacity */
+}
+
+.se-workspace-request__choose {
+  background: var(--cta);
+  color: var(--cta-text);
+}
+
+.se-workspace-request__choose:hover:not(:disabled) {
+  background: var(--cta-hover);
+}
+
+.se-workspace-request__decline {
+  border: var(--border-hairline) solid var(--border);
+  color: var(--text-primary);
+}
+
+.se-workspace-request__decline:hover:not(:disabled) {
+  background: var(--surface-hover);
+}

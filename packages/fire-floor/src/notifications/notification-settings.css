@@ -1,0 +1,2 @@
+.fm-notification-volume { align-items: center; justify-content: end; }
+.fm-notification-volume > output { min-inline-size: var(--space-8); color: var(--text-secondary); font: var(--type-item); text-align: end; }

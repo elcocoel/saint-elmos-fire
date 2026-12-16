@@ -1,0 +1,236 @@
+/* fire: a layout's floats (render.tsx). A float sits over its row,
+ * column or stack, at its `edge` and `align`, --space-3 in (Herdr's 12 px), sized to its part, framed as our
+ * popovers are (the overlay tokens of .fm-menu). Rows, columns and stacks carry their grid inline; nothing else here. */
+
+.ml-float {
+  position: absolute;
+  z-index: 20;
+  display: flex;
+  max-width: calc(100% - 2 * var(--space-3));
+  max-height: calc(100% - 2 * var(--space-3));
+  overflow: hidden;
+  background: var(--overlay-surface);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+}
+.ml-float[data-edge='top'] { top: var(--space-3); }
+.ml-float[data-edge='bottom'] { bottom: var(--space-3); }
+.ml-float[data-edge='left'] { left: var(--space-3); flex-direction: column; }
+.ml-float[data-edge='right'] { right: var(--space-3); flex-direction: column; }
+/* along a top or bottom edge */
+.ml-float:is([data-edge='top'], [data-edge='bottom'])[data-align='start'] { left: var(--space-3); }
+.ml-float:is([data-edge='top'], [data-edge='bottom'])[data-align='center'] { left: 50%; translate: -50% 0; }
+.ml-float:is([data-edge='top'], [data-edge='bottom'])[data-align='end'] { right: var(--space-3); }
+/* along a left or right edge */
+.ml-float:is([data-edge='left'], [data-edge='right'])[data-align='start'] { top: var(--space-3); }
+.ml-float:is([data-edge='left'], [data-edge='right'])[data-align='center'] { top: 50%; translate: 0 -50%; }
+.ml-float:is([data-edge='left'], [data-edge='right'])[data-align='end'] { bottom: var(--space-3); }
+
+/* peek: a drawer. Only --ml-peek of it shows beside the edge until hovered; then it slides out, one 160 ms ease-out, and
+   back a moment after the pointer leaves (Herdr's `peek`). Reduced motion: it settles at once. */
+.ml-float[data-peek] {
+  transition: transform 160ms ease-out 400ms; /* ui-gate-ok: the standard's 160 ms settle and the drawer's wait before going back */
+}
+.ml-float[data-peek][data-edge='left'] { transform: translateX(calc(var(--ml-peek) - 100% - var(--space-3))); }
+.ml-float[data-peek][data-edge='right'] { transform: translateX(calc(100% + var(--space-3) - var(--ml-peek))); }
+.ml-float[data-peek]:hover, .ml-float[data-peek]:focus-within { transform: none; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) {
+  .ml-float[data-peek] { transition: none; }
+}
+
+/* ── splits (sash.tsx) ── A split's sash is the panel's own element and look (.fm-sash, side-pane/shell.css): the
+   hairline stays as it is, the accent line shows under the hand, and a finger gets the touch size across the edge. The
+   keyboard shows the same line on focus. */
+.fm-sash[data-sash-size='split']:focus-visible { outline: 0; }
+.fm-sash[data-sash-size='split']:focus-visible .fm-sash-line { visibility: visible; }
+
+/* ── a stack's tabs (arrange-view.tsx) ── one row of names over the block shown, the shown one underlined in the accent */
+.ml-tabs {
+  display: flex;
+  min-width: 0;
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+  overflow-x: auto;
+  border-bottom: var(--stroke) solid var(--hairline);
+}
+.ml-tab {
+  flex: none;
+  height: var(--size-control);
+  padding-inline: var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-item);
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: inset 0 calc(-1 * var(--stroke-heavy)) 0 transparent;
+}
+.ml-tab:hover { color: var(--text-primary); }
+.ml-tab[aria-selected='true'] { color: var(--text-primary); box-shadow: inset 0 calc(-1 * var(--stroke-heavy)) 0 var(--accent); }
+.ml-tab:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+
+/* ── arrange mode (arrange-view.tsx) ── each block wears a frame over its cell: its name, menu and close on a head;
+   dragged onto another block, the half it would take (or the whole, for tabs) is lit. */
+.ml-arrange-block {
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--layer-line) + 1);
+  display: flex;
+  flex-direction: column;
+  background: var(--accent-subtle);
+  border: var(--stroke-heavy) dashed var(--accent);
+  cursor: grab;
+  touch-action: none;
+  container: arrange-block / inline-size;
+}
+.ml-arrange-block[data-moving] { cursor: grabbing; opacity: var(--opacity-disabled); }
+.ml-arrange-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  background: var(--overlay-surface);
+  border-bottom: var(--stroke) solid var(--overlay-edge);
+}
+.ml-arrange-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* a block's menu opens over the frames (they sit above the blocks' own layers) */
+:root:has(.ml-arrange-bar) .fm-popup-menu { z-index: var(--layer-menu); }
+/* a narrow block (the rail): its menu and × only, one above the other when they don't fit side by side */
+@container arrange-block (width < 8rem) {
+  .ml-arrange-head { flex-wrap: wrap; justify-content: center; padding-inline: 0; }
+  .ml-arrange-title { display: none; }
+}
+.ml-arrange-block[data-drop]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--accent-subtle);
+  border: var(--stroke-heavy) solid var(--accent);
+}
+.ml-arrange-block[data-drop='left']::after { inset-inline-end: 50%; }
+.ml-arrange-block[data-drop='right']::after { inset-inline-start: 50%; }
+.ml-arrange-block[data-drop='above']::after { inset-block-end: 50%; }
+.ml-arrange-block[data-drop='below']::after { inset-block-start: 50%; }
+.ml-arrange-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--layer-menu);
+  padding: var(--overlay-item-padding);
+  pointer-events: none;
+  background: var(--overlay-surface);
+  color: var(--type-item-tone);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+  font: var(--type-item);
+  transform: translate(-50%, -50%);
+}
+/* at the foot of the window: every block's head (its name, menu and ×) is at its top; under the menus it opens */
+.ml-arrange-bar {
+  position: fixed;
+  bottom: var(--space-3);
+  left: 50%;
+  z-index: var(--layer-window);
+  max-width: calc(100% - 2 * var(--space-3));
+  max-height: calc(100% - 2 * var(--space-3));
+  overflow-y: auto;
+  translate: -50% 0;
+}
+.ml-arrange-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ml-arrange-action { width: auto; }
+.ml-arrange-hint { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+.ml-arrange-list { display: none; flex-direction: column; gap: var(--overlay-gap); padding: 0; list-style: none; }
+/* a phone: the blocks follow one another down the screen, so the bar lists them, each with its menu */
+:root[data-phone] .ml-arrange-block, :root[data-phone] .ml-arrange-hint { display: none; }
+:root[data-phone] .ml-arrange-list { display: flex; }
+:root[data-phone] .ml-arrange-bar { top: calc(var(--fm-safe-top, 0px) + var(--space-3)); bottom: auto; }
+
+/* ── free floats (free-view.tsx, where the door turns them on) ── a pane of its own over the window, flat with a
+   hairline as the desk's panes are; its head (name, ×) drags it and its corner resizes it. Over arrange mode's frames,
+   so it can be dragged onto one to dock. */
+.ml-free {
+  position: absolute;
+  z-index: calc(var(--layer-line) + 2);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface-card);
+  border: var(--stroke) solid var(--hairline);
+  border-radius: var(--overlay-radius);
+}
+.ml-free-head {
+  display: flex;
+  align-items: center;
+  gap: var(--rhythm-label);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: var(--stroke) solid var(--hairline);
+  cursor: grab;
+  touch-action: none;
+}
+.ml-free-head:active { cursor: grabbing; }
+.ml-free-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ml-free-body { display: grid; min-width: 0; min-height: 0; overflow: hidden; }
+.ml-free-corner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--space-3);
+  height: var(--space-3);
+  cursor: nwse-resize;
+  touch-action: none;
+  border-right: var(--stroke-heavy) solid var(--hairline);
+  border-bottom: var(--stroke-heavy) solid var(--hairline);
+}
+
+/* ── wireframe (free-view.tsx) ── each block a flat grey box: its name, its one line, "not built" for a candidate */
+.ml-wire {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--rhythm-label);
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  padding: var(--space-3);
+  background: var(--surface-muted);
+  border: var(--stroke) solid var(--hairline);
+}
+.ml-wire-name { color: var(--text-primary); font: var(--type-item); }
+.ml-wire-line { color: var(--text-secondary); font: var(--type-meta); }
+.ml-wire-tag {
+  padding: 0 var(--space-1);
+  color: var(--text-secondary);
+  font: var(--type-meta);
+  border: var(--stroke) dashed var(--hairline);
+}
+.ml-wire[data-built='no'] { border-style: dashed; }
+/* the bar's Wireframe, pressed while wireframe mode is on */
+.ml-arrange-bar .ml-arrange-action[aria-pressed='true'] { background: var(--accent-subtle); color: var(--accent-text); }

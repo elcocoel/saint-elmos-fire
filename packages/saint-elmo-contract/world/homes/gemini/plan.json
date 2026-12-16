@@ -1,0 +1,19 @@
+{
+  "version":1,"home":"gemini","section":"plan","kind":"checks-and-status","families":["chats"],
+  "header":{"title":"Plan and Tasks","refresh":"Refresh tasks","scopeLabel":"Session","revisionLabel":"Revision"},
+  "collections":[{"family":"chats","entity":"sessionPlan","scope":"chat","scopeKind":"chat","mode":"single",
+    "items":"tasks","fields":{"title":"title","state":"state"},
+    "row":{"id":["id"],"title":"name","status":"status","summaryOnly":true}}],
+  "vocabulary":{"statuses":{
+    "plan":{"label":"Active","tone":"pending","rank":0},
+    "pending":{"label":"Pending","tone":"muted","rank":1},
+    "in_progress":{"label":"In progress","tone":"pending","rank":1},
+    "completed":{"label":"Completed","tone":"success","rank":1},
+    "cancelled":{"label":"Cancelled","tone":"cancelled","rank":1},
+    "blocked":{"label":"Blocked","tone":"warning","rank":1}
+  },"totals":[]},
+  "states":{"noTarget":{"title":"Select a Gemini CLI session."},"empty":{"title":"No plan mode or recorded to-do list."},
+    "refreshing":{"title":"Loading recorded tasks…"},"failed":{"title":"Tasks could not be refreshed."},
+    "stale":{"title":"These tasks may be out of date."},"unavailable":{"title":"Task data is unavailable."},
+    "detailLoading":{"title":"Loading tasks…"},"detailEmpty":{"title":"No task details."},"detailFailed":{"title":"Task details unavailable."}}
+}

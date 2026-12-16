@@ -1,0 +1,35 @@
+name: Bug
+description: Something in Fire doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: [Mac, Windows, Linux, iPhone or iPad]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Fire's version
+      description: Settings › Updates & help
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: The connected app, if the bug is in one of its chats
+      placeholder: Orca, Claude Code, Codex, …
+  - type: textarea
+    id: more
+    attributes:
+      label: Pictures or log lines
+      description: Check them for anything private first. This page is public.

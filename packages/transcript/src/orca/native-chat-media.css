@@ -1,0 +1,123 @@
+/* Ported from stablyai/orca @ ccd4592: the look of components/native-chat/media/images/
+ * NativeChatImageAttachments.tsx (the strip mb-2 flex flex-wrap gap-1.5; each square size-20, rounded-md, bordered,
+ * bg-chat-canvas, its image object-cover, hover border-ring, focus ring-2; the quiet square while far or loading:
+ * a size-4 image glyph over the truncated label, gap-1 px-1.5 text-xs faint; the label-only chip px-2 py-1
+ * gap-1.5 with a size-3.5 glyph).
+ * MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
+ * Changes: every value is a Fire token, with the mapping the earlier ports use (native-chat-notices.css,
+ * native-chat-tool-run.css): text-xs --type-item, the faint tone --type-item-secondary-tone, glyphs
+ * --text-tertiary, borders --edge, ring --border-focus and --shadow-ring, rounded-md --radius-row; Orca's chat
+ * canvas is the transcript's own ground, --background. Sizes as sums of tokens: 80 px is
+ * --s12 + --s8; gap-1.5 is one and a half --space-1. */
+
+.fm-media-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space-1) * 1.5);
+  margin-bottom: var(--space-2);
+}
+
+.fm-media-square {
+  width: calc(var(--s12) + var(--s8));
+  height: calc(var(--s12) + var(--s8));
+  flex-shrink: 0;
+}
+.fm-media-slot { position: relative; }
+
+.fm-media-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: 0 calc(var(--space-1) * 1.5);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-row);
+  background: var(--background);
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item);
+}
+.fm-media-placeholder-icon { width: var(--space-4); height: var(--space-4); flex-shrink: 0; color: var(--text-tertiary); }
+
+.fm-media-chip {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  gap: calc(var(--space-1) * 1.5);
+  padding: var(--space-1) var(--space-2);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-row);
+  background: var(--background);
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item);
+}
+.fm-media-chip-icon { width: var(--icon-menu); height: var(--icon-menu); flex-shrink: 0; color: var(--text-tertiary); }
+
+.fm-media-truncate {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fm-media-thumb {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0;
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-row);
+  background: var(--background);
+  cursor: pointer;
+  transition: border-color var(--duration-snappy) var(--ease-default);
+}
+.fm-media-thumb:hover { border-color: var(--border-focus); }
+.fm-media-thumb:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-media-thumb-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* Agent-side media, ported from Orca @ ccd4592 the same way:
+ * - Images a run's tools read (NativeChatToolRun.tsx: the strip under the run's header, mb-0 mt-1).
+ * - A markdown image (MarkdownImageLightbox.tsx's trigger: my-3 block max-w-full cursor-zoom-in border-0
+ *   bg-transparent p-0 text-left focus-visible:ring-2; NativeChatMarkdownImage.tsx's image: max-h-96 max-w-full
+ *   rounded-md object-contain outline-1 outline-border/70; its title while it has no picture: text-sm
+ *   text-muted-foreground). 384 px is --s12 times 8; the outline is the strip's --edge hairline. */
+.fm-media-strip.fm-media-strip-run {
+  margin-top: var(--space-1);
+  margin-bottom: 0;
+}
+
+/* An image strip is one group. Keep the horizontal arrangement and the
+   contents of expanded cards intact; wrapped rows share the queue gutter. */
+.compact-transcript-content .fm-media-strip:not(.fm-agent-card *) { row-gap: calc(2 * var(--fm-transcript-box-inset)); }
+/* Inside a row; as a row of its own the transcript's rhythm spaces it. */
+.compact-transcript-content * .fm-media-strip:not(.fm-agent-card *) {
+  margin-block: 0;
+  padding-block: var(--fm-transcript-box-inset);
+}
+
+.fm-md-image {
+  display: block;
+  max-width: 100%;
+  margin: var(--space-3) 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  text-align: left;
+  cursor: zoom-in;
+}
+.fm-md-image:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-md-image-img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(var(--s12) * 8);
+  border-radius: var(--radius-row);
+  object-fit: contain;
+  outline: var(--stroke) solid var(--edge);
+  pointer-events: none;
+}
+.fm-md-image-label { color: var(--type-item-secondary-tone); font: var(--type-item); }

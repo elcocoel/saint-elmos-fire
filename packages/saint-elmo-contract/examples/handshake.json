@@ -1,0 +1,44 @@
+{
+  "title": "Connecting: ping, initialize with the profile, a refused version",
+  "description": "The engine (or the check) connects over ws+unix with Authorization: Bearer <token> and no Origin header, then speaks AHP. The profile rides initialize's _meta both ways.",
+  "frames": [
+    {"note": "ping before initialize: the bridge answers", "frame": {"jsonrpc": "2.0", "id": 1, "method": "ping", "params": {"channel": "ahp-root://"}}},
+    {"note": "ping's answer", "frame": {"jsonrpc": "2.0", "id": 1, "result": {}}},
+    {"note": "initialize, asking for the profile", "frame": {"jsonrpc": "2.0", "id": 2, "method": "initialize", "params": {
+      "channel": "ahp-root://",
+      "protocolVersions": ["1.1.0", "1.0.0"],
+      "clientId": "fire-engine-7f3a",
+      "clientInfo": {"name": "fire", "version": "0.1.0"},
+      "initialSubscriptions": ["ahp-root://"],
+      "locale": "en-GB",
+      "_meta": {"saint-elmo/profile": {"profile": "saint-elmo/1.0", "accepts": ["saint-elmo/1.0"], "client": "engine"}}
+    }}},
+    {"note": "the bridge answers with the profile, its capabilities and what it doesn't offer", "frame": {"jsonrpc": "2.0", "id": 2, "result": {
+      "protocolVersion": "1.1.0",
+      "serverSeq": 0,
+      "serverInfo": {"name": "myapp-fire-bridge", "version": "0.1.0"},
+      "environment": {"pathStyle": "posix"},
+      "_meta": {"saint-elmo/profile": {
+        "profile": "saint-elmo/1.0",
+        "home": {"id": "myapp", "name": "My App", "agent": "myapp", "version": "2.3.0"},
+        "capabilities": ["steer", "questions", "start", "closeReopen", "handoff", "olderHistory", "attachments", "usage", "workspaces", "statusWords", "agentRef"],
+        "windowTools": true,
+        "notOffered": {
+          "reveal": "My App documents no way to open a chat from outside.",
+          "queueEdit": "My App can't read or set its own queue, so the bridge holds the queue and doesn't reorder it yet.",
+          "files": "Fire reads and writes the chat's folders itself."
+        },
+        "dialect": {"steer": "inject", "queue": "bridge", "otherWriters": "marked"}
+      }},
+      "snapshots": [{"resource": "ahp-root://", "fromSeq": 0, "state": {
+        "agents": [{"provider": "myapp", "displayName": "My App", "description": "My App's agent", "models": [
+          {"id": "small", "provider": "myapp", "name": "Small"}
+        ]}],
+        "activeSessions": 3,
+        "config": {"schema": {"type": "object", "properties": {"saint-elmo/queueFollowUps": {"type": "boolean", "title": "Queue follow-ups while a turn runs", "default": true}}}, "values": {"saint-elmo/queueFollowUps": true}}
+      }}]
+    }}},
+    {"note": "a client offering only a version the bridge doesn't speak", "frame": {"jsonrpc": "2.0", "id": 3, "method": "initialize", "params": {"channel": "ahp-root://", "protocolVersions": ["2.0.0"], "clientId": "check-1"}}},
+    {"note": "UnsupportedProtocolVersion, with the versions it does speak", "frame": {"jsonrpc": "2.0", "id": 3, "error": {"code": -32005, "message": "Unsupported protocol version", "data": {"supportedVersions": ["1.1.0"]}}}}
+  ]
+}

@@ -1,0 +1,18 @@
+.fm-view-switch {
+  display: flex;
+  align-items: center;
+  inline-size: 2.1rem;
+  block-size: 1.25rem;
+  padding: var(--space-1);
+  border: var(--stroke) solid var(--hairline);
+  border-radius: var(--radius-pill);
+  background: var(--tint);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.fm-view-switch[aria-checked="true"] {
+  justify-content: end;
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.fm-view-switch > span { block-size: 0.65rem; inline-size: 0.65rem; background: currentColor; border-radius: 50%; }

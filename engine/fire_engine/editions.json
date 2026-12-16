@@ -1,0 +1,74 @@
+{
+  "about": [
+    "Fire's two editions, built from one commit (fire_engine/editions.py reads this file). 'alpha' is what the public downloads: every release on fire-releases. 'dev' is the maintainers' own build, with everything. Only the build step chooses: tools/release/stage.sh and apps/mac/scripts/assemble-payload.sh take FIRE_EDITION (alpha unless set), and an alpha payload leaves out every file in devOnly.files.",
+    "A checkout runs dev when it has every file in devOnly.files (the private repository) and alpha when it has none of them (the public export); FIRE_EDITION=alpha|dev overrides, and a built payload carries its edition in edition.stamp.",
+    "devOnly.boxes are the voice boxes alpha never lists, offers, plans or downloads (boxes/recipes.has and load refuse them, as they refuse a box a platform lacks). devOnly.files are their recipes and voice packs: the alpha payload and the public export (.publication-boundary, checked by tools/check-boundary.mjs) both leave them out. Paths are relative to the repository root, which is also a payload's root.",
+    "alpha.themes: the roster themes alpha offers: all five. Every theme file in engine/fire_engine/themes/ ships in alpha too, listed after them: Fire's own eight, then the seventeen classics, under their own heading.",
+    "alpha.runs: how a voice choice runs on a machine, by the memory it takes at once (its peak) against box_catalog.json's usage levels: well up to the 'well' level's share of the memory (half), slowly up to the 'slowly' level's, not at all above it. Setup ticks Better by itself only where it runs well, and offers it unticked where it runs slowly.",
+    "alpha.listeners: setup's part beside the voice choices, 'More languages': the second listener, the ears the light preset adds for the languages the first doesn't hear (Whisper beside Nemotron Unified on a Mac). Fire ticks it by itself where the machine's language needs it.",
+    "alpha.languageAddOn: the languages that come with alpha's language add-on, by their codes (chat_speech.LANGUAGES): Danish, Hindi, Turkish and Swahili. Its voices speak them, and only the second listener hears them. Setup, a chat's languages and Voice settings offer them once the person added it (fire_engine/language_addon.py), and leave them out until then. Take a code out of the list to offer that language to everyone."
+  ],
+  "default": "alpha",
+  "editions": {
+    "alpha": "What the public downloads: Fire's releases.",
+    "dev": "The maintainers' own build: every voice engine and the full setup."
+  },
+  "devOnly": {
+    "boxes": [
+      "fish",
+      "voxcpm2",
+      "kokoro"
+    ],
+    "files": [
+      "engine/fire_engine/boxes/recipes/fish.json",
+      "engine/fire_engine/boxes/recipes/desktop/fish.json",
+      "engine/fire_engine/boxes/recipes/voices/fish.json",
+      "engine/fire_engine/boxes/recipes/voxcpm2.json",
+      "engine/fire_engine/boxes/recipes/desktop/voxcpm2.json",
+      "engine/fire_engine/boxes/recipes/voices/voxcpm2.json",
+      "engine/fire_engine/boxes/recipes/kokoro.json",
+      "engine/fire_engine/boxes/recipes/desktop/kokoro.json"
+    ]
+  },
+  "alpha": {
+    "choices": [
+      {
+        "id": "light",
+        "label": "Light",
+        "preset": "light",
+        "voice": "kitten"
+      },
+      {
+        "id": "better",
+        "label": "Better",
+        "preset": "standard",
+        "voice": "chatterbox"
+      }
+    ],
+    "listeners": [
+      {
+        "id": "more",
+        "label": "More languages"
+      }
+    ],
+    "languageAddOn": {
+      "languages": [
+        "da",
+        "hi",
+        "tr",
+        "sw"
+      ]
+    },
+    "themes": [
+      "pitch",
+      "saint-elmo",
+      "constellation",
+      "meridian",
+      "brush-legacy"
+    ],
+    "runs": {
+      "well": "medium",
+      "slowly": "big"
+    }
+  }
+}

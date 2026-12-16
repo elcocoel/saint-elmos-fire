@@ -1,0 +1,173 @@
+{
+  "about": [
+    "Every voice box Fire knows, ears and voices, built or coming: the data the first run's chooser reads (fire_engine/box_catalog.py: every option in the app, with a way to choose). The figures are the recogniser matrix's (measured on an M5 Max, one model at a time, MLX's buffer cache capped at 0.5 GB).",
+    "Each entry: 'id' (the voice box's id, as voice_boxes.py and fire_engine/boxes/recipes name it), 'label', 'built' (true once the engine serves the box: a Voice settings row; a test holds this to the engine), 'runsOn' (device profiles, below), 'hears' or 'speaks' (language -> grade, below), 'downloadGb' (what its Download fetches; a built box's recipe wins), 'memoryGb' (its peak footprint while loaded), 'turnMs' (ears: time per turn, median) or 'firstAudioS' (voice: first audio per phrase, median), 'clones' and 'voices' (voice), 'licence' and 'licenceLine' (a plain line shown on its row, only where there is something to know), 'rank' (quality within its kind, 1 = best: the chooser's tiebreak after the language's grade), 'from' (the lowest usage level at which Optimize picks it; devices.mac.levels), 'auto' (false: picked by Optimize or a preset only for a chosen language no other box speaks, else only by hand or with All; Chatterbox is the medium voice, as VoxCPM2 says weird things under load, and Kitten the light one; and Português (Portugal) picks VoxCPM2, the one box with Portugal's accent), 'preferredFor' (ears: languages it hears whenever it fits, ahead of the grade; Swedish and Finnish with Whisper, Unified hears them badly), 'requires' (boxes it brings and runs alongside: Whisper's guard against text it invents on silence is Unified listening with it, so a set with Whisper also downloads Unified), 'line' (one plain sentence).",
+    "Languages are the chats' codes (chat_speech.LANGUAGES). 'pt' is Portuguese of Portugal and Brazil alike (one language); a box whose voices are all Brazil's says 'pt-BR' (Fish, Kitten, Kokoro and Chatterbox), the honest label, so it never covers Português (Portugal). VoxCPM2 says 'pt': Portugal's and Brazil's voices.",
+    "Grades, by words wrong (the matrix's own bands): 'ok' 5% or fewer; 'slips' 5-15%; 'weak' 15-40%; 'listed' the model card lists the language and nothing here measured it. Over 40% (a gap) is not listed at all. Measured on the user's clips where the matrix has them, else the model card's FLEURS rate.",
+    "A new box is one more entry: the worker that builds it fills it in and sets 'built' once its Voice settings row lands. Phones and other devices are later (the user: 'from a future phone to a computer'): their profile is here so the data has room, and nothing is built for them."
+  ],
+  "presets": {
+    "about": "Setup's four buttons, cumulative: Light is the core, the ears for the chosen languages and Kitten; Standard adds Chatterbox; Premium adds Fish; All is every box Fire offers. Each preset's voices come only where they speak a chosen language; a chosen language none of them speaks takes the box that does (Português (Portugal): VoxCPM2), except in Light. The RAM allowance never adds a box: it only drops what no longer fits (box_catalog.preset).",
+    "light": ["kitten"],
+    "standard": ["kitten", "chatterbox"],
+    "premium": ["kitten", "chatterbox", "fish"],
+    "all": "*"
+  },
+  "devices": {
+    "mac": {
+      "label": "Mac",
+      "budgetShare": 0.5,
+      "engineGb": 0.7,
+      "levels": [
+        {"id": "conservative", "label": "Small", "share": 0.25},
+        {"id": "medium", "label": "Medium", "share": 0.5, "default": true},
+        {"id": "big", "label": "Large", "share": 0.75},
+        {"id": "unlimited", "label": "All", "share": 1.0}
+      ],
+      "note": "How much of the Mac the person is willing to use for speech (a few steps, not a slider): a share of its memory, as a guide, never a lock. Medium is today's voice-box line (half: voice_boxes.lock_reason). What is loaded at once: the engine (0.7 GB idle), the heaviest ears and the heaviest voice picked. An entry with 'from' is picked by Optimize only from that level up (Fish: 'Unlimited on a big Mac means Fish')."
+    },
+    "phone": {
+      "label": "Phone",
+      "later": true,
+      "note": "Later. KittenTTS 2 mini int4 (48 MB, CPU) is the phone-sized voice the matrix found; nothing runs on a phone yet."
+    }
+  },
+  "ears": [
+    {
+      "id": "unified",
+      "label": "Nemotron Unified",
+      "built": true,
+      "runsOn": ["mac"],
+      "hears": {"en": "ok", "pt": "ok", "es": "ok", "fr": "ok", "de": "ok", "it": "ok", "nl": "ok", "pl": "ok", "ru": "ok",
+                "sv": "slips", "fi": "slips", "el": "slips"},
+      "downloadGb": 0.744,
+      "memoryGb": 1.3,
+      "turnMs": 71,
+      "licence": "OpenMDW 1.1",
+      "rank": 1,
+      "line": "v1's ears: 25 European languages, told each chat's language. Danish, Norwegian and Malay come back as noise."
+    },
+    {
+      "id": "whisper",
+      "label": "Whisper (turbo)",
+      "requires": ["unified"],
+      "preferredFor": ["sv", "fi"],
+      "built": true,
+      "runsOn": ["mac"],
+      "hears": {"en": "ok", "pt": "ok", "es": "ok", "sv": "ok", "fr": "ok", "de": "ok", "it": "ok", "nl": "ok", "pl": "ok",
+                "fi": "slips", "no": "slips", "ms": "slips", "da": "weak",
+                "ru": "listed", "el": "listed", "hi": "listed", "ja": "listed", "ko": "listed", "he": "listed", "ar": "listed",
+                "zh": "listed", "tr": "listed", "sw": "listed"},
+      "downloadGb": 0.868,
+      "memoryGb": 2.2,
+      "turnMs": 170,
+      "licence": "MIT",
+      "rank": 2,
+      "line": "About 99 languages (turbo, 8-bit), and the ears for Swedish, Danish, Norwegian and Malay. About 0.1 s slower per turn than Nemotron Unified."
+    },
+    {
+      "id": "parakeet",
+      "label": "Parakeet (newest)",
+      "built": true,
+      "runsOn": ["mac"],
+      "hears": {"en": "ok"},
+      "downloadGb": 2.474,
+      "memoryGb": 1.8,
+      "turnMs": 49,
+      "licence": "NVIDIA Open Model License",
+      "rank": 3,
+      "line": "English only. Nemotron Unified ties it on English."
+    }
+  ],
+  "voices": [
+    {
+      "id": "voxcpm2",
+      "label": "VoxCPM2",
+      "built": true,
+      "runsOn": ["mac"],
+      "speaks": {"en": "ok", "pt": "ok", "es": "ok", "sv": "ok", "da": "ok", "fr": "ok", "de": "ok", "it": "ok", "nl": "ok",
+                 "pl": "ok", "fi": "ok", "no": "ok", "ms": "ok",
+                 "ru": "listed", "el": "listed", "hi": "listed", "ja": "listed", "ko": "listed", "he": "listed", "ar": "listed",
+                 "zh": "listed", "tr": "listed", "sw": "listed"},
+      "downloadGb": 2.3,
+      "memoryGb": 4.6,
+      "firstAudioS": 0.79,
+      "clones": true,
+      "voices": "Clones voices",
+      "licence": "Apache 2.0",
+      "rank": 3,
+      "auto": false,
+      "line": "Beats Chatterbox on words, likeness and speed, in 30 languages. Portuguese in Portugal's and Brazil's accents."
+    },
+    {
+      "id": "fish",
+      "label": "Fish Audio Drama 3",
+      "built": true,
+      "runsOn": ["mac"],
+      "speaks": {"en": "ok", "pt-BR": "ok", "sv": "ok",
+                 "es": "listed", "da": "listed", "fr": "listed", "de": "listed", "it": "listed", "nl": "listed", "pl": "listed",
+                 "fi": "listed", "no": "listed", "ms": "listed", "ru": "listed", "el": "listed", "hi": "listed", "ja": "listed",
+                 "ko": "listed", "he": "listed", "ar": "listed", "zh": "listed", "tr": "listed", "sw": "listed"},
+      "downloadGb": 23.8,
+      "memoryGb": 28.1,
+      "firstAudioS": 2.2,
+      "clones": true,
+      "voices": "Your own voice",
+      "licence": "Fish Audio Community",
+      "licenceLine": "Free under USD 500k revenue.",
+      "rank": 1,
+      "from": "unlimited",
+      "line": "The premium voice for big Macs: every word right, 83 languages, in your own recorded voice. Each phrase is rendered whole: about 2 s to first audio."
+    },
+    {
+      "id": "chatterbox",
+      "label": "Chatterbox",
+      "built": true,
+      "runsOn": ["mac"],
+      "speaks": {"en": "ok", "pt-BR": "ok", "sv": "weak",
+                 "es": "listed", "fr": "listed", "de": "listed", "it": "listed", "nl": "listed", "ru": "listed",
+                 "hi": "listed", "tr": "listed"},
+      "downloadGb": 3.228,
+      "memoryGb": 5.5,
+      "firstAudioS": 1.26,
+      "clones": true,
+      "voices": "77 voices",
+      "licence": "MIT",
+      "rank": 2,
+      "line": "77 warm voices in 11 languages; its Portuguese is Brazil's. Live Swedish misses about one word in five."
+    },
+    {
+      "id": "kitten",
+      "label": "KittenTTS 2 mini",
+      "built": true,
+      "runsOn": ["mac"],
+      "speaks": {"en": "ok", "pt-BR": "ok", "sv": "ok",
+                 "de": "listed", "es": "listed", "it": "listed", "ru": "listed", "hi": "listed", "da": "listed", "fi": "listed",
+                 "fr": "listed", "nl": "listed", "sw": "listed", "tr": "listed"},
+      "downloadGb": 0.147,
+      "memoryGb": 0.9,
+      "firstAudioS": 0.5,
+      "clones": false,
+      "voices": "95 voices",
+      "licence": "Apache 2.0",
+      "rank": 4,
+      "line": "The small voice for every Mac: 95 voices in 14 languages on the processor, every language ready from the start."
+    },
+    {
+      "id": "kokoro",
+      "label": "Kokoro",
+      "built": true,
+      "runsOn": ["mac"],
+      "speaks": {"en": "ok", "pt-BR": "ok", "es": "listed", "fr": "listed", "it": "listed", "hi": "listed"},
+      "downloadGb": 0.353,
+      "memoryGb": 2.7,
+      "firstAudioS": 0.1,
+      "clones": false,
+      "voices": "36 voices",
+      "licence": "Apache 2.0",
+      "rank": 5,
+      "auto": false,
+      "line": "The fastest: speaks within 0.1 s, in 6 languages. Runs inside the engine (3.4 GB with it while speaking)."
+    }
+  ]
+}

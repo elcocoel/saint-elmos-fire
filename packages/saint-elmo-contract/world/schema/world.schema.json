@@ -1,0 +1,1800 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "world.schema.json",
+  "title": "Fire's world: the entities every home's bridge fills (draft, 25 Nov 2026)",
+  "description": "Draft for packages/saint-elmo-contract/schema/world.schema.json. Orca 1.4.301's structure, scoped by home. Ids are the home's own (contract.json ids.orca, ids.otherHomes); an entity is addressed by {home, kind, id}. Every entity carries its home and the source it came from. Unknown, known-empty and unavailable stay apart: a field the home did not send is absent, an empty list is a known empty, and an entity whose home is unreachable keeps its last value with home.connection saying so. Refs to saint-elmo.schema.json are to the contract's existing schema, as they will resolve once this file sits beside it.",
+  "$defs": {
+    "HomeId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "A registry id: orca, claude-code, codex, hermes, … (contract.json registry)." },
+    "Kind": {
+      "enum": ["home", "machine", "project", "projectGroup", "repo", "workspace", "workspaceDirectory", "chat", "providerConversation", "turn", "item", "sessionTreeNode", "queuedMessage", "request", "childWork", "agentKind", "profile", "account", "usagePool", "workUsage", "sessionUsage", "vaultRecord", "hostTab", "terminal", "gitStatus", "gitHistory", "run", "task", "kanbanBoard", "kanbanCard", "dispatch", "worker", "message", "gate", "automation", "automationBlueprint", "automationRun", "automaticWork", "githubRepository", "gitlabConnection", "hostedWorkItem", "hostedReview", "hostedReviewEligibility", "reviewChecks", "jiraConnection", "jiraSavedFilters", "linearConnection", "plugin", "pluginCatalog", "notice", "nativeNotificationProfile", "notificationEvent", "door", "pane", "paneAgent", "tab", "layout", "theme", "fileRoot", "file", "editorTab", "reviewNote", "screen", "screenHost", "browserProfile", "workspacePort", "speechModel", "appSettings", "settingsScope", "permissionScope", "keybinding", "shortcutSource", "shortcutPreferences", "hostStatus", "hostNotice", "projectHostSetup", "workspaceProcess", "workspaceLineage", "sparsePreset", "retiredWorkspaceNames", "vaultSearchIndex", "vaultSearchHit", "crew", "party", "federationWorker", "orchestrationReceipt", "chatOptions", "requestSnapshot", "nativeTranscript", "hostTabGroup", "hostTabLayout", "hostLayout", "chatSettings", "agentLaunchSettings", "credentialStatus", "skillCatalog", "skill", "mobileRelay", "orcaCapability", "agentSkill", "modelChoice", "mcpServer", "mcpConnector", "mcpPreferences", "languageServer", "executionEnvironment", "instructionScope", "instructionRule", "memoryScope", "hookScope", "authScope", "memorySource", "sessionCheckpoint", "sessionPlan", "sessionTasks", "sessionContext", "recordedTool", "nativeCommand", "backgroundAgentGroup", "projectTreeNode", "sessionNavigationNode", "capability", "capabilityListing", "messagingPlatform", "artifact", "serviceIntegration", "usageReport", "modelScope"]
+    },
+    "Ref": {
+      "type": "object",
+      "required": ["home", "kind", "id"],
+      "properties": { "home": { "$ref": "#/$defs/HomeId" }, "kind": { "$ref": "#/$defs/Kind" }, "id": { "type": "string", "minLength": 1 } },
+      "additionalProperties": false
+    },
+    "Source": {
+      "description": "Where a value came from, so a command can reach its owner and a stale value can be told apart.",
+      "type": "object",
+      "required": ["via"],
+      "properties": {
+        "via": { "enum": ["orca-stream", "orca-call", "ahp", "x-saint-elmo", "engine", "user"], "description": "user: the person said it in Fire (roles), the 'user said' source of crew rows." },
+        "name": { "type": "string", "description": "The stream, method or action: agentSession.subscribeStatus, root/sessionAdded, …" },
+        "runtimeId": { "type": "string", "description": "Orca's _meta.runtimeId: a restarted server has a new one, and everything it sent before is replaced." },
+        "version": { "type": ["integer", "string"], "description": "The home's own revision for this value (snapshotVersion, item revision, serverSeq)." },
+        "at": { "type": "integer", "description": "ms since the epoch." }
+      }
+    },
+    "Base": {
+      "type": "object",
+      "required": ["home", "id"],
+      "properties": { "home": { "$ref": "#/$defs/HomeId" }, "id": { "type": "string", "minLength": 1 }, "source": { "$ref": "#/$defs/Source" }, "raw": { "description": "The home's own value, kept for display and for what the model does not type yet." } }
+    },
+
+    "Home": {
+      "description": "A connected app (Fire's top level; Orca has none). Today's Home in packages/orca-client/src/homes.ts and the registry's HomeEntry, unchanged in name.",
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "name": { "type": "string" },
+        "sections": { "type": "array", "items": { "$ref": "saint-elmo.schema.json#/$defs/HomeSection" }, "description": "The connected home’s declared rail entries, in order, while the live switch is on." },
+        "agent": { "$ref": "saint-elmo.schema.json#/$defs/AgentId" },
+        "connection": { "enum": ["connected", "starting", "waiting", "unreachable", "reconnecting", "off", "absent", "notOpen"], "description": "One vocabulary for home connections: the supervisor's (waiting, starting, connected, unreachable) and OrcaHome.status() (absent, off, closed → notOpen, open → connected). Orca's paired status stream reports reconnecting during a runtime gap; an unpaired, installed Orca without a running runtime reports notOpen." },
+        "reason": { "type": "string" },
+        "builtIn": { "type": "boolean" },
+        "version": { "type": "string", "description": "The app's version (Orca 1.4.301), which picks the pinned result schemas." },
+        "capabilities": { "type": "array", "items": { "$ref": "saint-elmo.schema.json#/$defs/Capability" }, "description": "The contract's capability words the home declares (AHP homes), or the ones its built-in bridge provides (Orca)." },
+        "hostCapabilities": { "type": "array", "items": { "type": "string" }, "description": "Orca's own versioned capability words (agent-session.queued-messages.v2, …), when the home has them. Gate commands per machine, not per app." }
+      }
+    },
+    "KanbanBoard": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "required": ["name", "current", "lanes"],
+      "properties": {
+        "name": {"type": "string"}, "current": {"type": "boolean"},
+        "lanes": {"type": "array", "items": {"$ref": "board.schema.json#/$defs/Lane"}}
+      }
+    },
+    "KanbanCard": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "required": ["nativeId", "board", "title", "status", "moves"],
+      "properties": {
+        "nativeId": {"type": "string"}, "board": {"type": "string"}, "title": {"type": "string"}, "status": {"type": "string"},
+        "assignee": {"type": ["string", "null"]}, "tenant": {"type": ["string", "null"]},
+        "preview": {"type": "string"}, "body": {"type": ["string", "null"]},
+        "cardOwner": {"type": ["string", "null"]}, "ownerMarkOnly": {"type": "boolean"},
+        "ownerInferred": {"type": "boolean"}, "wontRun": {"type": "boolean"},
+        "commentCount": {"type": "integer", "minimum": 0}, "linkCount": {"type": "integer", "minimum": 0},
+        "subtasksDone": {"type": "integer", "minimum": 0}, "subtasksTotal": {"type": "integer", "minimum": 0},
+        "warningCount": {"type": "integer", "minimum": 0}, "ageAt": {"type": ["integer", "null"]},
+        "moves": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}
+      }
+    },
+    "NativeNotificationProfile": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "required": ["sourceUrl", "dataOnly", "settings", "events", "transport"],
+      "properties": {
+        "sourceUrl": {"type": "string", "format": "uri"},
+        "dataOnly": {"const": true},
+        "transport": {"enum": ["Orca live streams", "AHP root/sessionSummaryChanged"]},
+        "settings": {"type": "array", "items": {"type": "object",
+          "required": ["key", "type"],
+          "properties": {
+            "key": {"type": "string"},
+            "type": {"enum": ["boolean", "string", "nullableString", "number", "strings", "booleanOrStrings", "records", "permission", "extension"]},
+            "default": {"type": ["string", "number", "boolean", "array", "null"]},
+            "value": {"type": ["string", "number", "boolean", "array", "null"]}
+          }, "additionalProperties": false}},
+        "events": {"type": "array", "items": {"type": "object", "required": ["kind", "native"],
+          "properties": {"kind": {"enum": ["finished", "needsInput", "error", "terminalBell", "test", "status"]},
+                         "native": {"type": "array", "minItems": 1, "items": {"type": "string"}}},
+          "additionalProperties": false}}
+      }
+    },
+    "NotificationEvent": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "required": ["kind", "at", "hidden"],
+      "properties": {
+        "kind": {"enum": ["finished", "needsInput", "error", "terminalBell"]},
+        "at": {"type": "integer"}, "hidden": {"type": "boolean"},
+        "chat": {"type": "string"}, "workspace": {"type": "string"}, "host": {"type": "string"}, "title": {"type": "string"}
+      }
+    },
+    "SettingsScope": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "required": ["label", "access", "revision", "values"],
+      "properties": {
+        "label": {"type": "string"}, "detail": {"type": "string"},
+        "access": {"enum": ["editable", "read-only", "managed"]},
+        "revision": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "batchRevision": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "values": {"type": "object", "additionalProperties": {"$ref": "settings-form.schema.json#/$defs/Reading"}}
+      }
+    },
+    "SettingsForm": {
+      "description": "A connected app's own list of settings, read from the installed app (Gemini CLI's getSettingsSchema()) and built into Fire's settings-form pages and groups; with no list to read, the settings present in its files (origin files).",
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "required": ["origin", "pages", "groups"],
+      "properties": {
+        "origin": {"enum": ["schema", "files"]},
+        "version": {"type": "string", "minLength": 1},
+        "pages": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "label", "groups"],
+          "properties": {"id": {"type": "string", "minLength": 1}, "label": {"type": "string", "minLength": 1}, "description": {"type": "string"},
+            "groups": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}}}},
+        "groups": {"type": "array", "items": {"$ref": "settings-form.schema.json#/properties/groups/items"}}
+      }
+    },
+    "ModelScope": {"$ref":"#/$defs/SettingsScope"},
+    "PermissionScope": {
+      "description": "Observed folder trust and configured policy rules for a workspace.",
+      "allOf": [{"$ref": "#/$defs/SettingsScope"}]
+    },
+    "OrcaCapability": {
+      "description": "A method reserved to a native Orca client or unavailable on the pinned headless runtime.",
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "required": ["family", "reason"],
+      "properties": {"family": {"type": "string"}, "reason": {"type": "string", "minLength": 1}, "frameSchema": {"type": "string"}}
+    },
+    "CredentialStatus": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "required": ["apiKeyConfigured"],
+      "properties": {"configured": {"type": "boolean"}, "apiKeyConfigured": {"type": "boolean"}, "cookieConfigured": {"type": "boolean"}, "zcodeCliConfigured": {"type": "boolean"}, "sessionCookieSupported": {"type": "boolean"}, "apiKeyProtection": {"type": ["string","null"]}, "cookieProtection": {"type": ["string","null"]}, "cookieUnreadable": {"type": "string"}, "apiKeyUnreadable": {"type": "string"}, "detailsUnavailable": {"type": "boolean"}}
+    },
+    "Skill": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "required": ["name"],
+      "properties": {
+        "name": {"type": "string"}, "description": {"type": "string"},
+        "sourceKind": {"type": "string"}, "sourceLabel": {"type": "string"},
+        "providers": {"type": "array", "items": {"type": "string"}},
+        "installed": {"type": "boolean"}, "updatedAt": {"type": ["number", "null"]}
+      }
+    },
+    "SkillCatalog": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "required": ["skills", "sources", "scannedAt"],
+      "properties": {"skills": {"type": "array", "items": {"type": "object"}}, "sources": {"type": "array", "items": {"type": "object"}}, "scannedAt": {"type": "number"}}
+    },
+    "MobileRelay": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {"hosts": {"type": "array", "items": {"type": "object"}}, "catalog": {"type": ["object","null"]}},
+      "oneOf": [{"required": ["hosts"]}, {"required": ["catalog"]}]
+    },
+
+    "Machine": {
+      "description": "Where things run. Orca's ExecutionHostId (local, ssh:<target>, runtime:<env>) plus a WSL distro. Named machine, the word Fire's where line already uses (WhereResult.machine); 'host' is AHP's word for the bridge.",
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": { "label": { "type": "string" }, "kind": { "enum": ["local", "ssh", "runtime", "unknown"] }, "wslDistro": { "type": ["string", "null"] }, "platform": { "type": "string" }, "connected": {"type": "boolean"}, "connectionStatus": {"type": "string"}, "managedServer": {"type": "boolean"}, "generation": {"type": "number"} }
+    },
+
+    "Project": {
+      "description": "Orca's host-neutral project (project.list). The contract's Project (x-saint-elmo/workspaces) is a subset; its fields keep their names.",
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "name": {"type": "string"}, "path": {"type": ["string", "null"]},
+        "primaryWorkspace": {"type": "string", "x-world-kind": "workspace"},
+        "native": {"type": "boolean", "description": "A project recorded by its home, rather than inferred from a working folder."},
+        "repos": {"type": "array", "items": {"type": "string"}}, "group": {"type": ["string", "null"]},
+        "badgeColor": {"type": "string"}, "repoIcon": {"anyOf": [{"type": "null"}, {"$ref": "project.schema.json#/$defs/Object_3"}, {"$ref": "project.schema.json#/$defs/Object_4"}, {"$ref": "project.schema.json#/$defs/Object_5"}]},
+        "kind": {"anyOf": [{"const": "git"}, {"const": "folder"}]}, "providerIdentity": {"$ref": "project.schema.json#/$defs/ProjectProviderIdentity_6"},
+        "gitRemoteIdentity": {"$ref": "project.schema.json#/$defs/GitRemoteIdentity_7"}, "localWindowsRuntimePreference": {"anyOf": [{"$ref": "project.schema.json#/$defs/Object_8"}, {"$ref": "project.schema.json#/$defs/Object_9"}, {"$ref": "project.schema.json#/$defs/Object_10"}]},
+        "createdAt": {"type": "number"}, "updatedAt": {"type": "number"}
+      }
+    },
+    "ProjectGroup": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "name": {"type": "string"}, "parent": {"type": ["string", "null"]},
+        "color": {"type": ["string", "null"]}, "order": {"type": "number"},
+        "collapsed": {"type": "boolean"}, "hasLocalFolder": {"type": "boolean"}, "parentPath": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "connectionId": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "machine": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "createdFrom": {"anyOf": [{"const": "manual"}, {"const": "folder-scan"}, {"const": "migration"}]}, "rootProjectOrder": {"type": "number"},
+        "createdAt": {"type": "number"}, "updatedAt": {"type": "number"}
+      }
+    },
+    "Repo": {
+      "description": "A git or folder root on one machine (repo.list). Fire's panel calls these projects today (TreeProject); that UI name stays.",
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "name": {"type": "string"}, "path": {"type": "string"},
+        "machine": {"type": ["string", "null"]}, "kind": {"enum": ["git", "folder"]},
+        "baseRef": {"type": ["string", "null"]}, "group": {"type": ["string", "null"]},
+        "project": {"type": ["string", "null"]}, "badgeColor": {"type": "string"},
+        "repoIcon": {"anyOf": [{"type": "null"}, {"$ref": "repo.schema.json#/$defs/Object_4"}, {"$ref": "repo.schema.json#/$defs/Object_5"}, {"$ref": "repo.schema.json#/$defs/Object_6"}]}, "upstream": {"anyOf": [{"type": "null"}, {"$ref": "repo.schema.json#/$defs/GitHubRepositoryIdentity_7"}]},
+        "addedAt": {"type": "number"}, "folderUpgradeGitRootPath": {"type": "string"},
+        "gitUsername": {"type": "string"}, "worktreeBasePath": {"type": "string"},
+        "hookSettings": {"$ref": "repo.schema.json#/$defs/RepoHookSettings_8"}, "editorFormatter": {"$ref": "repo.schema.json#/$defs/Object_10"},
+        "connectionId": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "issueSourcePreference": {"anyOf": [{"const": "origin"}, {"const": "auto"}, {"const": "upstream"}]},
+        "defaultJiraProject": {"anyOf": [{"type": "null"}, {"$ref": "repo.schema.json#/$defs/JiraProjectReference_11"}]}, "ghAccount": {"$ref": "repo.schema.json#/$defs/GhAccountBinding_12"},
+        "forkSyncMode": {"anyOf": [{"const": "ask"}, {"const": "safe-auto"}, {"const": "off"}]}, "agentWorkspaceTrust": {"anyOf": [{"const": "pre-trust"}, {"const": "agent-asks"}]},
+        "gitRemoteIdentity": {"anyOf": [{"type": "null"}, {"$ref": "repo.schema.json#/$defs/GitRemoteIdentity_13"}]}, "externalWorktreeVisibility": {"anyOf": [{"const": "hide"}, {"const": "show"}]},
+        "externalWorktreeVisibilityLegacy": {"anyOf": [{"const": false}, {"const": true}]}, "externalWorktreeVisibilityPromptDismissedAt": {"type": "number"},
+        "externalWorktreeInboxBaselinePaths": {"type": "array", "items": {"type": "string"}}, "importedExternalWorktreePaths": {"type": "array", "items": {"type": "string"}},
+        "agentWorktreeVisibility": {"anyOf": [{"const": "hide"}, {"const": "show"}]}, "customWorktreeVisibilitySources": {"type": "array", "items": {"$ref": "repo.schema.json#/$defs/CustomWorktreeVisibilitySource_14"}},
+        "worktreeVisibilitySourcePreferences": {"$ref": "repo.schema.json#/$defs/WorktreeVisibilitySourcePreferences_15"}, "externalWorktreeDiscoverySuppressedAt": {"type": "number"},
+        "symlinkPaths": {"type": "array", "items": {"type": "string"}}, "projectGroupOrder": {"type": "number"},
+        "sourceControlAi": {"$ref": "repo.schema.json#/$defs/RepoSourceControlAiOverrides_18"}, "projectHostSetupMethod": {"anyOf": [{"const": "imported-existing-folder"}, {"const": "cloned"}]},
+        "orcadRetained": {"$ref": "repo.schema.json#/$defs/OrcadRetainedMarker_34"}
+      }
+    },
+    "AgentSkill": {"allOf": [{"$ref": "#/$defs/Base"}], "required": ["name", "description", "origin", "path", "group", "builtin"], "properties": {"name": {"type": "string"}, "description": {"type": "string"}, "origin": {"type": "string"}, "path": {"type": "string"}, "group": {"type": "string"}, "builtin": {"type": "boolean"}, "content": {"type": "string"}, "autoinvoke": {"type": "boolean"}, "argumentHint": {"type": "string"}, "command": {"type": "string"}}},
+    "ModelChoice": {"allOf": [{"$ref": "#/$defs/Base"}], "required": ["model", "name", "group", "current", "editable"], "properties": {"model": {"type": "string"}, "name": {"type": "string"}, "group": {"type": "string"}, "description": {"type": "string"}, "current": {"type": "boolean"}, "remembered": {"type": "boolean"}, "editable": {"type": "boolean"}, "chat": {"type": "string", "x-world-kind": "chat"}}},
+    "ExecutionEnvironment": {"allOf":[{"$ref":"#/$defs/Base"}], "required":["name","group","type","status"],
+      "properties":{"name":{"type":"string"},"group":{"type":"string"},"type":{"type":"string"},"status":{"type":"string"},"path":{"type":"string"}}},
+    "InstructionRule": {"allOf": [{"$ref": "#/$defs/Base"}], "required": ["text", "name"],
+      "properties": {"text": {"type": "string"}, "name": {"type": "string"}, "group": {"type": "string"}}},
+    "InstructionScope": {"$ref":"#/$defs/SettingsScope"},
+    "MemoryScope": {"$ref":"#/$defs/SettingsScope"},
+    "LanguageServer": {"allOf": [{"$ref": "#/$defs/Base"}], "required": ["name", "origin", "languages", "status"], "properties": {"name": {"type":"string"}, "origin": {"type":"string"}, "languages": {"type":"string"}, "status": {"type":"string"}}},
+    "McpServer": {"allOf": [{"$ref": "#/$defs/Base"}], "required": ["name", "origin", "transport", "status"], "properties": {"name": {"type": "string"}, "origin": {"type": "string"}, "transport": {"type": "string"}, "status": {"type": "string"}, "version": {"type": "string"}, "tools": {"type": "string"},
+      "scope": {"enum": ["user", "workspace", "local", "managed", "extension", "profile", "session", "built-in"]},
+      "scopeLabel": {"type": "string"}, "sourceFile": {"type": "string"}, "registrationProject": {"type": "string"}, "enabled": {"type": "boolean"},
+      "identity": {"type": "string", "pattern": "^@[a-f0-9]{64}$"}, "usage": {"type": "integer", "minimum": 0},
+      "copyable": {"type": "boolean"}, "copyUnavailableIn": {"type": "array", "items": {"$ref": "#/$defs/HomeId"}}, "removable": {"type": "boolean"},
+      "toolInventory": {"enum": ["listed", "partial", "unavailable"]},
+      "toolDefinitions": {"type": "array", "items": {"$ref": "#/$defs/McpTool"}},
+      "title": {"type": "string"}, "error": {"type": "string"}, "integration": {"type": "string"}, "configPath": {"type": "string"}, "override": {"type": "string"}, "exposure": {"type": "string"}, "description": {"type": "string"}}},
+    "McpTool": {"type": "object", "required": ["name", "enabled", "estimatedTokens"], "additionalProperties": false,
+      "properties": {"name": {"type": "string", "minLength": 1}, "title": {"type": "string"}, "enabled": {"type": "boolean"},
+        "estimatedTokens": {"type": ["integer", "null"], "minimum": 0}}},
+    "McpConnector": {"allOf": [{"$ref": "#/$defs/Base"}], "required": ["name", "editable", "usage", "usageSource", "incomplete"],
+      "properties": {"name": {"type": "string"}, "editable": {"type": "boolean"}, "canRegister": {"type": "boolean"}, "copyUnavailableReason": {"type": "string"}, "registrationNote": {"type": "string"}, "addedNotice": {"type": "string"}, "agent": {"$ref": "#/$defs/HomeId"}, "usage": {"type": "integer", "minimum": 0},
+        "registrationScope": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "registrationConfirmation": {"type": "string"},
+        "registrationProjects": {"type": "array", "items": {"type": "object", "required": ["id", "name", "branch", "path"], "additionalProperties": false,
+          "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "branch": {"type": "string"}, "path": {"type": "string"}}}},
+        "inspectionProjects": {"type": "array", "items": {"type": "object", "required": ["id", "name", "branch"], "additionalProperties": false,
+          "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "branch": {"type": "string"}}}},
+        "usageSource": {"type": "string"}, "incomplete": {"type": "boolean"}}},
+    "McpPreferences": {"allOf": [{"$ref": "#/$defs/Base"}, {"$ref": "mcp-preferences.schema.json#/$defs/State"}]},
+    "ServiceIntegration": {"allOf": [{"$ref": "#/$defs/Base"}], "required": ["name", "group", "status", "methods", "connectionCount"],
+      "properties": {"name": {"type": "string"}, "group": {"type": "string"}, "status": {"type": "string"},
+        "description": {"type": "string"}, "methods": {"type": "string"}, "connectionCount": {"type": "integer", "minimum": 0},
+        "categories": {"type": "array", "items": {"type": "string"}}, "icon": {"type": "string"}}},
+    "HookScope": {"allOf": [{"$ref": "#/$defs/SettingsScope"}]},
+    "AuthScope": {"allOf": [{"$ref": "#/$defs/SettingsScope"}]},
+    "MemorySource": {"allOf": [{"$ref": "#/$defs/Base"}], "required": ["workspace", "path", "origin", "type", "parent"], "properties": {"workspace": {"type": "string", "x-world-kind": "workspace"}, "path": {"type": "string"}, "fileName": {"type": "string"}, "origin": {"type": "string"}, "type": {"const": "memory"}, "parent": {"type": ["string", "null"]}}},
+    "BackgroundAgentGroup": {
+      "allOf": [{"$ref": "#/$defs/Base"}], "required": ["title", "state", "status", "items"],
+      "properties": {"title": {"type": "string"}, "state": {"const": "ready"}, "status": {"enum": ["blocked", "working", "done"]},
+        "items": {"type": "array", "items": {"type": "object", "required": ["id", "name", "status"],
+          "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "status": {"type": "string"},
+            "cwd": {"type": "string"}, "waitingFor": {"type": "string"}, "startedAt": {"type": "string"}}}}}
+    },
+    "SessionCheckpoint": {"allOf": [{"$ref": "#/$defs/Base"}], "required": ["name", "group"], "properties": {"name": {"type": "string"}, "group": {"type": "string"}, "prompt": {"type": "string"}, "checkpoint": {"type": "string"}, "timestamp": {"type": "string"}, "fileList": {"type": "string"}, "files": {"type": "array", "items": {"type": "string"}}}},
+    "SessionPlan": {"allOf": [{"$ref": "#/$defs/Base"}], "required": ["chat", "state", "title", "tasks"], "properties": {"chat": {"type": "string", "x-world-kind": "chat"}, "state": {"type": "string"}, "title": {"type": "string"}, "tasks": {"type": "array", "items": {"type": "object", "required": ["id", "name", "status"], "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "status": {"type": "string"}, "summary": {"type": "string"}, "agent": {"type": "string"}, "startedAt": {"type": "string"}, "settledAt": {"type": "string"}}}}}},
+    "RecordedTool": {"allOf": [{"$ref": "#/$defs/Base"}], "required": ["name", "calls"], "properties": {"name": {"type": "string"}, "calls": {"type": "integer", "minimum": 1}}},
+    "NativeCommand": {"allOf": [{"$ref": "#/$defs/Base"}], "required": ["name", "description"], "properties": {"name": {"type": "string"}, "description": {"type": "string"}, "group": {"type": "string"}, "shortcut": {"type": "string"}, "argumentHint": {"type": "string"}}},
+    "WorkspaceDirectory": {
+      "description": "A directory included in a workspace's provider-defined context, in native order.",
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "required": ["workspace", "path", "parent", "kind"],
+      "properties": {
+        "workspace": {"type": "string", "x-world-kind": "workspace"},
+        "path": {"type": "string"},
+        "parent": {"type": ["string", "null"]},
+        "kind": {"const": "directory"}
+      }
+    },
+    "WorkspaceCreation": {
+      "type": "object",
+      "required": ["worktree"],
+      "properties": {"worktree": {"type": "object", "required": ["id"],
+        "properties": {"id": {"type": "string", "x-world-kind": "workspace"}}}}
+    },
+    "TerminalResume": {
+      "type": "object", "additionalProperties": false, "required": ["terminal", "workspace"],
+      "properties": {"terminal": {"type": "string", "x-world-kind": "terminal"},
+                     "workspace": {"type": "string", "x-world-kind": "workspace"}}
+    },
+    "WorkspaceActivation": {
+      "type": "object",
+      "required": ["chat"],
+      "properties": {"chat": {"type": ["string", "null"], "x-world-kind": "chat"}}
+    },
+    "Workspace": {
+      "description": "A worktree or folder workspace (worktree.list, folderWorkspace.list), or a folder another home's chats run in. Extends the contract's Workspace (same required fields, same flag names) so x-saint-elmo/workspaces stays valid as a projection.",
+      "allOf": [{"$ref": "#/$defs/Base"}, {"$ref": "saint-elmo.schema.json#/$defs/Workspace"}],
+      "properties": {
+        "attachedTo": {"type": "string", "x-world-kind": "workspace"},
+        "selectedProfile": {"type": "boolean", "description": "The connected app's selected profile."},
+        "instanceId": {"type": "string", "description": "Orca's stable instance id: a reused path gets a new one, and snapshots are fenced by it."}, "repo": {"type": ["string", "null"]},
+        "machine": {"type": ["string", "null"]}, "kind": {"enum": ["worktree", "folder", "cwd", "profile"], "description": "cwd: a folder another home's chats run in (Claude Code, Codex). profile: a Hermes profile shown as a workspace today (orca-types.md §6 q2; moves to Profile once decided)."},
+        "baseRef": {"type": ["string", "null"]}, "head": {"type": ["string", "null"]},
+        "linked": {"type": "array", "items": {"type": "object", "properties": {"kind": {"type": "string"}, "id": {"type": "string"}, "url": {"type": "string"}}}, "description": "Linked issue, PR, Linear or GitLab items."}, "comment": {"type": ["string", "null"]},
+        "sleeping": {"type": "boolean"}, "identity": {"$ref": "worktree.schema.json#/$defs/WorktreeIdentity_3"},
+        "project": {"type": "string"}, "checkoutKind": {"enum": ["base", "worktree"]}, "runtimeOwnerEnvironmentId": {"type": "string"},
+        "creatorProvenance": {"anyOf": [{"$ref": "worktree.schema.json#/$defs/Object_8"}, {"$ref": "worktree.schema.json#/$defs/Object_9"}]}, "projectHostSetupId": {"type": "string"},
+        "ephemeralVmCheckoutMode": {"anyOf": [{"const": "orca-worktree"}, {"const": "provisioned-root"}]}, "name": {"type": "string"},
+        "displayNameMode": {"anyOf": [{"const": "fixed"}, {"const": "automatic"}]}, "linkedIssue": {"anyOf": [{"type": "null"}, {"type": "number"}]},
+        "linkedPR": {"anyOf": [{"type": "null"}, {"type": "number"}]}, "suppressedGitHubPR": {"anyOf": [{"type": "null"}, {"type": "number"}]},
+        "linkedLinearIssue": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "linkedLinearIssueWorkspaceId": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "linkedLinearIssueOrganizationUrlKey": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "linkedGitLabMR": {"anyOf": [{"type": "null"}, {"type": "number"}]},
+        "linkedGitLabIssue": {"anyOf": [{"type": "null"}, {"type": "number"}]}, "linkedBitbucketPR": {"anyOf": [{"type": "null"}, {"type": "number"}]},
+        "linkedAzureDevOpsPR": {"anyOf": [{"type": "null"}, {"type": "number"}]}, "linkedGiteaPR": {"anyOf": [{"type": "null"}, {"type": "number"}]},
+        "linkedWorkItem": {"anyOf": [{"type": "null"}, {"$ref": "worktree.schema.json#/$defs/WorkspaceLinkedItem_34"}]}, "linkedItems": {"type": "array", "items": {"$ref": "worktree.schema.json#/$defs/WorkspaceAttachment_12"}},
+        "linkedTaskSourceContext": {"anyOf": [{"type": "null"}, {"$ref": "worktree.schema.json#/$defs/TaskSourceContext_13"}]}, "sortOrder": {"type": "number"},
+        "manualOrder": {"type": "number"}, "smartTier": {"anyOf": [{"const": "needs-you"}, {"const": "done"}, {"const": "working"}]},
+        "smartAt": {"type": "number"}, "lastTerminalUseAt": {"type": "number"},
+        "createdAt": {"type": "number"}, "createdWithAgent": {"anyOf": [{"const": "cursor"}, {"const": "claude"}, {"const": "claude-agent-teams"}, {"const": "codebuddy"}, {"const": "openclaude"}, {"const": "codex"}, {"const": "autohand"}, {"const": "opencode"}, {"const": "opencode2"}, {"const": "mimo-code"}, {"const": "pi"}, {"const": "omp"}, {"const": "qoder"}, {"const": "qoder-cn"}, {"const": "gemini"}, {"const": "antigravity"}, {"const": "aider"}, {"const": "goose"}, {"const": "amp"}, {"const": "kilo"}, {"const": "kiro"}, {"const": "crush"}, {"const": "aug"}, {"const": "cline"}, {"const": "codebuff"}, {"const": "freebuff"}, {"const": "command-code"}, {"const": "continue"}, {"const": "droid"}, {"const": "kimi"}, {"const": "mistral-vibe"}, {"const": "qwen-code"}, {"const": "rovo"}, {"const": "hermes"}, {"const": "openclaw"}, {"const": "copilot"}, {"const": "grok"}, {"const": "devin"}, {"const": "ante"}, {"const": "trae"}, {"const": "muse"}, {"const": "zcode"}, {"const": "prime-agent"}, {"const": "dsh"}, {"const": "jcode"}]},
+        "pendingFirstAgentMessageRename": {"anyOf": [{"const": false}, {"const": true}]}, "firstAgentMessageRenameError": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "sparseDirectories": {"type": "array", "items": {"type": "string"}}, "sparseBaseRef": {"type": "string"},
+        "sparsePresetId": {"type": "string"}, "pushTarget": {"$ref": "worktree.schema.json#/$defs/GitPushTarget_35"},
+        "priorWorktreeIds": {"type": "array", "items": {"type": "string"}}, "diffComments": {"type": "array", "items": {"$ref": "worktree.schema.json#/$defs/DiffComment_36"}},
+        "mobileDiffReview": {"$ref": "worktree.schema.json#/$defs/MobileDiffReviewState_37"}, "automationProvenance": {"$ref": "worktree.schema.json#/$defs/AutomationWorkspaceProvenance_40"},
+        "cliProvenance": {"$ref": "worktree.schema.json#/$defs/CliWorkspaceProvenance_41"}, "removing": {"const": true},
+        "path": {"type": "string"}, "branch": {"type": "string"},
+        "isBare": {"type": "boolean"}, "isSparse": {"anyOf": [{"const": false}, {"const": true}]},
+        "locked": {"anyOf": [{"const": false}, {"const": true}]}, "lockReason": {"type": "string"},
+        "prunable": {"anyOf": [{"const": false}, {"const": true}]}, "prunableReason": {"type": "string"},
+        "isMainWorktree": {"type": "boolean"}, "removalError": {"type": "string"},
+        "parent": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "childWorktreeIds": {"type": "array", "items": {"type": "string"}},
+        "lineage": {"anyOf": [{"type": "null"}, {"$ref": "worktree.schema.json#/$defs/WorktreeLineage_42"}]}, "workspaceLineage": {"anyOf": [{"type": "null"}, {"$ref": "worktree.schema.json#/$defs/WorkspaceLineage_43"}]},
+        "crossStoreLineage": {"anyOf": [{"type": "null"}, {"$ref": "worktree.schema.json#/$defs/CrossStoreWorkspaceLineage_4"}]}, "git": {"$ref": "worktree.schema.json#/$defs/GitWorktreeInfo_44"},
+        "ownership": {"anyOf": [{"const": "external"}, {"const": "orca-managed"}, {"const": "unknown-legacy"}, {"const": "agent-scratch"}]}, "selectedCheckout": {"type": "boolean"},
+        "visible": {"type": "boolean"}, "visibilitySource": {"anyOf": [{"$ref": "worktree.schema.json#/$defs/Object_50"}, {"$ref": "worktree.schema.json#/$defs/Object_51"}]},
+        "group": {"type": "string"}, "connectionId": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "linkedTask": {"anyOf": [{"type": "null"}, {"$ref": "folderWorkspace.schema.json#/$defs/WorkspaceLinkedItem_5"}]}, "updatedAt": {"type": "number"},
+        "orcadRetained": {"$ref": "folderWorkspace.schema.json#/$defs/OrcadRetainedMarker_14"}, "externalConversations": {"type": "array", "items": {"$ref": "folderWorkspace.schema.json#/$defs/ExternalConversationLink_15"}},
+        "removalFailed": { "const": true, "description": "Orca reported a failed workspace removal." }
+      }
+    },
+
+    "Chat": {
+      "description": "One conversation with an agent: Orca's AgentSessionRecord and status summary; an AHP session with its one chat for other homes. The UI keeps calling its id sessionId.",
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "backgroundTasks": {"type": "array", "items": {"$ref": "agentSession.schema.json#/$defs/AgentSessionBackgroundTask_6"}},
+        "hostExecutionOwned": {"const": true},
+        "hostExecutionPhase": {"anyOf": [{"const": "starting"}, {"const": "ready"}]},
+        "hostProgram": {"const": true},
+        "launchDirectory": {"type": "string"},
+        "createdAt": {"type": "number"},
+        "sessionSource": {"enum": ["local", "remote"], "type": "string"},
+        "sessionStatus": {"type": "string"},
+        "sessionBranch": {"type": "string"}, "transcriptSize": {"type": "string"},
+        "sessionNameState": {"enum": ["named", "unnamed"], "type": "string"},
+        "messageCount": {"type": "integer", "minimum": 0},
+        "parentChat": {"type": "string", "x-world-kind": "chat"},
+        "namingError": {"$ref": "agentSession.schema.json#/$defs/AgentSessionNamingError_11"},
+        "providerSession": {"$ref": "agentSession.schema.json#/$defs/AgentProviderSessionMetadata_10"},
+        "restartResume": {"$ref": "agentSession.schema.json#/$defs/Object_4"},
+        "rewindBlockedReason": {"anyOf": [{"const": "unsupported"}, {"const": "history-not-paginated"}, {"const": "busy"}, {"const": "stale-epoch"}, {"const": "invalid-target"}, {"const": "history-limit"}, {"const": "provider-refused"}, {"const": "proof-mismatch"}, {"const": "outcome-unknown"}]},
+        "runtimePermission": {"anyOf": [{"type": "null"}, {"$ref": "agentSession.schema.json#/$defs/Object_5"}]},
+        "sleptAt": {"type": "number"},
+        "stopping": {"const": true},
+        "updatedAt": {"type": "number"},
+        "usageLimitContinue": {"$ref": "agentSession.schema.json#/$defs/Object_3"},
+        "statusSource": {"$ref": "#/$defs/Source"},
+        "journalSource": {"$ref": "#/$defs/Source"},
+        "naming": {"type": "boolean"},
+        "requestSnapshot": {"$ref": "#/$defs/RequestSnapshot"},
+        "journal": { "$ref": "#/$defs/ChatJournalWindow" },
+        "title": { "type": "string" },
+        "titleSource": { "enum": ["user", "agent", "home", "unknown"] },
+        "agent": { "$ref": "saint-elmo.schema.json#/$defs/AgentId" },
+        "workspace": { "type": ["string", "null"] },
+        "project": { "type": "string", "x-world-kind": "project" },
+        "machine": { "type": ["string", "null"] },
+        "status": { "$ref": "saint-elmo.schema.json#/$defs/StatusWord", "description": "The panel's word, as today." },
+        "activity": { "enum": ["working", "attention", "idle", "unknown"], "description": "Orca's subscribeStatus status. Kept apart from status (the word) and from attention per view." },
+        "background": { "type": "boolean", "description": "Working only because background work runs." },
+        "tool": { "type": ["object", "null"], "properties": { "name": { "type": "string" }, "input": { "type": "string" } } },
+        "lastMessage": { "type": ["string", "null"] },
+        "latestPrompt": { "type": "string" },
+        "turnOutcome": { "type": ["string", "null"], "description": "success, failure, cancellation, superseded, interruption, unconfirmed." },
+        "options": { "$ref": "#/$defs/ChatOptions" },
+        "usageLimitContinue": {
+          "type": "object",
+          "required": ["turnItemId", "resetsAt", "state"],
+          "properties": {
+            "turnItemId": { "type": "string" },
+            "resetsAt": { "type": "number" },
+            "state": { "enum": ["off", "scheduled", "cancelled", "failed"] }
+          }
+        },
+        "interactivity": { "enum": ["full", "readOnly"], "description": "readOnly: another writer holds it (AHP's read-only chats)." },
+        "writer": { "type": ["string", "null"], "description": "The home that can write it, when a chat two homes can see is shown once (ids.oneChatOneHome)." },
+        "conversations": { "type": "array", "items": { "$ref": "#/$defs/ProviderConversation" }, "description": "Orca's providerHandleChain; one entry from saint-elmo/agentRef for AHP homes." },
+        "forkedFrom": { "type": ["object", "null"], "properties": { "chat": { "type": "string" }, "item": { "type": "string" } } },
+        "handedOffFrom": { "type": ["string", "null"] },
+        "continues": { "type": ["string", "null"], "description": "_meta saint-elmo/continues: the read-only chat this one carries on." },
+        "account": { "type": ["string", "null"], "description": "Orca's accountHome." },
+        "sleeping": { "type": "boolean" },
+        "closed": { "type": "boolean", "description": "Closed with history kept (the closed fold); see VaultRecord for chats with no live record." },
+        "lastActiveAt": { "type": ["integer", "null"] },
+        "queue": { "$ref": "#/$defs/Queue" },
+        "requests": { "type": "array", "items": { "$ref": "#/$defs/Request" }, "description": "Open approvals and questions." },
+        "children": { "type": "array", "items": { "$ref": "#/$defs/ChildWork" } }
+      }
+    },
+    "FileRoot": {
+      "description": "Orca's workspace file inventory root and query limits; directory pages and ignored-file policy are read through commands.",
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "workspace": { "type": "string" }, "rootPath": { "type": "string" },
+        "totalCount": { "type": "integer", "minimum": 0 }, "truncated": { "type": "boolean" }
+      }
+    },
+    "File": {
+      "description": "One workspace-relative entry from Orca's file inventory. Contents, timestamps and preview variants are read on demand.",
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "workspace": { "type": "string" }, "relativePath": { "type": "string" },
+        "basename": { "type": "string" }, "kind": { "enum": ["text", "binary"] },
+        "parent": {"type": ["string", "null"]}, "entryType": {"enum": ["file", "directory"]}, "change": {"type": "string"}
+      }
+    },
+    "EditorTab": {
+      "description": "An Orca editor tab within a workspace. tabId is the native ID for Markdown read and save.",
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "workspace": { "type": "string" }, "tabId": { "type": "string" }, "type": { "type": "string" },
+        "title": { "type": "string" }, "filePath": { "type": "string" }, "relativePath": { "type": "string" },
+        "language": { "type": "string" }, "mode": { "enum": ["edit", "diff", "markdown-preview"] },
+        "isDirty": { "type": "boolean" }, "isActive": { "type": "boolean" }, "isPinned": { "type": "boolean" },
+        "isUntitled": { "type": "boolean" }, "color": { "type": ["string", "null"] },
+        "sourceFileId": { "type": "string" }, "sourceFilePath": { "type": "string" },
+        "sourceRelativePath": { "type": "string" }, "documentVersion": { "type": "string" },
+        "snapshotVersion": { "type": "integer" }, "diffSource": { "enum": ["staged", "unstaged"] },
+        "oldPath": { "type": "string" }, "hostRuntimeEnvironmentId": { "type": "string" }
+      }
+    },
+    "ReviewNote": {
+      "description": "One Orca workspace-shared Markdown or diff note. Older diff notes omit noteSource.",
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "workspace": { "type": "string" }, "noteId": { "type": "string" }, "worktreeId": { "type": "string" },
+        "noteSource": { "enum": ["markdown", "diff"] }, "filePath": { "type": "string" },
+        "selectedText": { "type": "string" }, "startLine": { "type": "integer", "minimum": 1 },
+        "lineNumber": { "type": "integer", "minimum": 0 }, "body": { "type": "string" },
+        "createdAt": { "type": "number" }, "updatedAt": { "type": "number" }, "sentAt": { "type": "number" },
+        "scope": { "enum": ["unstaged", "staged", "branch"] }, "oldPath": { "type": "string" },
+        "diffIdentity": { "type": "string" }, "side": { "const": "modified" }
+      }
+    },
+    "ChatJournalWindow": {
+      "type": "object",
+      "properties": {
+        "direction": {
+          "enum": [
+            "before",
+            "tail",
+            "after"
+          ]
+        },
+        "latestTurn": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "agentSession.schema.json#/$defs/AgentSessionLatestTurn_158"
+            }
+          ]
+        },
+        "working": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "window": {
+          "$ref": "agentSession.schema.json#/$defs/Object_152"
+        },
+        "hasOlder": {
+          "type": "boolean"
+        },
+        "hasNewer": {
+          "type": "boolean"
+        },
+        "epoch": {
+          "type": "string"
+        },
+        "submissions": {
+          "type": "array",
+          "items": {
+            "$ref": "agentSession.schema.json#/$defs/AgentJournalSubmission_147"
+          }
+        },
+        "cursor": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "agentSession.schema.json#/$defs/AgentJournalCursor_153"
+            }
+          ]
+        },
+        "commands": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "agentSession.schema.json#/$defs/AgentSessionSlashCommand_159"
+              }
+            }
+          ]
+        },
+        "commandsChanged": {
+          "type": "boolean"
+        },
+        "actionablePromptIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fence": {
+          "type": "number"
+        },
+        "hostNow": {
+          "type": "number"
+        },
+        "activity": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "agentSession.schema.json#/$defs/AgentSessionTurnActivity_160"
+            }
+          ]
+        },
+        "subagentRoster": {
+          "type": "array"
+        },
+        "backgroundTasks": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "agentSession.schema.json#/$defs/AgentSessionBackgroundTaskState_154"
+            }
+          ]
+        }
+      }
+    },
+    "FileChange": {
+      "description": "One change in a workspace watch batch. Overflow invalidates all open paths in the workspace.",
+      "type": "object", "required": ["kind", "absolutePath"],
+      "properties": {
+        "kind": { "enum": ["create", "update", "delete", "rename", "overflow"] }, "absolutePath": { "type": "string" },
+        "oldAbsolutePath": { "type": "string" }, "isDirectory": { "type": "boolean" }
+      }
+    },
+    "ChatOptions": {
+      "description": "Current values and their choices. Values stream (subscribeStatus); choice lists are read when a chat opens (agentSession.options, modelCatalog).",
+      "type": "object",
+      "properties": {
+        "chat": {"type": "string"},
+        "source": {"$ref": "#/$defs/Source"},
+        "reportedModel": {"type": ["string", "null"]},
+        "reportedEffort": {"type": ["string", "null"]},
+        "fastModeState": {"type": "string"},
+        "confirmed": {"type": "array", "items": {"type": "string"}},
+        "defaulted": {"type": "array"},
+        "acceptedInputSources": {"$ref": "agentSession.schema.json#/$defs/Partial_260"},
+        "model": { "type": ["string", "null"] }, "effort": { "type": ["string", "null"] }, "permissionMode": { "type": ["string", "null"] }, "interactionMode": { "type": ["string", "null"] }, "fastMode": { "type": ["boolean", "null"] }, "serviceTier": { "type": ["string", "null"] },
+        "reportedPermissionMode": { "type": ["string", "null"] },
+        "settings": { "type": "array", "items": { "$ref": "#/$defs/ChatSetting" } },
+        "choices": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "label": { "type": "string" }, "isDefault": { "type": "boolean" } } } } },
+        "context": { "type": ["object", "null"], "description": "packages/orca-client ChatContext: usedTokens, windowTokens, percentage." },
+        "commands": { "type": "array", "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "kind": { "enum": ["command", "skill"] }, "argumentHint": { "type": "string" }, "builtin": { "type": "boolean" } } }, "description": "Slash commands the chat offers now (agentSession.commands)." }
+      }
+    },
+    "ChatSetting": {
+      "description": "A provider option rendered in the existing picker, with its current value and admitted choices.",
+      "type": "object", "required": ["key", "title", "value", "choices", "editable"],
+      "properties": {
+        "key": { "type": "string" }, "title": { "type": "string" }, "value": { "type": ["string", "null"] },
+        "editable": { "type": "boolean" },
+        "choices": { "type": "array", "items": { "type": "object", "required": ["value", "label"],
+          "properties": { "value": { "type": "string" }, "label": { "type": "string" } } } }
+      }
+    },
+    "ProviderConversation": {
+      "description": "One native conversation: the join key across homes (transport + native id within an account scope). Orca: one link of providerHandleChain. AHP homes: _meta saint-elmo/agentRef.",
+      "type": "object",
+      "required": ["agent", "nativeId"],
+      "properties": { "agent": { "$ref": "saint-elmo.schema.json#/$defs/AgentId" }, "key": { "type": "string" }, "chat": { "type": "string" }, "nativeId": { "type": "string" }, "transport": { "type": "string" }, "origin": { "enum": ["created", "adopted", "resumed", "forked", "unknown"] }, "accountScope": { "type": ["string", "null"] } }
+    },
+    "Turn": {
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "turnId": {"type": "string"},
+        "journalCursor": {"$ref": "agentSession.schema.json#/$defs/AgentJournalCursor_153"},
+        "scope": {"$ref": "agentSession.schema.json#/$defs/AgentSessionExecutionLocation_235"},
+        "awaitingUser": {"const": true}, "chat": { "type": "string" }, "state": { "enum": ["running", "completed", "interrupted", "unverifiable"] }, "outcome": { "type": ["string", "null"] }, "userItem": { "type": ["string", "null"] }, "startedAt": { "type": ["integer", "null"] }, "endedAt": { "type": ["integer", "null"] }, "context": { "type": ["object", "null"] } }
+    },
+    "SessionTreeNode": {
+      "description": "A session journal entry with its native ancestry, label and position in the active branch.",
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "type": "object",
+      "required": ["chat", "entryId", "parentEntryId", "role", "title", "text", "onActivePath", "current", "inDefault", "label"],
+      "properties": {
+        "chat": {"type": "string", "x-world-kind": "chat"},
+        "entryId": {"type": "string"}, "parentEntryId": {"type": ["string", "null"]},
+        "role": {"enum": ["user", "assistant", "tool", "entry"]}, "title": {"type": "string"}, "text": {"type": "string"},
+        "label": {"type": ["string", "null"]}, "onActivePath": {"type": "boolean"}, "current": {"type": "boolean"}, "inDefault": {"type": "boolean"}
+      }
+    },
+    "Item": {
+      "description": "A transcript row: the contract's ItemView unchanged, plus the producer (Orca's agentId/parentAgentId: a subagent's rows carry it).",
+      "allOf": [{ "$ref": "saint-elmo.schema.json#/$defs/ItemView" }],
+      "properties": {
+        "attempt": {"type": "number"},
+        "providerParentRef": {"type": "string"},
+        "recovered": {"const": true},
+        "recoveredAt": {"type": "number"},
+        "sequenceIndex": {"type": "number"},
+        "shortened": {"const": true},
+        "turnScope": {"anyOf": [{"$ref": "agentSession.schema.json#/$defs/Object_144"}, {"$ref": "agentSession.schema.json#/$defs/Object_145"}, {"$ref": "agentSession.schema.json#/$defs/Object_146"}]},
+        "textAppend": {"type": "object", "properties": {"from": {"type": "integer"}, "text": {"type": "string"}}}, "chat": { "type": "string" }, "producer": { "type": ["object", "null"], "properties": { "agentId": { "type": "string" }, "parentAgentId": { "type": "string" }, "kind": { "enum": ["agent", "background"] } } } }
+    },
+    "Queue": {
+      "description": "packages/orca-client ChatQueue, as named today.",
+      "type": "object",
+      "properties": { "queuedMessages": { "type": "array", "items": { "type": "object", "required": ["messageId"], "properties": { "messageId": { "type": "string" }, "position": { "type": "integer" }, "state": { "type": "string" }, "text": { "type": "string" } } } }, "queuePause": { "type": ["object", "null"] }, "nextQueuedMessageId": { "type": ["string", "null"] } }
+    },
+    "Request": {
+      "description": "An open approval or question, answered by item and, where the home has one, revision.",
+      "type": "object",
+      "required": ["id", "kind"],
+      "properties": {
+        "chat": {"type": "string"},
+        "source": {"$ref": "#/$defs/Source"}, "id": { "type": "string" }, "kind": { "enum": ["approval", "question"] }, "item": { "type": ["string", "null"] }, "revision": { "type": ["integer", "null"] }, "title": { "type": "string" }, "detail": { "type": "string" }, "options": { "type": "array", "items": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "label": { "type": "string" }, "kind": { "type": "string" } } } }, "freeText": { "type": "boolean" } }
+    },
+    "RequestSnapshot": {
+      "description": "Version of the chat's authoritative pending-request list announced by Orca's journal subscription.",
+      "type": "object",
+      "required": ["chat", "version", "epoch", "publisher", "revision", "owner"],
+      "properties": {
+        "contract": {"const": "agent-session.current-requests.v1"}, "chat": { "type": "string" }, "version": { "type": "string" }, "epoch": { "type": "string" }, "publisher": { "type": "string" }, "revision": { "type": "integer" }, "owner": { "type": "string" } }
+    },
+    "ChildWork": {
+      "description": "A sub-agent or background task under a chat. Orca: AgentChildWorkView. A child that is a chat of its own (a Codex spawned thread, a Claude background agent) points at it with chat.",
+      "type": "object",
+      "required": ["id", "kind"],
+      "properties": {
+        "workId": {"type": "string"},
+        "description": {"type": "string"},
+        "agentType": {"type": "string"},
+        "lastMessage": {"type": "string"},
+        "model": {"type": "string"},
+        "observedAt": {"type": "number"},
+        "operation": {"$ref": "agentSession.schema.json#/$defs/AgentChildWorkOperation_8"},
+        "firstObservedAt": {"type": "number"}, "id": { "type": "string" }, "kind": { "enum": ["agent", "workflow", "command", "monitor", "shell", "unknown"] }, "title": { "type": "string" }, "state": { "enum": ["working", "monitoring", "waiting", "blocked", "done", "idle", "unverifiable"] }, "membership": { "enum": ["live", "settled"] }, "outcome": { "type": ["string", "null"] }, "parent": { "type": ["string", "null"] }, "stoppable": { "type": "boolean" }, "chat": { "type": ["string", "null"], "x-world-kind": "chat" },
+        "group": {"type": "string"}, "statusLabel": {"type": "string"}, "nextCheckAt": {"type": "integer"},
+        "doneWhen": {"type": "string"}, "question": {"type": "string"}, "result": {"type": "string"},
+        "waitingFor": {"type": "array", "items": {"type": "string"}}, "steps": {"type": "array", "items": {"type": "string"}},
+        "ownerUpdateQueued": {"type": "boolean"},
+        "providerId": { "type": "string" },
+        "ownerChat": { "type": "string", "description": "The chat that launched the child work, when it is distinct from the child chat." },
+        "invocation": { "type": "object", "required": ["invocationId", "generation"], "properties": { "invocationId": { "type": "string" }, "generation": { "type": "integer" } } },
+        "startedAt": { "type": "number" }, "settledAt": { "type": "number" }, "totalTokens": { "type": "number" } }
+    },
+    "Artifact": {
+      "description": "An output indexed from a saved conversation.",
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "required": ["name", "kind", "location", "sessionTitle", "at"],
+      "properties": {
+        "name": {"type": "string"}, "kind": {"enum": ["image", "file", "link"]}, "location": {"type": "string"},
+        "sessionTitle": {"type": "string"}, "at": {"type": "integer"},
+        "url": {"type": "string"}, "chat": {"type": "string", "x-world-kind": "chat"}
+      }
+    },
+    "MessagingPlatform": {
+      "description": "Profile-local gateway channel status and requirements without credential values.",
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "required": ["name", "status", "workspace"],
+      "properties": {
+        "name": {"type": "string"}, "description": {"type": "string"}, "status": {"type": "string"},
+        "providerId": {"type": "string"}, "group": {"type": "string"}, "icon": {"type": "string"},
+        "accountName": {"type": "string"}, "accountHandle": {"type": "string"},
+        "allowedAccount": {"type": "string"}, "allowedAccountHandle": {"type": "string"},
+        "delivery": {"type": "string"}, "managed": {"type": "boolean"}, "lastMessageAt": {"type": "integer"},
+        "messageStatus": {"type": "string"}, "setupNote": {"type": "string"},
+        "tone": {"enum": ["good", "muted", "warn", "bad"]},
+        "enabled": {"type": "boolean"}, "configured": {"type": "boolean"}, "gatewayRunning": {"type": "boolean"},
+        "docs": {"type": "string", "format": "uri"}, "homeChannel": {"type": "string"},
+        "requirements": {"type": "array", "items": {"type": "string"}},
+        "workspace": {"type": "string", "x-world-kind": "workspace"}
+      }
+    },
+    "Capability": {
+      "description": "One app capability exposed by a skill, plugin, connector, or toolset.",
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "required": ["name", "category", "workspace"],
+      "properties": {
+        "name": {"type": "string"}, "category": {"type": "string"}, "description": {"type": "string"},
+        "skillCategory": {"type": "string"}, "enabled": {"type": "boolean"},
+        "profileLabel": {"type": "string"}, "removable": {"type": "boolean"},
+        "status": {"type": "string"}, "origin": {"type": "string"}, "version": {"type": "string"},
+        "path": {"type": "string"}, "transport": {"type": "string"}, "providedBy": {"type": "string"},
+        "tools": {"type": "array", "items": {"type": "string"}}, "uses": {"type": "integer", "minimum": 0},
+        "workspace": {"type": "string", "x-world-kind": "workspace"}
+      }
+    },
+    "CapabilityListing": {
+      "description": "A published capability offer and its state in the selected profile.",
+      "allOf": [{"$ref": "#/$defs/Capability"}],
+      "required": ["shelf"],
+      "properties": {
+        "author": {"type": "string"}, "artwork": {"type": "string", "format": "uri"},
+        "website": {"type": "string", "format": "uri"}, "shelf": {"type": "string"},
+        "featuredRank": {"type": "integer", "minimum": 1},
+        "installedRef": {"type": "string", "x-world-kind": "capability"},
+        "installable": {"type": "boolean"}
+      }
+    },
+    "ProjectTreeNode": {
+      "description": "An ordered node in the app's own project navigation.",
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "required": ["type", "title", "workspace"],
+      "properties": {
+        "type": {"enum": ["project", "repository", "worktree", "folder", "session"]},
+        "title": {"type": "string"}, "path": {"type": "string"}, "parent": {"type": "string"},
+        "workspace": {"type": "string", "x-world-kind": "workspace"},
+        "chat": {"type": "string", "x-world-kind": "chat"}
+      }
+    },
+    "SessionNavigationNode": {
+      "description": "A project or session in an app's session sidebar.",
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "required": ["type", "title", "parent", "workspace"],
+      "properties": {
+        "type": {"type": "string", "enum": ["project", "session"]},
+        "title": {"type": "string"}, "parent": {"type": "string"}, "cwd": {"type": "string"},
+        "lastActiveAt": {"type": "integer"},
+        "workspace": {"type": "string", "x-world-kind": "workspace"},
+        "chat": {"type": "string", "x-world-kind": "chat"}
+      }
+    },
+    "VaultRecord": {
+      "description": "A transcript on disk, live or not (aiVault.listSessions). The closed fold's ClosedChat is its projection.",
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "agent": {"type": "string"}, "nativeId": {"type": "string"},
+        "workspace": {"type": ["string", "null"], "x-world-kind": "workspace"},
+        "sessionSource": {"type": "string"}, "sessionGroup": {"type": "string"},
+        "sessionType": {"enum": ["session", "child", "archived"]},
+        "title": {"type": "string"}, "cwd": {"type": ["string", "null"]},
+        "branch": {"type": ["string", "null"]}, "model": {"type": ["string", "null"]},
+        "messageCount": {"type": ["integer", "null"]}, "lastActiveAt": {"type": ["integer", "string", "null"], "description": "Orca's saved provider timestamps are ISO 8601."},
+        "createdAt": {"type": ["string", "null"]}, "logPath": {"type": ["string", "null"]},
+        "resumeCommand": {"type": ["string", "null"]}, "totalTokens": {"type": ["integer", "null"]},
+        "firstPrompt": {"type": ["string", "null"]}, "recentPrompt": {"type": ["string", "null"]},
+        "searchSnippet": {"type": "string", "description": "A provider-generated excerpt matching the current search."},
+        "chat": {"type": ["string", "null"], "x-world-kind": "chat", "description": "The live chat that owns it (Orca's structuredSession)."}, "accountHome": {"anyOf": [{"type": "null"}, {"$ref": "aiVault.schema.json#/$defs/LegacyAgentSessionAccountHome_5"}, {"$ref": "aiVault.schema.json#/$defs/OpenCodeAgentSessionAccountHome_6"}]},
+        "accountWslDistro": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "machine": {"anyOf": [{"const": "local"}, {"type": "string"}, {"type": "string"}]},
+        "executionHostPlatform": {"anyOf": [{"type": "null"}, {"const": "aix"}, {"const": "android"}, {"const": "darwin"}, {"const": "freebsd"}, {"const": "haiku"}, {"const": "linux"}, {"const": "openbsd"}, {"const": "sunos"}, {"const": "win32"}, {"const": "cygwin"}, {"const": "netbsd"}]}, "titleKind": {"anyOf": [{"const": "named"}, {"const": "fallback"}]},
+        "cwdAliases": {"type": "array", "items": {"type": "string"}}, "codexHome": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "modifiedAt": {"type": "string"}, "previewMessages": {"type": "array", "items": {"$ref": "aiVault.schema.json#/$defs/AiVaultSessionPreviewMessage_25"}},
+        "previewMessagesTruncated": {"anyOf": [{"const": false}, {"const": true}]}, "antigravityOpeningPrompt": {"$ref": "aiVault.schema.json#/$defs/Object_26"},
+        "antigravityArtifactPath": {"type": "string"}, "queuedMessageCount": {"type": "number"},
+        "subagentTranscriptCount": {"type": "number"}, "subagent": {"anyOf": [{"type": "null"}, {"$ref": "aiVault.schema.json#/$defs/AiVaultSessionSubagentInfo_27"}]},
+        "structuredSession": {"$ref": "aiVault.schema.json#/$defs/Object_28"}, "hostPairingRevision": {"type": "number"}
+      }
+    },
+
+    "AgentKind": {
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "chatProgram": {"type": "string"},
+        "reason": {"type": "string"},
+        "capabilities": {"$ref": "agentSession.schema.json#/$defs/AgentSessionCapabilities_289"},
+        "managedRuntime": {"type": "boolean"}, "label": { "type": "string" }, "available": { "enum": ["ready", "notInstalled", "signedOut", "unknown"] }, "surfaces": { "type": "array", "items": { "enum": ["chat", "terminal"] } }, "models": { "type": "array", "items": { "type": "object" } } }
+    },
+    "Profile": {
+      "description": "Launch defaults and identity: Orca's per-agent launch settings, a Hermes profile, a Claude agent definition.",
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "label": {"type": "string"}, "description": {"type": "string"}, "group": {"type": "string"}, "origin": {"type": "string"},
+        "enabled": {"type": "boolean"},
+        "selected": {"type": "boolean"}, "agent": { "type": "string" }, "name": { "type": "string" },
+        "path": {"type": "string"}, "prompt": {"type": "string"}, "tools": {"type": "string"}, "disallowedTools": {"type": "string"},
+        "permissionMode": {"type": "string"}, "skills": {"type": "string"}, "memory": {"type": "string"},
+        "isolation": {"type": "string"}, "background": {"type": "string"}, "effort": {"type": "string"},
+        "workspace": {"type": "string", "x-world-kind": "workspace"},
+        "default": {"type": "boolean"}, "hasEnv": {"type": "boolean"}, "gatewayRunning": {"type": "boolean"},
+        "skillCount": {"type": "integer", "minimum": 0}, "model": {"type": ["string", "null"]},
+        "provider": {"type": ["string", "null"]}, "steps": {"type": "integer"},
+        "defaults": { "type": "object", "properties": {"model": {"type": ["string", "null"]}} } }
+    },
+    "ProfileSoul": {
+      "type": "object", "additionalProperties": false, "required": ["soul"],
+      "properties": {"soul": {"type": "string"}}
+    },
+    "Account": {
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": { "provider": { "type": "string" }, "active": { "type": "boolean" }, "machine": { "type": ["string", "null"] }, "authMethod": { "type": ["string", "null"] } },
+      "description": "Names and emails stay out of the world, as AccountUsageResult does today."
+    },
+    "UsagePool": {
+      "description": "Rate-limit windows per provider and account (accounts.subscribe rateLimits). The meter's shape is AccountUsageResult's, unchanged.",
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": { "provider": { "type": "string" }, "account": { "type": ["string", "null"] }, "windows": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "usedPercent": { "type": "number" }, "windowMinutes": { "type": "number" }, "resetsAt": { "type": ["integer", "string", "null"] } } } }, "readAt": { "type": "integer" } }
+    },
+
+
+    "SessionTasks": {
+      "description": "Recorded background work that belongs to a single hosted chat.",
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "required": ["chat", "category", "state", "tasks"],
+      "properties": {
+        "chat": {"type": "string", "x-world-kind": "chat"},
+        "target": {"$ref": "#/$defs/Ref"}, "category": {"type": "string"}, "state": {"const": "ready", "type": "string"},
+        "tasks": {"type": "array", "items": {
+          "type": "object", "required": ["id", "name", "status"], "properties": {
+            "id": {"type": "string"}, "name": {"type": "string"}, "status": {"type": "string"},
+            "model": {"type": "string"}, "started": {"type": "string"}, "finished": {"type": "string"},
+            "agentType": {"type": "string"}, "chat": {"type": "string", "x-world-kind": "chat"},
+            "source": {"type": "string"}, "signal": {"type": "string"}
+          }
+        }}
+      }
+    },
+    "SessionContext": {"$ref": "#/$defs/SessionUsage"},
+    "SessionUsage": {
+      "description": "Observed counters for one session.",
+      "allOf": [{"$ref": "#/$defs/UsageReport"}],
+      "required": ["chat"],
+      "properties": {"chat": {"type": "string", "x-world-kind": "chat"}}
+    },
+    "UsageReport": {
+      "description": "Observed counters grouped by time, model or tool.",
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "required": ["title", "state", "metrics"],
+      "properties": {
+        "title": {"type": "string"}, "category": {"type": "string"}, "machineTitle": {"type": "boolean"}, "note": {"type": ["string", "null"]},
+        "state": {"const": "ready", "type": "string"}, "expandable": {"type": "boolean"},
+        "startDate": {"type": "string", "format": "date"}, "endDate": {"type": "string", "format": "date"},
+        "activity": {"type": "array", "maxItems": 366, "items": {
+          "type": "object", "required": ["date", "count"], "properties": {
+            "date": {"type": "string", "format": "date"}, "count": {"type": "integer", "minimum": 0}}}},
+        "metrics": {"type": "array", "items": {
+          "type": "object", "required": ["id", "name"], "anyOf": [{"required": ["value"]}, {"required": ["display"]}],
+          "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "value": {"type": "number", "minimum": 0},
+            "total": {"type": "integer", "minimum": 1}, "display": {"type": "string"}, "machineTitle": {"type": "boolean"}, "machineValue": {"type": "boolean"},
+            "valueMark": {"type": "string", "enum": ["file", "short-id"]},
+            "unit": {"type": "string"}, "resets": {"type": ["string", "null"]}}
+        }}
+      }
+    },
+    "WorkUsage": {
+      "description": "Observed work consumption and reported costs by lane, task or schedule.",
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "required": ["scope"],
+      "properties": {
+        "scope": { "enum": ["lane", "task", "schedule"] },
+        "subject": { "type": "string" },
+        "name": { "type": "string" },
+        "inputTokens": { "type": "integer", "minimum": 0 },
+        "outputTokens": { "type": "integer", "minimum": 0 },
+        "cacheReadTokens": { "type": "integer", "minimum": 0 },
+        "cacheWriteTokens": { "type": "integer", "minimum": 0 },
+        "cacheWrite1hTokens": { "type": "integer", "minimum": 0 },
+        "agentUsd": { "type": "number", "minimum": 0 },
+        "otherUsd": { "type": "number", "minimum": 0 },
+        "models": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
+    "HostTab": {
+      "description": "A tab in the home's own window (Orca's session.tabs snapshot). Named HostTab so it never meets Fire's own tabs (panes.closeTab).",
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "recentRank": {"type": "integer", "minimum": 0},
+        "publicationEpoch": {"type": "string"},
+        "customTitle": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "quickCommandLabel": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "aiVaultTitle": {"anyOf": [{"type": "null"}, {"$ref": "session.tabs.schema.json#/$defs/AiVaultSessionTitle_15"}]},
+        "resolvesSessionTitle": {"const": true},
+        "generatedTitle": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "parentTabId": {"type": "string"},
+        "leafId": {"type": "string"},
+        "ptyId": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "incarnationId": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "terminalTheme": {"$ref": "session.tabs.schema.json#/$defs/RuntimeMobileTerminalTheme_16"},
+        "agentStatus": {"anyOf": [{"type": "null"}, {"$ref": "session.tabs.schema.json#/$defs/AgentStatusEntry_18"}]},
+        "turnCompletedAt": {"type": "number"},
+        "launchAgent": {"anyOf": [{"const": "cursor"}, {"const": "claude"}, {"const": "claude-agent-teams"}, {"const": "codebuddy"}, {"const": "openclaude"}, {"const": "codex"}, {"const": "autohand"}, {"const": "opencode"}, {"const": "opencode2"}, {"const": "mimo-code"}, {"const": "pi"}, {"const": "omp"}, {"const": "qoder"}, {"const": "qoder-cn"}, {"const": "gemini"}, {"const": "antigravity"}, {"const": "aider"}, {"const": "goose"}, {"const": "amp"}, {"const": "kilo"}, {"const": "kiro"}, {"const": "crush"}, {"const": "aug"}, {"const": "cline"}, {"const": "codebuff"}, {"const": "freebuff"}, {"const": "command-code"}, {"const": "continue"}, {"const": "droid"}, {"const": "kimi"}, {"const": "mistral-vibe"}, {"const": "qwen-code"}, {"const": "rovo"}, {"const": "hermes"}, {"const": "openclaw"}, {"const": "copilot"}, {"const": "grok"}, {"const": "devin"}, {"const": "ante"}, {"const": "trae"}, {"const": "muse"}, {"const": "zcode"}, {"const": "prime-agent"}, {"const": "dsh"}, {"const": "jcode"}]},
+        "startupCwd": {"type": "string"},
+        "parentLayout": {"$ref": "session.tabs.schema.json#/$defs/TerminalLayoutSnapshot_30"},
+        "viewMode": {"anyOf": [{"const": "terminal"}, {"const": "chat"}]},
+        "launchDraft": {"type": "string"},
+        "launchDraftCreatedAt": {"type": "number"},
+        "status": {"anyOf": [{"const": "pending-handle"}, {"const": "ready"}]},
+        "filePath": {"type": "string"},
+        "relativePath": {"type": "string"},
+        "language": {"anyOf": [{"const": "markdown"}, {"type": "string"}]},
+        "mode": {"anyOf": [{"anyOf": [{"const": "edit"}, {"const": "markdown-preview"}]}, {"anyOf": [{"const": "diff"}, {"const": "edit"}]}]},
+        "isDirty": {"type": "boolean"},
+        "sourceFileId": {"type": "string"},
+        "sourceFilePath": {"type": "string"},
+        "sourceRelativePath": {"type": "string"},
+        "isUntitled": {"const": true},
+        "documentVersion": {"type": "string"},
+        "hostRuntimeEnvironmentId": {"type": "string"},
+        "diffSource": {"anyOf": [{"const": "unstaged"}, {"const": "staged"}]},
+        "oldPath": {"type": "string"},
+        "browserWorkspaceId": {"type": "string"},
+        "browserPageId": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "browserProfileId": {"type": "string"},
+        "executionHostKey": {"type": "string"},
+        "placement": {"anyOf": [{"$ref": "session.tabs.schema.json#/$defs/Readonly_40"}, {"$ref": "session.tabs.schema.json#/$defs/Readonly_41"}]},
+        "url": {"type": "string"},
+        "loading": {"type": "boolean"},
+        "canGoBack": {"type": "boolean"},
+        "canGoForward": {"type": "boolean"},
+        "faviconUrl": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "loadError": {"anyOf": [{"type": "null"}, {"$ref": "session.tabs.schema.json#/$defs/BrowserLoadError_42"}]},
+        "certificateFailure": {"anyOf": [{"type": "null"}, {"$ref": "session.tabs.schema.json#/$defs/BrowserCertificateFailure_43"}]},
+        "replacesSessionId": {"type": "string"},
+        "agent": {"type": "string"}, "workspace": { "type": "string" }, "type": { "enum": ["agent-session", "terminal", "file", "markdown", "browser", "unknown"] }, "group": { "type": "string" }, "title": { "type": "string" }, "chat": { "type": ["string", "null"], "x-world-kind": "chat" }, "terminal": { "type": ["string", "null"], "x-world-kind": "terminal" }, "active": { "type": "boolean" }, "pinned": { "type": "boolean" }, "color": { "type": ["string", "null"] }, "epoch": { "type": ["integer", "string"] }, "snapshotVersion": { "type": "integer" },
+        "chatStatus": { "type": "object", "properties": { "state": { "type": "string" }, "workingMode": { "type": "string" }, "mainAgent": { "type": "object" } } } }
+    },
+    "TerminalFocusArguments": {"type": "object", "required": ["terminal"], "properties": {
+      "terminal": {"type": "string"}, "navigation": {"enum": ["caller", "host", "clients", "all"]}
+    }},
+    "TerminalFocused": {"type": "object", "required": ["focus"], "properties": {
+      "focus": {"type": "object", "required": ["handle"], "properties": {
+        "handle": {"type": "string", "x-world-kind": "terminal"}
+      }}
+    }},
+    "TerminalCreation": {"type": "object", "required": ["terminal"], "properties": {
+      "terminal": {"type": "object", "required": ["handle"], "properties": {
+        "handle": {"type": "string", "x-world-kind": "terminal"}, "title": {"type": "string"}
+      }}
+    }},
+    "BrowserCreation": {"type": "object", "required": ["browserPageId"], "properties": {
+      "browserPageId": {"type": "string", "x-world-kind": "screen"}
+    }},
+    "Terminal": {
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "handle": { "type": "string" }, "incarnation": { "type": ["string", "null"] }, "ptyId": { "type": ["string", "null"] },
+        "chat": {"type": "string", "x-world-kind": "chat"}, "nativeSessionId": {"type": "string"},
+        "cwd": {"type": "string"}, "command": {"type": "string"}, "args": {"type": "array", "items": {"type": "string"}},
+        "pid": {"type": "integer", "minimum": 0}, "exitCode": {"type": "integer", "minimum": 0},
+        "size": {"type": "object", "required": ["rows", "cols"], "additionalProperties": false,
+          "properties": {"rows": {"type": "integer", "minimum": 1}, "cols": {"type": "integer", "minimum": 1}}},
+        "workspace": { "type": ["string", "null"] }, "machine": { "type": ["string", "null"] },
+        "worktreePath": { "type": "string" }, "branch": { "type": ["string", "null"] },
+        "tabId": { "type": ["string", "null"] }, "leafId": { "type": ["string", "null"] },
+        "title": { "type": "string" }, "paneTitle": { "type": ["string", "null"] },
+        "state": { "enum": ["running", "exited", "unknown"] }, "connected": { "type": "boolean" },
+        "writable": { "type": "boolean" }, "orphaned": { "type": "boolean" }, "lastOutputAt": { "type": ["integer", "null"] },
+        "liveness": { "type": ["object", "string", "null"] }, "exitCause": { "type": ["object", "string", "null"] },
+        "agent": { "type": ["object", "null"], "description": "Orca's AgentStatusEntry is available through terminals.agentStatus." },
+        "agentIdentity": { "type": ["object", "string", "null"] }, "attention": { "type": ["object", "null"], "properties": {
+          "shownRemotely": { "type": "boolean" }, "lastInputAt": { "type": ["integer", "null"] }
+        } }
+      }
+    },
+    "GitStatus": {
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "required": ["workspace"],
+      "properties": {
+        "workspace": { "type": "string", "x-world-kind": "workspace" }, "head": { "type": ["string", "null"] },
+        "branch": { "type": ["string", "null"] }, "conflictOperation": { "type": ["string", "null"] },
+        "entries": {
+          "type": "array", "items": {
+            "type": "object", "required": ["path", "status", "area"],
+            "properties": {
+              "path": { "type": "string" }, "oldPath": { "type": "string" }, "status": { "type": "string" },
+              "area": { "enum": ["staged", "unstaged", "untracked", "conflicted", "ignored"] },
+              "isSubmodule": { "type": "boolean" }, "added": { "type": ["integer", "null"] },
+              "removed": { "type": ["integer", "null"] }
+            }
+          }
+        },
+        "upstreamStatus": {
+          "type": ["object", "null"],
+          "properties": { "hasUpstream": { "type": "boolean" }, "upstreamName": { "type": "string" }, "ahead": { "type": "integer" }, "behind": { "type": "integer" } }
+        },
+        "lineStats": { "type": ["object", "null"] }, "branchLineTotal": { "type": ["object", "null"] }
+      }
+    },
+
+    "GitHistory": {
+      "allOf": [{"$ref": "#/$defs/Base"}, {"$ref": "git.schema.json#/$defs/historyResult"}],
+      "required": ["workspace"],
+      "properties": {"workspace": {"type": "string", "x-world-kind": "workspace"}}
+    },
+
+    "Run": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "objective": {"type": "string"}, "coordinator": {"type": ["string", "null"]},
+        "state": {"type": "string"}, "generation": {"type": "number"},
+        "legacy": {"type": "number"}, "createdAt": {"type": "string"},
+        "updatedAt": {"type": "string"}
+      }
+    },
+    "Task": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "run": {"type": "string"}, "parent": {"type": ["string", "null"]},
+        "title": {"type": "string"}, "state": {"enum": ["pending", "ready", "dispatched", "completed", "failed", "blocked"]},
+        "deps": {"type": "array", "items": {"type": "string"}}, "creator": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "creatorPane": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "creatorProcess": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "generation": {"anyOf": [{"type": "null"}, {"type": "number"}]}, "displayName": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "spec": {"type": "string"}, "depsJson": {"type": "string"},
+        "result": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "createdAt": {"type": "string"},
+        "completedAt": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "assignee": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "dispatch": {"anyOf": [{"type": "null"}, {"type": "string"}]}
+      }
+    },
+    "Dispatch": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "task": {"type": "string"}, "assignee": {"type": ["string", "null"]},
+        "chat": {"type": ["string", "null"]}, "state": {"enum": ["pending", "dispatched", "completed", "failed", "circuit_broken"]},
+        "retryOf": {"type": ["string", "null"]}, "run": {"type": "string"},
+        "contractVersion": {"type": "number"}, "assigneePane": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "process": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "revokedAt": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "creatorDispatch": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "creator": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "creatorPane": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "creatorChat": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "hostScope": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "failureCount": {"type": "number"},
+        "lastFailure": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "terminationReason": {"anyOf": [{"type": "null"}, {"const": "unknown"}, {"const": "exited"}, {"const": "operator_close"}, {"const": "signaled"}]},
+        "depth": {"type": "number"}, "generation": {"type": "number"},
+        "dispatchedAt": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "completedAt": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "createdAt": {"type": "string"}, "lastHeartbeatAt": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "followUpOf": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "followUpMailAt": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "runId": {"type": "string"}, "taskId": {"type": "string"},
+        "assigneeHandle": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "assigneePaneKey": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "processIncarnation": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "capabilityRevokedAt": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "retryOfDispatchId": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "creatorDispatchId": {"anyOf": [{"type": "null"}, {"type": "string"}]}
+      }
+    },
+    "Worker": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "dispatch": {"type": "string"}, "workspace": {"type": ["string", "null"]},
+        "state": {"type": "string"}, "task": {"type": "string"},
+        "run": {"type": "string"}, "dispatchStatus": {"anyOf": [{"const": "failed"}, {"const": "completed"}, {"const": "pending"}, {"const": "dispatched"}, {"const": "circuit_broken"}]},
+        "terminal": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "terminalState": {"anyOf": [{"type": "null"}, {"const": "released"}, {"const": "retained"}, {"const": "active"}, {"const": "reclaimable"}, {"const": "release_pending"}, {"const": "release_unknown"}]},
+        "resource": {"anyOf": [{"type": "null"}, {"$ref": "orchestration.schema.json#/$defs/Object_84"}]}, "projection": {"$ref": "orchestration.schema.json#/$defs/Object_176"},
+        "runtimeEpoch": {"anyOf": [{"anyOf": [{"type": "null"}, {"type": "string"}]}, {"type": "null"}]}, "stage": {"type": "string"},
+        "setupState": {"type": "string"}, "effects": {"type": "array", "items": {"description": "Opaque at handler type boundary: unknown"}},
+        "residualResources": {"type": "array", "items": {"description": "Opaque at handler type boundary: unknown"}}, "startOptions": {"description": "Opaque at handler type boundary: unknown"},
+        "lastError": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "createdAt": {"type": "string"},
+        "updatedAt": {"type": "string"}
+      }
+    },
+    "Message": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "run": {"type": "string"}, "from": {"type": "string"},
+        "to": {"type": "string"}, "type": {"type": "string"},
+        "subject": {"type": "string"}, "body": {"type": "string"},
+        "sequence": {"type": "integer"}, "deliveryContract": {"anyOf": [{"const": "legacy_direct"}, {"const": "current_delivery"}, {"const": "audit_only"}]},
+        "priority": {"anyOf": [{"const": "normal"}, {"const": "high"}, {"const": "urgent"}]}, "thread": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "payload": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "read": {"type": "number"},
+        "createdAt": {"type": "string"}, "deliveredAt": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "senderPane": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "pointerEnterPending": {"type": "number"},
+        "pointerPtyId": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "pointerProcess": {"anyOf": [{"type": "null"}, {"type": "string"}]}
+      }
+    },
+    "Gate": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "task": {"type": "string"}, "question": {"type": "string"},
+        "options": {"type": "array", "items": {"type": "string"}}, "state": {"enum": ["pending", "resolved", "timeout"]},
+        "run": {"type": "string"}, "optionsJson": {"type": "string"},
+        "resolution": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "createdAt": {"type": "string"},
+        "resolvedAt": {"anyOf": [{"type": "null"}, {"type": "string"}]}
+      }
+    },
+    "ProjectHostSetup": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "project": {"type": "string"}, "machine": {"anyOf": [{"const": "local"}, {"type": "string"}, {"type": "string"}]},
+        "repo": {"type": "string"}, "path": {"type": "string"},
+        "name": {"type": "string"}, "kind": {"anyOf": [{"const": "git"}, {"const": "folder"}]},
+        "connectionId": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "executionHostId": {"anyOf": [{"type": "null"}, {"const": "local"}, {"type": "string"}, {"type": "string"}]},
+        "runtimeOwnerEnvironmentId": {"type": "string"}, "worktreeBasePath": {"type": "string"},
+        "hookSettings": {"$ref": "projectHostSetup.schema.json#/$defs/RepoHookSettings_3"}, "gitUsername": {"type": "string"},
+        "state": {"anyOf": [{"const": "error"}, {"const": "ready"}, {"const": "not-set-up"}, {"const": "setting-up"}, {"const": "unsupported"}]}, "method": {"anyOf": [{"const": "legacy-repo"}, {"const": "imported-existing-folder"}, {"const": "cloned"}, {"const": "provisioned"}]},
+        "sourceControlAi": {"$ref": "projectHostSetup.schema.json#/$defs/RepoSourceControlAiOverrides_5"}, "createdAt": {"type": "number"},
+        "updatedAt": {"type": "number"}
+      }
+    },
+    "WorkspaceProcess": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "workspaceKind": {"anyOf": [{"const": "git"}, {"const": "folder-workspace"}]}, "repo": {"type": "string"},
+        "machine": {"anyOf": [{"const": "local"}, {"type": "string"}, {"type": "string"}]}, "identity": {"$ref": "worktree.schema.json#/$defs/WorktreeIdentity_3"},
+        "terminalPlatform": {"anyOf": [{"const": "aix"}, {"const": "android"}, {"const": "darwin"}, {"const": "freebsd"}, {"const": "haiku"}, {"const": "linux"}, {"const": "openbsd"}, {"const": "sunos"}, {"const": "win32"}, {"const": "cygwin"}, {"const": "netbsd"}]}, "repoName": {"type": "string"},
+        "path": {"type": "string"}, "priorWorktreeIds": {"type": "array", "items": {"type": "string"}},
+        "branch": {"type": "string"}, "isArchived": {"type": "boolean"},
+        "isMainWorktree": {"type": "boolean"}, "hasHostSidebarActivity": {"type": "boolean"},
+        "worktreeInstanceId": {"type": "string"}, "lineageWorktreeInstanceId": {"type": "string"},
+        "parentWorktreeInstanceId": {"type": "string"}, "parentWorktreeId": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "childWorktreeIds": {"type": "array", "items": {"type": "string"}}, "crossStoreParent": {"$ref": "worktree.schema.json#/$defs/CrossStoreWorkspaceLineage_4"},
+        "workspaceLineage": {"anyOf": [{"type": "null"}, {"$ref": "worktree.schema.json#/$defs/WorkspaceLineageEdge_7"}]}, "name": {"type": "string"},
+        "workspaceStatus": {"type": "string"}, "sortOrder": {"type": "number"},
+        "manualOrder": {"type": "number"}, "lastActivityAt": {"type": "number"},
+        "smartTier": {"anyOf": [{"const": "needs-you"}, {"const": "done"}, {"const": "working"}]}, "smartAt": {"type": "number"},
+        "sortedByStamps": {"const": true}, "createdAt": {"type": "number"},
+        "creatorProvenance": {"anyOf": [{"$ref": "worktree.schema.json#/$defs/Object_8"}, {"$ref": "worktree.schema.json#/$defs/Object_9"}]}, "linkedIssue": {"anyOf": [{"type": "null"}, {"type": "number"}]},
+        "linkedPR": {"anyOf": [{"type": "null"}, {"$ref": "worktree.schema.json#/$defs/Object_10"}]}, "linkedLinearIssue": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "linkedGitLabMR": {"anyOf": [{"type": "null"}, {"type": "number"}]}, "linkedGitLabIssue": {"anyOf": [{"type": "null"}, {"type": "number"}]},
+        "linkedItems": {"type": "array", "items": {"$ref": "worktree.schema.json#/$defs/WorkspaceAttachment_12"}}, "comment": {"type": "string"},
+        "isPinned": {"type": "boolean"}, "isActive": {"type": "boolean"},
+        "unread": {"type": "boolean"}, "liveTerminalCount": {"type": "number"},
+        "hasAttachedPty": {"type": "boolean"}, "unverifiableTerminalCount": {"type": "number"},
+        "lastOutputAt": {"anyOf": [{"type": "null"}, {"type": "number"}]}, "preview": {"type": "string"},
+        "status": {"anyOf": [{"const": "done"}, {"const": "working"}, {"const": "active"}, {"const": "permission"}, {"const": "inactive"}]}, "workingMode": {"const": "monitoring"},
+        "sidebarStatus": {"anyOf": [{"const": "unconfirmed"}, {"const": "failed"}, {"const": "done"}, {"const": "working"}, {"const": "active"}, {"const": "permission"}, {"const": "inactive"}, {"const": "monitoring"}, {"const": "interrupted"}]}, "agents": {"type": "array", "items": {"$ref": "worktree.schema.json#/$defs/RuntimeWorktreeAgentRow_19"}},
+        "removing": {"const": true}, "removalError": {"type": "string"},
+        "defaultBranch": {"anyOf": [{"const": false}, {"const": true}]}, "automationCreated": {"const": true},
+        "automationName": {"type": "string"}, "cliCreated": {"const": true},
+        "detachedHead": {"const": true}, "desktopOtherClient": {"const": true}
+      }
+    },
+    "WorkspaceLineage": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "lineage": {"$ref": "worktree.schema.json#/$defs/Record_84"}, "workspaceLineage": {"$ref": "worktree.schema.json#/$defs/Record_85"},
+        "crossStoreLineage": {"$ref": "worktree.schema.json#/$defs/Record_86"}
+      }
+    },
+    "SparsePreset": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "repo": {"type": "string"}, "name": {"type": "string"},
+        "directories": {"type": "array", "items": {"type": "string"}}, "createdAt": {"type": "number"},
+        "updatedAt": {"type": "number"}
+      }
+    },
+    "RetiredWorkspaceNames": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "retiredNamesByRepo": {"$ref": "worktree.schema.json#/$defs/Record_46"}, "retiredNameTiersByRepo": {"$ref": "worktree.schema.json#/$defs/Record_47"}
+      }
+    },
+    "VaultSearchIndex": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "enabled": {"type": "boolean"}, "phase": {"anyOf": [{"const": "idle"}, {"const": "indexing"}, {"const": "current"}, {"const": "degraded"}, {"const": "closed"}]},
+        "filesIndexed": {"type": "number"}, "filesDue": {"type": "number"},
+        "filesFailed": {"type": "number"}, "degradedRoots": {"type": "array", "items": {"$ref": "aiVault.schema.json#/$defs/Object_19"}},
+        "lastReconcileAt": {"anyOf": [{"type": "null"}, {"type": "number"}]}, "lastSweepCompletedAt": {"anyOf": [{"type": "null"}, {"type": "number"}]},
+        "generation": {"type": "number"}, "supportedAgents": {"type": "array", "items": {"type": "string"}},
+        "supportsQoderHistory": {"anyOf": [{"const": false}, {"const": true}]}, "supportsJcodeHistory": {"anyOf": [{"const": false}, {"const": true}]},
+        "messagesIndexed": {"type": "number"}, "sessionsByAgent": {"$ref": "aiVault.schema.json#/$defs/Record_20"}
+      }
+    },
+    "VaultSearchHit": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "agent": {"anyOf": [{"const": "cursor"}, {"const": "claude"}, {"const": "codebuddy"}, {"const": "codex"}, {"const": "opencode"}, {"const": "opencode2"}, {"const": "pi"}, {"const": "omp"}, {"const": "qoder"}, {"const": "gemini"}, {"const": "antigravity"}, {"const": "kiro"}, {"const": "cline"}, {"const": "droid"}, {"const": "kimi"}, {"const": "rovo"}, {"const": "hermes"}, {"const": "openclaw"}, {"const": "copilot"}, {"const": "grok"}, {"const": "devin"}, {"const": "muse"}, {"const": "zcode"}, {"const": "prime-agent"}, {"const": "jcode"}]}, "nativeId": {"type": "string"},
+        "title": {"type": "string"}, "cwd": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "branch": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "lastActiveAt": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "messageCount": {"type": "number"}, "score": {"type": "number"},
+        "transcript": {"$ref": "aiVault.schema.json#/$defs/Object_3"}, "evidence": {"anyOf": [{"type": "null"}, {"$ref": "aiVault.schema.json#/$defs/Object_4"}]},
+        "accountHome": {"anyOf": [{"type": "null"}, {"$ref": "aiVault.schema.json#/$defs/LegacyAgentSessionAccountHome_5"}, {"$ref": "aiVault.schema.json#/$defs/OpenCodeAgentSessionAccountHome_6"}]}, "accountWslDistro": {"anyOf": [{"type": "null"}, {"type": "string"}]},
+        "machine": {"type": "string"}, "resumeCommand": {"type": "string"},
+        "structuredSession": {"$ref": "aiVault.schema.json#/$defs/Object_9"}
+      }
+    },
+    "Party": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "location": {"anyOf": [{"type": "null"}, {"$ref": "orchestration.schema.json#/$defs/Object_273"}, {"$ref": "orchestration.schema.json#/$defs/Object_274"}]}, "lost": {"anyOf": [{"const": "terminal"}, {"const": "chat"}]}
+      }
+    },
+    "FederationWorker": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "runtimeEpoch": {"type": "string"}, "attachment": {"$ref": "orchestration.schema.json#/$defs/Object_190"},
+        "autoReleaseAt": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "keptOpen": {"type": "boolean"},
+        "terminal": {"anyOf": [{"type": "null"}, {"$ref": "orchestration.schema.json#/$defs/Object_75"}]}, "observation": {"$ref": "orchestration.schema.json#/$defs/Object_191"},
+        "dispatch": {"type": "string"}
+      }
+    },
+    "OrchestrationReceipt": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "state": {"anyOf": [{"const": "completed"}, {"const": "pending"}, {"const": "absent"}]}, "method": {"type": "string"},
+        "createdAt": {"type": "string"}, "updatedAt": {"type": "string"},
+        "receipt": {"description": "Opaque at handler type boundary: unknown"}, "interpretation": {"type": "string"}
+      }
+    },
+    "Crew": { "allOf": [{ "$ref": "#/$defs/Base" }, { "$ref": "saint-elmo.schema.json#/$defs/CrewSnapshot" }],
+      "properties": { "chat": { "type": "string" } } },
+
+    "Automation": {
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "creationKey": {"type": "string"},
+        "name": {"type": "string"},
+        "prompt": {"type": "string"},
+        "agent": {"type": "string"},
+        "extraAgentArgs": {"type": "string"},
+        "project": {"type": "string"},
+        "executionTargetType": {"type": "string"},
+        "executionTargetId": {"type": "string"},
+        "schedulerOwner": {"type": "string"},
+        "stateLabel": {"type": "string"},
+        "state": {"type": "string"},
+        "scriptOnly": {"type": "boolean"},
+        "script": {"type": "string"},
+        "deliveryLabel": {"type": "string"},
+        "lastRunAt": {"type": ["number", "null"]},
+        "schedulerOwnerName": {"type": "string"},
+        "revision": {"type": "integer", "minimum": 0}, "activeRunId": {"type": "string"},
+        "frequency": {"type": "string"}, "localDate": {"type": "string"}, "localTime": {"type": "string"},
+        "weekDay": {"type": "string"}, "monthDay": {"type": "string"},
+        "canToggle": {"type": "boolean"}, "scheduleKind": {"type": "string"}, "runAt": {"type": "string"}, "group": {"type": "string"}, "model": {"type": "string"},
+        "monthlyCost": {"type": "string"}, "baseline": {"type": "string"}, "baselineAt": {"type": "integer"},
+        "timezone": {"type": "string"},
+        "scheduleLabel": {"type": "string"},
+        "scheduleDescription": {"type": "string"}, "providerId": {"type": "string"},
+        "schedule": {"type": "string"},
+        "missedRunPolicy": {"type": "string"},
+        "agentArgs": {"type": ["string", "null"]},
+        "workspace": {"type": ["string", "null"]},
+        "baseBranch": {"type": ["string", "null"]},
+        "setupTrustHash": {"type": ["string", "null"]},
+        "enabled": {"type": "boolean"},
+        "reuseSession": {"type": "boolean"},
+        "dtstart": {"type": "integer"},
+        "missedRunGraceMinutes": {"type": "integer"},
+        "graceLabel": {"type": "string"}, "precheckLabel": {"type": "string"},
+        "createdAt": {"type": "integer"},
+        "updatedAt": {"type": "integer"},
+        "nextRunAt": {"type": ["number", "null"]},
+        "launchPreferences": {"type": "object"},
+        "launchSources": {"type": "object"},
+        "usageSummary": {"type": ["object", "null"]},
+        "workspaceMode": {"enum": ["existing", "new_per_run"]},
+        "surface": {"enum": ["chat", "terminal"]},
+        "precheck": {"type": ["object", "null"], "properties": {"command": {"type": "string"}, "timeoutSeconds": {"type": "integer"}}},
+        "launchSetup": {"type": "object", "properties": {"agentArgs": {"type": ["string", "null"]}, "launchPreferences": {"type": "object"}, "launchSources": {"type": "object"}, "extraAgentArgs": {"type": "string"}, "surface": {"enum": ["chat", "terminal"]}}},
+        "runContext": {"type": ["object", "null"], "properties": {"projectId": {"type": "string"}, "hostId": {"type": "string"}, "projectHostSetupId": {"type": ["string", "null"]}, "repoId": {"type": ["string", "null"]}, "path": {"type": ["string", "null"]}, "accountLabel": {"type": ["string", "null"]}, "providerIdentity": {"type": ["object", "null"]}, "kind": {"enum": ["workspace-run", "task-source"]}, "provider": {"enum": ["github", "gitlab", "jira", "linear"]}}},
+        "sourceContext": {"type": ["object", "null"], "properties": {"projectId": {"type": "string"}, "hostId": {"type": "string"}, "projectHostSetupId": {"type": ["string", "null"]}, "repoId": {"type": ["string", "null"]}, "path": {"type": ["string", "null"]}, "accountLabel": {"type": ["string", "null"]}, "providerIdentity": {"type": ["object", "null"]}, "kind": {"enum": ["workspace-run", "task-source"]}, "provider": {"enum": ["github", "gitlab", "jira", "linear"]}}},
+        "owner": {"type": "object", "properties": {"kind": {"enum": ["self", "ssh", "orphan"]}, "targetId": {"type": "string"}, "targetGeneration": {"type": "integer"}, "expectedTargetGeneration": {"type": "integer"}}, "required": ["kind"]},
+        "setupDecision": {"enum": ["inherit", "run", "skip", null]}
+      }
+    },
+    "AutomationBlueprint": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "name": {"type": "string"}, "description": {"type": "string"}, "profile": {"type": "string"},
+        "prompt": {"type": "string"}, "cadence": {"type": "string"},
+        "fields": {"type": "array", "items": {"$ref": "cron-arguments.schema.json#/$defs/TemplateField"}}
+      }
+    },
+    "AutomationRun": {
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "automation": {"type": "string"},
+        "title": {"type": "string"},
+        "firstLine": {"type": ["string", "null"]}, "messageText": {"type": ["string", "null"]},
+        "timezone": {"type": "string"}, "cost": {"type": ["string", "null"]},
+        "observation": {"type": ["string", "null"]}, "checkedAt": {"type": ["integer", "null"]},
+        "state": {"type": "string"},
+        "trigger": {"type": "string"},
+        "sessionKind": {"type": "string"},
+        "workspace": {"type": ["string", "null"]},
+        "workspaceDisplayName": {"type": ["string", "null"]},
+        "chat": {"type": ["string", "null"]},
+        "terminal": {"type": ["string", "null"]},
+        "terminalPaneKey": {"type": ["string", "null"]},
+        "terminalPtyId": {"type": ["string", "null"]},
+        "number": {"type": "integer"},
+        "at": {"type": "integer"},
+        "createdAt": {"type": "integer"},
+        "startedAt": {"type": ["number", "null"]},
+        "dispatchedAt": {"type": ["number", "null"]},
+        "completedAt": {"type": ["number", "null"]},
+        "precheckResult": {"type": ["object", "null"]},
+        "usage": {"type": ["object", "null"]},
+        "runContext": {"type": ["object", "null"], "properties": {"projectId": {"type": "string"}, "hostId": {"type": "string"}, "projectHostSetupId": {"type": ["string", "null"]}, "repoId": {"type": ["string", "null"]}, "path": {"type": ["string", "null"]}, "accountLabel": {"type": ["string", "null"]}, "providerIdentity": {"type": ["object", "null"]}, "kind": {"enum": ["workspace-run", "task-source"]}, "provider": {"enum": ["github", "gitlab", "jira", "linear"]}}},
+        "sourceContext": {"type": ["object", "null"], "properties": {"projectId": {"type": "string"}, "hostId": {"type": "string"}, "projectHostSetupId": {"type": ["string", "null"]}, "repoId": {"type": ["string", "null"]}, "path": {"type": ["string", "null"]}, "accountLabel": {"type": ["string", "null"]}, "providerIdentity": {"type": ["object", "null"]}, "kind": {"enum": ["workspace-run", "task-source"]}, "provider": {"enum": ["github", "gitlab", "jira", "linear"]}}},
+        "outputSnapshot": {"type": ["object", "string", "null"]},
+        "error": {"type": ["object", "string", "null"]}
+      }
+    },
+    "AutomaticWork": {
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "admission": {"type": "string"},
+        "mode": {"type": "object", "properties": {"kind": {"type": "string"}, "reason": {"type": "string"}}, "required": ["kind"]},
+        "legacyRestores": {"type": "array", "items": {"type": "object"}}
+      }
+    },
+    "GitHubRepository": {
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "repo": {"type": "string"},
+        "capability": {"type": "string"},
+        "reason": {"type": ["string", "null"]},
+        "message": {"type": ["string", "null"]},
+        "slug": {"type": ["object", "string", "null"], "properties": {"host": {"type": "string"}, "owner": {"type": "string"}, "repo": {"type": "string"}, "name": {"type": "string"}, "url": {"type": "string"}}},
+        "upstream": {"type": ["object", "string", "null"], "properties": {"host": {"type": "string"}, "owner": {"type": "string"}, "repo": {"type": "string"}, "name": {"type": "string"}, "url": {"type": "string"}}},
+        "accounts": {"type": "array", "items": {"type": "object", "properties": {"host": {"type": "string"}, "user": {"type": "string"}, "login": {"type": "string"}, "name": {"type": ["string", "null"]}, "displayName": {"type": ["string", "null"]}, "avatarUrl": {"type": ["string", "null"]}, "active": {"type": "boolean"}}}}
+      }
+    },
+    "GitLabConnection": {
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "activeHost": {"type": ["string", "null"]},
+        "error": {"type": ["string", "null"]},
+        "glabAvailable": {"type": "boolean"},
+        "authenticated": {"type": "boolean"},
+        "hosts": {"type": "array", "items": {"type": ["object", "string"]}},
+        "envTokenInProcess": {"type": ["boolean", "string", "null"]}
+      }
+    },
+    "HostedIssueDetail": {
+      "type": "object",
+      "properties": {
+        "issueReady": {"type": "boolean"},
+        "issueState": {"type": "string", "enum": ["open", "closed"]}, "stateLabel": {"type": "string"},
+        "openedBy": {"type": "string"}, "updatedAt": {"type": "string"}, "body": {"type": "string"}, "assigneeNames": {"type": "string"},
+        "labelNames": {"type": "string"}, "workspaceName": {"type": "string"},
+        "assigneeOptions": {"type": "array", "items": {"type": "object", "required": ["label", "value"],
+          "properties": {"label": {"type": "string"}, "value": {"type": "string"}}}},
+        "activity": {"type": "array", "items": {"type": "object", "required": ["role", "author", "body"],
+          "properties": {"role": {"type": "string"}, "author": {"type": "string"}, "body": {"type": "string"}}}}
+      }
+    },
+    "HostedWorkItem": {
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "workspaceRepo": {"type": "string"},
+        "providerLabel": {"type": "string"},
+        "displayKey": {"type": "string"},
+        "stateLabel": {"type": "string"},
+        "provider": {"type": "string"},
+        "owner": {"type": "string"},
+        "providerId": {"type": ["integer", "string"]},
+        "identifier": {"type": "string"},
+        "key": {"type": "string"},
+        "title": {"type": "string"},
+        "summary": {"type": "string"},
+        "kind": {"type": "string"},
+        "type": {"type": "string"},
+        "url": {"type": "string"},
+        "webUrl": {"type": "string"},
+        "body": {"type": ["string", "null"]},
+        "description": {"type": ["string", "null"]},
+        "createdAt": {"type": ["string", "null"]},
+        "updatedAt": {"type": ["string", "null"]},
+        "closedAt": {"type": ["string", "null"]},
+        "mergedAt": {"type": ["string", "null"]},
+        "dueDate": {"type": ["string", "null"]},
+        "number": {"type": "integer"},
+        "iid": {"type": "integer"},
+        "commentsCount": {"type": "integer"},
+        "isDraft": {"type": "boolean"},
+        "state": {"type": ["object", "string", "null"]},
+        "status": {"type": ["object", "string", "null"]},
+        "author": {"type": ["object", "string", "null"]},
+        "assignee": {"type": ["object", "string", "null"]},
+        "project": {"type": ["object", "string", "null"]},
+        "team": {"type": ["object", "string", "null"]},
+        "issueType": {"type": ["object", "string", "null"]},
+        "repository": {"type": ["object", "string", "null"]},
+        "priority": {"type": ["number", "object", "string", "null"]},
+        "assignees": {"type": ["array", "null"], "items": {"type": ["string", "object"]}},
+        "labels": {"type": ["array", "null"], "items": {"type": ["string", "object"]}}
+      }
+    },
+    "ReviewChecks": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base"
+        }
+      ],
+      "type": "object",
+      "properties": {
+        "scope": {
+          "type": "string",
+          "x-world-kind": "workspace"
+        },
+        "workspace": {
+          "type": "string",
+          "x-world-kind": "workspace"
+        },
+        "name": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "head": {
+          "type": "string"
+        },
+        "reviewHead": {
+          "type": "string"
+        },
+        "reviewTitle": {
+          "type": "string"
+        },
+        "reviewStatus": {
+          "type": "string"
+        },
+        "reviewUpdatedAt": {"type": "string"},
+        "autoMergeEnabled": {"type": "boolean"},
+        "autoMergeAllowed": {"type": "boolean"},
+        "reviewState": {
+          "type": "string"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "noTarget",
+            "noReview",
+            "ready",
+            "failed",
+            "unavailable"
+          ]
+        },
+        "reviewNumber": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reviewKind": {
+          "enum": [
+            "PR",
+            "MR"
+          ]
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "hasUpstream": {
+          "type": "boolean"
+        },
+        "reviewUrl": {"type": "string"},
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {"type": "string"},
+              "name": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "startedAt": {
+                "type": "string"
+              },
+              "completedAt": {
+                "type": "string"
+              },
+              "observedHeadSha": {
+                "type": "string"
+              },
+              "notLatestCommitSha": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "checkRunId": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "workflowRunId": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "gitlabJobId": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "name",
+              "status"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "detailTarget": {
+          "$ref": "#/$defs/Ref"
+        },
+        "prRepo": {
+          "type": "object",
+          "properties": {
+            "owner": {
+              "type": "string"
+            },
+            "repo": {
+              "type": "string"
+            },
+            "host": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "owner",
+            "repo"
+          ]
+        },
+        "projectRef": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "host",
+            "path"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "scope",
+        "workspace",
+        "state",
+        "checks"
+      ]
+    },
+    "HostedReview": {
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "repo": {"type": "string"},
+        "branch": {"type": "string"},
+        "provider": {"type": "string"},
+        "title": {"type": "string"},
+        "state": {"type": "string"},
+        "url": {"type": "string"},
+        "base": {"type": ["string", "null"]},
+        "head": {"type": ["string", "null"]},
+        "status": {"type": ["string", "null"]},
+        "reviewDecision": {"type": ["string", "null"]},
+        "headSha": {"type": ["string", "null"]},
+        "createdAt": {"type": ["string", "null"]},
+        "updatedAt": {"type": ["string", "null"]},
+        "number": {"type": "integer"},
+        "draft": {"type": "boolean"},
+        "merged": {"type": "boolean"},
+        "baseRefName": {"type": ["string", "null"]},
+        "headRefName": {"type": ["string", "null"]},
+        "readOutcome": {"type": ["string", "null"]},
+        "mergeable": {"type": ["boolean", "string", "null"]},
+        "mergeStateStatus": {"type": ["string", "null"]},
+        "conflictSummary": {"type": ["object", "string", "null"]},
+        "checksSummary": {"type": ["object", "null"]}
+      }
+    },
+    "HostedReviewEligibility": {
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "repo": {"type": "string"},
+        "branch": {"type": "string"},
+        "provider": {"type": "string"},
+        "reviewLookupOutcome": {"type": "string"},
+        "defaultBaseRef": {"type": ["string", "null"]},
+        "head": {"type": ["string", "null"]},
+        "blockedReason": {"type": ["string", "null"]},
+        "selectedBaseRef": {"type": ["string", "null"]},
+        "suggestedTitle": {"type": ["string", "null"]},
+        "canCreate": {"type": "boolean"},
+        "review": {"type": ["object", "null"]},
+        "nextAction": {"type": ["object", "string", "null"]}
+      }
+    },
+    "JiraConnection": {
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "activeSiteId": {"type": ["string", "null"]},
+        "selectedSiteId": {"type": ["string", "null"]},
+        "error": {"type": ["string", "null"]},
+        "supportsScopedTokens": {"type": ["boolean", "null"]},
+        "connected": {"type": "boolean"},
+        "viewer": {"type": ["object", "null"]},
+        "sites": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "url": {"type": "string"}, "name": {"type": "string"}, "avatarUrl": {"type": ["string", "null"]}}}},
+        "credentialProtection": {"type": ["object", "string", "null"]}
+      }
+    },
+    "JiraSavedFilters": {
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "filters": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "jql": {"type": "string"}, "siteId": {"type": ["string", "null"]}, "createdAt": {"type": "integer"}, "updatedAt": {"type": "integer"}}}},
+        "activeFilterId": {"type": ["string", "null"]}
+      }
+    },
+    "LinearConnection": {
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "activeWorkspaceId": {"type": ["string", "null"]},
+        "selectedWorkspaceId": {"type": ["string", "null"]},
+        "error": {"type": ["string", "null"]},
+        "connected": {"type": "boolean"},
+        "viewer": {"type": ["object", "null"]},
+        "workspaces": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "urlKey": {"type": ["string", "null"]}, "url": {"type": ["string", "null"]}}}},
+        "credentialProtection": {"type": ["object", "string", "null"]}
+      }
+    },
+    "Plugin": {
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "workspace": {"type": "string", "x-world-kind": "workspace"},
+        "enabled": {"type": "boolean"}, "activation": {"enum": ["active", "disabled"]},
+        "installed": {"type": "boolean"}, "installable": {"type": "boolean"},
+        "artwork": {"type": "string", "format": "uri"}, "featuredRank": {"type": "integer", "minimum": 1},
+        "pluginKey": {"type": "string"}, "marketplace": {"type": "string"},
+        "installScope": {"type": "string"}, "userToggle": {"type": "boolean"}, "marketSource": {"type": "string"},
+        "installedAt": {"type": "string"}, "lastUpdated": {"type": "string"},
+        "installCount": {"type": "integer", "minimum": 0},
+        "installSource": {"type": "object", "properties": {"kind": {"type": "string"}, "reference": {"type": "string"}, "url": {"type": "string"}, "resolvedCommit": {"type": ["string", "null"]}, "contentHash": {"type": "string"}}},
+        "name": {"type": "string"}, "group": {"type":"string"}, "origin": {"type":"string"},
+        "version": {"type": "string"},
+        "publisher": {"type": "string"},
+        "description": {"type": "string"},
+        "execution": {"type": ["object", "string"]},
+        "license": {"type": "string"},
+        "homepage": {"type": "string"},
+        "repository": {"type": "string"},
+        "status": {"type": "string"},
+        "error": {"type": "string"},
+        "consentFingerprint": {"type": ["string", "null"]},
+        "needsReconsent": {"type": "boolean"},
+        "isDev": {"type": "boolean"},
+        "official": {"type": "boolean"},
+        "bundled": {"type": "boolean"},
+        "hasWorker": {"type": "boolean"},
+        "devChangeCount": {"type": "integer"},
+        "restarts": {"type": "integer"},
+        "types": {"type": "array", "items": {"type": "string"}},
+        "hooks": {"type": "array", "items": {"type": "string"}},
+        "capabilities": {"type": "array", "items": {"type": "object"}},
+        "panels": {"type": "array", "items": {"type": "object"}},
+        "customEditors": {"type": "array", "items": {"type": "object"}},
+        "newFiles": {"type": "array", "items": {"type": "object"}},
+        "fonts": {"type": "array", "items": {"type": "object"}},
+        "commands": {"type": "array", "items": {"type": "object"}},
+        "statusBarItems": {"type": "array", "items": {"type": "object"}},
+        "vmRecipes": {"type": "array", "items": {"type": "object"}},
+        "blockedByKillList": {"type": "object"},
+        "images": {"type": "object"}
+      }
+    },
+    "PluginCatalog": {
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "url": {"type": "string"},
+        "ref": {"type": "string"},
+        "name": {"type": ["string", "null"]},
+        "owner": {"type": ["string", "null"]},
+        "error": {"type": ["string", "null"]},
+        "official": {"type": "boolean"},
+        "stale": {"type": "boolean"},
+        "fetchedAt": {"type": ["number", "string", "null"]}
+      }
+    },
+
+    "JournalCursor": {
+      "type": "object", "required": ["epoch", "sequence"],
+      "properties": { "epoch": { "type": "string" }, "sequence": { "type": "integer", "minimum": 0 } }
+    },
+    "Notice": {
+      "description": "A finished turn or a prompt the user may want to hear about (notifications.subscribe, subscribeTurnCompletions).",
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "properties": {
+        "kind": { "enum": ["turnCompleted", "prompt", "notification"] }, "chat": { "type": ["string", "null"] },
+        "title": { "type": "string" }, "body": { "type": "string" }, "dismissed": { "type": "boolean" },
+        "at": { "type": "number" }, "prompt": { "type": "string" },
+        "outcome": { "enum": ["success", "failure", "cancellation", "superseded"] },
+        "journalCursor": { "$ref": "#/$defs/JournalCursor" }
+      }
+    },
+
+    "Door": { "description": "Fire's own window (engine/fire_engine/doors.py). home is always 'fire'.", "allOf": [{ "$ref": "#/$defs/Base" }], "properties": { "kind": { "enum": ["fire", "hud"] }, "mic": { "type": "boolean" }, "layout": { "type": "string" }, "selected": { "type": ["string", "null"] } } },
+    "Pane": { "allOf": [{ "$ref": "#/$defs/Base" }], "properties": { "window": { "type": "string" }, "door": { "type": "string" }, "tabs": { "type": "array", "items": { "type": "string" } }, "activeTab": { "type": ["string", "null"] }, "focused": { "type": "boolean" } } },
+    "PaneAgent": {
+      "description": "An agent chat in an open Fire pane. The card identity is the window, pane, and hosted chat placement; Orca's provider session and request identities remain with the chat and request entities.",
+      "allOf": [{ "$ref": "#/$defs/Base" }],
+      "required": ["window", "pane", "chat", "workspace", "agent", "status", "bucket", "title", "active"],
+      "properties": {
+        "window": {"type": "string"}, "pane": {"type": "string"}, "chat": {"type": "string"},
+        "workspace": {"type": "string"}, "workspaceName": {"type": "string"}, "projectName": {"type": "string"},
+        "title": {"type": "string"}, "agent": {"type": "string"}, "agentName": {"type": "string"},
+        "status": {"enum": ["working", "blocked", "waiting", "failed", "done", "idle"]},
+        "bucket": {"enum": ["attention", "working", "done", "idle"]},
+        "stateChangedAt": {"type": ["integer", "null"]}, "active": {"type": "boolean"},
+        "unseen": {"type": "boolean"}, "monitoring": {"type": "boolean"}, "signal": {"type": "string"},
+        "lastUserMessage": {"type": "string", "maxLength": 600}, "lastAgentMessage": {"type": "string", "maxLength": 600},
+        "activity": {"type": "string", "maxLength": 600}, "hasReview": {"type": "boolean"},
+        "review": {"type": "object", "required": ["number", "state"], "additionalProperties": false,
+          "properties": {"number": {"type": "integer", "minimum": 1}, "state": {"enum": ["open", "draft", "merged", "closed"]}}},
+        "subagents": {"type": "array", "items": {"type": "object", "required": ["id", "name", "status"], "additionalProperties": false,
+          "properties": {"id": {"type": "string"}, "name": {"type": "string", "maxLength": 160},
+            "status": {"enum": ["working", "blocked", "waiting", "failed", "done", "idle"]}}}}
+      }
+    },
+    "FocusPaneAgentArgs": {
+      "type": "object", "required": ["window"], "additionalProperties": false,
+      "properties": {"window": {"type": "string", "minLength": 1, "maxLength": 128}}
+    },
+    "FocusedPaneAgent": {
+      "type": "object", "required": ["pane", "chat"], "additionalProperties": false,
+      "properties": {"pane": {"type": "string"}, "chat": {"type": "string"}}
+    },
+    "Tab": { "description": "Fire's own tab: a chat (its id) or a file (chat id plus path), as split-model.ts has it.", "allOf": [{ "$ref": "#/$defs/Base" }], "properties": { "pane": { "type": "string" }, "target": { "$ref": "#/$defs/Ref" } } },
+
+    "ChordMap": {"type": "object", "properties": {"darwin": {"type": "array", "items": {"type": "string"}}, "linux": {"type": "array", "items": {"type": "string"}}, "win32": {"type": "array", "items": {"type": "string"}}}},
+    "Screen": {"allOf": [{"$ref": "#/$defs/Base"}], "properties": {"kind": {"enum": ["browser", "emulator", "desktop"]}, "workspace": {"type": "string"}, "url": {"type": "string"}, "title": {"type": "string"}, "active": {"type": "boolean"}, "index": {"type": "integer"}, "profile": {"type": "string"}, "profileLabel": {"type": "string"}, "opener": {"type": "string"}, "loaded": {"type": "boolean"}, "loadError": {"type": "object"}, "certificateFailure": {"type": "object"}, "deviceId": {"type": "string"}, "backend": {"type": "string"}, "controlUrl": {"type": "string"}, "streamUrl": {"type": "string"}, "accessibilityUrl": {"type": "string"}, "helperPid": {"type": "integer"}, "streamCodec": {"type": "string"}, "windowId": {"type": "integer"}, "app": {"type": "object"}, "appSelector": {"type": "string"}, "platform": {"type": "string"}, "width": {"type": "number"}, "height": {"type": "number"}, "x": {"type": "number"}, "y": {"type": "number"}, "minimized": {"type": "boolean"}, "offscreen": {"type": "boolean"}, "screenIndex": {"type": "integer"}}, "required": ["kind"], "description": "A page, emulator session or desktop window that can be observed and controlled on its Orca host."},
+    "ScreenHost": {"allOf": [{"$ref": "#/$defs/Base"}], "properties": {"kind": {"enum": ["browser", "emulator", "desktop", "speech"]}, "platform": {"type": "string"}, "reason": {"type": "string"}, "helperPath": {"type": "string"}, "messageCode": {"type": "string"}, "permissions": {"type": "array", "items": {"type": "object"}}, "available": {"type": "boolean"}, "devices": {"type": "array", "items": {}}, "backendAvailability": {"type": "object"}, "enabled": {"type": "boolean"}, "selectedModel": {"type": "string"}, "dictationMode": {"enum": ["toggle", "hold"]}, "configured": {"type": "boolean"}, "protection": {"type": "string"}, "installedBrowsers": {"type": "array", "items": {"type": "object"}}}, "required": ["kind"]},
+    "BrowserProfile": {"allOf": [{"$ref": "#/$defs/Base"}], "properties": {"label": {"type": "string"}, "partition": {"type": "string"}, "scope": {"type": "string"}, "userAgentMode": {"type": "string"}, "importedFrom": {"type": "object"}}},
+    "WorkspacePort": {"allOf": [{"$ref": "#/$defs/Base"}], "properties": {"bindHost": {"type": "string"}, "connectHost": {"type": "string"}, "port": {"type": "integer"}, "pid": {"type": "integer"}, "processName": {"type": "string"}, "protocol": {"type": "string"}, "kind": {"type": "string"}, "worktreeId": {"type": "string"}, "repoId": {"type": "string"}}},
+    "SpeechModel": {"allOf": [{"$ref": "#/$defs/Base"}], "properties": {"label": {"type": "string"}, "provider": {"type": "string"}, "sizeBytes": {"type": "integer"}, "recommended": {"type": "boolean"}, "status": {"type": "string"}, "progress": {"type": ["number", "object", "null"]}}},
+    "AppSettings": {"allOf": [{"$ref": "#/$defs/Base"}], "properties": {"scope": {"enum": ["host", "agent-launch", "terminal-quick-commands", "window", "jira-quick-filters", "desktop-profile"]}, "values": {"type": "object"}}, "required": ["scope"], "description": "A typed setting scope backed by its corresponding Orca client settings or UI RPC.", "oneOf": [{"properties": {"scope": {"const": "host"}, "values": {"type": "object", "properties": {"agentCmdOverrides": {"type": "object"}, "agentDefaultArgs": {"type": "object"}, "agentStatusHooksEnabled": {"type": "boolean"}, "claudeSubagentNavigationEnabled": {"type": "boolean"}, "codexShareHistoryAcrossAccounts": {"type": "boolean"}, "compactWorktreeCards": {"type": "boolean"}, "defaultLinearTeamSelection": {}, "defaultRepoSelection": {}, "defaultTaskSource": {"type": "string"}, "defaultTaskViewPreset": {"type": "string"}, "defaultTuiAgent": {}, "diffShowWhitespace": {"type": "boolean"}, "disabledTuiAgents": {"type": "array", "items": {}}, "experimentalNewWorktreeCardStyle": {"type": "boolean"}, "githubProjects": {"type": "object", "properties": {"pinned": {"type": "array", "items": {}}, "recent": {"type": "array", "items": {}}, "lastViewByProject": {"type": "object", "properties": {}}, "activeProject": {}}}, "hostSettingOverrides": {"type": "object", "properties": {}}, "machineName": {"type": "string"}, "minimaxEndpoint": {"type": "string"}, "minimaxGroupId": {"type": "string"}, "minimaxUsageModels": {"type": "string"}, "nativeChatAutoContinueAfterUsageLimit": {"type": "boolean"}, "nativeChatCiResultLines": {"type": "boolean"}, "nativeChatPermissionMode": {"type": "string"}, "nativeChatQueueFollowUps": {"type": "boolean"}, "newWorkspaceSetupOnly": {"type": "boolean"}, "prBotAuthorOverrides": {"type": "array", "items": {}}, "sourceControlAi": {"type": "object", "properties": {"actions": {"type": "object", "properties": {"fixCommitFailure": {"type": "object", "properties": {"commandInputTemplate": {"type": "string"}}}, "fixPushFailure": {"type": "object", "properties": {"commandInputTemplate": {"type": "string"}}}, "fixChecks": {"type": "object", "properties": {"commandInputTemplate": {"type": "string"}}}, "resolveConflicts": {"type": "object", "properties": {"commandInputTemplate": {"type": "string"}}}, "resolveComments": {"type": "object", "properties": {"commandInputTemplate": {"type": "string"}}}}}}}, "sourceControlCompareAgainstUpstream": {"type": "boolean"}, "sourceControlGroupOrder": {"type": "string"}, "terminalCopyTrimsGutter": {"type": "boolean"}, "visibleTaskProviders": {"type": "array", "items": {"type": "string"}}, "voice": {"type": "object", "properties": {"enabled": {"type": "boolean"}, "sttModel": {"type": "string"}}}, "worktreeVisibilityDefaults": {"type": "object", "properties": {"external": {"type": "string"}}}, "zcodePlanSite": {"type": "string"}}}}}, {"properties": {"scope": {"const": "agent-launch"}, "values": {"type": "object", "properties": {"agentChoices": {"type": "object", "properties": {"defaults": {"type": "object", "properties": {}}, "userArgs": {"type": "object", "properties": {}}}}, "agentCmdOverrides": {"type": "object"}, "agentDefaultArgs": {"type": "object"}, "agentPermission": {"type": "object", "properties": {"default": {"type": "string"}, "overrides": {"type": "object", "properties": {}}, "userArgs": {"type": "object", "properties": {"claude": {"type": "string"}, "claude-agent-teams": {"type": "string"}, "codebuddy": {"type": "string"}, "openclaude": {"type": "string"}, "codex": {"type": "string"}, "autohand": {"type": "string"}, "ante": {"type": "string"}, "trae": {"type": "string"}, "opencode": {"type": "string"}, "opencode2": {"type": "string"}, "omp": {"type": "string"}, "qoder": {"type": "string"}, "qoder-cn": {"type": "string"}, "gemini": {"type": "string"}, "antigravity": {"type": "string"}, "aider": {"type": "string"}, "goose": {"type": "string"}, "amp": {"type": "string"}, "kiro": {"type": "string"}, "crush": {"type": "string"}, "cline": {"type": "string"}, "command-code": {"type": "string"}, "continue": {"type": "string"}, "cursor": {"type": "string"}, "droid": {"type": "string"}, "kimi": {"type": "string"}, "mistral-vibe": {"type": "string"}, "qwen-code": {"type": "string"}, "rovo": {"type": "string"}, "hermes": {"type": "string"}, "copilot": {"type": "string"}, "grok": {"type": "string"}, "muse": {"type": "string"}, "zcode": {"type": "string"}, "devin": {"type": "string"}}}}}, "defaultTuiAgent": {}, "disabledTuiAgents": {"type": "array", "items": {}}, "environmentNames": {"type": "object"}, "newWorkspaceSetupOnly": {"type": "boolean"}, "permissionMode": {"type": "string"}}}}}, {"properties": {"scope": {"const": "terminal-quick-commands"}, "values": {"type": "object", "properties": {"terminalQuickCommands": {"type": "array", "items": {}}}}}}, {"properties": {"scope": {"const": "window"}, "values": {"type": "object", "properties": {"acknowledgedAgentsByPaneKey": {"type": "object", "properties": {}}, "activeView": {"type": "string"}, "activityClearedAtByPaneKey": {"type": "object", "propertyNames": {"type": "string"}, "additionalProperties": {"type": "number"}}, "agentActivityDisplayMode": {"type": "string"}, "agentsCompactMode": {"type": "boolean"}, "agentsFilterRepoIds": {"type": "array", "items": {"type": "string"}}, "agentsGroupBy": {"type": "string", "enum": ["none", "status", "project", "worktree", "agent"]}, "agentsHideAutomationGeneratedWorkspaces": {"type": "boolean"}, "agentsHideCliCreatedWorkspaces": {"type": "boolean"}, "agentsHideWorkspacesFromOtherDevices": {"type": "boolean"}, "agentsReadFilter": {"type": "string", "enum": ["all", "unread"]}, "agentsShowChildAgents": {"type": "boolean"}, "agentsShowSearch": {"type": "boolean"}, "agentsVisibleHostIds": {"anyOf": [{"type": "array", "items": {"type": "string"}}, {"type": "null"}]}, "alwaysShowDefaultBranchWorkspace": {"type": "boolean"}, "automationHostFilter": {"anyOf": [{"type": "object", "properties": {"kind": {"type": "string", "const": "all"}}, "required": ["kind"], "additionalProperties": false}, {"type": "object", "properties": {"kind": {"type": "string", "const": "host"}, "hostKey": {"type": "string", "minLength": 1}}, "required": ["kind", "hostKey"], "additionalProperties": false}]}, "browserDefaultSearchEngine": {"anyOf": [{"type": "string", "enum": ["google", "duckduckgo", "bing", "kagi"]}, {"type": "null"}]}, "browserDefaultUrl": {"type": ["string", "null"]}, "browserDefaultZoomLevel": {"type": "integer"}, "browserDevToolsDock": {"type": "object", "properties": {"side": {"type": "string", "enum": ["bottom", "right"]}, "bottomFraction": {"type": "number"}, "rightFraction": {"type": "number"}}, "required": ["side", "bottomFraction", "rightFraction"]}, "browserImportHintHidden": {"type": "boolean"}, "browserKagiSessionLink": {"type": ["string", "null"]}, "claudeAccountSignInNoticeSeen": {"type": "boolean"}, "claudeDiffPanelNoticeSeen": {"type": "boolean"}, "codexSharedSettingsNoticeSeen": {"type": "boolean"}, "codexTerminalServerIsolationNoticeSeen": {"type": "boolean"}, "collapsedGroups": {"type": "array", "items": {}}, "combinedDiffFileTreeWidth": {"type": "integer"}, "contextualToursAutoEligible": {"type": "boolean"}, "contextualToursSeenIds": {"type": "array", "items": {}}, "customPets": {"type": "array", "items": {"type": "object", "propertyNames": {"type": "string"}, "additionalProperties": {}}}, "customSidekicks": {"type": "array", "items": {"type": "object", "propertyNames": {"type": "string"}, "additionalProperties": {}}}, "dismissedUnexpectedSignoutVersion": {}, "dismissedUpdateNudgeId": {"type": ["string", "null"]}, "dismissedUpdateVersion": {}, "editorFontZoomLevel": {"type": "integer"}, "explorerDisplayRootByWorktree": {"type": "object", "properties": {}}, "featureInteractions": {"type": "object", "properties": {"agent-browser-use": {"type": "object", "properties": {"firstInteractedAt": {"type": "integer"}, "interactionCount": {"type": "integer"}}}}}, "featureTipsSeenIds": {"type": "array", "items": {}}, "filterRepoIds": {"type": "array", "items": {}}, "gitGraphFiltersByWorktree": {"type": "object", "properties": {}}, "groupBy": {"type": "string"}, "hideAutomationGeneratedWorkspaces": {"type": "boolean"}, "hideCliCreatedWorkspaces": {"type": "boolean"}, "hideDefaultBranchWorkspace": {"type": "boolean"}, "hideDetachedHeadWorkspaces": {"type": "boolean"}, "hideSleepingWorkspaces": {"type": "boolean"}, "hideWorkspacesFromOtherDevices": {"type": "boolean"}, "lastActiveRepoId": {}, "lastActiveWorktreeId": {}, "lastUpdateCheckAt": {}, "manualRepoOrder": {"type": "array", "items": {"type": "object", "properties": {"hostId": {"type": "string"}, "repoId": {"type": "string"}}, "required": ["hostId", "repoId"], "additionalProperties": false}}, "manuallyUnreadTurnsByPaneKey": {"type": "object", "propertyNames": {"type": "string"}, "additionalProperties": {"type": "number"}}, "markdownTocPanelWidth": {"type": "integer"}, "mobileEmulatorAgentSetupDismissed": {"type": "boolean"}, "mobileEmulatorTabIntroDismissed": {"type": "boolean"}, "notificationPermissionRequested": {"type": "boolean"}, "osc52ClipboardDefaultOnNoticePending": {"type": "boolean"}, "pendingUpdateNudgeId": {"type": ["string", "null"]}, "petId": {"type": "string"}, "petSize": {"type": "number"}, "petVisible": {"type": "boolean"}, "pluginsAlphaNoticeDismissed": {"type": "boolean"}, "projectOrderBy": {"type": "string"}, "projectOrderManualDefaultNoticeDismissed": {"type": "boolean"}, "releaseChannelOverride": {"anyOf": [{}, {"type": "null"}]}, "rightSidebarExplorerView": {"type": "string"}, "rightSidebarOpen": {"type": "boolean"}, "rightSidebarTab": {"type": "string"}, "rightSidebarWidth": {"type": "integer"}, "seenMacosUpdateRequirement": {"type": ["string", "null"]}, "setupGuideBrowserMilestoneLegacyComplete": {"type": "boolean"}, "setupGuideBrowserMilestoneMigrated": {"type": "boolean"}, "setupGuideSidebarDismissed": {"type": "boolean"}, "setupScriptPromptDismissedRepoIds": {"type": "array", "items": {}}, "showActiveOnly": {"type": "boolean"}, "showAgentModels": {"type": "boolean"}, "showDotfilesByWorktree": {"type": "object", "properties": {}}, "showInactiveWorkspaces": {"type": "boolean"}, "showSleepingWorkspaces": {"type": "boolean"}, "showWorkspaceLineage": {"type": "boolean"}, "sidebarOpen": {"type": "boolean"}, "sidebarWidth": {"type": "integer"}, "sidekickId": {"type": "string"}, "sidekickSize": {"type": "number"}, "sidekickVisible": {"type": "boolean"}, "sortBy": {"type": "string"}, "statusBarCompactChangeNoticeDismissed": {"type": "boolean"}, "statusBarItems": {"type": "array", "items": {"type": "string"}}, "statusBarUsageMode": {"type": "string"}, "statusBarVisible": {"type": "boolean"}, "syncTaskStatusFromWorkspaceBoard": {"type": "boolean"}, "taskResumeState": {"type": "object", "properties": {"githubMode": {"type": "string", "enum": ["items", "project"]}, "githubItemsPreset": {"type": ["string", "null"]}, "githubItemsQuery": {"type": "string"}, "githubProjectHiddenFieldIdsByView": {"type": "object", "propertyNames": {"type": "string"}, "additionalProperties": {"type": "array", "items": {"type": "string"}}}, "linearMode": {"type": "string", "enum": ["issues", "projects", "views", "in-orca"]}, "linearPreset": {"type": "string", "enum": ["assigned", "created", "all", "completed"]}, "linearQuery": {"type": "string"}, "linearContext": {"type": "object", "properties": {"kind": {"type": "string", "enum": ["project", "view"]}, "id": {"type": "string"}, "workspaceId": {"type": "string"}, "model": {"type": "string", "enum": ["issue", "project"]}}, "required": ["kind", "id", "workspaceId"], "additionalProperties": false}, "jiraPreset": {"type": "string", "enum": ["assigned", "reported", "all", "done"]}, "jiraQuery": {"type": "string"}}, "additionalProperties": false}, "trayMinimizeNoticeShown": {"type": "boolean"}, "trustedOrcaHooks": {"type": "object", "properties": {}}, "uiZoomLevel": {"type": "integer"}, "updateReassuranceSeen": {"type": "boolean"}, "usageEmptyStateDismissed": {"type": "boolean"}, "usagePercentageDisplay": {"type": "string"}, "usagePercentageDisplayChangeNoticeDismissed": {"type": "boolean"}, "visibleWorkspaceHostIds": {}, "windowBounds": {"anyOf": [{"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"}, "height": {"type": "number"}}, "required": ["x", "y", "width", "height"]}, {"type": "null"}]}, "windowMaximized": {"type": "boolean"}, "workspaceBoardColumnWidth": {"type": "integer"}, "workspaceBoardOpacity": {"type": "integer"}, "workspaceCleanup": {"type": "object", "properties": {"dismissals": {"type": "object", "properties": {}}}}, "workspaceHostOrder": {"type": "array", "items": {"type": "string"}}, "workspaceHostScope": {"type": "string"}, "workspaceStatuses": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "label": {"type": "string"}, "color": {"type": "string"}, "icon": {"type": "string"}}}}, "worktreeCardProperties": {"type": "array", "items": {"type": "string"}}}}}}, {"properties": {"scope": {"const": "jira-quick-filters"}, "values": {"type": "object", "properties": {"statuses": {"type": "array", "items": {}}}}}}, {"properties": {"scope": {"const": "desktop-profile"}, "values": {"type": "object", "additionalProperties": false, "properties": {"terminalGpuAcceleration": {"type": "string"}, "terminalInlineImages": {"type": "boolean"}, "terminalScrollSensitivity": {"type": "number"}, "terminalFastScrollSensitivity": {"type": "number"}, "terminalTuiScrollSensitivity": {"type": "number"}, "terminalRightClickToPaste": {"type": "boolean"}, "terminalFocusFollowsMouse": {"type": "boolean"}, "terminalClipboardOnSelect": {"type": "boolean"}, "terminalAllowOsc52Clipboard": {"type": "boolean"}, "terminalScrollbackRows": {"type": "integer"}, "terminalWordSeparator": {"type": "string"}, "terminalMacOptionAsAlt": {"type": "string"}, "skipDeleteWorktreeConfirm": {"type": "boolean"}, "skipDeleteAutomationConfirm": {"type": "boolean"}, "skipDeleteArtifactConfirm": {"type": "boolean"}, "openInApplications": {"type": "array", "maxItems": 8, "items": {"type": "object", "additionalProperties": false, "required": ["id", "label", "command"], "properties": {"id": {"type": "string"}, "label": {"type": "string"}, "command": {"type": "string"}}}}, "showGitIgnoredFiles": {"type": "boolean"}, "primarySelectionMiddleClickPaste": {"type": "boolean"}, "editorAutoSave": {"type": "boolean"}, "editorAutoSaveDelayMs": {"type": "integer"}, "richMarkdownSpellcheckEnabled": {"type": "boolean"}, "markdownReviewToolsEnabled": {"type": "boolean"}, "diffDefaultView": {"type": "string"}, "combinedDiffFileTreeVisibleByDefault": {"type": "boolean"}, "diffWordWrap": {"type": "boolean"}, "diffShowWhitespace": {"type": "boolean"}, "diffCollapseUnchangedRegions": {"type": "boolean"}, "pluginAppThemeLight": {"type": ["string", "null"]}, "pluginAppThemeDark": {"type": ["string", "null"]}, "pluginIconTheme": {"type": ["string", "null"]}, "uiLanguage": {"type": "string"}, "windowMaterial": {"type": "string"}, "windowBackgroundBlur": {"type": "boolean"}, "minimizeToTrayOnClose": {"type": "boolean"}, "showMenuBarIcon": {"type": "boolean"}, "floatingTerminalEnabled": {"type": "boolean"}, "floatingTerminalCwd": {"type": "string"}, "floatingTerminalTriggerLocation": {"type": "string"}, "experimentalAgentDashboardPopout": {"type": "boolean"}, "experimentalAgentDashboardMode": {"type": "string"}, "computerAwakeMode": {"type": "string"}, "keepComputerAwakeWhileAgentsRun": {"type": "boolean"}, "statusBarItems": {"type": "array", "items": {"type": "string"}}, "releaseChannel": {"type": "string"}, "updateDelayDays": {"type": "integer"}, "terminalFontFamily": {"type": "string"}, "terminalFontSize": {"type": "integer"}, "terminalFontWeight": {"type": "integer"}, "terminalFontWeightBold": {"type": "integer"}, "terminalLineHeight": {"type": "number"}, "terminalLigatures": {"type": "string"}, "terminalUseSeparateLightTheme": {"type": "boolean"}, "terminalThemeLight": {"type": "string"}, "terminalThemeDark": {"type": "string"}, "terminalDividerColorLight": {"type": "string"}, "terminalDividerColorDark": {"type": "string"}, "terminalBackgroundOpacity": {"type": "number"}, "terminalPaddingX": {"type": "integer"}, "terminalPaddingY": {"type": "integer"}, "terminalMouseHideWhileTyping": {"type": "boolean"}, "terminalCursorStyle": {"type": "string"}, "terminalCursorBlink": {"type": "boolean"}, "terminalCursorOpacity": {"type": "number"}, "terminalInactivePaneOpacity": {"type": "number"}, "terminalDividerThicknessPx": {"type": "integer"}, "machineName": {"type": "string"}, "showMobileButton": {"type": "boolean"}, "mobilePairingConnectionMode": {"type": "string"}, "mobilePairingCustomAddress": {"type": ["string", "null"]}, "wslHostOfferDismissed": {"type": "boolean"}, "nestWorkspaces": {"type": "boolean"}, "artifactSharingEnabled": {"type": "boolean"}, "terminalColorOverrides": {"type": "object", "additionalProperties": false, "properties": {"foreground": {"type": "string"}, "background": {"type": "string"}, "cursor": {"type": "string"}, "cursorAccent": {"type": "string"}, "selectionBackground": {"type": "string"}, "selectionForeground": {"type": "string"}, "bold": {"type": "string"}, "black": {"type": "string"}, "red": {"type": "string"}, "green": {"type": "string"}, "yellow": {"type": "string"}, "blue": {"type": "string"}, "magenta": {"type": "string"}, "cyan": {"type": "string"}, "white": {"type": "string"}, "brightBlack": {"type": "string"}, "brightRed": {"type": "string"}, "brightGreen": {"type": "string"}, "brightYellow": {"type": "string"}, "brightBlue": {"type": "string"}, "brightMagenta": {"type": "string"}, "brightCyan": {"type": "string"}, "brightWhite": {"type": "string"}}}, "terminalColorOverridesLight": {"type": "object", "additionalProperties": false, "properties": {"foreground": {"type": "string"}, "background": {"type": "string"}, "cursor": {"type": "string"}, "cursorAccent": {"type": "string"}, "selectionBackground": {"type": "string"}, "selectionForeground": {"type": "string"}, "bold": {"type": "string"}, "black": {"type": "string"}, "red": {"type": "string"}, "green": {"type": "string"}, "yellow": {"type": "string"}, "blue": {"type": "string"}, "magenta": {"type": "string"}, "cyan": {"type": "string"}, "white": {"type": "string"}, "brightBlack": {"type": "string"}, "brightRed": {"type": "string"}, "brightGreen": {"type": "string"}, "brightYellow": {"type": "string"}, "brightBlue": {"type": "string"}, "brightMagenta": {"type": "string"}, "brightCyan": {"type": "string"}, "brightWhite": {"type": "string"}}}, "terminalCustomThemes": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "mode": {"type": "string"}, "source": {"type": "string"}, "terminal": {"type": "object", "additionalProperties": false, "properties": {"foreground": {"type": "string"}, "background": {"type": "string"}, "cursor": {"type": "string"}, "cursorAccent": {"type": "string"}, "selectionBackground": {"type": "string"}, "selectionForeground": {"type": "string"}, "bold": {"type": "string"}, "black": {"type": "string"}, "red": {"type": "string"}, "green": {"type": "string"}, "yellow": {"type": "string"}, "blue": {"type": "string"}, "magenta": {"type": "string"}, "cyan": {"type": "string"}, "white": {"type": "string"}, "brightBlack": {"type": "string"}, "brightRed": {"type": "string"}, "brightGreen": {"type": "string"}, "brightYellow": {"type": "string"}, "brightBlue": {"type": "string"}, "brightMagenta": {"type": "string"}, "brightCyan": {"type": "string"}, "brightWhite": {"type": "string"}}}}}}, "nativeChatAppearance": {"type": "object", "additionalProperties": false, "required": ["matchTerminalInterface"], "properties": {"matchTerminalInterface": {"type": "boolean"}}}, "mobilePairingCustomAddresses": {"type": "array", "items": {"type": "string"}}}}}}]},
+    "ShortcutSource": {
+      "allOf": [{"$ref": "#/$defs/Base"}],
+      "properties": {
+        "ownership": {"const": "fire"},
+        "format": {"enum": ["json", "jsonc", "toml", "yaml", "profile", "local-storage", "built-in"]},
+        "root": {"enum": ["user", "profile", "config", "application"]},
+        "rootEnv": {"type": "string"}, "file": {"type": "string"},
+        "alternates": {"type":"array", "items":{"type":"string"}},
+        "fields": {"type": "array", "items": {"type": "string"}},
+        "shape": {"enum": ["platform-overrides", "context-map", "context-array", "command-map", "settings", "built-in"]},
+        "options": {"type": "array", "items": {"type": "string"}},
+        "controls": {"type": "array", "items": {"type": "string"}},
+        "reference": {"type": "string", "format": "uri"},
+        "settings": {"type":"object", "additionalProperties":{"type":["string","integer","boolean"]}},
+        "bindings": {"type":"object", "additionalProperties":{"type":"object", "additionalProperties":{
+          "anyOf":[{"$ref":"#/$defs/NativeShortcutValue"}, {"type":"object","required":["key"],"additionalProperties":false,
+            "properties":{"key":{"$ref":"#/$defs/NativeShortcutValue"},"event":{"enum":["press","release"]},
+                          "preventDefault":{"type":"boolean"},"fallthrough":{"type":"boolean"}}}]
+        }}}
+      },
+      "required": ["ownership", "format", "root", "fields", "shape", "reference"]
+    },
+    "NativeShortcutValue": {"anyOf":[{"type":"string"}, {"type":"array","items":{"type":"string"}}, {"const":false}, {"type":"null"}]},
+    "ShortcutPreferences": {"allOf": [{"$ref": "#/$defs/Base"}, {"$ref": "shortcut-preferences.schema.json#/$defs/State"}]},
+    "Keybinding": {"allOf": [{"$ref": "#/$defs/Base"}], "properties": {"label": {"type":"string"}, "reference": {"type":"string"}, "fixed": {"type":"boolean"}, "scope": {"type": "string"}, "defaultBindings": {"$ref": "#/$defs/ChordMap"}, "conflictGroup": {"type": "string"}, "allowInTextField": {"type": ["boolean", "string"]}, "index": {"type": "boolean"}, "legacyTabSwitch": {"type": "array", "items": {"type": "string"}}, "legacySearch": {"$ref": "#/$defs/ChordMap"}}, "required": ["scope", "defaultBindings"]},
+    "HostStatus": {"allOf": [{"$ref": "#/$defs/Base"}], "properties": {"service": {"enum": ["resources", "usage-statistics", "updater", "terminal-limit", "terminal-recovery"]}, "values": {"type": "object"}}, "required": ["service"], "oneOf": [{"properties": {"service": {"const": "resources"}, "values": {"type": "object", "properties": {"app": {"type": "object", "properties": {"main": {"type": "object", "properties": {"cpu": {"type": "number"}, "memory": {"type": "integer"}}}, "renderer": {"type": "object", "properties": {"cpu": {"type": "number"}, "memory": {"type": "integer"}}}, "other": {"type": "object", "properties": {"cpu": {"type": "number"}, "memory": {"type": "integer"}}}, "cpu": {"type": "number"}, "memory": {"type": "integer"}, "history": {"type": "array", "items": {"type": "integer"}}}}, "collectedAt": {"type": "integer"}, "host": {"type": "object", "properties": {"totalMemory": {"type": "integer"}, "freeMemory": {"type": "integer"}, "availableMemory": {"type": "integer"}, "availableMemorySource": {"type": "string"}, "usedMemory": {"type": "integer"}, "memoryUsagePercent": {"type": ["number", "null"]}, "cpuCoreCount": {"type": "integer"}, "loadAverage1m": {"type": ["number", "null"]}}}, "processMemoryMetric": {"type": "string"}, "totalCpu": {"type": "number"}, "totalMemory": {"type": "integer"}, "worktrees": {"type": "array", "items": {}}}}}}, {"properties": {"service": {"const": "usage-statistics"}, "values": {"type": "object", "properties": {"firstEventAt": {}, "totalAgentTimeMs": {"type": "integer"}, "totalAgentsSpawned": {"type": "integer"}, "totalPRsCreated": {"type": "integer"}}}}}, {"properties": {"service": {"const": "updater"}, "values": {"type": "object", "properties": {"appVersion": {"type": "string"}, "runtimeId": {"type": "string"}, "status": {"type": "object", "properties": {"state": {"type": "string"}}}, "support": {"type": "object", "properties": {"installMode": {"type": "string"}, "automatic": {"type": "boolean"}, "reason": {"type": "string"}}}}}}}, {"properties": {"service": {"const": "terminal-limit"}, "values": {"type": "object", "properties": {"daemonNonce": {"type": "string"}, "editable": {"type": "boolean"}, "maxTerminals": {"type": "integer"}, "source": {"type": "string"}, "systemPtyLimit": {"type": "integer"}}}}}, {"properties": {"service": {"const": "terminal-recovery"}, "values": {"type": "object", "properties": {"daemon": {"type": "object", "properties": {"verdict": {"type": "string"}, "pid": {"type": "integer"}, "detail": {"type": "string"}, "processCeiling": {"type": "object", "properties": {"state": {"type": "string"}, "reason": {"type": "string"}}}}}, "severed": {}}}}}]},
+    "HostNotice": {"allOf": [{"$ref": "#/$defs/Base"}], "properties": {"kind": {"enum": ["notification"]}, "title": {"type": "string"}, "body": {"type": "string"}, "at": {"type": "integer"}, "epoch": {"type": "string"}, "sequence": {"type": "integer"}, "sourceType": {"type": "string"}, "workspace": {"type": "string"}, "pane": {"type": "string"}, "agentState": {"type": "string"}, "attentionKey": {"type": "string"}, "structuredOrigin": {"type": "object"}, "executionHost": {}, "workspaceExecutionHost": {"type": "string"}}, "required": ["kind"]},
+
+    "Edge": {
+      "description": "A relation. Three parents stay apart: lineageOf (workspace parentage), managedBy (orchestration or 'user said'), childOf (provider child work).",
+      "type": "object",
+      "required": ["kind", "from", "to"],
+      "properties": {
+        "kind": { "enum": ["contains", "lineageOf", "runsIn", "placedAt", "conversationOf", "forkedFrom", "handedOffFrom", "childOf", "managedBy", "talksWith", "coordinates", "assignedTo", "usesAccount", "recordedAs", "scheduledBy", "continues"] },
+        "from": { "$ref": "#/$defs/Ref" },
+        "to": { "$ref": "#/$defs/Ref" },
+        "source": { "$ref": "#/$defs/Source" }
+      }
+    },
+
+    "HostTabGroup": {"description": "A tab group under an Orca workspace. groupId is the actual host ID.", "allOf": [{"$ref": "#/$defs/Base"}], "properties": {"workspace": {"type": "string"}, "publicationEpoch": {"type": "string"}, "snapshotVersion": {"type": "integer"}, "groupId": {"type": "string"}, "activeTabId": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "tabOrder": {"type": "array", "items": {"type": "string"}}, "recentTabIds": {"type": "array", "items": {"type": "string"}}}},
+    "HostTabLayout": {"description": "Orca's tab census and layout at a specific publication revision.", "allOf": [{"$ref": "#/$defs/Base"}], "properties": {"workspace": {"type": "string"}, "publicationEpoch": {"type": "string"}, "snapshotVersion": {"type": "integer"}, "activeGroupId": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "activeTabId": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "activeTabType": {"anyOf": [{"type": "null"}, {"const": "terminal"}, {"const": "file"}, {"const": "markdown"}, {"const": "browser"}, {"const": "agent-session"}]}, "agentSenderAssociations": {"$ref": "session.tabs.schema.json#/$defs/AgentSenderPublication_4"}, "agentSessionsUnverifiable": {"const": true}, "clientHostedPagesUnreconciled": {"const": true}, "initialSurfaceLaunch": {"$ref": "session.tabs.schema.json#/$defs/Object_9"}, "navigationIntent": {"const": "follow"}, "retiredTerminalSurfaces": {"type": "array", "items": {"$ref": "session.tabs.schema.json#/$defs/RuntimeMobileSessionRetiredTerminalSurface_13"}}, "tabGroupLayout": {"anyOf": [{"type": "null"}, {"$ref": "session.tabs.schema.json#/$defs/Object_11"}, {"$ref": "session.tabs.schema.json#/$defs/Object_12"}]}, "tabGroups": {"type": "array", "items": {"$ref": "session.tabs.schema.json#/$defs/RuntimeMobileSessionTabGroup_10"}}, "tabs": {"type": "array", "items": {"anyOf": [{"$ref": "session.tabs.schema.json#/$defs/Object_14"}, {"$ref": "session.tabs.schema.json#/$defs/Object_36"}, {"$ref": "session.tabs.schema.json#/$defs/RuntimeMobileSessionMarkdownTab_37"}, {"$ref": "session.tabs.schema.json#/$defs/RuntimeMobileSessionFileTab_38"}, {"$ref": "session.tabs.schema.json#/$defs/RuntimeMobileSessionBrowserTab_39"}, {"$ref": "session.tabs.schema.json#/$defs/RuntimeMobileSessionAgentTab_44"}]}}}},
+    "HostLayout": {"description": "A workspace layout snapshot received from Orca's layout publisher.", "allOf": [{"$ref": "#/$defs/Base"}], "properties": {"workspace": {"type": "string"}, "layout": {"$ref": "layout.schema.json#/$defs/PublishedWorkspaceLayout_3"}}},
+    "QueuedMessage": {"description": "A queued chat message identified by Orca’s messageId within the chat.", "allOf": [{"$ref": "#/$defs/Base"}], "properties": {"chat": {"type": "string"}, "messageId": {"type": "string"}, "position": {"type": "number"}, "body": {"$ref": "agentSession.schema.json#/$defs/AgentJournalMessageItem_42"}, "state": {"anyOf": [{"const": "waiting"}, {"const": "returned"}]}, "paused": {"const": true}, "pausedReason": {"const": "send_failed"}, "returnedReason": {"anyOf": [{"type": "null"}, {"type": "string"}]}, "returnedRejection": {"$ref": "agentSession.schema.json#/$defs/UnreadAgentSessionFailureFact_148"}}},
+    "NativeTranscript": {"description": "A watched native provider transcript page and its lifecycle.", "allOf": [{"$ref": "#/$defs/Base"}], "properties": {"agent": {"type": "string"}, "sessionId": {"type": "string"}, "messages": {"type": "array", "items": {"$ref": "nativeChat.schema.json#/$defs/NativeChatMessage_2"}}, "hasMore": {"type": "boolean"}, "beforeOffset": {"type": "number"}, "pending": {"const": true}, "resumed": {"const": true}, "error": {"type": "string"}, "lifecycle": {"$ref": "nativeChat.schema.json#/$defs/NativeChatTurnLifecycle_75"}}},
+    "ChatSettings": {"description": "Chat behavior settings served by Orca's headless settings API.", "allOf": [{"$ref": "#/$defs/Base"}], "properties": {"nativeChatAutoContinueAfterUsageLimit": {"type": "boolean"}, "nativeChatQueueFollowUps": {"type": "boolean"}, "nativeChatCiResultLines": {"type": "boolean"}, "claudeSubagentNavigationEnabled": {"type": "boolean"}, "codexShareHistoryAcrossAccounts": {"type": "boolean"}, "agentStatusHooksEnabled": {"type": "boolean"}, "nativeChatPermissionMode": {"type": "string"}}},
+    "AgentLaunchSettings": {"description": "The host's launch defaults. Environment variable names follow Orca's names-only launch settings response.", "allOf": [{"$ref": "#/$defs/Base"}], "properties": {"defaultTuiAgent": {"type": ["string", "null"]}, "newWorkspaceSetupOnly": {"type": "boolean"}, "disabledTuiAgents": {"type": "array", "items": {"type": "string"}}, "agentCmdOverrides": {"type": "object", "additionalProperties": {"type": "string"}}, "agentDefaultArgs": {"type": "object", "additionalProperties": {"type": "string"}}, "environmentNames": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}}, "permissionMode": {"type": "string"}, "agentChoices": {"type": "object"}, "agentPermission": {"type": "object"}}}
+  }
+}

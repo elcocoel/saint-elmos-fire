@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "desktopBrowserBridge",
+  "$defs": {
+    "Object_1": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "ready"
+        },
+        "attachmentId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "attachmentId"
+      ]
+    },
+    "Object_2": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "request"
+        },
+        "requestId": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/Record_3"
+        },
+        "timeoutMs": {
+          "type": "number"
+        },
+        "workspaceId": {
+          "type": "string"
+        },
+        "stagedResults": {
+          "const": true
+        }
+      },
+      "required": [
+        "type",
+        "requestId",
+        "method",
+        "params"
+      ]
+    },
+    "Record_3": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "description": "Opaque at handler type boundary: unknown"
+      }
+    },
+    "Object_4": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "cancel"
+        },
+        "requestId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "requestId"
+      ]
+    },
+    "Object_5": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "attachmentId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "attachmentId"
+      ]
+    },
+    "desktopBrowserBridge.attach": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Object_1"
+            },
+            {
+              "$ref": "#/$defs/Object_2"
+            },
+            {
+              "$ref": "#/$defs/Object_4"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_5"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "ready"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        }
+      ],
+      "x-kind": "stream-frame",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/browser/desktop-browser-bridge.ts:33",
+      "x-bundle-offset": 12006050
+    }
+  }
+}

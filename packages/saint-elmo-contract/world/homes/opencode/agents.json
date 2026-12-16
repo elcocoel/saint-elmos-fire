@@ -1,0 +1,13 @@
+{
+  "version":1,"home":"opencode","section":"agents","kind":"list-with-details","families":["agents"],
+  "source":"https://github.com/anomalyco/opencode/blob/c0ad18b402eb2827fc1ee71c171b1177b3fc02d1/packages/tui/src/component/dialog-agent.tsx",
+  "header":{"title":"Select agent","search":{"label":"Search agents","fields":["label","name","description"]},
+    "fixedGroup":{"field":"group","order":["Primary","All","Subagents"]}},
+  "collections":[{"id":"agents","family":"agents","entity":"profile","scope":"workspace",
+    "row":{"title":"label","titleMark":true,"fallback":"Agent","excerpt":"description"}}],
+  "detail":{"fields":[{"field":"model","label":"Model","format":"mark"},{"field":"steps","label":"Steps","format":"count"}],
+    "blocks":[{"id":"description","label":"Description","kind":"text","field":"description"}]},
+  "actions":[],
+  "states":{"empty":"No agents available.","noMatches":"No matching agents.","loading":"Loading agents…",
+    "unavailable":"OpenCode could not load agents.","previewEmpty":"No agent details.","actionFailed":"OpenCode could not select the agent."}
+}

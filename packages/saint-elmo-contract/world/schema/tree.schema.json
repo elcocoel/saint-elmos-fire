@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "tree.schema.json", "title": "Fire tree section",
+  "oneOf": [{"$ref": "#/$defs/directoryTree"}, {"$ref": "#/$defs/worldTree"}],
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "predicate": {"oneOf": [
+      {"type": "object", "additionalProperties": false, "required": ["field", "equals"],
+       "properties": {"field": {"$ref": "#/$defs/text"}, "equals": {"type": ["string", "boolean"]}}},
+      {"type": "object", "additionalProperties": false, "required": ["field", "notEquals"],
+       "properties": {"field": {"$ref": "#/$defs/text"}, "notEquals": {"type": ["string", "boolean"]}}},
+      {"type": "object", "additionalProperties": false, "required": ["field", "present"],
+       "properties": {"field": {"$ref": "#/$defs/text"}, "present": {"type": "boolean"}}}
+    ]},
+    "states": {
+      "type": "object", "additionalProperties": false,
+      "required": ["empty", "emptyBranch", "noMatches", "unavailable", "loading", "noRoot"],
+      "properties": {
+        "empty": {"$ref": "#/$defs/text"}, "emptyBranch": {"$ref": "#/$defs/text"}, "noMatches": {"$ref": "#/$defs/text"},
+        "unavailable": {"$ref": "#/$defs/text"},
+        "loading": {"$ref": "#/$defs/text"}, "noRoot": {"$ref": "#/$defs/text"}, "unavailableBranch": {"$ref": "#/$defs/text"},
+        "actionFailed": {"$ref": "#/$defs/text"}
+      }
+    },
+    "tool": {
+      "type": "object", "additionalProperties": false, "required": ["id", "label", "icon"],
+      "properties": {"id": {"$ref": "#/$defs/text"}, "label": {"$ref": "#/$defs/text"}, "icon": {"$ref": "#/$defs/icon"}}
+    },
+    "query": {
+      "type": "object", "additionalProperties": false, "required": ["id", "placeholder", "clear", "icon"],
+      "properties": {
+        "id": {"$ref": "#/$defs/text"}, "label": {"$ref": "#/$defs/text"}, "placeholder": {"$ref": "#/$defs/text"},
+        "clear": {"$ref": "#/$defs/text"},
+        "icon": {"$ref": "#/$defs/icon"}
+      }
+    },
+    "icon": {"enum": ["folder", "folder-open", "file", "collapse", "refresh", "more", "filter", "search", "clear", "add", "user", "message", "tool", "branch"]},
+    "directoryTree": {
+      "type": "object", "additionalProperties": false,
+      "required": ["version", "home", "section", "kind", "families", "header", "source", "nodes", "actions", "states"],
+      "properties": {
+        "$schema": {"type": "string"}, "version": {"enum": [1]}, "home": {"$ref": "#/$defs/text"}, "section": {"$ref": "#/$defs/text"},
+        "kind": {"enum": ["tree"]},
+        "families": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}},
+        "header": {
+          "type": "object", "additionalProperties": false, "required": ["title", "tools", "root", "queryLabel", "queries"],
+          "properties": {
+            "title": {"$ref": "#/$defs/text"}, "tools": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/tool"}},
+            "root": {
+              "type": "object", "additionalProperties": false, "required": ["label", "all", "reset"],
+              "properties": {"label": {"$ref": "#/$defs/text"}, "all": {"$ref": "#/$defs/text"}, "reset": {"$ref": "#/$defs/text"}}
+            },
+            "queryLabel": {"$ref": "#/$defs/text"}, "queries": {"type": "array", "minItems": 2, "items": {"$ref": "#/$defs/query"}}
+          }
+        },
+        "source": {
+          "type": "object", "additionalProperties": false, "required": ["kind", "key", "title", "branch", "order", "commands"],
+          "properties": {
+            "kind": {"enum": ["directory"]}, "key": {"enum": ["path"]}, "title": {"enum": ["name"]}, "branch": {"enum": ["isDirectory"]},
+            "order": {"enum": ["branches-first", "name"]},
+            "commands": {
+              "type": "object", "additionalProperties": false, "required": ["children", "query", "watch", "roots", "ignored"],
+              "properties": {
+                "children": {"$ref": "#/$defs/text"}, "query": {"$ref": "#/$defs/text"}, "watch": {"$ref": "#/$defs/text"},
+                "roots": {"$ref": "#/$defs/text"},
+                "ignored": {"$ref": "#/$defs/text"}
+              }
+            }
+          }
+        },
+        "nodes": {
+          "type": "object", "additionalProperties": false, "required": ["branch", "leaf"],
+          "properties": {
+            "branch": {
+              "type": "object", "additionalProperties": false, "required": ["icon", "expandedIcon"],
+              "properties": {"icon": {"$ref": "#/$defs/icon"}, "expandedIcon": {"$ref": "#/$defs/icon"}}
+            },
+            "leaf": {
+              "type": "object", "additionalProperties": false, "required": ["icon", "open"],
+              "properties": {"icon": {"$ref": "#/$defs/icon"}, "open": {"enum": ["file"]}}
+            }
+          }
+        },
+        "actions": {
+          "type": "array", "minItems": 0,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "label", "slots"],
+            "dependentRequired": {"command": ["target"]},
+            "properties": {
+              "id": {"$ref": "#/$defs/text"}, "label": {"$ref": "#/$defs/text"}, "plural": {"$ref": "#/$defs/text"},
+              "slots": {"type": "array", "minItems": 1, "items": {"enum": ["root", "branch", "leaf"]}},
+              "target": {"enum": ["workspace", "none"]}, "command": {"$ref": "#/$defs/text"}
+            }
+          }
+        },
+        "states": {"$ref": "#/$defs/states"}
+      }
+    },
+    "worldTree": {
+      "type": "object", "additionalProperties": false,
+      "required": ["version", "home", "section", "kind", "families", "header", "source", "nodes", "actions", "states"],
+      "properties": {
+        "$schema": {"type": "string"}, "citation": {"type": "string", "format": "uri"}, "version": {"enum": [1]}, "home": {"$ref": "#/$defs/text"}, "section": {"$ref": "#/$defs/text"},
+        "kind": {"enum": ["tree"]},
+        "families": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}},
+        "header": {
+          "type": "object", "additionalProperties": false, "required": ["title", "tools"],
+          "properties": {
+            "title": {"$ref": "#/$defs/text"}, "tools": {"type": "array", "minItems": 0, "items": {"$ref": "#/$defs/tool"}},
+            "summary": {"type": "object", "additionalProperties": false, "required": ["one", "other"],
+              "properties": {"one": {"$ref": "#/$defs/text"}, "other": {"$ref": "#/$defs/text"}}},
+            "root": {
+              "type": "object", "additionalProperties": false, "required": ["label", "entity", "field"],
+              "properties": {"label": {"$ref": "#/$defs/text"}, "entity": {"$ref": "#/$defs/text"}, "field": {"$ref": "#/$defs/text"},
+                "fixed": {"type": "boolean"}, "where": {"type": "array", "items": {"$ref": "#/$defs/predicate"}}}
+            },
+            "query": {
+              "type": "object", "additionalProperties": false, "required": ["id", "placeholder", "clear", "icon", "fields"],
+              "properties": {
+                "id": {"$ref": "#/$defs/text"}, "placeholder": {"$ref": "#/$defs/text"}, "clear": {"$ref": "#/$defs/text"},
+                "icon": {"$ref": "#/$defs/icon"},
+                "fields": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}}
+              }
+            },
+            "filter": {
+              "type": "object", "additionalProperties": false, "required": ["label", "modes"],
+              "properties": {
+                "label": {"$ref": "#/$defs/text"},
+                "modes": {
+                  "type": "array", "minItems": 1,
+                  "items": {
+                    "type": "object", "additionalProperties": false, "required": ["id", "label"],
+                    "properties": {
+                      "id": {"$ref": "#/$defs/text"}, "label": {"$ref": "#/$defs/text"},
+                      "where": {
+                        "type": "array", "minItems": 1,
+                        "items": {
+                          "oneOf": [
+                            {
+                              "type": "object", "additionalProperties": false, "required": ["field", "equals"],
+                              "properties": {"field": {"$ref": "#/$defs/text"}, "equals": {"type": ["string", "boolean"]}}
+                            },
+                            {
+                              "type": "object", "additionalProperties": false, "required": ["field", "notEquals"],
+                              "properties": {"field": {"$ref": "#/$defs/text"}, "notEquals": {"$ref": "#/$defs/text"}}
+                            },
+                            {
+                              "type": "object", "additionalProperties": false, "required": ["field", "present"],
+                              "properties": {"field": {"$ref": "#/$defs/text"}, "present": {"enum": [true]}}
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "source": {
+          "type": "object", "additionalProperties": false, "required": ["kind", "entity", "scope", "key", "parent", "title", "type"],
+          "properties": {
+            "kind": {"enum": ["world"]}, "entity": {"$ref": "#/$defs/text"}, "scope": {"enum": ["chat", "workspace", "home"]},
+            "key": {"$ref": "#/$defs/text"},
+            "parent": {"$ref": "#/$defs/text"}, "title": {"$ref": "#/$defs/text"}, "type": {"$ref": "#/$defs/text"},
+            "membership": {"$ref": "#/$defs/text"}, "chat": {"$ref": "#/$defs/text"},
+            "where": {"type": "array", "items": {"$ref": "#/$defs/predicate"}},
+            "group": {
+              "type": "object", "additionalProperties": false, "required": ["entity", "title", "type"],
+              "properties": {"entity": {"$ref": "#/$defs/text"}, "title": {"$ref": "#/$defs/text"}, "type": {"$ref": "#/$defs/text"},
+                "includeEmpty": {"type": "boolean"}, "where": {"type": "array", "items": {"$ref": "#/$defs/predicate"}}}
+            },
+            "buckets": {"type": "array", "minItems": 1, "items": {
+              "type": "object", "additionalProperties": false, "required": ["id", "label"],
+              "properties": {"id": {"$ref": "#/$defs/text"}, "label": {"$ref": "#/$defs/text"}}
+            }},
+            "chat": {"$ref": "#/$defs/text"},
+            "mark": {
+              "type": "object", "additionalProperties": false, "required": ["field", "label"],
+              "properties": {"field": {"$ref": "#/$defs/text"}, "label": {"$ref": "#/$defs/text"}, "trimPrefix": {"$ref": "#/$defs/text"}}
+            },
+            "dot": {
+              "type": "object", "additionalProperties": false, "required": ["field", "values"],
+              "properties": {"field": {"$ref": "#/$defs/text"}, "values": {"type": "object", "additionalProperties": {
+                "type": "object", "additionalProperties": false, "required": ["label", "tone"],
+                "properties": {"label": {"$ref": "#/$defs/text"}, "tone": {"enum": ["neutral", "positive", "warning", "danger", "active"]}}
+              }}}
+            },
+            "tag": {"$ref": "#/$defs/text"}, "tagMark": {"type": "boolean"}, "time": {"$ref": "#/$defs/text"},
+            "active": {"$ref": "#/$defs/text"}, "current": {"$ref": "#/$defs/text"}, "order": {"enum": ["active-first", "recent-first"]},
+            "initiallyExpanded": {"type": "boolean"},
+            "indent": {"enum": ["branch-points"]}
+          }
+        },
+        "nodes": {
+          "type": "object", "minProperties": 1,
+          "additionalProperties": {"type": "object", "additionalProperties": false, "properties": {"label": {"$ref": "#/$defs/text"}, "icon": {"$ref": "#/$defs/icon"}, "titleMark": {"type": "boolean"}}}
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "label", "slots", "command", "target"],
+            "properties": {
+              "id": {"$ref": "#/$defs/text"}, "label": {"$ref": "#/$defs/text"},
+              "slots": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}},
+              "command": {"$ref": "#/$defs/text"}, "target": {"oneOf": [
+                {"enum": ["root", "node", "none", "workspace"]},
+                {"type": "object", "additionalProperties": false, "required": ["entity", "field"],
+                 "properties": {"entity": {"$ref": "#/$defs/text"}, "field": {"$ref": "#/$defs/text"}}}
+              ]}, "icon": {"$ref": "#/$defs/icon"},
+              "inline": {"type": "boolean"},
+              "resultChat": {"$ref": "#/$defs/text"},
+              "arguments": {
+                "type": "object",
+                "additionalProperties": {"oneOf": [
+                  {"type": "object", "additionalProperties": false, "required": ["field"], "properties": {"field": {"$ref": "#/$defs/text"}}},
+                  {"type": "object", "additionalProperties": false, "required": ["literal"],
+                   "properties": {"literal": {"type": ["string", "number", "boolean"]}}}
+                ]}
+              },
+              "form": {
+                "type": "object", "additionalProperties": false, "required": ["argument", "label", "submit"],
+                "properties": {"argument": {"$ref": "#/$defs/text"}, "label": {"$ref": "#/$defs/text"}, "submit": {"$ref": "#/$defs/text"}}
+              }
+            }
+          }
+        },
+        "states": {"allOf": [{"$ref": "#/$defs/states"}, {"required": ["actionFailed"]}]},
+        "open": {"oneOf": [{
+          "type": "object", "additionalProperties": false, "required": ["action", "placement"],
+          "properties": {"action": {"$ref": "#/$defs/text"}, "placement": {"const": "workspace"},
+                         "resultChat": {"$ref": "#/$defs/text"}}
+        }, {
+          "type": "object", "additionalProperties": false, "required": ["action", "placement"],
+          "properties": {"action": {"$ref": "#/$defs/text"}, "placement": {"const": "chat"}}
+        }, {
+          "type": "object", "additionalProperties": false,
+          "required": ["action", "placement", "title", "collection", "text", "type", "empty"],
+          "properties": {
+            "action": {"$ref": "#/$defs/text"}, "placement": {"enum": ["center", "side"]}, "title": {"$ref": "#/$defs/text"},
+            "collection": {"$ref": "#/$defs/text"},
+            "text": {"$ref": "#/$defs/text"}, "type": {"$ref": "#/$defs/text"}, "empty": {"$ref": "#/$defs/text"}, "markText": {"type":"boolean"}
+          }
+        }]}
+      }
+    }
+  }
+}

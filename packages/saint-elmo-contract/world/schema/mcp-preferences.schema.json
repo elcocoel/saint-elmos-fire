@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saint-elmo.local/world/schema/mcp-preferences.schema.json",
+  "title": "Owner changes to Fire's MCP preferences",
+  "oneOf": [
+    {"type": "object", "required": ["default"], "additionalProperties": false,
+     "properties": {"default": {"$ref": "#/$defs/Default"}}},
+    {"type": "object", "required": ["app", "choice"], "additionalProperties": false,
+     "properties": {"app": {"$ref": "#/$defs/WritableApp"}, "choice": {"$ref": "#/$defs/AppChoice"}}}
+  ],
+  "$defs": {
+    "WritableApp": {"enum": ["fire", "codex"]},
+    "ToolNames": {"type": "array", "maxItems": 512, "items": {"type": "string", "minLength": 1, "maxLength": 160}},
+    "Tools": {"type": "object", "maxProperties": 256, "propertyNames": {"minLength": 1, "maxLength": 160},
+      "additionalProperties": {"oneOf": [
+        {"$ref": "#/$defs/ToolNames"},
+        {"type": "object", "required": ["except"], "additionalProperties": false,
+         "properties": {"except": {"$ref": "#/$defs/ToolNames"}}}
+      ]}},
+    "All": {"type": "object", "required": ["mode"], "additionalProperties": false, "properties": {"mode": {"const": "all"}}},
+    "Default": {"oneOf": [
+      {"$ref": "#/$defs/All"},
+      {"type": "object", "required": ["mode", "name", "tools"], "additionalProperties": false,
+       "properties": {
+         "mode": {"const": "set"}, "name": {"type": "string", "minLength": 1, "maxLength": 160},
+         "tools": {"type": "object", "propertyNames": {"$ref": "#/$defs/WritableApp"}, "additionalProperties": {"$ref": "#/$defs/Tools"}}
+       }}
+    ]},
+    "AppChoice": {"oneOf": [
+      {"$ref": "#/$defs/All"},
+      {"type": "object", "required": ["mode"], "additionalProperties": false, "properties": {"mode": {"const": "inherit"}}},
+      {"type": "object", "required": ["mode", "tools"], "additionalProperties": false,
+       "properties": {"mode": {"const": "some"}, "tools": {"$ref": "#/$defs/Tools"}}}
+    ]},
+    "State": {"type": "object", "required": ["default", "apps"], "properties": {
+      "default": {"$ref": "#/$defs/Default"},
+      "apps": {"type": "object", "propertyNames": {"$ref": "#/$defs/WritableApp"}, "additionalProperties": {"$ref": "#/$defs/AppChoice"}}
+    }}
+  }
+}

@@ -1,0 +1,841 @@
+{
+ "about": "Per-platform data, one entry for every platform or the reason there is none (AGENTS.md, Mac, Windows and Linux move together). tools/release/check_platform_data.py rejects a missing entry, an unknown or empty reason, a path that points nowhere and a platform left out. platforms: desktop = the Windows and Linux builds (the desktop overlay recipes, locks under locks/desktop/<platform>/, a recipe digest that holds its lock). boxes: each voice box's recipe file (its environment is the recipe's own venv; pins: native programs the box runs, from apps/desktop/scripts/native-pins.json; blocked: why it can't start here). runtimes: each environment's lock (cuda: the lock for a machine with an NVIDIA driver new enough, from desktop_gpu.PROFILES) and the words the receipt uses. layers: the libraries that come later (uvArgs: what uv pip install is given besides the lock; on Windows and Linux Voice ID's torch is the CPU build, from PyTorch's own index). installers: how setup installs an app: scripts = how a vendor's own script is run on each platform (its suffix, the ACP table's family for its address, the command, {script} and {execution-policy} filled by setup); apps = each offered app's cell per platform: kind script (url, or \"acp\": the ACP table's own address) or desktop (the release asset to pick, how to open it), offered: false with a reason where setup doesn't offer it, mb = its measured size where it was measured. source (an app's extra table): a machine Fire ships no build for but runs from source, filed under desktop_platform.machine_key (an Intel Mac keeps Orca's x64 release asset). orcaHost: whether Fire keeps Orca's headless server on the user's profile and hands it to Orca's app when Fire opens the app (keeps: headless), or why not. gpuReading: the GPU readers machine_readings.GpuReader tries on a platform, first that this machine has (mactop; pdh = Windows' own counters, any vendor; nvml = NVIDIA's library; drm = the Linux kernel's per-program figures and AMD's sysfs), and none: the reason it gives when none of them reads here. capture: what the page asks the browser's audio processing for when it opens the mic (/api/intake-config): the Mac's window captures through Apple's voice processing, the Windows and Linux windows through Chromium's, whose auto gain lifts the room's voices in the user's pauses, so there it is off. updates: how Settings › Updates finds each app it lists (connected_updates._discover), per platform: found = app (the desktop app or the copy it carries, through Applications or the platform layer), command (a command on the search path) or hermes (Hermes's own Node folder); or the reason it isn't there. engine/tests/test_connected_updates.py finds each one in a made-up install for every system.",
+ "platforms": {
+  "mac-arm64": {
+   "desktop": false
+  },
+  "win-x64": {
+   "desktop": true
+  },
+  "linux-x64": {
+   "desktop": true
+  },
+  "linux-arm64": {
+   "desktop": true
+  }
+ },
+ "reasons": {
+  "runs-on-asr-latest": "This voice runs in the speech-recognition environment here, so it has none of its own.",
+  "no-conversion-here": "No voice here converts a model, so there is no conversion environment.",
+  "no-cuda-arm64": "The CUDA build of this environment is locked for x64 only; ARM64 has the CPU build.",
+  "no-speech-program-arm64": "Fish Audio Drama 3 can't start on this machine: its speech program isn't built for Linux ARM64.",
+  "no-windows-installer": "Fire has no installer for this app on Windows.",
+  "linux-x64-not-run": "Setup hasn't run this app's installer on Linux x64 yet.",
+  "orca-linux-x64-appimage": "Orca's Linux x64 AppImage is published, but opening it from Fire isn't proven here yet; a deb or rpm needs the system's package app.",
+  "linux-arm64-not-run": "Setup hasn't run this app's installer on Linux ARM64 yet.",
+  "orca-linux-arm64-appimage": "Orca's Linux ARM64 AppImage is published, but opening it from Fire isn't proven here yet; a deb or rpm needs the system's package app.",
+  "orca-host-windows-chats": "On Windows Orca's chat agents stop with the host that runs them, so Fire never switches hosts there; it opens Orca's app.",
+  "orca-host-linux": "Orca's headless server runs on Linux, but Fire doesn't start it there yet; Fire opens Orca's app.",
+  "gpu-needs-mactop": "GPU readings need mactop on an Apple Silicon Mac.",
+  "gpu-not-reported": "No GPU reading on this machine.",
+  "nod-no-linux-arm64": "Nod publishes no Linux ARM64 build.",
+  "hermes-managed-windows-unverified": "Where Hermes keeps the agents it manages on Windows isn't verified yet."
+ },
+ "boxes": {
+  "core": {
+   "mac-arm64": {
+    "recipe": "boxes/recipes/core.json"
+   },
+   "win-x64": {
+    "recipe": "boxes/recipes/core.json"
+   },
+   "linux-x64": {
+    "recipe": "boxes/recipes/core.json"
+   },
+   "linux-arm64": {
+    "recipe": "boxes/recipes/core.json"
+   }
+  },
+  "kokoro": {
+   "mac-arm64": {
+    "recipe": "boxes/recipes/kokoro.json"
+   },
+   "win-x64": {
+    "recipe": "boxes/recipes/desktop/kokoro.json"
+   },
+   "linux-x64": {
+    "recipe": "boxes/recipes/desktop/kokoro.json"
+   },
+   "linux-arm64": {
+    "recipe": "boxes/recipes/desktop/kokoro.json"
+   }
+  },
+  "parakeet": {
+   "mac-arm64": {
+    "recipe": "boxes/recipes/parakeet.json"
+   },
+   "win-x64": {
+    "recipe": "boxes/recipes/desktop/parakeet.json"
+   },
+   "linux-x64": {
+    "recipe": "boxes/recipes/desktop/parakeet.json"
+   },
+   "linux-arm64": {
+    "recipe": "boxes/recipes/desktop/parakeet.json"
+   }
+  },
+  "chatterbox": {
+   "mac-arm64": {
+    "recipe": "boxes/recipes/chatterbox.json"
+   },
+   "win-x64": {
+    "recipe": "boxes/recipes/desktop/chatterbox.json"
+   },
+   "linux-x64": {
+    "recipe": "boxes/recipes/desktop/chatterbox.json"
+   },
+   "linux-arm64": {
+    "recipe": "boxes/recipes/desktop/chatterbox.json"
+   }
+  },
+  "unified": {
+   "mac-arm64": {
+    "recipe": "boxes/recipes/unified.json"
+   },
+   "win-x64": {
+    "recipe": "boxes/recipes/desktop/unified.json"
+   },
+   "linux-x64": {
+    "recipe": "boxes/recipes/desktop/unified.json"
+   },
+   "linux-arm64": {
+    "recipe": "boxes/recipes/desktop/unified.json"
+   }
+  },
+  "whisper": {
+   "mac-arm64": {
+    "recipe": "boxes/recipes/whisper.json"
+   },
+   "win-x64": {
+    "recipe": "boxes/recipes/desktop/whisper.json",
+    "pins": [
+     "nemo"
+    ]
+   },
+   "linux-x64": {
+    "recipe": "boxes/recipes/desktop/whisper.json",
+    "pins": [
+     "nemo"
+    ]
+   },
+   "linux-arm64": {
+    "recipe": "boxes/recipes/desktop/whisper.json",
+    "pins": [
+     "nemo"
+    ]
+   }
+  },
+  "voxcpm2": {
+   "mac-arm64": {
+    "recipe": "boxes/recipes/voxcpm2.json"
+   },
+   "win-x64": {
+    "recipe": "boxes/recipes/desktop/voxcpm2.json"
+   },
+   "linux-x64": {
+    "recipe": "boxes/recipes/desktop/voxcpm2.json"
+   },
+   "linux-arm64": {
+    "recipe": "boxes/recipes/desktop/voxcpm2.json"
+   }
+  },
+  "kitten": {
+   "mac-arm64": {
+    "recipe": "boxes/recipes/kitten.json"
+   },
+   "win-x64": {
+    "recipe": "boxes/recipes/kitten.json"
+   },
+   "linux-x64": {
+    "recipe": "boxes/recipes/kitten.json"
+   },
+   "linux-arm64": {
+    "recipe": "boxes/recipes/kitten.json"
+   }
+  },
+  "fish": {
+   "mac-arm64": {
+    "recipe": "boxes/recipes/fish.json"
+   },
+   "win-x64": {
+    "recipe": "boxes/recipes/desktop/fish.json",
+    "pins": [
+     "speech"
+    ]
+   },
+   "linux-x64": {
+    "recipe": "boxes/recipes/desktop/fish.json",
+    "pins": [
+     "speech"
+    ]
+   },
+   "linux-arm64": {
+    "recipe": "boxes/recipes/desktop/fish.json",
+    "pins": [
+     "speech"
+    ],
+    "blocked": "no-speech-program-arm64"
+   }
+  }
+ },
+ "runtimes": {
+  "core": {
+   "mac-arm64": {
+    "lock": "../requirements.lock",
+    "label": "Core speech libraries"
+   },
+   "win-x64": {
+    "lock": "boxes/locks/desktop/win-x64/core.txt",
+    "label": "Core speech libraries"
+   },
+   "linux-x64": {
+    "lock": "boxes/locks/desktop/linux-x64/core.txt",
+    "label": "Core speech libraries"
+   },
+   "linux-arm64": {
+    "lock": "boxes/locks/desktop/linux-arm64/core.txt",
+    "label": "Core speech libraries"
+   }
+  },
+  "asr-latest": {
+   "mac-arm64": {
+    "lock": "boxes/locks/asr-latest.txt",
+    "label": "MLX speech libraries"
+   },
+   "win-x64": {
+    "lock": "boxes/locks/desktop/win-x64/asr-latest.txt"
+   },
+   "linux-x64": {
+    "lock": "boxes/locks/desktop/linux-x64/asr-latest.txt"
+   },
+   "linux-arm64": {
+    "lock": "boxes/locks/desktop/linux-arm64/asr-latest.txt"
+   }
+  },
+  "chatterbox": {
+   "mac-arm64": {
+    "reason": "runs-on-asr-latest"
+   },
+   "win-x64": {
+    "lock": "boxes/locks/desktop/win-x64/chatterbox.txt",
+    "cuda": "boxes/locks/desktop/win-x64/chatterbox-cuda.txt"
+   },
+   "linux-x64": {
+    "lock": "boxes/locks/desktop/linux-x64/chatterbox.txt",
+    "cuda": "boxes/locks/desktop/linux-x64/chatterbox-cuda.txt"
+   },
+   "linux-arm64": {
+    "lock": "boxes/locks/desktop/linux-arm64/chatterbox.txt",
+    "cuda": {
+     "reason": "no-cuda-arm64"
+    }
+   }
+  },
+  "voxcpm2": {
+   "mac-arm64": {
+    "reason": "runs-on-asr-latest"
+   },
+   "win-x64": {
+    "lock": "boxes/locks/desktop/win-x64/voxcpm2.txt",
+    "cuda": "boxes/locks/desktop/win-x64/voxcpm2-cuda.txt"
+   },
+   "linux-x64": {
+    "lock": "boxes/locks/desktop/linux-x64/voxcpm2.txt",
+    "cuda": "boxes/locks/desktop/linux-x64/voxcpm2-cuda.txt"
+   },
+   "linux-arm64": {
+    "lock": "boxes/locks/desktop/linux-arm64/voxcpm2.txt",
+    "cuda": {
+     "reason": "no-cuda-arm64"
+    }
+   }
+  },
+  "kitten": {
+   "mac-arm64": {
+    "lock": "boxes/locks/kitten.txt",
+    "label": "KittenTTS and ONNX Runtime"
+   },
+   "win-x64": {
+    "lock": "boxes/locks/desktop/win-x64/kitten.txt",
+    "label": "KittenTTS and ONNX Runtime"
+   },
+   "linux-x64": {
+    "lock": "boxes/locks/desktop/linux-x64/kitten.txt",
+    "label": "KittenTTS and ONNX Runtime"
+   },
+   "linux-arm64": {
+    "lock": "boxes/locks/desktop/linux-arm64/kitten.txt",
+    "label": "KittenTTS and ONNX Runtime"
+   }
+  },
+  "convert": {
+   "mac-arm64": {
+    "lock": "boxes/locks/convert.txt",
+    "label": "Parakeet conversion tools"
+   },
+   "win-x64": {
+    "reason": "no-conversion-here"
+   },
+   "linux-x64": {
+    "reason": "no-conversion-here"
+   },
+   "linux-arm64": {
+    "reason": "no-conversion-here"
+   }
+  }
+ },
+ "layers": {
+  "turn": {
+   "mac-arm64": {
+    "lock": "boxes/locks/layers/turn.txt",
+    "input": "boxes/locks/layers/turn.in"
+   },
+   "win-x64": {
+    "lock": "boxes/locks/desktop/win-x64/layers/turn.txt",
+    "input": "boxes/locks/desktop/layers/turn.in",
+    "uvArgs": [
+     "--index",
+     "https://download.pytorch.org/whl/cpu",
+     "--index-strategy",
+     "unsafe-best-match"
+    ]
+   },
+   "linux-x64": {
+    "lock": "boxes/locks/desktop/linux-x64/layers/turn.txt",
+    "input": "boxes/locks/desktop/layers/turn.in",
+    "uvArgs": [
+     "--index",
+     "https://download.pytorch.org/whl/cpu",
+     "--index-strategy",
+     "unsafe-best-match"
+    ]
+   },
+   "linux-arm64": {
+    "lock": "boxes/locks/desktop/linux-arm64/layers/turn.txt",
+    "input": "boxes/locks/desktop/layers/turn.in",
+    "uvArgs": [
+     "--index",
+     "https://download.pytorch.org/whl/cpu",
+     "--index-strategy",
+     "unsafe-best-match"
+    ]
+   }
+  },
+  "kokoro": {
+   "mac-arm64": {
+    "lock": "boxes/locks/layers/kokoro.txt",
+    "input": "boxes/locks/layers/kokoro.in"
+   },
+   "win-x64": {
+    "lock": "boxes/locks/desktop/win-x64/layers/kokoro.txt",
+    "input": "boxes/locks/desktop/layers/kokoro.in",
+    "uvArgs": [
+     "--index",
+     "https://download.pytorch.org/whl/cpu",
+     "--index-strategy",
+     "unsafe-best-match"
+    ]
+   },
+   "linux-x64": {
+    "lock": "boxes/locks/desktop/linux-x64/layers/kokoro.txt",
+    "input": "boxes/locks/desktop/layers/kokoro.in",
+    "uvArgs": [
+     "--index",
+     "https://download.pytorch.org/whl/cpu",
+     "--index-strategy",
+     "unsafe-best-match"
+    ]
+   },
+   "linux-arm64": {
+    "lock": "boxes/locks/desktop/linux-arm64/layers/kokoro.txt",
+    "input": "boxes/locks/desktop/layers/kokoro.in",
+    "uvArgs": [
+     "--index",
+     "https://download.pytorch.org/whl/cpu",
+     "--index-strategy",
+     "unsafe-best-match"
+    ]
+   }
+  },
+  "voice-id": {
+   "mac-arm64": {
+    "lock": "boxes/locks/layers/voice-id.txt",
+    "input": "boxes/locks/layers/voice-id.in"
+   },
+   "win-x64": {
+    "lock": "boxes/locks/desktop/win-x64/layers/voice-id.txt",
+    "input": "boxes/locks/desktop/layers/voice-id.in",
+    "uvArgs": [
+     "--index",
+     "https://download.pytorch.org/whl/cpu",
+     "--index-strategy",
+     "unsafe-best-match"
+    ]
+   },
+   "linux-x64": {
+    "lock": "boxes/locks/desktop/linux-x64/layers/voice-id.txt",
+    "input": "boxes/locks/desktop/layers/voice-id.in",
+    "uvArgs": [
+     "--index",
+     "https://download.pytorch.org/whl/cpu",
+     "--index-strategy",
+     "unsafe-best-match"
+    ]
+   },
+   "linux-arm64": {
+    "lock": "boxes/locks/desktop/linux-arm64/layers/voice-id.txt",
+    "input": "boxes/locks/desktop/layers/voice-id.in",
+    "uvArgs": [
+     "--index",
+     "https://download.pytorch.org/whl/cpu",
+     "--index-strategy",
+     "unsafe-best-match"
+    ]
+   }
+  }
+ },
+ "installers": {
+  "scripts": {
+   "mac-arm64": {
+    "suffix": "sh",
+    "family": "posix",
+    "run": [
+     "/bin/bash",
+     "{script}"
+    ]
+   },
+   "win-x64": {
+    "suffix": "ps1",
+    "family": "win32",
+    "run": [
+     "powershell.exe",
+     "-NoProfile",
+     "{execution-policy}",
+     "-File",
+     "{script}"
+    ]
+   },
+   "linux-x64": {
+    "suffix": "sh",
+    "family": "posix",
+    "run": [
+     "/bin/bash",
+     "{script}"
+    ]
+   },
+   "linux-arm64": {
+    "suffix": "sh",
+    "family": "posix",
+    "run": [
+     "/bin/bash",
+     "{script}"
+    ]
+   }
+  },
+  "apps": {
+   "orca": {
+    "what": "Desktop app",
+    "platforms": {
+     "mac-arm64": {
+      "kind": "desktop",
+      "assets": {
+       "dmg": "orca-macos-arm64\\.dmg"
+      }
+     },
+     "win-x64": {
+      "kind": "desktop",
+      "assets": {
+       "setup": "orca-windows-setup\\.exe"
+      }
+     },
+     "linux-x64": {
+      "kind": "desktop",
+      "assets": {
+       "deb": "orca-ide_[0-9.]+_amd64\\.deb",
+       "rpm": "orca-ide-[0-9.]+\\.x86_64\\.rpm",
+       "appimage": "orca-linux\\.AppImage"
+      },
+      "offered": false,
+      "reason": "orca-linux-x64-appimage"
+     },
+     "linux-arm64": {
+      "kind": "desktop",
+      "assets": {
+       "deb": "orca-ide_[0-9.]+_arm64\\.deb",
+       "rpm": "orca-ide-[0-9.]+\\.aarch64\\.rpm",
+       "appimage": "orca-linux-arm64\\.AppImage"
+      },
+      "offered": false,
+      "reason": "orca-linux-arm64-appimage"
+     }
+    },
+    "source": {
+     "mac-x64": {
+      "kind": "desktop",
+      "assets": {
+       "dmg": "orca-macos-x64\\.dmg"
+      }
+     }
+    }
+   },
+   "claude-code": {
+    "what": "Command line",
+    "platforms": {
+     "mac-arm64": {
+      "kind": "script",
+      "url": "https://claude.ai/install.sh",
+      "mb": 370
+     },
+     "win-x64": {
+      "kind": "script",
+      "url": "https://claude.ai/install.ps1"
+     },
+     "linux-x64": {
+      "kind": "script",
+      "url": "https://claude.ai/install.sh",
+      "offered": false,
+      "reason": "linux-x64-not-run"
+     },
+     "linux-arm64": {
+      "kind": "script",
+      "url": "https://claude.ai/install.sh",
+      "offered": false,
+      "reason": "linux-arm64-not-run"
+     }
+    }
+   },
+   "codex": {
+    "what": "Command line",
+    "platforms": {
+     "mac-arm64": {
+      "kind": "script",
+      "url": "https://chatgpt.com/codex/install.sh",
+      "mb": 450
+     },
+     "win-x64": {
+      "kind": "script",
+      "url": "https://chatgpt.com/codex/install.ps1"
+     },
+     "linux-x64": {
+      "kind": "script",
+      "url": "https://chatgpt.com/codex/install.sh",
+      "offered": false,
+      "reason": "linux-x64-not-run"
+     },
+     "linux-arm64": {
+      "kind": "script",
+      "url": "https://chatgpt.com/codex/install.sh",
+      "offered": false,
+      "reason": "linux-arm64-not-run"
+     }
+    }
+   },
+   "cursor": {
+    "what": "Command line",
+    "platforms": {
+     "mac-arm64": {
+      "kind": "script",
+      "url": "acp",
+      "mb": 590
+     },
+     "win-x64": {
+      "kind": "script",
+      "url": "acp"
+     },
+     "linux-x64": {
+      "kind": "script",
+      "url": "acp",
+      "offered": false,
+      "reason": "linux-x64-not-run"
+     },
+     "linux-arm64": {
+      "kind": "script",
+      "url": "acp",
+      "offered": false,
+      "reason": "linux-arm64-not-run"
+     }
+    }
+   },
+   "opencode": {
+    "what": "Command line",
+    "platforms": {
+     "mac-arm64": {
+      "kind": "script",
+      "url": "https://opencode.ai/install",
+      "mb": 175
+     },
+     "win-x64": {
+      "reason": "no-windows-installer"
+     },
+     "linux-x64": {
+      "kind": "script",
+      "url": "https://opencode.ai/install",
+      "offered": false,
+      "reason": "linux-x64-not-run"
+     },
+     "linux-arm64": {
+      "kind": "script",
+      "url": "https://opencode.ai/install",
+      "offered": false,
+      "reason": "linux-arm64-not-run"
+     }
+    }
+   }
+  },
+  "hosts": [
+   "claude.ai",
+   "chatgpt.com",
+   "opencode.ai",
+   "cursor.com"
+  ]
+ },
+ "orcaHost": {
+  "mac-arm64": {
+   "keeps": "headless"
+  },
+  "win-x64": {
+   "reason": "orca-host-windows-chats"
+  },
+  "linux-x64": {
+   "reason": "orca-host-linux"
+  },
+  "linux-arm64": {
+   "reason": "orca-host-linux"
+  }
+ },
+ "gpuReading": {
+  "mac-arm64": {
+   "readers": [
+    "mactop"
+   ],
+   "none": "gpu-needs-mactop"
+  },
+  "win-x64": {
+   "readers": [
+    "pdh",
+    "nvml"
+   ],
+   "none": "gpu-not-reported"
+  },
+  "linux-x64": {
+   "readers": [
+    "nvml",
+    "drm"
+   ],
+   "none": "gpu-not-reported"
+  },
+  "linux-arm64": {
+   "readers": [
+    "nvml",
+    "drm"
+   ],
+   "none": "gpu-not-reported"
+  }
+ },
+ "capture": {
+  "mac-arm64": {
+   "echo_cancellation": true,
+   "noise_suppression": true,
+   "auto_gain": true
+  },
+  "win-x64": {
+   "echo_cancellation": true,
+   "noise_suppression": true,
+   "auto_gain": false
+  },
+  "linux-x64": {
+   "echo_cancellation": true,
+   "noise_suppression": true,
+   "auto_gain": false
+  },
+  "linux-arm64": {
+   "echo_cancellation": true,
+   "noise_suppression": true,
+   "auto_gain": false
+  }
+ },
+ "updates": {
+  "orca": {
+   "mac-arm64": {
+    "found": "app"
+   },
+   "win-x64": {
+    "found": "app"
+   },
+   "linux-x64": {
+    "found": "app"
+   },
+   "linux-arm64": {
+    "found": "app"
+   }
+  },
+  "codex": {
+   "mac-arm64": {
+    "found": "command"
+   },
+   "win-x64": {
+    "found": "command"
+   },
+   "linux-x64": {
+    "found": "command"
+   },
+   "linux-arm64": {
+    "found": "command"
+   }
+  },
+  "chatgpt-codex": {
+   "mac-arm64": {
+    "found": "app"
+   },
+   "win-x64": {
+    "found": "app"
+   },
+   "linux-x64": {
+    "found": "app"
+   },
+   "linux-arm64": {
+    "found": "app"
+   }
+  },
+  "claude-code": {
+   "mac-arm64": {
+    "found": "app"
+   },
+   "win-x64": {
+    "found": "app"
+   },
+   "linux-x64": {
+    "found": "app"
+   },
+   "linux-arm64": {
+    "found": "app"
+   }
+  },
+  "copilot": {
+   "mac-arm64": {
+    "found": "command"
+   },
+   "win-x64": {
+    "found": "command"
+   },
+   "linux-x64": {
+    "found": "command"
+   },
+   "linux-arm64": {
+    "found": "command"
+   }
+  },
+  "gemini": {
+   "mac-arm64": {
+    "found": "command"
+   },
+   "win-x64": {
+    "found": "command"
+   },
+   "linux-x64": {
+    "found": "command"
+   },
+   "linux-arm64": {
+    "found": "command"
+   }
+  },
+  "pi": {
+   "mac-arm64": {
+    "found": "command"
+   },
+   "win-x64": {
+    "found": "command"
+   },
+   "linux-x64": {
+    "found": "command"
+   },
+   "linux-arm64": {
+    "found": "command"
+   }
+  },
+  "opencode": {
+   "mac-arm64": {
+    "found": "command"
+   },
+   "win-x64": {
+    "found": "command"
+   },
+   "linux-x64": {
+    "found": "command"
+   },
+   "linux-arm64": {
+    "found": "command"
+   }
+  },
+  "hermes": {
+   "mac-arm64": {
+    "found": "command"
+   },
+   "win-x64": {
+    "found": "command"
+   },
+   "linux-x64": {
+    "found": "command"
+   },
+   "linux-arm64": {
+    "found": "command"
+   }
+  },
+  "hermes-codex": {
+   "mac-arm64": {
+    "found": "hermes"
+   },
+   "win-x64": {
+    "reason": "hermes-managed-windows-unverified"
+   },
+   "linux-x64": {
+    "found": "hermes"
+   },
+   "linux-arm64": {
+    "found": "hermes"
+   }
+  },
+  "hermes-claude": {
+   "mac-arm64": {
+    "found": "hermes"
+   },
+   "win-x64": {
+    "reason": "hermes-managed-windows-unverified"
+   },
+   "linux-x64": {
+    "found": "hermes"
+   },
+   "linux-arm64": {
+    "found": "hermes"
+   }
+  },
+  "hermes-gemini": {
+   "mac-arm64": {
+    "found": "hermes"
+   },
+   "win-x64": {
+    "reason": "hermes-managed-windows-unverified"
+   },
+   "linux-x64": {
+    "found": "hermes"
+   },
+   "linux-arm64": {
+    "found": "hermes"
+   }
+  },
+  "nod": {
+   "mac-arm64": {
+    "found": "app"
+   },
+   "win-x64": {
+    "found": "app"
+   },
+   "linux-x64": {
+    "found": "app"
+   },
+   "linux-arm64": {
+    "reason": "nod-no-linux-arm64"
+   }
+  }
+ }
+}

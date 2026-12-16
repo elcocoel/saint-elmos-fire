@@ -1,0 +1,39 @@
+# Fire: connect a coding agent
+
+> Fire is one window and one voice for all the user's agents, on their machine. An agent connects
+> its own app to Fire by building a small local bridge that speaks the Fire contract: AHP 1.1.0 (the Agent
+> Host Protocol) plus the saint-elmo/1.0 extension. Fire shows whatever the bridge sends: it checks
+> nothing and gates nothing. Everything here is local: ~/.fire/connect/ (also served at /connect/ by Fire).
+
+## Start here
+
+- [GUIDE.md](GUIDE.md): one short page: where Fire listens, what it can show, the wire format, where the files go.
+- [START.md](START.md): the message the user pastes into their agent's app.
+- [AGENCY.md](AGENCY.md): operating Fire's window when the user asks: one local call, discover then invoke, an observed answer.
+- [THEMES.md](THEMES.md): making the user a theme and showing it at once ("a Coca-Cola theme", "make it metallic").
+- [LAYOUTS.md](LAYOUTS.md): changing where things are in the window, safely, while it runs ("put the panel on the right").
+
+## Build
+
+- [templates/MAPPING.md](templates/MAPPING.md): a mapping worksheet, if it helps.
+- [examples/orca/MAPPING.md](examples/orca/MAPPING.md): Orca's mapping, filled in (the model Fire maps).
+- [examples/skeleton-py/](examples/skeleton-py/): a Python bridge on Fire's host kit (kit-py/).
+- [examples/skeleton-ts/](examples/skeleton-ts/): a TypeScript bridge.
+- [examples/frames/](examples/frames/): whole conversations, frame by frame: handshake, tree, a live turn, the queue, the extension, the registry.
+
+## Reference
+
+- [contract.json](contract.json): the contract, machine-readable: the groups, transport, handshake, core, capabilities, every extension name.
+- [world/families/](world/families/) contains the family mappings for Orca methods, entities, commands and events. See the [pinned Orca 1.4.301 catalog](world/orca-1.4.301/catalog.md).
+- [schema/saint-elmo.schema.json](schema/saint-elmo.schema.json): every x-saint-elmo request, answer, action and _meta key.
+- [schema/registry.schema.json](schema/registry.schema.json): ~/.fire/homes/<id>.json and <id>.live.json.
+- [schema/report.schema.json](schema/report.schema.json): the self-test's report.
+- [ahp-1.1.0/](ahp-1.1.0/): AHP 1.1.0's JSON Schemas and test cases (MIT, Microsoft).
+
+## Every file
+
+- [files.txt](files.txt): every file in this folder, one per line. Over HTTP, a folder's own URL (say examples/skeleton-py/) lists its files.
+
+## Self-test
+
+- [check.mjs](check.mjs): `node check.mjs <home id>` (Node 22), if you want one: it tries your bridge in a test chat of your own and writes ~/.fire/homes/<id>.check.txt and .check.json. Fire doesn't run it.

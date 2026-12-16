@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saint-elmo.local/contract/report-1.0.schema.json",
+  "title": "The self-test's report (<id>.check.json)",
+  "description": "Written by check.mjs, the self-test an agent can run if it wants one, beside the home's entry, with a short summary in <id>.check.txt. For the agent: Fire doesn't read it.",
+  "type": "object",
+  "required": ["home", "contract", "ranAt", "by", "passed", "core", "capabilities", "summary"],
+  "properties": {
+    "home": {"type": "string"},
+    "contract": {"const": "saint-elmo/1.0"},
+    "ahp": {"type": "string", "description": "The AHP version negotiated."},
+    "ranAt": {"type": "string", "format": "date-time"},
+    "durationMs": {"type": "integer", "minimum": 0},
+    "by": {"enum": ["engine", "agent", "test"], "description": "Who ran it."},
+    "fingerprint": {"type": "string"},
+    "homeVersion": {"type": ["string", "null"]},
+    "passed": {"type": "boolean", "description": "All four core parts worked (on a run with keep: Safe and Shown now, and Live and Driven now or kept)."},
+    "keep": {"type": "array", "items": {"type": "string"}, "description": "A run of what changed only (check.mjs --keep): the core checks (live, driven) and capabilities whose last result stands. Safe and Shown always run; Live runs again when a capability being checked needs its turn (usage, items, pace); with driven kept, only its settings step runs. Kept checks are reported as skipped, reason 'Kept from the last check'."},
+    "declared": {"type": "array", "items": {"type": "string"}, "description": "The capabilities the bridge's profile declared on this run."},
+    "core": {
+      "type": "object",
+      "required": ["safe", "shown", "live", "driven"],
+      "properties": {"safe": {"$ref": "#/$defs/Check"}, "shown": {"$ref": "#/$defs/Check"}, "live": {"$ref": "#/$defs/Check"}, "driven": {"$ref": "#/$defs/Check"}}
+    },
+    "capabilities": {"type": "object", "additionalProperties": {"$ref": "#/$defs/Check"}},
+    "created": {"type": "array", "items": {"type": "string"}, "description": "Chats the check created (and closed again), for the record."},
+    "summary": {"type": "string", "description": "The text of <id>.check.txt."}
+  },
+  "$defs": {
+    "Check": {
+      "type": "object",
+      "required": ["result", "steps"],
+      "properties": {
+        "result": {"enum": ["passed", "failed", "skipped", "notOffered", "unconfirmed"]},
+        "reason": {"type": "string", "description": "For failed: what to fix, in a sentence an agent can act on. For notOffered: the bridge's own reason."},
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "ok"],
+            "properties": {
+              "name": {"type": "string"},
+              "ok": {"type": "boolean"},
+              "detail": {"type": "string"},
+              "ms": {"type": "number", "minimum": 0},
+              "frames": {"type": "array", "description": "The frames seen, as sent and received (the token redacted).", "items": {"type": "object", "required": ["dir", "at"], "properties": {"dir": {"enum": ["out", "in"]}, "at": {"type": "number"}, "frame": {}}}}
+            }
+          }
+        },
+        "timings": {"type": "object", "additionalProperties": {"type": "number"}, "description": "e.g. firstDeltaMs, maxDeltaGapMs, sendEchoMs."}
+      }
+    }
+  }
+}

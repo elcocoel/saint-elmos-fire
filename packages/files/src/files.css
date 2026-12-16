@@ -1,0 +1,241 @@
+/* fire host file: a file tab's look, in our tokens only (one look: no hand-rolled
+ * values). The shapes are Orca's (stablyai/orca @ ccd4592, MIT, © 2026 Lovecast Inc.): the editor header over the
+ * surface (src/renderer/src/assets/main.css .editor-header*: the path's folder dim and its name bright, the inline
+ * "File path copied"), the viewers' bottom toolbar (border-t px-4 py-2 text-xs muted), the PDF find bar at the top
+ * right, the centred empty and error views. Colours, type, spacing and radii are the roles Fire's side panel, overlays
+ * and transcript already use. */
+
+.fm-file {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  background: var(--background);
+  color: var(--text-primary);
+}
+
+/* ── the header ── */
+.fm-file-header {
+  display: flex;
+  min-height: var(--overlay-row-height);
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border-bottom: var(--stroke) solid var(--hairline);
+  font: var(--type-item);
+}
+.fm-file-header-path {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  cursor: copy;
+  font-family: var(--font-mono);
+  font-size: var(--mono-medium-size);
+  text-align: left;
+  white-space: nowrap;
+}
+.fm-file-header-folder { min-width: 0; overflow: hidden; color: var(--text-tertiary); text-overflow: ellipsis; direction: rtl; }
+.fm-file-header-name { flex: none; color: var(--text-primary); }
+.fm-file-header-path:focus-visible { border-radius: var(--radius-sm); box-shadow: var(--shadow-ring); outline: 0; }
+.fm-file-header-copied {
+  flex: none;
+  color: var(--text-secondary);
+  font: var(--type-item-secondary);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-default);
+}
+.fm-file-header-copied.is-visible { opacity: 1; }
+.fm-file-header-actions { display: flex; flex: none; align-items: center; gap: var(--space-1); margin-left: auto; }
+
+/* Orca's view switch (Preview, Source): a quiet segmented pair */
+.fm-file-switch {
+  display: inline-flex;
+  padding: calc(var(--space-1) / 2);
+  border: var(--stroke) solid var(--hairline);
+  border-radius: var(--radius-control);
+  gap: calc(var(--space-1) / 2);
+}
+.fm-file-switch-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: calc(var(--space-1) / 2) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font: var(--type-item-secondary);
+}
+.fm-file-switch-option svg { width: var(--icon-xs); height: var(--icon-xs); }
+.fm-file-switch-option:hover { color: var(--text-primary); }
+.fm-file-switch-option[aria-pressed='true'] { background: var(--tint); color: var(--text-primary); }
+.fm-file-switch-option:focus-visible { box-shadow: var(--shadow-ring); outline: 0; }
+
+/* an icon tool (header and toolbars): Orca's p-1 rounded, muted, hover fill */
+.fm-file-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font: var(--type-item-secondary);
+}
+.fm-file-tool svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-file-tool:hover:not(:disabled) { background: var(--tint); color: var(--text-primary); }
+.fm-file-tool[aria-pressed='true'] { background: var(--tint); color: var(--text-primary); }
+.fm-file-tool:disabled { opacity: var(--opacity-disabled); cursor: default; }
+.fm-file-tool:focus-visible { box-shadow: var(--shadow-ring); outline: 0; }
+
+/* a worded button (Retry, Open with default app, Open in Orca) */
+.fm-file-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: var(--stroke) solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  cursor: pointer;
+  font: var(--type-item-secondary);
+}
+.fm-file-button svg { width: var(--icon-xs); height: var(--icon-xs); }
+.fm-file-button:hover { background: var(--tint); }
+.fm-file-button:focus-visible { box-shadow: var(--shadow-ring); outline: 0; }
+.fm-file-button--quiet { border-color: transparent; background: none; color: var(--text-secondary); }
+.fm-file-button--quiet:hover { color: var(--text-primary); }
+
+/* ── the surface ── */
+.fm-file-body { position: relative; display: flex; min-height: 0; flex: 1; flex-direction: column; overflow: hidden; }
+.fm-file-monaco { position: relative; min-height: 0; flex: 1; }
+
+/* the empty, loading and error views: centred, quiet */
+.fm-file-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-8);
+  background: var(--background);
+  color: var(--text-secondary);
+  font: var(--type-item);
+  text-align: center;
+}
+.fm-file-empty--quiet { color: var(--text-tertiary); }
+.fm-file-empty-icon { width: var(--icon-lg); height: var(--icon-lg); color: var(--text-tertiary); }
+.fm-file-empty-title { color: var(--text-primary); }
+.fm-file-empty-detail { max-width: var(--composition-reading); color: var(--text-tertiary); font: var(--type-item-secondary); word-break: break-all; }
+.fm-file-empty-actions { display: flex; gap: var(--space-2); }
+
+/* markdown, rendered: Fire's reading column, as the transcript draws it */
+.fm-file-markdown { min-height: 0; flex: 1; overflow-y: auto; }
+.fm-file-markdown-page { max-width: var(--composition-reading); margin: 0 auto; padding: var(--space-8) var(--space-6); }
+.fm-file-markdown-image { display: block; max-width: 100%; height: auto; margin: var(--space-3) 0; border-radius: var(--radius-sm); }
+
+/* the viewers' bottom toolbar (Orca: border-t px-4 py-2 text-xs muted, gap-4) */
+.fm-file-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-1) var(--space-4);
+  border-top: var(--stroke) solid var(--hairline);
+  color: var(--text-secondary);
+  font: var(--type-item-secondary);
+}
+.fm-file-toolbar-group { display: flex; align-items: center; gap: var(--space-1); }
+.fm-file-toolbar-figure { font-variant-numeric: tabular-nums; }
+.fm-file-toolbar-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* images (Orca: the canvas over a faint muted ground) */
+.fm-file-image { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+.fm-file-image-stage { position: relative; min-height: 0; flex: 1; }
+.fm-file-image-canvas { position: absolute; inset: 0; background: var(--surface-muted); }
+
+/* PDF: pdf.js's pages over our recessed surface */
+.fm-file-pdf { display: flex; min-height: 0; flex: 1; flex-direction: column; outline: 0; }
+.fm-file-pdf-stage { position: relative; display: flex; min-height: 0; flex: 1; flex-direction: column; overflow: hidden; }
+.fm-file-pdf-scroll { position: absolute; inset: 0; overflow: auto; background: var(--surface-muted); }
+
+/* the PDF find bar: top right, in the overlay language */
+.fm-file-find {
+  position: absolute;
+  z-index: 5;
+  top: var(--space-2);
+  right: var(--space-2);
+  flex-direction: row;
+  width: calc(var(--s12) * 6 + var(--s6));
+  max-width: calc(100% - 2 * var(--space-2));
+  align-items: center;
+  gap: var(--space-1);
+}
+.fm-file-find-input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: var(--type-item);
+  outline: 0;
+}
+.fm-file-find-input::placeholder { color: var(--text-tertiary); }
+.fm-file-find-count { flex: none; color: var(--text-secondary); font: var(--type-item-secondary); }
+.fm-file-find-rule { width: var(--stroke); height: var(--icon-menu); background: var(--hairline); }
+
+/* a file tab's right-click menu: the overlay at the pointer */
+.fm-file-tab-menu { position: fixed; z-index: var(--layer-menu); }
+.fm-file-tab-menu-gap { width: var(--icon-menu); flex: none; }
+
+.fm-file-picker, .fm-file-preferences {
+  position: fixed;
+  z-index: var(--layer-window);
+  top: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(var(--composition-reading), calc(100vw - var(--space-6)));
+  max-height: 70dvh;
+  overflow: auto;
+}
+.fm-file-preferences { width: var(--overlay-width-panel); max-width: calc(100vw - var(--space-6)); padding: var(--space-4); }
+.fm-file-preferences label, .fm-file-search-head, .fm-file-hit-path, .fm-file-picker-footer, .fm-file-filters {
+  display: flex; align-items: center; gap: var(--space-2); min-width: 0;
+}
+.fm-file-preferences label { justify-content: space-between; padding: var(--space-1) var(--space-2); }
+.fm-file-preferences input:not([type=checkbox]), .fm-file-preferences select,
+.fm-file-search-head input, .fm-file-filters input:not([type=checkbox]) {
+  min-width: 0; padding: var(--space-1) var(--space-2); border: var(--stroke) solid var(--hairline);
+  border-radius: var(--radius-sm); color: var(--text-primary); background: var(--surface-card); font: inherit;
+}
+.fm-file-preferences input[type=number] { width: 7ch; }
+.fm-file-search-head { padding: var(--space-2); border-bottom: var(--overlay-divider); }
+.fm-file-search-head input { flex: 1; border: 0; background: transparent; }
+.fm-file-filters { flex-wrap: wrap; padding: var(--space-2); }
+.fm-file-filters label { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: var(--space-1); font: var(--type-item-secondary); }
+.fm-file-filters input:not([type=checkbox]) { flex: 1; }
+.fm-file-results, .fm-file-mentions { overflow-y: auto; overscroll-behavior: contain; }
+.fm-file-hit { display: block; }
+.fm-file-directory, .fm-file-hit code { overflow: hidden; color: var(--text-tertiary); text-overflow: ellipsis; white-space: nowrap; }
+.fm-file-hit code { display: block; margin-left: var(--space-5); font-size: var(--mono-medium-size); }
+.fm-file-picker-footer { justify-content: flex-end; border-top: var(--overlay-divider); padding: var(--space-2); color: var(--text-secondary); font: var(--type-item-secondary); }
+.fm-file-picker-footer kbd { padding: 0 var(--space-1); border: var(--stroke) solid var(--hairline); border-radius: var(--radius-sm); }
+.fm-file-mentions { position: fixed; z-index: var(--layer-menu); max-height: 32dvh; }
+.fm-file-monaco[data-font-smoothing=grayscale] .view-lines { -webkit-font-smoothing: antialiased; }
+
+.fm-search-glyph { height: var(--icon-menu); width: var(--icon-menu); color: var(--text-secondary); flex: none; }
+.fm-file-search-option { min-width: var(--space-6); padding: var(--space-1); font-family: var(--font-mono); }
+.fm-file-preferences input[type=checkbox] { accent-color: var(--accent); }
+.fm-file-monaco[data-font-smoothing=native] .view-lines { -webkit-font-smoothing: auto; }
+.fm-file-tab-preview { font-style: italic; }

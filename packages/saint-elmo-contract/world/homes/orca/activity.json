@@ -1,0 +1,43 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1,
+  "home": "orca",
+  "section": "activity",
+  "kind": "thread",
+  "families": ["workspaces", "chats"],
+  "title": "Activity",
+  "inbox": {
+    "command": "activity.threads",
+    "search": "Filter…",
+    "groupBy": "Group by",
+    "groups": [
+      {"id": "state", "label": "Status"},
+      {"id": "none", "label": "None"},
+      {"id": "project", "label": "Project"},
+      {"id": "workspace", "label": "Worktree"},
+      {"id": "agent", "label": "Agent"}
+    ],
+    "statusOrder": ["waiting", "blocked", "permission", "failed", "unconfirmed", "working", "monitoring", "interrupted", "unverifiable", "done", "idle"],
+    "statuses": {
+      "working": "Working", "monitoring": "Monitoring", "blocked": "Blocked", "permission": "Needs attention",
+      "waiting": "Waiting for input", "interrupted": "Interrupted", "failed": "Failed", "done": "Done", "idle": "Idle",
+      "unverifiable": "Unverifiable", "unconfirmed": "Unconfirmed"
+    },
+    "agents": {"codex": "Codex", "claude": "Claude Code", "copilot": "GitHub Copilot", "gemini": "Gemini CLI",
+      "cursor": "Cursor", "opencode": "OpenCode", "pi": "Pi", "hermes": "Hermes"},
+    "reopen": "chats.reopen"
+  },
+  "states": {
+    "select": "Select an agent to view its activity",
+    "empty": "No activity yet.",
+    "inboxEmpty": "No activity yet.",
+    "noResults": "No matching agents.",
+    "truncated": "Showing part of the activity roster.",
+    "openFailed": "Fire couldn’t open this chat.",
+    "unavailableThread": "Terminal unavailable",
+    "loading": "Loading activity…",
+    "disconnected": "Activity is unavailable. Check the Orca connection.",
+    "earlierFailed": "Couldn’t load earlier activity.",
+    "retry": "Retry"
+  }
+}

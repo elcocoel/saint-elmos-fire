@@ -1,0 +1,29 @@
+{
+  "version": 1, "home": "hermes", "section": "messaging", "kind": "list-with-details",
+  "source": "https://github.com/NousResearch/hermes-agent/blob/ae2a81ccc00e9b7c06301523e5bb09608397149c/apps/desktop/src/app/messaging/index.tsx#L151",
+  "families": ["connector", "workspaces"],
+  "header": {"title": "Messaging", "search": {"label": "Search messaging...", "fields": ["name", "description"]},
+    "workspace": {"label": "Applies to", "source": {"entity": "workspace", "value": "id", "label": "name",
+      "where": {"field": "kind", "equals": "profile"}}},
+    "filter": {"label": "Status", "field": "tone", "all": "All", "tabs": true, "presentOnly": true, "options": [
+      {"label": "Errors", "value": "bad"}, {"label": "Needs attention", "value": "warn"},
+      {"label": "Connected", "value": "good"}, {"label": "Inactive", "value": "muted"}]}},
+  "collections": [{"id": "platforms", "entity": "messagingPlatform", "family": "connector",
+    "row": {"title": "name", "fallback": "Messaging", "dot": {"field": "tone", "tones": {
+      "good": "positive", "muted": "neutral", "warn": "warning", "bad": "danger"}},
+      "meta": [{"label": "Status", "field": "status", "format": "text"}]}}],
+  "detail": {"placement": "center", "initial": "first", "fields": [
+    {"label": "Status", "field": "status", "format": "text"},
+    {"label": "Setup", "field": "configured", "format": "boolean", "labels": {"true": "Credentials set", "false": "Needs setup"}},
+    {"label": "Gateway", "field": "gatewayRunning", "format": "boolean", "labels": {"true": "Running", "false": "Stopped"}},
+    {"label": "Home channel", "field": "homeChannel", "format": "mark"},
+    {"label": "Required", "field": "requirements", "format": "text-list", "mark": true}
+  ], "blocks": [
+    {"id": "description", "label": "Description", "kind": "text", "field": "description"},
+    {"id": "guide", "label": "Open setup guide", "kind": "link", "field": "docs"}
+  ]},
+  "actions": [],
+  "states": {"loading": "Loading messaging platforms...", "empty": "No messaging platforms.", "noMatches": "No matching platforms.",
+    "unavailable": "Messaging platforms failed to load", "previewEmpty": "Select a messaging platform.",
+    "actionFailed": "Could not open the platform."}
+}

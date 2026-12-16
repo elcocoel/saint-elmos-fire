@@ -1,0 +1,82 @@
+[
+  {
+    "id": "care",
+    "subject": "Skater above the curves",
+    "caption": "PUT THE CARE BACK IN ARCHITECTURE",
+    "base": "art/care.webp",
+    "mask": "art/care-ink.webp",
+    "width": 1024,
+    "height": 1536,
+    "focus": { "x": 50, "y": 8 }
+  },
+  {
+    "id": "ease",
+    "subject": "Walking the wave",
+    "caption": "PUT THE EASE BACK IN EXPERTISE",
+    "base": "art/ease.webp",
+    "mask": "art/ease-ink.webp",
+    "width": 1024,
+    "height": 1536,
+    "focus": { "x": 50, "y": 54 }
+  },
+  {
+    "id": "soul",
+    "subject": "Barber chair and mirrors",
+    "caption": "PUT THE SOUL BACK IN SOLUTION",
+    "base": "art/soul.webp",
+    "mask": "art/soul-ink.webp",
+    "width": 1024,
+    "height": 1536,
+    "focus": { "x": 50, "y": 58 }
+  },
+  {
+    "id": "calm",
+    "subject": "Dancer in lace",
+    "caption": "PUT THE CALM BACK IN CALCULATION",
+    "base": "art/calm.webp",
+    "mask": "art/calm-ink.webp",
+    "width": 1024,
+    "height": 1536,
+    "focus": { "x": 50, "y": 0 }
+  },
+  {
+    "id": "love",
+    "subject": "Crate digging",
+    "caption": "PUT THE LOVE BACK IN EVOLUTION",
+    "base": "art/love.webp",
+    "mask": "art/love-ink.webp",
+    "width": 1024,
+    "height": 1536,
+    "focus": { "x": 50, "y": 50 }
+  },
+  {
+    "id": "sense",
+    "subject": "Crowd surfer and glasses",
+    "caption": "PUT THE SENSE BACK IN CONSENSUS",
+    "base": "art/sense.webp",
+    "mask": "art/sense-ink.webp",
+    "width": 1024,
+    "height": 1536,
+    "focus": { "x": 50, "y": 0 }
+  },
+  {
+    "id": "play",
+    "subject": "Brass section",
+    "caption": "PUT THE PLAY BACK IN DEPLOYMENT",
+    "base": "art/play.webp",
+    "mask": "art/play-ink.webp",
+    "width": 1024,
+    "height": 1536,
+    "focus": { "x": 50, "y": 66 }
+  },
+  {
+    "id": "ethics",
+    "subject": "Out of frame",
+    "caption": "PUT THE ETHICS BACK IN AESTHETICS",
+    "base": "art/ethics.webp",
+    "mask": "art/ethics-ink.webp",
+    "width": 1024,
+    "height": 1536,
+    "focus": { "x": 50, "y": 0 }
+  }
+]

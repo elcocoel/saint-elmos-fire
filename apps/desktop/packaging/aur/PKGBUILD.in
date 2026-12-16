@@ -1,0 +1,38 @@
+# Maintainer: Elco <fire at dearsaintelmo dot com>
+# Rendered by render.mjs from Fire's release; edit PKGBUILD.in in Fire's repository, never the AUR copy.
+
+pkgname=fire-desktop-bin
+_pkgname=fire-desktop
+pkgver=@PKGVER@
+# The fire-releases tag whose assets carry this shell's .deb files.
+_release=@RELEASE@
+pkgrel=1
+pkgdesc='Voice front end for the AI agents on this machine'
+arch=('x86_64' 'aarch64')
+url='https://elementarycomplexity.com/fire'
+license=('AGPL-3.0-only')
+# What Electron's binaries link (namcap's list; glibc and libgcc are in base), plus what it opens at run time: libnotify
+# for notifications, xdg-utils for links, and the hicolor theme the icons go into.
+depends=('alsa-lib' 'at-spi2-core' 'cairo' 'dbus' 'expat' 'glib2' 'gtk3' 'hicolor-icon-theme' 'libcups' 'libnotify'
+         'libx11' 'libxcb' 'libxcomposite' 'libxdamage' 'libxext' 'libxfixes' 'libxkbcommon' 'libxrandr' 'mesa' 'nspr'
+         'nss' 'pango' 'systemd-libs' 'xdg-utils')
+provides=("$_pkgname")
+conflicts=("$_pkgname")
+options=('!strip' '!debug')
+source_x86_64=("https://github.com/elcocoel/fire-releases/releases/download/$_release/${_pkgname}_${pkgver}_amd64.deb")
+source_aarch64=("https://github.com/elcocoel/fire-releases/releases/download/$_release/${_pkgname}_${pkgver}_arm64.deb")
+sha256sums_x86_64=('@SHA256_X86_64@')
+sha256sums_aarch64=('@SHA256_AARCH64@')
+
+package() {
+    # The .deb's files as they are: the app in /opt/Fire, its menu entry and hicolor icons in /usr/share.
+    bsdtar -xpf data.tar.xz -C "$pkgdir"
+    # What the .deb's postinst does with update-alternatives: the command on PATH.
+    install -dm755 "$pkgdir/usr/bin"
+    ln -s "/opt/Fire/$_pkgname" "$pkgdir/usr/bin/$_pkgname"
+    # Chromium's setuid sandbox helper, as Chrome installs it; kernels with user namespaces never use it.
+    chmod 4755 "$pkgdir/opt/Fire/chrome-sandbox"
+    # Arch keeps licenses apart; lintian and AppArmor are Debian's and Ubuntu's business.
+    install -Dm644 "$pkgdir/usr/share/doc/$_pkgname/copyright" "$pkgdir/usr/share/licenses/$pkgname/copyright"
+    rm -r "$pkgdir/usr/share/doc" "$pkgdir/usr/share/lintian" "$pkgdir/opt/Fire/resources/apparmor-profile"
+}

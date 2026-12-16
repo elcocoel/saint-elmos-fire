@@ -1,0 +1,3 @@
+# onnxruntime declares sympy; inference never imports it (a test proves Silero VAD loads without it).
+sympy
+mpmath

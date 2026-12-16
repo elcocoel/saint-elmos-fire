@@ -1,0 +1,20 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1, "home": "nod", "section": "usage", "kind": "checks-and-status",
+  "source": "https://github.com/n8n-io/nod/blob/nod-v0.9.8/src/web/pages/usage.tsx#L872",
+  "families": ["agents"],
+  "header": {"title": "Usage", "refresh": "Refresh usage", "scopeLabel": "Account", "revisionLabel": "Revision"},
+  "collections": [{"family": "agents", "entity": "usageReport", "scope": "home", "scopeKind": "home",
+    "mode": "metrics", "metricPlacement": "center", "items": "metrics",
+    "headline": {"primary": "spent", "supporting": ["limit", "forecast", "preparation-spent", "preparation-limit"]},
+    "fields": {"title": "title", "state": "state", "category": "category", "note": "note", "expandable": "expandable"},
+    "row": {"id": ["id"], "title": "name", "value": {"field": "value", "unit": ""},
+      "display": "display", "machineValue": "machineValue"}
+  }],
+  "vocabulary": {"statuses": {}, "totals": []},
+  "states": {"noTarget": {"title": "Usage is unavailable."}, "empty": {"title": "Your activity and the models used will show up here."},
+    "refreshing": {"title": "Opening usage…"}, "failed": {"title": "Could not load usage."},
+    "stale": {"title": "Usage may be out of date."}, "unavailable": {"title": "Usage is unavailable."},
+    "detailLoading": {"title": "Opening the log…"}, "detailEmpty": {"title": "No steps were recorded for this request."},
+    "detailFailed": {"title": "Could not load activity."}}
+}

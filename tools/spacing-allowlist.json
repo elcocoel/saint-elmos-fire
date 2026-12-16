@@ -1,0 +1,22 @@
+{
+  "_": "Exceptions to tools/check-spacing.mjs, each with its reason. files: raw values allowed in the whole stylesheet; lines: one rule's raw value (file + a piece of its selector); margins: one rule's outer margin on a guarded child (file + a piece of its selector).",
+  "files": {
+    "packages/side-pane/src/board.css": "Orca 1.4.301's workspace board, ported measure for measure (5, 7, 9, 11, 13 and 14 px have no rung on the ladder); it moves onto the rhythm with the board's own pass"
+  },
+  "lines": [
+    { "file": "packages/fire-floor/src/appearance/mcp-settings.css", "selector": ".fm-mcp-tool-name", "reason": "30px is the server icon's column, not a gap" },
+    { "file": "packages/fire-floor/src/appearance/mcp-settings.css", "selector": ".fm-mcp-marks", "reason": "3px between a tool's small marks, as MCP's own list draws them" },
+    { "file": "packages/hud/src/hud.css", "selector": ".hud-band .compact-transcript-content", "reason": "the HUD band's inset, measured against the window's glass; the HUD has its own pixel check (hud_pixels.mjs)" },
+    { "file": "packages/hud/src/hud.css", "selector": ".se-control-dock", "reason": "24px and 72px are the HUD's close button and the native window's buttons, not gaps" },
+    { "file": "packages/hud/src/hud.css", "selector": ".hud-bar::after", "reason": "2px is the busy ring's width (a masked border), not a gap" },
+    { "file": "packages/side-pane/src/checks-and-status.css", "selector": ".fm-status-day-weekdays", "reason": "the calendar's weekday labels line up with its 9px and 7px cells, not a gap" },
+    { "file": "packages/side-pane/src/gallery.css", "selector": ".fm-gallery", "reason": "3vw: the gallery's inset grows with the window between two tokens (clamp)" },
+    { "file": "packages/side-pane/src/models.css", "selector": ".fm-models-badge", "reason": "a pill's 5px inset, its text centred in its rounded ends" },
+    { "file": "packages/side-pane/src/orca/components/native-chat/viewport/rail/native-chat-message-rail.css", "selector": ".fm-message-rail-tick", "reason": "half a pixel keeps a 1px tick on the device pixel grid" },
+    { "file": "packages/side-pane/src/thread.css", "selector": ".fm-thread-status", "reason": "the status dot sits on the first line's centre, not a gap" },
+    { "file": "packages/transcript/src/orca/native-chat-tool-run.css", "selector": ".fm-tool-sr-only", "reason": "the visually hidden pattern (1px, -1px margin), not a gap" }
+  ],
+  "margins": [
+    { "file": "packages/side-pane/src/shell.css", "selector": ".fm-menu-item + .fm-menu-head", "reason": "overridden by the menus' rhythm in packages/ui/src/overlay.css; shell.css is being changed by the side panel's width work, this line goes when that lands" }
+  ]
+}

@@ -1,0 +1,8 @@
+/* fire host file: the quiet moment at the end of a voice turn (turn-quiet.ts).
+ * Fire's flow wave recedes about its own centre, which is the strip's middle (centred on the whole
+ * pane). The 0.7 keeps voice-wave.css's height; the stroke keeps its width
+ * (the lifted lines are non-scaling-stroke). `--fm-quiet-end` is the shortest length in px; 160 is the wave's width. */
+.se-control-dock .se-status-bar-zone--announcement [data-status-presence="listening"] .se-voice-signal-flow {
+  transform: scale(max(var(--fm-quiet-length, 1), calc(var(--fm-quiet-end, 0) / 160)), 0.7);
+  opacity: var(--fm-quiet-opacity, 1);
+}

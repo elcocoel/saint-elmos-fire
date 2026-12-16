@@ -1,0 +1,76 @@
+const path = require('node:path');
+const input = process.env.FIRE_PACKAGE_INPUT;
+// Linux desktops match a window to its .desktop entry by Electron's app id (Wayland app_id, X11 WM_CLASS), which
+// Electron takes from desktopName; without it the id is the slug "fire" and no entry matches. syncDesktopName names
+// every package's entry (com.elementarycomplexity.fire.desktop) and its StartupWMClass after the same id. Linux builds
+// only: Windows' asar is unchanged.
+const linux = process.argv.includes('--linux');
+const packaging = path.join(__dirname, 'packaging', 'linux');
+// Electron's own libraries, as electron-builder's defaults name them, plus the two it links that those omit (ALSA, GBM;
+// libasound2t64 is Debian 13 and Ubuntu 24.04's name), as Orca's packages declare them. Nothing else: uv brings its own
+// Python, and the payload's libraries ship inside it. glibc 2.28 is what the newest symbol any binary uses needs (uv's).
+const debDepends = ['libc6 (>= 2.28)', 'libgtk-3-0t64 | libgtk-3-0', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils',
+  'libatspi2.0-0t64 | libatspi2.0-0', 'libuuid1', 'libsecret-1-0', 'libasound2t64 | libasound2', 'libgbm1'];
+const synopsis = 'Voice front end for the AI agents on this machine';
+// The .deb's extended description and the menu entry's Comment both: one line, under Debian's 80 columns.
+const description = 'Talk by voice with the AI agents on this machine: Orca, Claude Code, Codex.';
+// Shared libraries need no execute bit (lintian: shared-library-is-executable); Electron's zip has it on its .so files.
+async function afterPack({electronPlatformName, appOutDir}) {
+  if (electronPlatformName !== 'linux') return;
+  const fs = require('node:fs/promises');
+  for (const name of await fs.readdir(appOutDir)) if (/\.so(\.\d+)*$/.test(name)) await fs.chmod(path.join(appOutDir, name), 0o644);
+}
+// The hicolor sizes package.sh makes (one PNG each). Their folders belong to hicolor-icon-theme, never to Fire's .rpm.
+const iconSizes = [16, 24, 32, 48, 64, 128, 256, 512];
+const hicolor = ['/usr/share/icons/hicolor',
+  ...iconSizes.flatMap(n => [`/usr/share/icons/hicolor/${n}x${n}`, `/usr/share/icons/hicolor/${n}x${n}/apps`])];
+const rpmDepends = ['hicolor-icon-theme', 'gtk3', 'libnotify', 'nss', 'libXScrnSaver', '(libXtst or libXtst6)', 'xdg-utils', 'at-spi2-core',
+  '(libuuid or libuuid1)', 'libsecret', 'alsa-lib', '(mesa-libgbm or libgbm1)'];
+module.exports = {
+  appId:'com.elementarycomplexity.fire',productName:'Fire',asar:true,npmRebuild:false,afterPack,
+  ...(linux && {extraMetadata:{desktopName:'com.elementarycomplexity.fire.desktop'}}),
+  files:['main.cjs','preload.cjs','payload.cjs','desktop-integration.cjs','windows.cjs','package.json'],
+  extraResources:[
+    {from:path.join(input,'FirstPayload'),to:'FirstPayload'},
+    {from:path.join(input,'helpers'),to:'helpers'},
+    {from:path.join(input,'broker.pyc'),to:'broker.pyc'},
+    {from:path.join(__dirname,'../mac/Resources/fire-splash'),to:'fire-splash'},
+    {from:path.join(input,'icon.png'),to:'icon.png'},
+    ...(linux ? ['tray.png','tray@2x.png'] : []).map(name => ({from:path.join(input,name),to:name})),
+    {from:path.join(__dirname,'../../THIRD-PARTY-NOTICES.md'),to:'THIRD-PARTY-NOTICES.md'},
+  ],
+  directories:{output:process.env.FIRE_INSTALLER_OUT},
+  // Windows' windows draw icon.ico, which holds every size they use (desktop-integration.cjs windowIcon).
+  win:{target:'nsis',icon:path.join(input,'icon.ico'),signExecutable:false,executableName:'Fire',
+    extraResources:[{from:path.join(input,'icon.ico'),to:'icon.ico'}]},
+  nsis:{oneClick:true,perMachine:false,allowElevation:false,artifactName:'Fire-Setup-x64.${ext}'},
+  // One build, three formats: the AppImage runs from anywhere and integrates through the user's own tool (Gear Lever,
+  // AppImageLauncher); the .deb and .rpm install to /opt/Fire with the menu entry and hicolor icons, and leave with the
+  // package manager. Payload updates stay in the user's data folder either way. `icons` holds one PNG per hicolor size.
+  linux:{target:['AppImage','deb','rpm'],category:'Utility',syncDesktopName:true,executableName:'fire-desktop',
+    icon:path.join(input,'icons'),artifactName:'Fire-linux-${arch}.${ext}',
+    maintainer:'Elco <fire@dearsaintelmo.com>',vendor:'Elco',
+    synopsis,description,
+    desktop:{entry:{GenericName:'Voice assistant',Keywords:'voice;agent;agents;AI;speech;assistant;'}}},
+  // A package's file names follow its own system's convention: fire-desktop_0.2.1_amd64.deb, fire-desktop-0.2.1-1.x86_64.rpm
+  // (name, version, release 1, arch). Each system removes the alternative where its own guidelines say: Debian in prerm,
+  // Fedora in %postun.
+  deb:{packageName:'fire-desktop',packageCategory:'utils',artifactName:'${name}_${version}_${arch}.${ext}',depends:debDepends,recommends:[],
+    afterInstall:path.join(packaging,'after-install.sh'),afterRemove:path.join(packaging,'deb-postrm.sh'),
+    // electron-builder indents the extended description by one space more than Debian's format allows: given again,
+    // fpm's own layout wins. The changelog is package.sh's (fpm's has no distribution); prerm takes the command off
+    // PATH (deb-prerm.sh); the copyright file and lintian's overrides are Debian's own places for them.
+    fpm:['--description',synopsis + '\n' + description,'--deb-changelog',path.join(input,'changelog'),
+      '--before-remove',path.join(packaging,'deb-prerm.sh'),
+      `${path.join(packaging,'copyright')}=/usr/share/doc/fire-desktop/copyright`,
+      `${path.join(packaging,'lintian-overrides')}=/usr/share/lintian/overrides/fire-desktop`]},
+  rpm:{packageName:'fire-desktop',artifactName:'${name}-${version}-1.${arch}.${ext}',depends:rpmDepends,
+    afterInstall:path.join(packaging,'after-install.sh'),afterRemove:path.join(packaging,'rpm-postun.sh'),
+    // The scriptlets run update-alternatives, so RPM installs it first (Fedora's alternatives, openSUSE's own).
+    // Electron's prebuilt ELFs share build-ids with every app on the same Electron, so rpmbuild's /usr/lib/.build-id
+    // links would conflict with theirs on install (Orca's rpm does the same). The sandbox helper's setuid mode is the
+    // package's own, so `rpm -V` stays clean. The package owns its folders too, so an erase leaves no empty /opt/Fire.
+    fpm:['--rpm-tag','Requires(post): /usr/sbin/update-alternatives','--rpm-tag','Requires(postun): /usr/sbin/update-alternatives',
+      '--rpm-rpmbuild-define=_build_id_links none','--rpm-auto-add-directories',
+      ...hicolor.flatMap(dir => ['--rpm-auto-add-exclude-directories', dir]),'--rpm-attr=4755,root,root:/opt/Fire/chrome-sandbox']},
+};

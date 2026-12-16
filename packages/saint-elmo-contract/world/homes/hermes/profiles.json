@@ -1,0 +1,25 @@
+{
+  "version": 1, "home": "hermes", "section": "profiles", "kind": "list-with-details",
+  "source": "https://github.com/NousResearch/hermes-agent/blob/ae2a81ccc00e9b7c06301523e5bb09608397149c/apps/desktop/src/app/profiles/index.tsx#L225",
+  "families": ["agents"],
+  "header": {"title": "Profiles", "count": {"one": "profile", "other": "profiles"},
+    "search": {"label": "Search profiles...", "fields": ["name", "model"]}},
+  "collections": [{"id": "profiles", "entity": "profile", "family": "agents", "where": [{"field": "workspace", "present": true}],
+    "row": {"title": "name", "fallback": "Profile"}}],
+  "detail": {"placement": "center", "initial": "first",
+    "data": {"command": "agents.hermes.profileSoul", "unavailable": "Could not load SOUL.md."},
+    "badges": [
+    {"id": "default", "label": "Default", "when": {"field": "default", "in": [true]}, "tone": "positive"},
+    {"id": "env", "label": ".env", "when": {"field": "hasEnv", "in": [true]}}
+  ], "fields": [
+    {"label": "Path", "field": "path", "format": "mark"},
+    {"label": "Model", "field": "model", "format": "mark", "empty": "Not set"},
+    {"label": "Provider", "field": "provider", "format": "mark"},
+    {"label": "Skills", "field": "skillCount", "format": "count"}
+  ], "blocks": [
+    {"id": "soul", "label": "SOUL.md", "kind": "text", "field": "soul", "empty": "No SOUL.md file exists for this profile yet."}
+  ]},
+  "actions": [],
+  "states": {"loading": "Loading profiles...", "empty": "No profiles yet.", "noMatches": "No matching profiles.",
+    "unavailable": "Could not load profiles.", "previewEmpty": "Select a profile.", "actionFailed": "Could not open the profile."}
+}

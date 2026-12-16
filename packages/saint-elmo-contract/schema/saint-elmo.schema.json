@@ -1,0 +1,295 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saint-elmo.local/contract/saint-elmo-1.0.schema.json",
+  "title": "The saint-elmo/1.0 extension to AHP 1.1.0",
+  "description": "Every x-saint-elmo request, result, action and notification, and every _meta[\"saint-elmo/…\"] key. AHP reserves the x- prefix for extensions and every message has a _meta map whose unknown keys receivers ignore, so a plain AHP peer still interoperates. Each x-saint-elmo result is exactly today's engine JSON for the matching /api route (named in each definition's description), so the page can't tell. Status: candidate (6b.1). Shapes marked draft follow FILE-HANDLING-PLAN.md and settle when its routes are built.",
+  "$defs": {
+
+    "ChatChannel": {"type": "string", "pattern": "^ahp-chat:/.+", "description": "An AHP chat channel URI. Chat-scoped x-saint-elmo requests carry it as params.channel, like AHP's own chat commands."},
+    "RootChannel": {"const": "ahp-root://"},
+    "SessionId": {"type": "string", "minLength": 1, "description": "The home's own chat id as the engine shows it: Orca's ids stay bare (claude_…, codex_…); other homes' chats are <home>~<id> in the engine, but a bridge sends its own id."},
+    "Meta": {"type": "object", "description": "AHP's _meta: receivers ignore keys they don't know."},
+
+    "ProfileRequest": {
+      "description": "_meta[\"saint-elmo/profile\"] on initialize's params: the engine asks for the profile.",
+      "type": "object",
+      "required": ["profile"],
+      "properties": {
+        "profile": {"const": "saint-elmo/1.0"},
+        "accepts": {"type": "array", "items": {"type": "string", "pattern": "^saint-elmo/[0-9]+\\.[0-9]+$"}, "description": "Profile versions the engine can speak, most preferred first."},
+        "client": {"type": "string", "description": "Which client: 'engine' or 'check'."}
+      },
+      "additionalProperties": true
+    },
+    "ProfileResult": {
+      "description": "_meta[\"saint-elmo/profile\"] on initialize's result: the bridge answers with the profile it speaks, what it offers and what it doesn't. A bridge that leaves this key out is a plain AHP host: Fire still shows its chats, with less.",
+      "type": "object",
+      "required": ["profile", "home", "capabilities"],
+      "properties": {
+        "profile": {"const": "saint-elmo/1.0"},
+        "windowTools": {"oneOf": [{"const": true}, {"type": "string", "minLength": 1}], "description": "Fire's window tools in every chat (contract.json → windowTools). true: every chat the bridge starts or resumes has them (FIRE_WINDOW_MCP given to it the app's way, or the app's own settings carry them). A sentence instead: why this app can't take an MCP server at all. Left out, or a sentence: the self-test fails, because the chats lack the tools."},
+        "home": {
+          "type": "object",
+          "required": ["id", "agent"],
+          "properties": {
+            "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"},
+            "name": {"type": "string"},
+            "agent": {"$ref": "#/$defs/AgentId"},
+            "version": {"type": "string", "description": "The home app's own version. A new one means a fresh check."}
+          }
+        },
+        "capabilities": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/Capability"}},
+        "sections": {"type": "array", "items": {"$ref": "#/$defs/HomeSection"}, "description": "Optional rail entries in this app’s navigation order."},
+        "notOffered": {"type": "object", "description": "Capability → why this home doesn't offer it, in a sentence for the user.", "additionalProperties": {"type": "string", "minLength": 1}, "propertyNames": {"$ref": "#/$defs/Capability"}},
+        "userWritesOnly": {"const": true, "description": "Only the user’s Fire session may send mutations to this home."},
+        "world": {"const": 1, "description": "The home offers typed snapshots through x-saint-elmo/world and chat events through the AHP mirror."},
+        "dialect": {
+          "type": "object",
+          "description": "How this home does things the contract lets vary.",
+          "properties": {
+            "steer": {"enum": ["inject", "restart"], "description": "inject: the words reach the running turn. restart: the app's steer cancels the turn and the words start a new one."},
+            "queue": {"enum": ["home", "bridge"], "description": "Who holds queued messages: the home app's own queue, or the bridge (Orca's way, for homes without one)."},
+            "otherWriters": {"enum": ["none", "marked", "unknown"], "description": "Optional, for the reader: whether another program may write the chats this bridge lists. none: it lists only chats it hosts. marked: it marks a chat another program is running interactivity read-only. unknown: it can't tell. Fire shows each chat as the bridge marks it; it adds no rule of its own."}
+          }
+        }
+      }
+    },
+    "HomeSection": {
+      "description": "A home’s rail button and Fire view. Ids are unique within a home. Icons are named glyphs, and views are registered in Fire by home and view key. workspace-tree opens the shared workspace panel.",
+      "type": "object",
+      "required": ["id", "label", "icon", "view"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"},
+        "label": {"type": "string", "minLength": 1, "maxLength": 80},
+        "icon": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"},
+        "headerIcon": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$", "description": "Optional glyph for the panel heading. Defaults to the rail icon."},
+        "view": {"type": "string", "pattern": "^[a-z0-9][a-z0-9.-]{0,63}$"},
+        "scope": {"enum": ["folder", "source-control", "git", "ssh"]},
+        "railVisible": {"type": "boolean", "description": "Fire's saved visibility in its rail, supplied by the engine."},
+        "unavailable": {"type": "string", "minLength": 1, "maxLength": 300},
+        "setting": {
+          "type": "object",
+          "required": ["key", "default"],
+          "properties": {"key": {"type": "string"}, "default": {"type": "boolean"}}
+        }
+      }
+    },
+    "AgentId": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "Orca's agent ids (codex, claude, opencode, hermes, pi, …) so the page's agent icons work unchanged."},
+    "Capability": {
+      "enum": [
+        "steer", "queueEdit", "queuePause", "questions", "start", "closeReopen", "handoff", "reveal",
+        "olderHistory", "outline", "attachments", "attachmentUpload", "files", "search", "git",
+        "backgroundWork", "usage", "workspaces", "statusWords", "items", "where", "homeState", "pace", "agentRef", "crew",
+        "rename", "accountUsage", "models", "continue"
+      ],
+      "description": "Optional capabilities, each checked on its own (contract.json → capabilities). The four core checks (Safe, Shown, Live, Driven) are not optional and are not listed."
+    },
+
+    "TreeMeta": {
+      "description": "_meta[\"saint-elmo/tree\"] on each SessionSummary (listSessions, root/sessionAdded): where the chat sits in the home's tree, beyond AHP's project and workingDirectories.",
+      "type": "object",
+      "required": ["workspace"],
+      "properties": {
+        "workspace": {"type": "string", "description": "A workspace id from x-saint-elmo/workspaces."},
+        "background": {"type": "boolean"},
+        "outcome": {"type": ["string", "null"], "description": "The last turn's outcome: success, failure, cancelled."},
+        "lastActiveAt": {"type": ["integer", "null"], "description": "ms since the epoch."},
+        "hiddenInHome": {"type": "boolean", "description": "Open in the home but hidden there (Orca's hiddenInOrca)."},
+        "selectable": {"type": "boolean"}
+      }
+    },
+    "StatusWord": {
+      "enum": ["working", "blocked", "waiting", "done", "failed", "idle"],
+      "description": "_meta[\"saint-elmo/status\"] on SessionSummary and ChatState: Orca's status words. Without it the engine derives the word from AHP's SessionStatus bits (InProgress → working, InputNeeded → blocked, Error → failed, Idle → done)."
+    },
+    "QueueMeta": {
+      "description": "_meta[\"saint-elmo/queue\"] on ChatState: what Orca's queue has beyond AHP's queuedMessages list. Keyed by the PendingMessage id.",
+      "type": "object",
+      "required": ["queuePause", "nextQueuedMessageId"],
+      "properties": {
+        "queuePause": {"oneOf": [{"type": "null"}, {"type": "object", "required": ["reason"], "properties": {"reason": {"type": "string"}}}], "description": "After a Stop or a failure, automatic sends wait until Resume (x-saint-elmo/queueResume) or the next turn."},
+        "nextQueuedMessageId": {"type": ["string", "null"]},
+        "cards": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "state": {"enum": ["waiting", "returned"]},
+              "position": {"type": "integer", "minimum": 0},
+              "paused": {"const": true},
+              "pausedReason": {"type": "string"},
+              "returnedReason": {"type": ["string", "null"]},
+              "returnedRejection": {"type": "object", "required": ["kind"]}
+            }
+          }
+        }
+      }
+    },
+    "OriginMeta": {"enum": ["voice", "typed"], "description": "_meta[\"saint-elmo/origin\"] on a Message the engine sends: spoken or typed. The bridge echoes the Message unchanged, so the engine knows its own turns."},
+    "TurnMeta": {"type": "string", "minLength": 1, "description": "_meta[\"saint-elmo/turn\"] on chat/turnStarted: the home's own turn id when it has one (for Orca, its turn item id, so /api/cancel's turnId stays the same)."},
+    "PaceMeta": {"enum": ["live", "glance"], "description": "_meta[\"saint-elmo/pace\"] on subscribe: live for the selected chat (a polled home is read every 100 ms while working, 500 ms otherwise), glance for watched panes (every second)."},
+    "AgentRefMeta": {
+      "description": "_meta[\"saint-elmo/agentRef\"] on SessionSummary: the agent's own id for this chat, so a chat two homes can see is shown once, under the home that holds its writer.",
+      "type": "object",
+      "required": ["agent", "id"],
+      "properties": {"agent": {"$ref": "#/$defs/AgentId"}, "id": {"type": "string", "minLength": 1}, "key": {"type": "string", "description": "Which id: Orca's providerSession.key (session_id, conversation_id), or the app's own name for its id (threadId, chatId, …)"}}
+    },
+    "CheckMeta": {"const": true, "description": "_meta[\"saint-elmo/check\"] on a test chat's SessionSummary (the bridge's own, for its self-test): Fire leaves it out of the panel."},
+    "QueueFollowUpsConfig": {"type": "boolean", "description": "Root config property saint-elmo/queueFollowUps (RootState.config.values): the home's own setting, do words sent while a turn runs wait as a queued card (Orca: nativeChatQueueFollowUps, on unless explicitly off)."},
+
+    "ItemView": {
+      "description": "A transcript row exactly as Fire shows it today (fire_engine/orca_chat.py normalize_item; the page's ItemView). Carried by x-saint-elmo/item.",
+      "type": "object",
+      "required": ["itemId", "kind"],
+      "properties": {
+        "itemId": {"type": "string"},
+        "revision": {"type": ["integer", "null"]},
+        "sequence": {"type": ["integer", "null"]},
+        "kind": {"type": "string", "description": "message, tool-call, approval, status, turn, diff, question, agent-handoff, unknown…"},
+        "turnItemId": {"type": ["string", "null"]},
+        "observedAt": {"type": ["number", "null"]},
+        "role": {"type": ["string", "null"]},
+        "text": {"type": "string"},
+        "origin": {"$ref": "#/$defs/OriginMeta"},
+        "tool": {"type": "object", "properties": {"name": {}, "state": {}, "exitCode": {}, "summary": {}}},
+        "approval": {"type": "object", "properties": {"title": {}, "detail": {}, "options": {"type": "array"}, "state": {}, "selectedOptionId": {}}},
+        "turn": {"type": "object", "properties": {"state": {}, "outcome": {}}},
+        "liveTurn": {"type": "boolean", "description": "The live journal supplied this root turn’s outcome."},
+        "orca": {"type": "object", "description": "The home's own item (Orca's body, turnScope, observedAt, agentId), trimmed, for the page's row classifiers. Other homes may leave it out."}
+      }
+    },
+
+    "Workspace": {
+      "type": "object",
+      "required": ["id", "name", "project"],
+      "properties": {
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "path": {"type": ["string", "null"], "description": "The folder, absolute. Homes join by folder, Orca's way."},
+        "parent": {"type": ["string", "null"], "description": "The workspace this one nests under."},
+        "project": {"type": "string"},
+        "branch": {"type": ["string", "null"]},
+        "flags": {
+          "type": "object",
+          "properties": {
+            "pinned": {"type": "boolean"}, "unread": {"type": "boolean"}, "status": {"type": ["string", "null"]},
+            "lastActivityAt": {"type": ["integer", "null"]}, "hiddenInHome": {"type": "boolean"}, "unregistered": {"type": "boolean"},
+            "archived": {"type": "boolean"}
+          }
+        }
+      }
+    },
+    "Project": {"type": "object", "required": ["id", "name"], "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "path": {"type": ["string", "null"]}}},
+    "WorkspacesParams": {"type": "object", "required": ["channel"], "properties": {"channel": {"$ref": "#/$defs/RootChannel"}, "_meta": {"$ref": "#/$defs/Meta"}}},
+    "WorkspacesResult": {
+      "description": "x-saint-elmo/workspaces: the home's projects and workspaces, flat. The engine nests them, joins other homes by folder, and builds today's /api/tree from them and listSessions.",
+      "type": "object", "required": ["projects", "workspaces"],
+      "properties": {"projects": {"type": "array", "items": {"$ref": "#/$defs/Project"}}, "workspaces": {"type": "array", "items": {"$ref": "#/$defs/Workspace"}}}
+    },
+
+    "ContinueResult": {
+      "description": "x-saint-elmo/continue: a read-only chat (one the app runs in its own window) carried on in a new chat the bridge runs: the app's own resume or fork of it, holding its whole history as its turns, tagged _meta[\"saint-elmo/continues\"] with the source's session, announced by root/sessionAdded, interactivity full. The app's own chat is untouched. Fire then sends the user's words into the copy as an ordinary turn.",
+      "type": "object", "required": ["session"],
+      "properties": {"session": {"type": "string", "pattern": "^ahp-session:/.+"}, "title": {"type": "string"}}
+    },
+    "ContinuesMeta": {"description": "_meta[\"saint-elmo/continues\"] on a continued chat's SessionSummary: the session it carries on.", "type": "string", "pattern": "^ahp-session:/.+"},
+    "AccountUsageParams": {"type": "object", "required": ["channel"], "properties": {"channel": {"$ref": "#/$defs/RootChannel"}, "refresh": {"enum": ["none", "stale", "all"], "description": "none (the default): what the home has now, a cheap read. stale: refetch only what is stale. all: the home's own refresh button, every provider now."}, "_meta": {"$ref": "#/$defs/Meta"}}},
+    "AccountUsageResult": {
+      "description": "x-saint-elmo/accountUsage: the usage meter, today's GET /api/usage body without ok (Orca's accounts.list as usage_routes.usage_view shapes it), so the meter draws any home's as it draws Orca's. rateLimits: one entry per provider the home knows (Orca's ids: claude, codex, gemini, antigravity, opencodeGo, kimi, minimax, grok, cursor, zcode, muse; another home's own provider ids are fine), each the provider's RateLimitState in Orca's shape (its windows, used percent and resets) or null when not read yet. configured: presence flags and saved-account counts only, never a secret. readAt: when the home read it, epoch ms. Account names, emails and ids stay out.",
+      "type": "object", "required": ["rateLimits", "configured", "readAt"],
+      "properties": {
+        "rateLimits": {"type": "object", "additionalProperties": {"anyOf": [{"type": "object"}, {"type": "null"}]}},
+        "configured": {"type": "object", "additionalProperties": {"type": ["boolean", "integer"]}},
+        "readAt": {"type": "integer", "minimum": 0}
+      }
+    },
+
+    "ChatParams": {"type": "object", "required": ["channel"], "properties": {"channel": {"$ref": "#/$defs/ChatChannel"}, "_meta": {"$ref": "#/$defs/Meta"}}},
+    "CrewRow": {"description": "One party in a chat's crew, Orca's shape (orchestration-crew.js, Orca 1.4.255). Ids are the home's own: partyKey names the party the way the home addresses it (for a chat, its session URI), and openTarget.sessionId is a session URI the bridge lists.", "type": "object", "required": ["partyKey", "role", "label", "agentKind", "status"], "properties": {"partyKey": {"type": "string", "minLength": 1}, "role": {"enum": ["manager", "worker", "peer"]}, "label": {"type": "string", "description": "The party's title as the panel shows it."}, "agentKind": {"type": "string", "description": "The agent's id (codex, claude, ...), for its icon."}, "hostLabel": {"type": "string"}, "status": {"type": "string", "description": "Its status word."}, "task": {"type": "object", "required": ["title"], "properties": {"title": {"type": "string"}, "state": {"type": "string"}}}, "progress": {"type": "string"}, "latest": {"type": "object", "required": ["direction"], "properties": {"direction": {"enum": ["to", "from"]}, "preview": {"type": "string"}, "at": {"type": ["string", "number"]}, "sequence": {"type": "integer"}}}, "pendingQuestion": {"type": "object", "properties": {"preview": {"type": "string"}, "at": {"type": ["string", "number"]}}}, "sendAddress": {"type": "string"}, "openTarget": {"anyOf": [{"type": "object", "required": ["kind", "sessionId"], "properties": {"kind": {"const": "chat"}, "sessionId": {"type": "string"}, "worktreeId": {"type": "string"}}}, {"type": "object", "required": ["kind", "handle"], "properties": {"kind": {"const": "terminal"}, "handle": {"type": "string"}}}, {"type": "object", "required": ["kind", "address"], "properties": {"kind": {"const": "dispatch"}, "address": {"type": "string"}}}]}, "source": {"enum": ["home", "user"], "description": "home: the app recorded it (a bridge's rows are always home; absent means home). user: the person named it in Fire."}}},
+    "CrewSnapshot": {"description": "x-saint-elmo/crew: who runs whom around one chat, Orca's crew model and the standard for every home. managedBy: the chats that manage this one (role manager); managing: the chats it started or directs (role worker); talkingWith: chats it exchanges messages with, either way (role peer), leaving out pairs already linked as manager and worker. Stored once, seen from both sides: if A manages B, B is in A's managing and A is in B's managedBy. status unknown: the home can't tell right now.", "type": "object", "required": ["status", "sections"], "properties": {"status": {"enum": ["ok", "unknown"]}, "sections": {"type": "object", "required": ["managedBy", "managing", "talkingWith"], "properties": {"managedBy": {"type": "array", "items": {"$ref": "#/$defs/CrewRow"}}, "managing": {"type": "array", "items": {"$ref": "#/$defs/CrewRow"}}, "talkingWith": {"type": "array", "items": {"$ref": "#/$defs/CrewRow"}}}}}},
+    "WhereResult": {
+      "description": "x-saint-elmo/where: today's GET /api/chats/{id}/where.",
+      "type": "object", "required": ["sessionId", "kind"],
+      "properties": {"sessionId": {"type": "string"}, "machine": {"type": ["string", "null"]}, "checkout": {"type": ["string", "null"]}, "kind": {"type": "string"}, "branch": {"type": ["string", "null"]}, "head": {"type": ["string", "null"]}, "path": {"type": ["string", "null"]}, "worktreeId": {"type": ["string", "null"]}}
+    },
+    "OutlineResult": {
+      "description": "x-saint-elmo/outline: today's GET /api/chats/{id}/outline (Orca's conversation outline: every user message, oldest first).",
+      "type": "object", "required": ["sessionId", "entries", "omittedEntries"],
+      "properties": {
+        "sessionId": {"type": "string"},
+        "entries": {"type": "array", "items": {"type": "object", "required": ["itemId", "sequence", "preview", "imageCount"], "properties": {"itemId": {"type": "string"}, "sequence": {"type": "integer"}, "preview": {"type": "string", "maxLength": 200}, "imageCount": {"type": "integer"}, "reply": {"type": "string", "maxLength": 200}, "turnKey": {"type": "string"}}}},
+        "omittedEntries": {"type": "integer"}
+      }
+    },
+    "HandoffContextResult": {
+      "description": "x-saint-elmo/handoffContext: today's GET /api/chats/{id}/handoff. The launch is AHP's createSession, with capturedText as the new chat's first message.",
+      "type": "object", "required": ["sessionId", "agent", "agents"],
+      "properties": {"sessionId": {"type": "string"}, "agent": {"type": "string"}, "agents": {"type": "array", "items": {"type": "string"}}, "title": {"type": ["string", "null"]}, "status": {"type": ["string", "null"]}, "capturedText": {"type": ["string", "null"]}, "transcriptPath": {"type": ["string", "null"]}, "workingDirectory": {"type": ["string", "null"]}, "worktreeId": {"type": ["string", "null"]}, "error": {"type": ["string", "null"]}}
+    },
+    "ClosedChat": {
+      "type": "object", "required": ["sessionId", "title", "agent"],
+      "properties": {"sessionId": {"type": "string"}, "title": {"type": "string"}, "agent": {"type": "string"}, "lastActiveAt": {"type": ["integer", "null"]}, "messageCount": {"type": ["integer", "null"]}, "model": {"type": ["string", "null"]}, "selectable": {"type": "boolean"}}
+    },
+    "ClosedParams": {"type": "object", "required": ["channel"], "properties": {"channel": {"$ref": "#/$defs/RootChannel"}, "workspace": {"type": "string"}, "_meta": {"$ref": "#/$defs/Meta"}}},
+    "ClosedResult": {
+      "description": "x-saint-elmo/closed: the closed chats per workspace, the panel's quiet fold (today's tree workspaces' closed arrays).",
+      "type": "object", "required": ["closed"],
+      "properties": {"closed": {"type": "object", "additionalProperties": {"type": "array", "items": {"$ref": "#/$defs/ClosedChat"}}}}
+    },
+    "CloseParams": {"type": "object", "required": ["channel", "stop"], "properties": {"channel": {"$ref": "#/$defs/ChatChannel"}, "stop": {"type": "boolean", "description": "true: the chat is working and the user said stop it. Without it a working chat answers Conflict, data.kind saint-elmo/needsConfirm."}, "_meta": {"$ref": "#/$defs/Meta"}}},
+    "CloseResult": {"description": "x-saint-elmo/close: today's POST /api/chats/{id}/close.", "type": "object", "required": ["ok", "sessionId", "stopped"], "properties": {"ok": {"const": true}, "sessionId": {"type": "string"}, "stopped": {"type": "boolean"}}},
+    "ReopenResult": {"description": "x-saint-elmo/reopen: today's POST /api/chats/{id}/reopen. params.channel is the closed chat's URI.", "type": "object", "required": ["ok", "sessionId"], "properties": {"ok": {"const": true}, "sessionId": {"type": "string"}}},
+    "RevealParams": {
+      "type": "object", "required": ["channel", "action"],
+      "properties": {
+        "channel": {"oneOf": [{"$ref": "#/$defs/ChatChannel"}, {"$ref": "#/$defs/RootChannel"}]},
+        "action": {"enum": ["show", "settings", "add-project", "sign-in", "archive", "delete"]},
+        "workspace": {"type": "string"}, "path": {"type": "string"}, "line": {"type": "integer", "minimum": 1},
+        "_meta": {"$ref": "#/$defs/Meta"}
+      }
+    },
+    "RevealResult": {"description": "x-saint-elmo/reveal: today's POST /api/orca/open. Whether the app really came forward only the user can see.", "type": "object", "required": ["ok", "action", "hint"], "properties": {"ok": {"const": true}, "action": {"type": "string"}, "selected": {"type": ["string", "null"]}, "hint": {"type": "string"}}},
+    "QueueResumeResult": {"description": "x-saint-elmo/queueResume: today's POST /api/chats/{id}/queue/resume ({ok: true}); resumed is false when the queue wasn't paused, which is not an error.", "type": "object", "required": ["ok"], "properties": {"ok": {"const": true}, "resumed": {"type": "boolean"}}},
+
+    "FindPathsParams": {"type": "object", "required": ["channel", "query"], "properties": {"channel": {"$ref": "#/$defs/ChatChannel"}, "query": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 1000}, "_meta": {"$ref": "#/$defs/Meta"}}},
+    "FindPathsResult": {"description": "Draft. x-saint-elmo/findPaths: Quick Open over the chat's folders (Orca: files.searchPaths).", "type": "object", "required": ["paths"], "properties": {"paths": {"type": "array", "items": {"type": "object", "required": ["uri"], "properties": {"uri": {"type": "string"}, "relativePath": {"type": "string"}, "score": {"type": "number"}}}}, "truncated": {"type": "boolean"}}},
+    "SearchParams": {"type": "object", "required": ["channel", "query"], "properties": {"channel": {"$ref": "#/$defs/ChatChannel"}, "query": {"type": "string"}, "regex": {"type": "boolean"}, "caseSensitive": {"type": "boolean"}, "include": {"type": "string"}, "exclude": {"type": "string"}, "limit": {"type": "integer", "minimum": 1}, "_meta": {"$ref": "#/$defs/Meta"}}},
+    "SearchResult": {"description": "Draft. x-saint-elmo/search: find in files (Orca: files.search).", "type": "object", "required": ["matches"], "properties": {"matches": {"type": "array", "items": {"type": "object", "required": ["uri", "line"], "properties": {"uri": {"type": "string"}, "line": {"type": "integer"}, "column": {"type": "integer"}, "preview": {"type": "string"}}}}, "truncated": {"type": "boolean"}}},
+    "GitStatusResult": {"description": "Draft. x-saint-elmo/gitStatus: the chat folder's git status (Orca: git.status).", "type": "object", "required": ["files"], "properties": {"branch": {"type": ["string", "null"]}, "files": {"type": "array", "items": {"type": "object", "required": ["uri", "status"], "properties": {"uri": {"type": "string"}, "status": {"type": "string"}, "staged": {"type": "boolean"}}}}}},
+    "GitDiffParams": {"type": "object", "required": ["channel"], "properties": {"channel": {"$ref": "#/$defs/ChatChannel"}, "uri": {"type": "string"}, "staged": {"type": "boolean"}, "_meta": {"$ref": "#/$defs/Meta"}}},
+    "GitDiffResult": {"description": "Draft. x-saint-elmo/gitDiff (Orca: git.diff).", "type": "object", "required": ["diff"], "properties": {"diff": {"type": "string"}, "truncated": {"type": "boolean"}}},
+
+    "UploadStartParams": {"type": "object", "required": ["channel", "name", "byteLength"], "properties": {"channel": {"$ref": "#/$defs/ChatChannel"}, "name": {"type": "string", "minLength": 1, "maxLength": 1024}, "byteLength": {"type": "integer", "minimum": 0, "maximum": 52428800}, "_meta": {"$ref": "#/$defs/Meta"}}},
+    "UploadStartResult": {"description": "x-saint-elmo/attachmentUploadStart: today's POST …/attachments/start (minus ok).", "type": "object", "required": ["uploadId"], "properties": {"uploadId": {"type": "string", "minLength": 1}}},
+    "UploadAppendParams": {"type": "object", "required": ["channel", "uploadId", "offset", "contentBase64"], "properties": {"channel": {"$ref": "#/$defs/ChatChannel"}, "uploadId": {"type": "string"}, "offset": {"type": "integer", "minimum": 0}, "contentBase64": {"type": "string", "maxLength": 524288}, "_meta": {"$ref": "#/$defs/Meta"}}},
+    "UploadAppendResult": {"type": "object", "required": ["receivedBytes"], "properties": {"receivedBytes": {"type": "integer", "minimum": 0}}},
+    "UploadIdParams": {"type": "object", "required": ["channel", "uploadId"], "properties": {"channel": {"$ref": "#/$defs/ChatChannel"}, "uploadId": {"type": "string"}, "_meta": {"$ref": "#/$defs/Meta"}}},
+    "UploadCommitResult": {"description": "x-saint-elmo/attachmentUploadCommit: the file's path in the home's own store, then sent as a resource attachment (file:// URI).", "type": "object", "required": ["path", "name", "byteLength"], "properties": {"path": {"type": "string"}, "name": {"type": "string"}, "byteLength": {"type": "integer"}}},
+    "UploadAbortResult": {"type": "object", "required": ["aborted"], "properties": {"aborted": {"const": true}}},
+
+    "ItemAction": {
+      "description": "x-saint-elmo/item: a server action on a chat channel carrying one transcript row exactly as Fire shows it today. Sent beside AHP's own chat actions for the same change, never instead of them; a plain AHP client ignores it.",
+      "type": "object", "required": ["type", "item"],
+      "properties": {"type": {"const": "x-saint-elmo/item"}, "item": {"$ref": "#/$defs/ItemView"}, "isNew": {"type": "boolean"}}
+    },
+    "QueueAction": {
+      "description": "x-saint-elmo/queue: a server action on a chat channel that replaces ChatState._meta[\"saint-elmo/queue\"] (AHP has no chat action that changes a chat's _meta). Sent whenever the queue's pause, its next card or a card's hold changes. A plain AHP client ignores it.",
+      "type": "object", "required": ["type", "queue"],
+      "properties": {"type": {"const": "x-saint-elmo/queue"}, "queue": {"$ref": "#/$defs/QueueMeta"}}
+    },
+    "HomeStateNotification": {
+      "description": "x-saint-elmo/homeState: a notification on ahp-root:// when the bridge loses or regains its home app (today's 'Orca is not reachable' notice).",
+      "type": "object", "required": ["channel", "reachable"],
+      "properties": {"channel": {"$ref": "#/$defs/RootChannel"}, "reachable": {"type": "boolean"}, "text": {"type": "string"}}
+    },
+
+    "ErrorData": {
+      "description": "The data of an x-saint-elmo error. The code is AHP's (InvalidParams -32602, MethodNotFound -32601, NotFound -32008, PermissionDenied -32009, Conflict -32011, InternalError -32603); kind says what Fire should do.",
+      "type": "object", "required": ["kind"],
+      "properties": {
+        "kind": {"enum": ["saint-elmo/needsConfirm", "saint-elmo/refused", "saint-elmo/notOffered", "saint-elmo/homeUnreachable", "saint-elmo/readOnly", "saint-elmo/stale"]},
+        "text": {"type": "string", "description": "The home's own words, shown to the user as they are."}
+      }
+    }
+  }
+}

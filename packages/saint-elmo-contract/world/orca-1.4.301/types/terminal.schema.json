@@ -1,0 +1,1512 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "terminal",
+  "$defs": {
+    "Object_1": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "Object_2": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "streamId": {
+          "type": "number"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "streamId",
+        "message"
+      ]
+    },
+    "Object_3": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "streamId": {
+          "type": "number"
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "const": "unverifiable"
+            },
+            {
+              "const": "exited"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "streamId",
+        "verdict"
+      ]
+    },
+    "Object_4": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "streamId": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "streamId"
+      ]
+    },
+    "Object_5": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "streamId": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "streamId"
+      ]
+    },
+    "Object_6": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "streamId": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "streamId"
+      ]
+    },
+    "Object_7": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "streamId": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "streamId"
+      ]
+    },
+    "Object_8": {
+      "type": "object",
+      "properties": {
+        "truncated": {
+          "type": "boolean"
+        },
+        "inputLedgerId": {
+          "type": "string"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/Object_9"
+        },
+        "type": {
+          "type": "string"
+        },
+        "streamId": {
+          "type": "number"
+        },
+        "terminal": {
+          "type": "string"
+        },
+        "cols": {
+          "type": "number"
+        },
+        "rows": {
+          "type": "number"
+        },
+        "displayMode": {
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "const": "desktop"
+            }
+          ]
+        },
+        "seq": {
+          "type": "number"
+        },
+        "launchResult": {
+          "$ref": "#/$defs/Object_10"
+        }
+      },
+      "required": [
+        "truncated",
+        "type",
+        "streamId",
+        "terminal",
+        "displayMode"
+      ]
+    },
+    "Object_9": {
+      "type": "object",
+      "properties": {
+        "outputCadence": {
+          "const": 1
+        },
+        "inputAck": {
+          "const": 1
+        },
+        "outputPauseDropNotice": {
+          "const": 1
+        },
+        "outputPause": {
+          "const": 1
+        }
+      }
+    },
+    "Object_10": {
+      "type": "object",
+      "properties": {
+        "ptyId": {
+          "type": "string"
+        },
+        "incarnationId": {
+          "type": "string"
+        },
+        "savedResumeDecision": {
+          "$ref": "#/$defs/SavedResumeDecision_11"
+        },
+        "agentResumeUnavailable": {
+          "const": true
+        },
+        "agentResumeRefused": {
+          "anyOf": [
+            {
+              "const": "unverifiable"
+            },
+            {
+              "const": "chat-home"
+            },
+            {
+              "const": "chat-writing"
+            }
+          ]
+        },
+        "refusedResume": {
+          "$ref": "#/$defs/RefusedPaneResume_13"
+        },
+        "launchConfig": {
+          "$ref": "#/$defs/SleepingAgentLaunchConfig_16"
+        },
+        "launchAgent": {
+          "anyOf": [
+            {
+              "const": "cursor"
+            },
+            {
+              "const": "claude"
+            },
+            {
+              "const": "claude-agent-teams"
+            },
+            {
+              "const": "codebuddy"
+            },
+            {
+              "const": "openclaude"
+            },
+            {
+              "const": "codex"
+            },
+            {
+              "const": "autohand"
+            },
+            {
+              "const": "opencode"
+            },
+            {
+              "const": "opencode2"
+            },
+            {
+              "const": "mimo-code"
+            },
+            {
+              "const": "pi"
+            },
+            {
+              "const": "omp"
+            },
+            {
+              "const": "qoder"
+            },
+            {
+              "const": "qoder-cn"
+            },
+            {
+              "const": "gemini"
+            },
+            {
+              "const": "antigravity"
+            },
+            {
+              "const": "aider"
+            },
+            {
+              "const": "goose"
+            },
+            {
+              "const": "amp"
+            },
+            {
+              "const": "kilo"
+            },
+            {
+              "const": "kiro"
+            },
+            {
+              "const": "crush"
+            },
+            {
+              "const": "aug"
+            },
+            {
+              "const": "cline"
+            },
+            {
+              "const": "codebuff"
+            },
+            {
+              "const": "freebuff"
+            },
+            {
+              "const": "command-code"
+            },
+            {
+              "const": "continue"
+            },
+            {
+              "const": "droid"
+            },
+            {
+              "const": "kimi"
+            },
+            {
+              "const": "mistral-vibe"
+            },
+            {
+              "const": "qwen-code"
+            },
+            {
+              "const": "rovo"
+            },
+            {
+              "const": "hermes"
+            },
+            {
+              "const": "openclaw"
+            },
+            {
+              "const": "copilot"
+            },
+            {
+              "const": "grok"
+            },
+            {
+              "const": "devin"
+            },
+            {
+              "const": "ante"
+            },
+            {
+              "const": "trae"
+            },
+            {
+              "const": "muse"
+            },
+            {
+              "const": "zcode"
+            },
+            {
+              "const": "prime-agent"
+            },
+            {
+              "const": "dsh"
+            },
+            {
+              "const": "jcode"
+            }
+          ]
+        },
+        "launchToken": {
+          "type": "string"
+        },
+        "resumeProviderSession": {
+          "$ref": "#/$defs/AgentProviderSessionMetadata_12"
+        }
+      },
+      "required": [
+        "ptyId",
+        "incarnationId"
+      ]
+    },
+    "SavedResumeDecision_11": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "providerSession": {
+          "$ref": "#/$defs/AgentProviderSessionMetadata_12"
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "const": "unverifiable"
+            },
+            {
+              "const": "admitted"
+            },
+            {
+              "const": "chat-home"
+            },
+            {
+              "const": "chat-writing"
+            }
+          ]
+        }
+      },
+      "required": [
+        "agent",
+        "providerSession",
+        "verdict"
+      ]
+    },
+    "AgentProviderSessionMetadata_12": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "anyOf": [
+            {
+              "const": "session_id"
+            },
+            {
+              "const": "conversation_id"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "transcriptPath": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "effort": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "id"
+      ]
+    },
+    "RefusedPaneResume_13": {
+      "type": "object",
+      "properties": {
+        "expectedStatus": {
+          "$ref": "#/$defs/AgentStatusCacheIdentity_14"
+        },
+        "expectedSavedRecord": {
+          "$ref": "#/$defs/Object_15"
+        },
+        "agent": {
+          "type": "string"
+        },
+        "providerSession": {
+          "$ref": "#/$defs/AgentProviderSessionMetadata_12"
+        }
+      },
+      "required": [
+        "agent",
+        "providerSession"
+      ]
+    },
+    "AgentStatusCacheIdentity_14": {
+      "type": "object",
+      "properties": {
+        "paneKey": {
+          "type": "string"
+        },
+        "receivedAt": {
+          "type": "number"
+        },
+        "stateStartedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "paneKey",
+        "receivedAt",
+        "stateStartedAt"
+      ]
+    },
+    "Object_15": {
+      "type": "object",
+      "properties": {
+        "paneKey": {
+          "type": "string"
+        },
+        "capturedAt": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "paneKey",
+        "capturedAt",
+        "updatedAt"
+      ]
+    },
+    "SleepingAgentLaunchConfig_16": {
+      "type": "object",
+      "properties": {
+        "agentCommand": {
+          "type": "string"
+        },
+        "agentArgs": {
+          "type": "string"
+        },
+        "agentEnv": {
+          "$ref": "#/$defs/Record_17"
+        },
+        "ompResumeFilePath": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agentArgs",
+        "agentEnv"
+      ]
+    },
+    "Record_17": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "Object_18": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "streamId": {
+          "type": "number"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "const": "mobile-fit"
+            },
+            {
+              "const": "remote-desktop-fit"
+            },
+            {
+              "const": "desktop-fit"
+            }
+          ]
+        },
+        "cols": {
+          "type": "number"
+        },
+        "rows": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "streamId",
+        "mode",
+        "cols",
+        "rows"
+      ]
+    },
+    "Object_19": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "streamId": {
+          "type": "number"
+        },
+        "driver": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Object_20"
+            },
+            {
+              "$ref": "#/$defs/Object_21"
+            },
+            {
+              "$ref": "#/$defs/Object_22"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "streamId",
+        "driver"
+      ]
+    },
+    "Object_20": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "idle"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "Object_21": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "desktop"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "Object_22": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "mobile"
+        },
+        "clientId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "clientId"
+      ]
+    },
+    "Object_23": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "streamId": {
+          "type": "number"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "const": "mobile-fit"
+            },
+            {
+              "const": "remote-desktop-fit"
+            },
+            {
+              "const": "desktop-fit"
+            }
+          ]
+        },
+        "cols": {
+          "type": "number"
+        },
+        "rows": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "streamId",
+        "mode",
+        "cols",
+        "rows"
+      ]
+    },
+    "Object_24": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "streamId": {
+          "type": "number"
+        },
+        "driver": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Object_20"
+            },
+            {
+              "$ref": "#/$defs/Object_21"
+            },
+            {
+              "$ref": "#/$defs/Object_22"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "streamId",
+        "driver"
+      ]
+    },
+    "Object_25": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "streamId": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "streamId"
+      ]
+    },
+    "Object_26": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "streamId": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "streamId"
+      ]
+    },
+    "Object_27": {
+      "type": "object",
+      "properties": {
+        "paneKey": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "agentId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "paneKey",
+        "sessionId"
+      ]
+    },
+    "Object_28": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "streamId": {
+          "type": "null"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "streamId",
+        "lines",
+        "truncated"
+      ]
+    },
+    "Object_29": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "Object_30": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "streamId": {
+          "type": "number"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "not": {}
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "cols": {
+          "type": "number"
+        },
+        "rows": {
+          "type": "number"
+        },
+        "displayMode": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "number"
+        },
+        "outputAck": {
+          "type": "boolean"
+        },
+        "streamToken": {
+          "type": "string"
+        },
+        "resumed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "streamId",
+        "lines",
+        "truncated",
+        "displayMode",
+        "outputAck",
+        "streamToken",
+        "resumed"
+      ]
+    },
+    "Object_31": {
+      "type": "object",
+      "properties": {
+        "outputAck": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        },
+        "streamToken": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "streamId": {
+          "type": "number"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "cols": {
+          "type": "number"
+        },
+        "rows": {
+          "type": "number"
+        },
+        "displayMode": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "streamId",
+        "lines",
+        "truncated",
+        "displayMode"
+      ]
+    },
+    "Object_32": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "const": "mobile-fit"
+            },
+            {
+              "const": "remote-desktop-fit"
+            },
+            {
+              "const": "desktop-fit"
+            }
+          ]
+        },
+        "cols": {
+          "type": "number"
+        },
+        "rows": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "mode",
+        "cols",
+        "rows"
+      ]
+    },
+    "Object_33": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "streamId": {
+          "type": "null"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "not": {}
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "streamId",
+        "lines",
+        "truncated"
+      ]
+    },
+    "Object_34": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "serialized": {
+          "type": "string"
+        },
+        "oscLinks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TerminalOscLinkRange_35"
+          }
+        },
+        "cwd": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "cols": {
+          "type": "number"
+        },
+        "rows": {
+          "type": "number"
+        },
+        "displayMode": {
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "const": "desktop"
+            }
+          ]
+        },
+        "seq": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "lines",
+        "truncated",
+        "displayMode"
+      ]
+    },
+    "TerminalOscLinkRange_35": {
+      "type": "object",
+      "properties": {
+        "row": {
+          "type": "number"
+        },
+        "startCol": {
+          "type": "number"
+        },
+        "endCol": {
+          "type": "number"
+        },
+        "uri": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "row",
+        "startCol",
+        "endCol",
+        "uri"
+      ]
+    },
+    "Object_36": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "chunk": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "chunk"
+      ]
+    },
+    "Object_37": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "const": "mobile-fit"
+            },
+            {
+              "const": "remote-desktop-fit"
+            },
+            {
+              "const": "desktop-fit"
+            }
+          ]
+        },
+        "cols": {
+          "type": "number"
+        },
+        "rows": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "mode",
+        "cols",
+        "rows"
+      ]
+    },
+    "terminal.multiplex": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_1"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "ready"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_2"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "error"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_3"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "end"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_4"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "end"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_5"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "end"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_6"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "end"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_7"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "end"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_8"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "subscribed"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_18"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "fit-override-changed"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_19"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "driver-changed"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_23"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "fit-override-changed"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_24"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "driver-changed"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_25"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "end"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_26"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "end"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        }
+      ],
+      "x-kind": "stream-frame",
+      "x-evidence": "read-from-code and seen-live; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/terminal/terminal-multiplex-method.ts:20",
+      "x-bundle-offset": 11931123,
+      "x-seen-live": {
+        "checked": 2,
+        "passed": 2,
+        "failed": 0,
+        "run": "25 Nov 2026 scratch session",
+        "branchesSeen": "1 of 14"
+      }
+    },
+    "terminal.subscribeClaudeAgentViews": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Object_27"
+      },
+      "x-kind": "stream-frame",
+      "x-evidence": "read-from-code and seen-live; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/terminal/terminal-claude-agent-view-method.ts:17",
+      "x-bundle-offset": 11944933,
+      "x-seen-live": {
+        "checked": 2,
+        "passed": 2,
+        "failed": 0,
+        "run": "25 Nov 2026 scratch session",
+        "branchesSeen": "1 of 1"
+      }
+    },
+    "terminal.subscribe": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_28"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "subscribed"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_29"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "end"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_30"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "subscribed"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_31"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "subscribed"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_32"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "fit-override-changed"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_33"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "subscribed"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_34"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "scrollback"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_36"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "data"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_37"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "fit-override-changed"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        }
+      ],
+      "x-kind": "stream-frame",
+      "x-evidence": "read-from-code and seen-live; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/terminal/terminal-subscribe-method.ts:14",
+      "x-bundle-offset": 11966694,
+      "x-seen-live": {
+        "checked": 4,
+        "passed": 4,
+        "failed": 0,
+        "run": "25 Nov 2026 scratch session",
+        "branchesSeen": "2 of 9"
+      }
+    }
+  }
+}

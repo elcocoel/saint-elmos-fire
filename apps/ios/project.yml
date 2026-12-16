@@ -1,0 +1,56 @@
+# Fire for iPhone: Fire's own page from the Mac, paired by QR over the same Wi-Fi (apps/ios/README.md).
+# Generate with `xcodegen` here after changing this file; the generated FirePhone.xcodeproj is kept, like apps/mac.
+name: FirePhone
+options:
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: 8A58BDNCCC
+    CODE_SIGN_STYLE: Automatic
+targets:
+  FirePhone:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - path: Resources/Assets.xcassets
+      - path: Resources/screen-corners.json
+        buildPhase: resources
+      - path: Resources/Syne-SemiBold.ttf
+        buildPhase: resources
+      # The launch screen: the Mac app's own folder, not a copy.
+      - path: ../mac/Resources/fire-splash
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        PRODUCT_BUNDLE_IDENTIFIER: com.dearsaintelmo.fire.phone
+        PRODUCT_NAME: Fire
+        INFOPLIST_FILE: Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: "0.1.$(CURRENT_PROJECT_VERSION)"
+        # The updates page's manifest: the app offers a newer build from it. Empty: no check.
+        FIRE_UPDATES_MANIFEST: https://api.elementarycomplexity.dev/updates/ios/manifest.plist
+  FirePhoneTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: FirePhone
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.dearsaintelmo.fire.phone.tests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Fire.app/Fire
+        BUNDLE_LOADER: $(TEST_HOST)
+schemes:
+  FirePhone:
+    build:
+      targets:
+        FirePhone: all
+    test:
+      targets: [FirePhoneTests]

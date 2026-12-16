@@ -1,0 +1,1214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "files",
+  "$defs": {
+    "Object_1": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FsChangeEvent_2"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "worktree",
+        "events"
+      ]
+    },
+    "FsChangeEvent_2": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "anyOf": [
+            {
+              "const": "delete"
+            },
+            {
+              "const": "create"
+            },
+            {
+              "const": "update"
+            },
+            {
+              "const": "rename"
+            },
+            {
+              "const": "overflow"
+            }
+          ]
+        },
+        "absolutePath": {
+          "type": "string"
+        },
+        "oldAbsolutePath": {
+          "type": "string"
+        },
+        "isDirectory": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "absolutePath"
+      ]
+    },
+    "Object_3": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "message"
+      ]
+    },
+    "Object_4": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "Object_5": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "subscriptionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "subscriptionId"
+      ]
+    },
+    "Object_6": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "subscriptionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "subscriptionId"
+      ]
+    },
+    "files.watch": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_1"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "changed"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_3"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "error"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_4"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "end"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_5"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "starting"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_6"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "ready"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        }
+      ],
+      "x-kind": "stream-frame",
+      "x-evidence": "read-from-code and seen-live; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/files/files.ts:272",
+      "x-bundle-offset": 12333808,
+      "x-seen-live": {
+        "checked": 7,
+        "passed": 7,
+        "failed": 0,
+        "run": "25 Nov 2026 scratch session",
+        "branchesSeen": "3 of 5"
+      }
+    },
+    "FileListEntry": {
+      "type": "object",
+      "properties": {
+        "relativePath": {
+          "type": "string"
+        },
+        "basename": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "binary"
+          ]
+        }
+      },
+      "required": [
+        "relativePath",
+        "basename",
+        "kind"
+      ]
+    },
+    "FileList": {
+      "type": "object",
+      "properties": {
+        "worktree": {
+          "type": "string"
+        },
+        "rootPath": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FileListEntry"
+          }
+        },
+        "totalCount": {
+          "type": "integer"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "quickOpenSearchVersion": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "worktree",
+        "rootPath",
+        "files",
+        "totalCount",
+        "truncated"
+      ]
+    },
+    "FileSearchHit": {
+      "type": "object",
+      "properties": {
+        "line": {
+          "type": "integer"
+        },
+        "column": {
+          "type": "integer"
+        },
+        "matchLength": {
+          "type": "integer"
+        },
+        "lineContent": {
+          "type": "string"
+        },
+        "displayColumn": {
+          "type": "integer"
+        },
+        "displayMatchLength": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "line",
+        "column",
+        "matchLength",
+        "lineContent"
+      ]
+    },
+    "FileSearchEntry": {
+      "type": "object",
+      "properties": {
+        "filePath": {
+          "type": "string"
+        },
+        "relativePath": {
+          "type": "string"
+        },
+        "matches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FileSearchHit"
+          }
+        },
+        "matchCount": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "filePath",
+        "relativePath",
+        "matches"
+      ]
+    },
+    "FileSearch": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FileSearchEntry"
+          }
+        },
+        "totalMatches": {
+          "type": "integer"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "files",
+        "totalMatches",
+        "truncated"
+      ]
+    },
+    "MarkdownDocument": {
+      "type": "object",
+      "properties": {
+        "filePath": {
+          "type": "string"
+        },
+        "relativePath": {
+          "type": "string"
+        },
+        "basename": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "filePath",
+        "relativePath",
+        "basename",
+        "name"
+      ]
+    },
+    "FileOpen": {
+      "type": "object",
+      "properties": {
+        "worktree": {
+          "type": "string"
+        },
+        "relativePath": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "markdown",
+            "text",
+            "binary",
+            "image"
+          ]
+        },
+        "opened": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "worktree",
+        "relativePath",
+        "kind",
+        "opened"
+      ]
+    },
+    "FileRead": {
+      "type": "object",
+      "properties": {
+        "worktree": {
+          "type": "string"
+        },
+        "relativePath": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "byteLength": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "worktree",
+        "relativePath",
+        "content",
+        "truncated",
+        "byteLength"
+      ]
+    },
+    "FilePreview": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "isBinary": {
+          "type": "boolean"
+        },
+        "isImage": {
+          "type": "boolean"
+        },
+        "mimeType": {
+          "type": "string"
+        },
+        "imageDimensions": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "integer"
+            },
+            "height": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "width",
+            "height"
+          ]
+        }
+      },
+      "required": [
+        "content",
+        "isBinary"
+      ]
+    },
+    "DocPreview": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "isBinary": {
+          "type": "boolean"
+        },
+        "mimeType": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "content",
+        "isBinary"
+      ]
+    },
+    "DocPreviewChunk": {
+      "type": "object",
+      "properties": {
+        "contentBase64": {
+          "type": "string"
+        },
+        "bytesRead": {
+          "type": "integer"
+        },
+        "eof": {
+          "type": "boolean"
+        },
+        "size": {
+          "type": "number"
+        },
+        "mtimeMs": {
+          "type": "number"
+        },
+        "ctimeMs": {
+          "type": "number"
+        },
+        "mimeType": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "contentBase64",
+        "bytesRead",
+        "eof",
+        "size",
+        "mtimeMs",
+        "ctimeMs"
+      ]
+    },
+    "FileChunk": {
+      "type": "object",
+      "properties": {
+        "contentBase64": {
+          "type": "string"
+        },
+        "bytesRead": {
+          "type": "integer"
+        },
+        "eof": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "contentBase64",
+        "bytesRead",
+        "eof"
+      ]
+    },
+    "FileStat": {
+      "type": "object",
+      "properties": {
+        "size": {
+          "type": "number"
+        },
+        "isDirectory": {
+          "type": "boolean"
+        },
+        "mtime": {
+          "type": "number"
+        },
+        "ctime": {
+          "type": "number"
+        },
+        "mode": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "size",
+        "isDirectory",
+        "mtime"
+      ]
+    },
+    "FileDirectoryEntry": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "isDirectory": {
+          "type": "boolean"
+        },
+        "isSymlink": {
+          "type": "boolean"
+        },
+        "isGitRepo": {
+          "const": true
+        }
+      },
+      "required": [
+        "name",
+        "isDirectory",
+        "isSymlink"
+      ]
+    },
+    "FileDirectoryPage": {
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FileDirectoryEntry"
+          }
+        },
+        "total": {
+          "type": "integer"
+        },
+        "hasMore": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "entries",
+        "total",
+        "hasMore"
+      ]
+    },
+    "ServerDirectory": {
+      "type": "object",
+      "properties": {
+        "resolvedPath": {
+          "type": "string"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FileDirectoryEntry"
+          }
+        },
+        "pathFlavor": {
+          "enum": [
+            "posix",
+            "win32"
+          ]
+        },
+        "isGitRepo": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "resolvedPath",
+        "entries",
+        "pathFlavor"
+      ]
+    },
+    "TerminalOpenTarget": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "worktree-file"
+            },
+            "provider": {
+              "enum": [
+                "local",
+                "ssh"
+              ]
+            },
+            "relativePath": {
+              "type": "string"
+            },
+            "absolutePath": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "provider",
+            "relativePath",
+            "absolutePath"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "absolute-file"
+            },
+            "provider": {
+              "enum": [
+                "local",
+                "ssh"
+              ]
+            },
+            "absolutePath": {
+              "type": "string"
+            },
+            "grantId": {
+              "type": "string"
+            },
+            "readOnly": {
+              "const": true
+            },
+            "byteLength": {
+              "type": "number"
+            },
+            "binary": {
+              "const": true
+            }
+          },
+          "required": [
+            "kind",
+            "provider",
+            "absolutePath",
+            "grantId"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "unsupported"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ]
+        }
+      ]
+    },
+    "TerminalPathResolution": {
+      "type": "object",
+      "properties": {
+        "worktree": {
+          "type": "string"
+        },
+        "relativePath": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "absolutePath": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "exists": {
+          "type": "boolean"
+        },
+        "isDirectory": {
+          "type": "boolean"
+        },
+        "openTarget": {
+          "$ref": "#/$defs/TerminalOpenTarget"
+        }
+      },
+      "required": [
+        "worktree",
+        "relativePath",
+        "absolutePath",
+        "exists",
+        "isDirectory"
+      ]
+    },
+    "FileMutationOk": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "const": true
+        }
+      },
+      "required": [
+        "ok"
+      ]
+    },
+    "FileWrite": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "unchanged": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "diskConflict": {
+              "enum": [
+                "changed",
+                "missing",
+                "not-utf8"
+              ]
+            }
+          },
+          "required": [
+            "ok",
+            "diskConflict"
+          ]
+        }
+      ]
+    },
+    "DiskPrecondition": {
+      "type": "object",
+      "properties": {
+        "expectedSignature": {
+          "type": "string"
+        },
+        "allowMissing": {
+          "type": "boolean"
+        },
+        "requireLosslessUtf8": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "expectedSignature"
+      ]
+    },
+    "FileWriteIfUnchangedArgs": {
+      "type": "object",
+      "properties": {
+        "worktree": {
+          "type": "string"
+        },
+        "relativePath": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "diskPrecondition": {
+          "$ref": "#/$defs/DiskPrecondition"
+        },
+        "expectedExecutionHostId": {
+          "type": "string"
+        },
+        "expectedSshTargetId": {
+          "type": "string"
+        },
+        "expectedSshConnectionGeneration": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "relativePath",
+        "content",
+        "diskPrecondition"
+      ]
+    },
+    "FileSaveBeginArgs": {
+      "type": "object",
+      "properties": {
+        "worktree": {
+          "type": "string"
+        },
+        "relativePath": {
+          "type": "string"
+        },
+        "totalBytes": {
+          "type": "integer"
+        },
+        "expectedExecutionHostId": {
+          "type": "string"
+        },
+        "expectedSshTargetId": {
+          "type": "string"
+        },
+        "expectedSshConnectionGeneration": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "relativePath",
+        "totalBytes"
+      ]
+    },
+    "FileSaveCommitArgs": {
+      "type": "object",
+      "properties": {
+        "saveId": {
+          "type": "string"
+        },
+        "diskPrecondition": {
+          "$ref": "#/$defs/DiskPrecondition"
+        }
+      },
+      "required": [
+        "saveId"
+      ]
+    },
+    "FileSaveChunkArgs": {
+      "type": "object",
+      "properties": {
+        "saveId": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "contentBase64": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "offset",
+        "contentBase64"
+      ]
+    },
+    "FileSaveAbortArgs": {
+      "type": "object",
+      "properties": {
+        "saveId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId"
+      ]
+    },
+    "files.list": {
+      "$ref": "#/$defs/FileList",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "files.searchPaths": {
+      "$ref": "#/$defs/FileList",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "files.search": {
+      "$ref": "#/$defs/FileSearch",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "files.listAll": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "files.listMarkdownDocuments": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/MarkdownDocument"
+      },
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "files.open": {
+      "$ref": "#/$defs/FileOpen",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.openDiff": {
+      "$ref": "#/$defs/FileOpen",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.read": {
+      "$ref": "#/$defs/FileRead",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "files.readPreview": {
+      "$ref": "#/$defs/FilePreview",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "files.readChatImage": {
+      "$ref": "#/$defs/FilePreview",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.readDocPreview": {
+      "$ref": "#/$defs/DocPreview",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.readDocPreviewChunk": {
+      "$ref": "#/$defs/DocPreviewChunk",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.readChunk": {
+      "$ref": "#/$defs/FileChunk",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.readDir": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FileDirectoryEntry"
+          }
+        },
+        {
+          "$ref": "#/$defs/FileDirectoryPage"
+        }
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "files.browseServerDir": {
+      "$ref": "#/$defs/ServerDirectory",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.resolveTerminalPath": {
+      "$ref": "#/$defs/TerminalPathResolution",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.readTerminalArtifact": {
+      "$ref": "#/$defs/FileRead",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.readTerminalArtifactPreview": {
+      "$ref": "#/$defs/FilePreview",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.statTerminalArtifact": {
+      "$ref": "#/$defs/FileStat",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.readTerminalArtifactChunk": {
+      "$ref": "#/$defs/FileChunk",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.pathsExist": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "exists": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "exists"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "error": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "error"
+            ]
+          }
+        ]
+      },
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "files.stat": {
+      "$ref": "#/$defs/FileStat",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source; seen-live scratch 1.4.301"
+    },
+    "files.unwatch": {
+      "type": "object",
+      "properties": {
+        "unsubscribed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "unsubscribed"
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.formatText": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "skipped"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "formatted"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ]
+        }
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.saveBegin": {
+      "type": "object",
+      "properties": {
+        "saveId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId"
+      ],
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.writeBase64": {
+      "$ref": "#/$defs/FileMutationOk",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.writeBase64Chunk": {
+      "$ref": "#/$defs/FileMutationOk",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.createFile": {
+      "$ref": "#/$defs/FileMutationOk",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.createDir": {
+      "$ref": "#/$defs/FileMutationOk",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.createDirNoClobber": {
+      "$ref": "#/$defs/FileMutationOk",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.commitUpload": {
+      "$ref": "#/$defs/FileMutationOk",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.rename": {
+      "$ref": "#/$defs/FileMutationOk",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.copy": {
+      "$ref": "#/$defs/FileMutationOk",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.delete": {
+      "$ref": "#/$defs/FileMutationOk",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.saveChunk": {
+      "$ref": "#/$defs/FileMutationOk",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.saveAbort": {
+      "$ref": "#/$defs/FileMutationOk",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.writeTerminalArtifact": {
+      "$ref": "#/$defs/FileMutationOk",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.write": {
+      "$ref": "#/$defs/FileWrite",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.writeIfUnchanged": {
+      "$ref": "#/$defs/FileWrite",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.replaceWithUpload": {
+      "$ref": "#/$defs/FileWrite",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    },
+    "files.saveCommit": {
+      "$ref": "#/$defs/FileWrite",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source"
+    }
+  }
+}

@@ -1,0 +1,79 @@
+// fire: whether the on-screen keyboard is up, marked `html[data-keyboard]` for the rules that make room for it.
+// No browser reports the keyboard; the page sees what it does: a text field has focus on a touch screen and the page
+// lost a keyboard's height (the iOS app's web view shrinks; Safari shrinks the visual viewport). A hardware keyboard
+// leaves only its shortcut bar, well under a keyboard's height, so it marks nothing, and a Mac, which hovers, never
+// marks. The keyboard never narrows the page: a change of width (a rotation, a window resized) keeps the mark as it was
+// until the field lets go.
+import { useLayoutEffect, useState } from 'react';
+
+import { TOUCH_QUERY } from './phone';
+
+/** Less than this lost is a shortcut bar or a window's own resize, not the keyboard. */
+export const KEYBOARD_MIN = 150; // ui-gate-ok: a measure of the page in CSS pixels, not a drawn size
+
+export interface KeyboardWatch {
+  /** The page's height before the field took focus (at this width), the tallest since. */
+  tall: number;
+  width: number;
+  up: boolean;
+}
+
+export interface PageNow {
+  touch: boolean;
+  typing: boolean;
+  width: number;
+  height: number;
+}
+
+/** The next state of the watch, from what the page is now. */
+export function watchKeyboard(last: KeyboardWatch | null, now: PageNow): KeyboardWatch {
+  if (!now.touch || !now.typing || last == null) return { tall: now.height, width: now.width, up: false };
+  if (last.width !== now.width) return { tall: last.up ? now.height + KEYBOARD_MIN : now.height, width: now.width, up: last.up };
+  const tall = Math.max(last.tall, now.height);
+  return { tall, width: now.width, up: tall - now.height >= KEYBOARD_MIN };
+}
+
+const typing = (node: Element | null): boolean =>
+  !!node && (node.tagName === 'TEXTAREA' || (node as HTMLElement).isContentEditable
+    || (node.tagName === 'INPUT' && !/^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/i.test((node as HTMLInputElement).type)));
+
+function pageNow(): PageNow {
+  const view = window.visualViewport;
+  return {
+    touch: window.matchMedia(TOUCH_QUERY).matches,
+    typing: typing(document.activeElement),
+    width: window.innerWidth,
+    height: Math.min(window.innerHeight, view ? view.height : window.innerHeight),
+  };
+}
+
+/** Whether the on-screen keyboard is up; marks `html[data-keyboard]` while it is. */
+export function useKeyboard(): boolean {
+  const [up, setUp] = useState(false);
+  useLayoutEffect(() => {
+    if (typeof window.matchMedia !== 'function' || typeof document === 'undefined' || !document.addEventListener) return;
+    let watch: KeyboardWatch | null = null;
+    const update = () => { watch = watchKeyboard(watch, pageNow()); setUp(watch.up); };
+    // Focus moving from one field to the next passes through the page: read it once the next field has it.
+    const away = () => { setTimeout(update, 0); };
+    update();
+    const view = window.visualViewport;
+    window.addEventListener('resize', update);
+    view?.addEventListener('resize', update);
+    document.addEventListener('focusin', update);
+    document.addEventListener('focusout', away);
+    return () => {
+      window.removeEventListener('resize', update);
+      view?.removeEventListener('resize', update);
+      document.removeEventListener('focusin', update);
+      document.removeEventListener('focusout', away);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const root = typeof document === 'undefined' ? null : document.documentElement;
+    if (!root || typeof root.setAttribute !== 'function') return; // a renderer test's stand-in document
+    if (up) root.setAttribute('data-keyboard', '');
+    else root.removeAttribute('data-keyboard');
+  }, [up]);
+  return up;
+}

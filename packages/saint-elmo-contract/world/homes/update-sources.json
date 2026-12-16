@@ -1,0 +1,89 @@
+{
+  "apps": [
+    {
+      "id": "orca", "home": "orca", "name": "Orca", "mechanism": "app-bundle",
+      "releaseRepository": "stablyai/orca",
+      "reason": "Orca’s browser helper still checks for updates. Orca’s desktop app handles downloads and installs.",
+      "sources": ["https://github.com/stablyai/orca/blob/ccd4592634f5aeca03c58b80a36c619432211fa7/src/main/orcad/electron-serve-browser-process.ts#L61-L84", "https://github.com/stablyai/orca/blob/ccd4592634f5aeca03c58b80a36c619432211fa7/src/main/updater/lifecycle/updater-setup.ts#L143-L158", "https://github.com/stablyai/orca/blob/ccd4592634f5aeca03c58b80a36c619432211fa7/src/main/updater/lifecycle/updater-remote-status.ts#L18-L46"]
+    },
+    {
+      "id": "codex", "home": "codex", "name": "Codex CLI", "mechanism": "npm",
+      "packages": ["@openai/codex"], "releasePackage": "@openai/codex",
+      "control": {"kind": "arguments", "values": ["-c", "check_for_update_on_startup=false"]},
+      "reason": "Fire turns off Codex’s startup update prompt. Your package manager can still replace the CLI.",
+      "sources": ["https://github.com/openai/codex/blob/main/codex-rs/config/src/config_toml.rs", "https://developers.openai.com/codex/cli"]
+    },
+    {
+      "id": "chatgpt-codex", "home": "codex", "name": "Codex in ChatGPT", "mechanism": "app-bundle",
+      "cliControl": "codex",
+      "reason": "Fire turns off the CLI’s update prompt. ChatGPT can replace its bundled CLI when it updates.",
+      "sources": ["https://developers.openai.com/codex/app", "https://github.com/openai/codex/blob/main/codex-rs/config/src/config_toml.rs"]
+    },
+    {
+      "id": "claude-code", "home": "claude-code", "name": "Claude Code", "mechanism": "self-updater",
+      "packages": ["@anthropic-ai/claude-code"], "releasePackage": "@anthropic-ai/claude-code",
+      "control": {"kind": "environment", "values": {"DISABLE_AUTOUPDATER": "1"}},
+      "reason": "Fire launches Claude Code with its automatic updater off.",
+      "sources": ["https://code.claude.com/docs/en/env-vars", "https://code.claude.com/docs/en/setup"]
+    },
+    {
+      "id": "copilot", "home": "copilot", "name": "GitHub Copilot CLI", "mechanism": "self-updater",
+      "packages": ["@github/copilot"], "releasePackage": "@github/copilot",
+      "control": {"kind": "arguments", "values": ["--no-auto-update"], "environment": {"COPILOT_AUTO_UPDATE": "false"}},
+      "reason": "Fire turns off automatic updates and stops Copilot from substituting a newer cached build.",
+      "sources": ["https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference"]
+    },
+    {
+      "id": "gemini", "home": "gemini", "name": "Gemini CLI", "mechanism": "self-updater",
+      "packages": ["@google/gemini-cli"], "releasePackage": "@google/gemini-cli",
+      "control": {"kind": "system-settings", "setting": "GEMINI_CLI_SYSTEM_SETTINGS_PATH",
+                  "values": {"enableAutoUpdate": false, "enableAutoUpdateNotification": false}},
+      "reason": "Fire turns off automatic updates and startup update checks for Gemini.",
+      "sources": ["https://geminicli.com/docs/reference/configuration/", "https://github.com/google-gemini/gemini-cli/blob/v0.71.1/packages/cli/src/config/settings.ts"]
+    },
+    {
+      "id": "pi", "home": "pi", "name": "Pi", "mechanism": "npm",
+      "packages": ["@earendil-works/pi-coding-agent", "@mariozechner/pi-coding-agent"],
+      "releasePackage": "@earendil-works/pi-coding-agent",
+      "control": {"kind": "environment", "values": {"PI_OFFLINE": "1"}},
+      "reason": "Fire starts Pi with startup update and package checks off.",
+      "sources": ["https://github.com/earendil-works/pi/blob/main/packages/coding-agent/README.md#telemetry-and-update-checks"]
+    },
+    {
+      "id": "opencode", "home": "opencode", "name": "OpenCode", "mechanism": "self-updater",
+      "packages": ["@opencode/cli", "opencode-ai"], "releasePackage": "@opencode/cli",
+      "control": {"kind": "environment", "values": {"OPENCODE_DISABLE_AUTOUPDATE": "1"}},
+      "reason": "Fire starts OpenCode with its automatic updater off.",
+      "sources": ["https://opencode.ai/docs/config/#autoupdate", "https://github.com/anomalyco/opencode/blob/dev/packages/opencode/src/flag/flag.ts"]
+    },
+    {
+      "id": "hermes", "home": "hermes", "name": "Hermes", "mechanism": "manual",
+      "nativeSetting": "updates.check", "releaseRepository": "NousResearch/hermes-agent",
+      "reason": "Hermes can resume interrupted updates at startup. Its ACP launch has no switch to stop that.",
+      "sources": ["https://hermes-agent.nousresearch.com/docs/getting-started/updating", "https://hermes-agent.nousresearch.com/docs/user-guide/features/acp"]
+    },
+    {
+      "id": "hermes-codex", "home": "codex", "name": "Codex CLI · Hermes", "mechanism": "managed",
+      "cliControl": "codex", "managedBy": "hermes", "program": "codex",
+      "reason": "Hermes manages this copy. Fire can turn off the startup prompt when it launches Codex directly.",
+      "sources": ["https://github.com/openai/codex/blob/main/codex-rs/config/src/config_toml.rs", "https://hermes-agent.nousresearch.com/docs/getting-started/updating"]
+    },
+    {
+      "id": "hermes-claude", "home": "claude-code", "name": "Claude Code · Hermes", "mechanism": "managed",
+      "cliControl": "claude-code", "managedBy": "hermes", "program": "claude",
+      "reason": "Hermes manages this copy. Fire can turn off the updater when it launches Claude Code directly.",
+      "sources": ["https://code.claude.com/docs/en/env-vars", "https://hermes-agent.nousresearch.com/docs/getting-started/updating"]
+    },
+    {
+      "id": "hermes-gemini", "home": "gemini", "name": "Gemini CLI · Hermes", "mechanism": "managed",
+      "cliControl": "gemini", "managedBy": "hermes", "program": "gemini",
+      "reason": "Hermes manages this copy. Fire can turn off the updater when it launches Gemini directly.",
+      "sources": ["https://geminicli.com/docs/reference/configuration/", "https://hermes-agent.nousresearch.com/docs/getting-started/updating"]
+    },
+    {
+      "id": "nod", "home": "nod", "name": "Nod", "mechanism": "app-bundle", "releaseRepository": "n8n-io/nod",
+      "reason": "Fire connects to a running Nod server. Nod’s desktop app manages its own updates.",
+      "sources": ["https://nod.n8n.io/docs/get-started/install-desktop/#update-nod", "https://nod.n8n.io/docs/deploy/desktop-app/"]
+    }
+  ]
+}

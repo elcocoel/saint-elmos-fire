@@ -1,0 +1,33 @@
+{
+  "home": "nod",
+  "provider": "nod",
+  "version": "0.9.8",
+  "sourceCommit": "b8b1be8917d5e1ff857f5a8531f0bdef22c5224b",
+  "families": {
+    "homes": {"entities": ["Home", "AgentKind"], "commands": ["homes.list"], "source": ["AHP initialize"]},
+    "workspaces": {"entities": ["Workspace"], "source": ["GET /api/state"]},
+    "chats": {
+      "entities": ["Chat", "ProviderConversation", "ChatOptions", "Turn", "Item", "Request", "ChildWork"],
+      "commands": ["chats.send", "chats.stop", "chats.approve", "chats.history", "chats.options", "chats.nod.stopTask", "chats.nod.ask"],
+      "events": ["GET /api/world/events"],
+      "source": ["GET /api/state", "GET /api/events", "POST /api/messages", "POST /api/thread/stop", "GET /api/tasks", "POST /api/tasks/:id/stop"],
+      "later": ["Parallel pending turns in the shared chat view", "Questions", "Targeted task replies and controls", "Native older-message paging"]
+    },
+    "agents": {"entities": ["Account", "WorkUsage", "UsageReport"], "source": ["GET /api/models", "GET /api/usage/work", "GET /api/trust"],
+      "later": ["Owner default and task model writes", "Budget policies and pricing tiers"]},
+    "automations": {"entities": ["Automation", "AutomationRun", "AutomationBlueprint"],
+      "commands": ["automations.nod.preview", "automations.nod.runs", "automations.nod.setEnabled", "automations.nod.runNow", "automations.nod.stopRun", "automations.nod.delete", "automations.nod.edit"],
+      "source": ["GET /api/schedules", "GET /api/schedules/ideas", "POST /api/schedules/:id/preview", "GET /api/schedule-runs", "PATCH /api/schedules/:id", "POST /api/schedules/:id/run", "POST /api/schedules/:id/runs/:turnId/stop", "DELETE /api/schedules/:id"],
+      "later": ["Schedule model editor", "Earlier run paging", "Live run activity and chat-message focus", "Ask Nod"]},
+    "settings": {"entities": ["AppSettings", "SettingsScope", "InstructionRule"], "commands": ["settings.nod.update"],
+      "source": ["GET /api/configuration", "GET /api/session", "GET /api/preferences", "GET /api/models", "GET /api/speech", "GET /api/memory", "GET /api/computer-use", "PATCH /api/account", "PATCH /api/preferences", "PATCH /api/memory"],
+      "later": ["Native permission prompts and devices", "Model and voice setup", "Memory editor and import/export", "Privacy and local-files consent"]},
+    "files": {"later": ["Authenticated artifact download, uploads and workspace command log"]},
+    "screens": {"later": ["Browser handoff"]},
+    "connector": {"entities": ["ServiceIntegration", "MessagingPlatform"],
+      "source": ["GET /api/apps", "GET /api/apps/catalog", "GET /api/channels", "GET /api/channel-settings"],
+      "later": ["App sign-in and account management", "Channel pairing, reconnect and disconnect"]},
+    "orchestration": {"later": ["Public helper lifecycle and parent/run linkage"],
+      "out": ["Orca dispatches and control-plane runs have no Nod equivalent."]}
+  }
+}

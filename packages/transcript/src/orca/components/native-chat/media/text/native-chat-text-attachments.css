@@ -1,0 +1,160 @@
+/* Ported from stablyai/orca @ ccd4592: the look of media/text/NativeChatTextAttachments.tsx (each file an outline sm
+ * Button after the words), NativeChatTextAttachmentPreview.tsx (shadcn DialogContent h-[88vh], max-h 100vh - 2rem,
+ * w 100vw - 2rem, max-w-6xl, flex-col, p-6 gap-4, rounded, bordered, shadow; the header mr-8 with a truncated title
+ * and the size line under it, muted; the corner close; a wrapping row of outline sm buttons, gap-2, a ghost Cancel;
+ * the notes text-sm, muted) and AttachmentTextScrollView.tsx (the viewport min-h-0 flex-1 overflow-hidden; the
+ * probe and the scroller whitespace-pre font-mono text-sm, the probe px-4 and invisible; rows whitespace-pre).
+ * MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
+ * Changes: every value is a Fire token, in the overlay language the viewer and hand-off dialog ports use: the
+ * scrim --surface-overlay, the overlay surface, edge, radius, shadow and panel padding, the title an overlay label,
+ * the size line and notes --type-item-secondary, the buttons 24 px overlay controls (as the hand-off dialog's), the
+ * text in Fire's mono at the item size (Orca's font-mono text-sm; text-sm is --type-item, as in the other ports). Sizes: 88% of the window as the viewer's 90%; Orca's 2rem margins --space-8;
+ * max-w-6xl (72rem) is three overlay panels.
+ * The transcript's files are not Orca's outline buttons but small cards: the inter-agent card's
+ * tokens (native-chat-notices.css .fm-agent-card: --edge, --radius-control, --row-fill, the head's padding and
+ * gap, the avatar's 24 px round --tint glyph in --text-secondary, its focus ring), with the name in the item tone and
+ * the path in the secondary tone and type. Nothing new. */
+
+.fm-text-attachments {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.compact-transcript-content .fm-text-attachments {
+  padding-block: var(--fm-transcript-box-inset);
+  gap: calc(2 * var(--fm-transcript-box-inset));
+  margin-block-start: 0;
+}
+
+.fm-file-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  padding: calc(var(--space-1) * 1.5) var(--space-3);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-control);
+  background: var(--row-fill);
+  color: var(--type-item-tone);
+  font: var(--type-item);
+}
+/* The whole card opens the file; what sits on it lets clicks through, except the path line. */
+.fm-file-card-open {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  cursor: pointer;
+}
+.fm-file-card-open:focus-visible { outline: 0; box-shadow: inset 0 0 0 var(--stroke-heavy) var(--border-focus); }
+.fm-file-card-icon,
+.fm-file-card-name { pointer-events: none; }
+.fm-file-card-icon {
+  display: flex;
+  width: var(--space-6);
+  height: var(--space-6);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-full);
+  background: var(--tint);
+  color: var(--text-secondary);
+}
+.fm-file-card-icon svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-file-card-words { display: flex; min-width: 0; flex: 1; flex-direction: column; align-items: flex-start; }
+.fm-file-card-name,
+.fm-file-card-path {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fm-file-card-name { color: var(--type-item-tone); }
+.fm-file-card-path {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+  text-align: left;
+  cursor: copy;
+}
+.fm-file-card-path:hover { color: var(--type-item-tone); }
+.fm-file-card-path:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+
+.fm-text-button {
+  display: inline-flex;
+  height: var(--overlay-control-height);
+  min-width: var(--overlay-control-height);
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  overflow: hidden;
+  padding: 0 var(--space-2);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fm-text-button:hover:not(:disabled) { background: var(--overlay-item-hover); }
+.fm-text-button:focus-visible,
+.fm-text-scroll:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-text-button:disabled { opacity: var(--opacity-disabled); cursor: default; }
+.fm-text-button--ghost { border-color: transparent; }
+
+/* The preview is a window (overlay.css .fm-backdrop, .fm-window, .fm-window-head); its body below. */
+.fm-text-dialog {
+  width: calc(100% - var(--space-8));
+  max-width: calc(var(--overlay-width-panel) * 3);
+  height: 88%;
+  max-height: calc(100% - var(--space-8));
+  min-height: 0;
+}
+.fm-text-dialog > :not(.fm-window-head) { margin-inline: var(--overlay-panel-padding); }
+.fm-text-dialog > .fm-window-head + * { margin-top: var(--overlay-panel-padding); }
+.fm-text-dialog > * + :not(.fm-window-head) { margin-top: var(--space-3); }
+.fm-text-dialog > :last-child { margin-bottom: var(--overlay-panel-padding); }
+.fm-text-description { align-self: center; overflow: hidden; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); text-overflow: ellipsis; white-space: nowrap; }
+
+.fm-text-actions { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.fm-text-note { flex-shrink: 0; margin: 0; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+.fm-text-error { display: flex; flex-shrink: 0; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.fm-text-error p { margin: 0; }
+
+.fm-text-viewport {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+.fm-text-probe {
+  position: absolute;
+  padding: 0 var(--space-4);
+  font: var(--type-item);
+  font-family: var(--font-mono);
+  pointer-events: none;
+  visibility: hidden;
+  white-space: pre;
+}
+.fm-text-scroll {
+  overflow: auto;
+  color: var(--text-primary);
+  font: var(--type-item);
+  font-family: var(--font-mono);
+  white-space: pre;
+}
+.fm-text-row { white-space: pre; }

@@ -1,0 +1,22 @@
+/* Fire host file. Replaces next/font/local in
+ * the original page's layout, from Saint Elmo Systems:
+ * the same eight TTFs at the same weights, display: swap, published under the
+ * same three CSS variables the generated tokens read (--font-syne, --font-dm-sans,
+ * --font-dm-mono). The files are served from /fonts/ (public/fonts). */
+
+@font-face { font-family: 'Syne'; src: url('/fonts/Syne-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Syne'; src: url('/fonts/Syne-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Syne'; src: url('/fonts/Syne-SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Syne'; src: url('/fonts/Syne-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Syne'; src: url('/fonts/Syne-ExtraBold.ttf') format('truetype'); font-weight: 800; font-style: normal; font-display: swap; }
+
+@font-face { font-family: 'DM Sans'; src: url('/fonts/DMSans-Regular.ttf') format('truetype'); font-weight: 100 900; font-style: normal; font-display: swap; }
+
+@font-face { font-family: 'DM Mono'; src: url('/fonts/DMMono-Light.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'DM Mono'; src: url('/fonts/DMMono-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; font-display: swap; }
+
+:root {
+  --font-syne: 'Syne';
+  --font-dm-sans: 'DM Sans';
+  --font-dm-mono: 'DM Mono';
+}

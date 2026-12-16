@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "network",
+  "$defs": {
+    "Object_1": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "tunnelGeneration": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "tunnelGeneration"
+      ]
+    },
+    "Object_2": {
+      "type": "object",
+      "properties": {
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "const": "network.browserTunnel.window.v2"
+          }
+        },
+        "type": {
+          "type": "string"
+        },
+        "tunnelGeneration": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "tunnelGeneration"
+      ]
+    },
+    "network.browserTunnel": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_1"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "closed"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Object_2"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "ready"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        }
+      ],
+      "x-kind": "stream-frame",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/browser/browser-network-tunnel.ts:30",
+      "x-bundle-offset": 12075087
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1, "home": "nod", "section": "apps", "kind": "gallery",
+  "source": "https://github.com/n8n-io/nod/blob/nod-v0.9.8/src/web/pages/apps.tsx",
+  "families": ["connector"],
+  "header": {
+    "title": "Apps", "refresh": "Refresh apps",
+    "search": {"label": "Search apps", "fields": ["name", "description"]},
+    "filter": {"label": "Apps", "field": "group", "tabs": true, "all": "All",
+      "options": [{"label": "Connected", "value": "Connected"}]},
+    "facets": [{"id": "category", "label": "Category", "all": "All categories", "field": "categories"}]
+  },
+  "collections": [{"id": "apps", "entity": "serviceIntegration", "family": "connector",
+    "row": {"title": "name", "fallback": "App", "excerpt": "description",
+      "meta": [{"label": "Accounts", "field": "connectionCount", "format": "count", "suffix": " accounts",
+        "when": {"field": "connectionCount", "greaterThan": 0}}]}}],
+  "detail": {"placement": "center", "fields": [
+    {"label": "Status", "field": "status", "format": "text"},
+    {"label": "Accounts", "field": "connectionCount", "format": "count"},
+    {"label": "Categories", "field": "categories", "format": "text-list"}
+  ], "blocks": [{"id": "description", "label": "Description", "kind": "text", "field": "description"}]},
+  "actions": [],
+  "states": {"loading": "Loading apps…", "empty": "No apps are available.", "noMatches": "No apps found.",
+    "unavailable": "Nod could not load its apps.", "previewEmpty": "Select an app.", "actionFailed": "Nod could not complete the action."},
+  "gallery": {"card": {"image": "icon", "badges": [
+    {"id": "unavailable", "label": "Sign-in unavailable", "when": {"field": "status", "in": ["Sign-in unavailable"]}, "tone": "warning"},
+    {"id": "reconnect", "label": "Sign-in required", "when": {"field": "status", "in": ["Sign-in required"]}, "tone": "warning"}
+  ]}, "shelves": {"field": "group", "order": ["Connected", "More"]}, "pageSize": 32, "columns": 2}
+}

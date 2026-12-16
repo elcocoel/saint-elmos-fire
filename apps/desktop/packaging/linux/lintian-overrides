@@ -1,0 +1,12 @@
+# Fire's .deb is a third-party package, laid out like Google Chrome's and VS Code's: the Electron app whole in /opt.
+fire-desktop: dir-or-file-in-opt *
+# Electron's own prebuilt binaries and the libraries Chromium links in, shipped as Electron releases them.
+fire-desktop: embedded-library *
+fire-desktop: unstripped-binary-or-object *
+# The shell's broker, compiled for the Python 3.12.13 uv installs; it is never run from source.
+fire-desktop: package-installs-python-bytecode [opt/Fire/resources/broker.pyc]
+# Fields fpm writes into every package it builds.
+fire-desktop: unknown-field License
+fire-desktop: unknown-field Vendor
+# fpm gzips the changelog itself and can't write a zero mtime (its deb.rb refuses SOURCE_DATE_EPOCH=0).
+fire-desktop: package-contains-timestamped-gzip * [usr/share/doc/fire-desktop/changelog.gz]

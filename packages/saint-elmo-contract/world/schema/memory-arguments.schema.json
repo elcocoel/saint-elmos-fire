@@ -1,0 +1,11 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"memory-arguments.schema.json",
+  "$defs":{
+    "Read":{"type":"object","required":["workspace"],"additionalProperties":false,
+      "properties":{"workspace":{"type":"string","x-world-kind":"workspace"}}},
+    "Preview":{"type":"object","required":["entries"],"properties":{
+      "entries":{"type":"array","items":{"type":"object","required":["role","text"],
+        "properties":{"role":{"const":"memory","type":"string"},"text":{"type":"string"}}}}}}
+  }
+}

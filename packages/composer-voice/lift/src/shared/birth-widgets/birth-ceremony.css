@@ -1,0 +1,536 @@
+/* Birth ceremony chrome. Tokens only — zero literals (Doctrine 11). The rail is
+   deliberately quiet: status is structural (an eyebrow word, a left rule, a
+   weight), never a coloured chip; straw (--accent) is the only chromatic accent
+   and burgundy (--status-error) is danger-only. */
+
+/* WidgetDock adds a resolver identity wrapper per child. The ceremony's children
+   are one vertical column owned by the aside, so the wrappers must not introduce
+   geometry of their own. */
+[data-widget="birth-progression"],
+[data-widget="birth-moment"],
+[data-widget="birth-threshold"],
+[data-widget="birth-becoming-bar"] {
+  display: contents;
+}
+
+.se-birth-ceremony {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--s5);
+  overflow-y: auto;
+  padding: var(--s5);
+  background: var(--surface-card);
+}
+
+.se-birth-eyebrow {
+  font-family: var(--tracked-font-family), var(--font-display), sans-serif;
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.se-birth-portrait {
+  flex: none;
+}
+
+/* ---------- the compact ceremony: one line above the composer ---------- */
+
+.se-birth-ceremony-bar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+
+.se-birth-bar {
+  display: flex;
+  min-height: var(--s8);
+  align-items: center;
+  gap: var(--s3);
+  border-top: 1px solid var(--border-subtle);
+  padding: var(--s2) var(--s3);
+  background: var(--surface-card);
+}
+
+.se-birth-bar__open {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: var(--s3);
+  background: transparent;
+  text-align: left;
+}
+
+.se-birth-bar__marks {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.se-birth-bar__mark {
+  width: var(--s2);
+  height: var(--s2);
+  border: 1px solid var(--text-tertiary);
+  border-radius: var(--radius-full);
+}
+
+.se-birth-bar__mark[data-state="forming"] {
+  border-color: var(--accent);
+}
+
+.se-birth-bar__mark[data-state="settled"] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.se-birth-bar__mark[data-focus] {
+  box-shadow: 0 0 0 2px rgb(var(--accent-rgb) / 0.28);
+}
+
+.se-birth-bar__body {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--s2);
+}
+
+.se-birth-bar__count {
+  flex: none;
+  font-family: var(--tracked-font-family), var(--font-display), sans-serif;
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.se-birth-bar__question {
+  overflow: hidden;
+  font-family: var(--body-small-family), var(--font-display), sans-serif;
+  font-size: var(--body-small-size);
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.se-birth-bar__chevron {
+  flex: none;
+  font-family: var(--font-display);
+  color: var(--text-tertiary);
+}
+
+.se-birth-bar__confirm {
+  flex: none;
+  border: 1px solid var(--cta);
+  border-radius: var(--radius-sm);
+  padding: var(--s1) var(--s3);
+  background: var(--cta);
+  font-family: var(--tracked-font-family), var(--font-display), sans-serif;
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  color: var(--cta-text);
+}
+
+.se-birth-bar__working {
+  flex: none;
+  font-family: var(--tracked-font-family), var(--font-display), sans-serif;
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+/* The sheet reuses the rail column verbatim — one ceremony, two mounts. */
+.se-compact-sheet .se-birth-ceremony {
+  padding: var(--s4) var(--s5) var(--s5);
+  background: transparent;
+}
+
+/* ---------- the invitation ---------- */
+
+.se-birth-invitation {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s4);
+  border-left: 2px solid var(--accent);
+  padding-left: var(--s4);
+}
+
+.se-birth-invitation__body {
+  max-width: var(--composition-reading);
+  font-family: var(--body-medium-family), var(--font-display), sans-serif;
+  font-size: var(--body-medium-size);
+  line-height: var(--line-spacing-body);
+  color: var(--text-primary);
+}
+
+/* ---------- the progression rail ---------- */
+
+.se-birth-progression {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.se-birth-progression__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.se-birth-progression__count {
+  font-family: var(--tracked-font-family), var(--font-display), sans-serif;
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.se-birth-progression__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  list-style: none;
+}
+
+.se-birth-moment-row {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: var(--s3);
+  border-left: 2px solid var(--border-subtle);
+  padding: var(--s2) var(--s3);
+  background: transparent;
+  text-align: left;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.se-birth-moment-row:hover {
+  border-left-color: var(--accent);
+}
+
+.se-birth-moment-row[data-active] {
+  border-left-color: var(--accent);
+  background: rgb(var(--accent-rgb) / 0.06);
+}
+
+.se-birth-moment-row__mark {
+  margin-top: var(--s1);
+  width: var(--s2);
+  height: var(--s2);
+  flex: none;
+  border: 1px solid var(--text-tertiary);
+  border-radius: var(--radius-full);
+}
+
+.se-birth-moment-row[data-state="forming"] .se-birth-moment-row__mark {
+  border-color: var(--accent);
+}
+
+.se-birth-moment-row[data-state="settled"] .se-birth-moment-row__mark {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.se-birth-moment-row__body {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.se-birth-moment-row__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  font-family: var(--body-semibold-family), var(--font-display), sans-serif;
+  font-size: var(--body-small-size);
+  color: var(--text-primary);
+}
+
+.se-birth-claim {
+  font-family: var(--tracked-font-family), var(--font-display), sans-serif;
+  font-size: var(--tracked-font-size);
+  font-style: normal;
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.se-birth-moment-row__summary {
+  overflow: hidden;
+  font-family: var(--body-small-family), var(--font-display), sans-serif;
+  font-size: var(--body-small-size);
+  line-height: var(--line-spacing-body);
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.se-birth-moment-row__state {
+  flex: none;
+  font-family: var(--tracked-font-family), var(--font-display), sans-serif;
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.se-birth-moment-row[data-state="settled"] .se-birth-moment-row__state {
+  color: var(--text-secondary);
+}
+
+/* ---------- one opened moment ---------- */
+
+.se-birth-moment {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  border-left: 2px solid var(--accent);
+  padding-left: var(--s4);
+}
+
+.se-birth-moment__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.se-birth-moment__question {
+  font-family: var(--body-medium-family), var(--font-display), sans-serif;
+  font-size: var(--body-medium-size);
+  line-height: var(--line-spacing-body);
+  color: var(--text-primary);
+}
+
+.se-birth-moment__empty,
+.se-birth-moment__missing {
+  font-family: var(--body-small-family), var(--font-display), sans-serif;
+  font-size: var(--body-small-size);
+  line-height: var(--line-spacing-body);
+  color: var(--text-tertiary);
+}
+
+.se-birth-moment__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.se-birth-fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.se-birth-fact__key {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  font-family: var(--tracked-font-family), var(--font-display), sans-serif;
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.se-birth-fact__source {
+  font-style: normal;
+  color: var(--text-tertiary);
+}
+
+.se-birth-fact__note {
+  font-family: var(--body-small-family), var(--font-display), sans-serif;
+  font-size: var(--body-small-size);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text-tertiary);
+}
+
+.se-birth-ranked {
+  display: grid;
+  gap: var(--s2);
+}
+
+.se-birth-fact__source[data-source="operator"] {
+  color: var(--accent);
+}
+
+.se-birth-fact__read {
+  font-family: var(--body-small-family), var(--font-display), sans-serif;
+  font-size: var(--body-small-size);
+  line-height: var(--line-spacing-body);
+  color: var(--text-primary);
+}
+
+.se-birth-fact__hint {
+  font-family: var(--body-small-family), var(--font-display), sans-serif;
+  font-size: var(--body-small-size);
+  line-height: var(--line-spacing-body);
+  color: var(--text-tertiary);
+}
+
+.se-birth-input {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--s2) var(--s3);
+  background: var(--background);
+  font-family: var(--body-small-family), var(--font-display), sans-serif;
+  font-size: var(--body-small-size);
+  color: var(--text-primary);
+}
+
+.se-birth-input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.se-birth-input--long {
+  font-family: var(--font-mono);
+  font-size: var(--mono-small-size);
+  line-height: var(--line-spacing-body);
+  resize: vertical;
+}
+
+/* ---------- the threshold ---------- */
+
+.se-birth-threshold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--s4);
+}
+
+.se-birth-threshold__issue {
+  border-left: 2px solid var(--status-warning);
+  padding-left: var(--s3);
+  font-family: var(--body-small-family), var(--font-display), sans-serif;
+  font-size: var(--body-small-size);
+  line-height: var(--line-spacing-body);
+  color: var(--text-secondary);
+}
+
+.se-birth-threshold__notice {
+  border-left: 2px solid var(--status-error);
+  padding-left: var(--s3);
+  font-family: var(--body-small-family), var(--font-display), sans-serif;
+  font-size: var(--body-small-size);
+  line-height: var(--line-spacing-body);
+  color: var(--status-error);
+}
+
+.se-birth-confirm {
+  border: 1px solid var(--cta);
+  border-radius: var(--radius-sm);
+  padding: var(--s3) var(--s4);
+  background: var(--cta);
+  font-family: var(--tracked-font-family), var(--font-display), sans-serif;
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  color: var(--cta-text);
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.se-birth-confirm:hover:not(:disabled) {
+  border-color: var(--cta-hover);
+  background: var(--cta-hover);
+}
+
+.se-birth-confirm:disabled {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--text-tertiary);
+}
+
+.se-birth-threshold__vow {
+  font-family: var(--body-small-family), var(--font-display), sans-serif;
+  font-size: var(--body-small-size);
+  line-height: var(--line-spacing-body);
+  color: var(--text-tertiary);
+}
+
+/* ---------- arrival and next actions ---------- */
+
+.se-birth-arrival {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.se-birth-arrival__name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s3);
+  font-family: var(--heading-large-family), var(--font-display), sans-serif;
+  font-size: var(--heading-large-size);
+  line-height: var(--line-spacing-body);
+  color: var(--text-primary);
+}
+
+.se-birth-arrival__name span {
+  font-family: var(--tracked-font-family), var(--font-display), sans-serif;
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-label);
+  color: var(--accent);
+}
+
+.se-birth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.se-birth-action {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--s3) var(--s4);
+  background: transparent;
+  text-align: left;
+  transition: border-color 150ms ease;
+}
+
+.se-birth-action:hover {
+  border-color: var(--accent);
+}
+
+.se-birth-action[data-tone="primary"] {
+  border-color: var(--cta);
+  background: var(--cta);
+}
+
+.se-birth-action[data-tone="primary"] .se-birth-action__label,
+.se-birth-action[data-tone="primary"] .se-birth-action__detail {
+  color: var(--cta-text);
+}
+
+.se-birth-action[data-tone="warning"] {
+  border-color: var(--status-warning);
+}
+
+.se-birth-action__label {
+  font-family: var(--tracked-font-family), var(--font-display), sans-serif;
+  font-size: var(--tracked-font-size);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.se-birth-action__detail {
+  font-family: var(--body-small-family), var(--font-display), sans-serif;
+  font-size: var(--body-small-size);
+  line-height: var(--line-spacing-body);
+  color: var(--text-secondary);
+}

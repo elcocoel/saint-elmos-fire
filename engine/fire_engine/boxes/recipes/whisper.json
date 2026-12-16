@@ -1,0 +1,122 @@
+{
+  "id": "whisper",
+  "label": "Whisper large-v3-turbo (8-bit)",
+  "kind": "ears",
+  "venv": "asr-latest",
+  "files": [
+    {
+      "source": "hf",
+      "repo": "mlx-community/whisper-large-v3-turbo-asr-8bit",
+      "rev": "f0fca477e0a885ef4a61088d6cbbc8fc25e53268",
+      "path": "added_tokens.json",
+      "size": 34648,
+      "sha256": "3c51f66c4c21f9e126970078f11ae77a78c74aee8df606ee9daba86e467108e0"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/whisper-large-v3-turbo-asr-8bit",
+      "rev": "f0fca477e0a885ef4a61088d6cbbc8fc25e53268",
+      "path": "config.json",
+      "size": 1506,
+      "sha256": "9a0fa244c2ddc59048da5da250655c20cdc5c161204feaae7298d98e9ed838bb"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/whisper-large-v3-turbo-asr-8bit",
+      "rev": "f0fca477e0a885ef4a61088d6cbbc8fc25e53268",
+      "path": "generation_config.json",
+      "size": 3772,
+      "sha256": "cce11bfe3aaa6ae9e072ea2637caaec8795e68d9b67e655a5af16ee509681a4c"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/whisper-large-v3-turbo-asr-8bit",
+      "rev": "f0fca477e0a885ef4a61088d6cbbc8fc25e53268",
+      "path": "merges.txt",
+      "size": 493869,
+      "sha256": "2df2990a395e35e8dfbc7511e08c12d56018d8d04691e0133e5d63b21e154dc6"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/whisper-large-v3-turbo-asr-8bit",
+      "rev": "f0fca477e0a885ef4a61088d6cbbc8fc25e53268",
+      "path": "model.safetensors",
+      "size": 863658987,
+      "sha256": "9564a6a5d66637e9207234f6c17ea583162c4edc35fd44a087e37768bf5ffc5b"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/whisper-large-v3-turbo-asr-8bit",
+      "rev": "f0fca477e0a885ef4a61088d6cbbc8fc25e53268",
+      "path": "model.safetensors.index.json",
+      "size": 68118,
+      "sha256": "e7e2059e00a17e2964de92c47aaf1475bdc9edab8937a578bc21cb6a6f01d37a"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/whisper-large-v3-turbo-asr-8bit",
+      "rev": "f0fca477e0a885ef4a61088d6cbbc8fc25e53268",
+      "path": "normalizer.json",
+      "size": 52666,
+      "sha256": "bf1c507dc8724ca9cf9903640dacfb69dae2f00edee4f21ceba106a7392f26dd"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/whisper-large-v3-turbo-asr-8bit",
+      "rev": "f0fca477e0a885ef4a61088d6cbbc8fc25e53268",
+      "path": "preprocessor_config.json",
+      "size": 340,
+      "sha256": "7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/whisper-large-v3-turbo-asr-8bit",
+      "rev": "f0fca477e0a885ef4a61088d6cbbc8fc25e53268",
+      "path": "special_tokens_map.json",
+      "size": 2186,
+      "sha256": "baea4ea09372eb4fca86b4e4346139fd73cb807d5087e9de0948e971739c3e74"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/whisper-large-v3-turbo-asr-8bit",
+      "rev": "f0fca477e0a885ef4a61088d6cbbc8fc25e53268",
+      "path": "tokenizer.json",
+      "size": 2710337,
+      "sha256": "297b13372ac43916285644fb9687add3cc62ee2a1adb60da3dc25cc94c1871fd"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/whisper-large-v3-turbo-asr-8bit",
+      "rev": "f0fca477e0a885ef4a61088d6cbbc8fc25e53268",
+      "path": "tokenizer_config.json",
+      "size": 282843,
+      "sha256": "844b642c73a91359722f47b35705f7174686df33d252695d8572cf9ac03a6389"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/whisper-large-v3-turbo-asr-8bit",
+      "rev": "f0fca477e0a885ef4a61088d6cbbc8fc25e53268",
+      "path": "vocab.json",
+      "size": 1036558,
+      "sha256": "e2aa043ef015641d363d8288e7c241c85e36a5c761fb303598e0710233344387"
+    }
+  ],
+  "steps": [],
+  "check": {
+    "kind": "transcribe",
+    "clip": "check.wav",
+    "expect": [
+      "ready",
+      "listen"
+    ],
+    "model": "mlx-community/whisper-large-v3-turbo-asr-8bit",
+    "language": "en"
+  },
+  "licences": [
+    {
+      "name": "Whisper large-v3-turbo (OpenAI; mlx-community's 8-bit conversion lists none)",
+      "licence": "MIT",
+      "url": "https://huggingface.co/openai/whisper-large-v3-turbo"
+    }
+  ]
+}

@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "settings-form.schema.json",
+  "title": "Settings form",
+  "type": "object",
+  "required": ["version", "home", "section", "kind", "families", "title", "source", "groups"],
+  "not": {"anyOf": [{"required": ["inventory", "commit"]}, {"required": ["inventory", "batch"]}]},
+  "if": {"required": ["fieldsFrom"]},
+  "then": {"properties": {"groups": {"maxItems": 0}}},
+  "else": {"properties": {"groups": {"minItems": 1}}},
+  "additionalProperties": false,
+  "properties": {
+    "version": {"const": 1},
+    "home": {"$ref": "world.schema.json#/$defs/HomeId"},
+    "section": {"type": "string", "minLength": 1},
+    "kind": {"const": "settings-form"},
+    "families": {"const": ["settings"]},
+    "title": {"type": "string", "minLength": 1},
+    "source": {"type": "string", "format": "uri", "pattern": "^https://"},
+    "scopeLabel": {"type": "string"},
+    "scope": {"const": "workspace"},
+    "categoryLabel": {"type": "string"},
+    "navigationLabel": {"type": "string", "minLength": 1},
+    "defaultPage": {"type": "string", "minLength": 1},
+    "titleFromScope": {"const": true},
+    "pages": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "label", "description", "icon", "category", "groups"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "label": {"type": "string", "minLength": 1},
+        "description": {"type": "string"},
+        "category": {"type": "string", "minLength": 1},
+        "icon": {"enum": ["agents", "accounts", "general", "git", "terminal", "chat", "ssh", "privacy", "advanced", "experimental", "plugins"]},
+        "groups": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+      }
+    }},
+    "excludedSettings": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["id", "label", "page", "ownership", "reason"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "label": {"type": "string", "minLength": 1},
+        "page": {"type": "string", "minLength": 1},
+        "ownership": {"enum": ["unified", "omitted"]},
+        "reason": {"type": "string", "minLength": 1}
+      }
+    }},
+    "fieldNavigation": {"type": "object", "additionalProperties": false, "required": ["label"],
+      "properties": {"label": {"type": "string", "minLength": 1}, "mark": {"type": "boolean"}}},
+    "searchLabel": {"type": "string"},
+    "resetLabel": {"type": "string"},
+    "configuredOnly": {"type": "boolean"},
+    "emptyLabel": {"type": "string"},
+    "note": {"type": "string"},
+    "inventory": {"type": "string", "minLength": 1},
+    "workspaceScoped": {"type": "boolean"},
+    "commit": {
+      "type": "object",
+      "required": ["command", "mode", "label"],
+      "additionalProperties": false,
+      "properties": {"command": {"type": "string"}, "mode": {"enum": ["immediate", "scope"]}, "label": {"type": "string"}}
+    },
+    "batch": {
+      "type": "object", "additionalProperties": false,
+      "required": ["command", "label", "confirm"],
+      "properties": {
+        "command": {"type": "string", "minLength": 1},
+        "label": {"type": "string", "minLength": 1},
+        "confirm": {"type": "string", "minLength": 1}
+      }
+    },
+    "fieldsFrom": {"const": "app", "description": "The fields, groups and pages come from the installed app at launch (the engine's settingsForm row); this file holds only the page-level text, and its groups are empty."},
+    "groups": {"type": "array", "items": {
+      "type": "object", "required": ["id", "fields"], "additionalProperties": false,
+      "properties": {"id": {"type": "string"}, "label": {"type": "string"},
+        "description": {"type": "string"},
+        "collapsed": {"const": true},
+        "inline": {"const": true},
+        "presentation": {"enum": ["ssh-hosts", "project-hosts"]},
+        "fields": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/Field"}}}
+    }}
+  },
+  "$defs": {
+    "ShownValue": {"description": "A value as the app wrote it: a form value, or for a json field any map or list (read-only).",
+      "anyOf": [{"$ref": "#/$defs/Value"}, {"type": ["object", "array"]}]},
+    "Value": {"anyOf": [
+      {"type": ["string", "boolean", "number"]},
+      {"type": "array", "items": {"type": "string"}, "maxItems": 100}
+    ]},
+    "Option": {"type": "object", "required": ["label", "value"], "additionalProperties": false,
+      "properties": {"label": {"type": "string"}, "value": {"type": ["string", "boolean", "number"]}}},
+    "Field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "label", "help"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*)*$"},
+        "kind": {"enum": ["toggle", "choice", "text", "number", "path", "list", "multiline", "records", "handoff", "file", "namedList", "color", "agentPicker", "json"]},
+        "label": {"type": "string"},
+        "help": {"type": "string"},
+        "default": {"$ref": "#/$defs/ShownValue"},
+        "options": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/Option"}},
+        "allowCustom": {"const": true},
+        "dependsOn": {"type": "string", "minLength": 1},
+        "optionsFromReading": {"const": true},
+        "optionSearch": {"type": "string", "minLength": 1},
+        "minimum": {"type": "number"},
+        "maximum": {"type": "number"},
+        "integer": {"type": "boolean"},
+        "pattern": {"type": "string", "format": "regex"},
+        "restart": {"type": "boolean"},
+        "mark": {"type": "boolean"},
+        "unified": {"enum": ["mcp", "notifications", "terminal"]},
+        "access": {"enum": ["read-only", "batch"]},
+        "platform": {"const": "windows"},
+        "presentation": {"enum": ["segments", "picker", "shell-arguments", "development-folders", "host-locations"]},
+        "stacked": {"const": true},
+        "wide": {"const": true},
+        "detailFor": {"type": "string", "minLength": 1},
+        "lockReason": {"type": "string", "minLength": 1},
+        "batchMultiplier": {"type": "integer", "minimum": 1},
+        "batchReset": {"type": "string", "minLength": 1},
+        "variables": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*$"}},
+        "unsetLabel": {"type": "string"},
+        "unit": {"type": "string"},
+        "visibleWhen": {"type": "object", "additionalProperties": false, "required": ["field"],
+          "oneOf": [{"required": ["equals"]}, {"required": ["present"]}],
+          "properties": {"field": {"type": "string"}, "equals": {"type": ["string", "boolean", "number"]}, "present": {"const": true}}},
+        "allowEmpty": {"type": "boolean"},
+        "confirm": {"type": "string", "minLength": 1},
+        "scopes": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
+        "instruction": {"type": "string"},
+        "launch": {"type":"object","additionalProperties":false,"required":["command","label"],
+                   "properties":{"command":{"type":"string","minLength":1},"label":{"type":"string","minLength":1}}}
+      },
+      "allOf": [
+        {"if": {"properties": {"kind": {"const": "choice"}}},
+         "then": {"oneOf": [{"required": ["options"]}, {"required": ["optionsFromReading"]}]},
+         "else": {"not": {"anyOf": [{"required": ["options"]}, {"required": ["optionsFromReading"]}, {"required": ["optionSearch"]}]}}},
+        {"if": {"required": ["presentation"], "properties": {"presentation": {"enum": ["shell-arguments", "development-folders", "host-locations"]}}},
+         "then": {"properties": {"kind": {"const": "list"}}}},
+        {"if": {"properties": {"kind": {"const": "handoff"}}}, "then": {"required": ["instruction"], "not": {"required": ["default"]}}, "else": {"not": {"anyOf":[{"required":["instruction"]},{"required":["launch"]}]}}}
+      ]
+    },
+    "Reading": {
+      "type": "object", "additionalProperties": false, "required": ["state"],
+      "properties": {
+        "state": {"enum": ["set", "unset", "managed", "unavailable", "read-only"]},
+        "stored": {"type": "boolean"},
+        "hidden": {"const": true},
+        "value": {"$ref": "#/$defs/ShownValue"},
+        "detail": {"type": "string"},
+        "source": {"type": "string"},
+        "options": {"type": "array", "items": {"$ref": "#/$defs/Option"}},
+        "choicesByValue": {"type": "object", "additionalProperties": {"type": "array", "items": {"$ref": "#/$defs/Option"}}},
+        "hostList": {"type": "object", "additionalProperties": false, "required": ["windows", "targets"],
+          "properties": {"windows": {"type": "boolean"}, "targets": {"type": "array", "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "editable"],
+            "properties": {"id": {"type": "string"}, "editable": {"type": "boolean"}, "configAlias": {"type": "string"}}
+          }}}
+        },
+        "hostLocations": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["id", "host", "label", "editable"],
+          "properties": {"id": {"type": "string"}, "host": {"type": "string"}, "label": {"type": "string"},
+                         "editable": {"type": "boolean"}, "status": {"type": "string"}, "repo": {"type": "string"}}
+        }},
+        "hostSetup": {"type": "object", "additionalProperties": false, "required": ["project", "options"],
+          "properties": {"project": {"type": "string"}, "options": {"type": "array", "items": {"$ref": "#/$defs/Option"}}}},
+        "agentPicker": {"type": "object", "required": ["defaultAgent", "agents"], "additionalProperties": false,
+          "properties": {
+            "defaultAgent": {"type": "string"},
+            "agents": {"type": "array", "items": {
+              "type": "object", "required": ["id", "label", "models"], "additionalProperties": false,
+              "properties": {
+                "id": {"type": "string"}, "label": {"type": "string"}, "defaultModel": {"type": "string"},
+                "savedModel": {"type": "string"}, "savedEffort": {"type": "string"},
+                "models": {"type": "array", "items": {"type": "object", "required": ["value", "label", "efforts"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "value": {"type": "string"}, "label": {"type": "string"}, "defaultEffort": {"type": "string"},
+                    "efforts": {"type": "array", "items": {"$ref": "#/$defs/Option"}}
+                  }
+                }}
+              }
+            }}
+          }
+        },
+        "lists": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+          "required": ["name", "items"], "properties": {"name": {"type": "string"}, "items": {
+            "type": "array", "items": {"type": "string"}
+          }}
+        }},
+        "records": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["source", "matcher", "type"],
+          "properties": {"source": {"type": "string"}, "mark": {"type": "string"},
+                         "matcher": {"type": "string"}, "type": {"type": "string"}}
+        }}
+      }
+    },
+    "Update": {
+      "type": "object", "additionalProperties": false, "required": ["revision", "changes"],
+      "properties": {
+        "revision": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "changes": {"type": "object", "minProperties": 1,
+          "additionalProperties": {"anyOf": [{"$ref": "#/$defs/Value"}, {"type": "null"}]}}
+      }
+    },
+    "Saved": {
+      "type": "object", "additionalProperties": false, "required": ["saved"],
+      "properties": {"saved": {"const": true}}
+    }
+  }
+}

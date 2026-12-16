@@ -1,0 +1,18 @@
+{
+  "name": "fire-desktop",
+  "productName": "Fire",
+  "version": "0.2.6",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "description": "Fire",
+  "homepage": "https://elementarycomplexity.com/fire",
+  "author": "Elco <fire@dearsaintelmo.com>",
+  "main": "main.cjs",
+  "devDependencies": {
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0"
+  },
+  "dependencies": {
+    "tar": "7.5.23"
+  }
+}

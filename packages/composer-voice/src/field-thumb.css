@@ -1,0 +1,14 @@
+/* The composer field's thumb where the system's bars take room (field-thumb.ts). Never matches on the Mac or a phone. */
+:root[data-scrollbars='classic'] .fm-main .se-composer-textarea { scrollbar-width: none; }
+.fm-field-thumb {
+  position: fixed; z-index: var(--layer-line);
+  width: var(--scroll-thumb-width);
+  translate: calc(-100% - var(--scroll-thumb-inset)) 0;
+  border-radius: var(--radius-full);
+  background: var(--text-primary);
+  opacity: var(--opacity-hidden);
+  pointer-events: none;
+  transition: opacity var(--duration-normal) var(--ease-out), width var(--duration-fast) var(--ease-out);
+}
+.fm-field-thumb[data-on] { opacity: var(--opacity-dimmed); pointer-events: auto; }
+.fm-field-thumb[data-on]:hover, .fm-field-thumb[data-held] { width: var(--scroll-thumb-width-held); opacity: var(--opacity-muted); }

@@ -1,0 +1,42 @@
+{
+  "id": "unified",
+  "label": "Nemotron Unified 0.6B",
+  "kind": "ears",
+  "venv": "asr-latest",
+  "files": [
+    {
+      "source": "hf",
+      "repo": "mudler/parakeet-cpp-gguf",
+      "rev": "07a08a3a405d20c5434b9a1442f6e6cf571f57ad",
+      "path": "nemotron-labs-unified-asr-0.6b-q8_0.gguf",
+      "size": 939228800,
+      "sha256": "655b4cd140d82f78d5aede71a0342cb92207a80c543ab8dc646c2d3edaaf0c09"
+    },
+    {
+      "source": "hf",
+      "repo": "mudler/parakeet-cpp-gguf",
+      "rev": "07a08a3a405d20c5434b9a1442f6e6cf571f57ad",
+      "path": "NOTICE-nemotron-labs-unified-asr-0.6b.txt",
+      "size": 3784,
+      "sha256": "6186602ac1d786f001b912e48c08165ba34f844946b61ce0c181effc9785c1fe"
+    }
+  ],
+  "steps": [],
+  "check": {
+    "kind": "transcribe",
+    "clip": "check.wav",
+    "expect": [
+      "ready",
+      "listen"
+    ],
+    "language": "en",
+    "worker": "asr_worker_unified.py"
+  },
+  "licences": [
+    {
+      "name": "mudler/parakeet-cpp-gguf",
+      "licence": "OpenMDW 1.1",
+      "url": "https://huggingface.co/mudler/parakeet-cpp-gguf/tree/07a08a3a405d20c5434b9a1442f6e6cf571f57ad"
+    }
+  ]
+}

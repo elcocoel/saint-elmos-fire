@@ -1,0 +1,12 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"session-task.schema.json",
+  "$defs":{
+    "Select":{"type":"object","required":["taskId"],"additionalProperties":false,
+      "properties":{"taskId":{"type":"string","minLength":1}}},
+    "Output":{"type":"object","required":["status","output"],"additionalProperties":false,
+      "properties":{"status":{"enum":["pending","running","completed","failed","aborted"],"type":"string"},
+        "summary":{"type":"string"},"text":{"type":"string"},"output":{"type":"string"},
+        "model":{"type":"string"},"source":{"type":"string"},"signal":{"type":"string"}}}
+  }
+}

@@ -1,0 +1,229 @@
+{
+  "family": "orchestration",
+  "title": "Runs, tasks, dispatches, workers, mail and gates; Crew as the projection the panel nests by",
+  "status": "engine and model: runs, tasks, dispatches, workers, gates, caller-scoped mail and Crew (from Orca's orchestration store; a watched coordinator's workers live from its worker dock)",
+  "gate": false,
+  "claims": ["orchestration"],
+  "entities": [
+    {"name": "KanbanBoard", "schema": "world.schema.json#/$defs/KanbanBoard", "note": "Hermes native shared board manifest and workflow order."},
+    {"name": "KanbanCard", "schema": "world.schema.json#/$defs/KanbanCard", "note": "Hermes per-board task and manual workflow eligibility."},
+    {"name": "Crew", "schema": "world.schema.json#/$defs/Crew", "orca": {"streams": ["orchestration.workerDockSubscribe"]}, "ahp": "x-saint-elmo/crew", "note": "Orca's Crew comes from its orchestration store, read-only (GET /api/crew, fire_engine/crew.py). A watched coordinator's workers come live from Orca 1.4.301's worker dock (orchestration.workerDockSubscribe, crew.live_crew); whom it works for and talks with stay as the store says. Orca 1.4.287 removed the orchestration.crewSubscribe stream. Connected homes answer through x-saint-elmo/crew."},
+    {"name": "CrewRow", "schema": "saint-elmo.schema.json#/$defs/CrewRow", "note": "A row of a Crew section. Orca's rows are built from its orchestration store records; connected homes send their own."},
+    {"name": "Run", "schema": "world.schema.json#/$defs/Run", "orca": {"reads": ["orchestration.runList", "orchestration.runShow", "orchestration.runCurrent"]},
+      "from": [
+        {"stream": "orchestration.runList", "records": {"result": "runs[]"}, "const": {"home": "orca"},
+          "fields": {
+            "id": "id", "objective": "objective", "coordinator": "coordinator_handle", "generation": "consumer_generation",
+            "legacy": "legacy", "createdAt": "created_at", "updatedAt": "updated_at"
+          }},
+        {"stream": "orchestration.runShow", "records": {"result": "run"}, "const": {"home": "orca"},
+          "fields": {
+            "id": "id", "objective": "objective", "coordinator": "coordinator_handle", "generation": "consumer_generation",
+            "legacy": "legacy", "createdAt": "created_at", "updatedAt": "updated_at"
+          }},
+        {"stream": "orchestration.runCurrent", "records": {"result": "run"}, "const": {"home": "orca"},
+          "fields": {
+            "id": "id", "objective": "objective", "coordinator": "coordinator_handle", "generation": "consumer_generation",
+            "legacy": "legacy", "createdAt": "created_at", "updatedAt": "updated_at"
+          }}
+      ]},
+    {"name": "Task", "schema": "world.schema.json#/$defs/Task", "orca": {"reads": ["orchestration.taskList"]},
+      "from": [
+        {"stream": "orchestration.taskList", "records": {"result": "tasks[]"}, "const": {"home": "orca"},
+          "fields": {
+            "id": "id", "run": "run_id", "parent": "parent_id", "creator": "created_by_terminal_handle",
+            "creatorPane": "created_by_pane_key", "creatorProcess": "created_by_process_incarnation", "generation": "created_by_run_generation", "title": "task_title",
+            "displayName": "display_name", "spec": "spec", "state": "status", "depsJson": "deps",
+            "result": "result", "createdAt": "created_at", "completedAt": "completed_at", "assignee": "assignee_handle",
+            "dispatch": "dispatch_id"
+          }}
+      ]},
+    {"name": "Dispatch", "schema": "world.schema.json#/$defs/Dispatch", "orca": {"reads": ["orchestration.workerList", "orchestration.dispatchShow", "orchestration.workerShow"]}, "note": "The typed projection omits Orca’s internal credential verifiers. The worker catalog supplies dispatch state even when it cannot retrieve the coordinator’s task list.",
+      "from": [
+        {"stream": "orchestration.workerList", "records": {"result": "workers[]"}, "const": {"home": "orca"},
+          "fields": {
+            "id": "dispatchId", "task": "taskId", "run": "runId", "state": "dispatchStatus"
+          }, "ignore": ["workerState", "agentTerminalHandle", "terminalState", "resource", "projection"]},
+        {"stream": "orchestration.dispatchShow", "records": {"result": "dispatch"}, "const": {"home": "orca"},
+          "fields": {
+            "id": "id", "run": "run_id", "task": "task_id", "contractVersion": "contract_version",
+            "assignee": "assignee_handle", "assigneePane": "assignee_pane_key", "chat": "assignee_orca_session_id", "process": "process_incarnation",
+            "revokedAt": "capability_revoked_at", "retryOf": "retry_of_dispatch_id", "creatorDispatch": "creator_dispatch_id", "creator": "creator_handle",
+            "creatorPane": "creator_pane_key", "creatorChat": "creator_orca_session_id", "hostScope": "host_scope", "state": "status",
+            "failureCount": "failure_count", "lastFailure": "last_failure", "terminationReason": "termination_reason", "depth": "depth",
+            "generation": "consumer_generation", "dispatchedAt": "dispatched_at", "completedAt": "completed_at", "createdAt": "created_at",
+            "lastHeartbeatAt": "last_heartbeat_at", "followUpOf": "follow_up_of_dispatch_id", "followUpMailAt": "follow_up_mail_at"
+          }, "ignore": ["launch_token_hash", "capability_hash"]},
+        {"stream": "orchestration.workerShow", "records": {"result": "dispatch"}, "const": {"home": "orca"},
+          "fields": {
+            "id": "id", "runId": "runId", "taskId": "taskId", "task": "task_id",
+            "contractVersion": "contractVersion", "assigneeHandle": "assigneeHandle", "assigneePaneKey": "assigneePaneKey", "processIncarnation": "processIncarnation",
+            "capabilityRevokedAt": "capabilityRevokedAt", "retryOfDispatchId": "retryOfDispatchId", "creatorDispatchId": "creatorDispatchId", "followUpOf": "followUpOf",
+            "hostScope": "hostScope", "state": "status", "failureCount": "failureCount", "lastFailure": "lastFailure",
+            "terminationReason": "terminationReason", "depth": "depth", "dispatchedAt": "dispatchedAt", "completedAt": "completedAt",
+            "createdAt": "createdAt", "lastHeartbeatAt": "lastHeartbeatAt"
+          }}
+      ]},
+    {"name": "Worker", "schema": "world.schema.json#/$defs/Worker", "orca": {"reads": ["orchestration.workerList", "orchestration.workerShow"]},
+      "from": [
+        {"stream": "orchestration.workerList", "records": {"result": "workers[]"}, "const": {"home": "orca"},
+          "fields": {
+            "id": "dispatchId", "task": "taskId", "run": "runId", "state": "workerState",
+            "dispatchStatus": "dispatchStatus", "terminal": "agentTerminalHandle", "terminalState": "terminalState", "resource": "resource",
+            "projection": "projection", "dispatch": "dispatchId"
+          }},
+        {"stream": "orchestration.workerShow", "records": {"result": "worker"}, "const": {"home": "orca"},
+          "fields": {
+            "id": "dispatchId", "runtimeEpoch": "runtimeEpoch", "state": "state", "stage": "stage",
+            "workspace": "worktreeId", "terminal": "agentTerminalHandle", "setupState": "setupState", "effects": "effects",
+            "residualResources": "residualResources", "startOptions": "startOptions", "lastError": "lastError", "createdAt": "createdAt",
+            "updatedAt": "updatedAt", "dispatch": "dispatchId"
+          }}
+      ]},
+    {"name": "Message", "schema": "world.schema.json#/$defs/Message", "orca": {"reads": ["orchestration.inbox"]},
+      "from": [
+        {"stream": "orchestration.inbox", "records": {"result": "messages[]"}, "const": {"home": "orca"},
+          "fields": {
+            "id": "id", "run": "run_id", "deliveryContract": "delivery_contract", "from": "from_handle",
+            "to": "to_handle", "subject": "subject", "body": "body", "type": "type",
+            "priority": "priority", "thread": "thread_id", "payload": "payload", "read": "read",
+            "sequence": "sequence", "createdAt": "created_at", "deliveredAt": "delivered_at", "senderPane": "sender_pane_key",
+            "pointerEnterPending": "pointer_enter_pending", "pointerPtyId": "pointer_pty_id", "pointerProcess": "pointer_process_incarnation"
+          }}
+      ]},
+    {"name": "Gate", "schema": "world.schema.json#/$defs/Gate", "orca": {"reads": ["orchestration.gateList"]},
+      "from": [
+        {"stream": "orchestration.gateList", "records": {"result": "gates[]"}, "const": {"home": "orca"},
+          "fields": {
+            "id": "id", "run": "run_id", "task": "task_id", "question": "question",
+            "optionsJson": "options", "state": "status", "resolution": "resolution", "createdAt": "created_at",
+            "resolvedAt": "resolved_at"
+          }}
+      ]},
+    {"name": "Party", "schema": "world.schema.json#/$defs/Party", "orca": {"reads": ["orchestration.partyLocation"]}, "note": "Keyed by the requested address. Orca may return a location or a lost reason.",
+      "from": [
+        {"stream": "orchestration.partyLocation", "records": {"result": ""}, "const": {"home": "orca"},
+          "fields": {
+            "location": "location", "lost": "lost"
+          }}
+      ]},
+    {"name": "FederationWorker", "schema": "world.schema.json#/$defs/FederationWorker", "orca": {"reads": ["orchestration.federationShow", "orchestration.federationFleetSnapshot"]}, "note": "Requires the execution host and the federated Dispatch’s authenticated peer.",
+      "from": [
+        {"stream": "orchestration.federationShow", "records": {"result": ""}, "const": {"home": "orca"},
+          "fields": {
+            "id": "dispatchId", "runtimeEpoch": "runtimeEpoch", "attachment": "attachment", "autoReleaseAt": "autoReleaseAt",
+            "keptOpen": "keptOpen", "terminal": "terminal", "observation": "observation", "dispatch": "dispatchId"
+          }},
+        {"stream": "orchestration.federationFleetSnapshot", "records": {"result": "items[]"}, "const": {"home": "orca"},
+          "fields": {
+            "id": "dispatchId", "observation": "observation", "dispatch": "dispatchId"
+          }}
+      ]},
+    {"name": "OrchestrationReceipt", "schema": "world.schema.json#/$defs/OrchestrationReceipt", "orca": {"reads": ["orchestration.requestShow"]},
+      "from": [
+        {"stream": "orchestration.requestShow", "records": {"result": ""}, "const": {"home": "orca"},
+          "fields": {
+            "id": "requestId", "state": "state", "method": "method", "createdAt": "createdAt",
+            "updatedAt": "updatedAt", "receipt": "receipt", "interpretation": "interpretation"
+          }}
+      ]}
+  ],
+  "commands": [
+    {"name": "kanban.hermes.detail", "home": "hermes", "homeMethod": "x-saint-elmo/kanban detail", "authority": "home", "target": "kanbanCard", "effect": "read", "engine": "POST /api/commands", "status": "done", "userOnly": true, "timeoutSeconds": 20, "result": "world/schema/board.schema.json#/$defs/Details"},
+    {"name": "kanban.hermes.move", "home": "hermes", "homeMethod": "x-saint-elmo/kanban move", "authority": "home", "target": "kanbanCard", "effect": "write", "engine": "POST /api/commands", "status": "done", "userOnly": true, "timeoutSeconds": 20, "params": "world/schema/board.schema.json#/$defs/Move", "result": "world/schema/board.schema.json#/$defs/Moved"},
+    {"name": "kanban.hermes.create", "home": "hermes", "homeMethod": "x-saint-elmo/kanban create", "authority": "home", "target": "kanbanBoard", "effect": "write", "engine": "POST /api/commands", "status": "done", "userOnly": true, "timeoutSeconds": 20, "params": "world/schema/board.schema.json#/$defs/Create", "result": "world/schema/board.schema.json#/$defs/Created"},
+    {"name": "crew.read", "authority": "home", "target": "chat", "effect": "read", "ahp": {"capability": "crew", "uses": ["x-saint-elmo/crew"]}, "engine": "GET /api/crew", "ui": {"file": "packages/orca-client/src/crew.ts", "uses": "/api/crew"}, "status": "done"},
+    {"name": "parties.open", "authority": "home", "target": "none", "effect": "write", "orca": {"methods": ["orchestration.partyLocation", "orchestration.partyOpen"]}, "engine": "POST /api/orca/crew/open", "ui": {"file": "packages/orca-client/src/live-chat-controls.ts", "uses": "/api/orca/crew/open"}, "status": "partial", "note": "Fire resolves the chat location before activating or reopening; terminal resume is a later surface.", "agency": false, "agencyRule": "R2"},
+    {"name": "crew.address", "authority": "home", "target": "chat", "effect": "read", "orca": {"method": "orchestration.sessionAddress"}, "engine": "GET /api/orca/crew/{session_id}/address", "ui": {"file": "packages/orca-client/src/live-chat-controls.ts", "uses": "crew(id, 'address')"}, "status": "done"},
+    {"name": "workers.allowAutoClose", "authority": "home", "target": "chat", "effect": "write", "orca": {"methods": ["orchestration.workerAutoClose", "orchestration.workerKeepOpen"]}, "engine": "POST /api/orca/crew/{session_id}/auto-close", "ui": {"file": "packages/chat-lifecycle/src/LiveChatActions.tsx", "uses": "allowWorkerAutoClose(id)"}, "status": "done", "agency": true, "agencyRule": "A1"},
+    {"name": "workers.show", "authority": "home", "target": "dispatch", "effect": "read", "orca": {"method": "orchestration.workerShow"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "dispatch"},
+    {"name": "runs.create", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.runCreate"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "note": "An Orca coordinator with stable identity is required. Fire supplies the pinned mutation contract and preserves the caller supplied in arguments.", "agency": false, "agencyRule": "R2"},
+    {"name": "tasks.create", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.taskCreate"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "workers.start", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.workerStart"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "workers.stop", "authority": "home", "target": "dispatch", "effect": "destructive", "orca": {"method": "orchestration.workerStop"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "dispatch", "confirm": "human", "agency": true, "agencyRule": "C1"},
+    {"name": "workers.dockRead", "authority": "home", "target": "chat", "effect": "read", "orca": {"method": "orchestration.workerDockRead"}, "engine": "POST /api/chats/{chat}/worker-dock/read", "status": "done"},
+    {"name": "workers.dockStop", "authority": "home", "target": "chat", "effect": "destructive", "orca": {"method": "orchestration.workerDockStop", "note": "Orca takes it only from a person (worker-approval-access.ts): Fire sends it over its paired window with orchestration.person-approvals.v1, from the user's own press."}, "engine": "POST /api/chats/{chat}/worker-dock/stop", "ui": {"file": "packages/composer-voice/src/WorkerChip.tsx", "uses": "'worker-dock/stop'"}, "status": "done", "userOnly": true},
+    {"name": "workers.dockClear", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "orchestration.workerDockAcknowledge", "note": "A person's write in Orca, as workers.dockStop."}, "engine": "POST /api/chats/{chat}/worker-dock/acknowledge", "ui": {"file": "packages/composer-voice/src/WorkerChip.tsx", "uses": "'worker-dock/acknowledge'"}, "status": "done", "userOnly": true},
+    {"name": "workers.answerApproval", "authority": "home", "target": "chat", "effect": "write", "orca": {"method": "orchestration.approvalAnswer", "note": "A person's write in Orca, as workers.dockStop."}, "engine": "POST /api/chats/{chat}/worker-approvals/answer", "ui": {"file": "packages/composer-voice/src/WorkerApprovals.tsx", "uses": "'worker-approvals/answer'"}, "status": "done", "userOnly": true},
+    {"name": "chats.stopAllTasks", "authority": "home", "target": "chat", "effect": "destructive", "orca": {"method": "agentSession.cancel", "note": "Every running subagent and command of the chat, one cancel each: the worker chip's Stop all."}, "engine": "POST /api/chats/{chat}/tasks/stop-all", "ui": {"file": "packages/composer-voice/src/WorkerChip.tsx", "uses": "'tasks/stop-all'"}, "status": "done", "userOnly": true},
+    {"name": "mail.send", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.send"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "gates.resolve", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.gateResolve"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "orchestration.callerShow", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "orchestration.callerShow"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "orchestration.sessionAddress", "authority": "home", "target": "chat", "effect": "read", "orca": {"method": "orchestration.sessionAddress"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "sessionId"},
+    {"name": "orchestration.partyLocation", "authority": "home", "target": "party", "effect": "read", "orca": {"method": "orchestration.partyLocation"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "address"},
+    {"name": "orchestration.gateList", "authority": "home", "target": "run", "effect": "read", "orca": {"method": "orchestration.gateList"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "run"},
+    {"name": "orchestration.federationFleetSnapshot", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "orchestration.federationFleetSnapshot"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "orchestration.federationShow", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "orchestration.federationShow"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "orchestration.federationRead", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "orchestration.federationRead"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "orchestration.federationReadOutput", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "orchestration.federationReadOutput"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "orchestration.federationPull", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "orchestration.federationPull"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "orchestration.workerShow", "authority": "home", "target": "dispatch", "effect": "read", "orca": {"method": "orchestration.workerShow"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "dispatch"},
+    {"name": "orchestration.workerRead", "authority": "home", "target": "dispatch", "effect": "read", "orca": {"method": "orchestration.workerRead"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "dispatch"},
+    {"name": "orchestration.workerList", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "orchestration.workerList"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "orchestration.inbox", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "orchestration.inbox"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "orchestration.taskList", "authority": "home", "target": "run", "effect": "read", "orca": {"method": "orchestration.taskList"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "run"},
+    {"name": "orchestration.dispatchShow", "authority": "home", "target": "task", "effect": "read", "orca": {"method": "orchestration.dispatchShow"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "task", "note": "Accepts a task selector. The optional preamble is returned by Orca."},
+    {"name": "orchestration.requestShow", "authority": "home", "target": "orchestrationReceipt", "effect": "read", "orca": {"method": "orchestration.requestShow"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "request"},
+    {"name": "orchestration.runCurrent", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "orchestration.runCurrent"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "orchestration.runList", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "orchestration.runList"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial"},
+    {"name": "orchestration.runShow", "authority": "home", "target": "run", "effect": "read", "orca": {"method": "orchestration.runShow"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "id"},
+    {"name": "orchestration.partyOpen", "authority": "home", "target": "party", "effect": "write", "orca": {"method": "orchestration.partyOpen"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "address", "agency": false, "agencyRule": "R2"},
+    {"name": "orchestration.reset", "authority": "home", "target": "none", "effect": "destructive", "orca": {"method": "orchestration.reset"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "confirm": "human", "agency": true, "agencyRule": "C1"},
+    {"name": "orchestration.gateCreate", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.gateCreate"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "agencyRule": "A1"},
+    {"name": "orchestration.gateResolve", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.gateResolve"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "orchestration.federationRelease", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.federationRelease"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "agencyRule": "A1"},
+    {"name": "orchestration.federationRetain", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.federationRetain"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "agencyRule": "A1"},
+    {"name": "orchestration.federationStop", "authority": "home", "target": "none", "effect": "destructive", "orca": {"method": "orchestration.federationStop"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "confirm": "human", "agency": true, "agencyRule": "C1"},
+    {"name": "orchestration.federationAck", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.federationAck"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R8"},
+    {"name": "orchestration.federationImport", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.federationImport"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "orchestration.federationAttachStart", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.federationAttachStart"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "orchestration.workerAbandon", "authority": "home", "target": "dispatch", "effect": "destructive", "orca": {"method": "orchestration.workerAbandon"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "dispatch", "confirm": "human", "agency": true, "agencyRule": "C1"},
+    {"name": "orchestration.workerAutoClose", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.workerAutoClose"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "agencyRule": "A1"},
+    {"name": "orchestration.workerKeepOpen", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.workerKeepOpen"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "agencyRule": "A1"},
+    {"name": "orchestration.workerTerminalUserInput", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.workerTerminalUserInput"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "orchestration.workerChatTouch", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.workerChatTouch"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "agencyRule": "A1"},
+    {"name": "orchestration.workerRelease", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.workerRelease"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "agencyRule": "A1"},
+    {"name": "orchestration.workerRetain", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.workerRetain"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": true, "agencyRule": "A1"},
+    {"name": "orchestration.workerStop", "authority": "home", "target": "dispatch", "effect": "destructive", "orca": {"method": "orchestration.workerStop"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "targetArgument": "dispatch", "confirm": "human", "agency": true, "agencyRule": "C1"},
+    {"name": "orchestration.workerStart", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.workerStart"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "orchestration.ask", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.ask"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "orchestration.check", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.check"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "note": "The regular call consumes mailbox delivery or acknowledges it. Read-only inbox browsing uses orchestration.inbox.", "agency": true, "agencyRule": "A1"},
+    {"name": "orchestration.taskCreate", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.taskCreate"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "orchestration.taskUpdate", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.taskUpdate"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "orchestration.reply", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.reply"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "orchestration.send", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.send"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "orchestration.dispatch", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.dispatch"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"},
+    {"name": "orchestration.runCreate", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.runCreate"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "note": "An Orca coordinator with stable identity is required. Fire supplies the pinned mutation contract and preserves the caller supplied in arguments.", "agency": false, "agencyRule": "R2"},
+    {"name": "orchestration.runUse", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "orchestration.runUse"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "agency": false, "agencyRule": "R2"}
+  ],
+  "events": [
+    {"name": "crew.changed", "entity": "Crew", "orca": "orchestration.workerDockSubscribe", "engine": "GET /api/orca/live", "ui": {"file": "packages/side-pane/src/OrcaPanel.tsx", "uses": "liveCrewLine"}, "status": "done", "note": "Each watched chat's worker dock ({party: orca_session_id:<chat>, includeRows, currentOnly}, as Orca's composer dock asks) becomes its live crew: the workers and their state from the dock, managedBy and talkingWith from the store."},
+    {"name": "orchestration.arrived", "entity": "Item", "orca": "agentSession.subscribe", "engine": "GET /api/events", "ui": {"file": "packages/transcript/src/OrcaConversationTranscript.tsx", "uses": "agentMessageOfItem(entry.item, liveCrew,"}, "status": "done", "note": "Typed mail, task, and creation items retain their recorded source; the existing agent cards resolve current sender facts from the chat's Crew by Orca party identity."}
+  ],
+  "later": {
+    "orchestration.approvalAnswer": "Later, feature workers: Workers and coordination: the worker dock above the composer, worker approvals, transcripts. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "orchestration.sessionWorkers": "Later, feature workers: Workers and coordination: the worker dock above the composer, worker approvals, transcripts. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "orchestration.workerApprovalsSubscribe": "Later, feature workers: Workers and coordination: the worker dock above the composer, worker approvals, transcripts. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "orchestration.workerApprovalsUnsubscribe": "Later, feature workers: Workers and coordination: the worker dock above the composer, worker approvals, transcripts. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "orchestration.workerDockAcknowledge": "Later, feature workers: Workers and coordination: the worker dock above the composer, worker approvals, transcripts. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "orchestration.workerDockRead": "Later, feature workers: Workers and coordination: the worker dock above the composer, worker approvals, transcripts. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "orchestration.workerDockResult": "Later, feature workers: Workers and coordination: the worker dock above the composer, worker approvals, transcripts. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "orchestration.workerDockStop": "Later, feature workers: Workers and coordination: the worker dock above the composer, worker approvals, transcripts. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "orchestration.workerTranscript": "Later, feature workers: Workers and coordination: the worker dock above the composer, worker approvals, transcripts. New since Orca 1.4.255; Fire maps it when that feature lands."
+  },
+  "out": {
+    "orchestration.run": "Orca 1.4.255 retires the legacy coordinator command with orchestration_migration_required and reason command_retired. Use runCreate and tasks.",
+    "orchestration.runStop": "Orca 1.4.255 retires this legacy coordinator command with reason command_retired. Managed workers have their own stop command.",
+    "orchestration.brief": "Orca's CLI prints it for a coordinator agent (orca orchestration brief); Orca's window never calls it.",
+    "orchestration.peerMailAck": "Mail between paired Orcas: the peer Orca calls it with its own peer identity.",
+    "orchestration.peerMailDeliver": "Mail between paired Orcas: the peer Orca calls it with its own peer identity.",
+    "orchestration.peerMailPull": "Mail between paired Orcas: the peer Orca calls it with its own peer identity.",
+    "orchestration.peerMailReturn": "Mail between paired Orcas: the peer Orca calls it with its own peer identity.",
+    "orchestration.peerRunCancel": "A paired Orca cancels a run it started here, with its own peer identity."
+  },
+  "notes": [
+    "Wave 3 leaves caller selection, authority to dispatch, stop and resolve gates, and the supervisor presentation to the eventual surface. Dashboard and bundled skill actions link to the terminal, agent and skill families. Orca validates caller/run and execution-host identity.",
+    "Federation calls that belong to a remote execution host require an attachment and that host’s authenticated peer. The local connection can surface the host’s refusal. Fire never synthesizes peer or worker identity.",
+    "Run, task, dispatch, worker, mail and gate catalogs are Orca reads. Use run and party for a caller-scoped world snapshot, dispatch for worker detail, and receipt for an individual mutation receipt. Reading the world does not consume the inbox."
+  ]
+}

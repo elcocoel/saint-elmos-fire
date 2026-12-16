@@ -1,0 +1,128 @@
+/* Ported from stablyai/orca @ ccd4592: the look of AgentSessionContinuationDialog.tsx (shadcn DialogContent
+ * sm:max-w-lg with p-6 and gap-4; the title text-sm with a size-4 icon; the description text-xs; the source
+ * card rounded-md, bordered, bg-muted/30, px-3 py-2; labels text-xs font-medium; notes 11px, muted; the
+ * footer's ghost Cancel and primary Start) and of NativeChatPaneHeader's xs icon button.
+ * MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
+ * Changes: every value is a Fire token (packages/tokens); the dialog renders in a portal on <body>,
+ * so nothing here depends on the shell's scope. The agent picker is a list of rows (see the dialog). */
+
+.fm-handoff-trigger {
+  display: grid;
+  flex: none;
+  width: calc(var(--size-row) - var(--space-2));
+  height: calc(var(--size-row) - var(--space-2));
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+.fm-handoff-trigger:hover:not(:disabled) { background: var(--tint); color: var(--text-primary); }
+.fm-handoff-trigger:disabled { cursor: progress; }
+.fm-handoff-trigger svg { width: var(--icon-menu); height: var(--icon-menu); }
+.fm-handoff-trigger:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+
+/* The dialog is a window (overlay.css .fm-backdrop, .fm-window, .fm-window-head): its own fields below. */
+.fm-handoff { width: min(var(--overlay-width-panel), 100%); overflow: auto; }
+.fm-handoff > :not(.fm-window-head) { padding-inline: var(--overlay-panel-padding); }
+.fm-handoff > .fm-window-head + * { padding-top: var(--overlay-panel-padding); }
+.fm-handoff > :last-child:not(.fm-window-head) { padding-bottom: var(--overlay-panel-padding); }
+/* the window's rhythm, set here once: its parts --rhythm-group apart, a field's label and control --rhythm-label */
+.fm-handoff > * + :not(.fm-window-head) { margin-top: var(--rhythm-group); }
+.fm-handoff > .fm-window-head + * { margin-top: 0; }
+.fm-handoff-title { display: flex; align-items: center; gap: var(--space-2); }
+.fm-handoff-title svg { width: var(--icon-menu); height: var(--icon-menu); flex: none; }
+.fm-handoff-description { margin: 0; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+
+.fm-handoff-body { display: flex; min-width: 0; flex-direction: column; gap: var(--rhythm-group); }
+.fm-handoff-body > *, .fm-handoff-field > * { margin-block: 0; }
+/* an empty list (no agents to offer) takes no gap of its own */
+.fm-handoff-agents:empty { display: none; }
+.fm-handoff-source {
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  background: var(--tint);
+}
+.fm-handoff-source-name { overflow: hidden; color: var(--type-item-tone); font: var(--type-item); text-overflow: ellipsis; white-space: nowrap; }
+.fm-handoff-source-agent { min-height: calc(var(--font-size-sm) * var(--line-height-snug)); color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+
+.fm-handoff-field { display: flex; min-width: 0; flex-direction: column; gap: var(--rhythm-label); }
+.fm-handoff-agent-label { display: flex; align-items: center; justify-content: space-between; }
+.fm-handoff-label { padding: 0; color: var(--overlay-label-tone); font: var(--overlay-label); }
+.fm-handoff-agents { display: flex; flex-direction: column; gap: var(--overlay-gap); }
+.fm-handoff-agent {
+  display: flex;
+  min-height: var(--overlay-row-height);
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--overlay-item-padding);
+  border: 0;
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  text-align: left;
+  cursor: pointer;
+}
+.fm-handoff-agent:hover:not(:disabled) { background: var(--overlay-item-hover); }
+.fm-handoff-agent[aria-checked='true'] { background: var(--overlay-item-selected); box-shadow: inset 0 0 0 var(--stroke) var(--overlay-edge); }
+.fm-handoff-agent:disabled { opacity: var(--opacity-disabled); cursor: default; }
+.fm-handoff-agent:focus-visible,
+.fm-handoff-select:focus-visible,
+.fm-handoff-button:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-handoff-agent-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.fm-handoff-select {
+  width: 100%;
+  min-width: 0;
+  height: var(--overlay-control-height);
+  padding: 0 var(--space-2);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  background: var(--overlay-surface);
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  cursor: pointer;
+}
+.fm-handoff-select:hover:not(:disabled) { background: var(--overlay-item-hover); }
+.fm-handoff-select:disabled { opacity: var(--opacity-disabled); }
+
+.fm-handoff-note { min-height: calc(var(--font-size-sm) * var(--line-height-snug)); margin: 0; padding: 0; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
+.fm-handoff-note p { margin: 0; }
+.fm-handoff-note--error { color: var(--status-error); }
+.fm-handoff-workspace { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--type-item-tone); font: var(--type-item-secondary); }
+.fm-handoff-workspace span { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; overflow-wrap: anywhere; }
+.fm-handoff-workspace span + span { color: var(--type-item-secondary-tone); }
+.fm-handoff-workspace svg { width: var(--icon-menu); height: var(--icon-menu); flex: none; }
+
+.fm-handoff-foot { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.fm-handoff-button {
+  display: inline-flex;
+  height: var(--overlay-control-height);
+  min-width: var(--overlay-control-height);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-item-radius);
+  background: transparent;
+  color: var(--type-item-tone);
+  font: var(--type-item);
+  cursor: pointer;
+}
+.fm-handoff-button:hover:not(:disabled) { background: var(--overlay-item-hover); }
+.fm-handoff-button--primary { border-color: transparent; background: var(--accent); color: var(--accent-foreground); }
+.fm-handoff-button--primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.05); }
+.fm-handoff-button:disabled { opacity: var(--opacity-disabled); cursor: default; }
+
+.fm-handoff-spin { width: var(--icon-menu); height: var(--icon-menu); animation: fm-handoff-spin 1s linear infinite; }
+@keyframes fm-handoff-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .fm-handoff-spin { animation: none; } }
+
+/* The model list in a window is a list under its search field, not a box around both. */
+.fm-handoff .fm-segmented { justify-content: flex-start; }

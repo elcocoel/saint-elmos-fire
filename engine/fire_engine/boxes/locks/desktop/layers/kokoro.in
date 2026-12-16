@@ -1,0 +1,3 @@
+# Kokoro's stack on Windows and Linux (tools/desktop_speech.Kokoro): kokoro-onnx, espeak; installed with Kokoro's box.
+kokoro-onnx
+scipy==1.17.1

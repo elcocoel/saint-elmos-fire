@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "home": "orca",
+  "section": "agent-dashboard",
+  "kind": "board",
+  "layout": "roster",
+  "families": ["view"],
+  "source": "https://github.com/stablyai/orca/blob/ccd4592634f5aeca03c58b80a36c619432211fa7/src/renderer/src/components/dashboard-popout/AgentKanbanBoard.tsx",
+  "header": {
+    "title": "Agents",
+    "count": true,
+    "search": {"label": "Search agents", "first": true, "ownerShortcut": true, "fields": ["title", "workspaceName", "projectName", "agentName", "signal", "lastUserMessage", "lastAgentMessage", "activity"]},
+    "filterLabel": "Filter agents",
+    "filterText": "Filter",
+    "filters": [
+      {"label": "Projects", "all": "All projects", "field": "projectName"},
+      {"label": "Agents", "all": "All agents", "field": "agentName"}
+    ]
+  },
+  "collection": {
+    "entity": "paneAgent",
+    "source": "window",
+    "title": "title",
+    "status": "bucket",
+    "glyph": "agent",
+    "callout": "signal",
+    "stateMark": "status",
+    "attention": "unseen",
+    "excerpts": [
+      {"field": "lastUserMessage", "label": "You", "lines": 1},
+      {"field": "lastAgentMessage", "labelField": "agentName", "fallback": "activity", "lines": 2}
+    ],
+    "disclosure": {"field": "subagents", "id": "id", "title": "name", "state": "status", "singular": "subagent", "plural": "subagents"},
+    "meta": [{"field": "workspaceName", "icon": "folder"}],
+    "marks": [
+      {"format": "review", "field": "review.number", "state": "review.state", "label": "Review"},
+      {"format": "age", "field": "stateChangedAt", "label": "Last active"}
+    ],
+    "order": [{"field": "stateChangedAt", "descending": true}]
+  },
+  "lanes": {
+    "order": [
+      {"id": "attention", "label": "Needs You"},
+      {"id": "working", "label": "Working"},
+      {"id": "done", "label": "Done"},
+      {"id": "idle", "label": "Idle"}
+    ],
+    "optional": {"id": "idle", "label": "Show idle agents"}
+  },
+  "open": {"destination": "surface", "command": "panes.focusAgent", "arguments": {"window": {"field": "window"}}},
+  "states": {
+    "empty": "No active agents",
+    "emptyLane": "None",
+    "noMatches": "No agents match",
+    "unavailable": "Fire’s pane census is unavailable.",
+    "failed": "Fire could not focus that agent’s pane."
+  }
+}

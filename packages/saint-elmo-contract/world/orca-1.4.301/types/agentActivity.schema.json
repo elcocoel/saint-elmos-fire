@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "agentActivity",
+  "$defs": {
+    "Object_1": {
+      "type": "object",
+      "properties": {
+        "applied": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "applied"
+      ]
+    },
+    "Object_2": {
+      "type": "object",
+      "properties": {
+        "applied": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "applied"
+      ]
+    },
+    "agentActivity.setRead": {
+      "$ref": "#/$defs/Object_1",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/workspaces/agent-activity-methods.ts:9",
+      "x-bundle-offset": 11874611
+    },
+    "agentActivity.clear": {
+      "$ref": "#/$defs/Object_2",
+      "x-kind": "result",
+      "x-evidence": "read-from-code; compared with v1.4.301 source",
+      "x-handler": "src/main/runtime/rpc/methods/workspaces/agent-activity-methods.ts:21",
+      "x-bundle-offset": 11874803
+    }
+  }
+}

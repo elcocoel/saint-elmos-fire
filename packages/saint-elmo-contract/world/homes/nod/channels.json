@@ -1,0 +1,31 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1, "home": "nod", "section": "channels", "kind": "gallery",
+  "source": "https://github.com/n8n-io/nod/blob/nod-v0.9.8/src/web/pages/channels.tsx#L565",
+  "families": ["connector"],
+  "header": {"title": "Channels", "refresh": "Refresh channels",
+    "fixedGroup": {"field": "group", "order": ["Your channels", "More", "Available"]}},
+  "collections": [{"id": "channels", "entity": "messagingPlatform", "family": "connector",
+    "row": {"title": "name", "fallback": "Channel", "excerpt": "description"}}],
+  "detail": {"placement": "center", "fields": [
+    {"label": "Status", "field": "status", "format": "text"},
+    {"label": "Account", "field": "accountName", "format": "text"},
+    {"label": "Account handle", "field": "accountHandle", "format": "mark"},
+    {"label": "Allowed account", "field": "allowedAccount", "format": "text"},
+    {"label": "Allowed account handle", "field": "allowedAccountHandle", "format": "mark"},
+    {"label": "Message delivery", "field": "delivery", "format": "text"},
+    {"label": "Last message from you", "field": "lastMessageAt", "format": "time"}
+  ], "blocks": [
+    {"id": "messages", "label": "Messages", "kind": "text", "field": "messageStatus"},
+    {"id": "setup", "label": "Setup", "kind": "text", "field": "setupNote"}
+  ]},
+  "actions": [],
+  "states": {"loading": "Checking channels…", "empty": "No channels are available.", "noMatches": "No channels found.",
+    "unavailable": "Could not load channels.", "previewEmpty": "Select a channel.", "actionFailed": "Nod could not complete the action."},
+  "gallery": {"sideIndex": true, "introduction": "Nod must be running to receive messages. If Nod runs on this computer, keep the computer awake.",
+    "card": {"image": "icon", "badges": [
+      {"id": "needs-setup", "label": "Needs setup", "when": {"field": "status", "in": ["Needs setup"]}, "tone": "warning"},
+      {"id": "failed", "label": "Connection failed", "when": {"field": "status", "in": ["Connection failed"]}, "tone": "danger"},
+      {"id": "connecting", "label": "Connecting", "when": {"field": "status", "in": ["Connecting"]}, "tone": "active"}
+    ]}, "shelves": {"field": "group", "order": ["Your channels", "More", "Available"]}, "columns": 2}
+}

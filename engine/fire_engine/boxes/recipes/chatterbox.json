@@ -1,0 +1,74 @@
+{
+  "id": "chatterbox",
+  "label": "Chatterbox",
+  "kind": "voice",
+  "venv": "asr-latest",
+  "files": [
+    {
+      "source": "hf",
+      "repo": "mlx-community/chatterbox-multilingual-v3",
+      "rev": "03565773edd72e949572557597af8063bb49a18a",
+      "path": "config.json",
+      "size": 666,
+      "sha256": "b2097a15078624f41fcdaad9fc82f7b91ab0d39771aebc1af1775b0feaafe309"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/chatterbox-multilingual-v3",
+      "rev": "03565773edd72e949572557597af8063bb49a18a",
+      "path": "model.safetensors",
+      "size": 2711113780,
+      "sha256": "e702f2c441e040bd360e59a86c85d462539759d665e41cfd1938adadd74187a3"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/chatterbox-multilingual-v3",
+      "rev": "03565773edd72e949572557597af8063bb49a18a",
+      "path": "tokenizer.json",
+      "size": 69989,
+      "sha256": "69632f47220a788a52ce2661d096453c5655e9bf25289d89a8d832c46ee07dbf"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/chatterbox-multilingual-v3",
+      "rev": "03565773edd72e949572557597af8063bb49a18a",
+      "path": "Cangjie5_TC.json",
+      "size": 1920163,
+      "sha256": "7073fd9de919443ae88e0bd2449917a65fe54898a4413ed1edcc4b67f28bce8c"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/S3TokenizerV2",
+      "rev": "e0c9886f0e1c35ae85b1f27277416fb19fc72bec",
+      "path": "config.json",
+      "size": 126,
+      "sha256": "8591fcc0eaae8c2bbfc69cf9d439933ecdf2d58cb9be63d00ce88736c4f2aa9d"
+    },
+    {
+      "source": "hf",
+      "repo": "mlx-community/S3TokenizerV2",
+      "rev": "e0c9886f0e1c35ae85b1f27277416fb19fc72bec",
+      "path": "model.safetensors",
+      "size": 494868984,
+      "sha256": "928726bc1f206a613d36b8f49e297eae9c5593a21bf9b92ddfe2c23f85eb92cc"
+    }
+  ],
+  "steps": [],
+  "check": {
+    "kind": "speak",
+    "phrase": "Ready.",
+    "engine": "chatterbox"
+  },
+  "licences": [
+    {
+      "name": "Chatterbox Multilingual V3 (MLX)",
+      "licence": "MIT",
+      "url": "https://huggingface.co/mlx-community/chatterbox-multilingual-v3"
+    },
+    {
+      "name": "S3TokenizerV2 (MLX)",
+      "licence": "none listed on its card",
+      "url": "https://huggingface.co/mlx-community/S3TokenizerV2"
+    }
+  ]
+}

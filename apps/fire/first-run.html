@@ -1,0 +1,26 @@
+<!doctype html>
+<!--
+  fire: the first-run preview page, index.html plus one mount
+  (#first-run) and src/first-run.tsx. Not part of the door. The rest, as index.html:
+  Fire host page. It carries the <html>/<body> attributes and classes of
+  the original page's layout, from Saint Elmo Systems:
+  data-constellation-theme/mode = the settings manifest's appearanceProjection defaults,
+  data-semantic-presentation-version = PRODUCTION_DEV_LAB_PRESENTATION_PROFILE_ID ("current").
+  The next/font class names are replaced by packages/tokens/src/fonts.css (:root font variables).
+  The appearance boot script runs first thing in src/main.tsx (apps/fire/src/main.tsx).
+  v0.1: the title reads as the brand does ("Fire"); the icon is Fire's mark (fire-mark.svg).
+-->
+<html lang="en" data-constellation-theme="pitch" data-constellation-mode="system" data-semantic-presentation-version="current">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Fire · first run (preview)</title>
+    <meta name="description" content="Fire: a voice for the agents on this machine." />
+    <link rel="icon" type="image/svg+xml" href="./fire-mark.svg" />
+    <script type="module" src="/src/first-run.tsx"></script>
+  </head>
+  <body class="min-h-screen bg-[var(--settings-page)] font-body text-[var(--settings-text)] antialiased transition-colors">
+    <div id="root"></div>
+    <div id="first-run"></div>
+  </body>
+</html>

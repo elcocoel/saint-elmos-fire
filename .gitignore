@@ -1,0 +1,22 @@
+# Installed locally, never committed: models, Python and Node environments
+engine/models/
+.venv*/
+node_modules/
+
+# Builds: dist is the page run.sh serves
+apps/*/dist/
+apps/*/dist-*/
+
+# Local state (Voice ID enrolment, chat voices) and caches
+state/
+__pycache__/
+.pytest_cache/
+*.tsbuildinfo
+*.log
+.DS_Store
+
+# What checks and test runs leave behind
+.gate/
+
+# A built payload's edition (tools/release/apply_edition.py); a checkout has none
+engine/fire_engine/edition.stamp

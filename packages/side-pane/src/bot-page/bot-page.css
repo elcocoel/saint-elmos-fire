@@ -1,0 +1,731 @@
+/* An Orca bot's right panel (BotPagePanel.tsx): Orca 1.4.301's bot page sidebar, in Fire's tokens. */
+
+/* Orca's right sidebar width on a bot's page (350), resizable as every tools panel is. */
+.fm-main > .fm-context-frame[data-bot-page] {
+  flex-basis: clamp(var(--fm-orca-sidebar-min), var(--fm-tools-width-held, var(--fm-tools-width, var(--size-bot-panel))),
+    100% - var(--size-rail) - var(--fm-orca-center-min));
+}
+
+.fm-bot-page { background: var(--surface-card); }
+
+/* The labelled tabs, as Orca's top activity bar draws them: a pill on the open one. */
+.fm-bot-tabs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--size-row);
+  padding: var(--space-1) var(--space-2);
+  border-block-end: var(--stroke) solid var(--hairline);
+}
+.fm-bot-tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--size-button-small);
+  min-width: 0;
+  padding-inline: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-item);
+  cursor: pointer;
+}
+.fm-bot-tab svg { flex: none; width: var(--size-icon-small); height: var(--size-icon-small); }
+.fm-bot-tab:hover { background: var(--tint); color: var(--text-primary); }
+.fm-bot-tab[aria-selected='true'] { background: var(--tint); color: var(--text-primary); font-weight: var(--font-weight-semibold); }
+.fm-bot-tab:focus-visible { outline: var(--stroke-heavy) solid var(--accent); outline-offset: calc(-1 * var(--stroke-heavy)); }
+.fm-bot-tab-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fm-bot-tab-count {
+  min-width: var(--size-icon-small);
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--status-error);
+  color: var(--text-inverted);
+  font: var(--type-badge);
+  text-align: center;
+}
+.fm-bot-tabs-gap { flex: 1; }
+
+.fm-bot-body { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+.fm-bot-body > .fm-home-section-body { flex: 1; min-height: 0; }
+.fm-bot-scroll {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--rhythm-group);
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
+  outline: none;
+}
+
+/* Home's header: the picture, the name, the line, the gear. */
+.fm-bot-header { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); }
+.fm-bot-avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius-row);
+  color: var(--text-primary);
+}
+.fm-bot-avatar--large { width: calc(var(--size-button-small) + var(--space-1)); height: calc(var(--size-button-small) + var(--space-1)); font: var(--type-section); }
+.fm-bot-avatar img { width: 100%; height: 100%; object-fit: contain; }
+.fm-bot-header-text { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+.fm-bot-header-name { overflow: hidden; color: var(--text-primary); font: var(--type-ui); font-weight: var(--font-weight-semibold); white-space: nowrap; text-overflow: ellipsis; }
+.fm-bot-header-line { overflow: hidden; color: var(--text-secondary); font: var(--type-caption); white-space: nowrap; text-overflow: ellipsis; }
+
+/* An empty state: an icon, a bold line, what it's for (Orca's "No items yet", "Let people reach …"). */
+.fm-bot-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-5);
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  text-align: center;
+}
+.fm-bot-empty b { color: var(--text-primary); font: var(--type-item); font-weight: var(--font-weight-medium); }
+.fm-bot-empty-icon { width: var(--size-icon); height: var(--size-icon); }
+.fm-bot-logos { display: flex; gap: var(--space-2); }
+.fm-bot-logo {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-button-small);
+  height: var(--size-button-small);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-row);
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  font: var(--type-badge);
+}
+.fm-bot-logo svg { width: var(--size-icon); height: var(--size-icon); }
+.fm-bot-row .fm-bot-logo { width: var(--size-icon); height: var(--size-icon); border: 0; background: transparent; }
+.fm-bot-row .fm-bot-logo svg { width: var(--size-icon-small); height: var(--size-icon-small); }
+
+/* The bot page's rhythm, set once on its containers (packages/tokens rhythm roles): its blocks (the header, a section,
+   the search, a list) are --rhythm-group apart; every list's rows, a group's head and its rows, and a card's rows
+   --rhythm-item. No row carries an outer margin of its own. */
+.fm-bot-section, .fm-bot-group, .fm-bot-list { display: flex; flex-direction: column; gap: var(--rhythm-item); }
+.fm-bot-card { display: flex; flex-direction: column; gap: var(--rhythm-item); }
+:is(.fm-bot-scroll, .fm-bot-section, .fm-bot-group, .fm-bot-list, .fm-bot-card) > * { margin-block: 0; }
+.fm-bot-section-title { padding: var(--space-1) var(--space-2); color: var(--text-secondary); font: var(--type-caption); font-weight: var(--font-weight-medium); }
+.fm-bot-group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+.fm-bot-group-head:hover { background: var(--tint); }
+.fm-bot-group-head svg { width: var(--icon-md); height: var(--icon-md); }
+.fm-bot-count { margin-inline-start: auto; font: var(--type-caption); }
+.fm-bot-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-row);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-row);
+  color: var(--text-primary);
+  font: var(--type-item);
+}
+.fm-bot-row[data-off] { color: var(--text-secondary); }
+.fm-bot-row-icon { display: inline-grid; flex: none; place-items: center; color: var(--text-secondary); }
+.fm-bot-row-icon svg { width: var(--size-icon-small); height: var(--size-icon-small); }
+.fm-bot-row-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fm-bot-row-end { flex: none; color: var(--text-secondary); font: var(--type-caption); }
+.fm-bot-row[data-failed] .fm-bot-row-end { color: var(--status-error); }
+.fm-bot-dot { flex: none; width: var(--size-dot); height: var(--size-dot); border-radius: var(--radius-pill); background: var(--text-tertiary); }
+.fm-bot-row[data-status='needs_you'] .fm-bot-dot { background: var(--status-error); }
+.fm-bot-row[data-status='working'] .fm-bot-dot { background: var(--status-progress); }
+/* New since the user last looked (BotItemRow's unseen dot: the text colour, before the row's menu). */
+.fm-bot-unseen { flex: none; width: var(--size-dot); height: var(--size-dot); border-radius: var(--radius-pill); background: var(--text-primary); }
+.fm-bot-note { margin: 0; padding: 0 var(--space-2); color: var(--text-secondary); font: var(--type-caption); }
+
+.fm-bot-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--size-button-small);
+  padding-inline: var(--space-3);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-control);
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  font: var(--type-button);
+  cursor: pointer;
+}
+.fm-bot-button svg { width: var(--icon-md); height: var(--icon-md); }
+.fm-bot-button:hover { background: var(--tint); }
+.fm-bot-button--ghost { border-color: transparent; background: transparent; }
+.fm-bot-list-head { display: flex; align-items: center; justify-content: space-between; padding-inline: var(--space-3) var(--space-1); font: var(--type-item); }
+.fm-bot-card { padding: var(--space-1); border: var(--stroke) solid var(--edge); border-radius: var(--radius-card); background: var(--surface-elevated); }
+.fm-bot-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  cursor: pointer;
+}
+.fm-bot-link:hover { color: var(--text-primary); text-decoration: underline; }
+.fm-bot-paging { display: flex; gap: var(--space-3); padding: var(--space-1) var(--space-2); }
+
+/* Chats: the search, then each chat as two lines, as BotChatTreeGroup draws it. */
+.fm-bot-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-row);
+  padding-inline: var(--space-2);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-field);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+}
+.fm-bot-search svg { flex: none; width: var(--icon-md); height: var(--icon-md); }
+.fm-bot-search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text-primary); font: var(--type-item); }
+.fm-bot-chat {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.fm-bot-chat:hover, .fm-bot-chat[aria-current='true'] { background: var(--tint); }
+.fm-bot-chat:focus-visible { outline: var(--stroke-heavy) solid var(--accent); outline-offset: calc(-1 * var(--stroke-heavy)); }
+.fm-bot-chat-icon { display: inline-grid; flex: none; place-items: center; padding-top: var(--space-1); color: var(--text-secondary); }
+.fm-bot-chat-icon svg { width: var(--icon-md); height: var(--icon-md); }
+.fm-bot-chat-text { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+.fm-bot-chat-top { display: flex; align-items: center; gap: var(--space-2); }
+.fm-bot-chat-title { flex: 1; min-width: 0; overflow: hidden; font: var(--type-item); font-weight: var(--font-weight-medium); white-space: nowrap; text-overflow: ellipsis; }
+.fm-bot-chat-title[data-unread] { font-weight: var(--font-weight-semibold); }
+.fm-bot-chat-age { flex: none; color: var(--text-secondary); font: var(--type-caption); }
+.fm-bot-chat-line { overflow: hidden; color: var(--text-secondary); font: var(--type-caption); white-space: nowrap; text-overflow: ellipsis; }
+
+/* The bot row's hover card (BotHoverCard.tsx): the picture, the name and state, the last exchange. */
+.fm-bot-hover {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: var(--size-list);
+  padding: var(--space-3);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--overlay-radius);
+  background: var(--overlay-surface);
+  box-shadow: var(--overlay-shadow);
+  color: var(--text-primary);
+  font: var(--type-item);
+}
+.fm-bot-hover-head { display: flex; align-items: center; gap: var(--space-2); }
+.fm-bot-hover-said { color: var(--text-secondary); font: var(--type-caption); }
+.fm-bot-hover-anchor { display: contents; }
+.fm-bot-hover-place { position: fixed; z-index: var(--layer-menu); }
+/* A worker's hover card (WorkerActivityDetails): its facts as two columns, the names muted. */
+.fm-bot-worker-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; font: var(--type-caption); }
+.fm-bot-worker-card-row { display: contents; }
+.fm-bot-worker-card dt { color: var(--text-secondary); }
+.fm-bot-worker-card dd { min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fm-bot-worker-card [data-wrap] dd { overflow-wrap: anywhere; white-space: normal; }
+/* The bot row's caret is its own target (only it folds), so the row's state turns it through its wrapper too. */
+.fm-bot-fold { display: inline-grid; flex: none; place-items: center; }
+.fm-row[aria-expanded='true'] > .fm-bot-fold > .fm-caret { rotate: 0deg; }
+.fm-bot-chat-glyph { color: var(--text-secondary); }
+.fm-bot-chat-glyph svg { width: var(--icon-md); height: var(--icon-md); }
+/* The + menu's bot chats (BotAgentAvatar): the bot's picture, its agent's mark in the corner. */
+.fm-bot-agent-avatar { position: relative; display: inline-grid; flex: none; }
+.fm-bot-agent-avatar > .fm-glyph { width: var(--size-icon-small); height: var(--size-icon-small); border-radius: var(--radius-sm); }
+.fm-bot-agent-badge {
+  position: absolute;
+  inset-inline-end: calc(-1 * var(--space-1));
+  inset-block-end: calc(-1 * var(--space-1));
+  display: inline-grid;
+  place-items: center;
+  width: calc(var(--size-icon-small) * 0.7);
+  height: calc(var(--size-icon-small) * 0.7);
+  overflow: hidden;
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-pill);
+  background: var(--overlay-surface);
+}
+.fm-bot-agent-badge svg, .fm-bot-agent-badge img { width: 80%; height: 80%; }
+
+/* Operating the bot: a row's "…" (items, automations, side chats) shows on hover or focus, over the row's end, as the
+   sidebar's rows do (chat-lifecycle's .fm-ws-actions). */
+.fm-bot-row, .fm-bot-chat-wrap { position: relative; }
+.fm-bot-row-wrap, .fm-bot-chat-wrap { display: flex; flex-direction: column; gap: var(--rhythm-label); }
+.fm-bot-row:focus-within > .fm-ws-actions, .fm-bot-chat-wrap:focus-within > .fm-ws-actions { display: flex; }
+@media (hover: hover) {
+  .fm-bot-row:hover > .fm-ws-actions, .fm-bot-chat-wrap:hover > .fm-ws-actions { display: flex; }
+}
+.fm-bot-row[data-new] .fm-bot-row-title { font-weight: var(--font-weight-semibold); }
+.fm-bot-comment, .fm-bots-form-name {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-field);
+  background: var(--surface-sunken);
+  color: var(--text-primary);
+  font: var(--type-item);
+}
+.fm-bot-comment:focus, .fm-bots-form-name:focus { border-color: var(--accent); outline: none; }
+
+/* The Bots section's "+" sits in its head and stays shown; its menu and forms open under it. */
+.fm-ws-actions.fm-bots-add { position: relative; top: auto; right: auto; display: flex; transform: none; }
+.fm-bots-form { gap: var(--rhythm-item); }
+.fm-bots-form-pick { display: flex; flex-direction: column; gap: var(--rhythm-label); max-height: var(--size-list); overflow: auto; }
+.fm-bots-room-icon { flex: none; width: var(--size-icon-small); height: var(--size-icon-small); color: var(--text-secondary); }
+.fm-row-wrap[data-drop-over] > .fm-row { box-shadow: var(--shadow-ring); }
+/* A worker under its chat (Orca's BotChatTreeWorkerRow): its state, its title and what its time slot says on one line,
+   line 2 for a search's hit, and Stop on hover over the time while it is open. Settled ones read quieter. */
+.fm-bot-worker { align-items: flex-start; padding-inline-start: var(--space-6); color: var(--text-secondary); }
+.fm-bot-worker[data-settled] { color: var(--text-tertiary); }
+.fm-bot-worker-icon { display: inline-grid; flex: none; place-items: center; width: var(--size-icon-small); height: 1lh; }
+.fm-bot-worker-icon svg { width: var(--size-icon-small); height: var(--size-icon-small); color: var(--status-error); }
+.fm-bot-worker-mark { display: block; width: var(--size-dot); height: var(--size-dot); border-radius: var(--radius-pill); background: var(--text-tertiary); }
+.fm-bot-worker-icon[data-look='running'] > .fm-bot-worker-mark {
+  width: calc(var(--size-dot) + var(--stroke) * 2);
+  height: calc(var(--size-dot) + var(--stroke) * 2);
+  border: calc(var(--stroke) * 1.5) solid var(--status-progress);
+  border-right-color: transparent;
+  background: transparent;
+  animation: fm-bot-worker-spin var(--duration-pulse) linear infinite;
+}
+@keyframes fm-bot-worker-spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .fm-bot-worker-icon[data-look='running'] > .fm-bot-worker-mark { animation: none; } }
+.fm-bot-worker-icon[data-look='needs-you'] > .fm-bot-worker-mark { background: var(--status-error); }
+.fm-bot-worker-icon[data-look='done'] > .fm-bot-worker-mark { background: var(--status-success); }
+.fm-bot-worker-icon[data-look='asking-bot'] > .fm-bot-worker-mark {
+  border: calc(var(--stroke) * 1.5) dashed var(--status-progress);
+  background: transparent;
+}
+.fm-bot-worker-icon:is([data-look='unreachable'], [data-look='idle'], [data-look='monitoring']) > .fm-bot-worker-mark {
+  border: calc(var(--stroke) * 1.5) solid var(--text-tertiary);
+  background: transparent;
+}
+.fm-bot-worker-icon[data-look='monitoring'] > .fm-bot-worker-mark { border-color: var(--status-progress); }
+.fm-bot-worker-text { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: var(--rhythm-label); }
+.fm-bot-worker-top { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.fm-bot-worker-meta { flex: none; max-width: 60%; overflow: hidden; color: var(--text-secondary); font: var(--type-caption); white-space: nowrap; text-overflow: ellipsis; }
+.fm-bot-worker-meta[data-tone='ask'] { color: var(--status-error); }
+.fm-bot-worker-line, .fm-bot-worker-problem { overflow: hidden; font: var(--type-caption); white-space: nowrap; text-overflow: ellipsis; }
+.fm-bot-worker-problem { color: var(--status-error); white-space: normal; }
+.fm-bot-worker-stop {
+  display: none;
+  flex: none;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--tint);
+  color: var(--text-primary);
+  font: var(--type-caption);
+  cursor: pointer;
+}
+.fm-bot-worker-stop:disabled { color: var(--text-tertiary); cursor: default; }
+/* Stop takes the time's place while focus or the pointer is on the row, as Orca's nested row covers it; with no
+   pointer to hover, Stop stays shown beside it. */
+.fm-bot-worker:focus-within .fm-bot-worker-stop { display: inline-flex; }
+.fm-bot-worker:focus-within .fm-bot-worker-top:has(> .fm-bot-worker-stop) > .fm-bot-worker-meta { display: none; }
+@media (hover: hover) {
+  .fm-bot-worker:hover .fm-bot-worker-stop { display: inline-flex; }
+  .fm-bot-worker:hover .fm-bot-worker-top:has(> .fm-bot-worker-stop) > .fm-bot-worker-meta { display: none; }
+}
+@media (hover: none) { .fm-bot-worker-stop { display: inline-flex; } }
+/* The Bots band's "+": the band keeps the label's inset at its end, as the band's own button does at its start. */
+.fm-shead:has(> .fm-bots-add) { padding-inline-end: var(--space-4); }
+.fm-shead:has(> .fm-bots-add) > .fm-shead-button { padding-inline-end: var(--space-2); }
+
+/* New bot (NewBotDialog.tsx): Orca's dialog in Fire's window, its top band tinted by the picture's color. */
+.fm-window.fm-new-bot {
+  overflow: visible;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--fm-new-bot-band) 18%, var(--overlay-surface)),
+    var(--overlay-surface) calc(var(--size-button) * 3));
+}
+.fm-new-bot > .fm-new-bot-body { gap: var(--rhythm-group); overflow: visible; }
+.fm-new-bot-body > * { margin-block: 0; }
+.fm-new-bot-head { display: flex; align-items: center; gap: var(--space-3); }
+.fm-new-bot-picture { position: relative; flex: none; }
+.fm-new-bot-picture .fm-bot-avatar, .fm-new-bot-face .fm-bot-avatar {
+  width: calc(var(--size-button) * 2);
+  height: calc(var(--size-button) * 2);
+  border-radius: var(--radius-card);
+}
+.fm-new-bot-pencil {
+  position: absolute;
+  inset: auto calc(-1 * var(--space-1)) calc(-1 * var(--space-1)) auto;
+  display: grid;
+  place-items: center;
+  width: var(--size-button-small);
+  height: var(--size-button-small);
+  border: var(--stroke) solid var(--hairline);
+  border-radius: var(--radius-full);
+  background: var(--overlay-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.fm-new-bot-pencil:hover { color: var(--text-primary); }
+.fm-new-bot-pencil svg { width: var(--icon-md); height: var(--icon-md); }
+.fm-new-bot-name-field, .fm-new-bot-purpose-field, .fm-new-bot-field { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: var(--rhythm-label); }
+.fm-new-bot-name {
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: var(--stroke) solid transparent;
+  border-radius: var(--radius-field);
+  background: transparent;
+  color: var(--text-primary);
+  font: var(--type-display);
+}
+.fm-new-bot-name::placeholder, .fm-new-bot-purpose::placeholder { color: var(--text-secondary); }
+.fm-new-bot-name:focus-visible { outline: 0; border-color: var(--border-focus); }
+.fm-new-bot-purpose {
+  resize: none;
+  padding: var(--space-2) var(--space-3);
+  border: var(--stroke) solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--surface-sunken);
+  color: var(--text-primary);
+  font: var(--type-body);
+}
+.fm-new-bot-purpose:focus-visible { outline: 0; border-color: var(--border-focus); }
+:is(.fm-new-bot-name, .fm-new-bot-purpose, .fm-new-bot-trigger)[aria-invalid='true'] { border-color: var(--status-error); }
+.fm-new-bot-error { color: var(--status-error); font: var(--type-caption); }
+.fm-new-bot-count { align-self: end; color: var(--text-secondary); font: var(--type-caption); }
+.fm-new-bot-runs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); }
+.fm-new-bot-label { color: var(--text-secondary); font: var(--type-caption); }
+.fm-new-bot-menu-anchor { position: relative; display: flex; min-width: 0; }
+.fm-new-bot-trigger {
+  inline-size: 100%;
+  gap: var(--space-2);
+  border: var(--stroke) solid var(--border);
+}
+.fm-new-bot-trigger > .fm-picker-chevron { margin-inline-start: auto; }
+.fm-new-bot-dot { flex: none; width: var(--size-dot); height: var(--size-dot); border-radius: var(--radius-full); background: var(--text-tertiary); }
+.fm-new-bot :is(.fm-new-bot-menu, .fm-new-bot-agent-menu, .fm-new-bot-picker) {
+  position: absolute;
+  z-index: var(--layer-menu);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+.fm-new-bot .fm-new-bot-menu { inset: calc(100% + var(--space-1)) auto auto 0; min-inline-size: 100%; }
+.fm-new-bot .fm-new-bot-menu--up { inset: auto 0 calc(100% + var(--space-1)) auto; min-inline-size: var(--overlay-width-menu); }
+.fm-new-bot .fm-new-bot-agent-menu { inset: auto 0 calc(100% + var(--space-1)) auto; inline-size: var(--overlay-width-window); }
+.fm-new-bot .fm-new-bot-picker { inset: calc(100% + var(--space-2)) auto auto 0; inline-size: calc(var(--overlay-width-window) - 2 * var(--overlay-panel-padding)); gap: var(--rhythm-item); }
+.fm-new-bot-agent-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-2);
+  max-block-size: calc(var(--size-row) * 8);
+}
+.fm-new-bot-rail, .fm-new-bot-models, .fm-new-bot-options { display: flex; flex-direction: column; gap: var(--space-1); min-block-size: 0; overflow: auto; }
+.fm-new-bot-rail-item { justify-content: center; }
+.fm-new-bot-rail-item[aria-checked='true'], .fm-new-bot-chat-default[aria-checked='true'] { background: var(--overlay-item-selected); }
+.fm-new-bot-efforts { display: flex; flex-direction: column; gap: var(--space-1); }
+.fm-new-bot-fast { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2); border-block-start: var(--overlay-divider); }
+.fm-new-bot-permissions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-block-start: var(--space-2); border-block-start: var(--overlay-divider); }
+.fm-new-bot-badge {
+  padding-inline: var(--space-1);
+  border: var(--stroke) solid var(--border);
+  border-radius: var(--radius-badge);
+  color: var(--text-secondary);
+  font: var(--type-badge);
+}
+.fm-new-bot-carousel { display: flex; align-items: center; justify-content: center; gap: var(--space-2); }
+.fm-new-bot-side { padding: 0; border: 0; background: transparent; opacity: var(--opacity-disabled); cursor: pointer; }
+.fm-new-bot-face { position: relative; }
+.fm-new-bot-side .fm-bot-avatar { width: var(--size-button); height: var(--size-button); }
+.fm-new-bot-upload { align-self: center; }
+.fm-new-bot-picker > .fm-bot-note { align-self: center; }
+.fm-new-bot-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: var(--stroke) dashed var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-item);
+  cursor: pointer;
+}
+.fm-new-bot-link:hover { color: var(--text-primary); }
+.fm-new-bot-link svg { width: var(--icon-md); height: var(--icon-md); }
+.fm-new-bot-project { align-self: start; }
+.fm-new-bot-chip { display: inline-flex; align-items: center; gap: var(--space-1); padding-inline: var(--space-2) var(--space-1); border: var(--stroke) solid var(--border); border-radius: var(--radius-pill); }
+.fm-new-bot-chip-name { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) 0; border: 0; background: transparent; color: var(--text-primary); font: var(--type-item); cursor: pointer; }
+.fm-new-bot-footer { padding-block-start: var(--space-1); }
+.fm-new-bot-create { gap: var(--space-2); }
+.fm-new-bot-keys { padding-inline: var(--space-1); border-radius: var(--radius-sm); background: var(--tint); font: var(--type-badge); }
+.fm-new-bot-picker .fm-bot-settings-color:not([aria-checked='true']) { box-shadow: inset 0 0 0 var(--stroke) var(--border); }
+
+/* One item, in Home's place (Orca's BotItemPane and BotItemView): "← Home", the header, the description, Done means,
+   Activity with the open question's quick replies, then the comment box at the bottom. */
+.fm-bot-row-open {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.fm-bot-row-open:hover { text-decoration: underline; }
+.fm-bot-item { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: var(--rhythm-item); }
+.fm-bot-item-back { display: flex; padding: var(--space-2) var(--space-2) 0; }
+.fm-bot-item-header { display: flex; flex-direction: column; gap: var(--rhythm-label); padding: 0 var(--space-2); }
+/* The header stays in view while the activity scrolls under it, as Orca's does. */
+.fm-bot-item-scroll { overflow-anchor: none; }
+.fm-bot-item-scroll[data-item-shown] { padding-block-start: 0; }
+.fm-bot-item-scroll > .fm-bot-item-header { position: sticky; z-index: 1; top: 0; flex: none; padding-block: var(--space-3) var(--space-2); border-block-end: var(--stroke) solid var(--edge); background: var(--surface-card); }
+.fm-bot-item-earlier { align-self: flex-start; padding-inline: var(--space-2); }
+.fm-bot-item-title { margin: 0; color: var(--text-primary); font: var(--type-title); overflow-wrap: anywhere; }
+.fm-bot-item-number { color: var(--text-secondary); font-weight: var(--font-weight-normal); }
+.fm-bot-item-sub { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; color: var(--text-secondary); font: var(--type-caption); }
+.fm-bot-item-status { color: var(--text-primary); font-weight: var(--font-weight-medium); }
+.fm-bot-item-status[data-status='needs_you'] { color: var(--status-error); }
+/* The header's and the Assignee row's menus (BotItemHeader's StatusMenu, BotItemAssigneeRow): opened from the start. */
+.fm-bot-item-menu { position: relative; display: inline-flex; }
+.fm-bot-item-menu > .fm-bot-button { gap: var(--space-1); padding-inline-start: 0; }
+.fm-bot-item-menu .fm-ws-menu { right: auto; left: 0; }
+.fm-bot-item-menu .fm-ws-menu-item { gap: var(--space-2); }
+.fm-bot-item-menu .fm-ws-menu-item:disabled { color: var(--text-tertiary); cursor: default; }
+.fm-bot-item-menu .fm-ws-menu-item svg { flex: none; width: var(--icon-md); height: var(--icon-md); }
+.fm-bot-item-pick { display: flex; flex: 1; min-width: 0; gap: var(--space-2); }
+.fm-bot-item-pick-when { margin-inline-start: auto; color: var(--text-secondary); font: var(--type-caption); }
+.fm-bot-item-sub { align-items: center; }
+/* Waiting asks what it waits on (BotItemStatusNoteDialog), under the header. */
+.fm-bot-item-wait { display: flex; flex-direction: column; gap: var(--rhythm-label); }
+.fm-bot-item-wait .fm-bot-item-ask { padding: 0; font: var(--type-caption); }
+.fm-bot-item-wait-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+/* A done or canceled item's note (BotItemCloseNote). */
+.fm-bot-item-inset { padding: 0 var(--space-2); }
+.fm-bot-item-close { margin: 0; padding: var(--space-2); border-radius: var(--radius-control); background: var(--tint); color: var(--text-secondary); font: var(--type-caption); overflow-wrap: anywhere; }
+.fm-bot-item-close span { color: var(--text-primary); }
+.fm-bot-item-who, .fm-bot-item-chat { display: inline-flex; min-width: 0; align-items: center; gap: var(--space-1); }
+.fm-bot-item-who svg, .fm-bot-item-chat svg { flex: none; width: var(--icon-md); height: var(--icon-md); color: var(--text-secondary); }
+.fm-bot-item-fields dd { display: flex; align-items: center; }
+.fm-bot-item-words { margin: 0; padding: 0 var(--space-2); color: var(--text-primary); font: var(--type-item); white-space: pre-wrap; overflow-wrap: anywhere; }
+.fm-bot-item-fields { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--rhythm-label) var(--space-2); margin: 0; padding: 0 var(--space-2); font: var(--type-caption); }
+.fm-bot-item-fields dt { color: var(--text-secondary); }
+.fm-bot-item-fields dd { margin: 0; color: var(--text-primary); overflow-wrap: anywhere; }
+.fm-bot-item-activity { display: flex; flex-direction: column; gap: var(--rhythm-item); }
+.fm-bot-item-comment { display: flex; flex-direction: column; gap: var(--rhythm-label); padding: var(--space-2); border: var(--stroke) solid var(--edge); border-radius: var(--radius-note); background: var(--surface-elevated); }
+.fm-bot-item-comment .fm-bot-item-words { padding: 0; }
+.fm-bot-item-by { color: var(--text-primary); font: var(--type-caption); font-weight: var(--font-weight-semibold); }
+.fm-bot-item-event { margin: 0; padding: 0 var(--space-2); color: var(--text-secondary); font: var(--type-caption); }
+.fm-bot-item-question { display: flex; flex-direction: column; gap: var(--rhythm-item); }
+.fm-bot-item-question .fm-bot-item-words { padding: 0; color: var(--text-secondary); }
+.fm-bot-item-comment .fm-bot-item-asked { color: var(--text-secondary); }
+.fm-bot-item-tag { align-self: flex-start; color: var(--status-error); font: var(--type-caption); font-weight: var(--font-weight-medium); }
+.fm-bot-item-decision { display: flex; flex-direction: column; gap: var(--rhythm-label); padding: var(--space-1); border: var(--stroke) solid var(--edge); border-radius: var(--radius-control); background: var(--tint); }
+.fm-bot-item-ask { margin: 0; padding: var(--space-1); color: var(--text-primary); font: var(--type-item); font-weight: var(--font-weight-semibold); }
+.fm-bot-item-reply {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-row);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-primary);
+  font: var(--type-item);
+  text-align: start;
+  cursor: pointer;
+}
+.fm-bot-item-reply:hover, .fm-bot-item-reply:focus-visible { background: var(--surface-elevated); }
+.fm-bot-item-reply-label { min-width: 0; overflow-wrap: anywhere; }
+.fm-bot-item-reply-detail { flex: 1; min-width: 0; color: var(--text-secondary); font: var(--type-caption); }
+.fm-bot-item-suggested { display: inline-flex; flex: none; align-items: center; gap: var(--space-1); margin-inline-start: auto; color: var(--text-secondary); font: var(--type-caption); }
+.fm-bot-item-suggested svg { width: var(--icon-md); height: var(--icon-md); }
+.fm-bot-item-other { display: flex; align-items: flex-end; gap: var(--space-2); }
+.fm-bot-item-box { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); border-top: var(--stroke) solid var(--edge); }
+.fm-bot-item-box-text { flex: 1; resize: none; }
+
+/* The item's links as chips under its header (BotItemLinkChips): two lines at most, a chip with no room clipped and
+   counted on "+N", whose list shows every link. A chip is as tall as Orca's: an icon and its padding. */
+.fm-bot-item { --bot-item-chip: calc(var(--size-icon-small) + 2 * var(--space-1)); }
+.fm-bot-item-links { display: flex; min-width: 0; align-items: flex-end; gap: var(--space-1); }
+.fm-bot-item-chips {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-height: calc(2 * var(--bot-item-chip) + var(--space-1));
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+.fm-bot-item-chips > li { display: flex; min-width: 0; max-width: 100%; }
+.fm-bot-item-chip {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--bot-item-chip);
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline: var(--space-1);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-control);
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  font: var(--type-caption);
+  cursor: pointer;
+}
+.fm-bot-item-chip:hover:not(:disabled) { background: var(--tint); }
+.fm-bot-item-chip:disabled { color: var(--text-secondary); cursor: default; }
+.fm-bot-item-chip svg { flex: none; width: var(--icon-menu); height: var(--icon-menu); color: var(--text-secondary); }
+.fm-bot-item-chip[data-item-chip='worker'][data-status='running'] .fm-bot-dot { background: var(--status-progress); }
+.fm-bot-item-chip[data-item-chip='worker'][data-status='failed'] .fm-bot-dot { background: var(--status-error); }
+.fm-bot-item-chip[data-item-chip='github'][data-status='open'] svg { color: var(--status-success); }
+.fm-bot-item-chip[data-item-chip='github'][data-status='closed'] svg { color: var(--status-error); }
+.fm-bot-item-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-bot-item-chip-suffix { flex: none; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.fm-bot-item-links > .fm-bot-item-menu .fm-ws-menu { right: 0; left: auto; }
+.fm-bot-item-link-list { display: flex; flex-direction: column; gap: var(--space-1); max-height: var(--size-list); overflow-y: auto; }
+.fm-bot-item-link-list .fm-bot-item-chip { width: 100%; }
+
+/* The comment box's tool row (BotItemCommentBox): the place and the previous and next item, then Send. */
+.fm-bot-item-tools { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.fm-bot-item-stepper { display: flex; flex: 1; min-width: 0; align-items: center; justify-content: flex-end; gap: var(--space-1); }
+.fm-bot-item-place { color: var(--text-secondary); font: var(--type-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fm-bot-item-step { padding-inline: var(--space-1); }
+.fm-bot-item-step:disabled { color: var(--text-tertiary); cursor: default; }
+
+/* A several-question ask as steps (BotItemQuestionStep): answered and picked lines fold to one row, the open line
+   carries Skip, and the foot counts the answers beside Send. A held pick is pressed and checked. */
+.fm-bot-item-reply[aria-pressed='true'] { background: var(--surface-elevated); }
+.fm-bot-item-picked { flex: none; width: var(--icon-menu); height: var(--icon-menu); color: var(--accent); }
+.fm-bot-item-folded { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-1) var(--space-2); font: var(--type-caption); }
+.fm-bot-item-folded > svg { flex: none; width: var(--icon-menu); height: var(--icon-menu); color: var(--text-secondary); }
+.fm-bot-item-folded > .fm-bot-item-picked { color: var(--accent); }
+.fm-bot-item-folded-words { flex: 1; min-width: 0; color: var(--text-primary); overflow-wrap: anywhere; }
+.fm-bot-item-folded-words > span { color: var(--text-secondary); }
+.fm-bot-item-folded[data-skipped] .fm-bot-item-folded-words { color: var(--text-secondary); }
+.fm-bot-item-step-head { display: flex; align-items: flex-start; gap: var(--space-2); }
+.fm-bot-item-step-head > .fm-bot-item-ask { flex: 1; min-width: 0; }
+.fm-bot-item-step-head > .fm-bot-link { padding: var(--space-1); }
+.fm-bot-item-steps-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); color: var(--text-secondary); font: var(--type-caption); }
+
+/* The box's reply mark (BotItemReplyingTo): "Replying to: <question>", which shows the question, and × to hide it. */
+.fm-bot-item-replying { display: flex; align-self: flex-start; max-width: 100%; min-width: 0; align-items: center; gap: var(--space-1); border-radius: var(--radius-row); background: var(--tint); color: var(--text-secondary); font: var(--type-caption); }
+.fm-bot-item-replying-show { display: flex; min-width: 0; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-row); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.fm-bot-item-replying-show > .fm-bot-dot { background: var(--status-error); }
+.fm-bot-item-replying-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-bot-item-replying-words > span { color: var(--text-primary); }
+.fm-bot-item-replying-hide { display: inline-flex; flex: none; align-items: center; justify-content: center; padding: var(--space-1); border: 0; border-radius: var(--radius-row); background: transparent; color: inherit; cursor: pointer; }
+.fm-bot-item-replying-hide:hover, .fm-bot-item-replying-show:hover { color: var(--text-primary); }
+.fm-bot-item-replying-hide svg { width: var(--icon-menu); height: var(--icon-menu); }
+
+/* The Waiting card (BotItemWaitCard): who moved it, "Waiting on", and what it waits on. */
+.fm-bot-item-wait-on { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-secondary); font: var(--type-caption); }
+.fm-bot-item-wait-on svg { width: var(--icon-menu); height: var(--icon-menu); }
+
+/* A bot's page inside its workspace group (BotGroupSurface.tsx): beside the bot's chat, at Orca's bot page width or the
+   one the user dragged; in a narrow group the chat keeps its minimum (window-group-frame.css) and the page gives way;
+   closed, it is gone and the chat has the whole group. Its left edge is a sash (BotGroupSurface's PageSash): the
+   width held while dragging and the kept one are written on this element alone. */
+@property --fm-bot-page-width { syntax: '*'; inherits: false; }
+@property --fm-bot-page-held { syntax: '*'; inherits: false; }
+.fm-bot-group-surface {
+  position: relative;
+  display: flex;
+  flex: 0 1 var(--fm-bot-page-held, var(--fm-bot-page-width, var(--size-bot-panel)));
+  min-width: 0;
+  min-height: 0;
+  border-inline-start: var(--stroke) solid var(--hairline);
+}
+.fm-bot-group-page { display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; }
+.fm-bot-group-page > * { flex: 1; min-width: 0; }
+
+/* The item view's keys, pick-several rows, Pick a time…, a wait's card and the box's files (BotItemView.tsx). */
+.fm-bot-item-key {
+  display: inline-flex;
+  flex: none;
+  min-width: var(--size-icon-small);
+  height: var(--size-icon-small);
+  align-items: center;
+  justify-content: center;
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+}
+.fm-bot-item-other .fm-bot-item-key { align-self: center; }
+.fm-bot-item-check {
+  display: inline-flex;
+  flex: none;
+  width: var(--icon-menu);
+  height: var(--icon-menu);
+  align-items: center;
+  justify-content: center;
+  border: var(--stroke) solid var(--edge-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+}
+.fm-bot-item-check[data-on] { border-color: var(--accent); background: var(--accent); color: var(--accent-foreground); }
+.fm-bot-item-check svg { width: var(--icon-xs); height: var(--icon-xs); }
+.fm-bot-item-multi-foot { display: flex; justify-content: flex-end; }
+.fm-bot-item-snooze-time { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font: var(--type-caption); }
+.fm-bot-item-snooze-time .fm-ws-menu { max-height: var(--size-list); overflow-y: auto; }
+/* A wait chip's card, under the chips (out of their two-line clip), as the close note's inset. */
+.fm-bot-item-wait-card { display: flex; flex-direction: column; gap: var(--rhythm-label); padding: var(--space-2); border-radius: var(--radius-control); background: var(--tint); font: var(--type-caption); }
+.fm-bot-item-wait-card-name { display: flex; align-items: center; gap: var(--space-1); color: var(--text-primary); font-weight: var(--font-weight-medium); }
+.fm-bot-item-wait-card-name svg { flex: none; width: var(--icon-xs); height: var(--icon-xs); color: var(--status-progress); }
+.fm-bot-item-wait-card-when { color: var(--text-secondary); }
+.fm-bot-item-wait-card > .fm-bot-button { align-self: flex-start; }
+.fm-bot-item-attached { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.fm-bot-item-attached > .fm-bot-item-chip { cursor: default; }
+.fm-bot-item-attached > [data-item-attached='uploading'] { color: var(--text-secondary); }
+.fm-bot-item-tools .fm-bot-button svg { width: var(--icon-md); height: var(--icon-md); }
+
+/* The month grid (MonthCalendar.tsx): the caption and its arrows, then seven columns of days. */
+.fm-month { display: flex; flex-direction: column; gap: var(--rhythm-label); }
+.fm-month-head { display: flex; align-items: center; gap: var(--space-1); }
+.fm-month-caption { flex: 1; color: var(--text-primary); font: var(--type-item); font-weight: var(--font-weight-medium); }
+.fm-month-head .fm-bot-button svg { width: var(--icon-md); height: var(--icon-md); }
+.fm-month-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.fm-month-grid th { padding: 0; color: var(--text-secondary); font: var(--type-caption); font-weight: var(--font-weight-normal); text-align: center; }
+.fm-month-grid td { padding: 0; text-align: center; }
+.fm-month-day {
+  width: var(--size-row);
+  height: var(--size-row);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+  font: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.fm-month-day:hover:not(:disabled), .fm-month-day:focus-visible { background: var(--tint); }
+.fm-month-day:focus-visible { outline: var(--stroke) solid var(--ring); }
+.fm-month-day[aria-current='date']:not([data-picked]) { box-shadow: inset 0 0 0 var(--stroke) var(--edge-strong); }
+.fm-month-day[data-picked] { background: var(--accent); color: var(--accent-foreground); }
+.fm-month-day:disabled { color: var(--text-tertiary); cursor: default; }
+.fm-bot-item-tools .fm-attach-input { display: none; }

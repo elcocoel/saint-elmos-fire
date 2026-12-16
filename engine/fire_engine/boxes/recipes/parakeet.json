@@ -1,0 +1,59 @@
+{
+  "id": "parakeet",
+  "label": "Parakeet (newest)",
+  "kind": "ears",
+  "venv": "asr-latest",
+  "files": [
+    {
+      "source": "hf",
+      "repo": "nvidia/parakeet-unified-en-0.6b",
+      "rev": "fe53cd885760c96b6a5f51a0bfd362cb4584a98b",
+      "path": "parakeet-unified-en-0.6b.nemo",
+      "size": 2474055680,
+      "sha256": "ec23ed9150c8fde49072c3e2d61678ab903dbcef389d658db833420cbc1da35b",
+      "role": "input"
+    }
+  ],
+  "steps": [
+    "convert-parakeet"
+  ],
+  "produces": [
+    {
+      "dest": "parakeet-unified-en-0.6b-mlx/config.json",
+      "size": 14885,
+      "sha256": "edd5f0fc0402e8c01febaed87bd8ee341ee8dffc7c2427d177f5c3883bdb0dac"
+    },
+    {
+      "dest": "parakeet-unified-en-0.6b-mlx/model.safetensors",
+      "size": 1236728549,
+      "sha256": "5c442e4e6e13da46e28b38b80df3562f422bb61b5a9da6acbb92da82b783128e"
+    },
+    {
+      "dest": "parakeet-unified-en-0.6b-mlx/tokenizer.model",
+      "size": 251056,
+      "sha256": "07d4e5a63840a53ab2d4d106d2874768143fb3fbdd47938b3910d2da05bfb0a9"
+    },
+    {
+      "dest": "parakeet-unified-en-0.6b-mlx/vocab.txt",
+      "size": 4929,
+      "sha256": "ae61c9b743cb47c04ce6fb130444210646ed0f40c953c77ee1855185960af94f"
+    }
+  ],
+  "pinned": true,
+  "check": {
+    "kind": "transcribe",
+    "clip": "check.wav",
+    "expect": [
+      "ready",
+      "listen"
+    ],
+    "worker": "asr_worker_parakeet_unified.py"
+  },
+  "licences": [
+    {
+      "name": "Parakeet Unified EN 0.6B",
+      "licence": "NVIDIA Open Model License",
+      "url": "https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/"
+    }
+  ]
+}

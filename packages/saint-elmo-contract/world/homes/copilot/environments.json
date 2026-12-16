@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "home": "copilot",
+  "section": "environments",
+  "kind": "list-with-details",
+  "families": [
+    "hostServices"
+  ],
+  "header": {
+    "title": "Environments",
+    "fixedGroup": {
+      "field": "group",
+      "order": [
+        "Local",
+        "Remote"
+      ]
+    },
+    "search": {
+      "label": "Find an environment",
+      "fields": [
+        "name",
+        "type",
+        "status"
+      ]
+    }
+  },
+  "collections": [
+    {
+      "id": "environments",
+      "family": "hostServices",
+      "entity": "executionEnvironment",
+      "scope": "workspace",
+      "row": {
+        "title": "name",
+        "fallback": "Environment",
+        "meta": [
+          {
+            "field": "type",
+            "format": "text",
+            "label": "Kind"
+          },
+          {
+            "field": "status",
+            "format": "text",
+            "label": "Status"
+          }
+        ]
+      }
+    }
+  ],
+  "detail": {
+    "blocks": [
+      {
+        "id": "path",
+        "label": "Working directory",
+        "kind": "text",
+        "field": "path",
+        "mark": true
+      }
+    ]
+  },
+  "actions": [],
+  "states": {
+    "empty": "No environments available.",
+    "noMatches": "No matching environments.",
+    "loading": "Loading environments…",
+    "unavailable": "Remote environments are unavailable.",
+    "previewEmpty": "No environment details.",
+    "actionFailed": "Couldn’t load environments."
+  }
+}

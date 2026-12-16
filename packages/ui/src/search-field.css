@@ -1,0 +1,5 @@
+.fr-search.fm-filter { position: relative; flex: 1; padding: 0; min-width: 0; }
+.fr-search.fm-filter input { padding-inline: var(--space-6); font: var(--type-item); }
+.fr-search > svg, .fr-search > button { position: absolute; top: 50%; transform: translateY(-50%); color: var(--text-secondary); }
+.fr-search > svg { left: var(--space-2); width: var(--icon-md); pointer-events: none; }
+.fr-search > button { right: var(--space-1); display: grid; place-items: center; width: var(--overlay-control-height); height: var(--overlay-control-height); background: none; border: 0; cursor: pointer; }

@@ -1,0 +1,32 @@
+/* Fire host file: the side panel's agent marks and its optional model line.
+ *
+ * Agent marks: Orca's tiny provider logos (orca/components/agent/AgentIcon.tsx) in the glyph slot that held
+ * the CL / CX / OC letters. A slot holding a logo drops the letter badge's box and draws the logo at Orca's
+ * 14px (--icon-menu); monochrome marks take the item's quieter tone, Claude keeps its own colour.
+ * The model line (ChatRowLabel, chat-facts.ts): a second line under a chat's title, in --type-item-secondary
+ * like the composer's where line; the row grows to hold it and keeps its height while it loads. */
+.fm-glyph:has(> svg, > img) {
+  background: transparent;
+  outline: 0;
+  color: var(--type-item-secondary-tone);
+}
+.fm-glyph > svg,
+.fm-glyph > img { width: var(--icon-menu); height: var(--icon-menu); }
+
+.fm-row-text { display: grid; min-width: 0; flex: 1; }
+.fm-row-text .fm-label { min-width: 0; }
+.fm-row-facts {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fm-row:has(.fm-row-facts) { height: auto; min-height: var(--size-row); padding-block: var(--space-1); }
+
+/* Orca's agent row keeps its title in view beside the model (agent-row-title-floor.ts: the title holds up to 60% of
+ * the line, min(max-content, 60%)); the model gives way first, cut with an ellipsis, and the time stays whole. With the
+ * model gone the title gives way too, so a narrow or deeply nested row ends where the others do. */
+.fm-row:has(> [data-orca-model]) > .fm-row-text { flex: 1 1 60%; } /* ui-gate-ok: Orca's title floor beside the model chip (agent-row-title-floor.ts) */
+.fm-row > [data-orca-model] { flex: 0 9999 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

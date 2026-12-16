@@ -1,0 +1,14 @@
+{
+  "version":1,"home":"copilot","section":"plugins","kind":"list-with-details","families":["plugins"],
+  "header":{"title":"Plugins","search":{"label":"Find a plugin or marketplace","fields":["name","description"]},
+    "fixedGroup":{"field":"group","order":["Installed","Marketplace"]}},
+  "collections":[{"id":"plugins","family":"plugins","entity":"plugin","scope":"workspace","row":{
+    "title":"name","fallback":"Plugin","excerpt":"description",
+    "meta":[{"field":"status","format":"text","label":"Status"}],
+    "dot":{"field":"status","tones":{"Enabled":"positive","Disabled":"neutral"}}}}],
+  "detail":{"blocks":[{"id":"source","label":"Source","kind":"text","field":"origin","mark":true},
+    {"id":"version","label":"Version","kind":"text","field":"version","mark":true}]},
+  "actions":[],
+  "states":{"empty":"No plugins or marketplaces.","noMatches":"No matching plugins or marketplaces.","loading":"Loading plugins…",
+    "unavailable":"The plugin inventory is unavailable.","previewEmpty":"No plugin details.","actionFailed":"Couldn’t load plugins."}
+}

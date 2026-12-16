@@ -1,0 +1,31 @@
+{
+  "family": "connector",
+  "title": "Connector replies",
+  "status": "partial",
+  "gate": false,
+  "claims": ["connector"],
+  "notes": [
+    "Orca 1.4.265 removed the experimental external-conversation seam (connector.start, send, pendingPrompt, answer, cancel, watch) and the experimentalConnectors setting that switched it on. Orca Bots took over waking a chat from Slack, GitHub or Linear; connector.* is now only the reply side a bot's own turn calls (reply, react, act, leaveThread, wakeReplyPlace, slackMirror.*, all newer than this pin except reply). Fire maps no Bots names yet.",
+    "connector.reply names its pane in its arguments (Orca 1.4.301 also takes sessionId instead of paneKey). Orca refuses it with not_a_cloud_conversation for a pane no bot conversation is bound to.",
+    "Orca 1.4.255's argument schemas are pinned. Where world_check lists a missing result schema, the command relays Orca's native result and the installed pin contains no verified success shape for that method."
+  ],
+  "entities": [
+    {"name": "MessagingPlatform", "schema": "world.schema.json#/$defs/MessagingPlatform"},
+    {"name": "ServiceIntegration", "schema": "world.schema.json#/$defs/ServiceIntegration"}
+  ],
+  "commands": [
+    {"name": "connector.reply", "authority": "home", "target": "none", "effect": "write", "orca": {"method": "connector.reply"}, "engine": "POST /api/commands", "status": "partial", "confirm": "human", "params": "integration-arguments.schema.json#/$defs/connector.reply", "orcaCall": true, "timeoutSeconds": 90, "agency": false, "agencyRule": "R2"}
+  ],
+  "events": [],
+  "later": {
+    "connector.slackMirror.post": "Later, feature bots-connectors: Bots: waking a bot from Slack, GitHub, Linear, Google, Composio or a webhook, and its setup. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "connector.slackMirror.set": "Later, feature bots-connectors: Bots: waking a bot from Slack, GitHub, Linear, Google, Composio or a webhook, and its setup. New since Orca 1.4.255; Fire maps it when that feature lands.",
+    "connector.slackMirror.status": "Later, feature bots-connectors: Bots: waking a bot from Slack, GitHub, Linear, Google, Composio or a webhook, and its setup. New since Orca 1.4.255; Fire maps it when that feature lands."
+  },
+  "out": {
+    "connector.act": "A bot's own tool: Orca's CLI calls it from the bot's turn (orca google / orca connector); Orca's window never calls it. Fire is a window, not the bot.",
+    "connector.leaveThread": "A bot's own tool: Orca's CLI calls it from the bot's turn (orca google / orca connector); Orca's window never calls it. Fire is a window, not the bot.",
+    "connector.react": "A bot's own tool: Orca's CLI calls it from the bot's turn (orca google / orca connector); Orca's window never calls it. Fire is a window, not the bot.",
+    "connector.wakeReplyPlace": "A bot's own tool: Orca's CLI calls it from the bot's turn (orca google / orca connector); Orca's window never calls it. Fire is a window, not the bot."
+  }
+}

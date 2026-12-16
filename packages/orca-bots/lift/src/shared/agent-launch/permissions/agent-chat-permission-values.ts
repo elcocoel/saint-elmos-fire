@@ -1,0 +1,27 @@
+// Lifted from: orca src/shared/agent-launch/permissions/agent-chat-permission-values.ts @ v1.4.310 (7c936cc5dd3f)
+// Mode: verbatim
+// Modifications: none
+/** A chat's own permission choice. Saved in chat records and settings: never rename a value. */
+export type AgentChatPermissionChoice = 'own' | AgentChatPermissionMode
+
+export type AgentChatPermissionMode = 'ask' | 'accept-edits' | 'auto' | 'full-access'
+
+export function isAgentChatPermissionChoice(value: unknown): value is AgentChatPermissionChoice {
+  return value === 'own' || isAgentChatPermissionMode(value)
+}
+
+/** Picker order: least to most access. */
+export const AGENT_CHAT_PERMISSION_MODES = [
+  'ask',
+  'accept-edits',
+  'auto',
+  'full-access'
+] as const satisfies readonly AgentChatPermissionMode[]
+
+export function accessRank(mode: AgentChatPermissionMode): number {
+  return AGENT_CHAT_PERMISSION_MODES.indexOf(mode)
+}
+
+export function isAgentChatPermissionMode(value: unknown): value is AgentChatPermissionMode {
+  return AGENT_CHAT_PERMISSION_MODES.some((mode) => mode === value)
+}

@@ -1,0 +1,41 @@
+{
+  "linux-arm64": {
+    "nemo": [
+      "https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.3.0/nemo-speech-0.3.0-linux-aarch64-cpu.tar.gz",
+      "56858eaf50d19b05902c043f65d0057352bdc107ae380c41053bfbddfc204bf1"
+    ]
+  },
+  "linux-x64": {
+    "nemo": [
+      "https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.3.0/nemo-speech-0.3.0-linux-x86_64-cpu.tar.gz",
+      "255f12b722ab15b2a38a51cf125d56e3fa97058b528f7e895b39d6a473deb06e"
+    ],
+    "speech": [
+      "https://github.com/nyosegawa/speech.cpp/releases/download/v0.11.1/speech-0.11.1-linux-x64-cpu.zip",
+      "6ee3cda355b6ac8a60dc9ed5c5e5f6eb5946b266821f741c1690c6759f331fb6"
+    ]
+  },
+  "win-x64": {
+    "nemo": [
+      "https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.3.0/nemo-speech-0.3.0-windows-x86_64-cpu.zip",
+      "4ed9740e361e4653f56c3dce7d1e81883a1c8b831c1bd7d01567fff1130b5b05"
+    ],
+    "speech": [
+      "https://github.com/nyosegawa/speech.cpp/releases/download/v0.11.1/speech-0.11.1-windows-x64-vulkan.zip",
+      "8a70018286813a06b72dc75af45a15f2b084e7e477915ed9d34f3cf6759cfd44"
+    ],
+    "vcrt": {
+      "url": "https://download.visualstudio.microsoft.com/download/pr/aad09a18-fd5d-45d3-91e5-9fc87e932d9f/40d09d7e3ee369b84c7fb47cb76e773c54f2614e24d72fbcbf38a3821f67f86b/Microsoft.VC.14.52.CRT.Redist.X64.base.vsix",
+      "sha256": "40d09d7e3ee369b84c7fb47cb76e773c54f2614e24d72fbcbf38a3821f67f86b",
+      "files": {
+        "Contents/VC/Redist/MSVC/14.52.37025/x64/Microsoft.VC145.CRT/concrt140.dll": "8efda0374a4b4df975feeefbea3d86cafdd36802a0144c3d261295bd268071c7",
+        "Contents/VC/Redist/MSVC/14.52.37025/x64/Microsoft.VC145.CRT/msvcp140.dll": "59d325227321d52b9a523ea401ce6787a5d59f78229a0ff3a6f124e5d3445685",
+        "Contents/VC/Redist/MSVC/14.52.37025/x64/Microsoft.VC145.CRT/msvcp140_1.dll": "1c6522f4d005539109aa040f063659704bfda94a224142f50942573cfbcf7ec9",
+        "Contents/VC/Redist/MSVC/14.52.37025/x64/Microsoft.VC145.CRT/msvcp140_2.dll": "56318c983acc3914f8523be61f6b1f1c91e6c1ae4b6c531169882aa59baaec6b",
+        "Contents/VC/Redist/MSVC/14.52.37025/x64/Microsoft.VC145.CRT/msvcp140_atomic_wait.dll": "8b10c6bd4c3c427ce7c8be96ef0fef0f8187bc236962be62a03caef834b37dcd",
+        "Contents/VC/Redist/MSVC/14.52.37025/x64/Microsoft.VC145.CRT/msvcp140_codecvt_ids.dll": "695dbb4921cc1536429d238488cbee73581357a2fa05bb5c87b0f6ae48efcaca",
+        "Contents/VC/Redist/MSVC/14.52.37025/x64/Microsoft.VC145.OpenMP/vcomp140.dll": "294397f642d824a97de354aa625f993a97f34d729eca1bde56d5a897ae574888"
+      }
+    }
+  }
+}

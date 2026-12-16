@@ -1,0 +1,124 @@
+/* The playback line under a sounding reply (SpeechLine.tsx), in the round buttons'
+ * quiet language: a hairline track split into one segment per sentence (each its clip's real length at a fixed scale
+ * of time, appearing at that size, appended from the left; they compress, all equally and eased, only once they fill
+ * the line), the heard part a little brighter, and a head
+ * drawn as a small round button (the card surface, the focus border, the soft drop). It sits in the speech row, whose
+ * height doesn't change, between pause/play and stop; it opens over 160ms (the composer's ease) and SpeakerTurn
+ * fades it when the playback ends. */
+
+.fm-speech-line {
+  --fm-speech-ahead: color-mix(in srgb, var(--text-primary) 18%, transparent);
+  --fm-speech-heard: color-mix(in srgb, var(--text-primary) 45%, transparent);
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: var(--space-12);
+  height: var(--space-6);
+  align-items: center;
+  margin-inline: var(--space-2);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  outline: 0;
+  touch-action: none;
+  user-select: none;
+}
+.fm-speech-line:focus-visible { box-shadow: var(--shadow-ring); }
+
+.fm-speech-line-track {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: flex-start;
+  gap: calc(var(--space-1) / 2);
+  overflow: hidden;
+  /* The whole line's 60 s, a faint still hairline from the start to the stop button (the empty space
+   * is admitted, and stop stays put at the end); the segments draw over it at their real length. */
+  background: linear-gradient(var(--border-subtle), var(--border-subtle)) left center / 100% 1px no-repeat;
+  animation: fm-speech-line-open 160ms ease-out;
+}
+
+.fm-speech-line-segment {
+  min-width: 2px;
+  height: 2px;
+  flex: none;
+  border-radius: var(--radius-full);
+  /* One fill for every segment, ahead, sounding or heard: only --fm-progress differs (0, the sound's fraction, 1), so a
+   * phrase boundary changes nothing drawn. (A state rule with the `background` shorthand reset the colour to
+   * transparent, and a colour transition faded it back: the segment blinked at every boundary.) */
+  background-image: linear-gradient(to right, var(--fm-speech-heard) calc(var(--fm-progress, 0) * 100%), var(--fm-speech-ahead) 0);
+  /* Only the compression (a full line) eases; a new segment appears at its size. */
+  transition: width var(--fm-speech-ease, 600ms) var(--fm-speech-easing, ease-in-out);
+}
+.fm-speech-line-segment[data-hover] { background-image: linear-gradient(color-mix(in srgb, var(--accent) 55%, transparent), color-mix(in srgb, var(--accent) 55%, transparent)); }
+.fm-speech-line-segment[data-chosen] { background-image: linear-gradient(var(--accent), var(--accent)); }
+
+.fm-speech-line-head {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--border-focus);
+  border-radius: var(--radius-full);
+  background: var(--surface-card);
+  box-shadow: 0 1px var(--space-1) var(--surface-overlay);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: fm-speech-in 160ms ease-out;
+}
+
+/* The phrase under the head (or the voice), lit in the reply's text: one band per line, drawn by sentence-band.ts from
+ * the text's own boxes, the same height on every line and centred on its text, in both engines. The reply becomes a
+ * stacking context while lit, so the bands sit over its background and under its words. */
+[data-speech-lit] { position: relative; isolation: isolate; }
+.fm-speech-band-layer { position: absolute; inset: 0; z-index: -1; overflow: visible; pointer-events: none; }
+.fm-speech-band { position: absolute; border-radius: 2px; background-color: var(--accent-subtle); }
+
+@keyframes fm-speech-line-open {
+  from { clip-path: inset(0 100% 0 0); opacity: 0; }
+  to { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+/* also the stop button's way in (SpeakerTurn) */
+@keyframes fm-speech-in { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fm-speech-line-track,
+  .fm-speech-line-head { animation: none; }
+  .fm-speech-line-segment { transition: none; }
+}
+
+/* The floating player (FloatingSpeech.tsx): the sounding reply's controls, pinned to the foot of the chat's
+ * viewport (just above the composer and the voice bar) while the reply's own line is out of view. A pill as wide as its
+ * controls, centred; the overlay surface, a little see-through, the words behind blurred (the theme's popup blur) so
+ * they don't read through; on the line layer. It fades in and out with a slight rise (the composer's 160ms). */
+.fm-speech-floating {
+  position: sticky;
+  bottom: var(--space-3);
+  z-index: var(--layer-line);
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-3);
+  pointer-events: none;
+  transition: opacity 160ms ease-out, transform 160ms ease-out;
+}
+@starting-style { .fm-speech-floating { opacity: 0; transform: translateY(var(--space-1)); } }
+.fm-speech-floating[data-leaving] { opacity: 0; transform: translateY(var(--space-1)); }
+.fm-speech-floating-surface {
+  padding: var(--space-1) var(--space-2);
+  background: color-mix(in srgb, var(--overlay-surface) 80%, transparent);
+  -webkit-backdrop-filter: blur(var(--popup-blur));
+  backdrop-filter: blur(var(--popup-blur));
+  color: var(--type-item-tone);
+  border: var(--stroke) solid var(--overlay-edge);
+  border-radius: var(--radius-full);
+  box-shadow: var(--overlay-shadow);
+  pointer-events: auto;
+}
+.fm-speech-floating[data-leaving] .fm-speech-floating-surface { pointer-events: none; }
+.fm-speech-floating-surface > [aria-label='Message speech controls'] { margin-top: 0; flex-wrap: nowrap; }
+/* The line: its own length here (the reply's is 60% of the text column; a pill has no column to be 60% of). */
+.fm-speech-floating-surface > [aria-label='Message speech controls'] > span:has(> .fm-speech-line) { width: min(20rem, 50vw); }
+@media (prefers-reduced-motion: reduce) {
+  .fm-speech-floating { transition: none; }
+  @starting-style { .fm-speech-floating { opacity: 1; transform: none; } }
+}

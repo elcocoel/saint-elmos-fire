@@ -1,0 +1,244 @@
+{
+  "name": "The Saint Elmo contract",
+  "profile": "saint-elmo/1.1",
+  "status": "candidate",
+  "description": "AHP 1.1.0 plus the saint-elmo/1.0 extension, and from saint-elmo/1.1 the world model beside it (the world section). A home app shows in Fire, and can be driven from it, once Fire can reach a bridge in that app that speaks this contract; Fire shows whatever the bridge sends. AHP stays the wire; the extension (x-saint-elmo/… names, _meta[\"saint-elmo/…\"] keys) carries the rest of Orca's way of organising and driving agent work.",
+
+  "ahp": {
+    "version": "1.1.0",
+    "engineOffers": ["1.1.0", "1.0.0"],
+    "bridgesSpeak": ["1.1.0"],
+    "negotiationBaselines": ["1.0.0"],
+    "notUsed": "1.2 (a draft)",
+    "pinned": {"tag": "spec/v1.1.0", "commit": "a501ea480fde1adc2675243039cb6195085f4b96", "license": "MIT, Copyright (c) Microsoft Corporation", "copy": "ahp-1.1.0/"},
+    "library": {"npm": "@microsoft/agent-host-protocol", "version": "1.1.0", "integrity": "sha512-6LXOqqXWGwMtrGxhIquNW9ECDPSHuW4yOpnIrOperBQuVZeRqbbmIGYn6ZZK3Q41/8heOi2LUlP9x9Wrsru3Eg=="},
+    "model": "One chat in a home is one AHP session holding one chat (ahp-session:/<id> and its single ahp-chat:/<id>). SessionSummary.project and workingDirectories place it; _meta[\"saint-elmo/tree\"] adds the workspace.",
+    "used": {
+      "commands": ["initialize", "ping", "reconnect", "listSessions", "subscribe", "createSession", "disposeSession", "fetchTurns", "resourceRead", "resourceList", "resourceResolve", "resourceWrite", "resourceMkdir", "resourceMove", "resourceCopy", "resourceDelete"],
+      "clientNotifications": ["dispatchAction", "unsubscribe"],
+      "serverNotifications": ["action", "root/sessionAdded", "root/sessionRemoved", "root/sessionSummaryChanged"],
+      "clientActions": ["session/titleChanged", "chat/turnStarted", "chat/pendingMessageSet", "chat/pendingMessageRemoved", "chat/queuedMessagesReordered", "chat/turnCancelled", "chat/toolCallConfirmed", "chat/inputAnswerChanged", "chat/inputCompleted", "chat/configChanged", "chat/isReadChanged"],
+      "serverActions": ["root/agentsChanged", "root/configChanged", "session/ready", "session/creationFailed", "session/chatAdded", "session/chatUpdated", "session/titleChanged", "chat/turnStarted", "chat/delta", "chat/responsePart", "chat/reasoning", "chat/toolCallStart", "chat/toolCallDelta", "chat/toolCallReady", "chat/toolCallConfirmed", "chat/toolCallComplete", "chat/turnComplete", "chat/turnCancelled", "chat/error", "chat/usage", "chat/pendingMessageSet", "chat/pendingMessageRemoved", "chat/queuedMessagesReordered", "chat/inputRequested", "chat/inputCompleted", "chat/configChanged", "chat/isReadChanged", "chat/isArchivedChanged", "chat/backgroundWorkSet", "chat/backgroundWorkRemoved", "chat/turnsLoaded", "chat/activityChanged"]
+    },
+    "notUsedParts": ["terminals", "changesets", "canvases", "automations", "completions", "telemetry", "drafts on the wire (Orca keeps drafts in the browser)", "several chats per session", "windowed delivery", "authenticate (auth is the transport's: a Bearer token on the upgrade)", "createChat", "moveChat"]
+  },
+
+  "transport": {
+    "kinds": ["ws+unix", "ws://127.0.0.1"],
+    "orcaBridge": "ws+unix: a socket in the registry folder",
+    "frames": "WebSocket text frames, one complete JSON-RPC 2.0 message each (AHP's rule for WebSocket)",
+    "auth": "Authorization: Bearer <token> on the HTTP upgrade request. AHP leaves auth to the transport. Compared in constant time; Fire doesn't log it.",
+    "token": "32 random bytes, hex (64 characters), made fresh at every bridge start, written only to <id>.live.json",
+    "origin": "The example bridges turn away an upgrade that carries an Origin header (no browsers).",
+    "listen": "A unix socket or 127.0.0.1: Fire connects to nothing else.",
+    "unixPathMax": 103,
+    "unixPathNote": "macOS caps a unix socket path at 104 bytes with its terminator. A bridge whose socket path would be longer uses a short folder of its own (for example $TMPDIR/saint-elmo-<id>/) and writes that path in its live file.",
+    "pingBeforeInitialize": "A bridge answers ping before initialize (AHP has the server answer it regardless)."
+  },
+
+  "handshake": {
+    "initialize": {
+      "params": "AHP InitializeParams with _meta[\"saint-elmo/profile\"] (schema/saint-elmo.schema.json#/$defs/ProfileRequest)",
+      "result": "AHP InitializeResult with _meta[\"saint-elmo/profile\"] (…#/$defs/ProfileResult): the profile, the home, its capabilities and what it doesn't offer, with reasons",
+      "initialSubscriptions": ["ahp-root://"]
+    },
+    "plainAhp": "A plain AHP client still sees a bridge's chats; a plain AHP host (no profile in its result) still shows in Fire, with less."
+  },
+
+  "core": {
+    "description": "What every connected app gives through AHP's own core: its chats live, sending, the queue, stop, approvals and settings. Fire shows whatever a bridge sends and checks nothing. check.mjs, a self-test an agent can run if it wants one, tries each of these on a test chat of its own.",
+    "checks": {
+      "safe": "The live file's process is alive; a unix socket or 127.0.0.1; no token or a wrong token is turned away; ping is answered before initialize; version negotiation follows AHP's rules for the profile's baselines; the profile and its capabilities read; the token isn't in the recipe's log.",
+      "shown": "listSessions lists the test chat; every session has its folder (workingDirectories or project), provider and status; the tree fields are valid; subscribe answers with a snapshot; serverSeq rises; reconnect replays or sends a fresh snapshot; the state AHP's own reducers build from the actions equals a fresh snapshot.",
+      "live": "A turn in the test chat starts, its text grows with deltas, a tool call opens and closes, and the turn completes. Usage, if declared.",
+      "driven": "A send comes back with the self-test's clientSeq, once. A message queued during a turn shows in queuedMessages and becomes the next turn. A removed queued message doesn't reach the agent. Stop ends the turn as cancelled. Each chatMutable setting is read and written to its current value."
+    }
+  },
+
+  "capabilities": {
+    "steer":            {"checkedBy": "A queued card changed to steering reaches the running turn without stopping it (dialect restart: the turn restarts with the words).", "uses": ["chat/pendingMessageSet kind steering"]},
+    "queueEdit":        {"checkedBy": "Reorder and edit a queued card.", "uses": ["chat/queuedMessagesReordered", "chat/pendingMessageSet (same id)"]},
+    "queuePause":       {"checkedBy": "A Stop with a card waiting pauses the queue; Resume lifts it.", "uses": ["_meta saint-elmo/queue", "x-saint-elmo/queue", "x-saint-elmo/queueResume"]},
+    "questions":        {"checkedBy": "An input request is answered.", "uses": ["chat/inputRequested", "chat/inputAnswerChanged", "chat/inputCompleted"]},
+    "start":            {"checkedBy": "A chat started in the test folder appears in the tree, and is closed afterwards.", "uses": ["createSession (provider, workingDirectories, config: model, effort)"]},
+    "models":           {"checkedBy": "RootState.agents lists each agent's models; the test chat's config has a chatMutable model among them, written to another model and back (no turn).", "uses": ["RootState.agents[].models", "ChatState.config (chatMutable model, effort)", "chat/configChanged", "createSession config"]},
+    "closeReopen":      {"checkedBy": "Close and reopen a chat the self-test started.", "uses": ["x-saint-elmo/close", "x-saint-elmo/reopen", "x-saint-elmo/closed", "chat/isArchivedChanged"]},
+    "handoff":          {"checkedBy": "The context reads; a launch makes one chat, which is then closed.", "uses": ["x-saint-elmo/handoffContext", "createSession"]},
+    "reveal":           {"checkedBy": "It answers. Whether the app really came forward only the user can see, so the summary lists it as unconfirmed.", "uses": ["x-saint-elmo/reveal"]},
+    "olderHistory":     {"checkedBy": "Turns before a cursor load.", "uses": ["fetchTurns", "chat/turnsLoaded"]},
+    "outline":          {"checkedBy": "The navigator's outline lists the test chat's user messages.", "uses": ["x-saint-elmo/outline"]},
+    "attachments":      {"checkedBy": "An image and a text file are sent with a turn and read back.", "uses": ["Message.attachments (resource)", "resourceRead"]},
+    "attachmentUpload": {"checkedBy": "Bytes go into the home's own store and come back as a path.", "uses": ["x-saint-elmo/attachmentUploadStart", "x-saint-elmo/attachmentUploadAppend", "x-saint-elmo/attachmentUploadCommit", "x-saint-elmo/attachmentUploadAbort"]},
+    "files":            {"checkedBy": "List, read, resolve; a write with a stale ifMatch refused; create, move and delete; all inside the test folder.", "uses": ["resourceList", "resourceRead", "resourceResolve", "resourceWrite", "resourceMkdir", "resourceMove", "resourceCopy", "resourceDelete"]},
+    "search":           {"checkedBy": "A path search and a text search in the test folder.", "uses": ["x-saint-elmo/findPaths", "x-saint-elmo/search"]},
+    "git":              {"checkedBy": "A git status in the test folder.", "uses": ["x-saint-elmo/gitStatus", "x-saint-elmo/gitDiff"]},
+    "backgroundWork":   {"checkedBy": "Shown while it runs.", "uses": ["chat/backgroundWorkSet", "chat/backgroundWorkRemoved"]},
+    "usage":            {"checkedBy": "A turn reports usage (check 3).", "uses": ["chat/usage"]},
+    "workspaces":       {"checkedBy": "The tree's workspaces are valid and every session names one of them.", "uses": ["x-saint-elmo/workspaces", "_meta saint-elmo/tree"]},
+    "statusWords":      {"checkedBy": "Every session's status word agrees with its AHP status bits.", "uses": ["_meta saint-elmo/status"]},
+    "items":            {"checkedBy": "Every x-saint-elmo/item is a valid ItemView and follows an AHP action for the same change.", "uses": ["x-saint-elmo/item"]},
+    "where":            {"checkedBy": "The where line reads for the test chat.", "uses": ["x-saint-elmo/where"]},
+    "homeState":        {"checkedBy": "Declared; the self-test can't take the home away, so it is listed as unconfirmed.", "uses": ["x-saint-elmo/homeState"]},
+    "pace":             {"checkedBy": "A glance subscription still delivers within 1.5 s.", "uses": ["_meta saint-elmo/pace on subscribe"]},
+    "agentRef":         {"checkedBy": "Every session carries one.", "uses": ["_meta saint-elmo/agentRef"]},
+    "crew":             {"checkedBy": "x-saint-elmo/crew answers for the test chat with a valid CrewSnapshot (status ok or unknown, all three sections).", "uses": ["x-saint-elmo/crew"]},
+    "rename":           {"checkedBy": "The test chat is renamed to the title it already has, and the change comes back exactly once (nothing changes).", "uses": ["session/titleChanged (a client action on the session channel)"]},
+    "accountUsage":     {"checkedBy": "x-saint-elmo/accountUsage answers with a valid AccountUsageResult.", "uses": ["x-saint-elmo/accountUsage"]},
+    "continue":         {"checkedBy": "The test chat is carried on in a chat the bridge runs: the copy holds the same turns, is tagged _meta saint-elmo/continues, takes a turn, and is closed after; the test chat is unchanged.", "uses": ["x-saint-elmo/continue", "_meta saint-elmo/continues"]}
+  },
+
+  "levels": {
+    "description": "The guide groups capabilities by Talk, All chats and the layers. Each capability belongs to one group and is on when the bridge declares it.",
+    "talk": {"label": "Talk", "what": "Talking to a chat by voice: the core, and a new chat with its agent and model, and each chat's model and effort.", "capabilities": ["start", "models"], "gives": "the transcript live, send, the queue, stop, approvals, a chat's settings, unread marks, a new chat with its agent and model, each chat's model and effort"},
+    "chats": {"label": "All chats", "what": "Every chat the user has in the app; one its app marks read-only shows read-only.", "gives": "the panel's projects, workspaces and chats"},
+    "layers": [
+      {"id": "continue",    "label": "Carry on read-only chats",    "capabilities": ["continue"], "what": "A chat the app runs in its own window (read-only here) carried on in a chat the bridge runs, with its whole history; the app's own chat untouched"},
+      {"id": "usage",       "label": "Usage",                       "capabilities": ["usage", "accountUsage"], "what": "How full each chat's context is, and the usage meter (the plan's limits)"},
+      {"id": "files",       "label": "Files and attachments",       "capabilities": ["attachments", "attachmentUpload", "files", "search", "git"], "what": "Attachments in a turn, the chat folders' files, quick open, find in files, git"},
+      {"id": "closeReopen", "label": "Close and reopen",            "capabilities": ["closeReopen"], "what": "Close a chat (stopping it first), the closed fold, reopen"},
+      {"id": "handoff",     "label": "Hand-off",                    "capabilities": ["handoff"], "what": "Hand a chat to another agent, with its context"},
+      {"id": "crew",        "label": "Crew",                        "capabilities": ["crew"], "what": "Who runs whom: the chats managing one, the ones it manages, the ones it talks with"},
+      {"id": "history",     "label": "Outline and older history",   "capabilities": ["outline", "olderHistory"], "what": "The navigator, older turns on demand, and replay's older pages"},
+      {"id": "settings",    "label": "Chat settings",               "capabilities": [], "core": "driven", "what": "A chat's other settings (permissions, plan mode…: chatMutable in its config; model and effort are Talk's)"},
+      {"id": "queue",       "label": "Queue edit and steer",        "capabilities": ["queueEdit", "steer", "queuePause"], "what": "Edit and reorder waiting cards, steer one into the running turn, the pause after a Stop"},
+      {"id": "questions",   "label": "Questions",                   "capabilities": ["questions"], "what": "The agent's own questions, answered from Fire"},
+      {"id": "rename",      "label": "Rename",                      "capabilities": ["rename"], "what": "A chat's one name, set from Fire"},
+      {"id": "tree",        "label": "The tree as Orca shows it",   "capabilities": ["workspaces", "statusWords", "agentRef", "where", "backgroundWork"], "what": "Workspaces, status words, each chat shown once, the where line, background work"},
+      {"id": "reveal",      "label": "Open in the app",             "capabilities": ["reveal"], "what": "Bring a chat (or a file) forward in the app's own window"},
+      {"id": "more",        "label": "Rows, reachability and pace", "capabilities": ["items", "homeState", "pace"], "what": "Transcript rows as Fire draws them, \"unreachable\", a slower pace for glanced chats"}
+    ],
+    "outside": "Rows that stay outside the profile for now (level \"outside\"): a dispatch and its chats, which are Orca's own records."
+  },
+
+  "extension": {
+    "schema": "schema/saint-elmo.schema.json",
+    "requests": {
+      "x-saint-elmo/workspaces":              {"channel": "root", "params": "WorkspacesParams", "result": "WorkspacesResult", "capability": "workspaces", "today": "the workspace half of GET /api/tree"},
+      "x-saint-elmo/where":                   {"channel": "chat", "params": "ChatParams", "result": "WhereResult", "capability": "where", "today": "GET /api/chats/{id}/where"},
+      "x-saint-elmo/crew":                    {"channel": "chat", "params": "ChatParams", "result": "CrewSnapshot", "capability": "crew", "today": "GET /api/crew (the engine's, Orca's crew read-only)"},
+      "x-saint-elmo/accountUsage":            {"channel": "root", "params": "AccountUsageParams", "result": "AccountUsageResult", "capability": "accountUsage", "today": "GET /api/usage (Orca's accounts.list)"},
+      "x-saint-elmo/continue":                {"channel": "chat", "params": "ChatParams", "result": "ContinueResult", "capability": "continue", "today": "none: Orca runs every chat it lists; for an app whose window's chats are read-only here"},
+      "x-saint-elmo/outline":                 {"channel": "chat", "params": "ChatParams", "result": "OutlineResult", "capability": "outline", "today": "GET /api/chats/{id}/outline"},
+      "x-saint-elmo/handoffContext":          {"channel": "chat", "params": "ChatParams", "result": "HandoffContextResult", "capability": "handoff", "today": "GET /api/chats/{id}/handoff"},
+      "x-saint-elmo/closed":                  {"channel": "root", "params": "ClosedParams", "result": "ClosedResult", "capability": "closeReopen", "today": "the closed folds of GET /api/tree"},
+      "x-saint-elmo/close":                   {"channel": "chat", "params": "CloseParams", "result": "CloseResult", "capability": "closeReopen", "today": "POST /api/chats/{id}/close"},
+      "x-saint-elmo/reopen":                  {"channel": "chat", "params": "ChatParams", "result": "ReopenResult", "capability": "closeReopen", "today": "POST /api/chats/{id}/reopen"},
+      "x-saint-elmo/reveal":                  {"channel": "chat or root", "params": "RevealParams", "result": "RevealResult", "capability": "reveal", "today": "POST /api/orca/open"},
+      "x-saint-elmo/queueResume":             {"channel": "chat", "params": "ChatParams", "result": "QueueResumeResult", "capability": "queuePause", "today": "POST /api/chats/{id}/queue/resume"},
+      "x-saint-elmo/findPaths":               {"channel": "chat", "params": "FindPathsParams", "result": "FindPathsResult", "capability": "search", "today": "draft: FILE-HANDLING-PLAN §5.2 (Quick Open)"},
+      "x-saint-elmo/search":                  {"channel": "chat", "params": "SearchParams", "result": "SearchResult", "capability": "search", "today": "draft: FILE-HANDLING-PLAN §5.2 (find in files)"},
+      "x-saint-elmo/gitStatus":               {"channel": "chat", "params": "ChatParams", "result": "GitStatusResult", "capability": "git", "today": "draft: FILE-HANDLING-PLAN §5.2"},
+      "x-saint-elmo/gitDiff":                 {"channel": "chat", "params": "GitDiffParams", "result": "GitDiffResult", "capability": "git", "today": "draft: FILE-HANDLING-PLAN §5.2"},
+      "x-saint-elmo/attachmentUploadStart":   {"channel": "chat", "params": "UploadStartParams", "result": "UploadStartResult", "capability": "attachmentUpload", "today": "POST /api/chats/{id}/attachments/start"},
+      "x-saint-elmo/attachmentUploadAppend":  {"channel": "chat", "params": "UploadAppendParams", "result": "UploadAppendResult", "capability": "attachmentUpload", "today": "POST /api/chats/{id}/attachments/append"},
+      "x-saint-elmo/attachmentUploadCommit":  {"channel": "chat", "params": "UploadIdParams", "result": "UploadCommitResult", "capability": "attachmentUpload", "today": "POST /api/chats/{id}/attachments/commit"},
+      "x-saint-elmo/attachmentUploadAbort":   {"channel": "chat", "params": "UploadIdParams", "result": "UploadAbortResult", "capability": "attachmentUpload", "today": "POST /api/chats/{id}/attachments/abort"}
+    },
+    "actions": {
+      "x-saint-elmo/item": {"channel": "chat", "def": "ItemAction", "direction": "server", "capability": "items", "today": "the chat_item frame's item"},
+      "x-saint-elmo/queue": {"channel": "chat", "def": "QueueAction", "direction": "server", "capability": "queuePause", "today": "the chat_queue frame's queuePause and nextQueuedMessageId", "note": "AHP has no chat action that changes ChatState._meta, so the queue's extra state changes through this one"}
+    },
+    "notifications": {
+      "x-saint-elmo/homeState": {"channel": "root", "def": "HomeStateNotification", "capability": "homeState", "today": "the lane's 'Orca is not reachable' notice"}
+    },
+    "meta": {
+      "saint-elmo/profile":   {"on": ["InitializeParams", "InitializeResult"], "def": ["ProfileRequest", "ProfileResult"]},
+      "saint-elmo/tree":      {"on": ["SessionSummary", "SessionState"], "def": "TreeMeta", "capability": "workspaces"},
+      "saint-elmo/status":    {"on": ["SessionSummary", "ChatState"], "def": "StatusWord", "capability": "statusWords"},
+      "saint-elmo/queue":     {"on": ["ChatState"], "def": "QueueMeta", "capability": "queuePause", "note": "in snapshots; changed live by the x-saint-elmo/queue action"},
+      "saint-elmo/origin":    {"on": ["Message"], "def": "OriginMeta"},
+      "saint-elmo/turn":      {"on": ["chat/turnStarted"], "def": "TurnMeta"},
+      "saint-elmo/pace":      {"on": ["SubscribeParams"], "def": "PaceMeta", "capability": "pace"},
+      "saint-elmo/agentRef":  {"on": ["SessionSummary"], "def": "AgentRefMeta", "capability": "agentRef"},
+      "saint-elmo/check":     {"on": ["SessionSummary"], "def": "CheckMeta"},
+      "saint-elmo/continues": {"on": ["SessionSummary"], "def": "ContinuesMeta", "capability": "continue"}
+    },
+    "config": {
+      "saint-elmo/queueFollowUps": {"on": "RootState.config.values", "def": "QueueFollowUpsConfig"}
+    },
+    "homeOnly": {
+      "x-orca/workerShow": "Orca-only (a dispatch lookup), outside the profile."
+    }
+  },
+
+  "errors": {
+    "codes": "AHP's own: InvalidParams -32602, MethodNotFound -32601 (an x-saint-elmo request the bridge doesn't offer), NotFound -32008, PermissionDenied -32009, Conflict -32011, UnsupportedProtocolVersion -32005, InternalError -32603.",
+    "data": "schema/saint-elmo.schema.json#/$defs/ErrorData: kind is one of saint-elmo/needsConfirm (close a working chat without stop), saint-elmo/refused (the home's own rules; text is its words), saint-elmo/notOffered, saint-elmo/homeUnreachable, saint-elmo/readOnly (the app marks this chat read-only), saint-elmo/stale."
+  },
+
+  "ids": {
+    "orca": "Orca's chats keep their ids (claude_…, codex_…, opencode_…, plain UUIDs). Everything keyed by them stays.",
+    "otherHomes": "Other homes' chats are <home>~<id> in the engine, URL-safe characters only. A bridge sends its own ids; the engine adds the prefix.",
+    "turns": "The home's own turn id when the bridge gives one (_meta saint-elmo/turn), AHP's otherwise.",
+    "oneChatOneHome": "A chat two homes can see (an agent's chat that Orca runs and that agent's own app also lists) is shown once, under the home that holds its writer, matched by _meta saint-elmo/agentRef. Orca's agentSession.history result carries providerSession {key, id} for this."
+  },
+
+  "registry": {
+    "schema": "schema/registry.schema.json",
+    "folder": "~/.fire/homes/ (SAINT_ELMO_HOMES overrides; a test engine with its own FIRE_STATE uses a folder beside it)",
+    "files": {
+      "<id>.json": "HomeEntry, written by the agent: where its bridge is (a recipe, or a live file it writes itself)",
+      "<id>.live.json": "LiveFile, written by the running bridge, removed when it stops",
+      "<id>.check.json": "the self-test's report (schema/report.schema.json), written by check.mjs when an agent runs it",
+      "<id>.check.txt": "its short summary, written by check.mjs"
+    },
+    "bridges": "~/.fire/bridges/<id>/",
+    "checkChats": "~/.fire/scratch/<id>/",
+    "attachments": "~/.fire/attachments/<id>/ (owner-only), for homes without their own store",
+    "guide": "~/.fire/connect/ and /connect/ on every door",
+    "precaution": "Fire doesn't run a recipe from an entry another account on this computer could change (the user's own precaution), and says so on the app's card.",
+    "watching": "Fire ignores a live file whose process is dead, starts a recipe that has no live file, and starts again a bridge it started that stops. A bridge removes its own stale live file when it starts."
+  },
+
+  "versioning": {
+    "ahp": "AHP's own negotiation picks the AHP version.",
+    "profile": "The profile has its own version: saint-elmo/1.1 here, and the handshake still carries saint-elmo/1.0 (1.1 adds the world section and changes nothing on the wire, so every 1.0 bridge stays valid). New fields and requests are additive minor versions (1.1, 1.2 …). Unknown fields and actions are ignored, as AHP requires. A new major version runs beside the old one for at least one release.",
+    "writes": "Every write carries the client's id and sequence number (clientId, clientSeq). One send per request, not retried."
+  },
+
+  "agency": {
+    "description": "Agent Agency (the reverse direction): an agent operates Fire's own window when its user asks. The open page lists what it offers, carries an action out as a click would, and answers what it now shows. connect/AGENCY.md is the agent's page; engine/fire_engine/surface.py is the relay.",
+    "call": "POST /api/surface on a door's port, with the header Origin: that door's own origin. Body {operation: discover | invoke, action?, arguments?, door?}.",
+    "answer": "{ok, code, message, result, door}. A change answers result.said (one short observed sentence for the user) and result.view (the screen now).",
+    "door": "The named door, else the door holding the mic lease (where the user talks), else the door the call came in on.",
+    "operations": {"discover": "result.actions: [{name, description, inputSchema}], the authority on what the page offers now", "invoke": "runs one action by name with its arguments"},
+    "codes": {"surface_unavailable": "no page of that door is open (HTTP 503)", "surface_timeout": "the page did not answer in time: the outcome is unknown, and the command was not sent twice (HTTP 504)", "door_unknown": "not a door of this engine (HTTP 404)", "invalid_arguments": "the request or the action's arguments don't match (HTTP 400 for the request)", "action_unavailable": "no mounted action has that name", "control_human_only": "the user's own confirmation (a working chat's stop and close): only the user answers it"},
+    "cli": "node tools/surface.mjs list | read | state | inspect [selector] | <action> [args], in the Fire repository",
+    "rules": ["Act only when the user asks.", "Hiding keeps a chat running and undo reverses it; stopping a working chat is the user's to confirm.", "Tell the user result.said, and that undo works."]
+  },
+  "windowTools": {
+    "description": "Fire's window tools (fire_window: chats_panes_view and chats_panes_act) are in every chat of every connected app: an embedded part of the app, not an option. Every bridge provides them; a bridge whose profile doesn't say windowTools: true fails the self-test, and the engine's log names a connected app whose chats would lack them.",
+    "env": "FIRE_WINDOW_MCP in the bridge's environment: the stdio MCP server as JSON {name, command, args, env}. The engine sets it whenever it can reach its own door.",
+    "bridge": "Give it to every chat the bridge starts or resumes, the app's own way (a per-session MCP config, ACP session/new and session/load mcpServers, a per-thread config override), with env.FIRE_CHAT set to the chat's id as Fire lists it (<home id>~<chat id>), so \"beside you\" finds its pane.",
+    "profile": "_meta[\"saint-elmo/profile\"].windowTools: true. Only an app that can't take an MCP server at all says why instead, in a sentence; its chats lack the tools and the self-test says so.",
+    "appSettings": "For chats another program starts (Orca, a terminal, the app's own window), Fire also adds the same server to each connected app's own settings through the app's own command, and takes it out on disconnect (engine/fire_engine/window_tools.py)."
+  },
+  "world": {
+    "description": "Fire's typed model of the apps it shows: the entities, the commands and the live events, in JSON Schema, with one file per family saying which calls and streams of each home fill them. Additive in saint-elmo/1.1: nothing here changes a name, a route or a frame that 1.0 has. Every family is ungated, so the check reports its to-do list and never fails on it.",
+    "status": "candidate; additive only (no renames, no engine, UI or bridge change)",
+    "schemas": {"world": "world/schema/world.schema.json", "commands": "world/schema/commands.schema.json", "events": "world/schema/events.schema.json"},
+    "families": "world/families/*.json: one file per family. Each lists entities, commands and events, the home's calls and streams that fill them, the AHP fields for other homes, and what is later or out, with a reason.",
+    "orca": {"version": "1.4.301", "copy": "world/orca-1.4.301/", "note": "Orca's method catalog and result and stream-frame schemas, pinned the way ahp-1.1.0/ is; PROVENANCE.md names the source. A new Orca version adds a folder."},
+    "ids": "Every entity is addressed {home, kind, id} with the home's own id, as ids does. Each entity records its source (stream or call, the home's runtime id, a version) so a stale value can be told from a fresh one.",
+    "replaceOnOpen": "Each time a source opens it sends a full snapshot that replaces what was held for that scope, then changes.",
+    "gate": "A family with \"gate\": true fails the check on any missing method, unmapped field or absent engine or UI evidence. A family without it only reports. None is gated.",
+    "check": "python3 tools/world_check.py (the repo's .venv has jsonschema and referencing). It runs on the schemas, the families, the pinned Orca files and world/fixtures/session.jsonl, a few frames from a scratch Orca profile with nothing personal. In the repo it also checks that the Orca methods named by the engine belong to world families. No Orca, no network. --recordings adds more frames, optionally.",
+    "fixture": "world/fixtures/session.jsonl"
+  },
+
+  "files": {
+    "contract.json": "this index (levels: how the guide groups what an app can offer)",
+    "connect/AGENCY.md": "operating Fire's window (Agent Agency): the calls, the answer, the actions, the rules",
+    "schema/saint-elmo.schema.json": "the extension's schemas",
+    "schema/registry.schema.json": "the registry's files",
+    "schema/report.schema.json": "the self-test's report",
+    "ahp-1.1.0/": "AHP 1.1.0's schemas and test cases, pinned (MIT)",
+    "world/": "the world model (saint-elmo/1.1): schema/, families/, orca-1.4.301/ (pinned) and fixtures/; checked by tools/world_check.py",
+    "examples/": "example frames; the spec check validates every one",
+    "tools/spec_check.py": "the spec check",
+    "tools/world_check.py": "the world check (python3; see the world section)",
+    "check.mjs": "an optional self-test for an agent, one file on plain Node 22 (node check.mjs <home id>); built from check/ by check/build.mjs. Fire doesn't run it.",
+    "check/": "the self-test's TypeScript, on AHP's own library: ws.ts (its WebSocket transport), link.ts, checks.ts, schema.ts, main.ts",
+    "tools/test_check.py": "the self-test against the fixture home: everything in full mode, the core in AHP-only mode, a failure for each broken bridge"
+  }
+}
