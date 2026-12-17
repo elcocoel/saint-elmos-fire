@@ -56,8 +56,8 @@ final class BoxPickers: NSObject, PHPickerViewControllerDelegate, UIDocumentPick
         take(results.map(\.itemProvider), chat)
     }
 
-    /// Pasted pictures, for the chat in front.
-    func paste(_ items: [NSItemProvider]) { take(items, dock?.bridge?.chat) }
+    /// Pasted pictures, for the chat they were pasted in.
+    func paste(_ items: [NSItemProvider], _ chat: String?) { take(items, chat) }
 
     private func take(_ items: [NSItemProvider], _ chat: String?) {
         Task {

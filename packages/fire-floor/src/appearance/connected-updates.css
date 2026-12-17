@@ -70,3 +70,12 @@
   border-radius: var(--radius-row);
   background: var(--tint);
 }
+
+/* A phone held upright: the four columns share the card's width, and a status wraps between its words. */
+@media (max-width: 40rem) {
+  :root[data-phone] .fm-updates-table tbody th { inline-size: auto; }
+  :root[data-phone] .fm-updates-table td:last-child { white-space: normal; }
+  :root[data-phone] .fm-updates-table :is(th, td) { padding-inline: var(--space-2) 0; }
+  :root[data-phone] .fm-updates-table tr > :first-child { padding-inline-start: var(--space-3); }
+  :root[data-phone] .fm-updates-table tr > :last-child { padding-inline-end: var(--space-3); }
+}

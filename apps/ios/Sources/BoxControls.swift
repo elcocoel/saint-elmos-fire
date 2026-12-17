@@ -40,6 +40,7 @@ final class BoxModes: BoxPlate, BoxPainted {
             button.accessibilityTraits = mode.chosen ? [.button, .selected] : .button
             button.accessibilityValue = mode.chosen ? "On" : "Off"
         }
+        lit.isHidden = !modes.contains(where: \.chosen)
         paint(look)
         setNeedsLayout()
         guard !rebuilt, !UIAccessibility.isReduceMotionEnabled else { return }
@@ -59,7 +60,6 @@ final class BoxModes: BoxPlate, BoxPainted {
         super.layoutSubviews()
         for (i, button) in buttons.enumerated() { button.frame = CGRect(x: CGFloat(i) * 44, y: 0, width: 44, height: bounds.height) }
         if let i = modes.firstIndex(where: \.chosen) { lit.frame = CGRect(x: CGFloat(i) * 44, y: 0, width: 44, height: bounds.height).insetBy(dx: 3, dy: 3) }
-        lit.isHidden = !modes.contains(where: \.chosen)
         lit.layer.cornerRadius = lit.frame.height / 2
     }
 }
@@ -75,9 +75,24 @@ final class BoxNames: BoxPlate, BoxPainted {
     }
 
     private let model = UIButton(type: .custom), voice = UIButton(type: .custom)
+    /// What a button shows. It is given to the button only when it is another.
+    private struct Face: Equatable {
+        var line: NSAttributedString, icon: FireLook.Icon?, size: CGFloat = 0, gap: CGFloat = 0, colour: UIColor
+
+        /// As wide as the button makes itself for it (BoxTests), worked out without touching the button.
+        @MainActor var width: CGFloat {
+            let dots = max(1, UITraitCollection.current.displayScale), whole = { (side: CGFloat) in ceil(side * dots) / dots }
+            return max(44, ceil(BoxNames.lead + whole(line.size().width) + (icon == nil ? 0 : gap + whole(size)) + BoxNames.trail))
+        }
+    }
+
+    private static let lead: CGFloat = 9, trail: CGFloat = 8
     private var look = BoxLook()
     private var said: (model: BoxWord.State.Model?, voice: BoxWord.State.Voice?, quiet: Bool) = (nil, nil, false)
     private var short = Short.none
+    private var room: CGFloat = 0
+    private var drawn: (model: Face?, voice: Face?) = (nil, nil)
+    private(set) var wide: (model: CGFloat, voice: CGFloat) = (0, 0)
     var press: (String) -> Void = { _ in }
 
     init() {
@@ -120,25 +135,51 @@ final class BoxNames: BoxPlate, BoxPainted {
         return Self.line(short >= .code || voice.code.isEmpty ? name : [(voice.code, look.ink), ("·", look.faint)] + name, FireLook.Letter.caption, gap: FireLook.Letter.captionGap)
     }
 
-    private func style(_ line: NSAttributedString, down: CGFloat?, gap: CGFloat, icon: FireLook.Icon = .down) -> UIButton.Configuration {
+    private func modelFace(_ short: Short) -> Face {
+        Face(line: modelLine(short), icon: short < .downs ? .down : nil, size: FireLook.Size.modelDown, gap: FireLook.Letter.labelGap, colour: look.soft)
+    }
+
+    private func voiceFace(_ short: Short) -> Face {
+        if short >= .sign, !said.quiet { return Face(line: NSAttributedString(), icon: .voice, size: FireLook.Size.rowIcon, colour: look.soft) }
+        return Face(line: voiceLine(short), icon: short < .downs && !said.quiet ? .down : nil, size: FireLook.Size.voiceDown, gap: FireLook.Letter.captionGap, colour: look.soft)
+    }
+
+    private static func style(_ face: Face) -> UIButton.Configuration {
         var style = UIButton.Configuration.plain()
-        style.attributedTitle = AttributedString(line)
+        style.attributedTitle = AttributedString(face.line)
         style.titleLineBreakMode = .byTruncatingTail
-        if let down {
-            style.image = icon.image(down)
+        if let icon = face.icon {
+            style.image = icon.image(face.size)
             style.imagePlacement = .trailing
-            style.imagePadding = gap
+            style.imagePadding = face.gap
         }
-        style.baseForegroundColor = look.soft
-        style.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 9, bottom: 0, trailing: 8)
+        style.baseForegroundColor = face.colour
+        style.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: lead, bottom: 0, trailing: trail)
         return style
     }
 
+    /// The widths of the two in this form; 0 for one that isn't there.
+    private func widths(_ short: Short) -> (model: CGFloat, voice: CGFloat) {
+        let model = said.model == nil ? 0 : modelFace(short).width
+        let none = (said.voice == nil && !said.quiet) || (short == .one && said.model != nil)
+        return (model, none ? 0 : voiceFace(short).width)
+    }
+
+    /// The longest form that fits the room; a name still too long for it ends in dots.
+    private func fitting() -> Short {
+        Short.allCases.first { next in
+            let wide = widths(next)
+            return wide.model + wide.voice <= room || (next == .sign && room >= 88)
+        } ?? .one
+    }
+
     private func show() {
-        let downs = short < .downs, sign = short >= .sign && !said.quiet
-        model.configuration = style(modelLine(short), down: downs ? FireLook.Size.modelDown : nil, gap: FireLook.Letter.labelGap)
-        voice.configuration = sign ? style(NSAttributedString(), down: FireLook.Size.rowIcon, gap: 0, icon: .voice)
-            : style(voiceLine(short), down: downs && !said.quiet ? FireLook.Size.voiceDown : nil, gap: FireLook.Letter.captionGap)
+        short = fitting()
+        wide = widths(short)
+        let faces = (model: modelFace(short), voice: voiceFace(short))
+        if faces.model != drawn.model { model.configuration = Self.style(faces.model) }
+        if faces.voice != drawn.voice { voice.configuration = Self.style(faces.voice) }
+        drawn = (faces.model, faces.voice)
         let one = short == .one && said.model != nil && (said.voice != nil || said.quiet)
         if model.showsMenuAsPrimaryAction != one {
             model.showsMenuAsPrimaryAction = one
@@ -163,14 +204,11 @@ final class BoxNames: BoxPlate, BoxPainted {
         }])
     }
 
-    private func wide(_ button: UIButton) -> CGFloat { button.isHidden ? 0 : max(44, ceil(button.intrinsicContentSize.width)) }
-
-    /// Takes the longest form that fits this room; a name still too long for it ends in dots.
+    /// Never from a layout pass: it changes the buttons.
     func fit(_ room: CGFloat) {
-        for next in Short.allCases {
-            if next != short { short = next; show() }
-            if wide(model) + wide(voice) <= room || (next == .sign && room >= 88) { return }
-        }
+        guard room != self.room else { return }
+        self.room = room
+        show()
     }
 
     func paint(_ look: BoxLook) {
@@ -180,7 +218,7 @@ final class BoxNames: BoxPlate, BoxPainted {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let (m, v) = (wide(model), wide(voice))
+        let (m, v) = wide
         let spare = bounds.width - m - v
         // Room over is shared; too little is taken from the model's name.
         let left = v == 0 ? bounds.width : m == 0 ? 0 : spare >= 0 ? m + spare / 2 : bounds.width - v

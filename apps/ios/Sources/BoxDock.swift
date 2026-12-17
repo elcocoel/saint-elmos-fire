@@ -50,6 +50,7 @@ final class BoxDock: UIView, UITextViewDelegate {
         super.init(frame: .zero)
         isHidden = true
         clipsToBounds = false
+        tall.isActive = true
         addSubview(ground)
         addSubview(group)
         for view in [modes, names, strip, plusPlate, box, orbPlate] { group.contentView.addSubview(view) }
@@ -63,7 +64,8 @@ final class BoxDock: UIView, UITextViewDelegate {
         strip.isHidden = true
         field.delegate = self
         field.onPaste = { [weak self] in self?.bridge?.paste($0) }
-        field.onFiles = { [weak self] in self?.pickers.paste($0) }
+        field.onFiles = { [weak self] in self?.pickers.paste($0, $1) }
+        field.chat = { [weak self] in self?.bridge?.chat }
         hint.isAccessibilityElement = false
         hint.adjustsFontForContentSizeCategory = true
         (hint.adjustsFontSizeToFitWidth, hint.minimumScaleFactor) = (true, 0.75)
@@ -203,21 +205,24 @@ final class BoxDock: UIView, UITextViewDelegate {
         grow()
     }
 
-    /// As high as the words ask, and the page is told.
+    /// As high as the words ask, and the page is told. All that depends on the room is chosen here: a pass of layout only
+    /// places the pieces. One that changed a button or the field could ask for the next pass, and that one for another.
     private func grow() {
         let width = superview?.bounds.width ?? bounds.width
+        boxHigh = boxHeight(width)
+        let long = wordsHeight(width) > boxHigh + 1
+        if field.isScrollEnabled != long { field.isScrollEnabled = long }
+        names.fit(namesRoom(width).width)
         let now = wantedHeight(width: width)
         setNeedsLayout()
-        if now != high {
-            high = now
-            invalidateIntrinsicContentSize()
-        }
+        if tall.constant != now { tall.constant = now }
         superview?.layoutIfNeeded()
         bridge?.height(now)
     }
 
-    private var high: CGFloat = 0
-    override var intrinsicContentSize: CGSize { CGSize(width: UIView.noIntrinsicMetric, height: high) }
+    private var boxHigh = Size.round
+    /// Never higher than it asks for, whatever lays it out.
+    private lazy var tall = heightAnchor.constraint(equalToConstant: 0)
 
     // MARK: Coming and going
 
@@ -231,6 +236,7 @@ final class BoxDock: UIView, UITextViewDelegate {
     private func fade() {
         let on = shown && !covered
         if on { isHidden = false }
+        bridge?.trial.box(on)
         // It stands in for the page's own box, so it is there at once; under a page's sheet it fades with it.
         UIView.animate(withDuration: shown ? 0.16 : 0, delay: 0, options: .beginFromCurrentState) { self.alpha = on ? 1 : 0 }
             completion: { _ in if !(self.shown && !self.covered) { self.isHidden = true } }
@@ -335,10 +341,18 @@ final class BoxDock: UIView, UITextViewDelegate {
 
     private var inset: UIEdgeInsets { UIEdgeInsets(top: 0, left: superview?.safeAreaInsets.left ?? 0, bottom: 0, right: superview?.safeAreaInsets.right ?? 0) }
 
+    private func wordsHeight(_ width: CGFloat) -> CGFloat {
+        field.sizeThatFits(CGSize(width: boxWidth(width) - end, height: .greatestFiniteMagnitude)).height
+    }
+
     private func boxHeight(_ width: CGFloat) -> CGFloat {
-        let line = field.font?.lineHeight ?? 20
-        let words = field.sizeThatFits(CGSize(width: boxWidth(width) - end, height: .greatestFiniteMagnitude)).height
-        return min(max(Size.round, ceil(words)), ceil(line * Size.lines) + 24)
+        min(max(Size.round, ceil(wordsHeight(width))), ceil((field.font?.lineHeight ?? 20) * Size.lines) + 24)
+    }
+
+    /// Between the modes and Stop, whose place is kept free for it.
+    private func namesRoom(_ width: CGFloat) -> (x: CGFloat, width: CGFloat) {
+        let start = inset.left + Size.side + modes.width + Size.gap
+        return (start, max(0, width - inset.right - Size.column - Size.gap - Size.round - start))
     }
 
     /// How high the box is at this width: the page leaves it this much room.
@@ -352,7 +366,7 @@ final class BoxDock: UIView, UITextViewDelegate {
         super.layoutSubviews()
         if bounds.width != laidWidth {
             laidWidth = bounds.width
-            Task { self.grow() }  // the phone was turned: the words take other lines
+            Task { self.grow() }  // the phone was turned: the words take other lines, after this pass
         }
         // The wheel has a column of its own at the right; both rows end before it.
         let left = inset.left + Size.side, right = bounds.width - inset.right - Size.column, foot = bounds.height - Size.clear
@@ -360,14 +374,11 @@ final class BoxDock: UIView, UITextViewDelegate {
         group.frame = bounds
         ground.frame = CGRect(x: 0, y: -BoxFade.over, width: bounds.width, height: bounds.height + BoxFade.over)
 
-        let height = boxHeight(bounds.width), upper = foot - height - Size.gap - Size.round
+        let height = boxHigh, upper = foot - height - Size.gap - Size.round
         modes.frame = CGRect(x: left, y: upper, width: modes.width, height: Size.round)
         strip.frame = CGRect(x: left, y: upper, width: right - left, height: Size.round)
-        let start = modes.frame.maxX + Size.gap
-        // In the row Stop's place is kept free for it.
-        let last = right - Size.gap - Size.round
-        names.fit(last - start)
-        names.frame = CGRect(x: start, y: upper, width: last - start, height: Size.round)
+        let room = namesRoom(bounds.width)
+        names.frame = CGRect(x: room.x, y: upper, width: room.width, height: Size.round)
 
         orb.frame = CGRect(x: right + Size.clear, y: foot - Size.orb, width: Size.orb, height: Size.orb)
         orbPlate.frame = orb.frame
@@ -377,28 +388,30 @@ final class BoxDock: UIView, UITextViewDelegate {
 
         let wide = box.frame.width, edge = (Size.round - Size.send) / 2
         field.frame = CGRect(x: 0, y: 0, width: wide - end, height: height)
-        field.isScrollEnabled = field.sizeThatFits(CGSize(width: field.frame.width, height: .greatestFiniteMagnitude)).height > height + 1
         send.frame = CGRect(x: wide - Size.send - edge, y: height - Size.send - edge, width: Size.send, height: Size.send)
         stop.frame = CGRect(x: right - Size.round, y: upper, width: Size.round, height: Size.round)
 
         let side = field.textContainerInset.left + field.textContainer.lineFragmentPadding
-        let room = wide - side - (send.isHidden ? side : Size.round)
-        hint.frame = CGRect(x: side, y: height - Size.round, width: room, height: Size.round)
+        let line = wide - side - (send.isHidden ? side : Size.round)
+        hint.frame = CGRect(x: side, y: height - Size.round, width: line, height: Size.round)
         // The wave has what the hint leaves it.
-        let waves = min(Size.wave, room - hint.intrinsicContentSize.width - Size.gap)
-        wave.frame = CGRect(x: side + room - max(0, waves), y: height - Size.round, width: waves < Size.leastWave ? 0 : waves, height: Size.round)
+        let waves = min(Size.wave, line - hint.intrinsicContentSize.width - Size.gap)
+        wave.frame = CGRect(x: side + line - max(0, waves), y: height - Size.round, width: waves < Size.leastWave ? 0 : waves, height: Size.round)
         let near = Size.clear / 2
         orb.reach = UIEdgeInsets(top: near, left: near, bottom: near, right: near)
         orb.stripBottom = strip.frame.maxY - orb.frame.minY
     }
 
-    /// Between its pieces the page has the finger.
+    /// Only its own pieces that are in sight take a finger, each asked by name. Anything else here, of the box's or of the
+    /// system's, is not in the way: there the page has it.
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard !isHidden, isUserInteractionEnabled, alpha > 0.01 else { return nil }
-        let hit = super.hitTest(point, with: event)
-        guard let hit, hit !== self, hit !== group, hit !== group.contentView else { return nil }
-        if event?.type == .touches { touchedSoon() }
-        return hit
+        for piece in [orb, stop, box, plusPlate, names, modes] as [UIView] {
+            guard let hit = piece.hitTest(piece.convert(point, from: self), with: event) else { continue }
+            if event?.type == .touches { touchedSoon() }
+            return hit
+        }
+        return nil
     }
 
     private var lastTouch = Date.distantPast
@@ -408,16 +421,18 @@ final class BoxDock: UIView, UITextViewDelegate {
         lastTouch = Date()
         bridge?.touched()
     }
-
-    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        bounds.insetBy(dx: 0, dy: -4).contains(point)
-    }
 }
 
 /// The message itself. Its pastes are the page's to look at: a long one becomes a file, hidden characters go.
+///
+/// The phone's pasteboard is a service of its own, and it can take for ever to answer. Nothing here waits for it on the
+/// main thread: not the keyboard as it comes up, not the Paste item, not a paste.
 final class BoxField: UITextView {
     var onPaste: (String) -> Void = { _ in }
-    var onFiles: ([NSItemProvider]) -> Void = { _ in }
+    var onFiles: ([NSItemProvider], String?) -> Void = { _, _ in }
+    /// The chat in front: a paste is for the one it was made in.
+    var chat: () -> String? = { nil }
+    private static let pasteboard = DispatchQueue(label: "Fire.pasteboard", qos: .userInitiated)
 
     init() {
         super.init(frame: .zero, textContainer: nil)
@@ -432,15 +447,38 @@ final class BoxField: UITextView {
 
     required init?(coder: NSCoder) { fatalError("made in code") }
 
+    /// Words only, no stickers or Genmoji. Left to itself a text view finds out by putting a picture on the pasteboard,
+    /// each time it takes the keyboard.
+    @available(iOS 18.0, *)
+    override var supportsAdaptiveImageGlyph: Bool {
+        get { false }
+        set {}
+    }
+
+    /// The same question, as the keyboard also asks it without the one above. UIKit's own name for it.
+    @objc(_supportsImagePaste) func takesPictures() -> Bool { false }
+
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        if action == #selector(paste(_:)), UIPasteboard.general.hasImages { return true }
-        return super.canPerformAction(action, withSender: sender)
+        switch action {
+        case #selector(paste(_:)): isEditable
+        case #selector(pasteAndMatchStyle(_:)): false  // UIKit looks at the pasteboard for it; here it is the same as Paste
+        default: super.canPerformAction(action, withSender: sender)
+        }
     }
 
     override func paste(_ sender: Any?) {
-        let board = UIPasteboard.general
-        if !board.hasStrings, board.hasImages { onFiles(board.itemProviders); return }
-        guard let raw = board.string else { return }
+        let chat = chat()
+        Self.pasteboard.async { [weak self] in
+            let board = UIPasteboard.general
+            nonisolated(unsafe) let files = !board.hasStrings && board.hasImages ? board.itemProviders : []
+            let text = files.isEmpty ? board.string : nil
+            DispatchQueue.main.async {
+                if !files.isEmpty { self?.onFiles(files, chat) } else if let text, self?.chat() == chat { self?.insert(text) }
+            }
+        }
+    }
+
+    private func insert(_ raw: String) {
         let text = raw.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
         if Self.plain(text), let range = selectedTextRange { replace(range, withText: text) } else { onPaste(text) }
     }

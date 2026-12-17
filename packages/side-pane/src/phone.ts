@@ -36,18 +36,29 @@ function facts(): PhoneFacts | null {
 }
 
 const matches = () => { const now = facts(); return now != null && isPhone(now); };
+const matchesWidth = () => { const now = facts(); return now != null && isPhone(now) && now.narrow; };
 
-/** Whether the page is on a phone; marks `html[data-phone]` before the first paint and follows the window (a rotation leaves the screen's short side as it is). */
-export function usePhone(): boolean {
-  const [phone, setPhone] = useState(matches);
+/** Reads one of the two above, and again when the window or its pointer changes. */
+function useFacts(read: () => boolean): boolean {
+  const [value, setValue] = useState(read);
   useLayoutEffect(() => {
     if (typeof window.matchMedia !== 'function') return;
     const lists = [window.matchMedia(TOUCH_QUERY), window.matchMedia(NARROW_QUERY)];
-    const update = () => setPhone(matches());
+    const update = () => setValue(read());
     update();
     for (const list of lists) list.addEventListener('change', update);
     return () => { for (const list of lists) list.removeEventListener('change', update); };
-  }, []);
+  }, [read]);
+  return value;
+}
+
+/** Whether the page is on a phone held upright (or in as narrow a window): one column, in CSS
+ *  `@media (max-width: 40rem)` with `:root[data-phone]`. A phone on its side has room for two. */
+export const usePhoneWidth = (): boolean => useFacts(matchesWidth);
+
+/** Whether the page is on a phone; marks `html[data-phone]` before the first paint and follows the window (a rotation leaves the screen's short side as it is). */
+export function usePhone(): boolean {
+  const phone = useFacts(matches);
   useLayoutEffect(() => {
     const root = typeof document === 'undefined' ? null : document.documentElement;
     if (!root || typeof root.setAttribute !== 'function') return; // a renderer test's stand-in document

@@ -48,6 +48,7 @@ import { useChatWidth } from '@elmo/orca-client/chat-settings';
 import type { HomeSection } from '@elmo/orca-client/homes';
 import type { RailSettings } from '@elmo/side-pane/CompanionShell';
 import { usePhoneState } from '@elmo/side-pane/PhonePair';
+import { usePhoneWidth } from '@elmo/side-pane/phone';
 import type { WorkspaceSettings } from '@elmo/side-pane/workspace-sidebar';
 import { getChatWidthOptions, nativeChatContentMaxWidth, type NativeChatWidth } from '@elmo/orca-client/orca/shared/native-chat-appearance-width';
 import { surfaceActions } from '@elmo/surface/actions';
@@ -351,6 +352,7 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
   useDismiss(true, closeSettings, [frame], { outside: false });
   const lifecycle = useChatLifecycle();
   const [phone] = usePhoneState();
+  const oneColumn = usePhoneWidth();
   const editor = useEditorSettings();
   const tabPrefs = lifecycle?.liveTabs;
   const setTabPreferences = lifecycle?.setTabPreferences;
@@ -448,13 +450,16 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
       // An app the preview knows but can't read (not installed): its line says why, and has no pages.
       ...rail.homes.filter(home => home.settingsOnly && home.state !== 'connected')
         .map(home => ({ label: `${home.name} Settings · ${home.reason ?? 'Not available'}`, checked: false, action: () => {} }))]} />
+      {/* One column (a phone held upright): the page list is a picker beside the owner's, so the page has the width. */}
+      {oneColumn && <SettingsPicker label="Page" display={active.label} options={(appGroup?.tabs ?? fireTabs).map(tab => ({
+        label: tab.label, checked: section === tab.value, action: () => choose(tab.value) }))} />}
     </nav>
     <SettingsSearch tabs={tabs} pick={choose} />
-    <nav className="fm-settings-page-links" aria-label={appGroup?.owner ?? 'Fire sections'}>
+    {!oneColumn && <nav className="fm-settings-page-links" aria-label={appGroup?.owner ?? 'Fire sections'}>
       {(appGroup?.tabs ?? fireTabs).map(tab => <button type="button" key={tab.value} className="fm-overlay-item"
         aria-current={section === tab.value ? 'page' : undefined}
         onClick={event => choose(tab.value, event.currentTarget)}>{tab.label}</button>)}
-    </nav>
+    </nav>}
   </>;
   return createPortal(<FirstRunOverlay onOutside={closeSettings}>
     <FirstRunPanel title="Settings" icon={<SlidersHorizontal aria-hidden />} aside={<span className="fm-section-label">{owner}</span>} onClose={closeSettings}>

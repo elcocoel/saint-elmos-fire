@@ -157,6 +157,14 @@ A Mac's window never matches, at any width.
   under it (`AppBox.tsx`, `useUnder`). What stands on the glass is Fire's: the icons, the wheel, Send and Stop come from
   Fire's source through `scripts/fire-look.mjs`, which writes `FireLook.generated.swift`; after a change to one of them run
   it, or `ios-look.test.mts` fails. The colours are the theme's, said by the page, and the letter is the page's file.
+  A layout pass in it only places things: one that changed a button, on an iOS that passes the change up, would never end,
+  and Fire would be drawn but deaf. Only the box's own visible pieces take a finger; the rest of its view is the page's.
+  Both are in `BoxTests`. While the box comes up there is a note on the phone, gone after 4 seconds of running or when
+  the app is put away; a start that finds it keeps the page's box that once (`BoxTrial` in `BoxBridge.swift`).
+  While the box is in sight a thread sees that the app answers: after 2 seconds of silence the note is up again, after 5
+  the app ends itself, so the phone has a report of where it stood (`BoxWatch`; `-stuck` tries it in the Simulator).
+  The pasteboard is another process and may never answer, so nothing in the field asks it on the main thread. UIKit does
+  by itself, to see whether stickers fit, each time a text view takes the keyboard: `BoxField` answers that with no.
 
 Still listed: on touch, the chat row's close button doesn't show (close a chat from its tab's ×).
 

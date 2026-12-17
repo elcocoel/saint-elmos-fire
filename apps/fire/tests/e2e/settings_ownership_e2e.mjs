@@ -359,6 +359,50 @@ try {
   await page.getByRole('alertdialog', { name: 'Restart Fire', exact: true }).waitFor();
   assert.deepEqual(nativeErrors, []);
   await page.close();
+  // A phone held upright: the page list is a picker above a page as wide as the panel; a row's words keep a readable
+  // width (its control goes under them, a switch stays beside its name) and nothing scrolls sideways.
+  for (const viewport of [{ width: 428, height: 926 }, { width: 375, height: 667 }]) {
+    const phone = await browser.newPage({ viewport, isMobile: true, hasTouch: true });
+    // The shell marks the page (packages/side-pane/src/phone.ts); this fixture draws Settings without it.
+    await phone.addInitScript(() => document.addEventListener('DOMContentLoaded', () => document.documentElement.setAttribute('data-phone', '')));
+    await phone.route('**/settings-ownership-fixture', route => route.fulfill({ contentType: 'text/html',
+      body: fixture.replace('<head>', '<head><meta name="viewport" content="width=device-width, initial-scale=1">') }));
+    await phone.route('**/api/**', route => route.fulfill({ json: { entities: [], unavailable: [] } }));
+    await phone.route('**/api/settings/workspaces', route => route.fulfill({ json: {
+      revision: 'fixture', nestWorkspaces: false, allowArtifactPublishing: false,
+      worktreeVisibilityDefaults: { sourcePreferences: { builtIn: {}, custom: {} }, external: 'hide', customSources: [] },
+    } }));
+    await phone.goto(new URL('settings-ownership-fixture', server.resolvedUrls.local[0]).href);
+    const settings = phone.getByRole('dialog', { name: 'Settings', exact: true });
+    const pick = async (picker, name) => {
+      await settings.getByRole('button', { name: picker, exact: true }).click();
+      await phone.getByRole('menuitemradio', { name, exact: true }).click();
+    };
+    const faults = () => settings.locator('.fm-settings-page-scroll').evaluate(page => {
+      for (const fold of page.querySelectorAll('details')) fold.open = true;
+      const box = page.getBoundingClientRect();
+      const nav = document.querySelector('.fm-settings-page-sidebar').getBoundingClientRect();
+      return [
+        ...(page.scrollWidth > page.clientWidth ? ['the page scrolls sideways'] : []),
+        ...(nav.bottom > box.top + 1 || box.width < innerWidth * .8 ? ['the page shares its width'] : []),
+        ...[...page.querySelectorAll('.fr-row')].flatMap(row => {
+          const words = row.querySelector(':scope > .fr-row-text')?.getBoundingClientRect();
+          const control = row.querySelector(':scope > .fm-view-switch')?.getBoundingClientRect();
+          return words?.width && (words.width < 120 || control && control.top >= words.bottom) ? [row.textContent.slice(0, 60)] : [];
+        }),
+      ];
+    });
+    await settings.getByText('Worktrees from other tools', { exact: true }).waitFor();
+    assert.deepEqual(await faults(), [], `Daily use at ${viewport.width}`);
+    await pick('Page', 'Appearance');
+    await settings.getByRole('heading', { name: 'Appearance', exact: true, level: 1 }).waitFor();
+    assert.deepEqual(await faults(), [], `Appearance at ${viewport.width}`);
+    await pick('Settings for', 'Orca Settings');
+    await pick('Page', 'Git & Source Control');
+    await settings.getByRole('heading', { name: 'Git & Source Control', exact: true, level: 1 }).waitFor();
+    assert.deepEqual(await faults(), [], `Orca's Git & Source Control at ${viewport.width}`);
+    await phone.close();
+  }
   console.log('Shared setup controls, owner navigation, search and native permission readback verified.');
 } finally {
   await browser.kill();

@@ -473,3 +473,32 @@ html[data-fire-window-material] .fm-terminal-emulator[data-translucent] + .fm-te
   overflow-wrap: anywhere;
 }
 .fm-setting-badge[data-tone="muted"] { background: var(--surface-muted); color: var(--text-secondary); }
+
+/* ── A phone held upright (html[data-phone], @elmo/side-pane/phone.ts) ────────────────────────────────────────
+   One column: the owner, the page and the search stand above the page, which has the whole width. A row's name and line
+   keep a readable width; a control that doesn't fit beside them goes under them. Nothing scrolls sideways. */
+@media (max-width: 40rem) {
+  :root[data-phone] .fm-settings-root .fm-settings-page-layout {
+    grid-template: fit-content(70%) minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+  :root[data-phone] .fm-settings-root .fm-settings-page-sidebar { grid-row: auto; }
+  :root[data-phone] .fm-settings-root .fm-settings-batch { grid-column: auto; }
+  :root[data-phone] .fm-settings-root .fm-settings-owner { grid-template-columns: auto minmax(0, 1fr); }
+  :root[data-phone] .fm-settings-root .fm-window-settings-search { padding-inline: 0; }
+  :root[data-phone] .fm-settings-root .fm-settings-page-content { padding-inline: 0; }
+  :root[data-phone] .fm-settings-root .fm-settings-page-content > .fm-settings-page-group > .fm-settings-page-head > .fm-settings-page-actions { inset-inline-end: 0; }
+  :root[data-phone] .fm-settings-root .fm-settings-page-content :is(.fr-row:not(.fr-row--stack), summary.fm-disclosure-summary) {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+  :root[data-phone] .fm-settings-root .fm-settings-page-content :is(.fr-row:not(.fr-row--stack), summary) > :is(.fr-row-text, .fr-search) { flex-basis: calc(5 * var(--size-row)); }
+  :root[data-phone] .fm-settings-root .fm-settings-page-content .fr-row > * { max-inline-size: 100%; }
+  /* a count and its switch: the switch stays beside its name */
+  :root[data-phone] .fm-settings-root .fm-settings-page-content .fr-row:has(> :is(.fm-session-state, .fm-window-awake)) { flex-wrap: nowrap; }
+  :root[data-phone] .fm-settings-root .fm-settings-page-content summary.fm-disclosure-summary { justify-content: flex-start; }
+  :root[data-phone] .fm-settings-root .fm-settings-page-content summary.fm-disclosure-summary > .fm-settings-fold-value { margin-inline-start: 0; }
+  /* choices too wide for one line grow instead of squeezing two lines into one line's height */
+  :root[data-phone] .fm-settings-root .fm-settings-page-content .fm-segmented { block-size: auto; min-block-size: var(--size-button-small); }
+  :root[data-phone] .fm-settings-root .fr-row > .fm-settings-control { justify-items: start; }
+  :root[data-phone] .fm-settings-root .fr-row .fm-settings-value { text-align: start; }
+}

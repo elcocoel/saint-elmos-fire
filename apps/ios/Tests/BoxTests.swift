@@ -182,7 +182,186 @@ final class BoxTests: XCTestCase {
         }
     }
 
+    private func state(model: String = "Opus 5.5", short: String = "5.5", more: String = "High", voice: String = "Heart", hint: String = "Write, or tap to talk", stop: Bool = true, quiet: Bool = false) -> [String: Any] {
+        var body: [String: Any] = [
+            "word": "state", "hint": hint, "send": ["on": false, "name": "Send", "state": "idle"], "plus": true, "files": false,
+            "orb": ["mode": "conversation", "state": "idle", "name": "Start", "on": true, "slash": false, "transcribing": false],
+            "modes": ["conversation", "push-to-talk", "dictation"].map { ["id": $0, "name": $0, "chosen": $0 == "conversation", "on": true] },
+            "model": ["text": model, "short": short, "more": more, "name": "Model"], "voice": ["code": "EN", "text": voice, "name": "Voice"], "quiet": quiet]
+        if stop { body["stop"] = ["on": true, "name": "Stop", "text": "Stop"] }
+        return body
+    }
+
+    /// A pass of layout only places things. Were it to change a button or the field as well, and the system to pass that up
+    /// as "lay out again", the app would never leave the pass: the box drawn, and no finger heard anywhere in Fire.
+    func testLayingOutTheBoxChangesNothingInIt() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        for width in [375.0, 428] {
+            let (box, bridge) = box()
+            box.frame.size.width = width
+            bridge.heard(["word": "show"])
+            bridge.heard(["word": "open", "doc": 1, "chat": "a", "text": "", "caret": [0, 0]])
+            bridge.heard(["word": "place", "foot": 30.0])
+            let passing = PassesUp()
+            defer { passing.end() }
+            for (body, text) in [(state(), ""), (state(model: "GPT-5.6 Codex Max", short: "5.6 Codex Max", voice: "Longest name"), "a line"),
+                                 (state(stop: false, quiet: true), String(repeating: "many words over many lines ", count: 30))] {
+                bridge.heard(body)
+                bridge.dock.write(text, caret: nil, takes: true)
+                box.layoutIfNeeded()
+                XCTAssertLessThan(passing.changes, PassesUp.most, "\(width): the pass never ends")
+                RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+                box.layoutIfNeeded()
+                passing.changes = 0
+                for _ in 0..<5 {
+                    bridge.dock.setNeedsLayout()
+                    box.setNeedsLayout()
+                    box.layoutIfNeeded()
+                }
+                XCTAssertEqual(passing.changes, 0, "\(width): changed by a pass")
+            }
+        }
+    }
+
+    /// Nothing unseen of the box takes a finger: not a view the system puts in it, nor a box as high as the screen.
+    func testOutsideItsPiecesTheFingerIsThePages() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        let (box, bridge) = box(), dock = bridge.dock
+        bridge.heard(state())
+        bridge.heard(["word": "show"])
+        bridge.heard(["word": "open", "doc": 1, "chat": "a", "text": "", "caret": [0, 0]])
+        bridge.heard(["word": "place", "foot": 30.0])
+        box.layoutIfNeeded()
+        XCTAssertEqual(dock.frame.height, dock.wantedHeight(width: 428))
+        func all(_ view: UIView) -> [UIView] { view.subviews.flatMap { [$0] + all($0) } }
+        let page = try XCTUnwrap(box.subviews.first { $0 is PageView })
+        let group = try XCTUnwrap(dock.subviews.first { $0 is UIVisualEffectView } as? UIVisualEffectView)
+        let check = { (what: String) in
+            for id in ["box.mode.dictation", "box.model", "box.plus", "box.field", "box.orb", "box.stop"] {
+                let piece = try XCTUnwrap(all(dock).first { $0.accessibilityIdentifier == id })
+                let hit = box.hitTest(piece.convert(CGPoint(x: piece.bounds.midX, y: piece.bounds.midY), to: box), with: nil)
+                XCTAssertTrue(hit?.isDescendant(of: piece) == true, "\(what): \(id) has \(String(describing: hit))")
+            }
+            let modes = try XCTUnwrap(all(dock).first { $0 is BoxModes }), low = modes.convert(modes.bounds, to: box)
+            // The top bar, the chat, the fade over the box, between the two rows, and under the box.
+            for point in [CGPoint(x: 24, y: 71), CGPoint(x: 214, y: 400), CGPoint(x: 100, y: low.minY - 20), CGPoint(x: 100, y: low.maxY + 4), CGPoint(x: 100, y: 920)] {
+                let hit = box.hitTest(point, with: nil)
+                XCTAssertTrue(hit?.isDescendant(of: page) == true, "\(what): \(point) has \(String(describing: hit))")
+            }
+        }
+        try check("as it is")
+        dock.setContentHuggingPriority(.init(1), for: .vertical)
+        box.setNeedsLayout()
+        box.layoutIfNeeded()
+        XCTAssertEqual(dock.frame.height, dock.wantedHeight(width: 428))
+        dock.frame = box.bounds
+        dock.layoutIfNeeded()
+        for host in [group.contentView, dock] as [UIView] {
+            host.addSubview(UIView(frame: host.bounds))
+            try check("a view over \(type(of: host))")
+        }
+    }
+
+    /// The room a name needs is worked out, not asked of the button: it is the same.
+    func testTheNamesAreAsWideAsTheirButtons() throws {
+        for (model, short, voice, quiet) in [("Opus 5.5", "5.5", "Heart", false), ("GPT-5.6 Codex Max", "5.6 Codex Max", "Longest name", false), ("Opus 5.5", "5.5", "Heart", true), ("i", "i", "Ågot ÆØ", false)] {
+            let names = BoxNames()
+            let said = try XCTUnwrap(BoxWord.State(body: state(model: model, short: short, voice: voice, quiet: quiet)))
+            names.set(model: said.model, voice: said.voice, quiet: quiet)
+            let buttons = names.contentView.subviews.compactMap { $0 as? UIButton }
+            for room in stride(from: CGFloat(40), through: 420, by: 10) {
+                names.fit(room)
+                for (button, wide) in zip(buttons, [names.wide.model, names.wide.voice]) {
+                    XCTAssertEqual(wide, button.isHidden ? 0 : max(44, ceil(button.intrinsicContentSize.width)), "\(model), \(voice) in \(room)")
+                }
+            }
+        }
+    }
+
+    func testABoxThatStopsTheAppIsNotOfferedAtTheNextStart() throws {
+        let store = try XCTUnwrap(UserDefaults(suiteName: "box-trial")), center = NotificationCenter.default
+        store.removePersistentDomain(forName: "box-trial")
+        func start(_ seconds: Double = 60) -> BoxTrial { BoxTrial(store: store, seconds: seconds) }
+        let wait = { RunLoop.main.run(until: Date().addingTimeInterval(0.3)) }
+
+        var app = start()
+        XCTAssertFalse(app.failed)
+        app.box(true)  // and the app never answers again
+        app = start()
+        XCTAssertTrue(app.failed)
+        XCTAssertFalse(start().failed, "that once")
+
+        app = start(0.1)
+        app.box(true)
+        wait()
+        XCTAssertFalse(start().failed, "it kept running")
+
+        app = start()
+        app.box(true)
+        center.post(name: UIApplication.willResignActiveNotification, object: nil)
+        XCTAssertFalse(start().failed, "put away at once")
+
+        app = start()
+        app.box(true)
+        app.box(false)
+        XCTAssertFalse(start().failed, "covered by a sheet")
+    }
+
     /// The themes as the page says them: what is read stands at 4.5 to 1, what is only seen at 3.
+    func testAnAppThatStopsAnsweringIsEnded() {
+        final class Count: @unchecked Sendable { var late = 0, stuck = 0 }
+        func watch(traced: Bool = false, _ during: (BoxWatch) -> Void) -> Count {
+            let count = Count()
+            let watch = BoxWatch(every: 0.2, traced: { traced }, late: { count.late += 1 }, stuck: { count.stuck += 1 })
+            watch.box(true)
+            NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+            during(watch)
+            watch.box(false)
+            return count
+        }
+        let runs = { RunLoop.main.run(until: Date().addingTimeInterval($0)) }, hangs = { Thread.sleep(forTimeInterval: $0) }
+
+        var count = watch { _ in runs(2) }
+        XCTAssertEqual([count.late, count.stuck], [0, 0], "it answers")
+        count = watch { _ in runs(1); hangs(2) }
+        XCTAssertEqual([count.late, count.stuck], [1, 1], "stuck, and long after it came up")
+        count = watch { _ in
+            NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+            hangs(2)
+        }
+        XCTAssertEqual([count.late, count.stuck], [0, 0], "put away")
+        count = watch(traced: true) { _ in hangs(2) }
+        XCTAssertEqual([count.late, count.stuck], [0, 0], "a debugger")
+        count = watch { watch in watch.box(false); hangs(2) }
+        XCTAssertEqual([count.late, count.stuck], [0, 0], "the box is gone")
+    }
+
+    /// The pasteboard is another process, and the phone's once never answered: Fire hung as the field took the keyboard.
+    func testTheFieldNeverWaitsForThePasteboard() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene), field = BoxField()
+        window.rootViewController = UIViewController()
+        window.rootViewController?.view.addSubview(field)
+        field.frame = CGRect(x: 20, y: 200, width: 300, height: 44)
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        try Asked.watching {
+            XCTAssertTrue(field.becomeFirstResponder())
+            RunLoop.main.run(until: Date().addingTimeInterval(1))
+            XCTAssertEqual(Asked.names, [], "as it takes the keyboard")
+            if #available(iOS 18.0, *) { XCTAssertFalse(field.supportsAdaptiveImageGlyph) }
+            XCTAssertTrue(field.canPerformAction(#selector(UIResponder.paste(_:)), withSender: nil))
+            for action in [#selector(UIResponder.pasteAndMatchStyle(_:)), #selector(UIResponder.copy(_:)), #selector(UIResponder.selectAll(_:))] {
+                _ = field.canPerformAction(action, withSender: nil)
+            }
+            XCTAssertEqual(Asked.names, [], "for the items over the words")
+            field.paste(nil)
+            XCTAssertEqual(Asked.names, [], "for a paste")
+            field.resignFirstResponder()
+        }
+    }
+
     func testEveryThemeCanBeRead() throws {
         for (ground, fill, ink, faint, accent, alert) in [
             ([255, 255, 255], [247, 247, 247], [23, 23, 23], [107, 114, 128], [203, 188, 157], [127, 7, 42]),
@@ -216,5 +395,71 @@ final class BoxTests: XCTestCase {
         bridge.heard(["word": "level", "wave": [16.0, 4000.0], "part": 0.5])
         bridge.heard(["word": "level", "wave": ["x"], "part": 0.5])
         XCTAssertEqual(bridge.dock.heard.points.count, 3)
+    }
+}
+
+/// Stands in for a system that passes a button's or the field's change up: all it stands in is to be laid out again.
+@MainActor
+private final class PassesUp {
+    /// Where it stops passing them up, so that a pass without end fails the test and doesn't hang it.
+    static let most = 200
+    var changes = 0
+    private var undo: [() -> Void] = []
+
+    init() {
+        watch(UIButton.self, NSSelectorFromString("setConfiguration:")) { old, sel, block in
+            typealias Set = @convention(c) (UIView, Selector, AnyObject?) -> Void
+            let set = unsafeBitCast(old, to: Set.self)
+            return { (view: UIView, value: AnyObject?) in set(view, sel, value); block(view) } as @convention(block) (UIView, AnyObject?) -> Void
+        }
+        watch(UITextView.self, #selector(setter: UIScrollView.isScrollEnabled)) { old, sel, block in
+            typealias Set = @convention(c) (UIView, Selector, Bool) -> Void
+            let set = unsafeBitCast(old, to: Set.self)
+            return { (view: UIView, value: Bool) in set(view, sel, value); block(view) } as @convention(block) (UIView, Bool) -> Void
+        }
+    }
+
+    private func watch(_ kind: AnyClass, _ name: Selector, _ make: (IMP, Selector, @escaping (UIView) -> Void) -> Any) {
+        guard let method = class_getInstanceMethod(kind, name) else { return XCTFail("\(name)") }
+        let old = method_getImplementation(method)
+        method_setImplementation(method, imp_implementationWithBlock(make(old, name) { [weak self] in self?.changed($0) }))
+        undo.append { method_setImplementation(method, old) }
+    }
+
+    private func changed(_ view: UIView) {
+        changes += 1
+        guard changes < Self.most else { return }
+        var up = view.superview
+        while let now = up { now.setNeedsLayout(); up = now.superview }
+    }
+
+    func end() { undo.forEach { $0() } }
+}
+
+/// Who asks the pasteboard something while the main thread waits. The two doors UIKit and Fire go through: the general
+/// pasteboard, and the pictures UIKit pins to it to see whether a field would take them.
+private enum Asked {
+    nonisolated(unsafe) static var names: [String] = []
+
+    static func watching(_ work: () throws -> Void) throws {
+        let pin = NSSelectorFromString("_pinItemProviders:forPasteboardNamed:withExpirationDate:"), general = NSSelectorFromString("generalPasteboard")
+        let pins = class_getClassMethod(UIPasteboard.self, pin), boards = try XCTUnwrap(class_getClassMethod(UIPasteboard.self, general))
+        names = []
+        let board = method_getImplementation(boards)
+        let ask: @convention(block) (AnyObject) -> AnyObject? = { me in
+            if Thread.isMainThread { names.append("general") }
+            return unsafeBitCast(board, to: (@convention(c) (AnyObject, Selector) -> AnyObject?).self)(me, general)
+        }
+        method_setImplementation(boards, imp_implementationWithBlock(ask))
+        defer { method_setImplementation(boards, board) }
+        guard let pins else { return try work() }
+        let pinned = method_getImplementation(pins)
+        let hold: @convention(block) (AnyObject, AnyObject?, AnyObject?, AnyObject?) -> Void = { me, items, name, date in
+            if Thread.isMainThread { names.append("pin") }
+            unsafeBitCast(pinned, to: (@convention(c) (AnyObject, Selector, AnyObject?, AnyObject?, AnyObject?) -> Void).self)(me, pin, items, name, date)
+        }
+        method_setImplementation(pins, imp_implementationWithBlock(hold))
+        defer { method_setImplementation(pins, pinned) }
+        try work()
     }
 }

@@ -1,3 +1,4 @@
+import os
 import UIKit
 import WebKit
 
@@ -126,6 +127,131 @@ struct BoxWords {
     }
 }
 
+/// The way out of a box that stops the app. While it comes up there is a note on the phone, gone once the app has kept
+/// running with it. A start that finds the note leaves today's box in place, that once.
+///
+/// For as long as the box is in sight a thread of its own sees that the app still answers (BoxWatch). If it doesn't, the
+/// note goes up again and the app is ended: iOS keeps a report of where it stood, and the next start has today's box.
+@MainActor
+final class BoxTrial {
+    private static let note = "box.coming-up"
+    private let store: UserDefaults, seconds: Double
+    /// The last start ended with the box coming up and the app no longer answering.
+    let failed: Bool
+    private var up = false
+    private var clear: DispatchWorkItem?
+    private lazy var watch: BoxWatch = {
+        nonisolated(unsafe) let store = store  // UserDefaults may be used from any thread
+        return BoxWatch(late: { [weak self] in
+            store.set(true, forKey: Self.note)
+            store.synchronize()
+            DispatchQueue.main.async { self?.answered() }
+        }, stuck: { abort() })
+    }()
+
+    init(store: UserDefaults = .standard, seconds: Double = 4) {
+        (self.store, self.seconds) = (store, seconds)
+        failed = store.bool(forKey: Self.note)
+        if failed { store.removeObject(forKey: Self.note) }
+        // The app is put away: an app that hears of it was running, however soon it was.
+        NotificationCenter.default.addObserver(self, selector: #selector(ran), name: UIApplication.willResignActiveNotification, object: nil)
+    }
+
+    /// The box is in sight, or no longer.
+    func box(_ on: Bool) {
+        guard on != up else { return }
+        up = on
+        watch.box(on)
+        guard on else { return ran() }
+        store.set(true, forKey: Self.note)
+        store.synchronize()  // an app that stops now has nobody to write it later
+        let next = DispatchWorkItem { [weak self] in self?.ran() }
+        clear = next
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: next)
+        #if targetEnvironment(simulator)
+        // Only to try it: an app that stops answering, later than the note's own seconds.
+        if ProcessInfo.processInfo.arguments.contains("-stuck") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds + 4) { while true { sleep(1) } }
+        }
+        #endif
+    }
+
+    /// It was only slow.
+    private func answered() { if clear == nil { store.removeObject(forKey: Self.note) } }
+
+    @objc private func ran() {
+        guard let clear else { return }
+        clear.cancel()
+        self.clear = nil
+        store.removeObject(forKey: Self.note)
+    }
+}
+
+/// Asks the main thread for a sign of life once a second, from a thread of its own, while the box is in sight and the app
+/// in front. It counts its own turns, not the clock: an app iOS has put to sleep is not one that is stuck.
+final class BoxWatch: @unchecked Sendable {
+    private struct Now { var run = 0, on = false, front = true, asked = false, missed = 0 }
+    private enum Turn { case ask, wait, late, stuck, over }
+    private let now = OSAllocatedUnfairLock(initialState: Now())
+    private let every: Double, most: Int, traced: @Sendable () -> Bool, late: @Sendable () -> Void, stuck: @Sendable () -> Void
+
+    /// `late` after two turns without an answer, `stuck` after `most`; both on the watch's own thread.
+    init(every: Double = 1, most: Int = 5, traced: @escaping @Sendable () -> Bool = BoxWatch.debugged, late: @escaping @Sendable () -> Void, stuck: @escaping @Sendable () -> Void) {
+        (self.every, self.most, self.traced, self.late, self.stuck) = (every, most, traced, late, stuck)
+        let center = NotificationCenter.default
+        for (name, front) in [(UIApplication.willResignActiveNotification, false), (UIApplication.didEnterBackgroundNotification, false), (UIApplication.didBecomeActiveNotification, true)] {
+            center.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in self?.now.withLock { ($0.front, $0.missed) = (front, 0) } }
+        }
+    }
+
+    @MainActor func box(_ on: Bool) {
+        let front = UIApplication.shared.applicationState == .active
+        let run = now.withLock { now in
+            now = Now(run: now.run + 1, on: on, front: front)
+            return now.run
+        }
+        guard on else { return }
+        let thread = Thread { [weak self, every] in
+            repeat { Thread.sleep(forTimeInterval: every) } while self?.turn(run) == true
+        }
+        thread.name = "Fire.box-watch"
+        thread.qualityOfService = .userInitiated
+        thread.start()
+    }
+
+    private func turn(_ run: Int) -> Bool {
+        let turn = now.withLock { now -> Turn in
+            guard now.run == run, now.on else { return .over }
+            guard now.front else { return .wait }
+            guard now.asked else { now.asked = true; return .ask }
+            now.missed += 1
+            return now.missed >= most ? .stuck : now.missed == 2 ? .late : .wait
+        }
+        switch turn {
+        case .over: return false
+        case .wait: return true
+        case .ask:
+            DispatchQueue.main.async { [weak self] in
+                self?.now.withLock { if $0.run == run { ($0.asked, $0.missed) = (false, 0) } }
+            }
+            return true
+        case .late:
+            if !traced() { late() }
+            return true
+        case .stuck:
+            if traced() { now.withLock { $0.missed = 0 }; return true }
+            stuck()
+            return false
+        }
+    }
+
+    /// A debugger stops the main thread too.
+    static let debugged: @Sendable () -> Bool = {
+        var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride, name = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        return sysctl(&name, 4, &info, &size, nil, 0) == 0 && info.kp_proc.p_flag & P_TRACED != 0
+    }
+}
+
 /// Reads the page's words, if it is the paired computer's own page, and says the box's.
 @MainActor
 final class BoxBridge: NSObject, WKScriptMessageHandler {
@@ -142,6 +268,7 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
     /// The page asked for the box and hasn't put it away.
     private var wanted = false
     private var told: CGFloat = 0
+    let trial = BoxTrial()
 
     init(page: WKWebView) {
         self.page = page
@@ -161,6 +288,7 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
         guard let word = (body["word"] as? String).flatMap(BoxWord.Page.init) else { return }
         switch word {
         case .hello:
+            guard !trial.failed else { return }  // unanswered, the page keeps its own box
             say(["word": "hello", "v": BoxWord.version])
         case .show:
             wanted = true
