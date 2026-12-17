@@ -15,6 +15,9 @@ The rule, at the one place speech crosses to the page (``MiniVoicePipeline._send
 media): a phrase is rendered as soon as it is ready, as before, and **its audio is not sent while the user has
 the floor**. Then it goes, and the phrases behind it follow in order (the turn speaker's one speech task).
 
+A replayed or resumed phrase is sounded by the page alone, so the page asks first
+(``GET /api/sessions/{id}/speech-floor``, ``speech_replay.py``) and gets this same wait.
+
 The user has the floor while any of these holds:
 * the utterance's last words are being transcribed (``_finalize_and_send``'s wait), whatever the frames do;
 * the mic is open and streaming (a frame within :data:`FRAMES_STALE_S`), and either the detector is not quiet

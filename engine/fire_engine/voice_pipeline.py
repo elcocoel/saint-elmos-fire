@@ -37,6 +37,7 @@ from typing import Awaitable, Callable
 
 import numpy as np
 
+from fire_engine import talk_over
 from fire_engine.lane import ChatLane
 from fire_engine.orca_chat import SendReceipt
 from fire_engine.resources import run_locked
@@ -558,6 +559,8 @@ class MiniVoicePipeline:
                 payload.get("parse_failure_count"),
                 payload.get("parse_failure_bytes"),
             )
+        elif event == "talk_over":
+            talk_over.note(self, payload)  # one log line, nothing else
         else:
             # permission / model / effort / inference_source / operator_origin /
             # workspace: Fire-runtime posture with no Orca equivalent; carried nowhere.

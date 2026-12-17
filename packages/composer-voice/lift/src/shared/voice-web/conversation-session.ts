@@ -31,8 +31,10 @@ import {
   admissionCount,
   bargePlayback,
   noteTransportDetached,
+  replyStart,
   settleTurn,
   stopPlayback,
+  subscribePlaybackObservers,
   type SpeechIdentity,
 } from "./playback-authority";
 import {
@@ -125,6 +127,20 @@ const ROLLING_BUFFER_MAX = 30;
 // comfortable ceiling on how long noise can keep playback ducked.
 const BARGE_CONFIRM_TIMEOUT_MS = 1500;
 const CAPTURE_READY_TIMEOUT_MS = 10_000;
+
+/** Fire: how loud and how long a sound was, for the engine's log: the frames over the talk-over threshold. */
+function measureSound(frames: Float32Array[]): { level_db?: number; length_s: number } {
+  const levels = frames.map(rms);
+  const loud = levels.filter((level) => level > BARGE_IN_RMS_THRESHOLD);
+  if (loud.length === 0) return { length_s: 0 };
+  const first = levels.findIndex((level) => level > BARGE_IN_RMS_THRESHOLD);
+  const last = levels.length - 1 - [...levels].reverse().findIndex((level) => level > BARGE_IN_RMS_THRESHOLD);
+  const samples = frames.slice(first, last + 1).reduce((sum, frame) => sum + frame.length, 0);
+  return {
+    level_db: 10 * Math.log10(loud.reduce((sum, level) => sum + level * level, 0) / loud.length),
+    length_s: samples / getMicSampleRate(),
+  };
+}
 const FLUSH_RECEIPT_TIMEOUT_MS = 10_000;
 // A dropped wire is redialled on THIS schedule and then given up on — about
 // half a minute, long enough for a tunnel flap or a runtime restart. It is a
@@ -498,6 +514,8 @@ export function createAudioSession(
   function notifyCloseOnce(observation: VoiceCloseObservation): void {
     if (closeNotified) return;
     closeNotified = true;
+    floorNotesOff?.();
+    floorNotesOff = null;
     callbacks.onClose?.(observation);
   }
   function reportTransportDiagnostic(diagnostic: VoiceTransportDiagnostic): void {
@@ -605,7 +623,35 @@ export function createAudioSession(
   let bargeConfirmTimer: ReturnType<typeof setTimeout> | null = null;
   let duckedKey: string | null = null;
 
-  const cancelBargeCandidate = () => {
+  // Fire: a possible talk-over the engine never confirmed leaves one line in the engine's log (`talk_over` frames,
+  // talk_over.py), with no words. Three small frames, each once per event and never per audio frame; nothing waits for
+  // them, and the sound is measured once, after the reply is back at its level.
+  let talkOver: { started?: string; replySeconds?: number; heard: Float32Array[]; timer: ReturnType<typeof setTimeout> } | null = null;
+  let floorNotesOff: (() => void) | null = null;
+  const noteTalkOver = (note: Record<string, unknown>) => {
+    try {
+      if (capabilities.controlFrames) sendJson({ event: 'talk_over', ...note });
+    } catch {} // a note may never reach the voice
+  };
+  function talkOverBegins(heard: Float32Array[]): void {
+    const reply = replyStart(getPlaybackKey());
+    // The rolling buffer is shorter than the wait for a verdict: read it once half way and once at the end.
+    const timer = setTimeout(() => talkOver?.heard.push(...rollingBuffer), BARGE_CONFIRM_TIMEOUT_MS / 2);
+    (timer as { unref?: () => void })?.unref?.();
+    talkOver = { started: reply?.how, replySeconds: reply ? (Date.now() - reply.at) / 1000 : undefined, heard: [...heard], timer };
+  }
+  function talkOverEnds(ended?: 'no-answer' | 'mic-off' | 'reply-over'): void {
+    const was = talkOver;
+    talkOver = null;
+    if (!was) return;
+    clearTimeout(was.timer);
+    if (!ended) return; // confirmed, or the reply was stopped
+    try {
+      noteTalkOver({ at: 'unconfirmed', ended, started: was.started, reply_s: was.replySeconds, ...measureSound([...new Set([...was.heard, ...rollingBuffer])]) });
+    } catch {} // a note may never reach the voice
+  }
+
+  const cancelBargeCandidate = (ended?: 'no-answer' | 'mic-off' | 'reply-over') => {
     if (bargeConfirmTimer) {
       clearTimeout(bargeConfirmTimer);
       bargeConfirmTimer = null;
@@ -615,12 +661,14 @@ export function createAudioSession(
       setEndpointDucked(duckedKey, false);
       duckedKey = null;
     }
+    talkOverEnds(ended);
   };
 
   function beginBargeCandidate(burst: Float32Array[]) {
     duckedKey = getPlaybackKey();
     setEndpointDucked(duckedKey, true);
     bargeCandidate = true;
+    noteTalkOver({ at: 'sound' });
     // Ship the utterance onset (pre-roll) + trigger burst so the engine's
     // detector judges the real beginning, then keep streaming per-frame.
     const pre = getRecentRolling(PRE_INTERRUPT_FRAMES);
@@ -630,9 +678,10 @@ export function createAudioSession(
     bargeConfirmTimer = setTimeout(() => {
       // No speech verdict — noise. Swell back and re-arm the gate.
       bargeConfirmTimer = null;
-      cancelBargeCandidate();
+      cancelBargeCandidate('no-answer');
       resetBargeGate();
     }, BARGE_CONFIRM_TIMEOUT_MS);
+    talkOverBegins(pre);
   }
 
   function confirmBarge() {
@@ -769,7 +818,7 @@ export function createAudioSession(
     // Playback ended (or floor moved) while a candidate was pending — nothing
     // left to stop; tidy up and fall through to normal streaming.
     if (bargeCandidate) {
-      cancelBargeCandidate();
+      cancelBargeCandidate('reply-over');
       resetBargeGate();
     }
 
@@ -1493,6 +1542,12 @@ export function createAudioSession(
     // it's the speak-target — the VM calls attachMic() for that. This is
     // what lets a backgrounded session stay open without hearing the operator.
     sendJson({ event: 'start' });
+    floorNotesOff?.();
+    floorNotesOff = subscribePlaybackObservers({
+      onFloorChange: (key) => { if (key !== null && key === getPlaybackKey()) noteTalkOver({ at: 'floor' }); },
+      onQueueChange: () => {},
+      onOutputTurnChange: () => {},
+    });
   }
 
   function stop(): void {
@@ -1578,7 +1633,7 @@ export function createAudioSession(
     recordPushToTalkEvent('flush', {});
     releaseMicRoute();
     // A pending candidate dies with the mic route — playback swells back.
-    cancelBargeCandidate();
+    cancelBargeCandidate('mic-off');
     resetBargeGate();
     // A wire that receipts nothing cannot be waited on: the commit is exactly
     // "the flush left on an open socket". Waiting anyway would hang the
@@ -1594,7 +1649,7 @@ export function createAudioSession(
     sendJson({ event: 'discard' });
     recordPushToTalkEvent('discard', {});
     releaseMicRoute();
-    cancelBargeCandidate();
+    cancelBargeCandidate('mic-off');
     resetBargeGate();
   }
 

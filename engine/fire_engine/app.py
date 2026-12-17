@@ -443,7 +443,7 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
     speech_replay.mount(app, lane=lane, speech_log=speech_log, chat_voices=chat_voices, resources=resources,
                         history=speech_history,
                         current_voice=lambda session_id: chat_speech.voice_for(session_id, voice.base),
-                        current_language=chat_speech.language_for)
+                        current_language=chat_speech.language_for, voice_pipeline=lambda: voice.pipeline)
     # The voice picker: the chat's language and voice (fire_engine/chat_speech_routes.py).
     from fire_engine import chat_speech_routes
     chat_speech_routes.mount(app, lane=lane, speech=chat_speech, voice=voice, resources=resources)

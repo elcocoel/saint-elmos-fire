@@ -6,6 +6,8 @@
 //      `replayMessage` and `skipMessage`. Fire had one message per turn; an Orca turn can hold several, and the
 //      control under the last one played the whole turn from its first phrase. The names (`speechPlaybackByTurn`,
 //      `playbackForTurn`) are Fire's; their keys are message keys now.
+//   2. Play and Resume wait for the user to finish (the authority's modification 10): a message waiting shows as
+//      playing, so its Pause and Stop are there and end the wait.
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -17,7 +19,7 @@ import {
   resumePlayback,
   subscribePlaybackObservers,
 } from '@/lib/voice/floor-arbiter';
-import { replayMessage, skipMessage, speechMessageKey } from '@/shared/voice-web/playback-authority';
+import { replayMessage, skipMessage, speechMessageKey, waitingMessage } from '@/shared/voice-web/playback-authority';
 import {
   messagePlaybackState,
   type MessagePlaybackProjection,
@@ -60,7 +62,7 @@ export function useMessageSpeechPlayback(conversationKey: string) {
     const projected: Record<string, MessagePlaybackProjection> = {};
     for (const [turnId, items] of grouped) {
       const state = messagePlaybackState(items);
-      if (state) projected[turnId] = state;
+      if (state) projected[turnId] = waitingMessage(conversationKey) === turnId ? { ...state, state: 'playing' } : state;
     }
     return projected;
   }, [conversationKey, revision]);

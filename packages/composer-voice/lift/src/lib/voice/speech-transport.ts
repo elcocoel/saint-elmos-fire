@@ -53,8 +53,17 @@ const SPEECH_READ_TIMEOUT_MS = 12_000;
 function createRouteSpeechTransport(
   routeFor: (sessionId: string, speechId?: string) => string,
   failureRouteFor?: (sessionId: string) => string,
+  floorRouteFor?: (sessionId: string) => string,
+  noteRouteFor?: (sessionId: string) => string,
 ): SpeechTransport {
   return {
+    // Answered when the user is not speaking, so Play and Resume wait as live phrases do. No read timeout: the
+    // engine ends the wait by its own limits, and Stop or Pause ends it through `signal`.
+    ...(floorRouteFor ? {
+      async awaitFloor(sessionId: string, signal: AbortSignal) {
+        await fetch(floorRouteFor(sessionId), { cache: 'no-store', signal });
+      },
+    } : {}),
     // A phrase the page could not play goes to the engine's log (9 Dec: a Replay stopped and nothing said why).
     // Sent and forgotten: a report that can't be sent is no second failure.
     ...(failureRouteFor ? {
@@ -63,6 +72,17 @@ function createRouteSpeechTransport(
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(failure),
+          keepalive: true,
+        }).catch(() => {});
+      },
+    } : {}),
+    // Pause and Resume, one line each in the engine's log. Sent and forgotten, like a failure report.
+    ...(noteRouteFor ? {
+      notePlayback(sessionId: string, note: object) {
+        void fetch(noteRouteFor(sessionId), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(note),
           keepalive: true,
         }).catch(() => {});
       },
@@ -107,6 +127,8 @@ export function createSpeechTransport(endpoint: string): SpeechTransport {
         + (speechId ? `/${encodeURIComponent(speechId)}` : '')
         + `?${query}`,
     (sessionId) => `/api/sessions/${encodeURIComponent(sessionId)}/speech-failure?${query}`,
+    (sessionId) => `/api/sessions/${encodeURIComponent(sessionId)}/speech-floor?${query}`,
+    (sessionId) => `/api/sessions/${encodeURIComponent(sessionId)}/speech-playback?${query}`,
   );
 }
 

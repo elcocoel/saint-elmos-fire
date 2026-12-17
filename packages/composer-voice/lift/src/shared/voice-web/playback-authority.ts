@@ -47,6 +47,15 @@
 //      Ending the replay no longer starts and cancels a read for every later phrase on its way. And Replay names
 //      each phrase it holds without its message from the engine's list (`replayMessage`): a phrase known only by
 //      its turn played with no message, so Replay under a reply played only what had played live.
+//  10. Play and Resume wait for the user to finish: a phrase someone asked to hear (Play, Replay, Resume, a place on
+//      the speech line) took the floor with the user's utterance still open; the mic stopped streaming, the utterance
+//      never ended, and no talk-over of the reply was heard. Before such a phrase claims the floor, `pump` asks the
+//      engine (`setFloorAsker`, bound by speech-recovery) and claims when it answers, by the rule live phrases have.
+//      A live phrase was already held there, so it claims as before. Stop, Pause or leaving the chat ends the wait;
+//      an engine that can't answer never keeps a phrase silent. `waitingMessage` names the message waiting.
+//  11. What a missed talk-over needs in the log: `replyStart` says how the sounding reply started (live, Play, Resume)
+//      and when, and Pause and Resume are each noted once (`setPlaybackNoter`, bound by speech-recovery to the engine's
+//      log). Notes only: nothing waits for them and nothing reads them back.
 'use client';
 import { connectionMeasurements } from "./connection-measurements";
 import { subscribeMicRecovery } from "./mic-bus";
@@ -288,6 +297,11 @@ let speechLister: SpeechLister | null = null;
 /** Modification 9: the failure reporter, and how many times each phrase has failed since it was last asked for. */
 let failureReporter: SpeechFailureReporter | null = null;
 const failedAttempts = new Map<string, number>();
+/** Modification 10: answers when the user is not speaking. */
+export type FloorAsker = (conversationKey: string, signal: AbortSignal) => Promise<void>;
+let floorAsker: FloorAsker | null = null;
+let floorWait: { key: string; messageKey: string; itemKey: string; abort: AbortController } | null = null;
+let freeFloor: string | null = null; // the chat whose question was just answered
 /** Modification 7: a Replay press waiting on the engine's list, per conversation. Stop, Skip or a newer press ends it. */
 const pendingReplays = new Map<string, symbol>();
 
@@ -376,6 +390,42 @@ export function setFocusedConversation(conversationKey: string | null): void {
 export function setSpeechFetcher(fetcher: SpeechFetcher | null): void {
   speechFetcher = fetcher;
   pump();
+}
+
+export function setFloorAsker(asker: FloorAsker | null): void {
+  floorAsker = asker;
+}
+
+/** Modification 11: told once for each Pause and each Resume that did something. */
+export type PlaybackNoter = (item: Readonly<SpeechItem>, event: 'paused' | 'resumed') => void;
+let playbackNoter: PlaybackNoter | null = null;
+export function setPlaybackNoter(noter: PlaybackNoter | null): void {
+  playbackNoter = noter;
+}
+function notePlayback(item: SpeechItem, event: 'paused' | 'resumed'): void {
+  try {
+    playbackNoter?.(item, event);
+  } catch {
+    // a note may never reach the sound
+  }
+}
+
+/** Modification 11: how the reply that sounds (or last sounded) started, and when. */
+export type ReplyStart = { how: 'live' | 'play' | 'resume'; at: number };
+let lastStart: (ReplyStart & { conversationKey: string; message: string; order: number }) | null = null;
+export function replyStart(conversationKey: string): ReplyStart | null {
+  return lastStart?.conversationKey === conversationKey ? { how: lastStart.how, at: lastStart.at } : null;
+}
+function noteStart(item: SpeechItem): void {
+  const message = speechMessageKey(item.identity) ?? item.key;
+  const same = lastStart?.conversationKey === item.conversationKey && lastStart.message === message;
+  // The next phrase of the same reply is the same start; one phrase again, or an earlier one, is a new press.
+  if (same && item.order > lastStart!.order) {
+    lastStart!.order = item.order;
+    return;
+  }
+  const how = playbackOffsets.has(item.key) ? 'resume' : grantedItems.has(item.key) ? 'play' : 'live';
+  lastStart = { how, at: Date.now(), conversationKey: item.conversationKey, message, order: item.order };
 }
 
 export function setSpeechLister(lister: SpeechLister | null): void {
@@ -1174,12 +1224,63 @@ export function pump(): void {
   }
 
   const next = claimant();
-  if (!next) return;
+  if (floorWait && floorWait.key !== next) endFloorWait();
+  if (!next || mustWaitForFloor(next)) return;
   explicitGrants.delete(next);
   floorHolder = next;
   notifyFloor(next);
   const item = nextReadyFor(next);
   if (item) start(item);
+}
+
+/** Modification 10: a phrase someone asked to hear waits until the user is not speaking. True while it waits. */
+function mustWaitForFloor(conversationKey: string): boolean {
+  const item = nextReadyFor(conversationKey);
+  const asked = !!item && (grantedItems.has(item.key) || playbackOffsets.has(item.key));
+  if (!item || !asked || !floorAsker || freeFloor === conversationKey) {
+    endFloorWait();
+    return false;
+  }
+  const messageKey = speechMessageKey(item.identity) ?? item.key;
+  if (floorWait) {
+    // Already asked for this chat; another message may be the one waiting now.
+    if (floorWait.itemKey !== item.key) {
+      floorWait.itemKey = item.key;
+      floorWait.messageKey = messageKey;
+      notifyItem(item);
+    }
+    return true;
+  }
+  const wait = { key: conversationKey, messageKey, itemKey: item.key, abort: new AbortController() };
+  floorWait = wait;
+  notifyItem(item);
+  void floorAsker(conversationKey, wait.abort.signal)
+    .catch(() => {}) // the engine can't say: the phrase plays
+    .then(() => {
+      if (floorWait !== wait) return;
+      freeFloor = conversationKey;
+      try {
+        pump();
+      } finally {
+        freeFloor = null; // the answer is about now; a claim that could not happen asks again
+      }
+      if (floorWait === wait) endFloorWait();
+    });
+  return true;
+}
+
+function endFloorWait(): void {
+  const wait = floorWait;
+  if (!wait) return;
+  floorWait = null;
+  wait.abort.abort();
+  const item = items.get(wait.itemKey);
+  if (item) notifyItem(item);
+}
+
+/** Modification 10: the message that waits for the user to finish, if one does. */
+export function waitingMessage(conversationKey: string): string | null {
+  return floorWait?.key === conversationKey ? floorWait.messageKey : null;
 }
 
 function start(item: SpeechItem): void {
@@ -1196,6 +1297,7 @@ function start(item: SpeechItem): void {
   currentSource = source;
   currentEdge = edge;
   currentKey = item.key;
+  noteStart(item);
   const offset = playbackOffsets.get(item.key) ?? 0;
   currentStartedAt = ctx.currentTime;
   stoppingCurrent = false;
@@ -1357,6 +1459,17 @@ export function skipTurn(conversationKey: string, turnId: string): boolean {
 }
 
 export function pausePlayback(conversationKey: string): void {
+  if (floorWait?.key === conversationKey) {
+    // Modification 10: Pause during the wait holds the phrase that was about to sound.
+    const waiting = items.get(floorWait.itemKey);
+    endFloorWait();
+    if (waiting?.state === 'ready') {
+      transition(waiting, 'paused');
+      notePlayback(waiting, 'paused');
+    }
+    pump();
+    return;
+  }
   if (floorHolder !== conversationKey || !currentKey) return;
   const item = items.get(currentKey);
   const ctx = audioCtx;
@@ -1375,14 +1488,15 @@ export function pausePlayback(conversationKey: string): void {
   stopCurrentNode();
   if (item) transition(item, 'paused');
   pump();
+  if (item) notePlayback(item, 'paused');
 }
 
 export function resumePlayback(conversationKey: string): void {
-  for (const item of itemsFor(conversationKey)) {
-    if (item.state === 'paused') transition(item, item.buffer ? 'ready' : 'queued');
-  }
+  const paused = itemsFor(conversationKey).filter((item) => item.state === 'paused');
+  for (const item of paused) transition(item, item.buffer ? 'ready' : 'queued');
   askedToHear(conversationKey);
   pump();
+  if (paused[0]) notePlayback(paused[0], 'resumed');
 }
 
 /**
@@ -1888,6 +2002,12 @@ export function __resetPlaybackAuthorityForTests(): void {
   pendingDeparture = null;
   speechFetcher = null;
   speechLister = null;
+  floorAsker = null;
+  floorWait?.abort.abort();
+  floorWait = null;
+  freeFloor = null;
+  playbackNoter = null;
+  lastStart = null;
   pendingReplays.clear();
   audioCtx = null;
   contextNeedsRenewal = false;

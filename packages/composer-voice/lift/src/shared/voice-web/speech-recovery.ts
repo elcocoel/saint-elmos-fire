@@ -10,6 +10,10 @@
 //      Replay hears every phrase of the message the engine has, whatever the recovery cursor or the live run reached.
 //   3. A failure is never silent (9 Dec): `bindFetcher` also binds the authority's failure reporter to the
 //      transport's `reportFailure` (Fire's: the engine's log), with the phrase's session, speech id and key.
+//   4. Play and Resume wait for the user to finish: `bindFetcher` also binds the authority's floor asker to the
+//      transport's `awaitFloor` (Fire's: the engine's rule for live phrases).
+//   5. `bindFetcher` also binds the authority's Pause and Resume notes to the transport's `notePlayback` (Fire's: one
+//      line in the engine's log).
 'use client';
 
 /**
@@ -42,6 +46,8 @@
 import {
   admitSpeech,
   hasAdmitted,
+  setFloorAsker,
+  setPlaybackNoter,
   setSpeechFailureReporter,
   setSpeechFetcher,
   setSpeechLister,
@@ -69,6 +75,10 @@ export type SpeechTransport = {
   fetchSpeech: (sessionId: string, speechId: string, signal?: AbortSignal) => Promise<ArrayBuffer | null>;
   /** Fire (modification 3): `POST .../sessions/{session}/speech-failure`, a phrase the page could not play. */
   reportFailure?: (sessionId: string, failure: SpeechFailureReport & { speechId?: string; key: string }) => void;
+  /** Fire (modification 4): `GET .../sessions/{session}/speech-floor`, answered when the user is not speaking. */
+  awaitFloor?: (sessionId: string, signal: AbortSignal) => Promise<void>;
+  /** Fire (modification 5): `POST .../sessions/{session}/speech-playback`, a reply was paused or resumed. */
+  notePlayback?: (sessionId: string, note: { event: 'paused' | 'resumed'; speechId?: string }) => void;
 };
 
 /** Where a conversation's recovery has read up to. Monotonic; never rewound by
@@ -107,6 +117,8 @@ export function resetSpeechRecovery(): void {
   setSpeechFetcher(null);
   setSpeechLister(null);
   setSpeechFailureReporter(null);
+  setFloorAsker(null);
+  setPlaybackNoter(null);
   onRecoveryFailure = undefined;
 }
 
@@ -115,8 +127,20 @@ function bindFetcher(): void {
     setSpeechFetcher(null);
     setSpeechLister(null);
     setSpeechFailureReporter(null);
+    setFloorAsker(null);
+    setPlaybackNoter(null);
     return;
   }
+  setPlaybackNoter((item, event) => {
+    const sessionId = sessions.get(item.conversationKey);
+    const transport = transports.get(item.conversationKey) ?? defaultTransport;
+    if (sessionId) transport?.notePlayback?.(sessionId, { event, speechId: item.identity.speechId });
+  });
+  setFloorAsker(async (conversationKey, signal) => {
+    const sessionId = sessions.get(conversationKey);
+    const transport = transports.get(conversationKey) ?? defaultTransport;
+    if (sessionId) await transport?.awaitFloor?.(sessionId, signal);
+  });
   setSpeechFailureReporter((item, report) => {
     const sessionId = sessions.get(item.conversationKey);
     const transport = transports.get(item.conversationKey) ?? defaultTransport;

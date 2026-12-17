@@ -159,8 +159,9 @@ def _speech_id_from(request: Request, decoded: str) -> str:
 
 
 def mount(app, *, lane, speech_log, chat_voices, resources, history: ChatHistory, current_voice=None,
-          current_language=None) -> None:
-    """``current_language(session_id)``: the chat's language (the voice picker); a phrase is replayed in it, so a voice
+          current_language=None, voice_pipeline=None) -> None:
+    """``voice_pipeline()``: the door's open voice pipeline, or None; it says whether the user is speaking.
+    ``current_language(session_id)``: the chat's language (the voice picker); a phrase is replayed in it, so a voice
     from another language speaks it with its accent, as it was spoken. None: each voice's own."""
     current_voice = current_voice or chat_voices.effective
 
@@ -246,6 +247,48 @@ def mount(app, *, lane, speech_log, chat_voices, resources, history: ChatHistory
             _short(body.get("detail"), 300) or "-", attempt if isinstance(attempt, int) else "-",
             "true" if body.get("retrying") is True else "false", _short(body.get("key"), 200)[-60:] or "-", session_id,
         )
+        return Response(status_code=204)
+
+    @app.post("/api/sessions/{session_id}/speech-playback")
+    async def session_speech_playback(session_id: str, request: Request):
+        """A reply was paused or resumed on the page: one line in the engine log, nothing stored."""
+        denied = refused(session_id)
+        if denied is not None:
+            return denied
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict) or body.get("event") not in ("paused", "resumed"):
+            return JSONResponse({"error": "a playback note says paused or resumed"}, status_code=400)
+        logger.info("voice reply %s: speech=%s session=%s", body["event"],
+                    _short(body.get("speechId"), 200)[-60:] or "-", session_id)
+        return Response(status_code=204)
+
+    @app.get("/api/sessions/{session_id}/speech-floor")
+    async def session_speech_floor(session_id: str, request: Request):
+        """Answers when the user is not speaking: Play and Resume ask before they sound, so they wait exactly as a live
+        phrase does (``voice_floor.wait_for_the_floor``, its rule and its limits). With nobody speaking, at once."""
+        denied = refused(session_id)
+        if denied is not None:
+            return denied
+        pipeline = voice_pipeline() if voice_pipeline is not None else None
+        if pipeline is None:
+            return Response(status_code=204)
+        from fire_engine import voice_floor
+        from fire_engine.playback_generation import TTS_GENERATION_NONE
+
+        # No generation: the engine's Stop ends live speech; the page's Stop ends this by hanging up.
+        wait = asyncio.ensure_future(voice_floor.wait_for_the_floor(pipeline, TTS_GENERATION_NONE))
+        try:
+            while not wait.done():
+                await asyncio.wait({wait}, timeout=0.1)
+                if not wait.done() and await request.is_disconnected():
+                    return Response(status_code=499)
+            wait.result()
+        finally:
+            if not wait.done():
+                wait.cancel()
         return Response(status_code=204)
 
     @app.get("/api/sessions/{session_id}/speech/{speech_id:path}")
