@@ -9,6 +9,7 @@ import ConnectedUpdates from './ConnectedUpdates';
 import WindowSettings from './WindowSettings';
 import TerminalSettings from './TerminalSettings';
 import PhoneSettings from './PhoneSettings';
+import MessageBoxSetting from './MessageBoxSetting';
 import DeveloperPermissions from './DeveloperPermissions';
 import OpenInSettings from './OpenInSettings';
 import StatsUsage from './StatsUsage';
@@ -473,6 +474,7 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
                   afterCards={appGroup.home.id === 'orca' && appPage === ORCA_AGENTS ? <OrcaChatHistorySetting /> : undefined} />}
             </> : <>
               {category === 'daily' && <>
+                <MessageBoxSetting />
                 <SettingsPage title="Tabs" card>
                   {tabPrefs && setTabPreferences && <SettingsRow label="Tab switching order" description="Where Switch Recent Tab goes next.">
                     {({ helpId }) => <SettingsPicker label="Tab switching order" describedBy={helpId}

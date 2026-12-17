@@ -145,6 +145,17 @@ A Mac's window never matches, at any width.
 - **Closing the keyboard.** There is no system bar with arrows and a checkmark over it, on the iPhone or the iPad
   (`PageView`). On the phone a finger down the chat closes it, once it has gone 16 points, and so does a tap on the chat.
   A tap on a link or a button, and selected text, keep their own meaning.
+- **The app's own message box** (a test, off by default). Settings → Daily use → Message box on the phone chooses it and
+  goes back at once; the draft stays. The app then draws the field, Send, +, the three speaking modes, the model and
+  voice line, Stop and the orb (`BoxDock.swift`, `BoxControls.swift`, `BoxPickers.swift`); the page keeps the draft, its
+  chat, the voice, the sending and the lists (`packages/composer-voice/src/native-box/`). Both hold the words and tell each
+  other only what changed (`TextChange.swift`, `words-link.ts`; one set of cases tests both), so two changes at once both
+  stay. The box shows only after both sides have said they know it: an older page or an older app keeps the page's box.
+  The app takes a fixed list of words, from the paired page's main frame only (`BoxBridge.swift`). The box
+  stands on Apple's glass (iOS 17 to 25: Apple's blur; `-solid` shows that in a Simulator on iOS 26), and the chat runs on
+  under it (`AppBox.tsx`, `useUnder`). What stands on the glass is Fire's: the icons, the wheel, Send and Stop come from
+  Fire's source through `scripts/fire-look.mjs`, which writes `FireLook.generated.swift`; after a change to one of them run
+  it, or `ios-look.test.mts` fails. The colours are the theme's, said by the page, and the letter is the page's file.
 
 Still listed: on touch, the chat row's close button doesn't show (close a chat from its tab's ×).
 

@@ -80,15 +80,23 @@ export function WorkingLight({ on }: { on: boolean }) {
  */
 function standOnComposer(box: HTMLElement, body: HTMLElement): () => void {
   let dock: Element | null = null;
+  let app: Element | null = null; // Fire for iPhone's own message box, under the dock it stands in for (native-box/AppBox.tsx)
   const place = () => {
     // Where the composer stands, not where it is drawn while it moves with a phone's keyboard (side-pane/typing-motion.ts).
     let moved = 0;
-    for (let node = dock; node && node !== body; node = node.parentElement) moved += new DOMMatrixReadOnly(getComputedStyle(node).transform).m42;
-    const under = dock ? Math.max(0, body.getBoundingClientRect().bottom - dock.getBoundingClientRect().top + moved) : 0;
+    const foot = app?.hasAttribute('data-under') ? app : dock; // a box of glass has the chat under what stands over it
+    for (let node = foot; node && node !== body; node = node.parentElement) moved += new DOMMatrixReadOnly(getComputedStyle(node).transform).m42;
+    const under = foot ? Math.max(0, body.getBoundingClientRect().bottom - foot.getBoundingClientRect().top + moved) : 0;
     box.style.setProperty('--fm-light-under', `${under}px`);
   };
   const size = new ResizeObserver(place);
   const find = () => {
+    const foot = body.querySelector('.fm-app-box');
+    if (foot !== app) {
+      if (app) size.unobserve(app);
+      app = foot;
+      if (app) size.observe(app);
+    }
     const next = body.querySelector('.se-control-dock');
     if (next === dock) return;
     if (dock) size.unobserve(dock);

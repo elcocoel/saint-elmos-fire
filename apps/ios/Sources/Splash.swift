@@ -15,8 +15,10 @@ final class Splash: NSObject, ObservableObject, WKNavigationDelegate, WKScriptMe
     @Published private(set) var gone = false
     /// The print has been drawn; until then the launch ground stands alone.
     @Published private(set) var drawn = false
-    /// The theme's light or dark, when it isn't the system's, for the status bar.
+    /// The light or dark the user saved in Fire, for the status bar; nil for System. Only ever from what was saved: the
+    /// system's own answer follows this one, so a choice that read it would change its mind for ever.
     @Published private(set) var scheme: ColorScheme?
+    private var saved: ColorScheme?
     /// What the system's launch screen showed, whatever mode the theme asks for, until the print stands over it. Then the
     /// theme's own: turning the device bares what is behind the page.
     @Published private(set) var ground = launchGround
@@ -59,7 +61,9 @@ final class Splash: NSObject, ObservableObject, WKNavigationDelegate, WKScriptMe
         config.websiteDataStore = .nonPersistent()
         config.userContentController.add(self, name: "places")
         // The same choice as on the other shells (launch.js), before the page's first frame.
-        let given = [LaunchTheme.saved, text("themes.json"), text("eight.json")]
+        let theme = LaunchTheme.saved
+        saved = LaunchTheme.scheme(in: theme)
+        let given = [theme, text("themes.json"), text("eight.json")]
         let list = (try? JSONEncoder().encode(given)).map { String(decoding: $0, as: UTF8.self) } ?? "['','','']"
         config.userContentController.addUserScript(WKUserScript(source: text("launch.js") + """
             ;(function () {
@@ -146,9 +150,7 @@ final class Splash: NSObject, ObservableObject, WKNavigationDelegate, WKScriptMe
     private func place(_ said: Any?) {
         guard let now = Places(said) else { return }
         places = now
-        let theme: ColorScheme = now.dark ? .dark : .light
-        let system: ColorScheme = UITraitCollection.current.userInterfaceStyle == .dark ? .dark : .light
-        scheme = theme == system ? nil : theme
+        if scheme != saved { scheme = saved }
         ground = UIColor(now.background)
     }
 
@@ -187,7 +189,6 @@ struct Places: Equatable {
     let text: Color
     let status: Color
     let accent: Color
-    let dark: Bool
 
     init?(_ said: Any?) {
         guard let said = said as? [String: Any], let foot = said["foot"] as? [String: Any] else { return nil }
@@ -206,7 +207,6 @@ struct Places: Equatable {
         text = colour("text", .label)
         status = colour("status", .secondaryLabel)
         accent = colour("accent", .label)
-        dark = said["mode"] as? String == "dark"
     }
 }
 
@@ -338,6 +338,16 @@ final class LaunchTheme: NSObject, WKScriptMessageHandler {
     private static let key = "launch.theme"
     static var saved: String { UserDefaults.standard.string(forKey: key) ?? "" }
     static func forget() { UserDefaults.standard.removeObject(forKey: key) }
+
+    /// The light or dark in what was kept, read as launch.js reads it; nil for System, and for anything else.
+    nonisolated static func scheme(in saved: String) -> ColorScheme? {
+        let kept = (try? JSONSerialization.jsonObject(with: Data(saved.utf8))) as? [String: Any]
+        switch (kept?["values"] as? [String: Any])?["constellation.appearance.mode"] as? String {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
 
     init(_ controller: WKUserContentController) {
         super.init()

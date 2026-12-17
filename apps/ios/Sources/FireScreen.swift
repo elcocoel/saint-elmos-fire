@@ -156,6 +156,9 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         box = PageBox(page: webView)
         padEdges?.webView = webView
         super.init()
+        box.bridge?.ours = { [weak self] origin in
+            origin.protocol == "https" && self?.ours(host: origin.host, port: origin.port) == true
+        }
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.isInspectable = true
@@ -386,6 +389,7 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         pageFailed = true
         loading = false
+        box.reset()
         reach.look()
     }
 

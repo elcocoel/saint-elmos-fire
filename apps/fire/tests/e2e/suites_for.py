@@ -101,6 +101,7 @@ SUITES: dict[str, Suite] = {
     "perf": Suite("apps/fire/tests/e2e/test_perf.py", "the speed check: the everyday moves and idle on a heavy user's scratch world (2000 sessions, 12 chats, CPU 4x), each against its budget (tools/ui-gate/perf.mjs)"),
     "ipad-keyboard": Suite("apps/fire/tests/e2e/test_ipad_keyboard.py", "the iPad's keyboard keeps the layout and makes room in the dock: WebKit as an iPad, two panes, the page shortened by the keyboard (and by a hardware keyboard's shortcut bar) in three window states (fixture engine, no Orca)"),
     "phone-typing": Suite("apps/fire/tests/e2e/test_phone_typing.py", "typing on the iPhone: the message box, the voice controls and the newest words move as one with the keyboard, a finger down the chat or a tap on it lets the keyboard go, no usage line and no group bar, in WebKit as Fire for iPhone and as a browser (fixture engine, no Orca)"),
+    "app-box": Suite("apps/fire/tests/e2e/test_app_box.py", "the iPhone app's own message box over the page's chat, the app played in Node: the switch and the fallbacks, typing and dictating at once, chat changes mid-sentence, a lost page, sending mid-sentence, push to talk sent and taken back (fixture engine, no Orca)"),
     "needs-input": Suite("apps/fire/tests/e2e/test_needs_input.py", "a needs-input alert on a scratch Orca's Codex chat that asks a question: the engine's event carries the question Orca holds and the chat's agent, and the page's system notification (a stand-in shell, nothing on screen) has Fire's title and Orca's body for that question"),
     "agent-switch": Suite("apps/fire/tests/e2e/test_agent_switch.py", "the agent switch on a scratch Orca's Codex chat (other agents' models and CLI checks stood in, nothing started): the rail, a pick for the next message, Orca's pending line and Cancel, the switching send queued for the picked agent exactly as Orca's own wire sends it and deleted before it runs, an unswitched send unchanged; an agent's pick refused; the CLI update section in Orca's words, its Update reaching only a fake run, an agent's press and relay call refused"),
     "automation-run": Suite("apps/fire/tests/e2e/test_automation_run.py", "a scratch Orca's Codex chat held at a question with a message queued behind it: Orca's real card reads as its words with Edit; with the run record Orca writes on an automation's message stood in on its queue frames (Orca refuses bots.create to an agent's RPC caller), it reads as the automation's name and offers no Edit; without it, as before"),
@@ -411,6 +412,9 @@ RULES: list[tuple[tuple[str, ...], object]] = [
     # the phone keyboard's movement, and what it carries or puts away
     (("packages/side-pane/src/typing-motion.ts", "packages/side-pane/src/keyboard.ts", "packages/side-pane/src/shell.css",
       "packages/composer-voice/src/composer-fit.css", "apps/fire/tests/e2e/*phone_typing*"), {"phone-typing": ()}),
+    # the iPhone app's own message box (apps/ios BoxDock.swift, BoxBridge.swift) and the page's half of it
+    (("packages/composer-voice/src/native-box/*", "packages/composer-voice/src/ChatFloor.tsx", "packages/side-pane/src/typing-motion.ts",
+      "packages/fire-floor/src/appearance/MessageBoxSetting.tsx", "apps/fire/tests/e2e/*app_box*"), {"app-box": ()}),
     # applying an update: the window's one line while Fire restarts or reloads into it
     (("apps/fire/tests/e2e/*updating_line*",), {"updating-line": ()}),
     (("packages/fire-floor/src/appearance/ReleaseUpdates.tsx",), {"updating-line": (), "fire-e2e": ("load",)}),

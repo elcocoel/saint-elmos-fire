@@ -1,0 +1,24 @@
+/* fire: while Fire for iPhone's own message box stands in for the page's (html[data-app-box], app-box.ts), the page's
+   dock keeps its place and its life, out of sight and off the voice-over, and takes no room: the app's box does
+   (.fm-app-box, as high as the app says). What the app does not draw stays the page's, above it: the files' chips, the
+   convert card and the composer's own lines. The buttons stand at the top of the app's box, so a list opened from one
+   opens above it. */
+.fm-app-box { flex: none; position: relative; }
+/* Glass: the chat runs on under it (AppBox.tsx, useUnder), and between its pieces the finger is the chat's. */
+.fm-app-box[data-under] { pointer-events: none; }
+:root[data-app-box] .fm-main [data-tab-group-body-id] [data-widget='control-dock'] { position: relative; visibility: hidden; }
+:root[data-app-box] .fm-main [data-tab-group-body-id] .se-control-dock { position: static; padding: 0; min-height: 0; container-type: normal; }
+:root[data-app-box] .fm-main [data-tab-group-body-id] .se-control-dock-layout { display: block; min-height: 0; padding: 0; }
+:root[data-app-box] .fm-main [data-tab-group-body-id] :is(.se-control-dock-resize-handle, [data-widget='status-bar'], [data-widget='voice-controls'], .fm-where-host) {
+  position: absolute; inset: auto 0 0; height: 0; min-height: 0; padding: 0; overflow: hidden;
+}
+:root[data-app-box] .fm-main [data-tab-group-body-id] .se-text-composer-widget-host { position: static; padding: 0; margin: 0; min-height: 0; }
+:root[data-app-box] .fm-main [data-tab-group-body-id] .se-text-composer-widget {
+  position: static; display: block; height: auto; min-height: 0; margin: 0 var(--s3); padding: 0; background: none; overflow: visible;
+}
+:root[data-app-box] .fm-main [data-tab-group-body-id] :is(.se-composer-editor, .se-composer-control-row, .se-composer-turn-stop) {
+  position: absolute; inset: auto var(--s3) 0; height: var(--s1); min-height: 0; padding: 0;
+}
+:root[data-app-box] .fm-main [data-tab-group-body-id] .se-composer-textarea { height: 100%; min-height: 0; }
+:root[data-app-box] .fm-main [data-tab-group-body-id] :is(.fm-attach-strip-host, .fm-convert-offer, .se-composer-error) { position: static; visibility: visible; translate: none; transform: none; }
+:root[data-app-box] .fm-main [data-tab-group-body-id] .fm-attach-strip-host { margin: 0 var(--s3) var(--s2); }

@@ -22,6 +22,8 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 import { CaretDown, Check, GenderFemale, GenderMale, Play, Stop, Waveform } from '@phosphor-icons/react';
 
+import { useBoxNow } from './native-box/app-box';
+import { VoiceSettingsRow, VoiceSwitches } from './native-box/VoiceRows';
 import { Popover, usePopover } from '@elmo/ui/orca/components/native-chat/NativeChatPopover';
 import {
   chipLabel,
@@ -425,6 +427,7 @@ export function ChatVoicePicker({ sessionId, pipeline }: { sessionId: string | n
     if (popover.open) popover.panel.current?.querySelector<HTMLElement>('.fm-voice-list [aria-checked="true"]')?.focus();
   }, [popover.open, popover.panel, state.speech !== null]);
 
+  const appBox = useBoxNow().height !== null;
   const speech = state.speech;
   const label = speech ? chipLabel(speech, VOICE_PICKER_COPY.noVoice) : null;
   const languageName = speech?.languages.find((row) => row.code === speech.language)?.name ?? speech?.language ?? '';
@@ -460,6 +463,7 @@ export function ChatVoicePicker({ sessionId, pipeline }: { sessionId: string | n
         : null}
       {popover.open && speech ? (
         <Popover onClose={() => popover.close()} title={VOICE_PICKER_COPY.title} icon={<Waveform aria-hidden="true" />} place={popover.place} panel={popover.panel} label={VOICE_PICKER_COPY.title} className="fm-popover--voice">
+          {appBox ? <VoiceSwitches dock={dockNear(anchor.current)} /> : null}
           <VoicePickerPanel
             speech={speech}
             scope={scope}
@@ -470,6 +474,7 @@ export function ChatVoicePicker({ sessionId, pipeline }: { sessionId: string | n
             onChoose={(change) => void state.choose(change)}
             onPlay={preview.toggle}
           />
+          {appBox ? <VoiceSettingsRow dock={dockNear(anchor.current)} onOpen={() => popover.close()} /> : null}
         </Popover>
       ) : null}
     </>

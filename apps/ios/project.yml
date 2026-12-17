@@ -19,6 +19,9 @@ targets:
         buildPhase: resources
       - path: Resources/Syne-SemiBold.ttf
         buildPhase: resources
+      # Fire's own letter, the page's file and not a copy: the message box.
+      - path: ../../packages/composer-voice/lift/public/fonts/DMSans-Regular.ttf
+        buildPhase: resources
       # The launch screen: the Mac app's own folder, not a copy.
       - path: ../mac/Resources/fire-splash
         type: folder
@@ -38,7 +41,11 @@ targets:
   FirePhoneTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests]
+    sources:
+      - Tests
+      # The text changes both ends of the message box's bridge answer alike (TextChangeTests.swift).
+      - path: ../../packages/composer-voice/test/text-change.cases.json
+        buildPhase: resources
     dependencies:
       - target: FirePhone
     settings:

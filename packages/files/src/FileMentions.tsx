@@ -27,7 +27,7 @@ export function FileMentions(props: Props) {
   useEffect(() => {
     const sync = (e: Event) => {
       const field = e.target instanceof HTMLTextAreaElement ? e.target : document.activeElement;
-      if (field instanceof HTMLTextAreaElement && field.matches('.se-text-composer-widget textarea') && document.activeElement === field) {
+      if (field instanceof HTMLTextAreaElement && field.matches('.se-text-composer-widget textarea') && (document.activeElement === field || document.documentElement.hasAttribute('data-app-box'))) {
         setCurrent(trigger(field, props.agent));
       } else setCurrent(null);
     };

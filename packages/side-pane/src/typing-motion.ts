@@ -57,10 +57,26 @@ const post = (word: 'lead' | 'follow' | 'still'): void => handler()?.postMessage
 const handler = () => (window as { webkit?: { messageHandlers?: { fireTyping?: { postMessage(word: string): void } } } })
   .webkit?.messageHandlers?.fireTyping;
 
+const appBox = () => (window as { webkit?: { messageHandlers?: { fireBox?: { postMessage(word: { word: 'blur' }): void } } } })
+  .webkit?.messageHandlers?.fireBox;
+
 const inChat = (node: EventTarget | null): HTMLElement | null => (node instanceof Element ? node.closest<HTMLElement>(CHAT) : null);
+/** The app's own message box has the keyboard (Fire for iPhone's, @elmo/composer-voice/native-box): the page's field stands for it. */
+let appTyping = false;
+let ledAgain: (() => void) | null = null;
+export function setAppTyping(on: boolean): void {
+  appTyping = on;
+  if (on) ledAgain?.();
+}
 const typingNow = (): HTMLElement | null => {
+  if (appTyping) return document.querySelector<HTMLElement>(`[data-tab-group-id][data-focused] ${FIELD}`);
   const field = document.activeElement;
   return field instanceof HTMLElement && field.matches(FIELD) ? field : null;
+};
+/** Lets the keyboard go. */
+const stopTyping = (): void => {
+  if (appTyping) appBox()?.postMessage({ word: 'blur' });
+  else typingNow()?.blur();
 };
 
 /** The app's keyboard, followed by the page. Returns the way out. */
@@ -232,6 +248,7 @@ function followApp(): () => void {
     if (other) release(0, 0);
     post(other ? 'follow' : 'lead');
   };
+  ledAgain = () => { if (!other) return; other = false; setKeyboardLed(true); };
   const onFinger = (event: TouchEvent) => { finger = event.touches.length > 0 && !!inChat(event.target); };
   setKeyboardLed(true);
   post('lead');
@@ -241,6 +258,7 @@ function followApp(): () => void {
   for (const name of ['touchstart', 'focusin']) document.addEventListener(name, onField, { passive: true });
   for (const name of ['touchstart', 'touchend', 'touchcancel'] as const) document.addEventListener(name, onFinger, { passive: true });
   return () => {
+    ledAgain = null;
     settle?.();
     stop();
     release(0, 0);
@@ -270,7 +288,7 @@ function letGo(): () => void {
     if (dy < DRAG || dy < Math.abs(dx) || selected()) return;
     start = null;
     dragged = true;
-    typingNow()?.blur();
+    stopTyping();
   };
   const up = (event: TouchEvent) => {
     const finger = event.changedTouches[0];
@@ -280,7 +298,7 @@ function letGo(): () => void {
     if (Math.hypot(finger.clientX - from.x, finger.clientY - from.y) > TAP || selected()) return;
     if (event.target instanceof Element && event.target.closest(OWN_TAP)) return;
     event.preventDefault(); // the tap was for this, not for what moves under the finger
-    typingNow()?.blur();
+    stopTyping();
   };
   const off = () => { start = null; };
   document.addEventListener('touchstart', down, { passive: true });

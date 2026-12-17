@@ -25,6 +25,9 @@ final class PageBox: UIView, WKScriptMessageHandler, UIScrollViewDelegate {
     private var leads = false
     private(set) var moving = false
     private var late: Task<Void, Never>?
+    /// The iPhone's own message box, when the page asks for it (BoxBridge.swift).
+    private(set) var bridge: BoxBridge?
+    private var boxFoot: NSLayoutConstraint?
 
     init(page: WKWebView) {
         self.page = page
@@ -44,6 +47,7 @@ final class PageBox: UIView, WKScriptMessageHandler, UIScrollViewDelegate {
         guard UIDevice.current.userInterfaceIdiom == .phone else { return }
         page.configuration.userContentController.add(Weak(self), name: Self.name)
         page.scrollView.delegate = self
+        addBox()
         for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillHideNotification] {
             NotificationCenter.default.addObserver(self, selector: #selector(keyboard), name: name, object: nil)
         }
@@ -65,8 +69,29 @@ final class PageBox: UIView, WKScriptMessageHandler, UIScrollViewDelegate {
         }
     }
 
+    /// The box stands over the page's foot where the page says, and on the keyboard while that is up.
+    private func addBox() {
+        let bridge = BoxBridge(page: page)
+        let dock = bridge.dock
+        dock.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(dock)
+        let foot = dock.bottomAnchor.constraint(equalTo: bottomAnchor)
+        foot.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            foot,
+            dock.bottomAnchor.constraint(lessThanOrEqualTo: keyboardLayoutGuide.topAnchor),
+            dock.leadingAnchor.constraint(equalTo: leadingAnchor),
+            dock.trailingAnchor.constraint(equalTo: trailingAnchor),
+        ])
+        boxFoot = foot
+        bridge.stands = { [weak self] in self?.boxFoot?.constant = -($0 ?? 0) }
+        bridge.types = { [weak self] in if $0 { self?.said("lead") } }
+        self.bridge = bridge
+    }
+
     /// A page that loads starts over.
     func reset() {
+        bridge?.pageWent()
         leads = false
         still()
     }

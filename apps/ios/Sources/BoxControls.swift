@@ -1,0 +1,520 @@
+import UIKit
+
+protocol BoxPainted: UIView { func paint(_ look: BoxLook) }
+
+/// The three ways to speak. One tap chooses; none of them opens the microphone.
+final class BoxModes: BoxPlate, BoxPainted {
+    private let lit = UIView()
+    private var buttons: [UIButton] = []
+    private var look = BoxLook()
+    var choose: (String) -> Void = { _ in }
+    var modes: [BoxWord.State.Mode] = [] { didSet { if modes != oldValue { show(rebuilt: modes.map(\.id) != oldValue.map(\.id)) } } }
+    var width: CGFloat { CGFloat(max(modes.count, 1)) * 44 }
+
+    init() {
+        super.init(answers: true)
+        lit.isUserInteractionEnabled = false
+        lit.layer.cornerCurve = .continuous
+        contentView.addSubview(lit)
+        accessibilityContainerType = .semanticGroup
+        accessibilityLabel = "Voice mode"
+    }
+
+    required init?(coder: NSCoder) { fatalError("made in code") }
+
+    private func show(rebuilt: Bool) {
+        if rebuilt {
+            buttons.forEach { $0.removeFromSuperview() }
+            buttons = modes.map { mode in
+                let button = UIButton(type: .custom)
+                button.setImage(FireLook.Icon.mode(mode.id).image(FireLook.Size.modeIcon), for: .normal)
+                button.accessibilityIdentifier = "box.mode.\(mode.id)"
+                button.addAction(UIAction { [weak self] _ in self?.choose(mode.id) }, for: .touchUpInside)
+                contentView.addSubview(button)
+                return button
+            }
+        }
+        for (mode, button) in zip(modes, buttons) {
+            button.isEnabled = mode.on
+            button.accessibilityLabel = mode.name
+            button.accessibilityTraits = mode.chosen ? [.button, .selected] : .button
+            button.accessibilityValue = mode.chosen ? "On" : "Off"
+        }
+        paint(look)
+        setNeedsLayout()
+        guard !rebuilt, !UIAccessibility.isReduceMotionEnabled else { return }
+        UIView.animate(withDuration: 0.16) { self.layoutIfNeeded() }
+    }
+
+    func paint(_ look: BoxLook) {
+        self.look = look
+        lit.backgroundColor = look.accent
+        for (mode, button) in zip(modes, buttons) {
+            button.tintColor = mode.chosen ? look.accentInk : look.ink
+            button.alpha = mode.on ? 1 : 0.4
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        for (i, button) in buttons.enumerated() { button.frame = CGRect(x: CGFloat(i) * 44, y: 0, width: 44, height: bounds.height) }
+        if let i = modes.firstIndex(where: \.chosen) { lit.frame = CGRect(x: CGFloat(i) * 44, y: 0, width: 44, height: bounds.height).insetBy(dx: 3, dy: 3) }
+        lit.isHidden = !modes.contains(where: \.chosen)
+        lit.layer.cornerRadius = lit.frame.height / 2
+    }
+}
+
+/// The model and the voice, by name, in Fire's lettering. Their lists are the page's.
+final class BoxNames: BoxPlate, BoxPainted {
+    /// What goes first where there is little room: how hard the model thinks, the voice's language, the chevrons, the
+    /// voice's name for Fire's sign of a voice with the model's short name (as Fire's own narrow row). Where two fingers'
+    /// widths don't fit, one button asks which of the two.
+    enum Short: Int, Comparable, CaseIterable {
+        case none, effort, code, downs, sign, one
+        static func < (a: Short, b: Short) -> Bool { a.rawValue < b.rawValue }
+    }
+
+    private let model = UIButton(type: .custom), voice = UIButton(type: .custom)
+    private var look = BoxLook()
+    private var said: (model: BoxWord.State.Model?, voice: BoxWord.State.Voice?, quiet: Bool) = (nil, nil, false)
+    private var short = Short.none
+    var press: (String) -> Void = { _ in }
+
+    init() {
+        super.init(answers: true)
+        for view in [model, voice] { contentView.addSubview(view) }
+        model.accessibilityIdentifier = "box.model"
+        voice.accessibilityIdentifier = "box.voice"
+        model.addAction(UIAction { [weak self] _ in self?.press("model") }, for: .touchUpInside)
+        voice.addAction(UIAction { [weak self] _ in self.map { $0.press($0.said.quiet ? "quiet" : "voice") } }, for: .touchUpInside)
+    }
+
+    required init?(coder: NSCoder) { fatalError("made in code") }
+
+    func set(model: BoxWord.State.Model?, voice: BoxWord.State.Voice?, quiet: Bool) {
+        said = (model, voice, quiet)
+        show()
+    }
+
+    /// Words one after the other, each in its colour, with Fire's gap between them.
+    private static func line(_ words: [(String, UIColor)], _ size: CGFloat, track: CGFloat = 0, gap: CGFloat) -> NSAttributedString {
+        let line = NSMutableAttributedString()
+        for (i, (word, colour)) in words.enumerated() where !word.isEmpty {
+            let start = line.length
+            line.append(NSAttributedString(string: word, attributes: [.font: UIFont.fire(size), .kern: track, .foregroundColor: colour]))
+            if i < words.count - 1, line.length > start { line.addAttribute(.kern, value: track + gap, range: NSRange(location: line.length - 1, length: 1)) }
+        }
+        return line
+    }
+
+    private func modelLine(_ short: Short) -> NSAttributedString {
+        let words = [((short >= .sign ? said.model?.short : said.model?.text)?.uppercased() ?? "", look.soft)]
+        let more = said.model?.more.uppercased() ?? ""
+        return Self.line(short >= .effort || more.isEmpty ? words : words + [(more, look.faint)], FireLook.Letter.label, track: FireLook.Letter.track, gap: FireLook.Letter.labelGap)
+    }
+
+    private func voiceLine(_ short: Short) -> NSAttributedString {
+        if said.quiet { return Self.line([("Stop audio", look.alert.readable(on: look.fill, ink: look.ink))], FireLook.Letter.caption, gap: 0) }
+        guard let voice = said.voice else { return NSAttributedString() }
+        let name = [(voice.text, look.soft)]
+        return Self.line(short >= .code || voice.code.isEmpty ? name : [(voice.code, look.ink), ("·", look.faint)] + name, FireLook.Letter.caption, gap: FireLook.Letter.captionGap)
+    }
+
+    private func style(_ line: NSAttributedString, down: CGFloat?, gap: CGFloat, icon: FireLook.Icon = .down) -> UIButton.Configuration {
+        var style = UIButton.Configuration.plain()
+        style.attributedTitle = AttributedString(line)
+        style.titleLineBreakMode = .byTruncatingTail
+        if let down {
+            style.image = icon.image(down)
+            style.imagePlacement = .trailing
+            style.imagePadding = gap
+        }
+        style.baseForegroundColor = look.soft
+        style.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 9, bottom: 0, trailing: 8)
+        return style
+    }
+
+    private func show() {
+        let downs = short < .downs, sign = short >= .sign && !said.quiet
+        model.configuration = style(modelLine(short), down: downs ? FireLook.Size.modelDown : nil, gap: FireLook.Letter.labelGap)
+        voice.configuration = sign ? style(NSAttributedString(), down: FireLook.Size.rowIcon, gap: 0, icon: .voice)
+            : style(voiceLine(short), down: downs && !said.quiet ? FireLook.Size.voiceDown : nil, gap: FireLook.Letter.captionGap)
+        let one = short == .one && said.model != nil && (said.voice != nil || said.quiet)
+        if model.showsMenuAsPrimaryAction != one {
+            model.showsMenuAsPrimaryAction = one
+            model.menu = one ? which : nil
+        }
+        model.accessibilityLabel = one ? [said.model?.name, said.quiet ? "Stop audio" : said.voice?.name].compactMap { $0 }.joined(separator: ", ") : said.model?.name
+        voice.accessibilityLabel = said.quiet ? "Stop audio" : said.voice?.name
+        model.isHidden = said.model == nil
+        voice.isHidden = (said.voice == nil && !said.quiet) || (short == .one && !model.isHidden)
+        contentView.isHidden = model.isHidden && voice.isHidden
+        setNeedsLayout()
+    }
+
+    /// The two by name; each opens its own list.
+    private var which: UIMenu {
+        UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] done in
+            guard let self else { return done([]) }
+            let model = UIAction(title: said.model?.text ?? "") { [weak self] _ in self?.press("model") }
+            let quiet = said.quiet
+            let voice = UIAction(title: quiet ? "Stop audio" : said.voice?.text ?? "", image: FireLook.Icon.voice.image(FireLook.Size.plusIcon)) { [weak self] _ in self?.press(quiet ? "quiet" : "voice") }
+            done([model, voice])
+        }])
+    }
+
+    private func wide(_ button: UIButton) -> CGFloat { button.isHidden ? 0 : max(44, ceil(button.intrinsicContentSize.width)) }
+
+    /// Takes the longest form that fits this room; a name still too long for it ends in dots.
+    func fit(_ room: CGFloat) {
+        for next in Short.allCases {
+            if next != short { short = next; show() }
+            if wide(model) + wide(voice) <= room || (next == .sign && room >= 88) { return }
+        }
+    }
+
+    func paint(_ look: BoxLook) {
+        self.look = look
+        show()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let (m, v) = (wide(model), wide(voice))
+        let spare = bounds.width - m - v
+        // Room over is shared; too little is taken from the model's name.
+        let left = v == 0 ? bounds.width : m == 0 ? 0 : spare >= 0 ? m + spare / 2 : bounds.width - v
+        model.frame = CGRect(x: 0, y: 0, width: left, height: bounds.height)
+        voice.frame = CGRect(x: left, y: 0, width: bounds.width - left, height: bounds.height)
+    }
+}
+
+/// Stops the agent's work: Fire's own button, round, with its mark only.
+final class BoxStop: UIControl, BoxPainted {
+    private let plate = UIView(), mark = UIView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        for view in [plate, mark] { addSubview(view); view.isUserInteractionEnabled = false }
+        mark.layer.cornerRadius = FireLook.Stop.markCorner
+        plate.layer.borderWidth = 1
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+    }
+
+    required init?(coder: NSCoder) { fatalError("made in code") }
+    override var isEnabled: Bool { didSet { alpha = isEnabled ? 1 : FireLook.Stop.off } }
+    override var isHighlighted: Bool { didSet { mark.alpha = isHighlighted ? 0.6 : 1 } }
+
+    func paint(_ look: BoxLook) {
+        let fill = FireLook.Stop.fill
+        plate.backgroundColor = look[FireLook.Stop.under].mixed(fill.part, of: look[.init(fill.token)])
+        plate.layer.borderColor = look[FireLook.Stop.edge].cgColor
+        mark.backgroundColor = look[FireLook.Stop.ink]
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        // As high as Fire draws it, in a finger's size.
+        let spare = (bounds.height - FireLook.Stop.height) / 2
+        plate.frame = bounds.insetBy(dx: spare, dy: spare)
+        plate.layer.cornerRadius = plate.bounds.height / 2
+        let side = FireLook.Stop.mark
+        mark.frame = CGRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)
+    }
+}
+
+/// During a hold, where the finger goes to take it back.
+final class BoxStrip: BoxPlate, BoxPainted {
+    private let cross = UIImageView(), word = UILabel(), arrow = UIImageView()
+    private var look = BoxLook()
+    var reached = false { didSet { paint(look) } }
+
+    init() {
+        super.init()
+        cross.image = FireLook.Icon.cross.image(FireLook.Size.rowIcon)
+        arrow.image = FireLook.Icon.send.image(FireLook.Size.rowIcon)
+        word.text = "Slide up here to cancel"
+        word.font = .fire(FireLook.Letter.item)
+        word.adjustsFontSizeToFitWidth = true
+        word.minimumScaleFactor = 0.8
+        for view in [cross, word, arrow] { contentView.addSubview(view) }
+        for view in [cross, arrow] { view.contentMode = .center }
+        isUserInteractionEnabled = false
+        accessibilityElementsHidden = true
+    }
+
+    required init?(coder: NSCoder) { fatalError("made in code") }
+
+    func paint(_ look: BoxLook) {
+        self.look = look
+        contentView.backgroundColor = reached ? look.alert : nil
+        let over = look.ground.contrast(look.alert) >= look.ink.contrast(look.alert) ? look.ground : look.ink
+        let ink = reached ? over : look.alert.readable(on: look.fill, ink: look.ink)
+        word.textColor = ink
+        cross.tintColor = ink
+        arrow.tintColor = ink
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        contentView.layer.cornerRadius = bounds.height / 2
+        cross.frame = CGRect(x: 10, y: 0, width: 24, height: bounds.height)
+        arrow.frame = CGRect(x: bounds.width - 34, y: 0, width: 24, height: bounds.height)
+        word.frame = CGRect(x: 38, y: 0, width: arrow.frame.minX - 42, height: bounds.height)
+    }
+}
+
+/// Fire's listening wave: the page says where its line runs, this draws it.
+final class BoxWave: UIView, BoxPainted {
+    struct Said: Equatable { var points: [CGFloat] = [], part: CGFloat = 0 }
+
+    private let lines = CAShapeLayer(), path = CAShapeLayer(), fading = CAGradientLayer()
+    var said = Said() { didSet { if said != oldValue, !isHidden { draw() } } }
+    override var isHidden: Bool { didSet { if !isHidden { draw() } } }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        for line in [lines, path] { (line.fillColor, line.lineWidth) = (nil, 1) }
+        path.strokeColor = UIColor.black.cgColor
+        (fading.startPoint, fading.endPoint) = (CGPoint(x: 0, y: 0.5), CGPoint(x: 1, y: 0.5))
+        fading.locations = [0, 0.25, 0.75, 1]
+        fading.mask = path
+        layer.addSublayer(lines)
+        layer.addSublayer(fading)
+    }
+
+    required init?(coder: NSCoder) { fatalError("made in code") }
+
+    func paint(_ look: BoxLook) {
+        lines.strokeColor = look[FireLook.Wave.line].cgColor
+        let ink = look[FireLook.Wave.ink], none = ink.withAlphaComponent(0)
+        fading.colors = [none, ink, ink, none].map(\.cgColor)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        fading.frame = bounds
+        draw()
+    }
+
+    private func draw() {
+        (lines.isHidden, fading.isHidden) = (bounds.width == 0, bounds.width == 0)
+        let wide = bounds.width / FireLook.Wave.width, half = FireLook.Wave.height / 2
+        let x = { (part: CGFloat) in (FireLook.Wave.start + part * FireLook.Wave.run) * wide }
+        let points = said.points.count < 2 ? [] : said.points.enumerated().map { i, y in
+            CGPoint(x: x(CGFloat(i) / CGFloat(said.points.count - 1)), y: bounds.midY + (y - half) * FireLook.Wave.flat)
+        }
+        let still = UIAccessibility.isReduceMotionEnabled, rest = CGMutablePath()
+        rest.move(to: CGPoint(x: x(0), y: bounds.midY))
+        rest.addLine(to: CGPoint(x: x(1), y: bounds.midY))
+        for point in points where !still {
+            rest.move(to: point)
+            rest.addLine(to: CGPoint(x: point.x, y: bounds.midY))
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        lines.path = rest
+        path.path = still ? nil : FirePath.wave(points)
+        fading.opacity = Float(said.part)
+        CATransaction.commit()
+    }
+}
+
+/// Fire's wheel, drawn from Fire's own numbers (FireLook.Wheel): the ring of ticks, the disc, the mode's icon, and how
+/// fast the ring goes round in each state.
+final class BoxWheel: UIView {
+    struct Shows: Equatable { var state = "unsupported", mode = "conversation", slash = false, transcribing = false }
+
+    private(set) var shows = Shows()
+    private var look = BoxLook()
+    private let ring = CAShapeLayer(), shadow = CALayer(), disc = CAShapeLayer(), light = CAShapeLayer(), slash = CALayer()
+    private let icon = UIImageView()
+    private var turn = 0.0
+
+    init() {
+        super.init(frame: CGRect(x: 0, y: 0, width: FireLook.Wheel.size, height: FireLook.Wheel.size))
+        isUserInteractionEnabled = false
+        let size = FireLook.Wheel.size, centre = CGPoint(x: size / 2, y: size / 2), face = FireLook.Wheel.face / 2
+        let round = { (radius: CGFloat, down: CGFloat) in CGPath(ellipseIn: CGRect(x: centre.x - radius, y: centre.y - radius + down, width: 2 * radius, height: 2 * radius), transform: nil) }
+        let ticks = CGMutablePath()
+        for i in 0..<Int(360 / FireLook.Wheel.step) {
+            let from = (180 + CGFloat(i) * FireLook.Wheel.step) * .pi / 180, to = from + FireLook.Wheel.tick * .pi / 180
+            ticks.move(to: CGPoint(x: centre.x + size / 2 * cos(from), y: centre.y + size / 2 * sin(from)))
+            ticks.addArc(center: centre, radius: size / 2, startAngle: from, endAngle: to, clockwise: false)
+            ticks.addArc(center: centre, radius: FireLook.Wheel.inner, startAngle: to, endAngle: from, clockwise: true)
+            ticks.closeSubpath()
+        }
+        ring.path = ticks
+        shadow.shadowPath = round(face, 0)
+        shadow.shadowOffset = CGSize(width: 0, height: FireLook.Wheel.shadowDown)
+        shadow.shadowRadius = FireLook.Wheel.shadowBlur / 2  // CSS names twice the spread of the blur
+        shadow.shadowOpacity = 1
+        disc.path = round(face - 0.5, 0)
+        disc.lineWidth = 1
+        light.path = round(face - 1, 0).subtracting(round(face - 1, 1))
+        for part in [ring, shadow, disc, light, slash] {
+            part.frame = bounds
+            layer.addSublayer(part)
+        }
+        icon.frame = CGRect(x: centre.x - FireLook.Wheel.icon / 2, y: centre.y - FireLook.Wheel.icon / 2, width: FireLook.Wheel.icon, height: FireLook.Wheel.icon)
+        addSubview(icon)
+        slash.frame = CGRect(x: centre.x - FireLook.Wheel.slash / 2, y: centre.y - 0.5, width: FireLook.Wheel.slash, height: 1)
+        slash.setAffineTransform(CGAffineTransform(rotationAngle: -.pi / 4))
+        slash.allowsEdgeAntialiasing = true
+        layer.addSublayer(slash)
+    }
+
+    required init?(coder: NSCoder) { fatalError("made in code") }
+
+    func show(_ next: Shows, _ look: BoxLook) {
+        if next.mode != shows.mode || icon.image == nil { icon.image = FireLook.Icon.mode(next.mode).image(FireLook.Wheel.icon) }
+        (shows, self.look) = (next, look)
+        let state = FireLook.Wheel.state(next.state)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        ring.fillColor = state.ring.map { look[$0].cgColor }
+        ring.isHidden = state.ring == nil
+        shadow.shadowColor = look[FireLook.Wheel.shadow].cgColor
+        disc.fillColor = look[FireLook.Wheel.ground].cgColor
+        disc.strokeColor = look[state.edge].cgColor
+        light.fillColor = look[FireLook.Wheel.light].cgColor
+        slash.backgroundColor = look[state.ink].cgColor
+        slash.isHidden = !next.slash
+        CATransaction.commit()
+        icon.tintColor = look[state.ink]
+        goRound(state.turn > 0 && next.mode == "dictation" && next.transcribing ? FireLook.Wheel.transcribing : state.turn)
+    }
+
+    /// The seconds of one round, from where the ring stands now; 0 stands still.
+    private func goRound(_ seconds: Double) {
+        let next = UIAccessibility.isReduceMotionEnabled || window == nil ? 0 : seconds
+        guard next != turn || (next > 0 && ring.animation(forKey: "turn") == nil) else { return }
+        turn = next
+        let at = next == 0 ? 0 : ring.presentation()?.value(forKeyPath: "transform.rotation.z") as? Double ?? 0
+        ring.removeAnimation(forKey: "turn")
+        guard next > 0 else { return }
+        let round = CABasicAnimation(keyPath: "transform.rotation.z")
+        (round.fromValue, round.toValue, round.duration, round.repeatCount) = (at, at + 2 * .pi, next, .infinity)
+        round.isRemovedOnCompletion = false  // it still turns when the app comes back to the front
+        ring.add(round, forKey: "turn")
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        show(shows, look)
+    }
+}
+
+/// The wheel under a finger: tapped to talk or dictate, held in push to talk. Let go to send; slid up to the strip, to cancel.
+final class BoxOrb: UIControl, BoxPainted {
+    enum Said: Equatable { case tap, down, over(Bool), up, cancel }
+
+    var heard: (Said) -> Void = { _ in }
+    var shows = BoxWord.State().orb { didSet { if shows != oldValue { show(was: oldValue) } } }
+    /// How far past its edge a finger is still on it.
+    var reach = UIEdgeInsets.zero
+    /// The strip's lower edge, in the orb's own measure.
+    var stripBottom: CGFloat = 0
+    private(set) var held = false
+    private var over = false
+    private var look = BoxLook()
+    private let wheel = BoxWheel()
+    /// Whether the ring is lit: then it needs a ground of its own over the chat.
+    var lit: Bool { FireLook.Wheel.state(shows.state).ring != nil || held }
+    private let tap = UIImpactFeedbackGenerator(style: .light)
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        addSubview(wheel)
+        isAccessibilityElement = true
+    }
+
+    required init?(coder: NSCoder) { fatalError("made in code") }
+
+    private var talks: Bool { shows.mode == "push-to-talk" }
+
+    private func show(was: BoxWord.State.Orb) {
+        // The page let the hold go itself: the mode changed, the microphone did not open, a call came.
+        if held, !talks || (shows.state == "aborted" && was.state != "aborted") { drop() }
+        isEnabled = shows.on
+        paint(look)
+    }
+
+    func paint(_ look: BoxLook) {
+        self.look = look
+        // Under the finger it is Fire's wheel being pressed at once, before the page has said so.
+        let state = held && !["arming", "transmitting"].contains(shows.state) ? "arming" : shows.state
+        wheel.show(.init(state: state, mode: shows.mode, slash: shows.slash, transcribing: shows.transcribing), look)
+        accessibilityLabel = held ? "Release to send" : shows.name
+        accessibilityTraits = .button
+        accessibilityHint = talks ? (held ? "Double-tap to send" : "Double-tap to talk, then double-tap to send") : nil
+        accessibilityCustomActions = held ? [UIAccessibilityCustomAction(name: "Cancel") { [weak self] _ in self?.finish(.cancel); return true }] : nil
+    }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        CGRect(x: -reach.left, y: -reach.top, width: bounds.width + reach.left + reach.right, height: bounds.height + reach.top + reach.bottom).contains(point)
+    }
+
+    // MARK: The finger
+
+    override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+        guard shows.on else { return false }
+        guard talks else { return true }
+        if !held, shows.state != "sending" { start() }
+        return held
+    }
+
+    override func continueTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+        if held {
+            // On the strip, or over the wheel.
+            let finger = touch.location(in: self), now = finger.y <= 0 || (finger.x < 0 && finger.y <= stripBottom)
+            if now != over {
+                over = now
+                if now { tap.impactOccurred() }
+                heard(.over(now))
+            }
+        }
+        return true
+    }
+
+    override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
+        if held { finish(over ? .cancel : .up) } else if !talks, let touch, point(inside: touch.location(in: self), with: event) { heard(.tap) }
+    }
+
+    override func cancelTracking(with event: UIEvent?) {
+        cancel()
+    }
+
+    /// A call, or the app put away: the hold is taken back, as today.
+    func cancel() { if held { finish(.cancel) } }
+
+    private func start() {
+        held = true
+        over = false
+        tap.prepare()
+        tap.impactOccurred()
+        paint(look)
+        heard(.down)
+    }
+
+    private func finish(_ how: Said) {
+        tap.impactOccurred()
+        drop(how)
+    }
+
+    private func drop(_ how: Said = .cancel) {
+        guard held else { return }
+        held = false
+        over = false
+        paint(look)
+        heard(how)
+    }
+
+    override func accessibilityActivate() -> Bool {
+        guard shows.on else { return false }
+        if !talks { heard(.tap) } else if held { finish(.up) } else if shows.state != "sending" { start() }
+        return true
+    }
+}

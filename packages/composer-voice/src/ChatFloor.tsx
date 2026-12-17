@@ -61,6 +61,9 @@ import { OrcaApprovalCard } from '@elmo/transcript/orca/components/native-chat/p
 import { PaneAttentionRow, WatchedPaneFoot } from './WatchedPaneState';
 import { useWorkerDock, WorkerChip, WorkerChipRoom } from './WorkerChip';
 import { WorkerApprovals } from './WorkerApprovals';
+import { AppBox } from './native-box/AppBox';
+import { useLastWords } from './native-box/last-words';
+import { useBoxNow } from './native-box/app-box';
 
 /** Fire's widgets, minus the session rail. */
 const FLOOR_WIDGET_REGISTRY = createWidgetRegistry([
@@ -471,6 +474,8 @@ export function ActiveFoot({ vm, live, options, composerPrompts }: {
   // The orb, its wave and its words show the voice only while it is this pane's chat's: an utterance that began in
   // another pane keeps the voice there until it lands (voice-home.ts).
   const voiceHere = withVoiceHome(vm);
+  const appBox = useBoxNow().height !== null;
+  const lastWords = useLastWords(vm, appBox);
   const renderDock = (dockVM: FloorViewModel) => <WidgetDock
     app="fire"
     surface="floor"
@@ -478,7 +483,7 @@ export function ActiveFoot({ vm, live, options, composerPrompts }: {
     capabilities={vm.selectedSupportsVoice ? ['voice'] : []}
     placements={[{
       id: 'control-dock',
-      bind: () => <DraftedComposer vm={withTurnQuietPlayer(withVoiceHome(dockVM), player)} />,
+      bind: () => <DraftedComposer vm={withTurnQuietPlayer(withVoiceHome(lastWords ? { ...dockVM, isListening: true } : dockVM), player)} />,
     }]}
   />;
   return (
@@ -498,7 +503,7 @@ export function ActiveFoot({ vm, live, options, composerPrompts }: {
       {/* The ladder binds to the dock it finds when it mounts: it is remounted with the dock above, so a new dock
           (the live journal arriving, another chat) gets the ladder again. Its key must differ from LiveComposer's:
           two siblings with one key make React keep the old dock in the pane beside the new one. */}
-      {live ? <ComposerFit key={chat && (journal || promptHome) ? `fit:${chat}` : 'fit'} /> : null}
+      {live && !appBox ? <ComposerFit key={chat && (journal || promptHome) ? `fit:${chat}` : 'fit'} /> : null}
       {/* The quiet moment at the end of a voice turn: the voice line recedes to its centre (turn-quiet.ts). */}
       {live ? <TurnQuiet state={voiceHere.agentLiveState} /> : null}
       {/* Orca's `+` in Fire's empty button slot and Orca's chips above the text (ComposerAttachments.tsx). */}
@@ -518,6 +523,8 @@ export function ActiveFoot({ vm, live, options, composerPrompts }: {
       {/* Voice settings' voice boxes: Orca's Speech Model list for our boxes, open, in place of Fire's
           "Speech pipeline" card; a pick sets Fire's own pipeline preference (VoiceBoxes.tsx). */}
       {live ? <VoiceBoxesInSettings pipeline={vm.speechPipeline} onPipelineChange={vm.setSpeechPipeline} sessionId={vm.selectedOrcaChatId} /> : null}
+      {/* Fire for iPhone's own message box, when the user chose it there (native-box/): it works the dock above. */}
+      {live ? <AppBox vm={vm} /> : null}
     </>
   );
 }

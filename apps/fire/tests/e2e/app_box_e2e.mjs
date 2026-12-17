@@ -1,0 +1,427 @@
+// The words of Fire for iPhone's own message box (packages/composer-voice/src/native-box), with the app played in this
+// process (app_box_app.mjs) and the voice's answers written here: no letter lost, none doubled, none in another chat.
+// Run by test_app_box.py, under tsx (the app's end uses the page's own TypeScript).
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { launchTestBrowser } from './test_browser.mjs';
+import { App } from './app_box_app.mjs';
+
+const base = process.argv[2];
+const out = process.argv[3];
+const SIZE = { width: 428, height: 926 };
+const browser = await launchTestBrowser(chromium, { headless: true, args: ['--disable-gpu', '--mute-audio',
+  '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+function dice(seed) {
+  return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+async function api(url, data) {
+  const response = await fetch(base + url, { method: 'POST', headers: { Origin: base, 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  assert.equal(response.status, 200, await response.clone().text());
+  return response.json();
+}
+async function wait(check, name, ms = 8000) {
+  const end = performance.now() + ms;
+  while (performance.now() < end) { if (await check()) return; await sleep(25); }
+  assert.fail(typeof name === 'function' ? name() : name);
+}
+
+const chats = [];
+async function phone({ late, version, under, chosen = true, box = true } = {}) {
+  const context = await browser.newContext({ viewport: SIZE, screen: SIZE, hasTouch: true, isMobile: true, reducedMotion: 'reduce', permissions: ['microphone'] });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  const errors = [], sends = [];
+  page.on('pageerror', (error) => { if (!/WebSocket is already in CLOSING/.test(error.message)) errors.push(error.message); });
+  const voice = { socket: null, mode: '', say: null, heard: [], flush: null };
+  await page.routeWebSocket(/\/api\/ws(?:\?|$)/, (ws) => {
+    voice.socket = ws;
+    const server = ws.connectToServer();
+    server.onMessage((message) => { const frame = JSON.parse(message); if (frame.event === 'dispatch_state') voice.mode = frame.mode; ws.send(message); });
+    ws.onMessage((message) => {
+      const frame = JSON.parse(message);
+      if (frame.event === 'media') return; // written transcripts take the place of the fake microphone's noise
+      voice.heard.push(frame);
+      if (frame.event === 'text_input') sends.push(frame.text);
+      if (frame.event === 'flush' && voice.flush) { // the last words and the end of the dictation, in one go
+        voice.say(...voice.flush);
+        voice.flush = null;
+        ws.send(JSON.stringify({ event: 'flush_complete', id: frame.id }));
+        return;
+      }
+      server.send(message);
+    });
+  });
+  voice.say = (text, complete, key) => voice.socket.send(JSON.stringify({ event: 'text', role: 'user', text, complete, correlationKey: key }));
+  page.on('request', (request) => {
+    if (request.method() !== 'POST' || !/\/(turn|send|steer|messages?|queue)\b/.test(new URL(request.url()).pathname)) return;
+    const body = request.postDataJSON?.() ?? {};
+    sends.push(body.text ?? body.message ?? body.prompt ?? JSON.stringify(body));
+  });
+  await page.addInitScript((on) => {
+    localStorage.setItem('fire.home', 'fx');
+    if (on && !sessionStorage.getItem('once')) { localStorage.setItem('fire.message-box.v1', 'iphone'); sessionStorage.setItem('once', '1'); }
+  }, chosen);
+  const app = new App(page, { late, version, ...(under === undefined ? {} : { under }) });
+  if (box) await app.install();
+  await page.goto(base);
+  const field = page.locator('.se-composer-textarea');
+  const draft = () => field.inputValue();
+  const open = async (chat) => {
+    await page.locator('.fm-phone-sheet-button').click();
+    const home = page.locator('.fm-rail [data-home="fx"]');
+    if (await home.isVisible()) await home.click();
+    await page.locator(`[data-session-id="${chat}"]`).first().click();
+  };
+  const done = async () => { await context.close(); assert.deepEqual(errors, []); };
+  return { page, app, voice, sends, field, draft, open, done };
+}
+const same = async (it, words) => {
+  await it.app.quiet();
+  await wait(async () => (await it.draft()) === it.app.text, `${words}: both ends hold the same words ("${it.app.text}" and "${await it.draft()}")`);
+};
+const here = (it, chat) => wait(() => it.app.shown && it.app.doc?.chat === chat && !it.app.away && !it.app.covered, `the box opens ${chat}, with nothing over it`);
+
+try {
+  for (const name of ['one', 'two']) {
+    const { sessionId } = await api('/api/workspaces/start', { worktree: 'fx~fixture', agent: 'fixture', prompt: `date ${name}` });
+    chats.push(sessionId);
+  }
+  const [one, two] = chats;
+
+  // today's box is the default, and stays for an app that speaks another version or has no box
+  for (const [name, options] of Object.entries({ 'not chosen': { chosen: false }, 'an older or newer app': { version: 2 }, 'no app': { box: false } })) {
+    const it = await phone(options);
+    await it.open(one);
+    await it.field.waitFor();
+    await sleep(600);
+    assert.equal(await it.field.isVisible(), true, `${name}: today's box is there`);
+    assert.equal(await it.page.locator('.fm-app-box:visible').count(), 0, `${name}: and no other`);
+    assert.equal(it.app.shown, false);
+    await it.field.fill('today');
+    assert.equal(await it.draft(), 'today');
+    await it.done();
+  }
+  console.log('ok today’s box stays for everyone else');
+
+  // an app whose box is glass: the chat runs on under it, and its newest words still rest above it
+  for (const under of [true, false]) {
+    const it = await phone({ under });
+    await it.open(one);
+    await here(it, one);
+    const stands = () => it.page.evaluate(() => {
+      const box = document.querySelector('.fm-app-box').getBoundingClientRect(), chat = document.querySelector('.fm-main .fm-transcript-viewport');
+      chat.scrollTop = chat.scrollHeight;
+      return { top: box.top, foot: box.bottom, chat: chat.getBoundingClientRect().bottom, words: chat.lastElementChild.getBoundingClientRect().bottom };
+    });
+    for (const height of [it.app.height, it.app.height + 44]) {
+      await it.app.press({ word: 'ready', height, under });
+      await wait(async () => { const at = await stands(); return Math.round(at.foot - at.top) === height; }, 'the box has its height');
+      const at = await stands();
+      if (under) assert.ok(Math.abs(at.chat - at.foot) < 1, `the chat reaches the box's foot (${JSON.stringify(at)})`);
+      else assert.ok(at.chat <= at.top + 1, `the chat ends over the box (${JSON.stringify(at)})`);
+      assert.ok(at.words <= at.top + 1, `the newest words rest above the box (${JSON.stringify(at)})`);
+    }
+    assert.ok(it.app.look['surface-card'] && it.app.look['border-subtle'], 'the theme is told by its tokens’ names');
+    await it.done();
+  }
+  console.log('ok the chat under the box');
+
+  // typing fast, with any wait either way, while a sentence is dictated into the same box
+  let crossed = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const roll = dice(seed);
+    const it = await phone({ late: () => Math.floor(roll() * 60) });
+    await it.open(one);
+    await here(it, one);
+    assert.equal(await it.field.isVisible(), false, 'the page’s own box is out of sight');
+    const line = 'the quick brown fox jumps over the lazy dog and back again';
+    for (const letter of line) { it.app.type(letter); await sleep(roll() * 8); }
+    await same(it, 'typing fast');
+    assert.equal(it.app.text, line);
+    await it.app.place(0, line.length);
+    it.app.erase();
+    await same(it, 'erased');
+    assert.equal(await it.draft(), '');
+
+    await it.app.press({ word: 'mode', mode: 'dictation' });
+    await wait(() => it.app.state?.orb.mode === 'dictation', 'dictation is chosen');
+    assert.equal(it.voice.socket, null, 'choosing a mode opens no microphone');
+    await it.app.press({ word: 'orb' });
+    await wait(() => it.voice.mode === 'manual' && it.app.state?.orb.state === 'listening', 'dictating');
+    assert.equal(it.app.state.hint, 'Speak to type');
+    // three sentences, in the middle of what was written; letters only the user types (capitals) land between their words
+    it.app.type('[]');
+    await it.app.place(1);
+    let typed = '';
+    const sentences = ['turn the hall lamp on', 'a little earlier', 'on sundays'];
+    for (const [n, sentence] of sentences.entries()) {
+      const words = sentence.split(' ');
+      for (let k = 1; k <= words.length; k++) {
+        it.voice.say(words.slice(0, k).join(' '), false, `s${seed}-${n}`);
+        for (let m = 0; m < 3; m++) {
+          if (roll() < 0.5) { const letter = String.fromCharCode(65 + (typed.length % 26)); if (it.app.type(letter)) typed += letter; }
+          await sleep(roll() * 40);
+        }
+      }
+      it.voice.say(sentence, true, `s${seed}-${n}`);
+      await sleep(roll() * 80);
+    }
+    await same(it, `typing while dictating (${seed})`);
+    crossed += it.app.crossed;
+    assert.match(it.app.text, /^\[.*\]$/, 'all of it where the caret was');
+    const left = it.app.text;
+    assert.equal(left.replace(/[^A-Z]/g, ''), typed, 'every typed letter once, in order');
+    assert.equal(left.replace(/[A-Z \[\]]/g, ''), sentences.join('').replaceAll(' ', ''), 'every spoken word once, in order');
+
+    await it.app.place(left.length);
+    // Send in the middle of a dictated sentence: what was there goes, what is said after stays
+    it.voice.say('and one more', false, `m${seed}`);
+    await wait(() => it.app.text.endsWith('and one more'), () => `the sentence grows (seed ${seed}: "${it.app.text}", orb ${JSON.stringify(it.app.state?.orb)})`);
+    const before = it.sends.length;
+    await it.app.send();
+    await wait(() => it.sends.length > before, 'it was sent');
+    it.voice.say('and one more thing', true, `m${seed}`);
+    await wait(async () => (await it.draft()).trim() === 'thing', 'the rest starts in the empty box');
+    await same(it, 'after Send');
+    assert.equal(it.sends.length, before + 1, 'sent once');
+    assert.equal(it.sends.at(-1), `${left}${/\s$/.test(left) ? '' : ' '}and one more`.trim());
+    // the orb again finishes: microphone off, words kept
+    await it.app.press({ word: 'orb' });
+    await wait(() => it.app.state?.orb.state === 'idle', 'a second tap finishes the dictation');
+    assert.equal(it.app.text.trim(), 'thing');
+    await it.done();
+  }
+  assert.ok(crossed > 20, `letters and spoken words crossed on the way (${crossed} times)`);
+  console.log('ok typing, dictating and sending at once, eight ways');
+
+  // a dictation finished by a tap: its last words are kept, and never come back with the next one
+  for (let n = 1; n <= 3; n++) {
+    const it = await phone();
+    await it.open(one);
+    await here(it, one);
+    await it.app.press({ word: 'mode', mode: 'dictation' });
+    await wait(() => it.app.state?.orb.mode === 'dictation', 'dictation is chosen');
+    for (let turn = 0; turn < 3; turn++) {
+      await it.app.press({ word: 'orb' });
+      await wait(() => it.app.state?.orb.state === 'listening' && it.voice.mode === 'manual', 'dictating');
+      await same(it, 'a new dictation');
+      assert.equal(it.app.text, '', 'it starts with nothing of the last one');
+      const key = `finish${n}-${turn}`;
+      it.voice.say('turn the hall', false, key);
+      await wait(() => it.app.text === 'turn the hall', 'the words land');
+      it.voice.flush = ['turn the hall lamp on', true, key];
+      await it.app.press({ word: 'orb' });
+      await wait(() => it.app.state?.orb.state === 'idle', 'finished');
+      await same(it, 'finished');
+      assert.equal(it.app.text.trim(), 'turn the hall lamp on', 'the last words, heard as it ended, are there');
+      await it.app.place(0, it.app.text.length);
+      it.app.erase();
+      await same(it, 'erased');
+    }
+    await it.done();
+  }
+  console.log('ok a finished dictation keeps its last words, once');
+
+  // the caret moved just as a sentence ends: the next words go where the user put it
+  {
+    const roll = dice(71);
+    const it = await phone({ late: () => Math.floor(roll() * 12) });
+    await it.open(one);
+    await here(it, one);
+    await it.app.press({ word: 'mode', mode: 'dictation' });
+    await it.app.press({ word: 'orb' });
+    await wait(() => it.app.state?.orb.state === 'listening' && it.voice.mode === 'manual', 'dictating');
+    for (let n = 0; n < 24; n++) {
+      it.app.type('[]');
+      await it.app.place(1);
+      await same(it, 'ready');
+      it.voice.say('inside', false, `c${n}`);
+      await wait(() => it.app.text.includes('inside'), 'the words land');
+      it.voice.say('inside', true, `c${n}`);
+      await sleep(roll() * 12);
+      await it.app.place(it.app.text.length);
+      await sleep(30);
+      it.voice.say('after', false, `d${n}`);
+      await wait(() => it.app.text.includes('after'), 'the next words land');
+      it.voice.say('after', true, `d${n}`);
+      await same(it, 'both sentences');
+      assert.match(it.app.text, /^\[inside ?\] ?after$/, `the second where the caret was put (${n})`);
+      await it.app.place(0, it.app.text.length);
+      it.app.erase();
+      await same(it, 'erased');
+    }
+    await it.done();
+  }
+  console.log('ok a caret moved as a sentence ends');
+
+  // push to talk: let go, it is sent; slid up, nothing is, and its words leave the chat, a late one too. The draft stays.
+  {
+    const it = await phone();
+    await it.open(one);
+    await here(it, one);
+    it.app.type('a draft');
+    await same(it, 'a draft');
+    await it.app.press({ word: 'mode', mode: 'push-to-talk' });
+    await wait(() => it.app.state?.orb.mode === 'push-to-talk', 'push to talk is chosen');
+    assert.equal(it.voice.socket, null, 'choosing it opens no microphone');
+    const shown = (text) => it.page.getByText(text, { exact: true }).count();
+    const hold = async () => {
+      await it.app.press({ word: 'hold', now: 'down' });
+      await wait(() => it.app.state?.orb.state === 'transmitting' && it.voice.mode === 'release', 'held');
+      assert.equal(it.app.state.hint, 'Release to send');
+    };
+    await hold();
+    it.voice.say('never mind the hall', false, 'h1');
+    await wait(() => shown('never mind the hall'), 'the words grow in the chat');
+    const before = it.voice.heard.length;
+    await it.app.press({ word: 'hold', now: 'cancel' });
+    it.voice.say('never mind the hall lamp', false, 'h1');
+    await wait(async () => !(await shown('never mind the hall')) && !(await shown('never mind the hall lamp')), 'the words are gone');
+    await wait(() => it.voice.heard.slice(before).some((frame) => frame.event === 'discard'), 'the voice was told');
+    assert.equal(it.voice.heard.slice(before).some((frame) => frame.event === 'flush'), false, 'nothing is sent');
+    await wait(() => it.app.state?.orb.state === 'ready', 'ready for the next hold');
+    await hold();
+    it.voice.say('turn the window lamp off', false, 'h2');
+    await wait(() => shown('turn the window lamp off'), 'the next hold is heard');
+    it.voice.flush = ['turn the window lamp off', true, 'h2'];
+    await it.app.press({ word: 'hold', now: 'up' });
+    await wait(() => it.app.state?.orb.state === 'ready', 'sent');
+    assert.equal(await shown('turn the window lamp off'), 1, 'and stays in the chat');
+    await same(it, 'after speaking');
+    assert.equal(it.app.text, 'a draft', 'the draft stays in the box');
+    await it.done();
+  }
+  console.log('ok push to talk, sent and taken back');
+
+  // changing chats in the middle of a sentence, over and over
+  for (let seed = 21; seed <= 26; seed++) {
+    const roll = dice(seed);
+    const it = await phone({ late: () => Math.floor(roll() * 60) });
+    await it.open(one);
+    await here(it, one);
+    const wrote = { [one]: '', [two]: '' };
+    for (let turn = 0; turn < 6; turn++) {
+      const next = turn % 2 ? one : two;
+      let going = true;
+      const typing = (async () => {
+        let n = 0;
+        while (going || n < 12) {
+          const letter = String.fromCharCode(97 + Math.floor(roll() * 26));
+          const chat = it.app.doc?.chat; // the chat whose words the user sees
+          it.app.caret = [it.app.text.length, it.app.text.length];
+          if (it.app.type(letter)) wrote[chat] += letter;
+          n++;
+          await sleep(roll() * 15);
+        }
+      })();
+      await sleep(roll() * 120);
+      await it.open(next);
+      await here(it, next);
+      going = false;
+      await typing;
+    }
+    await it.app.quiet();
+    assert.equal(it.app.text, wrote[it.app.doc.chat], 'this chat has its own letters');
+    const other = it.app.doc.chat === one ? two : one;
+    await it.open(other);
+    await here(it, other);
+    await same(it, 'the other chat');
+    assert.equal(it.app.text, wrote[other], 'and the other its own');
+    await it.done();
+  }
+  console.log('ok changing chats mid-sentence');
+
+  // the page goes and comes back in the middle of a word (its process ended, a new version, a lost connection)
+  for (let seed = 41; seed <= 46; seed++) {
+    const roll = dice(seed);
+    const it = await phone({ late: () => Math.floor(roll() * 60) });
+    await it.open(one);
+    await here(it, one);
+    const line = 'the hall keeps its own rhythm';
+    for (const letter of line) { it.app.type(letter); await sleep(roll() * 12); }
+    await it.page.reload();
+    await here(it, one);
+    await same(it, 'after the page came back');
+    assert.equal(it.app.text, line, 'every letter is there once');
+    // no connection: the words stay; Send's refusal gives them back
+    await it.page.context().setOffline(true);
+    for (const letter of ' at night') it.app.type(letter);
+    await same(it, 'with no connection');
+    await it.page.context().setOffline(false);
+    await same(it, 'connected again');
+    assert.equal(it.app.text, `${line} at night`);
+    const before = it.sends.length;
+    await it.app.send();
+    await wait(() => it.sends.length > before, 'sent');
+    await wait(() => it.app.text === '', 'the box is empty');
+    await it.page.reload();
+    await here(it, one);
+    await same(it, 'after a sent message and a new page');
+    assert.equal(it.app.text, '', 'a sent message never comes back');
+    assert.equal(it.sends.length, before + 1);
+    await it.done();
+  }
+  console.log('ok losing and regaining the page and the connection');
+
+  // the same chat open on the computer, its draft changed at the same time; and the page changing its own draft
+  {
+    const roll = dice(61);
+    const it = await phone({ late: () => Math.floor(roll() * 60) });
+    await it.open(one);
+    await here(it, one);
+    const desk = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await desk.addInitScript(() => localStorage.setItem('fire.home', 'fx'));
+    await desk.goto(base);
+    await desk.locator('.fm-rail [data-home="fx"]').click();
+    await desk.locator(`[data-session-id="${one}"]`).first().click();
+    const deskField = desk.locator('.se-composer-textarea');
+    await deskField.waitFor();
+    const typing = deskField.pressSequentially('written on the computer', { delay: 20 });
+    for (const letter of 'written on the phone') { it.app.type(letter); await sleep(roll() * 30); }
+    await typing;
+    await same(it, 'beside the computer');
+    assert.equal(it.app.text, 'written on the phone');
+    assert.equal(await deskField.inputValue(), 'written on the computer', 'each has its own draft, as today');
+    await desk.close();
+    // what the page puts in the draft itself, between the phone's letters
+    it.app.place(it.app.text.length);
+    for (let n = 0; n < 12; n++) {
+      it.app.type(String.fromCharCode(65 + n));
+      await it.page.evaluate((k) => {
+        const field = document.querySelector('.se-composer-textarea');
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, `${k} ${field.value}`);
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      }, n);
+      await sleep(roll() * 30);
+    }
+    await same(it, 'changed at both ends');
+    assert.equal(it.app.text.replace(/[^A-Z]/g, ''), 'ABCDEFGHIJKL');
+    assert.deepEqual(it.app.text.match(/\d+/g).map(Number).sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    if (out) await it.page.screenshot({ path: `${out}/app-box.png` });
+
+    // the switch: today's box at once, with the draft; and the new one again
+    const draft = it.app.text;
+    await it.page.evaluate(() => window.dispatchEvent(new CustomEvent('fire:settings', { detail: { section: 'daily' } })));
+    await it.app.quiet();
+    const dialog = it.page.getByRole('switch', { name: 'New message box' });
+    if (!(await dialog.isVisible())) {
+      await it.page.locator('.fm-phone-sheet-button').click();
+      await it.page.getByRole('button', { name: /settings/i }).first().click();
+    }
+    await dialog.waitFor();
+    assert.equal(await dialog.getAttribute('aria-checked'), 'true');
+    await wait(() => it.app.covered, 'the app hears that Settings lies over the box');
+    await dialog.click();
+    await wait(() => !it.app.shown, 'the new box goes');
+    assert.equal(await it.draft(), draft, 'with the draft');
+    assert.equal(await it.page.evaluate(() => [...document.querySelectorAll('.fm-rail-host, .fm-transcript-viewport')].map((node) => node.style.cssText).join('')), '', 'and the chat ends over it again');
+    await dialog.click();
+    await wait(() => it.app.shown && it.app.text === draft, 'the new box is back, with the draft');
+    await it.done();
+  }
+  console.log('ok the computer’s own draft, the page’s own changes, and the switch');
+} finally {
+  for (const chat of chats) await api(`/api/chats/${chat}/close`, { stop: true }).catch(() => {});
+  await browser.kill();
+}

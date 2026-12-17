@@ -1,0 +1,157 @@
+// fire: the seam between the page and Fire for iPhone's own message box (a test, chosen in the phone's Settings).
+//
+// The page keeps everything it has today: the draft, the chat it belongs to, the voice and the sending. The app draws a
+// message box and voice controls over the page's place for them and edits the page's draft through here. So turning it
+// off, an app from before it, a page from before it, or any other browser all leave today's box as it was.
+//
+// Who says what (apps/ios/Sources/BoxBridge.swift answers; both lists are closed):
+//   page → app  hello · show · open · words · away · hide · place · look · state · level · covered · blur
+//   app → page  hello · ready · words · caret · send · return · paste · orb · hold · mode · press · typing · touch · again · keep · file
+// The page asks for the box (show); the app makes it and says how high it is, and whether the chat runs on under it (ready); only then does the page give up
+// its own, and the app shows its box once the page has said where (place). Two boxes are never drawn, nor none.
+import { useSyncExternalStore } from 'react';
+import { setAppTyping } from '@elmo/side-pane/typing-motion';
+
+import type { WordsNews } from './words-link';
+
+/** The bridge's version. An app or a page that speaks another leaves today's box in place. */
+export const BOX_VERSION = 1;
+const KEY = 'fire.message-box.v1';
+
+export type Caret = [start: number, end: number];
+export type AppWord =
+  | { word: 'hello'; v: number }
+  | { word: 'ready'; height: number; under?: boolean }
+  | ({ word: 'words'; doc: number; caret: Caret } & WordsNews)
+  | { word: 'caret'; doc: number; n: number; seen: number; caret: Caret }
+  | { word: 'send' | 'return'; doc: number }
+  | { word: 'paste'; doc: number; text: string }
+  | { word: 'orb' }
+  | { word: 'hold'; now: 'down' | 'up' | 'cancel' }
+  | { word: 'mode'; mode: string }
+  | { word: 'press'; what: 'stop' | 'quiet' | 'model' | 'voice' }
+  | { word: 'typing'; on: boolean }
+  | { word: 'touch' }
+  | { word: 'again' }
+  | { word: 'keep'; chat: string; text: string; sent: boolean }
+  | { word: 'file'; id: string; chat: string; name: string; type: string; part: string; last: boolean };
+
+type PageWord = { word: 'hello' | 'show' | 'open' | 'words' | 'away' | 'hide' | 'place' | 'look' | 'state' | 'level' | 'covered' | 'blur' } & Record<string, unknown>;
+interface Door { postMessage(word: PageWord): void }
+
+const door = (): Door | undefined =>
+  typeof window === 'undefined' ? undefined
+    : (window as { webkit?: { messageHandlers?: { fireBox?: Door } } }).webkit?.messageHandlers?.fireBox;
+
+export const toApp = (word: PageWord): void => { try { door()?.postMessage(word); } catch { /* the app let go of the page */ } };
+
+export interface BoxNow {
+  /** The app has a box of its own that this page can work with. */
+  offered: boolean;
+  /** The user chose it. */
+  chosen: boolean;
+  /** The app's box stands in for the page's: how high it is, or null while the page's own is there. */
+  height: number | null;
+  /** It is glass: the chat runs on under it. */
+  under: boolean;
+}
+
+const chosenBefore = (): boolean => { try { return localStorage.getItem(KEY) === 'iphone'; } catch { return false; } };
+let now: BoxNow = { offered: false, chosen: false, height: null, under: false };
+const listeners = new Set<() => void>();
+function set(change: Partial<BoxNow>): void {
+  now = { ...now, ...change };
+  if (typeof document !== 'undefined') document.documentElement.toggleAttribute?.('data-app-box', now.height !== null);
+  for (const listener of [...listeners]) listener();
+}
+export const boxNow = (): BoxNow => now;
+const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+export const useBoxNow = (): BoxNow => useSyncExternalStore(subscribe, boxNow, boxNow);
+
+/** The pane in front, as the app's box works it. */
+export interface BoxFront {
+  /** Opens this chat's words in the app's box. */
+  open: () => void;
+  hear: (word: AppWord) => void;
+}
+let front: BoxFront | null = null;
+let leaving: ReturnType<typeof setTimeout> | undefined;
+/** A chat that gives way to the next is gone for less than this; after it the app's box goes. */
+export const LEAVE_MS = 700; // ui-gate-ok: a wait for the next chat, not a drawn duration
+
+/** This pane's message box is in front. Returns the way out. */
+export function takeFront(mine: BoxFront): () => void {
+  clearTimeout(leaving);
+  front = mine;
+  if (now.height === null) toApp({ word: 'show' });
+  else mine.open();
+  return () => {
+    if (front !== mine) return;
+    front = null;
+    toApp({ word: 'away' });
+    clearTimeout(leaving);
+    leaving = setTimeout(end, LEAVE_MS);
+  };
+}
+
+/** The page's own box is back, at once. */
+function end(): void {
+  clearTimeout(leaving);
+  toApp({ word: 'hide' });
+  setAppTyping(false);
+  if (now.height !== null) set({ height: null });
+}
+
+/** Chooses the message box: the iPhone's, or today's. The draft is the page's either way. */
+export function chooseAppBox(on: boolean): void {
+  try { if (on) localStorage.setItem(KEY, 'iphone'); else localStorage.removeItem(KEY); } catch { /* storage can be blocked: for this visit */ }
+  if (!on) end();
+  set({ chosen: on });
+}
+
+/** A file comes in parts, as base64: each part decodes by itself. */
+const files = new Map<string, { parts: BlobPart[] }>();
+function part(word: Extract<AppWord, { word: 'file' }>): File | null {
+  const held = files.get(word.id) ?? { parts: [] };
+  files.set(word.id, held);
+  const raw = atob(word.part);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  held.parts.push(bytes);
+  if (!word.last) return null;
+  files.delete(word.id);
+  return new File(held.parts, word.name, { type: word.type });
+}
+/** What takes a whole file, and the words of a chat that isn't in front: the window's, whichever pane is in front. */
+export interface BoxKeeper {
+  attach: (chat: string, file: File) => void;
+  keep: (chat: string, text: string, sent: boolean) => void;
+  late: (word: Extract<AppWord, { word: 'words' }>) => void;
+}
+let keeper: BoxKeeper | null = null;
+export const setBoxKeeper = (next: BoxKeeper): void => { keeper = next; };
+
+function hear(event: Event): void {
+  const word = (event as CustomEvent<AppWord>).detail;
+  switch (word?.word) {
+    case 'hello': set({ offered: word.v === BOX_VERSION, chosen: chosenBefore() }); break;
+    case 'ready':
+      if (!now.offered || !now.chosen) break;
+      if (now.height === null) {
+        if (!front) break;
+        set({ height: word.height, under: !!word.under });
+        front.open();
+      } else if (word.height !== now.height) set({ height: word.height });
+      break;
+    case 'typing': setAppTyping(word.on); break;
+    case 'file': { const file = part(word); if (file) keeper?.attach(word.chat, file); break; }
+    case 'keep': keeper?.keep(word.chat, word.text, word.sent); break;
+    case 'words': if (front) front.hear(word); else keeper?.late(word); break;
+    default: if (word) front?.hear(word);
+  }
+}
+
+if (door() && typeof window.addEventListener === 'function') {
+  window.addEventListener('fire:box', hear);
+  toApp({ word: 'hello', v: BOX_VERSION });
+}
