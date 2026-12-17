@@ -50,6 +50,7 @@ from fire_engine import acp_agents, desktop_platform, window_mcp, worker_process
 from fire_engine.fire_folder import fire_folder
 from fire_engine.home_sections import live_sections, read_sections
 from fire_engine.homes import handoff
+from fire_engine.homes.order import ORCA_ID, ConnectOrder
 from fire_engine.orca_home import ROW
 from fire_engine.process_watch import exit_notification
 from fire_engine.store_watch import REPAIR_S, store_changes
@@ -361,7 +362,7 @@ class Homes:
     """Every home in ``<root>/homes/``, for one engine (shared by every door)."""
 
     def __init__(self, root: Path, state_root: Path | None = None, *, tick_s: float = TICK_S, orca_home=None,
-                 library=None) -> None:
+                 library=None, order: ConnectOrder | None = None) -> None:
         self.root = Path(root)
         #: The shipped connections (fire_engine/connections.py): found if present, one click; None: none (tests).
         self.library = library
@@ -380,6 +381,12 @@ class Homes:
         self.changed = asyncio.Event()
         #: Set to run the watcher's next tick now rather than after tick_s (a Disconnect).
         self._wake = asyncio.Event()
+        #: Who connects first (fire_engine/homes/order.py); each app's step runs beside the others', one per app.
+        self.order = order if order is not None else ConnectOrder()
+        self.order.on_change(self._wake.set)
+        self._steps: dict[str, asyncio.Task] = {}
+        self._ending: dict[str, asyncio.Task] = {}
+        self._stepped = asyncio.Event()
         #: The engine's door, given to every bridge it starts: the chats they start reach Fire's window through it, as
         #: MCP tools (fire_engine/window_mcp.py). None: no door (tests of the homes alone).
         self.surface_url: str | None = None
@@ -409,7 +416,7 @@ class Homes:
     async def close(self) -> None:
         """Stop the bridges this engine started, or, when a restart for an update is armed (``arm_handoff``), leave
         them running for the next engine: only the links close. A plain Quit stops them, as before."""
-        tasks = [task for task in (self._task, self._registry_watch) if task is not None]
+        tasks = [task for task in (self._task, self._registry_watch, *self._steps.values()) if task is not None]
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
@@ -422,7 +429,8 @@ class Homes:
             else:
                 stopping.append(home)
         # All at once: every bridge has its SIGTERM at the start, so a Quit stops them all within the app's 4 s.
-        await asyncio.gather(*(self._teardown(home) for home in stopping), return_exceptions=True)
+        await asyncio.gather(*(self._teardown(home) for home in stopping), *self._ending.values(),
+                             return_exceptions=True)
 
     # ── restarts that leave the bridges running (handoff.py) ──────────────────
 
@@ -539,15 +547,28 @@ class Homes:
                 raise
             except Exception:  # noqa: BLE001 - one bad entry never stops the watcher
                 logger.exception("homes: the watcher's tick failed")
-            deadlines = [deadline for home in self.homes.values() for deadline in (
-                home.next_start, home.next_link, home.idle_since + SWAP_QUIET_S if home.idle_since is not None else 0,
-            )]
-            now = time.monotonic()
-            future = [max(0.001, deadline - now) for deadline in deadlines if deadline > began]
-            if any(home.link is None or home.stale or home.adoption_pending for home in self.homes.values()):
-                future.append(self.tick_s)  # external launches and older bridges can have incomplete events
-            with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(self._wake.wait(), min(future) if future else None)
+            while not self._wake.is_set():
+                self._stepped.clear()
+                waiting = [asyncio.ensure_future(event.wait()) for event in (self._wake, self._stepped)]
+                try:
+                    await asyncio.wait(waiting, timeout=self._until_next(began), return_when=asyncio.FIRST_COMPLETED)
+                finally:
+                    for wait in waiting:
+                        wait.cancel()
+                if not self._stepped.is_set():
+                    break  # woken, or the next deadline came; a step that ended only moves the deadlines
+
+    def _until_next(self, began: float) -> float | None:
+        """Seconds until the watcher has something to do by itself; None: nothing, until it is woken."""
+        deadlines = [deadline for home in self.homes.values() for deadline in (
+            home.next_start, home.next_link, home.idle_since + SWAP_QUIET_S if home.idle_since is not None else 0,
+        )]
+        now = time.monotonic()
+        future = [max(0.001, deadline - now) for deadline in deadlines if deadline > began]
+        future.extend(max(0.001, left) for home_id in self.homes if (left := self.order.waits_in_line(home_id)) is not None)
+        if any(home.link is None or home.stale or home.adoption_pending for home in self.homes.values()):
+            future.append(self.tick_s)  # external launches and older bridges can have incomplete events
+        return min(future) if future else None
 
     async def _follow_registry(self) -> None:
         def relevant(path: Path) -> bool:
@@ -570,15 +591,69 @@ class Homes:
         # An id has no dots, so <id>.live.json and an agent's own <id>.check.json are never entries.
         return sorted(name[:-5] for name in names if name.endswith(".json") and ID.fullmatch(name[:-5]))
 
+    def line_up(self) -> None:
+        """Every app's place in the line, before the first one starts (Orca starts with the doors, ahead of this watcher)."""
+        for home_id in self._entries():
+            self.order.join(home_id)
+
     async def tick(self) -> None:
-        present = set(self._entries())
-        for home_id in [h for h in self.homes if h not in present]:
-            await self._teardown(self.homes.pop(home_id))
-            logger.info("homes: %s was removed", home_id)
-            self._changed()
+        """Starts what is due, and waits for none of it: an app that is slow holds up only itself."""
+        present = self._entries()
+        for home_id in [h for h in self.homes if h not in present and h not in self._steps]:
+            home = self.homes.pop(home_id)  # an attempt under way ends first, and wakes the watcher
+            self._ending[home_id] = asyncio.create_task(self._end(home), name=f"fire-home-end-{home_id}")
         for home_id in present:
-            home = self.homes.setdefault(home_id, Home(home_id))
+            if home_id not in self.homes and home_id not in self._ending:
+                self._meet(home_id)
+        self.order.keep({*self.homes, ORCA_ID})
+        for home_id in self.order.sort(h for h in present if h in self.homes):
+            if home_id not in self._steps and self.order.waits_in_line(home_id) is None:
+                self.order.begin(home_id)
+                self._steps[home_id] = asyncio.create_task(self._take_step(self.homes[home_id]),
+                                                           name=f"fire-home-{home_id}")
+
+    def _meet(self, home_id: str) -> None:
+        """An app's entry is new here: it is listed at once, under its name, and stands in the line for its turn."""
+        home = self.homes[home_id] = Home(home_id)
+        entry = registry.read_json(self.homes_dir / f"{home_id}.json")
+        if isinstance(entry, dict):
+            home.entry = entry
+            if acp_agents.hidden(str(entry.get("library") or "")):
+                home.state = "hidden"
+        self.order.join(home_id)
+        self._tree_changed(home_id, False)
+        self._changed()
+
+    async def _take_step(self, home: Home) -> None:
+        try:
             await self._step(home)
+        except Exception:  # noqa: BLE001 - one bad entry never stops the others
+            logger.exception("homes: %s's step failed", home.id)
+        finally:
+            del self._steps[home.id]
+            self.order.done(home.id)
+            self._stepped.set()
+            if not (self.homes_dir / f"{home.id}.json").exists():
+                self._wake.set()  # disconnected meanwhile
+
+    async def _end(self, home: Home) -> None:
+        try:
+            await self._teardown(home)
+            logger.info("homes: %s was removed", home.id)
+        finally:
+            del self._ending[home.id]
+            self.order.done(home.id)
+            self._changed()
+            self._wake.set()
+
+    def go_first(self, apps: list[str], *, clicked: bool = False) -> None:
+        """The apps on screen, the active pane's first; or the app the user clicked (``clicked``), then those. The first
+        one connects now, beside any other under way. A click doesn't wait out the pause after a failed attempt."""
+        home = self.homes.get(apps[0]) if clicked and apps and isinstance(apps[0], str) else None
+        if home is not None and home.link is None:
+            home.next_start = home.next_link = 0.0
+            self._wake.set()
+        self.order.go_first(apps)
 
     async def _step(self, home: Home) -> None:
         entry_file = self.homes_dir / f"{home.id}.json"
@@ -659,13 +734,14 @@ class Homes:
                            "its bridge doesn't say windowTools (the contract's windowTools)")
 
     def _show(self, home: Home, state: str, reason: str) -> None:
+        if home.state == "leaving" and not (self.homes_dir / f"{home.id}.json").exists():
+            return  # disconnected while its attempt was under way: it stays off the rail
         if home.state != state or home.reason != reason:
             if home.state != state:
                 logger.info("homes: %s %s%s", home.id, state, f": {reason}" if reason else "")
             before = home.state
             home.state, home.reason = state, reason
-            if before != state and "connected" in (before, state):
-                self._tree_changed(home.id, True)
+            self._tree_changed(home.id, before != state and "connected" in (before, state))
             self._changed()
 
     def _unrunnable(self, home: Home, recipe, entry_file: Path) -> str:
@@ -1074,7 +1150,7 @@ class Homes:
         out = [orca] if orca else []
         if self.library is not None:  # a shipped app on this Mac with no entry: the "+" card offers it
             out.extend(self.library.rows() if offers is None else offers)
-        out.extend(home.as_json() for home in self.homes.values() if home.state not in ("leaving", "hidden"))
+        out.extend(home.as_json() for _, home in sorted(self.homes.items()) if home.state not in ("leaving", "hidden"))
         return out
 
     def connected(self, home_id: str) -> Home | None:

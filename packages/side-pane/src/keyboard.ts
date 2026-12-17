@@ -47,13 +47,30 @@ function pageNow(): PageNow {
   };
 }
 
+/** Marks the page for a keyboard that is up, or not. */
+export function markKeyboard(up: boolean): void {
+  const root = typeof document === 'undefined' ? null : document.documentElement;
+  if (!root || typeof root.setAttribute !== 'function') return; // a renderer test's stand-in document
+  if (up) root.setAttribute('data-keyboard', '');
+  else root.removeAttribute('data-keyboard');
+}
+
+let led = false;
+/** While Fire for iPhone's keyboard is up for the message box, the page's own movement sets the mark (typing-motion.ts). */
+export function setKeyboardLed(on: boolean): void { led = on; }
+
 /** Whether the on-screen keyboard is up; marks `html[data-keyboard]` while it is. */
 export function useKeyboard(): boolean {
   const [up, setUp] = useState(false);
   useLayoutEffect(() => {
     if (typeof window.matchMedia !== 'function' || typeof document === 'undefined' || !document.addEventListener) return;
     let watch: KeyboardWatch | null = null;
-    const update = () => { watch = watchKeyboard(watch, pageNow()); setUp(watch.up); };
+    const update = () => {
+      if (led) return;
+      watch = watchKeyboard(watch, pageNow());
+      markKeyboard(watch.up);
+      setUp(watch.up);
+    };
     // Focus moving from one field to the next passes through the page: read it once the next field has it.
     const away = () => { setTimeout(update, 0); };
     update();
@@ -69,11 +86,6 @@ export function useKeyboard(): boolean {
       document.removeEventListener('focusout', away);
     };
   }, []);
-  useLayoutEffect(() => {
-    const root = typeof document === 'undefined' ? null : document.documentElement;
-    if (!root || typeof root.setAttribute !== 'function') return; // a renderer test's stand-in document
-    if (up) root.setAttribute('data-keyboard', '');
-    else root.removeAttribute('data-keyboard');
-  }, [up]);
+  useLayoutEffect(() => () => markKeyboard(false), []);
   return up;
 }

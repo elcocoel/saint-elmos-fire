@@ -74,13 +74,12 @@ class Lifecycle:
    if not params.get('stop'):raise RpcError(CONFLICT,'Closing the working chat requires stop=true.')
    task=l.task;tid=s['activeTurn']['id'];self.b._stop(l);self.host.emit(l.channel,{'type':'chat/turnCancelled','turnId':tid,'duration':0})
    if task:await asyncio.gather(task,return_exceptions=True)
-  await self.app.rpc.call('thread/archive',{'threadId':self.app.native[l.chat.id]})
+  await self.app.archive(l.chat.id,True)
   self.host.emit(l.channel,{'type':'chat/isArchivedChanged','isArchived':True});self.b._status(l);self.b.persist(l);self.save_registry()
   return {'ok':True,'sessionId':l.chat.id,'stopped':stopped}
  async def reopen(self,conn,params):
-  l=self.owned(params);tid=self.app.native[l.chat.id]
-  await self.app.rpc.call('thread/unarchive',{'threadId':tid})
-  await self.app.rpc.call('thread/resume',{'threadId':tid,**(await self.app.thread_args(l.chat.id))})
+  l=self.owned(params)
+  await self.app.archive(l.chat.id,False);self.b.say_lost(l)
   self.host.emit(l.channel,{'type':'chat/isArchivedChanged','isArchived':False});self.b._status(l);self.b.persist(l);self.save_registry()
   return {'ok':True,'sessionId':l.chat.id}
  async def closed(self,conn,params):

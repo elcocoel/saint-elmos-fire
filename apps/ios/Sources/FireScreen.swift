@@ -34,7 +34,7 @@ struct FireScreen: View {
             // The page runs under the home indicator and pads itself with env(safe-area-inset-*). The iPhone's page runs
             // under the status bar too; the iPad's stays below its band. The keyboard's room is WebPage's own: SwiftUI's
             // keyboard region also takes the iPad's floating keyboard, shrinking the page for a patch it doesn't cover.
-            WebPage(view: link.webView)
+            WebPage(box: link.box)
                 .ignoresSafeArea(.all, edges: .bottom)
                 .ignoresSafeArea(.container, edges: link.padEdges == nil ? .all : [])
                 .opacity(link.shown ? 1 : 0)
@@ -83,27 +83,11 @@ struct FireScreen: View {
     }
 }
 
-/// The page in a box whose bottom follows the docked keyboard: the page shrinks above it, so the composer stays in
-/// view. The keyboard layout guide doesn't follow a floating keyboard (followsUndockedKeyboard is false), so the page
-/// keeps its full height under that small patch. With no keyboard the page reaches the bottom edge, under the home
-/// indicator (usesBottomSafeArea false), as before.
+/// The page in its box (Typing.swift), which makes the keyboard's room.
 struct WebPage: UIViewRepresentable {
-    let view: WKWebView
-    func makeUIView(context: Context) -> UIView {
-        let box = UIView()
-        box.keyboardLayoutGuide.usesBottomSafeArea = false
-        box.keyboardLayoutGuide.followsUndockedKeyboard = false
-        view.translatesAutoresizingMaskIntoConstraints = false
-        box.addSubview(view)
-        NSLayoutConstraint.activate([
-            view.topAnchor.constraint(equalTo: box.topAnchor),
-            view.leadingAnchor.constraint(equalTo: box.leadingAnchor),
-            view.trailingAnchor.constraint(equalTo: box.trailingAnchor),
-            view.bottomAnchor.constraint(equalTo: box.keyboardLayoutGuide.topAnchor),
-        ])
-        return box
-    }
-    func updateUIView(_ uiView: UIView, context: Context) {}
+    let box: PageBox
+    func makeUIView(context: Context) -> PageBox { box }
+    func updateUIView(_ uiView: PageBox, context: Context) {}
 }
 
 /// Keeps the page connected to the Mac: the page's traffic goes through the app's own tunnel, Reach picks the route,
@@ -125,6 +109,7 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
     }()
     private(set) var pairing: Pairing
     let webView: WKWebView
+    let box: PageBox
     let reach: Reach
     @Published private(set) var line: Line?
     /// The page has rendered once; until then the splash stays.
@@ -167,7 +152,8 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         if let corner = ScreenCorner.script() { config.userContentController.addUserScript(corner) }
         padEdges = UIDevice.current.userInterfaceIdiom == .pad ? PadEdges(config.userContentController) : nil
         theme = LaunchTheme(config.userContentController)
-        webView = WKWebView(frame: .zero, configuration: config)
+        webView = PageView(frame: .zero, configuration: config)
+        box = PageBox(page: webView)
         padEdges?.webView = webView
         super.init()
         webView.navigationDelegate = self
@@ -358,6 +344,8 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         }
         return .cancel
     }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { box.reset() }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loading = false

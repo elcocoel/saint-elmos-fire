@@ -153,8 +153,58 @@ def test_a_send_waits_for_the_turn_then_pastes_and_presses_enter(monkeypatch):
         return {}
 
     asyncio.run(terminal_agents.send(rpc, snapshots, "term_1", "two\nlines"))
-    assert calls == [("terminal.send", {"terminal": "term_1", "text": "\x1b[200~two\nlines\x1b[201~"}),
-                     ("terminal.send", {"terminal": "term_1", "text": "\r"})]
+    # Both halves ask Orca to refuse them when no agent runs there or it asks for permission. An Orca too old to know
+    # the field ignores it and answers without a verdict (here {}): the words go as they did.
+    assert calls == [("terminal.send", {"terminal": "term_1", "text": "\x1b[200~two\nlines\x1b[201~",
+                                        "requireAgentStatus": "sendable"}),
+                     ("terminal.send", {"terminal": "term_1", "text": "\r", "requireAgentStatus": "sendable"})]
+
+
+def refusing_orca(monkeypatch, answers):
+    """An OrcaChat whose Orca answers each terminal.send with the next of ``answers`` (a result, or an error frame)."""
+    from fire_engine.orca_chat import OrcaChat
+
+    monkeypatch.setattr(terminal_agents, "READY_POLL_S", 0)
+    sent = []
+
+    class Rpc:
+        async def call(self, method, params, timeout_s=8.0):
+            if method == "session.tabs.listAll":
+                return {"ok": True, "result": {"snapshots": snapshot(agent_tab())}}
+            assert method == "terminal.send"
+            sent.append(params["text"])
+            answer = answers[len(sent) - 1]
+            return answer if "ok" in answer else {"ok": True, "result": {"send": answer}}
+
+    return OrcaChat(Rpc()), sent
+
+
+def test_words_orca_refuses_are_not_sent_and_the_reason_is_plain(monkeypatch):
+    """The agent quit (a bare shell) or asks for permission: no Enter follows, and the send says why, so the words
+    go back to the message box."""
+    for reason, said in (("no-agent", "The agent has stopped, so your message was not sent."),
+                         ("permission", "The agent is asking for permission, so your message was not sent."),
+                         ("approval-unseen", "The agent may be asking for permission, so your message was not sent."),
+                         (None, "The agent's terminal is not taking messages now, so your message was not sent.")):
+        refusal = {"accepted": False, "bytesWritten": 0, **({"refusedReason": reason} if reason else {})}
+        chat, sent = refusing_orca(monkeypatch, [refusal])
+        receipt = asyncio.run(chat.send("agent:orca:term_1", "rm -rf build"))
+        assert (receipt.ok, receipt.worded, receipt.to_message_box, receipt.error) == (False, True, True, said)
+        assert sent == ["\x1b[200~rm -rf build\x1b[201~"]  # never the Enter
+
+
+def test_an_enter_orca_refuses_says_the_words_are_in_the_terminal(monkeypatch):
+    chat, sent = refusing_orca(monkeypatch, [{"accepted": True}, {"accepted": False, "refusedReason": "permission"}])
+    receipt = asyncio.run(chat.send("agent:orca:term_1", "go on"))
+    assert not receipt.ok and receipt.worded and receipt.to_message_box
+    assert receipt.error == "The agent is asking for permission, so your message is typed in its terminal but not sent."
+    assert sent[1] == "\r"
+
+
+def test_an_orca_error_on_a_terminal_send_is_a_message_not_sent(monkeypatch):
+    chat, _ = refusing_orca(monkeypatch, [{"ok": False, "error": {"code": "terminal_handle_stale", "message": "stale"}}])
+    receipt = asyncio.run(chat.send("agent:orca:term_1", "go on"))
+    assert (receipt.ok, receipt.error) == (False, "stale")
 
 
 def test_with_no_status_the_agent_is_ready_once_its_terminal_is_quiet(monkeypatch):

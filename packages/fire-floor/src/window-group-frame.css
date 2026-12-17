@@ -55,3 +55,6 @@
 /* A bot's group: its chat beside its page (BotGroupSurface). The page keeps its width and the chat takes the rest, never
    less than Orca's centre minimum or half the group, so the page's edge moves one for one as it is dragged. */
 .fm-bot-window > :first-child { flex: 1 1 0; min-width: min(var(--fm-orca-center-min), 50%); }
+/* A phone shows one chat at a time: no name strip, no frame and no focused line. The side panel opens every group's chats. */
+:root[data-phone] :is(.fm-window-group-head, .fm-window-group-outline) { display: none; }
+:root[data-phone] .fm-window-group[data-framed] { box-shadow: none; }

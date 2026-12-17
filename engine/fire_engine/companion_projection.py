@@ -10,6 +10,10 @@ chats file (file watches). A slow repair read (``REPAIR_S``) covers what publish
 home's closed fold, a home that only offers a list. An open Orca without its live link publishes nothing at all, so
 its tree is read every ``UNPAIRED_S`` while a door listens, once for every door. Each door's own view (its
 selection, its hidden fold, its unheard marks) is laid over the shared snapshot when it is sent.
+
+No app waits for another, and names wait for nothing else of their app: each app's tree goes out as soon as the app gives
+it. What takes longer fills in afterwards, over what is shown: the closed chats, who runs whom (``_details``), and
+Orca's own tree while Orca is slow to answer (``_orca_tree``).
 """
 
 from __future__ import annotations
@@ -17,6 +21,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
 from collections.abc import Awaitable, Callable
 
 from fastapi import WebSocket
@@ -32,6 +37,9 @@ MAPS = ("trees", "crew", "liveCrew", "errors", "options", "optionFields")
 REPAIR_S = 120
 #: Orca without its live link publishes nothing to Fire: its tree is read on the panel's old beat, once for every door.
 UNPAIRED_S = 3.0
+#: How long a read waits for Orca's tree. A slower one goes out when it comes; until then its last one stands.
+ORCA_WAIT_S = 0.5
+READING = "Orca is running. Reading your chats."
 READER_LIMIT = 16
 OPTION_FIELDS = ("model", "effort", "permissionMode", "interactionMode", "serviceTier", "fastMode")
 
@@ -128,6 +136,12 @@ def _tree_fields(tree: dict) -> dict:
     return {key: value for key, value in tree.items() if key != "capturedAt"}
 
 
+def _waiting_line(home) -> str:
+    """What the panel says of an app that has given no chats yet."""
+    name = str((home.entry or {}).get("name") or home.id)
+    return home.reason if home.reason and home.state != "starting" else f"Connecting {name}."
+
+
 def _chat_labels(trees: dict) -> dict:
     labels = {}
 
@@ -173,6 +187,11 @@ class CompanionProjection:
         self.crew = OrcaCrew()
         self._crew_file_changed = False
         self._home_memberships: set[str] = set()
+        self._details: dict[str, asyncio.Task] = {}  # home -> its closed chats and crew being read
+        self._orca_reading: asyncio.Task | None = None
+        self._orca_began = 0.0
+        self._orca_late = False  # nobody waits for the reading any more: its end starts a read
+        self._orca_changed = False  # something changed during the reading: read once more after it
         self._option_homes: set[str] = set()
         self._home_options: dict[str, dict[str, dict]] = {}
         self._catalog_revision = 0
@@ -187,12 +206,10 @@ class CompanionProjection:
         trees = {}
         errors = {}
         kept = previous.get("trees", {})
-        for home_id in self._home_memberships:
-            if self.layers is not None:
-                self.layers.invalidate_closed(home_id)
-            self.chat.invalidate_crew(home_id)
-        self._home_memberships.clear()
         if self.homes is not None:
+            for home_id in self.homes.order.sort(self._home_memberships):
+                if home_id not in self._details and self.homes.connected(home_id) is not None:
+                    self._details[home_id] = asyncio.create_task(self._read_details(home_id), name=f"fire-details-{home_id}")
             option_homes = set(self.homes.homes) if not previous else set(self._option_homes)
             self._option_homes.clear()
             for home_id in option_homes:
@@ -203,10 +220,12 @@ class CompanionProjection:
         try:
             if connected and not self.orca.home.quiet() and not live.state.tabs_ready and "orca" in kept:
                 trees["orca"] = kept["orca"]
+            elif (raw := await self._orca_tree()) is None:  # still answering
+                if "orca" in kept:
+                    trees["orca"] = kept["orca"]
+                else:
+                    errors["orca"] = {"message": READING, "state": "open"}
             else:
-                raw = await self.orca.list_tree(allowed=self.allowed, lifecycle=self.lifecycle, include_sidebar=True,
-                                                include_location=True,
-                                                hidden_chats=self.hidden, door=None)
                 if raw.get("connected") is False:
                     state = raw.get("homeState")
                     errors["orca"] = {"message": raw["reason"], "state": state}
@@ -223,11 +242,13 @@ class CompanionProjection:
             for home_id, home in list(self.homes.homes.items()):
                 tree = self.homes.tree(home_id)
                 if tree is not None:
-                    trees[home_id] = await self.layers.fill_tree(home_id, tree, max_age=REPAIR_S) if self.layers is not None else tree
+                    trees[home_id] = self.layers.fill_so_far(home_id, tree) if self.layers is not None else tree
                 elif home_id in kept and home.state != "leaving":
                     trees[home_id] = kept[home_id]
                     if home.reason:
                         errors[home_id] = {"message": home.reason, "state": home.state}
+                elif home.state not in ("leaving", "hidden"):
+                    errors[home_id] = {"message": _waiting_line(home), "state": home.state}
 
         for home, tree in list(trees.items()):
             if home in kept and _tree_fields(tree) == _tree_fields(kept[home]):
@@ -238,7 +259,7 @@ class CompanionProjection:
             orca_crew = await asyncio.to_thread(self.crew.read, fresh=fresh, max_age=REPAIR_S)
         crew = crew_view(orca_crew, self.roles.view(), _chat_labels(trees))
         if self.homes is not None:
-            crew = merge_home_crews(crew, await self.chat.crews(max_age=REPAIR_S))
+            crew = merge_home_crews(crew, self.chat.crews_so_far())
         options = {sid: view for home in self._home_options.values() for sid, view in home.items()
                    if self.allowed is None or sid in self.allowed}
         option_fields = {
@@ -251,6 +272,49 @@ class CompanionProjection:
         return {"trees": trees, "errors": errors, "crew": crew, "liveCrew": live_crew,
                 "options": options, "optionFields": option_fields, "catalogRevision": self._catalog_revision, "usage": usage,
                 "orcaLive": paired, "doorRevision": self.door_revision}
+
+    async def _orca_tree(self) -> dict | None:
+        """Orca's tree, or None while Orca hasn't answered within ORCA_WAIT_S: its answer then starts the next read.
+        One reading at a time; a change that comes during it is read after it."""
+        if self._orca_reading is None:
+            self._orca_late = self._orca_changed = False
+            self._orca_began = time.monotonic()
+            self._orca_reading = asyncio.create_task(self.orca.list_tree(
+                allowed=self.allowed, lifecycle=self.lifecycle, include_sidebar=True, include_location=True,
+                hidden_chats=self.hidden, door=None, later=self.projection.invalidate), name="fire-orca-tree")
+            self._orca_reading.add_done_callback(lambda _: self.projection.invalidate() if self._orca_late else None)
+        elif not self._orca_reading.done():
+            self._orca_changed = True
+        reading = self._orca_reading
+        await asyncio.wait({reading}, timeout=max(0.0, self._orca_began + ORCA_WAIT_S - time.monotonic()))
+        if not reading.done():
+            self._orca_late = True
+            return None
+        self._orca_reading = None
+        if self._orca_changed:
+            self.projection.invalidate()
+        return reading.result()
+
+    async def _read_details(self, home_id: str) -> None:
+        """One app's closed chats and who runs whom, read beside the trees; a change meanwhile reads them once more."""
+        try:
+            while home_id in self._home_memberships:
+                self._home_memberships.discard(home_id)
+                if self.layers is not None:
+                    before = self.layers.closed_so_far(home_id)
+                    self.layers.invalidate_closed(home_id)
+                    await self.layers.closed(home_id)
+                    if self.layers.closed_so_far(home_id) != before:
+                        self.projection.invalidate()
+                before = self.chat.crews_so_far()
+                self.chat.invalidate_crew(home_id)
+                await self.chat.home_crews(home_id)
+                if self.chat.crews_so_far() != before:
+                    self.projection.invalidate()
+        except Exception:  # noqa: BLE001 - the names stand without them
+            logger.exception("companion projection: %s's closed chats and crew didn't read", home_id)
+        finally:
+            del self._details[home_id]
 
     def _home_changed(self, home_id: str, membership: bool) -> None:
         self._option_homes.add(home_id)
@@ -286,6 +350,8 @@ class CompanionProjection:
         while True:
             await asyncio.sleep(REPAIR_S)
             self.roles.invalidate()
+            if self.homes is not None:
+                self._home_memberships.update(self.homes.homes)
             if self.hidden.invalidate():
                 self._door_changed()
             else:
@@ -333,6 +399,11 @@ class CompanionProjection:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError, Exception):
                     await task
+        reads = [task for task in (self._orca_reading, *self._details.values()) if task is not None]
+        for task in reads:
+            task.cancel()
+        await asyncio.gather(*reads, return_exceptions=True)
+        await self.lifecycle.close_reads()
         await self.usage.close()
         await self.projection.close()
 
@@ -357,6 +428,11 @@ class CompanionProjection:
             if refresh:
                 self.orca.invalidate_sidebar()
                 self._door_changed()
+                await self.projection.snapshot()
+                while self._orca_reading is not None:  # the user asked for what is there now: that one is waited for
+                    await asyncio.wait({self._orca_reading})
+                    self.projection.dirty = True
+                    await self.projection.snapshot()
             return for_door(await self.projection.snapshot())
 
         @app.websocket("/api/companion-projection")

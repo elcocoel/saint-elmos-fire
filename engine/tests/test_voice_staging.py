@@ -7,11 +7,14 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
 from conftest import THROWAWAY, run
 from fire_engine.orca_chat import SendReceipt
 from fire_engine.voice_staging import StagedAttachments
 from test_attachment_routes import ORIGIN, OTHER, UID, AttachChat, served, store  # noqa: F401 (fixtures)
 from test_pipeline import Harness
+from test_voice_origin import OTHER as SPOKEN, Origin
 
 
 def test_the_staged_set_keeps_store_paths_once_in_order(store):
@@ -162,3 +165,83 @@ def test_an_upload_still_running_delays_the_send_never_the_words(store):
     assert [f["text"] for f in finals] == ["what colour are these two"], "the words are on the page at once"
     assert sent_while_uploading == [], "the send waits for the upload"
     assert attached == [[shot, notes]], "then goes with both"
+
+
+@pytest.mark.parametrize("queues", [True, False], ids=["into a new turn", "into a running turn"])
+def test_spoken_words_never_go_without_a_file_that_did_not_upload(store, queues):
+    shot = f"{store}/{UID}/shot.png"
+
+    async def scenario():
+        async with Harness(page={"items": [], "working": not queues, "fence": 2}) as h:
+            h.chat.__class__ = AttachChat
+            h.chat.attached = []
+            h.chat.queue_setting = queues
+            staged = h.pipeline.staged_attachments = StagedAttachments()
+            staged.stage(THROWAWAY, [], pending=1)
+            speaking = asyncio.create_task(h.say("what colour is this square"))
+            await asyncio.sleep(0.05)
+            staged.stage(THROWAWAY, [], pending=0, failed=1)  # the upload they waited for failed
+            await speaking
+            held = list(h.chat.attached)
+            staged.stage(THROWAWAY, [shot])  # Retry brought it up
+            await h.say("now with the picture")
+            return h, held
+
+    h, held = run(scenario())
+    assert held == [], "nothing goes without the file"
+    boxed = [f for f in h.events("utterance") if f["outcome"] == "draft"]
+    assert [(f["text"], f["reason"]) for f in boxed] == [
+        ("what colour is this square", "A file didn't upload, so your message was not sent. Retry it or remove it to send.")]
+    assert h.chat.attached == [[shot]]
+
+
+def test_the_stage_route_takes_the_failed_count(served):  # noqa: F811
+    client, *_ = served
+    assert client.post(f"/api/chats/{THROWAWAY}/attachments/stage", json={"paths": [], "pending": 0, "failed": 1},
+                       headers=ORIGIN).json() == {"ok": True, "staged": []}
+
+
+class Impatient(StagedAttachments):
+    """The store with a short bound, so the wait for an upload ends at once."""
+
+    async def take(self, chat, *, wait_s=0.05):
+        return await super().take(chat, wait_s=wait_s)
+
+
+STILL_UPLOADING = "A file is still uploading, so your message was not sent. Send it when the file is ready."
+
+
+@pytest.mark.parametrize("queues", [True, False], ids=["into a new turn", "into a running turn"])
+def test_spoken_words_never_go_without_a_file_still_uploading_at_the_bound(store, queues):
+    shot = f"{store}/{UID}/shot.png"
+
+    async def scenario():
+        async with Harness(page={"items": [], "working": not queues, "fence": 2}) as h:
+            h.chat.__class__ = AttachChat
+            h.chat.attached = []
+            h.chat.queue_setting = queues
+            staged = h.pipeline.staged_attachments = Impatient()
+            staged.stage(THROWAWAY, [shot], pending=1)
+            await h.say("what colour are these two")
+            return h, staged.staged(THROWAWAY)
+
+    h, left = run(scenario())
+    assert h.chat.attached == [] and h.chat.sent == [], "nothing goes without the file"
+    assert [(f["outcome"], f["chat"], f["text"], f["reason"]) for f in h.events("utterance")] == [
+        ("draft", THROWAWAY, "what colour are these two", STILL_UPLOADING)]
+    assert left == ([shot], 1), "the files stay in the message box"
+
+
+def test_words_held_by_an_upload_stay_with_the_chat_they_were_spoken_into(store):
+    """The user is in another chat by the time the wait ends."""
+    async def scenario():
+        async with Origin({}) as o:  # the voice began in SPOKEN; the chat in view is THROWAWAY
+            staged = o.pipeline.staged_attachments = Impatient()
+            staged.stage(SPOKEN, [], pending=1)
+            await o.say("what colour is this square")
+            return o
+
+    o = run(scenario())
+    assert o.chat.sent == []
+    assert [(f["outcome"], f["chat"], f["text"]) for f in o.frames if f.get("event") == "utterance"] == [
+        ("draft", SPOKEN, "what colour is this square")]

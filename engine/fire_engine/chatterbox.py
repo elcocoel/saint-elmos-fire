@@ -154,10 +154,33 @@ def is_added(voice_id: str | None) -> bool:
     return is_chatterbox(voice_id) and voice_id[len(PREFIX):] in _in(own_folder()).keys() - _in(voices_dir()).keys()
 
 
+def _as_it_is() -> tuple:
+    """What every answer about all the recordings follows from: both folders and the list in each, as they are on disk
+    now. An answer kept under it is worked out again once a recording or a list is added, replaced or removed."""
+    return tuple((folder, _changed(folder), _changed(folder / ROSTER_FILE))
+                 for folder in (voices_dir(), own_folder()) if folder is not None)
+
+
 def speaks() -> frozenset[str]:
     """The languages Chatterbox speaks a chat in that chose no voice: ours, and those of the downloaded folder's
-    recordings. One added to the user's own folder adds none (``is_added``)."""
+    recordings. One added to the user's own folder adds none (``is_added``). Asked for every language and phrase."""
+    return _speaks(_as_it_is())
+
+
+@lru_cache(maxsize=4)
+def _speaks(as_it_is: tuple) -> frozenset[str]:
     return SPEAKS | {voice_meta(name)["language"] for name in _in(voices_dir())}
+
+
+def own_languages(*, added: bool = True) -> frozenset[str]:
+    """The languages of the user's own recordings; ``added`` False: without those only their own folder has
+    (``is_added``). Asked for every language and phrase."""
+    return _own_languages(_as_it_is(), added)
+
+
+@lru_cache(maxsize=8)
+def _own_languages(as_it_is: tuple, added: bool) -> frozenset[str]:
+    return frozenset(voice_language(voice) for voice in voice_ids() if is_own(voice) and (added or not is_added(voice)))
 
 
 def is_chatterbox(voice_id: str | None) -> bool:

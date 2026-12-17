@@ -3,8 +3,9 @@
 Fire host module. Orca has no spoken turns, so this is the plan's own piece; the attachments
 themselves are Orca's (store paths, sent by ``ChatLane.submit(…, attachments=)`` exactly as a typed turn sends them).
 
-* The page says what a chat's composer holds: ``POST /api/chats/{chat}/attachments/stage {paths, pending}``
-  (``attachment_routes.py``) after every change, ``pending`` being how many are still uploading.
+* The page says what a chat's composer holds: ``POST /api/chats/{chat}/attachments/stage {paths, pending, failed}``
+  (``attachment_routes.py``) after every change, ``pending`` being how many are still uploading and ``failed`` how
+  many didn't upload; while one is there, spoken words wait in the message box beside it.
 * When this door commits a spoken turn into that chat, the voice pipeline takes the staged paths for it
   (``take``), waiting while uploads are still pending (bounded, as a typed send waits), and sends them with the words.
 * After the send is admitted it calls ``consumed`` and tells the page ``attachments_consumed`` on the voice socket;
@@ -28,6 +29,7 @@ PENDING_WAIT_S = 120.0
 class _Staged:
     paths: list[str] = field(default_factory=list)
     pending: int = 0
+    failed: int = 0
     changed: asyncio.Event = field(default_factory=asyncio.Event)
 
 
@@ -43,7 +45,7 @@ class StagedAttachments:
             entry = self._by_chat[chat] = _Staged()
         return entry
 
-    def stage(self, chat: str, paths: list[str], pending: int = 0) -> list[str]:
+    def stage(self, chat: str, paths: list[str], pending: int = 0, failed: int = 0) -> list[str]:
         """Replace ``chat``'s staged set (store paths only, in order, once each); returns what was kept."""
         kept: list[str] = []
         for path in paths:
@@ -51,6 +53,7 @@ class StagedAttachments:
                 kept.append(path)
         entry = self._entry(chat)
         entry.paths, entry.pending = kept, max(0, int(pending or 0))
+        entry.failed = max(0, int(failed or 0))
         entry.changed.set()
         entry.changed = asyncio.Event()
         return kept
@@ -59,9 +62,15 @@ class StagedAttachments:
         entry = self._by_chat.get(chat)
         return (list(entry.paths), entry.pending) if entry else ([], 0)
 
+    def failed(self, chat: str) -> int:
+        """How many of this chat's files didn't upload and are still in its composer."""
+        entry = self._by_chat.get(chat)
+        return entry.failed if entry else 0
+
     async def take(self, chat: str, *, wait_s: float = PENDING_WAIT_S) -> list[str]:
         """The paths to send with a spoken turn into ``chat``: once nothing is still uploading, or at the bound
-        (then what has finished). They stay staged until ``consumed``."""
+        (then what has finished, and the voice leaves the words in the message box). They stay staged until
+        ``consumed``."""
         loop = asyncio.get_running_loop()
         deadline = loop.time() + wait_s
         while True:

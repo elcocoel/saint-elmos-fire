@@ -13,6 +13,8 @@
   bridge, not on this machine) with its vendor's installer, then connect it; the user's own Continue only.
 - ``POST /api/homes/<id>/connect``: connect a built-in app (Orca again, or a shipped connection, Codex or Claude
   Code, found on this Mac: fire_engine/connections.py), from the "+" card; no paste, no check.
+- ``POST /api/homes/front``: the apps on screen (``{"apps": [...]}``, the active pane's first), or the app the user
+  clicked and then those (``clicked``): who connects first (fire_engine/homes/order.py). It starts no other app.
 - ``GET /api/first-run``: the first run's facts (fire_engine/first_run.py): the Mac, its languages and voice sets, and
   whether this is a fresh Fire, which needs the homes listed here.
 - ``/api/first-run/outside``: that first setup done from outside, by the ``setup`` command in the guide's installed
@@ -34,7 +36,9 @@ from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse,
 from fire_engine import command_line_tools, first_run, mcp_connectors, mcp_registration, preview_mode, preview_settings, setup_command, window_mcp
 from fire_engine.connections import Library, bridge_suggestions, rescan
 from fire_engine.connection_setup import ConnectionSetup
+from fire_engine.continuity import Continuity
 from fire_engine.homes.connect import GENERATED, ConnectFolder, content_type
+from fire_engine.homes.order import ConnectOrder, on_screen
 from fire_engine.homes.supervisor import ORCA, Homes, connect_built_in, disconnect_built_in, fire_dir
 from fire_engine.outside_setup import OutsideSetup
 from fire_engine.rail_preferences import RailPreferences
@@ -121,6 +125,13 @@ class HomesModule:
                     "setup": {"message": setup_message(folder.render("START.md", address).decode()),
                               "suggestions": await asyncio.to_thread(bridge_suggestions, rows),
                               "guide": f"{address}/connect/GUIDE.md"}}
+
+        @app.post("/api/homes/front")
+        async def homes_front(request: Request):
+            body = await request.json()
+            apps = body.get("apps") if isinstance(body, dict) else None
+            homes.go_first(apps if isinstance(apps, list) else [], clicked=isinstance(body, dict) and body.get("clicked") is True)
+            return {"ok": True}
 
         @app.get("/api/homes/{home_id}/setup")
         async def home_setup_chat(home_id: str):
@@ -223,6 +234,10 @@ class OrcaOnly:
         async def list_homes():
             return {"homes": await _rail_rows(rail, await listing(), orca_home)}
 
+        @app.post("/api/homes/front")
+        async def homes_front():
+            return {"ok": True}  # one app: no order to keep
+
         @app.post("/api/homes/{home_id}/disconnect")
         async def disconnect_home(home_id: str):
             status, body = disconnect_built_in(orca_home, home_id)
@@ -261,7 +276,10 @@ class Runtime:
         self.mcp_registrations = mcp_registration.Registrations(state_root)
         self.folder = ConnectFolder.assemble(self.root)
         # Codex and Claude Code ship with Fire (fire_engine/connections.py): found if present, one click
-        self.homes = Homes(self.root, state_root, orca_home=orca_home, library=Library(self.root))
+        # What was on screen when Fire was last left goes first, before the page says so (fire_engine/homes/order.py)
+        self.homes = Homes(self.root, state_root, orca_home=orca_home, library=Library(self.root),
+                           order=ConnectOrder(on_screen(Continuity(state_root).record)))
+        self.homes.line_up()
         # Every chat a bridge starts gets Fire's window as MCP tools through Fire's door (fire_engine/window_mcp.py)
         self.homes.surface_url = address
         if mcp_connectors.enabled():

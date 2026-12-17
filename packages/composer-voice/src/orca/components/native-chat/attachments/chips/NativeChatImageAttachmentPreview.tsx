@@ -13,6 +13,7 @@
 //      Tailwind becomes fm-chip-* (native-chat-attachment-chips.css, Fire's tokens); i18n is English.
 //   5. A pending chip may carry its own words (`pendingLabel`): "Converting <name>…" while
 //      the engine converts a file the agent can't see.
+//   6. A file that failed to upload keeps the dashed chip, with Retry where the hint is.
 'use client';
 
 import { useState } from 'react';
@@ -29,12 +30,17 @@ type Props = {
   /** A stored file's bytes, read back through the engine (null: show no thumbnail). */
   srcOf: (path: string) => string | null;
   onRemove: (id: string) => void;
+  /** Retry on a failed upload. */
+  onRetry?: (id: string) => void;
   onNotice?: (text: string) => void;
   copyImage?: boolean;
   onOpenText?: (path: string) => void;
 };
 
-export function NativeChatImageAttachmentPreview({ attachment, srcOf, onRemove, onNotice, copyImage, onOpenText }: Props): React.JSX.Element {
+export function NativeChatImageAttachmentPreview({ attachment, srcOf, onRemove, onRetry, onNotice, copyImage, onOpenText }: Props): React.JSX.Element {
+  if (attachment.failed) {
+    return <NativeChatFailedUploadChip attachment={attachment} onRemove={onRemove} onRetry={onRetry} />;
+  }
   if (attachment.unavailableName !== undefined) {
     return <NativeChatUnavailableImageChip id={attachment.id} name={attachment.unavailableName} onRemove={onRemove} />;
   }
@@ -67,6 +73,25 @@ function NativeChatUnavailableImageChip({ id, name, onRemove }: { id: string; na
         </div>
       </div>
       <RemoveAttachmentButton onRemove={() => onRemove(id)} />
+    </div>
+  );
+}
+
+/** The upload failed: the file is still here, to upload again or remove. */
+function NativeChatFailedUploadChip({ attachment, onRemove, onRetry }: Pick<Props, 'attachment' | 'onRemove' | 'onRetry'>): React.JSX.Element {
+  const label = attachmentLabel(attachment.pendingName ?? attachment.name ?? attachment.path);
+  return (
+    <div className="fm-chip fm-chip--unavailable">
+      <div role="group" aria-label={`${label} didn't upload`} title={`${label} didn't upload`} className="fm-chip-unavailable">
+        <ImageBroken className="fm-chip-glyph" aria-hidden />
+        <div className="fm-chip-unavailable-words">
+          <span className="fm-chip-truncate fm-chip-name">{label}</span>
+          <span className="fm-chip-truncate fm-chip-hint">
+            Failed · <button type="button" className="fm-chip-retry" aria-label={`Retry ${label}`} onClick={() => onRetry?.(attachment.id)}>Retry</button>
+          </span>
+        </div>
+      </div>
+      <RemoveAttachmentButton onRemove={() => onRemove(attachment.id)} />
     </div>
   );
 }

@@ -211,6 +211,38 @@ test('an app on its way: its logo is in the rail at once, with a ring; its card 
   }
 });
 
+test('a click on an app that is connecting sends it first, and its chats show when it has connected', async () => {
+  const before = scope.fetch as (url: string, init?: { method?: string; body?: string }) => Promise<unknown>;
+  const front: unknown[] = [];
+  scope.fetch = async (url: string, init?: { method?: string; body?: string }) => {
+    if (url !== '/api/homes/front') return before(url, init);
+    front.push(JSON.parse(init!.body!));
+    return { ok: true, status: 200, json: async () => ({ ok: true }) };
+  };
+  const row = (state: string) => ({ homes: [ORCA, { id: 'myapp', name: 'My App', agent: 'codex', state, reason: '' }], setup: { message: MESSAGE } });
+  const arrives = async (dismissed: boolean) => {
+    store.clear();
+    pickHome('orca');
+    front.length = 0;
+    answer = row('starting');
+    const r = await mount();
+    try {
+      const click = () => act(() => (homeButton(r, 'myapp').props.onClick as () => void)());
+      click();
+      assert.deepEqual(front.map((body) => [(body as { apps: string[] }).apps[0], (body as { clicked: boolean }).clicked]), [['myapp', true]]);
+      assert.equal(pickedHome(), 'orca', 'nothing moves while it connects');
+      if (dismissed) click(); // its card closed again
+      answer = row('connected');
+      await act(async () => { viewFeed.emit('homes'); });
+      return pickedHome();
+    } finally { act(() => r.unmount()); }
+  };
+  try {
+    assert.equal(await arrives(false), 'myapp');
+    assert.equal(await arrives(true), 'orca', 'the card dismissed: the window stays as it is');
+  } finally { scope.fetch = before; }
+});
+
 test("disconnect: right-click an app's logo, confirm, and its entry goes; Orca has the same menu", async () => {
   store.clear();
   pickHome('orca');
@@ -352,8 +384,26 @@ test("Orca reconnecting with no tree yet: the panel says the engine's reason, no
     assert.equal(r.root.findAll((n) => n.props.className === 'fm-empty').length, 0, 'Orca is on the rail: not "No app is connected"');
     const line = r.root.findAll((n) => n.props.className === 'fm-row fm-row--muted' && n.props.role === 'status')[0];
     assert.ok(line && /Reconnecting to Orca…/.test(textOf(line)), "the engine's own reason");
+    assert.equal(r.root.findAll((n: TestRenderer.ReactTestInstance) => n.props.id === 'fm-section-now').length, 0, 'what is working is not known yet: no Now');
+    act(() => r.update(<CompanionShell tree={{ capturedAt: 1, selected: null, projects: [] }} treeError={null} selectedId={null} onSelect={() => {}}><div /></CompanionShell>));
+    await settle();
+    assert.equal(r.root.findAll((n: TestRenderer.ReactTestInstance) => n.props.id === 'fm-section-now').length, 1, 'Now comes with the chats');
   } finally {
     act(() => r.unmount());
+  }
+});
+
+test('an app on its way is an app: while it starts or waits, the panel never says that no app is connected', async () => {
+  for (const state of ['starting', 'waiting']) {
+    store.clear();
+    pickHome('myapp');
+    answer = { homes: [{ id: 'myapp', name: 'My App', agent: 'codex', state, reason: '' }], setup: { message: MESSAGE } };
+    const r = await mount();
+    try {
+      assert.equal(r.root.findAll((n) => n.props.className === 'fm-empty').length, 0, state);
+    } finally {
+      act(() => r.unmount());
+    }
   }
 });
 

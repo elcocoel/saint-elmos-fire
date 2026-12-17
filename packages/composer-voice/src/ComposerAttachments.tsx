@@ -17,6 +17,7 @@
 //   - A7: a spoken turn carries the chips. The focused chat's chips (stored paths, and how many still
 //     upload) are staged with this door's engine after every change (voice-staging.ts); the engine's
 //     `attachments_consumed` clears them from the draft (the VM's wire adapter, modification 14).
+//   - A failed upload keeps its chip, with Retry and ×; while one is there no send, typed or spoken, goes without it.
 //   - A9: a reload brings the draft's files back (draft-keeper.ts). A file Orca's store no longer holds is
 //     Orca's dashed chip in its place (native-chat-image-reattach.ts); × removes it; while one is there a send is held
 //     with Orca's reason on the floor's notice ("An image couldn't be brought back. Remove it to send.").
@@ -38,10 +39,12 @@ import { hiddenCharactersNotice, stripComposerPaste } from './composer-text-piec
 import { NativeChatImageAttachmentPreview } from './orca/components/native-chat/attachments/chips/NativeChatImageAttachmentPreview';
 import {
   addNativeChatPendingAttachment,
+  failedUploads,
   failNativeChatPendingAttachment,
   nativeChatImageRow,
   onNativeChatSendHeld,
   removeNativeChatPendingAttachment,
+  retryNativeChatPendingAttachment,
   settleNativeChatPendingAttachment,
   useNativeChatPendingAttachments,
 } from './orca/components/native-chat/attachments/chips/native-chat-pending-attachment-cache';
@@ -148,25 +151,28 @@ export function attachFiles(
   }
   for (const file of files) {
     const id = crypto.randomUUID();
-    const abort = new AbortController();
     const previewUrl = file.preview ? URL.createObjectURL(file.preview) : undefined;
+    const upload = (): AbortController => {
+      const abort = new AbortController();
+      void Promise.resolve(file.blob)
+        .then((blob) => uploadAgentSessionAttachment(sessionId, blob, file.name, { signal: abort.signal }))
+        .then((stored) => {
+          settleNativeChatPendingAttachment(sessionId, id, stored.path, (settled) => {
+            onSettled(sessionId, { path: stored.path, name: settled.name });
+            // A11: only a file the agent can't see, and only in Orca's store (another app's store is read through it)
+            if (homeOfId(sessionId) === null) offerConversion(sessionId, { path: stored.path, name: settled.name });
+          });
+        })
+        .catch((error: unknown) => {
+          if (abort.signal.aborted) return; // the chip was removed
+          failNativeChatPendingAttachment(sessionId, id, upload); // the chip stays, with Retry
+          notify(nativeChatAttachFailedNotice([file.label ?? (file.pasted ? 'the pasted image' : file.name)], error instanceof Error ? error.message : String(error)));
+        });
+      return abort;
+    };
     addNativeChatPendingAttachment(sessionId, {
       id, path: '', name: file.name, ...(previewUrl ? { previewUrl } : {}), ...(file.pasted ? {} : { pendingName: file.label ?? file.name }),
-    }, abort);
-    void Promise.resolve(file.blob)
-      .then((blob) => uploadAgentSessionAttachment(sessionId, blob, file.name, { signal: abort.signal }))
-      .then((stored) => {
-        settleNativeChatPendingAttachment(sessionId, id, stored.path, (settled) => {
-          onSettled(sessionId, { path: stored.path, name: settled.name });
-          // A11: only a file the agent can't see, and only in Orca's store (another app's store is read through it)
-          if (homeOfId(sessionId) === null) offerConversion(sessionId, { path: stored.path, name: settled.name });
-        });
-      })
-      .catch((error: unknown) => {
-        if (abort.signal.aborted) return; // the chip was removed
-        failNativeChatPendingAttachment(sessionId, id);
-        notify(nativeChatAttachFailedNotice([file.label ?? (file.pasted ? 'the pasted image' : file.name)], error instanceof Error ? error.message : String(error)));
-      });
+    }, upload());
   }
 }
 
@@ -214,7 +220,7 @@ export function ComposerAttachments({
   const staged = sessionId !== null && row.length > 0;
   // A7: what the next spoken turn into this chat carries.
   const stagedPaths = useMemo(() => attachments.map((file) => file.path), [attachments]);
-  useVoiceStaging(sessionId, stagedPaths, pending.filter((chip) => chip.pending).length);
+  useVoiceStaging(sessionId, stagedPaths, pending.filter((chip) => chip.pending).length, sessionId ? failedUploads(sessionId) : 0);
 
   // Find Fire's slot and form, and follow Fire's composer if it re-creates its markup.
   const attach = useCallback(() => {
@@ -338,6 +344,8 @@ export function ComposerAttachments({
     onRemove(id);
   }, [onRemove, sessionId]);
 
+  const retry = useCallback((id: string) => { if (sessionId) retryNativeChatPendingAttachment(sessionId, id); }, [sessionId]);
+
   return (
     <>
       <span ref={anchor} className="fm-attach-anchor" aria-hidden="true" />
@@ -373,7 +381,7 @@ export function ComposerAttachments({
             <div ref={rememberStrip} className="fm-attach-strip" aria-label="Attachments">
               {row.map((item) =>
                 'id' in item ? (
-                  <NativeChatImageAttachmentPreview key={item.id} attachment={item} srcOf={srcOf} onRemove={remove} onNotice={notify} copyImage={copyImages} onOpenText={copyImages ? openText : undefined} />
+                  <NativeChatImageAttachmentPreview key={item.id} attachment={item} srcOf={srcOf} onRemove={remove} onRetry={retry} onNotice={notify} copyImage={copyImages} onOpenText={copyImages ? openText : undefined} />
                 ) : (
                   <NativeChatImageAttachmentPreview key={item.path} attachment={{ id: item.path, path: item.path, name: item.name }} srcOf={srcOf} onRemove={remove} onNotice={notify} copyImage={copyImages} onOpenText={copyImages ? openText : undefined} />
                 ),

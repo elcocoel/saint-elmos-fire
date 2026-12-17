@@ -14,6 +14,7 @@ import type { PaneTab } from '@elmo/transcript/orca/components/tab-bar/SortableT
 import { isAgentTab, isChatTab, isFileTab } from '@elmo/transcript/orca/store/split-model';
 import { agentName, rowState, STATE_WORDS, type PlacedChat } from '@elmo/orca-client/orca-tree';
 import { chatTitleText } from '@elmo/orca-client/chat-title';
+import { appAgentOf, appNameOf } from '@elmo/orca-client/homes';
 import { ChatTabGlyph } from '@elmo/side-pane/ChatRowContent';
 import { BotAvatar } from '@elmo/side-pane/bot-page/BotAvatar';
 import { PaneTabMarks } from '@elmo/side-pane/PaneTabMarks';
@@ -32,7 +33,7 @@ export function chatPaneTab(id: string, chat: PlacedChat | undefined, voiceOn: s
   const agent = chat?.agent ?? options?.agent ?? '';
   // An Orca bot's chats: its Home's tab is "Home", and each tab shows the bot's picture, as Orca's bot page draws them.
   const bot = chat?.workspace.bot;
-  const title = options?.title ?? (chat?.botHome ? 'Home' : chat?.title) ?? id;
+  const title = options?.title ?? (chat?.botHome ? 'Home' : chat?.title) ?? appNameOf(id);
   return {
     id,
     title,
@@ -40,7 +41,7 @@ export function chatPaneTab(id: string, chat: PlacedChat | undefined, voiceOn: s
     labelPrefix: options?.labelPrefix,
     agent,
     glyph: bot ? <span className="mr-1.5 shrink-0 inline-flex" data-bot-tab-glyph=""><BotAvatar bot={bot} /></span>
-      : <ChatTabGlyph sessionId={id} agent={agent} chat={chat} working={working} className="mr-1.5 shrink-0" />,
+      : <ChatTabGlyph sessionId={id} agent={agent || (chat ? '' : appAgentOf(id))} chat={chat} working={working} className="mr-1.5 shrink-0" />,
     glyphIsMark: true,
     status: chat ? <PaneTabMarks chat={marksChat(chat, working)} voiceOn={id === voiceOn} /> : null,
     working,

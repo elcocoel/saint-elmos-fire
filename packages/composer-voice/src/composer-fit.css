@@ -18,11 +18,13 @@
 .fm-main [data-widget='control-dock'] .se-control-dock { container-name: control-dock control-dock-wide; }
 :root[data-phone] .fm-main [data-widget='control-dock'] .se-control-dock { container-name: control-dock; }
 /* While the text field has the keyboard, the voice controls and the where-line step aside, so the field and the chat
-   above it share what the keyboard leaves; they come back the moment the field lets the keyboard go. On a phone the
-   field's focus is enough; elsewhere (an iPad) it is the keyboard itself, html[data-keyboard] (packages/side-pane/src/
-   keyboard.ts), so a hardware keyboard keeps the whole dock. The voice bay's column closes with it, and the field sits
-   centred in the pane at its own width, as it would with no voice controls at all, not beside an empty column. */
-:root[data-phone] .fm-main [data-widget='control-dock']:has(.se-composer-textarea:focus) :is([data-widget='voice-controls'], .fm-where-host--block),
+   above it share what the keyboard leaves; they come back the moment the field lets the keyboard go. The mark is the
+   keyboard itself, html[data-keyboard] (packages/side-pane/src/keyboard.ts), so a hardware keyboard keeps the whole dock.
+   In Fire for iPhone (html[data-keyboard-led]) they leave and come back inside the keyboard's own movement
+   (packages/side-pane/src/typing-motion.ts); on a phone's browser the field's focus is enough. The voice bay's column
+   closes with it, and the field sits centred in the pane at its own width, as it would with no voice controls at all,
+   not beside an empty column. */
+:root[data-phone]:not([data-keyboard-led]) .fm-main [data-widget='control-dock']:has(.se-composer-textarea:focus) :is([data-widget='voice-controls'], .fm-where-host--block),
 :root[data-keyboard] .fm-main [data-widget='control-dock'] :is([data-widget='voice-controls'], .fm-where-host--block) { display: none; }
 :root[data-keyboard] .fm-main [data-widget='control-dock'] .se-control-dock {
   --control-dock-voice-bay-width: 0;

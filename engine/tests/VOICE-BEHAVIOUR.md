@@ -309,8 +309,8 @@ A clip goes in one `media` frame if the whole frame is at most 512 KiB. Otherwis
 ## 17. Faults, limits, closing
 
 - Audio that isn't base64, or whose length isn't whole samples: `pipeline_fault`, `stage` "decode", `recoverable` true, `detail` "audio frame failed base64/float32 decode; segment dropped". An empty frame is nothing. The session goes on.
-- A transcription that fails: `pipeline_fault`, `stage` "stt", `detail` "transcription failed for one segment; utterance may be incomplete". The rest of the utterance is sent.
-- 32 pieces can wait while one is transcribed. Another is dropped, with the warning "Transcription queue full".
+- A transcription that fails: `pipeline_fault`, `stage` "stt", `detail` "transcription failed for one segment; utterance may be incomplete". Nothing of that utterance is sent, in any mode: `utterance`, `outcome` "draft" carries the words that were heard for the chat's message box, and `reason`. In dictation the final has them, and `text` is empty.
+- 32 pieces can wait while one is transcribed. Another is dropped, with the warning "Transcription queue full", and counts as a transcription that failed.
 - If the socket closes in an utterance, what was heard is transcribed and kept, and not sent: `unsent_at_close` is (key, words, whether it was dictation). After that the session says nothing.
 - An unknown frame is ignored.
 

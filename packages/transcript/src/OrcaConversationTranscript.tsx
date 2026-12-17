@@ -115,6 +115,8 @@ export type OrcaConversationTranscriptProps = {
   /** The chat's Orca items (ItemView, with `orca`): what the row kinds are read from. */
   items: readonly ItemView[];
   freshSession: boolean;
+  /** What the empty transcript says; absent, the chat is known to be empty ("Send the first message…"). */
+  emptyLine?: string;
   runtime: SessionRuntimeState;
   missions: Mission[];
   allAgents: AgentView[];
@@ -240,6 +242,7 @@ export function OrcaConversationTranscript({
   turns,
   items,
   freshSession,
+  emptyLine,
   runtime,
   missions,
   allAgents,
@@ -329,7 +332,7 @@ export function OrcaConversationTranscript({
       notices={[...deviceNotices, ...(runtimeOwnsTurn ? [] : runtime.notices)]}
       progress={runtimeOwnsTurn ? null : runtime.progress}
       missions={missions}
-      emptyState={<ConversationEmptyState agent={agent} freshSession={freshSession} />}
+      emptyState={<ConversationEmptyState agent={agent} freshSession={freshSession} line={emptyLine} />}
       playbackForTurn={playbackForTurn}
       floatingPlayback={floatingPlayback ? { messageKey: soundingKey!, playback: floatingPlayback } : null}
       unconfirmedForTurn={unconfirmedForTurn}
@@ -921,7 +924,9 @@ function SessionHint({ notices, progress }: { notices: readonly { code?: string 
 }
 
 /** Fire's words for a conversation with nothing said yet (ConversationTranscript.tsx). */
-function ConversationEmptyState({ agent, freshSession }: { agent: AgentView; freshSession: boolean }) {
+function ConversationEmptyState({ agent, freshSession, line = 'Send the first message when you are ready.' }: {
+  agent: AgentView; freshSession: boolean; line?: string;
+}) {
   const offline = agent.profile === null;
   return (
     <TranscriptEmptyState
@@ -930,7 +935,7 @@ function ConversationEmptyState({ agent, freshSession }: { agent: AgentView; fre
       body={
         offline
           ? `No /identity response from ${agent.endpoint}. Is the agent running?`
-          : 'Send the first message when you are ready.'
+          : line
       }
     />
   );

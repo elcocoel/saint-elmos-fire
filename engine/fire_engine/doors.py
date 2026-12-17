@@ -549,6 +549,7 @@ class Engine:
         )
         app.state.door = door
         app.state.orca_home = self.orca_home
+        app.state.connect_order = self.homes.homes.order if self.homes is not None else None
         app.state.away = self.away                # Fire's notification settings: the away channel and its kinds
         app.state.door_alerts = self.door_alerts
         return MountedDoor(door, guard, app)
@@ -577,6 +578,8 @@ class Engine:
                 asyncio.get_running_loop().create_task(lane.deselect())
 
     def _publish_orca_change(self) -> None:
+        if self.homes is not None and self.orca_home.status() == "open":
+            self.homes.homes.order.done("orca")  # the next app's turn to connect
         row = self.orca_home.entry()
         if row != self._last_orca_row:
             self._last_orca_row = row

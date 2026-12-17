@@ -41,6 +41,15 @@ def test_unit_tests_are_the_touched_ones_and_the_build_runs_them_all():
     assert plan([], everything=True).unit == suites_for.UNIT
 
 
+def test_every_engine_change_runs_the_heavy_users_tests():
+    assert (ROOT / suites_for.HEAVY_USER).is_file()
+    for changed in ("engine/fire_engine/chat_speech.py", "engine/fire_engine/navigator.py", "engine/voice/vad.py",
+                    "engine/fire_engine/__init__.py", "engine/fire_engine/editions.json", "engine/config.yaml"):
+        assert suites_for.HEAVY_USER in plan([changed]).unit, changed
+        assert any(suites_for.HEAVY_USER in line for line in suites_for.unit_commands(plan([changed]))), changed
+    assert suites_for.HEAVY_USER not in plan(["packages/side-pane/src/OrcaPanel.tsx", "docs/STATUS.md"]).unit
+
+
 def test_the_count_scenarios_run_only_for_queue_turn_stop_or_steer_code():
     side_panel = plan(["packages/side-pane/src/OrcaPanel.tsx"])
     assert not COUNT_SCENARIOS & side_panel.suites["fire-e2e"]

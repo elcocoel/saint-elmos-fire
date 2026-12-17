@@ -18,7 +18,7 @@ import re
 import time
 import uuid
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 from fire_engine import agent_pick
 from fire_engine import attachments as att
@@ -257,6 +257,9 @@ class SendReceipt:
     queued: dict | None = None
     #: ``error`` is already whole words for the person (Orca's attachment refusals), shown without a prefix.
     worded: bool = False
+    #: The chat can't take messages now (a terminal agent that stopped or asks for permission): spoken words go to its
+    #: message box with ``error``, never wait to go with the next ones.
+    to_message_box: bool = False
 
 
 def _error_text(frame: dict) -> str:
@@ -842,6 +845,7 @@ class OrcaChat:
     TREE_CACHE_S = 30.0  # worktree.list and repo.list change rarely
     SIDEBAR_CACHE_S = 120.0
     BOTS_CACHE_S = 30.0  # botsChanged re-reads sooner (orca_live bots_revision)
+    DETECTED_WAIT_S = 0.5
     MACHINE_CACHE_S = 300.0  # the machine's name changes almost never
     CATALOG_CACHE_S = 300.0
     CATALOG_READY_RETRY_S = 0.5
@@ -853,6 +857,9 @@ class OrcaChat:
         self._workspace_revision: tuple[str | None, int] | None = None
         self._sidebar_cache: tuple[float, dict, list[dict], list[dict], set[str]] | None = None
         self._organizer_cache: tuple[float, tuple | None, dict] | None = None
+        self._detected: dict[str, dict] = {}  # project -> its discovered worktrees, as last answered
+        self._detected_ask: asyncio.Task | None = None
+        self._detected_stale = False
         self._bots_cache: tuple[float, tuple | None, dict] | None = None
         self._bot_trees_cache: tuple[float, tuple | None, dict[str, dict]] | None = None
         self._bot_items_cache: tuple[float, tuple | None, dict[str, dict | None]] | None = None
@@ -890,11 +897,12 @@ class OrcaChat:
 
     async def list_tree(self, *, allowed: set[str] | None = None, selected: str | None = None,
                         lifecycle=None, hidden_chats=None, door: str | None = "fire", include_sidebar: bool = False,
-                        include_location: bool = False) -> dict:
+                        include_location: bool = False, later: Callable[[], None] | None = None) -> dict:
         """Three read-only list calls, joined (worktree and repo lists cached for 30 s). With a
         ``ChatLifecycle``: each workspace's closed chats and Orca's hidden workspaces too. With the
         engine's ``HiddenChats``: ``door``'s hidden chats in their own fold, and chats Orca closed on its
-        own side dropped from the set."""
+        own side dropped from the set. With ``later`` the closed chats and the hidden workspaces are the ones already
+        read, and it is called when newer ones have come (``ChatLifecycle.closed_so_far``, ``hidden_so_far``)."""
         live = orca_live.hub()
         snapshots = await self._tab_snapshots()
         revision = (live.state.runtime_id, live.state.workspace_revision) if live is not None else None
@@ -917,8 +925,12 @@ class OrcaChat:
                 lifecycle.forget_vault()
             self._open_tab_ids = open_ids
             try:
-                closed = await lifecycle.closed_by_workspace(self.rpc, open_ids, allowed)
-                hidden = await lifecycle.hidden_workspaces(self.rpc, worktrees, repos)
+                if later is not None:
+                    closed = lifecycle.closed_so_far(self.rpc, open_ids, allowed, later)
+                    hidden = lifecycle.hidden_so_far(self.rpc, worktrees, repos, later)
+                else:
+                    closed = await lifecycle.closed_by_workspace(self.rpc, open_ids, allowed)
+                    hidden = await lifecycle.hidden_workspaces(self.rpc, worktrees, repos)
                 known = {str(row.get("id")) for row in worktrees}
                 worktrees = [*worktrees, *(row for row in lifecycle.hidden_worktrees() if str(row.get("id")) not in known)]
             except (OrcaUnavailable, OrcaCallError):
@@ -970,14 +982,7 @@ class OrcaChat:
             names = ("status.get", "project.list", "projectHostSetup.list", "projectGroup.list", "folderWorkspace.list",
                      "worktree.lineageList", "ui.get", "settings.get")
             answers = dict(zip(names, await asyncio.gather(*(self._result(name, {}) for name in names))))
-            detected: dict[str, dict] = {}
-            for repo in repos:
-                repo_id = str(repo.get("id") or "")
-                try:
-                    detected[repo_id] = await self._result(
-                        "worktree.detectedList", {"repo": repo_id, "acceptRepoCatalogKind": True})
-                except OrcaCallError:
-                    continue  # that project's discovered worktrees stay unknown: no card for it, never a guess
+            self._detected_stale = True
             settings = dict(answers["settings.get"].get("settings") or {})
             settings.pop("agentDefaultEnv", None)  # the saved environment values never leave the engine (redact_result)
             reads = {
@@ -990,9 +995,9 @@ class OrcaChat:
                 "lineage": answers["worktree.lineageList"].get("lineage") or {},
                 "ui": answers["ui.get"].get("ui") or {},
                 "settings": settings,
-                "detectedByRepo": detected,
             }
             cached = self._organizer_cache = (time.monotonic(), revision, reads)
+        detected = await self._detected_so_far([str(repo.get("id") or "") for repo in repos])
         chat_order: dict[str, list[str]] = {}
         pane_chats: dict[str, str] = {}
         pane_terminals: dict[str, str] = {}
@@ -1031,8 +1036,29 @@ class OrcaChat:
             # (packages/orca-sidebar/src/card-agents.ts sleepMarks), once the census has come.
             window["statusSleep"] = {sid: self._sleep_fields(record) for sid, record in live.state.status.items()
                                      if isinstance(record, dict)}
-        return {**cached[2], "repos": repos, "worktrees": worktrees, "chatOrder": chat_order, "window": window,
+        return {**cached[2], "detectedByRepo": detected, "repos": repos, "worktrees": worktrees, "chatOrder": chat_order, "window": window,
                 "bots": await self._organizer_bots()}
+
+    async def _detected_so_far(self, repos: list[str]) -> dict[str, dict]:
+        """Each project's discovered worktrees, as last answered. Orca is asked one project after another, up to 8 s
+        each, and the panel doesn't wait for that: what comes later than DETECTED_WAIT_S is in the page's next read. A
+        project without an answer stays unknown: no card for it, never a guess."""
+        if self._detected_stale and (self._detected_ask is None or self._detected_ask.done()):
+            self._detected_ask = asyncio.create_task(self._read_detected(repos), name="fire-orca-detected-worktrees")
+        if self._detected_ask is not None:
+            await asyncio.wait({self._detected_ask}, timeout=self.DETECTED_WAIT_S)
+        return {repo: self._detected[repo] for repo in repos if repo in self._detected}
+
+    async def _read_detected(self, repos: list[str]) -> None:
+        self._detected_stale = False  # a newer read meanwhile marks it again, and the next page read asks
+        for repo in repos:
+            try:
+                self._detected[repo] = await self._result(
+                    "worktree.detectedList", {"repo": repo, "acceptRepoCatalogKind": True})
+            except OrcaCallError:
+                self._detected.pop(repo, None)
+            except OrcaUnavailable:
+                continue  # as last answered
 
     #: The fields of a terminal tab's agentStatus that date its agent's session (packages/orca-sidebar/src/card-agents.ts
     #: HostAgentStatus, read by Orca's resolveAgentSessionStartedAt); the rest of the status stays in the engine.
@@ -1534,8 +1560,13 @@ class OrcaChat:
             coid = client_operation_id()
             try:
                 await terminal_agents.send(self._result, self._tab_snapshots, handle, text)
+            except terminal_agents.SendRefused as exc:
+                return SendReceipt(ok=False, client_operation_id=coid, user_item_id="", error=str(exc), worded=True,
+                                   to_message_box=True)
             except (terminal_agents.AgentGone, TimeoutError) as exc:
                 return SendReceipt(ok=False, client_operation_id=coid, user_item_id="", error=str(exc), worded=True)
+            except (OrcaUnavailable, OrcaCallError) as exc:
+                return SendReceipt(ok=False, client_operation_id=coid, user_item_id="", error=str(exc))
             return SendReceipt(ok=True, client_operation_id=coid, user_item_id="", error=None)
         blocks: list[dict] = [{"type": "text", "text": text}]
         if attachments:

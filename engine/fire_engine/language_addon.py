@@ -127,7 +127,9 @@ def in_use(*, by_itself: bool = False) -> frozenset[str]:
     mine = frozenset(codes())
     if not mine:
         return mine
-    return (_of_recordings(added=False) if by_itself else _of_chats() | _of_recordings()) & mine
+    from fire_engine import chatterbox
+
+    return (chatterbox.own_languages(added=False) if by_itself else _of_chats() | chatterbox.own_languages()) & mine
 
 
 def _of_chats() -> frozenset[str]:
@@ -145,13 +147,6 @@ def _of_chats() -> frozenset[str]:
             entries = []
         known = _chats[path] = (stamp, frozenset(str(entry.get("language")) for entry in entries if isinstance(entry, dict)))
     return known[1]
-
-
-def _of_recordings(*, added: bool = True) -> frozenset[str]:
-    from fire_engine import chatterbox
-
-    return frozenset(chatterbox.voice_language(voice) for voice in chatterbox.voice_ids()
-                     if chatterbox.is_own(voice) and (added or not chatterbox.is_added(voice)))
 
 
 def names() -> list[str]:

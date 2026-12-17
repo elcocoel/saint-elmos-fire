@@ -1400,7 +1400,8 @@ export function OrcaPanel({
       </Fold>
     </div>
   );
-  if (!projectNavigation && !orcaMode) sections.push(nowSection);
+  // Until the app has given its chats, nobody knows what is working: the panel's one line says what it waits for.
+  if (!projectNavigation && !orcaMode && (tree || empty)) sections.push(nowSection);
   const firstProjectIndex = sections.length;
 
   /** A workspace's hidden and closed folds; the panel holds whether each is open, so they stay as they were while

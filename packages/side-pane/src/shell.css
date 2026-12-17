@@ -778,6 +778,8 @@
   background: var(--orca-tab-bar, var(--surface-card));
 }
 :root[data-phone] .fm-shell .fm-sash { display: none; }
+/* what shows past the page's edge (round the keyboard's corners, through its glass) is the message box's own surface */
+:root[data-phone] body { background: var(--surface-card); }
 /* the rail and the panel leave the row for the sheet, so the conversation keeps its own column (the panes' track) */
 :root[data-phone] .fm-shell .fm-main { grid-column: -2 / -1; }
 
@@ -862,6 +864,9 @@
   background: var(--surface-card);
 }
 :root[data-phone] .fm-shell .fm-usage-trigger { padding-block: 0; }
+/* no usage while typing: it steps aside with the voice controls (composer-fit.css), on the same terms */
+:root[data-phone][data-keyboard] .fm-shell .fm-usage-strip,
+:root[data-phone]:not([data-keyboard-led]) .fm-shell:has(.se-composer-textarea:focus) .fm-usage-strip { display: none; }
 
 /* Orca workspace controls, in the panel's existing row and menu surfaces. */
 .fm-workspace-tools {

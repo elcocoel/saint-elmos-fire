@@ -5,6 +5,7 @@
 // Changes (attachments A4): `name` for the chip's label (Fire's draft keeps `{path, name}`); a file that isn't an image
 // is a chip too until Orca's pills come (plan A10), so the kind is read from the extension here, as Orca reads it.
 // A11: `pendingLabel`, the words of a chip whose file is being converted rather than uploaded.
+// `failed`, a chip whose upload failed: it stays, with Retry, until it uploads or is removed.
 
 export type NativeChatComposerImageAttachment = {
   id: string;
@@ -16,6 +17,8 @@ export type NativeChatComposerImageAttachment = {
   previewUrl?: string;
   /** True while the file is still being uploaded. */
   pending?: boolean;
+  /** True once its upload failed: it has no path, and holds a send until it uploads or is removed. */
+  failed?: boolean;
   /** The file's name while it uploads: a dropped or picked file, not a pasted image. */
   pendingName?: string;
   /** Set on an attachment the draft names but can't send: the file to attach again. */

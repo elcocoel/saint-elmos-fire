@@ -27,6 +27,10 @@ ROLLOUT_ID = re.compile(r"([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.jsonl$"
 #: The chat earlier versions made by themselves when they connected: kept only where the person used it. (Their hidden
 #: "Fire check" chat, codex-check, isn't made or followed any more.)
 TALK,TALK_TITLE='codex-talk','Talk to Codex'
+#: A used chat whose thread Codex no longer has: what the chat says, and the choice a send brings up.
+LOST="Codex no longer has this conversation."
+LOST_NOTICE=LOST+" Your messages stay here. To start a new one, send a message."
+LOST_CHOICES=[{'id':'new','label':'Start a new one','kind':'approve','group':0},{'id':'no','label':'Not now','kind':'deny','group':0}]
 
 class CodexApp:
     agent='codex';name='Codex';version='unknown'
@@ -35,6 +39,9 @@ class CodexApp:
     def __init__(self,entry):
         global SETUP
         self.entry=entry;self.writable={};self.shared=set();self.own_turns=set();self.writing=set();self.paths={};self.chats=[];self.rpc=RPC();self.native={};self.turn_ids={};self.configs={};self.locks={};self.metadata={};self.projects={};self.unlisted=set()
+        #: used chats Codex has no thread for any more: their messages stay, and nothing is sent until the person chooses
+        #: a new conversation (start_over)
+        self.lost=set();self.started_over=lambda cid:None
         setup=(entry or {}).get('setup');SETUP=setup.get('chat') if isinstance(setup,dict) and setup.get('chat') else None
         for p in (CODEX_HOME/'sessions').glob('**/*'+SETUP+'.jsonl') if SETUP else ():
             q=json.loads(p.open().readline())['payload'];self.paths[SETUP]=p
@@ -94,6 +101,7 @@ class CodexApp:
                 try:r=await self.rpc.call('thread/resume',{'threadId':owned[cid],**args})
                 except RuntimeError as exc:
                     if 'no rollout found' not in str(exc):raise
+                    if self.written(cid):self.lost.add(cid);r={'thread':{'id':owned[cid]}}  # never a new thread behind old messages
             if unproven:  # Fire has no message in it; Codex knows whether anyone wrote there (no rollout, no preview: nobody)
                 thread=(r or {}).get('thread') or {}
                 if r is None or thread.get('preview')=='' and not thread.get('turns'):
@@ -161,8 +169,32 @@ class CodexApp:
                       {'id':'acceptForSession','label':'Accept for session','kind':'approve','group':1},
                       {'id':'decline','label':'Decline','kind':'deny','group':0},
                       {'id':'cancel','label':'Cancel','kind':'deny','group':1}]
+    async def start_over(self,chat):
+        """The person chose a new conversation for a chat Codex lost: a new thread, with the chat's own settings."""
+        r=await self.rpc.call('thread/start',{'model':self.configs[chat.id]['model'],'cwd':str(chat.folder),
+            'developerInstructions':BACKGROUND,**(await self.thread_args(chat.id))})
+        self.rpc.queues.pop(self.native[chat.id],None)
+        self.native[chat.id]=r['thread']['id'];self.rpc.queues[r['thread']['id']]=asyncio.Queue()
+        self.lost.discard(chat.id);self.started_over(chat.id)
+    async def archive(self,cid,archived):
+        """Close or reopen the chat's thread. One Codex no longer has closes and reopens here alone."""
+        if cid in self.lost:return
+        try:
+            await self.rpc.call('thread/archive' if archived else 'thread/unarchive',{'threadId':self.native[cid]})
+            if not archived:await self.rpc.call('thread/resume',{'threadId':self.native[cid],**(await self.thread_args(cid))})
+        except RuntimeError as exc:
+            if not re.search('no (archived )?rollout found',str(exc)) or not self.written(cid):raise
+            self.lost.add(cid)
     async def turn(self,chat,text,ask):
         async with self.locks.setdefault(chat.id,asyncio.Lock()):
+            if chat.id in self.lost:
+                call='new-conversation-'+uuid.uuid4().hex[:8];detail="It won't know the messages above."
+                yield {'tool':call,'name':'New conversation','input':detail,'state':'running','approval':True}
+                if await ask({'tool':call,'title':LOST+' Start a new one?','input':detail,'options':LOST_CHOICES})!='new':
+                    yield {'tool':call,'state':'denied','result':'Not started'}
+                    raise RuntimeError(LOST+' Your message was not sent.')
+                await self.start_over(chat)
+                yield {'tool':call,'state':'done','result':'Started'}
             shared=chat.id in self.shared
             if shared:await self.take(chat)
             try:
@@ -291,9 +323,11 @@ class CodexBridge(Bridge):
                 if saved.exists():
                     old=json.loads(saved.read_text());self.host.states[l.channel]=old;old['config']={'schema':self.app.settings,'values':self.app.configs[l.chat.id]}
                     if old.get('activeTurn'):self.host.emit(l.channel,{'type':'chat/turnCancelled','turnId':old['activeTurn']['id'],'duration':0})
+                    self.say_lost(l)
                 self._status(l)
         self.queue=QueueControl(self)
         self.lifecycle=Lifecycle(self)
+        self.app.started_over=self.started_over
         self.files=Files(self)
         self.app.files=self.files
         self.navigation=Navigation(self)
@@ -305,6 +339,21 @@ class CodexBridge(Bridge):
         self.app.rpc.observe = self.native_event
         self.host.spawn(self.follow_rollouts())
         self.host.spawn(self.follow_catalogue())
+    def say_lost(self,live):
+        """One plain line in a chat whose thread Codex no longer has; gone again if Codex has it back."""
+        cid=live.chat.id;turn='lost-'+self.app.native[cid];state=self.host.states[live.channel]
+        said=any(t['id']==turn for t in state.get('turns') or [])
+        if cid not in self.app.lost:
+            if said:state['turns']=[t for t in state['turns'] if t['id']!=turn]
+            return
+        if said:return
+        self.host.emit(live.channel,{'type':'chat/turnStarted','turnId':turn,'startedAt':now_iso(),
+            'message':{'text':LOST_NOTICE,'origin':{'kind':'systemNotification'}}})
+        self.host.emit(live.channel,{'type':'chat/turnComplete','turnId':turn,'duration':0})
+        self.persist(live)
+    def started_over(self,cid):
+        self.lifecycle.save_registry()
+        self.host.update_session('ahp-session:/'+cid,{'_meta':{'saint-elmo/agentRef':{'agent':self.app.agent,'id':self.app.native[cid]}}})
     def _summary(self,chat,status,word):
         out=super()._summary(chat,status,word)
         meta=self.app.metadata.get(self.app.native.get(chat.id, chat.id), {})
@@ -457,7 +506,8 @@ class CodexBridge(Bridge):
             if live is None or live.chat.read_only:return self.host.reject(conn,channel,action,seq,'Only bridge-owned chats can be renamed.')
             title=action.get('title')
             if not isinstance(title,str) or not title.strip():return self.host.reject(conn,channel,action,seq,'A title is required.')
-            try:await self.app.rpc.call('thread/name/set',{'threadId':self.app.native[live.chat.id],'name':title})
+            try:
+                if live.chat.id not in self.app.lost:await self.app.rpc.call('thread/name/set',{'threadId':self.app.native[live.chat.id],'name':title})
             except Exception as exc:return self.host.reject(conn,channel,action,seq,str(exc))
             self.host.accept(conn,channel,action,seq);live.chat.title=title
             self.host.emit(live.session,{'type':'session/chatUpdated','chat':live.channel,'changes':{'title':title}})
@@ -468,12 +518,9 @@ class CodexBridge(Bridge):
             except Exception as exc:return self.host.reject(conn,channel,action,seq,"Codex didn't let Fire continue this chat: "+str(exc))
         if live and not live.chat.read_only and action.get('type')=='chat/isArchivedChanged':
             if self.host.states[channel].get('activeTurn'):return self.host.reject(conn,channel,action,seq,'Use Close with Stop for a running chat.')
-            try:
-                native=self.app.native[live.chat.id]
-                await self.app.rpc.call('thread/archive' if action['isArchived'] else 'thread/unarchive',{'threadId':native})
-                if not action['isArchived']:await self.app.rpc.call('thread/resume',{'threadId':native,**(await self.app.thread_args(live.chat.id))})
+            try:await self.app.archive(live.chat.id,action['isArchived'])
             except Exception as exc:return self.host.reject(conn,channel,action,seq,str(exc))
-            self.host.accept(conn,channel,action,seq);self._status(live);self.persist(live);self.lifecycle.save_registry();return
+            self.host.accept(conn,channel,action,seq);self.say_lost(live);self._status(live);self.persist(live);self.lifecycle.save_registry();return
         if live and not live.chat.read_only and action.get('type') in ('chat/inputAnswerChanged','chat/inputCompleted'):
             key=(channel,action.get('requestId'));future=self.input_waiting.get(key)
             if future is None or future.done():return self.host.reject(conn,channel,action,seq,'This question is no longer waiting.')
@@ -493,7 +540,7 @@ class CodexBridge(Bridge):
             try:
                 # The Permissions control sets sandbox and approvals together (the mission's folders still added)
                 mode=cfg.get('permissions');policy=permissions.sandbox_policy(mode,self.app.writable.get(live.chat.id),getattr(self.app,'own',{}))
-                await self.app.rpc.call('thread/settings/update',{'threadId':self.app.native[live.chat.id],'model':cfg['model'],'effort':cfg['effort'],
+                if live.chat.id not in self.app.lost:await self.app.rpc.call('thread/settings/update',{'threadId':self.app.native[live.chat.id],'model':cfg['model'],'effort':cfg['effort'],
                     **permissions.turn_args(mode),**({'sandboxPolicy':policy} if policy else {}),
                     'serviceTier':'priority' if cfg.get('speed')=='fast' else 'default','collaborationMode':{'mode':cfg.get('mode','default'),'settings':{'model':cfg['model'],'reasoning_effort':cfg['effort']}}})
             except Exception as exc:return self.host.reject(conn,channel,action,seq,str(exc))

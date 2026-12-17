@@ -150,7 +150,7 @@ import { newSurfaceTabId } from '@elmo/surface/bridge';
 import { paneCensus } from './pane-census';
 import { chatWorking } from '@elmo/composer-voice/chat-working';
 import { CrewContext, mergeLiveCrew, useCrewPoll } from '@elmo/orca-client/crew';
-import { ORCA_HOME, pickHome, usePickedHome } from '@elmo/orca-client/homes';
+import { appNameOf, appsOnScreen, ORCA_HOME, pickHome, usePickedHome } from '@elmo/orca-client/homes';
 import { useTreeScope } from '@elmo/orca-client/tree-scope';
 import { ScopeEmpty, useScopeAdmits } from './scope-empty';
 import { homeOfId } from '@elmo/orca-client/offers';
@@ -296,6 +296,11 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
   const onScreen = useMemo(() => Object.values(everyPane as SplitState['groups'])
     .map((group) => group.activeTabId)
     .filter((id): id is string => isChatTab(id) && !isAgentTab(id)), [everyPane]);  // a terminal agent has no journal
+  // Which apps are on screen, the active pane's first: the engine connects those first.
+  useEffect(() => {
+    const appOf = (id: string) => homeOfId(id) ?? ORCA_HOME;
+    appsOnScreen([...(connected ? [appOf(connected)] : []), pickedApp, ...onScreen.map(appOf)]);
+  }, [connected, onScreen, pickedApp]);
   const live = useOrcaLive(liveEnabled, onScreen, legacy ? refreshTree : undefined);
   const rawTree = useMemo(() => liveTree(polledTree, live.statuses, live.journals), [polledTree, live.statuses, live.journals]);
   const windowAgentWorking = useMemo(() => windowCapability('window.agentWork')
@@ -1354,7 +1359,7 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
     const claim = claimIn(windowGroups, key);
     if (!claim) return '';
     const workspace = claim.kind === 'bot' ? claim.homeWorkspaceKey : claim.workspaceKey;
-    return groupNames?.get(workspace) ?? workspace;
+    return groupNames?.get(workspace) ?? appNameOf(workspace);
   };
   const renderGroup = (key: string): ReactNode => {
     const claim = claimIn(windowGroups, key);

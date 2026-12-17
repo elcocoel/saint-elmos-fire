@@ -751,7 +751,7 @@ def test_an_empty_audio_frame_is_nothing(audio):
     assert run(scenario()) == []
 
 
-def test_a_failed_transcription_is_a_fault_and_the_rest_is_sent(unsure):
+def test_a_failed_transcription_is_a_fault_and_the_rest_goes_to_the_message_box(unsure):
     async def scenario():
         async with Session(RuntimeError("the ears broke"), WORDS) as s:
             await s.send("start")
@@ -766,7 +766,8 @@ def test_a_failed_transcription_is_a_fault_and_the_rest_is_sent(unsure):
     assert s.named("pipeline_fault") == [{
         "event": "pipeline_fault", "stage": "stt", "recoverable": True,
         "detail": "transcription failed for one segment; utterance may be incomplete"}]
-    assert s.sent == [WORDS]
+    assert s.sent == []
+    assert [(f["outcome"], f["text"]) for f in s.named("utterance")] == [("draft", WORDS)]
 
 
 def test_32_segments_wait_for_the_ears_and_the_next_is_dropped(unsure, caplog):

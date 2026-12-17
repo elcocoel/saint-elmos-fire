@@ -10,7 +10,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { watchView } from '@elmo/ui/view-changes';
-import { setOffers } from './offers';
+import { homeOfId, setOffers } from './offers';
 import { engineFetch, engineJson, engineRequest, failedRequest, requestLine, unreadableAnswer } from './request-error';
 
 export type HomeSection = Readonly<{
@@ -175,6 +175,48 @@ export function pickHome(id: string): void {
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
+}
+
+/** The name of a chat's (or workspace's) app, for a place that has no name of its own for it yet: an id is never shown. */
+export function appNameOf(id: string): string {
+  const app = homeOfId(id) ?? ORCA_HOME;
+  return lastHomes.find((home) => home.id === app)?.name
+    ?? app.split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+}
+
+/** The agent whose icon a chat's app has on the rail, for a chat whose own agent isn't known yet. */
+export function appAgentOf(id: string): string {
+  const app = homeOfId(id) ?? ORCA_HOME;
+  return lastHomes.find((home) => home.id === app)?.agent ?? app;
+}
+
+/** A chat's app and whether it is connected now; null until the engine has said where the apps stand. */
+export function useAppOfChat(id: string | null): { name: string; connected: boolean } | null {
+  const { homes, loaded } = useHomes(!!id);
+  if (!id || !loaded) return null;
+  const app = homeOfId(id) ?? ORCA_HOME;
+  return { name: appNameOf(id), connected: homes.some((home) => home.id === app && home.state === 'connected') };
+}
+
+let shownApps: readonly string[] = [];
+
+/** The apps on screen, the active pane's first: the engine connects those first (POST /api/homes/front). Sent when it
+ *  changes, never on a timer. An engine from before it answers 404, and nothing depends on the answer. */
+export function appsOnScreen(apps: readonly string[], fetcher: Fetch = fetch): void {
+  const next = [...new Set(apps)];
+  if (!next.length || next.join() === shownApps.join()) return;
+  shownApps = next;
+  sendFront({ apps: next }, fetcher);
+}
+
+/** The user clicked an app that isn't connected yet: it goes before everything else, at once. */
+export function connectNow(id: string, fetcher: Fetch = fetch): void {
+  sendFront({ apps: [id, ...shownApps.filter((app) => app !== id)], clicked: true }, fetcher);
+}
+
+function sendFront(body: { apps: readonly string[]; clicked?: boolean }, fetcher: Fetch): void {
+  void Promise.resolve(fetcher('/api/homes/front', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body) })).catch(() => {});
 }
 
 export function usePickedHome(): string {

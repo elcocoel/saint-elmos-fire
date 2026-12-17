@@ -32,6 +32,7 @@ from pathlib import Path
 
 from fire_engine.homes.supervisor import ID, Homes, _folder, chat_id, split_chat_id
 from fire_engine.orca_chat import OrcaCallError
+from saint_elmo_kit.ahp_reducers import IS_ARCHIVED
 
 logger = logging.getLogger(__name__)
 
@@ -106,6 +107,7 @@ class Layers:
         #: Fire's own default model and effort per app (fire_engine/app_defaults.py), applied at every new chat.
         self.defaults = defaults
         self._closed: dict[str, tuple[float, dict[str, list[dict]]]] = {}
+        self._closed_last: dict[str, dict[str, list[dict]]] = {}  # the last answer, kept when the one above goes
         #: Paths a home's attachment store gave back (attachmentUploadCommit), per chat: the only ones read back as
         #: attachments (Orca's routes read only its own store; a home's is wherever the home keeps it).
         self.stored: dict[str, set[str]] = {}
@@ -411,8 +413,14 @@ class Layers:
         channel = await self._channel(home, session_id)
         await self._ask(home_id, home, "x-saint-elmo/reopen", {"channel": channel})
         self._closed.pop(home_id, None)
+        for rows in self._closed_last.get(home_id, {}).values():  # open again now, whenever the next list comes
+            rows[:] = [row for row in rows if row["sessionId"] != session_id]
         logger.info("reopen: %s", session_id)
         return {"ok": True, "sessionId": session_id}
+
+    def closed_so_far(self, home_id: str) -> dict[str, list[dict]] | None:
+        """The closed chats as the app last gave them, however old; None: it hasn't yet."""
+        return self._closed_last.get(home_id)
 
     def invalidate_closed(self, home_id: str) -> None:
         self._closed.pop(home_id, None)
@@ -444,11 +452,27 @@ class Layers:
                     "messageCount": row.get("messageCount") if isinstance(row.get("messageCount"), int) else None,
                     "model": row.get("model"), "selectable": row.get("selectable") is not False, "home": home_id})
         self._closed[home_id] = (time.monotonic(), out)
+        self._closed_last[home_id] = out
         return out
 
     async def fill_tree(self, home_id: str, tree: dict, *, max_age: float = CLOSED_TTL_S) -> dict:
         """The home's tree with each workspace's closed fold filled, its closed chats out of the open rows, and a chat
         carried on here marked with the chat it continues (``continues``, the panel's id)."""
+        return self._filled(home_id, tree, await self.closed(home_id, max_age=max_age))
+
+    def fill_so_far(self, home_id: str, tree: dict) -> dict:
+        """``fill_tree`` at once, with the closed chats as last read. Before the app has listed them, a chat its own
+        row says is archived stays out of the open ones, so no row shown goes again when the list comes."""
+        closed = self.closed_so_far(home_id)
+        if closed is None and self.homes.allows(home_id, "closeReopen"):
+            home = self.homes.connected(home_id)
+            for project in tree.get("projects") or []:
+                for workspace in project.get("workspaces") or []:
+                    workspace["chats"] = [row for row in workspace.get("chats") or [] if not
+                                          int((self._summary(home, row["sessionId"]) or {}).get("status") or 0) & IS_ARCHIVED]
+        return self._filled(home_id, tree, closed or {})
+
+    def _filled(self, home_id: str, tree: dict, closed: dict[str, list[dict]]) -> dict:
         home = self.homes.connected(home_id)
         if home is not None:
             for project in tree.get("projects") or []:
@@ -458,7 +482,6 @@ class Layers:
                         source = ((summary or {}).get("_meta") or {}).get("saint-elmo/continues")
                         if isinstance(source, str) and source.startswith("ahp-session:/"):
                             row["continues"] = chat_id(home_id, source)
-        closed = await self.closed(home_id, max_age=max_age)
         if not closed:
             return tree
         gone = {row["sessionId"] for rows in closed.values() for row in rows}

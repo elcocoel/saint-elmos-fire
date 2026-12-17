@@ -50,21 +50,22 @@ export async function trashEntries(workspace: string, signal?: AbortSignal) {
   return entries.sort((first, second) => second.trashedAt - first.trashedAt);
 }
 
-export async function moveToTrash(workspace: string, entries: Entry[], moved: (entry: Entry) => void, command = 'files.rename') {
+export async function moveToTrash(workspace: string, entries: Entry[], moved: (entry: Entry, trashed: TrashEntry) => void, command = 'files.rename') {
   await trashRoot(workspace, true);
   for (const entry of entries) {
     const { path, isDirectory } = entry;
     if (!isRelative(path) || isTrashPath(path)) throw new Error('Invalid workspace file');
-    const bin = join(ROOT, crypto.randomUUID());
+    const trashed: TrashEntry = { id: crypto.randomUUID(), name: basename(path), path, isDirectory, trashedAt: Date.now() };
+    const bin = join(ROOT, trashed.id);
     await fileCommand(workspace, 'files.createDirNoClobber', { relativePath: bin });
     // Publish the receipt first. If a move's response is lost, listing can
     // still discover the original path from the receipt beside the payload.
     await fileCommand(workspace, 'files.write', {
       relativePath: join(bin, 'receipt.json'),
-      content: JSON.stringify({ path, isDirectory, trashedAt: Date.now() }),
+      content: JSON.stringify({ path, isDirectory, trashedAt: trashed.trashedAt }),
     });
     await fileCommand(workspace, command, { oldRelativePath: path, newRelativePath: join(bin, 'item') });
-    moved(entry);
+    moved(entry, trashed);
   }
 }
 

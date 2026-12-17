@@ -38,6 +38,7 @@ import {
 import { createWidgetRegistry, WidgetDock } from '@/shared/widget-shell';
 import { orcaChatEndpoint, useSwitchBoardWindow } from '@/viewmodels/useSwitchBoardVM';
 import { useChatWatch } from '@elmo/orca-client/useChatWatch';
+import { appNameOf, useAppOfChat } from '@elmo/orca-client/homes';
 import { ChatRailHost, useChatNavigator, type ChatNavigator } from '@elmo/side-pane/ChatNavigator';
 import { OrcaLiveContext, useOrcaComposer } from '@elmo/orca-client/orca-live';
 import { chatAction, type RecoveryOptions } from '@elmo/orca-client/chat-requests';
@@ -168,7 +169,7 @@ function watchedAgent(agentViews: FloorViewModel['agentViews'], sessionId: strin
   const endpoint = orcaChatEndpoint(sessionId);
   const known = agentViews.find((agent) => agent.endpoint === endpoint);
   if (known) return known;
-  const label = chat?.agent || chat?.title || sessionId;
+  const label = chat?.agent || chat?.title || appNameOf(sessionId);
   return {
     endpoint,
     agentId: sessionId,
@@ -329,6 +330,11 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
   const discardHeard = useCallback((rowId: string) => discardHeardIn(sessionId ?? '', rowId), [discardHeardIn, sessionId]);
   const turns = laneTurns ?? watchTurns;
   const placeKey = sessionId ?? vm.conversationKey;
+  // With no rows to draw: the chat is empty only when the lane or the feed has said so. Until then, its app isn't
+  // connected yet, or its text is on its way.
+  const known = !sessionId || (fromLane ? vm.selectedOrcaChatId === sessionId : watch.ready && !watch.error);
+  const app = useAppOfChat(known ? null : sessionId);
+  const emptyLine = known ? undefined : app && !app.connected ? `This chat opens when ${app.name} is connected.` : '';
 
   // Everything the rail and transcript take keeps its identity while what it comes from is unchanged, so PaneTranscript
   // draws again only for this pane's own reasons, not for every commit of the window's view model (a focus change makes
@@ -400,6 +406,7 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
         agent={agent}
         turns={turns}
         freshSession={live && vm.freshSessionId !== null}
+        emptyLine={emptyLine}
         runtime={live ? vm.runtime : EMPTY_SESSION_RUNTIME_STATE}
         missions={live ? missions : EMPTY_MISSIONS}
         allAgents={live ? vm.agentViews : watchedAgents}

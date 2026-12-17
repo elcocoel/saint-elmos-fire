@@ -57,6 +57,7 @@ scope.EventSource = FakeEventSource;
 // `close`), so the page never opens the stream above. Without one it opens it at once.
 scope.WebSocket = undefined;
 
+const UNHEARD = "Part of that wasn't heard.";
 const PANES = ['one', 'two', 'three'].map((name, n) => ({
   sessionId: `claude_${n}1111111_2222_3333_4444_555555555555`, title: name, agent: 'claude', worktree: 'w', state: 'idle',
 }));
@@ -82,11 +83,12 @@ const { useWithSelectedDraft } = await import('../src/draft-store.ts');
 const { withVoiceHome } = await import('../src/voice-home.ts');
 
 // ── the scripted voice session ──────────────────────────────────────────────
-type Session = { sent: string[]; log: string[]; flushed?: () => void; callbacks: Record<string, (...args: unknown[]) => void> };
+type Session = { sent: string[]; log: string[]; flushed?: () => void; callbacks: Record<string, (...args: unknown[]) => void>;
+  wire?: { decodeInbound?: (frame: Record<string, unknown>) => unknown } };
 const sessions: Session[] = [];
 let accepts = true;
-function createSession(_dial: unknown, _endpoint: string, _key: unknown, callbacks: Session['callbacks']) {
-  const session: Session = { sent: [], log: [], callbacks };
+function createSession(_dial: unknown, _endpoint: string, _key: unknown, callbacks: Session['callbacks'], options?: { wire?: Session['wire'] }) {
+  const session: Session = { sent: [], log: [], callbacks, wire: options?.wire };
   sessions.push(session);
   const quiet = () => {};
   return Object.assign(session, {
@@ -170,6 +172,11 @@ async function open() {
     hear: (session: Session, text: string, final = false, utterance = 'voice-input:a') => act(async () => {
       session.callbacks.onText!('operator', text, final, { correlationKey: utterance });
     }),
+    /** The engine's word that a stretch wasn't heard: the words that were, for the chat's box (none in dictation). */
+    unheard: (session: Session, text: string, pane = 0, utterance = 'voice-input:a') => act(async () => {
+      session.wire!.decodeInbound!({ event: 'utterance', correlationKey: utterance, chat: PANES[pane]!.sessionId, outcome: 'draft', text, reason: UNHEARD });
+    }),
+    rows: (pane = 0) => vm.heardRowsFor(PANES[pane]!.sessionId).map((row) => row.content),
     /** The detector: `speaking`, `stopping` in a pause (the last words may still be being transcribed), `quiet` when
      *  the turn has ended. */
     state: (session: Session, state: 'speaking' | 'stopping' | 'quiet') => act(async () => { session.callbacks.onState!(state); }),
@@ -542,4 +549,73 @@ scenario('push to talk: a typed send right after the release leaves the hold alo
   await page.key('keydown');
   await page.key('keyup');
   assert.deepEqual(voice.log, ['flush', 'flush']);
+});
+
+// ── a stretch that wasn't heard ─────────────────────────────────────────────
+for (const mode of ['conversation', 'push-to-talk'] as const) {
+  scenario(`${mode}: part of it wasn't heard: the rest waits in the message box, said once, and is sent once`, async (page) => {
+    await page.mode(mode);
+    const { voice } = page;
+    if (mode === 'push-to-talk') { await page.key('keydown'); await page.key('keyup'); }
+    await page.hear(voice, 'what was heard', true);
+    await page.unheard(voice, 'what was heard');
+    await settle();
+    assert.deepEqual(page.boxes(), ['what was heard', '', '']);
+    assert.deepEqual(page.rows(), [], 'no row says it is on its way');
+    assert.equal(vm.error, UNHEARD);
+    assert.deepEqual(voice.sent, [], 'nothing goes by itself');
+    await page.send();
+    assert.deepEqual(voice.sent, ['what was heard']);
+    assert.deepEqual(page.boxes(), ['', '', '']);
+    await page.pane(1);
+    await page.pane(0);
+    assert.deepEqual(page.boxes(), ['', '', ''], 'sent words do not come back');
+    assert.notEqual(vm.error, UNHEARD, 'nor does the reason');
+  });
+
+  scenario(`${mode}: part of it wasn't heard, with another pane in front: the words are in the box of the pane it began in`, async (page) => {
+    await page.mode(mode);
+    const { voice } = page;
+    if (mode === 'push-to-talk') await page.key('keydown');
+    else await page.hear(voice, 'what was');
+    await page.pane(1);
+    if (mode === 'push-to-talk') await page.key('keyup');
+    await page.hear(voice, 'what was heard', true);
+    await settle();
+    assert.notEqual(page.voice, voice);
+    await page.unheard(page.voice, 'what was heard'); // the door's next socket brings it
+    await settle();
+    assert.deepEqual(page.boxes(), ['what was heard', '', '']);
+    assert.notEqual(vm.error, UNHEARD, 'and it is said there, not here');
+    await page.pane(0);
+    assert.equal(vm.error, UNHEARD);
+  });
+}
+
+scenario('dictation: part of it wasn\'t heard: its words stay as they are, and it is said', async (page) => {
+  const { voice } = page;
+  await page.hear(voice, 'what was heard');
+  await page.hear(voice, 'what was heard', true);
+  await page.unheard(voice, '');
+  await settle();
+  assert.deepEqual(page.boxes(), ['what was heard', '', '']);
+  assert.equal(vm.error, UNHEARD);
+  await page.send();
+  await page.pane(1);
+  assert.deepEqual(page.boxes(), ['', '', '']);
+});
+
+scenario('the Dictate shortcut: part of it wasn\'t heard: the same', async (page) => {
+  await act(async () => { vm.stopListening(); vm.setVoiceMode('conversation'); });
+  await act(async () => { vm.toggleComposerDictation(); });
+  await settle();
+  const { voice } = page;
+  await page.hear(voice, 'what was heard');
+  await act(async () => { vm.toggleComposerDictation(); });
+  await page.hear(voice, 'what was heard', true);
+  await page.unheard(voice, '');
+  await page.flushed(voice);
+  await settle();
+  assert.deepEqual(page.boxes(), ['what was heard', '', '']);
+  assert.equal(vm.error, UNHEARD);
 });

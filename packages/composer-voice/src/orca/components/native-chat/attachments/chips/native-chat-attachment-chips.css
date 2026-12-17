@@ -116,6 +116,9 @@
 .fm-chip-unavailable-words { display: flex; min-width: 0; flex-direction: column; font: var(--type-item); }
 .fm-chip-name { color: var(--text-primary); }
 .fm-chip-hint { color: var(--type-item-secondary-tone); }
+/* Retry on a failed upload: the hint's own line, as the notices' links (.fm-notice-link). */
+.fm-chip-retry { padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-primary); font: inherit; text-decoration: underline; cursor: pointer; }
+.fm-chip-retry:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
 
 .fm-chip-viewer-fallback {
   display: flex;

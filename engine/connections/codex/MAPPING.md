@@ -128,7 +128,8 @@ editor are managed by its scheduler and private desktop service calls.
 Fire runs no check on it (zero rules): it's on when it answers. Connecting
 starts no thread: Fire shows the person's own chats, and New chat starts one. The "Talk to Codex" chat earlier versions
 started stays where someone wrote in it; an unused one, and the hidden "Fire check" chat, are only left out of Fire's
-list (state/codex/unlisted.json). engine/tests/test_connections.py starts this bridge against a fake Codex.
+list (state/codex/unlisted.json). A used chat whose thread Codex no longer has ("no rollout found") keeps its messages
+and says so; a send asks whether to start a new conversation there, and only a yes starts one. engine/tests/test_connections.py starts this bridge against a fake Codex.
 
 Disconnect from the rail removes homes/codex.json; the "+" card connects it again. Runtime state and native stderr
 live in <Fire folder>/state/codex/, never beside the shipped code. Fire starts and supervises bridge.py

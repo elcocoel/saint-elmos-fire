@@ -36,6 +36,16 @@ class AgentGone(RuntimeError):
     """The terminal agent's tab is no longer open in its app."""
 
 
+class SendRefused(RuntimeError):
+    """Orca would not put the text into the agent's terminal; the message says why."""
+
+
+#: Orca's reasons for refusing a guarded terminal.send (runtime-terminal-send-contract.ts ``refusedReason``), in words.
+REFUSED = {"no-agent": "The agent has stopped", "permission": "The agent is asking for permission",
+           "approval-unseen": "The agent may be asking for permission"}
+REFUSED_OTHER = "The agent's terminal is not taking messages now"
+
+
 def chat_id(handle: str) -> str:
     return PREFIX + handle
 
@@ -280,12 +290,22 @@ async def wait_ready(rpc_call, snapshots, handle: str, *, timeout_s: float = REA
         await asyncio.sleep(READY_POLL_S)
 
 
+async def _type(rpc_call, handle: str, text: str, refused: str) -> None:
+    """Text into the agent's PTY, only while an agent runs there and asks no permission: Orca checks both as it writes
+    (``requireAgentStatus``), so nothing lands on a bare shell or answers a prompt. An Orca too old for the check ignores
+    the field. SendRefused, ending in ``refused``, when Orca did not take it."""
+    result = await rpc_call("terminal.send", {"terminal": handle, "text": text, "requireAgentStatus": "sendable"})
+    sent = result.get("send") or {}
+    if sent.get("accepted") is False:
+        raise SendRefused(f"{REFUSED.get(sent.get('refusedReason'), REFUSED_OTHER)}, so your message {refused}.")
+
+
 async def send(rpc_call, snapshots, handle: str, text: str) -> None:
     """Fire's composer or voice into the agent's PTY: once it is ready, the words as one bracketed paste, then Enter."""
     await wait_ready(rpc_call, snapshots, handle)
-    await rpc_call("terminal.send", {"terminal": handle, "text": PASTE_START + text + PASTE_END})
+    await _type(rpc_call, handle, PASTE_START + text + PASTE_END, "was not sent")
     await asyncio.sleep(0.05)  # a paste, then a key: a TUI that tells a paste burst from typing sees them apart
-    await rpc_call("terminal.send", {"terminal": handle, "text": ENTER})
+    await _type(rpc_call, handle, ENTER, "is typed in its terminal but not sent")
 
 
 async def interrupt(rpc_call, handle: str) -> None:

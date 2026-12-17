@@ -314,7 +314,8 @@ def mount(app: FastAPI, lane: ChatLane, history) -> NamedPaths:
         if not isinstance(paths, list):
             return _error("A staged set needs its paths.", 400)
         pending = _int(body.get("pending")) if body.get("pending") is not None else 0
-        return {"ok": True, "staged": staged.stage(chat, paths, pending or 0)}
+        failed = _int(body.get("failed")) if body.get("failed") is not None else 0
+        return {"ok": True, "staged": staged.stage(chat, paths, pending or 0, failed or 0)}
 
     # Local links: where a chat's file link points, and Orca's ways to open it (file_links.py).
     file_links.mount(app, lane, named, refused)

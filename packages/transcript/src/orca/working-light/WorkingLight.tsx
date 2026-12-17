@@ -81,7 +81,10 @@ export function WorkingLight({ on }: { on: boolean }) {
 function standOnComposer(box: HTMLElement, body: HTMLElement): () => void {
   let dock: Element | null = null;
   const place = () => {
-    const under = dock ? Math.max(0, body.getBoundingClientRect().bottom - dock.getBoundingClientRect().top) : 0;
+    // Where the composer stands, not where it is drawn while it moves with a phone's keyboard (side-pane/typing-motion.ts).
+    let moved = 0;
+    for (let node = dock; node && node !== body; node = node.parentElement) moved += new DOMMatrixReadOnly(getComputedStyle(node).transform).m42;
+    const under = dock ? Math.max(0, body.getBoundingClientRect().bottom - dock.getBoundingClientRect().top + moved) : 0;
     box.style.setProperty('--fm-light-under', `${under}px`);
   };
   const size = new ResizeObserver(place);

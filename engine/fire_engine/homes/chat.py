@@ -115,6 +115,8 @@ class HomesChat:
         self._orca = orca
         self._homes = homes
         self._crews: dict[str, tuple[float, dict]] = {}
+        self._crews_last: dict[str, dict] = {}  # each home's last answer, kept while a newer one is on its way
+        self._crew_links: dict[str, tuple[object, bool]] = {}  # home -> the connection asked on, and whether it answers
         #: The engine's Layers (doors.py sets it): its defaults per app mark and pin the chat's default model/effort.
         self.layers = None
 
@@ -270,37 +272,69 @@ class HomesChat:
         ``{<home>~<id>: CrewSnapshot}``, every id in the rows mapped to ``<home>~<id>``, rows marked source "home"."""
         out: dict[str, dict] = {}
         for home_id in list(self._homes.homes):
-            home = self._homes.connected(home_id)
-            if home is None or not self._homes.allows(home_id, "crew"):
-                continue
-            cached = self._crews.get(home_id)
-            if cached is None or time.monotonic() - cached[0] >= max_age:
-                cached = (time.monotonic(), await self._home_crew(home_id, home))
-                self._crews[home_id] = cached
-            out.update(cached[1])
+            out.update(await self.home_crews(home_id, max_age=max_age))
         return out
 
+    async def home_crews(self, home_id: str, *, max_age: float = CREW_TTL_S) -> dict[str, dict]:
+        """One home's part of ``crews``."""
+        home = self._homes.connected(home_id)
+        if home is None or not self._homes.allows(home_id, "crew"):
+            return {}
+        cached = self._crews.get(home_id)
+        if cached is None or time.monotonic() - cached[0] >= max_age:
+            cached = self._crews[home_id] = (time.monotonic(), await self._home_crew(home_id, home))
+            self._crews_last[home_id] = cached[1]
+        return cached[1]
+
+    def crews_so_far(self) -> dict[str, dict]:
+        """``crews`` as the connected homes last answered, at once: names don't wait for who runs whom."""
+        return {chat: snapshot for home_id, crew in self._crews_last.items()
+                if self._homes.connected(home_id) is not None and self._homes.allows(home_id, "crew")
+                for chat, snapshot in crew.items()}
+
     async def _home_crew(self, home_id: str, home) -> dict[str, dict]:
-        listed = [uri for uri, summary in home.link.sessions.items()
+        """Every listed chat is asked, a few at a time. When the first few leave the question unanswered, the app isn't
+        asked again for as long as this connection lasts: waiting out every chat's question took 37 s at a start."""
+        link = home.link
+        asked, answers_here = self._crew_links.get(home_id, (None, False))
+        if asked is link and not answers_here:
+            return {}
+        listed = [uri for uri, summary in link.sessions.items()
                   if uri.startswith("ahp-session:/") and not ((summary or {}).get("_meta") or {}).get("saint-elmo/check")]
         gate = asyncio.Semaphore(CREW_AT_ONCE)
+        silent = object()
 
         async def ask(uri: str):
             # One chat per session (the contract): ahp-session:/<id> holds ahp-chat:/<id>.
             channel = "ahp-chat:/" + uri.split(":/", 1)[1]
             async with gate:
                 try:
-                    answer = await asyncio.wait_for(home.link.client.request("x-saint-elmo/crew", {"channel": channel}),
+                    answer = await asyncio.wait_for(link.client.request("x-saint-elmo/crew", {"channel": channel}),
                                                     CREW_TIMEOUT_S)
+                except TimeoutError:
+                    return uri, silent
                 except Exception as exc:  # a busy or refusing chat: no crew rather than a wrong one
                     logger.info("homes: %s did not answer the crew of %s (%s)", home_id, uri, exc)
                     return uri, None
             return uri, answer
 
-        answers = await asyncio.gather(*(ask(uri) for uri in listed[:CREW_MAX_CHATS]))
+        listed = listed[:CREW_MAX_CHATS]
+        answers = await asyncio.gather(*(ask(uri) for uri in listed[:CREW_AT_ONCE]))
+        if answers and all(answer is silent for _, answer in answers):
+            if asked is link:  # it did answer before: busy now, so what it last said stands
+                return self._crews_last.get(home_id, {})
+            self._crew_links[home_id] = (link, False)
+            logger.warning("homes: %s leaves the question who runs whom unanswered; not asked again on this connection",
+                           home_id)
+            return {}
+        self._crew_links[home_id] = (link, True)
+        answers += await asyncio.gather(*(ask(uri) for uri in listed[CREW_AT_ONCE:]))
+        unanswered = sum(answer is silent for _, answer in answers)
+        if unanswered:
+            logger.info("homes: %s did not answer the crew of %s of %s chats", home_id, unanswered, len(answers))
         out: dict[str, dict] = {}
         for uri, answer in answers:
-            snapshot = _crew_in_panel_ids(home_id, answer)
+            snapshot = _crew_in_panel_ids(home_id, None if answer is silent else answer)
             if snapshot is not None:
                 out[chat_id(home_id, uri)] = snapshot
         return out

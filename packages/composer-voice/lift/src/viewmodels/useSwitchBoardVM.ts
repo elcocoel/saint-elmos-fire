@@ -55,7 +55,8 @@
 //      paths go with the words (`postTurn(text, fetch, false, paths)`); the voice socket keeps Fire's
 //      `sendText(text, images)`. A send pressed while this chat's files still upload waits for them (bounded: Orca
 //      disables Send, and Fire's Send can't be disabled from outside) and takes the ones that finished meanwhile out
-//      of the visible draft into the send, back into it if the send fails; if an upload fails, nothing is sent.
+//      of the visible draft into the send, back into it if the send fails; if an upload fails, nothing is sent,
+//      and its chip, which stays, holds every send (the alternate one too) until it uploads or is removed.
 //      `addDraftAttachment(chatId, …)` puts a stored file into that chat's draft, whichever chat is selected;
 //      `removeDraftAttachment(path)` takes one out of the selected chat's draft (the host's chips, ComposerAttachments).
 //  14. A spoken turn carries the chips (attachments plan A7): the host stages each chat's chips with the engine
@@ -133,6 +134,10 @@
 //      LAST_WORD_MS of the click is the end of the sentence, so the engine is asked to hear out what it has (`flush`).
 //      An open conversation never does this: there it would send half a message. (d) A Push-to-Talk hold whose composer
 //      leaves with its pane still ends at its release (useComposerController).
+//  27. Words the engine will not send by itself (its `utterance` outcome `draft`: part of them wasn't heard, a terminal
+//      agent can't take them, a file beside them didn't upload):
+//      their row leaves and they go, once, to the end of their own chat's draft, with the reason in that chat's
+//      attention row until they are sent (voice opening again there clears only its own errors). Dictation's words are there already, so its frame brings the reason alone.
 'use client';
 
 import type { DraftCompositionTarget } from '../../../src/draft-composition-target';
@@ -207,7 +212,7 @@ import type {
 } from '@/usecases/operatorIntent';
 import { sessionScopeFromKey, sessionScopeKey } from '@/lib/sessions/session-scope';
 import type { FireComposerDraft, FireSessionSummary } from '@/lib/workspace/fire-workspace-cache';
-import { waitForPending } from '@elmo/composer-voice/orca/components/native-chat/attachments/chips/native-chat-pending-attachment-cache';
+import { failedUploads, waitForPending } from '@elmo/composer-voice/orca/components/native-chat/attachments/chips/native-chat-pending-attachment-cache';
 import {
   NO_DISMISSED_ATTENTION,
   dismissAttention,
@@ -495,13 +500,21 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     },
     [],
   );
+  /** Modification 27: why a chat's message box holds words nobody typed, until they are sent or the row is dismissed. */
+  const [leftWordsBySession, setLeftWordsBySession] = useState<Record<string, string>>({});
+  const noteLeftWords = useCallback((scope: string, reason: string | null) => setLeftWordsBySession((prev) => {
+    if ((prev[scope] ?? null) === reason) return prev;
+    const { [scope]: _, ...rest } = prev;
+    return reason ? { ...rest, [scope]: reason } : rest;
+  }), []);
   useEffect(() => {
     setDismissedAttention((prev) => pruneDismissedAttention(
       prev,
       (scope) => (errorBySession[scope] ?? null) !== null
-        || (voiceTransportBySession[scope] ?? null) !== null,
+        || (voiceTransportBySession[scope] ?? null) !== null
+        || scope in leftWordsBySession,
     ));
-  }, [errorBySession, voiceTransportBySession]);
+  }, [errorBySession, leftWordsBySession, voiceTransportBySession]);
   const noteSessionEvent = useCallback(
     (
       endpoint: AgentEndpoint,
@@ -1414,6 +1427,8 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     const current = laneRef.current;
     return current.chat?.sessionId === chat ? latestSequence(current.items.values()) : undefined;
   }, []);
+  /** Modification 27: an utterance whose words go to their chat's message box (set once the drafts exist, below). */
+  const toMessageBoxRef = useRef<(chat: string, key: string, text: string, reason: string) => void>(() => {});
   /** The engine's `utterance` frame: sent (Orca took it), answered (an approval, the close question, a steer) or
    *  unsent with why. Its row becomes the sent message, the answer, or Not sent with Send here and Copy (modification
    *  21: a held one-word reply, `held`, with Send alone; `again`, one a socket redraws, only where none is drawn). */
@@ -1421,6 +1436,10 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     const correlationKey = typeof frame.correlationKey === 'string' ? frame.correlationKey : '';
     const chat = typeof frame.chat === 'string' ? frame.chat : '';
     const outcome = frame.outcome;
+    if (chat && outcome === 'draft') {
+      toMessageBoxRef.current(chat, correlationKey, typeof frame.text === 'string' ? frame.text.trim() : '', String(frame.reason ?? ''));
+      return;
+    }
     if (!correlationKey || !chat || (outcome !== 'sent' && outcome !== 'answered' && outcome !== 'unsent')) return;
     const text = typeof frame.text === 'string' ? frame.text : '';
     const reason = typeof frame.reason === 'string' && frame.reason.trim() ? frame.reason.trim() : undefined;
@@ -2303,6 +2322,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
       paths = [...paths, ...arrived.map((file) => file.path)];
       const giveBack = () => { if (arrived.length) draftFilesRef.current?.give(sessionScope, arrived); };
       if (!trimmed && paths.length === 0) return false;
+      noteLeftWords(sessionScope, null);
       // A new turn starts, so turn-scoped state clears.
       setRuntimeBySession((prev) => ({
         ...prev,
@@ -2337,7 +2357,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
         setSendInFlight(false);
       }
     },
-    [activeSessionByEndpoint, selectedEndpoint, setSessionError],
+    [activeSessionByEndpoint, noteLeftWords, selectedEndpoint, setSessionError],
   );
 
   // ── Modification 11: Orca's alternate send (Cmd/Ctrl+Enter while the agent works) ──
@@ -2354,9 +2374,11 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
       const endpoint = selectedEndpoint;
       const sessionKey = activeSessionByEndpoint[endpoint];
       const trimmed = content.trim();
-      // Words with attachments keep the ordinary path: the engine's steer carries text only.
-      if (!alternate || attachments?.length || !trimmed || !sessionKey) return sendMessage(content, attachments);
+      // Words with attachments keep the ordinary path: the engine's steer carries text only. So do words beside a file
+      // that failed to upload, which that path holds.
+      if (!alternate || attachments?.length || failedUploads(sessionKey ?? '') || !trimmed || !sessionKey) return sendMessage(content, attachments);
       const sessionScope = sessionScopeKey(endpoint, sessionKey);
+      noteLeftWords(sessionScope, null);
       setRuntimeBySession((prev) => ({
         ...prev,
         [sessionScope]: clearTurnScoped(prev[sessionScope] ?? EMPTY_SESSION_RUNTIME_STATE),
@@ -2379,7 +2401,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
         setSendInFlight(false);
       }
     },
-    [activeSessionByEndpoint, selectedEndpoint, sendMessage, setSessionError],
+    [activeSessionByEndpoint, noteLeftWords, selectedEndpoint, sendMessage, setSessionError],
   );
 
   // ── Modification 10: a queued card's Steer/Send and Delete, the queue's Resume ──
@@ -2709,6 +2731,16 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
   }, [drafts]);
   giveBackTypedRef.current = (typed) => intoDraft(sessionScopeKey(typed.endpoint, typed.sessionKey), typed.text, typed.paths);
   dictateIntoRef.current = (scope, text) => intoDraft(scope, text);
+  toMessageBoxRef.current = (chat, key, text, reason) => {
+    const scope = sessionScopeKey(orcaChatEndpoint(chat), chat);
+    const rowId = optimisticTurnId(key);
+    if ((transcriptsRef.current[scope] ?? EMPTY_TURNS).some((row) => row.id === rowId)) {
+      forgetWaiting(scope, new Set([rowId])); // its socket closed first: the row waits as Not sent, in the engine too
+      setTranscripts((prev) => ({ ...prev, [scope]: (prev[scope] ?? EMPTY_TURNS).filter((row) => row.id !== rowId) }));
+    }
+    if (text) intoDraft(scope, text);
+    noteLeftWords(scope, reason || null);
+  };
   draftFilesRef.current = {
     // Queued after the stored file's own add (addDraftAttachment), so it lands and leaves in that order.
     drop: (scope, files) => {
@@ -2733,7 +2765,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
   const selectedInteractionScope = selectedEndpoint ? selectedScope : COMPANION_SCOPE;
   const selectedPendingConsent = pendingConsentBySession[selectedScope] ?? null;
   const selectedSessionError = (selectedEndpoint
-    ? errorBySession[selectedScope] ?? voiceTransportBySession[selectedScope] ?? null
+    ? leftWordsBySession[selectedScope] ?? errorBySession[selectedScope] ?? voiceTransportBySession[selectedScope] ?? null
     : null) ?? companionError;
   const selectedAttention = projectSelectedAttention({
     scope: selectedInteractionScope,

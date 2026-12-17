@@ -116,6 +116,7 @@ Building the installed apps needs signing keys: [tools/release/README.md](tools/
 - **Spacing belongs to the container.** A layout sets its gaps once, with the rhythm roles (`--rhythm-label`, `-item`, `-group`, `-section`, `-page`); its children carry no outer margins.
 - **Contrast.** Text keeps at least 4.5:1 in every theme, light and dark. The token emitter checks it.
 - **Nothing runs that the user does not see.** No work on a pointer move, a scroll or a key without a frame or a pause; state from a stream of events lands once a frame (`@elmo/ui/frame-latest`); storage waits for a pause.
+- **Fast at a heavy user's size.** What runs on a chat switch, for every spoken phrase, on a key or on a poll never reads or works out a whole collection again for each item in it: ask once, or keep the answer until what it came from changes. Nothing slow runs on the engine's event loop; it goes to a thread. A change that adds to a collection (voices, themes, chats) is tried with 200 recordings and 600 chats. `engine/tests/test_heavy_user.py` guards it for every change in `engine/`.
 - **Speech stays with its chat.** A message being spoken stays with the chat it began in, whatever the user clicks or opens, in any door, until it is sent or discarded.
 - **Copied code stays as copied.** Files under a `lift/` folder are not edited.
 - **Generic.** Code, prompts and copy say "the user" and "this machine", never a person's name or a home folder.

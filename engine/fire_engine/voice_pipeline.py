@@ -78,6 +78,14 @@ PROCESS_INCARNATION = uuid.uuid4().hex
 #: Fire: transport.WS_MAX_SIZE_BYTES (1 MiB), the voice socket's frame cap.
 VOICE_WS_PAYLOAD_LIMIT_BYTES = 1 * 1024 * 1024
 MAX_TRANSCRIPTION_QUEUE_SIZE = 32
+#: What the page says when a stretch of an utterance couldn't be heard.
+PART_UNHEARD = "Part of that wasn't heard, so it was not sent. The rest is in the message box."
+PART_UNHEARD_DICTATED = "Part of that wasn't heard."
+NOTHING_HEARD = "That wasn't heard."
+#: What the page says when a file that failed to upload holds spoken words.
+FILE_FAILED = "A file didn't upload, so your message was not sent. Retry it or remove it to send."
+#: And when a file is still uploading once the wait for it is over.
+FILE_UPLOADING = "A file is still uploading, so your message was not sent. Send it when the file is ready."
 #: Prefix of the conversation id Fire's VoiceEnrollmentDialog dials.
 ENROLMENT_CONVERSATION_PREFIX = "new:voice-id-setup:"
 NOT_SELECTED = "That chat is not the selected Orca chat."
@@ -211,6 +219,7 @@ async def deliver_into_the_running_turn(
             "code": "steer",
             "delivered": False,
             "text": f"{detail}: {text}",
+            **({"messageBox": receipt.error} if receipt.to_message_box else {}),
         }
     said = "Sent to the running turn"
     return {
@@ -294,6 +303,9 @@ class MiniVoicePipeline:
         self._live_last_took = 0.0
         #: The utterance whose row a partial drew (Push to Talk draws one only now that its words are live).
         self._drawn_key: str | None = None
+        #: A stretch of this utterance failed to transcribe or found the queue full: its words are never sent by
+        #: themselves; what was heard goes to the chat's message box (``_leave_in_message_box``).
+        self._part_unheard = False
         self._clock = time.monotonic
         # Playback generations: owned by the turn, never cleared.
         self._tts_generation = 0
@@ -403,6 +415,13 @@ class MiniVoicePipeline:
         self._shut_down = True
         try:
             self.unsent_at_close = await self._hold_pending_speech("socket closed mid-utterance")
+            if self._part_unheard and self.unsent_at_close is not None and self.relay_outcome is not None:
+                # Part of it wasn't heard: the door's next socket puts the words in the message box (dictation's own
+                # final does; this says so), never in front of a later message.
+                key, text, dictated = self.unsent_at_close
+                self.relay_outcome(self._draft_frame(key, text), self)
+                if not dictated:
+                    self.unsent_at_close = None
             if self.unsent_at_close is not None and not self.unsent_at_close[2]:
                 # the words wait from now on, so a typed message sent before the chat's next socket opens can
                 # take them in front (that socket still draws them, ``deliver_unsent``).
@@ -587,6 +606,7 @@ class MiniVoicePipeline:
         if PipelineEvent.SPEECH_START in events:
             if not self._is_accumulating:
                 self._voice_input_key = f"voice-input:{uuid.uuid4()}"
+                self._part_unheard = False
             self._is_accumulating = True
             # A Push-to-Talk hold can contain natural pauses: keep the prior text.
             if not self._dispatch_on_flush:
@@ -622,9 +642,10 @@ class MiniVoicePipeline:
         self.detector.segment_count += 1
         try:
             self._transcription_queue.put_nowait((self.detector.segment_count, segment, self._voice_input_key))
-            self.detector.current_segment = None
         except asyncio.QueueFull:
             logger.warning("Transcription queue full")
+            self._part_unheard = True
+        self.detector.current_segment = None
 
     async def _transcribe_audio(self, audio: np.ndarray) -> str:
         language = self._other_language()
@@ -640,6 +661,10 @@ class MiniVoicePipeline:
                 stt_start = time.monotonic()
                 try:
                     text = await self._transcribe_audio(audio)
+                except Exception:
+                    if input_key == self._voice_input_key:
+                        self._part_unheard = True
+                    raise
                 finally:
                     self._settling -= 1
                 if input_key != self._voice_input_key:
@@ -821,6 +846,30 @@ class MiniVoicePipeline:
             frame["held"] = True
         await self._send_outcome(frame)
 
+    def _draft_frame(self, input_key: str, text: str, reason: str | None = None) -> dict:
+        """The outcome ``draft``: ``text`` goes into the chat's message box, with ``reason`` said there. Dictation's
+        words are in that box already (its final), so its frame carries none. No ``reason``: part of it, or all of it,
+        wasn't heard."""
+        if reason:
+            pass
+        elif not text:
+            reason = NOTHING_HEARD
+        elif self._dispatch_manual:
+            text, reason = "", PART_UNHEARD_DICTATED
+        else:
+            reason = PART_UNHEARD
+        return {"event": "utterance", "correlationKey": input_key, "chat": self._conversation_id,
+                "outcome": "draft", "text": text, "reason": reason}
+
+    async def _leave_in_message_box(self, input_key: str, text: str, reason: str | None = None) -> None:
+        """An utterance that must not go by itself: a stretch of it wasn't heard, or ``reason`` (a terminal agent that
+        can't take it, a file in the message box that isn't uploaded). Nothing is sent, answered or kept to go with a later message. The words are the user's to
+        finish in the message box."""
+        self._part_unheard = False
+        frame = self._draft_frame(input_key, text, reason)
+        logger.warning("[voice] %d chars left in the message box: %s", len(text), frame["reason"])
+        await self._send_outcome(frame)
+
     async def _send_outcome(self, frame: dict) -> None:
         if not await self._send_json(frame) and self.relay_outcome is not None:
             # The page moved the voice to another chat as this utterance ended, so its socket closed before the send
@@ -832,6 +881,9 @@ class MiniVoicePipeline:
         """A control utterance (an approval's yes or no, the close question's answer, a spoken steer, words into the
         running turn): its final, Fire's notice, and its outcome; Not sent with why when it answered nothing."""
         await self._final(input_key, text)
+        if notice.get("messageBox"):
+            await self._leave_in_message_box(input_key, text, str(notice["messageBox"]))
+            return
         await self._send_json({"event": "hermes", "data": notice})
         if notice.get("delivered") is False:
             await self._resolve(input_key, "unsent", text, reason=str(notice.get("reason") or notice.get("text") or ""))
@@ -855,6 +907,8 @@ class MiniVoicePipeline:
             if self._voice_input_key and self._drawn_key == self._voice_input_key:
                 # Only live words were drawn, and the settled pass heard none: the row goes (an empty final).
                 await self._final(self._voice_input_key, "")
+            if self._part_unheard:
+                await self._leave_in_message_box(self._voice_input_key or "", "")
             return
 
         input_key = self._voice_input_key or f"voice-input:{uuid.uuid4()}"
@@ -864,6 +918,10 @@ class MiniVoicePipeline:
         # Consent is control authority, never generation: deterministic cleanup
         # first, before the optional processors can rewrite meaning.
         control_text = _clean_transcript(raw_text)
+        if self._part_unheard and not self._dispatch_manual:
+            await self._final(input_key, control_text)
+            await self._leave_in_message_box(input_key, control_text)
+            return
         # As Orca does: while Orca queues follow-ups (its own setting, on by default)
         # speech into a running turn is an ordinary utterance, sent with Orca's queue-if-active: the turn keeps
         # running and the words wait as Orca's queued card. Only with the setting off do they steer (Fire's step).
@@ -893,6 +951,10 @@ class MiniVoicePipeline:
             # after its final words are on the page (an upload still running delays the send, never the words).
             into_turn = not queues and self._selected_here() and self._lane.working
             staged = await self._staged_for_spoken_turn() if into_turn else []
+            if into_turn and (missing := self._file_missing()):
+                await self._final(input_key, control_text)
+                await self._leave_in_message_box(input_key, control_text, missing)
+                return
             # the one-word replies waiting in this chat go in front of these words (``voice_held.py``).
             held = self.held_words.take(self._conversation_id) if into_turn else []
             spoken = joined_message((words for _, words in held), control_text) if held else control_text
@@ -971,13 +1033,21 @@ class MiniVoicePipeline:
             # Dictation: the final transcript above IS the product; the composer's
             # explicit Send arrives as text_input.
             logger.info("[voice] dictated (manual dispatch): %s", text)
+            if self._part_unheard:
+                await self._leave_in_message_box(input_key, text)
             return
         # THE BOUNDARY IS CROSSED HERE: one agentSession.send into this socket's own chat (the pane it began in).
         # A7: with the chips staged in this chat's composer, as a typed send carries its own.
         staged = await self._staged_for_spoken_turn()
+        if missing := self._file_missing():
+            await self._leave_in_message_box(input_key, text, missing)
+            return
         receipt = await self._submit(text, "voice", queue=queues, attachments=staged or None)
         if receipt.ok and staged:
             await self._attachments_consumed(staged, input_key)
+        if not receipt.ok and receipt.to_message_box:
+            await self._leave_in_message_box(input_key, text, receipt.error)
+            return
         if not receipt.ok:
             # Its row stays, Not sent with Orca's reason, one press from going again (never only a log line).
             logger.warning("[voice] spoken message not sent (%s): %s", receipt.error, text)
@@ -990,6 +1060,15 @@ class MiniVoicePipeline:
         if self.staged_attachments is None or self._enrolment_only:
             return []
         return await self.staged_attachments.take(self._conversation_id)
+
+    def _file_missing(self) -> str | None:
+        """Why this chat's spoken turn can't go yet, or None: a file in its message box didn't upload, or is still
+        uploading after the wait for it. No spoken turn goes without it."""
+        if self.staged_attachments is None or self._enrolment_only:
+            return None
+        if self.staged_attachments.failed(self._conversation_id) > 0:
+            return FILE_FAILED
+        return FILE_UPLOADING if self.staged_attachments.staged(self._conversation_id)[1] > 0 else None
 
     async def _attachments_consumed(self, paths: list[str], input_key: str) -> None:
         """A7: the spoken turn carried them; the page clears those chips."""
@@ -1151,6 +1230,9 @@ class MiniVoicePipeline:
         held = await self._hold_pending_speech("mic muted mid-utterance")
         self._detector_quiet()
         await self._send_state()
+        if self._part_unheard:
+            await self._leave_in_message_box(*(held[:2] if held else (self._voice_input_key or "", "")))
+            return
         if held is None:
             return
         key, text, _ = held
@@ -1166,6 +1248,7 @@ class MiniVoicePipeline:
             return
         await self._transcription_queue.join()
         self._is_accumulating = False
+        self._part_unheard = False
         discarded = self._accumulated_text
         self._accumulated_text = ""
         if discarded:

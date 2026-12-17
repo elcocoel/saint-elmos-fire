@@ -55,6 +55,8 @@ ABSENT = "Orca isn't on this computer."
 #: While Fire keeps Orca's headless server (fire_engine/orca_keeper.py), its row says what Fire is doing instead.
 STARTING = "Starting Orca…"
 OPENING = "Opening Orca…"
+#: The panel's line while there are no chats to show yet (companion_projection.py says the same of every other app).
+STARTING_PANEL = "Starting Orca. Your chats come after that."
 NOT_STARTED = "Orca’s server couldn’t start because its background runtime is unavailable."
 NEVER = "Orca isn’t connected to Fire yet. Connect it from the + on the rail."
 FOUND = "Bring your chats here."
@@ -319,7 +321,8 @@ class GatedOrcaChat:
                 if not self.home.quiet():
                     raise
         return {"capturedAt": int(time.time() * 1000), "selected": kwargs.get("selected"), "projects": [],
-                "connected": False, "homeState": self.home.status(), "reason": self.home.refusal()}
+                "connected": False, "homeState": self.home.status(),
+                "reason": STARTING_PANEL if (why := self.home.refusal()) == STARTING else why}
 
 
 __all__ = ["GatedOrcaChat", "GatedRpc", "OrcaHome", "OrcaOff", "OrcaReconnecting", "ROW"]

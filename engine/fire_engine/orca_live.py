@@ -49,6 +49,7 @@ import re
 import plistlib
 import time
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -836,6 +837,7 @@ class OrcaLive:
         self.closing = False
         self.held = False  # Orca isn't connected in Fire: nothing runs (follow)
         self.turning: asyncio.Task | None = None  # starting or stopping as Orca is connected or disconnected
+        self.turn: Callable[[], Awaitable[None]] | None = None  # its turn among the apps at start (homes/order.py)
         self.attention_lock = asyncio.Lock()
         self._vault_writes: dict[str, asyncio.Future] = {}
         self._owner_calls: dict[str, asyncio.Future] = {}
@@ -1241,6 +1243,9 @@ class OrcaLive:
                 self.say(install, level=logging.WARNING)
                 await self._until_orca_changes(before)  # Orca installed, or its app opened
                 continue
+            if self.turn is not None:
+                turn, self.turn = self.turn, None
+                await turn()
             if self.keeper is not None and (task := self.revive()) is not None:
                 await asyncio.shield(task)  # something serves the profile, or the retries ran out
             argv = self._argv()
@@ -1780,6 +1785,9 @@ class Module:
         _users += 1
         if _hub is None:
             _hub = OrcaLive(offer, keeper=OrcaKeeper(offer, app_for=_orca_app) if keeps_server() else None)
+            order = getattr(getattr(app, "state", None), "connect_order", None)
+            if order is not None:
+                _hub.turn = lambda: order.turn("orca")
             orca = getattr(getattr(app, "state", None), "orca_home", None)
             if orca is None or orca.on:
                 _hub.start()

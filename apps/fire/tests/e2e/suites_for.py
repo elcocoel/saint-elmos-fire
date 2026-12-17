@@ -97,6 +97,7 @@ SUITES: dict[str, Suite] = {
     "walk": Suite("apps/fire/tests/e2e/test_walk.py", "the walk: the user's real use on a live Orca (chats switched, a new one, an attachment, four widths, a split, the rail, dark), each step's window pixel-identical to its baseline, one composer throughout (its own new scratch Orca each run)"),
     "perf": Suite("apps/fire/tests/e2e/test_perf.py", "the speed check: the everyday moves and idle on a heavy user's scratch world (2000 sessions, 12 chats, CPU 4x), each against its budget (tools/ui-gate/perf.mjs)"),
     "ipad-keyboard": Suite("apps/fire/tests/e2e/test_ipad_keyboard.py", "the iPad's keyboard keeps the layout and makes room in the dock: WebKit as an iPad, two panes, the page shortened by the keyboard (and by a hardware keyboard's shortcut bar) in three window states (fixture engine, no Orca)"),
+    "phone-typing": Suite("apps/fire/tests/e2e/test_phone_typing.py", "typing on the iPhone: the message box, the voice controls and the newest words move as one with the keyboard, a finger down the chat or a tap on it lets the keyboard go, no usage line and no group bar, in WebKit as Fire for iPhone and as a browser (fixture engine, no Orca)"),
     "needs-input": Suite("apps/fire/tests/e2e/test_needs_input.py", "a needs-input alert on a scratch Orca's Codex chat that asks a question: the engine's event carries the question Orca holds and the chat's agent, and the page's system notification (a stand-in shell, nothing on screen) has Fire's title and Orca's body for that question"),
     "agent-switch": Suite("apps/fire/tests/e2e/test_agent_switch.py", "the agent switch on a scratch Orca's Codex chat (other agents' models and CLI checks stood in, nothing started): the rail, a pick for the next message, Orca's pending line and Cancel, the switching send queued for the picked agent exactly as Orca's own wire sends it and deleted before it runs, an unswitched send unchanged; an agent's pick refused; the CLI update section in Orca's words, its Update reaching only a fake run, an agent's press and relay call refused"),
     "automation-run": Suite("apps/fire/tests/e2e/test_automation_run.py", "a scratch Orca's Codex chat held at a question with a message queued behind it: Orca's real card reads as its words with Edit; with the run record Orca writes on an automation's message stood in on its queue frames (Orca refuses bots.create to an agent's RPC caller), it reads as the automation's name and offers no Edit; without it, as before"),
@@ -397,6 +398,9 @@ RULES: list[tuple[tuple[str, ...], object]] = [
     # the phone switch (html[data-phone]) and the iPad's keyboard: its own proof, and what the side pane's code runs
     (("packages/side-pane/src/phone.ts", "packages/side-pane/src/keyboard.ts", "apps/fire/tests/e2e/*ipad_keyboard*"),
      {"ipad-keyboard": (), "fire-e2e": ("load",), "two-door": (), APP_DOOR: (), "no-orca": (), "layouts": ()}),
+    # the phone keyboard's movement, and what it carries or puts away
+    (("packages/side-pane/src/typing-motion.ts", "packages/side-pane/src/keyboard.ts", "packages/side-pane/src/shell.css",
+      "packages/composer-voice/src/composer-fit.css", "apps/fire/tests/e2e/*phone_typing*"), {"phone-typing": ()}),
     # applying an update: the window's one line while Fire restarts or reloads into it
     (("apps/fire/tests/e2e/*updating_line*",), {"updating-line": ()}),
     (("packages/fire-floor/src/appearance/ReleaseUpdates.tsx",), {"updating-line": (), "fire-e2e": ("load",)}),
@@ -620,6 +624,11 @@ WHOLE_UNIT = ("package.json", "package-lock.json", "tsconfig.json", "packages/co
               "engine/tests/*support*.py", "packages/composer-voice/lift/test/register-css.cjs")
 
 
+#: With every change to the engine, whatever module it names: the work of a chat switch and a spoken phrase at a heavy
+#: user's size (hundreds of recordings, many chats), and no long hold of the event loop. It takes a few seconds.
+HEAVY_USER = "engine/tests/test_heavy_user.py"
+
+
 def _engine_tests_naming(stem: str) -> set[str]:
     """The engine test files that name a module (its stem as a word): the tests a change to it can break."""
     done = subprocess.run(["git", "-C", str(ROOT), "grep", "-l", "-w", stem, "--", "engine/tests/test_*.py", "engine/tests/live/test_*.py"],
@@ -637,9 +646,9 @@ def _unit_for(path: str) -> set[str] | None:
         return {path}
     if path.startswith("engine/") and path.endswith(".py"):
         stem = Path(path).stem
-        return _engine_tests_naming(Path(path).parent.name if stem == "__init__" else stem)
+        return {HEAVY_USER} | _engine_tests_naming(Path(path).parent.name if stem == "__init__" else stem)
     if path.startswith("engine/"):
-        return _engine_tests_naming(Path(path).stem) if Path(path).suffix in (".json", ".sh", ".txt", ".in") else set()
+        return {HEAVY_USER} | (_engine_tests_naming(Path(path).stem) if Path(path).suffix in (".json", ".sh", ".txt", ".in") else set())
     if path.startswith("packages/composer-voice/lift/"):
         picked = {"lift", "packages/composer-voice/lift/test/*.test.*"}
         if "/voice-web/" in path:

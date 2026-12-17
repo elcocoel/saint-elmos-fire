@@ -2,6 +2,7 @@
 // naming what it shows, as the sidebar names its block, and its panes. With several groups each is framed and the
 // focused one is outlined in the accent, a line over the whole group, so it is clear which panes belong together. A group beside the main one has a close, Orca's
 // Move Back to Main Window; a bot's group has its page's show/hide there too (Orca's title-bar toggle). A press on the header makes the group the focused one.
+// A phone draws no header and no line (window-group-frame.css): it shows one chat, and the side panel opens the others.
 // With several groups the header is the group's handle (window-group-drag.ts): hovered it grows a little and fills with
 // the accent, pressed it stays so (selected), dragged it carries the group beside another, whose landing half shows.
 import { memo, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';

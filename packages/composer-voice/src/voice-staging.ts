@@ -4,6 +4,7 @@
 //     files' paths and how many are still uploading (POST /api/chats/<id>/attachments/stage, voice_staging.py).
 //   - The next spoken turn the engine commits into that chat takes them, waiting while uploads are pending, and says
 //     `attachments_consumed`; the VM's wire adapter (modification 14) then clears those chips from that chat's draft.
+//   - A file that failed to upload is counted too (`failed`): spoken words then wait in the message box beside it.
 //   - A typed send takes its own chips as before; the stage that follows is empty, so nothing goes twice.
 //   - Posted once the page has settled (STAGE_SETTLE_MS): an upload that finishes leaves the pending cache one render
 //     before its path reaches Fire's draft, and that in-between state ("nothing pending", the new file
@@ -12,7 +13,7 @@
 
 import { useEffect, useRef } from 'react';
 
-export type StagedChips = Readonly<{ paths: readonly string[]; pending: number }>;
+export type StagedChips = Readonly<{ paths: readonly string[]; pending: number; failed?: number }>;
 
 /** How long the chips must stay as they are before they are posted (one render is far shorter). */
 export const STAGE_SETTLE_MS = 150;
@@ -28,7 +29,7 @@ export async function stageChips(sessionId: string, chips: StagedChips, fetchImp
     const response = await fetchImpl(stageUrl(sessionId), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ paths: chips.paths, pending: chips.pending }),
+      body: JSON.stringify({ paths: chips.paths, pending: chips.pending, ...(chips.failed ? { failed: chips.failed } : {}) }),
     });
     return response.ok;
   } catch {
@@ -38,17 +39,17 @@ export async function stageChips(sessionId: string, chips: StagedChips, fetchImp
 
 /** The key of a staged set, so an unchanged one isn't posted again. */
 export function stagedKey(chips: StagedChips): string {
-  return `${chips.pending}|${chips.paths.join('\n')}`;
+  return `${chips.pending}|${chips.failed ?? 0}|${chips.paths.join('\n')}`;
 }
 
 /** Keeps the engine's staged set for the focused chat in step with its chips. */
-export function useVoiceStaging(sessionId: string | null, paths: readonly string[], pending: number, settleMs = STAGE_SETTLE_MS): void {
+export function useVoiceStaging(sessionId: string | null, paths: readonly string[], pending: number, failed = 0, settleMs = STAGE_SETTLE_MS): void {
   const last = useRef<{ sessionId: string; key: string } | null>(null);
-  const key = stagedKey({ paths, pending });
+  const key = stagedKey({ paths, pending, failed });
   useEffect(() => {
     if (!sessionId) return;
     if (last.current?.sessionId === sessionId && last.current.key === key) return;
-    const chips = { paths: [...paths], pending };
+    const chips = { paths: [...paths], pending, failed };
     const timer = setTimeout(() => {
       last.current = { sessionId, key };
       void stageChips(sessionId, chips);

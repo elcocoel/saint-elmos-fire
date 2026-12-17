@@ -243,7 +243,7 @@ class Bridge:
             future = asyncio.get_running_loop().create_future()
             live.waiting[tool["tool"]] = future
             emit({"type": "chat/toolCallReady", "toolCallId": tool["tool"], "invocationMessage": tool["input"],
-                  "toolInput": tool["input"], "confirmationTitle": f"Run {tool['input']}?",
+                  "toolInput": tool["input"], "confirmationTitle": tool.get("title") or f"Run {tool['input']}?",
                   "options": tool.get("options",self.app.approval_choices)})
             self._status(live)
             try:

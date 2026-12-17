@@ -43,7 +43,7 @@ import { useModelLine } from '@elmo/orca-client/chat-facts';
 import { UsageMeter } from './UsageMeter';
 import { ModelsMeter } from './ModelsMeter';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
-import { availableHomes, connectedHomes, connectHome, disconnectHome, fallBackHome, ORCA_HOME, pickedHome, pickHome, progressState, progressWords, railHomes, refreshHomes as rescanHomes, useHomes, usePickedHome, type Home, type HomeSection } from '@elmo/orca-client/homes';
+import { availableHomes, connectedHomes, connectHome, connectNow, disconnectHome, fallBackHome, ORCA_HOME, pickedHome, pickHome, progressState, progressWords, railHomes, refreshHomes as rescanHomes, useHomes, usePickedHome, type Home, type HomeSection } from '@elmo/orca-client/homes';
 import { surfaceActions } from '@elmo/surface/actions';
 import { action, fail, ok } from '@elmo/surface/command-kit';
 import { commandButton, provideView, runCommand, runCommandNow } from '@elmo/surface/commands';
@@ -56,6 +56,7 @@ import { findBlock, freeFloatsAllowed, type Layout } from '@elmo/layout/schema';
 import { shippedLayout } from '@elmo/layout/store';
 import { pageArranger } from '@elmo/layout/arranger';
 import { useKeyboard } from './keyboard';
+import { useTypingMotion } from './typing-motion';
 import { usePhone } from './phone';
 import type { TerminalPaneTarget } from './TerminalPane';
 import { ORCA_TERMINAL_BINDING } from './terminal-tabs';
@@ -279,6 +280,7 @@ export const CompanionShell = memo(function CompanionShell({
   // desktop's panel state, which a phone never writes.
   const phone = usePhone();
   useKeyboard(); // html[data-keyboard]: the on-screen keyboard is up (keyboard.ts)
+  useTypingMotion(phone); // the message box moves with the keyboard, and the chat lets it go (typing-motion.ts)
   const [sheet, setSheet] = useState(false);
   const panelVisible = phone ? sheet : panel === 'open' || (panel === 'auto' && wide);
   const setVisible = (open: boolean) => {
@@ -323,6 +325,7 @@ export const CompanionShell = memo(function CompanionShell({
   // dot that Now carried. The rail and the "+" card follow the engine's home updates; the card rescans when it opens.
   const [connectOpen, setConnectOpen] = useState(false);
   const [progressFor, setProgressFor] = useState<string | null>(null);
+  const [awaited, setAwaited] = useState<string | null>(null);
   const { homes: homeRows, loaded, refresh: refreshHomes } = useHomes();
   useEffect(() => {
     if (connectOpen) void rescanHomes(fetch, true);
@@ -639,17 +642,30 @@ export const CompanionShell = memo(function CompanionShell({
   const openSettings = onSettings && (() => { setMenuOpen(false); if (phone) setSheet(false); onSettings(); });
   const openPairing = () => { setMenuOpen(false); setPhoneOpen(true); };
   const pairButton = ownRailTools ? <PhonePairRailButton onOpen={() => void runCommand('phone.pair')} open={phoneOpen} /> : null;
-  /** An app's logo: its chats in the panel, or its progress card while it connects (apps.select). */
+  /** An app's logo: its chats in the panel, or its progress card while it connects (apps.select). Clicked while it
+   *  connects, the app goes first, and its chats show when it has connected with that card still open. */
   const selectApp = (id: string) => {
     const h = homes.find((row) => row.id === id);
     if (!h) return;
-    if (progressState(h)) { setProgressFor((open) => (open === h.id ? null : h.id)); return; }
+    if (progressState(h)) {
+      connectNow(h.id);
+      setAwaited(progressFor === h.id ? null : h.id);
+      setProgressFor((open) => (open === h.id ? null : h.id));
+      return;
+    }
     if (!homesPick) return;
     setSectionPick(null);
     if (h.id !== home) setWorkspacePick(null);
     pickHome(h.id);
     setVisible(true);
   };
+  const arrived = !!awaited && progressFor === awaited && homes.some((h) => h.id === awaited && h.state === 'connected');
+  useEffect(() => {
+    if (!arrived || !awaited) return;
+    setAwaited(null);
+    setProgressFor(null);
+    selectApp(awaited);
+  }, [arrived]); // eslint-disable-line react-hooks/exhaustive-deps -- the moment it connects, once
   // The parts, by the names a layout places them with (@elmo/layout's BLOCKS); the layout says where each goes.
   const rail = (
       <nav className="fm-rail" aria-label="Fire"
@@ -815,7 +831,7 @@ export const CompanionShell = memo(function CompanionShell({
           refresh: refreshTree, visible: panelVisible, setVisible, duplicatePins,
           preferences, externalVisibility, updatePrefs: updateWorkspacePrefs, onWorkspaceActivated: featureHome ? activateWorkspace : undefined,
         } : undefined}
-        empty={loaded && !allHomes.some((h) => h.state === 'connected' || h.state === 'reconnecting')} available={available}
+        empty={loaded && !allHomes.some((h) => ['connected', 'reconnecting', 'starting', 'waiting'].includes(h.state))} available={available}
         centerSurface={centerSurface && centerDetail
           ? <HomeSectionBody key={centerSurface.section.id} {...centerSurface} centerDetail={centerDetail} /> : null} /></BotOpenContext.Provider>)
       ),

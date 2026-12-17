@@ -193,7 +193,7 @@ test('voice: the stager posts only once the chips have settled, never the in-bet
   calls.length = 0;
   respond = () => ({ status: 200, body: { ok: true } });
   function Stager({ paths, pending }: { paths: string[]; pending: number }) {
-    useVoiceStaging(TEST, paths, pending, 30);
+    useVoiceStaging(TEST, paths, pending, 0, 30);
     return null;
   }
   let renderer!: TestRenderer.ReactTestRenderer;
@@ -208,3 +208,22 @@ test('voice: the stager posts only once the chips have settled, never the in-bet
   renderer.unmount();
 });
 
+
+test('a file that failed to upload holds the typed send and the Cmd/Ctrl+Enter one; the words stay', async () => {
+  const { addNativeChatPendingAttachment, clearNativeChatPendingAttachmentsForTests, failNativeChatPendingAttachment, removeNativeChatPendingAttachment } =
+    await import('../src/orca/components/native-chat/attachments/chips/native-chat-pending-attachment-cache.ts');
+  clearNativeChatPendingAttachmentsForTests();
+  const renderer = await mount((call) => call.url === '/api/turn' ? { status: 200, body: { ok: true } } : undefined);
+  await chooseTestChat([], true);
+  addNativeChatPendingAttachment(TEST, { id: 'a', path: '', name: 'shot.png' });
+  failNativeChatPendingAttachment(TEST, 'a', () => new AbortController());
+  const sent: boolean[] = [];
+  await act(async () => { sent.push(await vm.sendMessage('what is this')); });
+  await act(async () => { vm.markAlternateSend(); sent.push(await vm.steerMessage('what is this')); });
+  assert.deepEqual(sent, [false, false], 'not accepted, so the message box keeps the words');
+  assert.equal(calls.filter((c) => c.url === '/api/turn').length, 0);
+  removeNativeChatPendingAttachment(TEST, 'a');
+  await act(async () => { sent.push(await vm.sendMessage('what is this')); });
+  assert.equal(sent[2], true);
+  renderer.unmount();
+});

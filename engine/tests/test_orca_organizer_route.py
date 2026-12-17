@@ -3,6 +3,7 @@ methods as packages/orca-sidebar/tools/read_orca.py and nothing that writes, the
 machine's name left out, each workspace's chats in Orca's tab listing, and an unchanged answer as its version alone."""
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -236,3 +237,27 @@ def test_a_terminal_agents_session_dates_reach_the_page_and_nothing_else_of_its_
         # Pi's transcript names its conversation (agent-provider-session-equality.ts), so it is kept for Pi alone.
         "t3:l2": {"agentType": "pi", "stateStartedAt": 7, "updatedAt": 8,
                   "providerSession": {"key": "session_id", "id": "p", "transcriptPath": "/scratch/p"}}}
+
+
+def test_a_project_slow_to_list_its_discovered_worktrees_does_not_hold_the_panel(organizer_app, monkeypatch):
+    app, rpc = organizer_app
+    monkeypatch.setattr(OrcaChat, "DETECTED_WAIT_S", 0.05)
+    answer, plain = asyncio.Event(), rpc.call
+
+    async def call(method, params=None, **kwargs):
+        if method == "worktree.detectedList" and params["repo"] == "r1":
+            await answer.wait()
+        return await plain(method, params, **kwargs)
+
+    rpc.call = call
+
+    async def scenario():
+        chat = app.state.lane._chat
+        async with asyncio.timeout(2):
+            first = await chat.organizer_reads()
+        assert first["worktrees"][0]["id"] == WT and first["chatOrder"] == {WT: ["second", "first"]}
+        assert first["detectedByRepo"] == {}  # not known yet: not guessed
+        answer.set()
+        assert (await chat.organizer_reads())["detectedByRepo"] == {"r1": {"worktrees": []}}
+
+    asyncio.run(scenario())

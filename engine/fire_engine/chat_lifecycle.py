@@ -125,7 +125,14 @@ class ChatLifecycle:
         self._open_orca = opener or _open_orca_app
         self._open_link = link_opener or _open_orca_link
         self._vault: tuple[float, list[dict]] | None = None
-        self._visibility: tuple[float, set[str], list[dict]] | None = None
+        self._vault_last: list[dict] = []  # the last answer, also once forgotten: shown until the next one
+        self._vault_asked: float | None = None  # when the background last asked; None: ask again
+        self._vault_ask: asyncio.Task | None = None
+        self._hidden_rows: dict[str, list[dict]] = {}  # project -> the worktrees Orca hides in it, as last answered
+        self._visibility_at: float | None = None  # when all projects were last asked; None: ask again
+        self._visibility_ask: asyncio.Task | None = None
+        self._visibility_forgotten = False  # a change came while Orca was answering
+        self._visibility_changed: set[Callable[[], None]] = set()
         self.recent_closed: dict[str, dict] = {}  # sessionId -> {workspaceId, view, closedAt}
 
     # ── reads for the tree ────────────────────────────────────────────────
@@ -135,12 +142,44 @@ class ChatLifecycle:
         if self._vault is None or now - self._vault[0] > VAULT_CACHE_S:
             result = await _call(rpc, "aiVault.listSessions", {"unlimited": True}, timeout_s=20.0)
             self._vault = (now, [s for s in result.get("sessions") or [] if s.get("structuredSession")])
+            self._vault_last = self._vault[1]
         return self._vault[1]
 
     async def closed_by_workspace(self, rpc, open_ids: set[str], allowed: set[str] | None) -> dict[str, list[dict]]:
         """Orca chats that exist but have no open tab, per workspace (worktree key), newest first."""
+        return self._closed_in(await self._vault_sessions(rpc), open_ids, allowed)
+
+    def closed_so_far(self, rpc, open_ids: set[str], allowed: set[str] | None,
+                      changed: Callable[[], None]) -> dict[str, list[dict]]:
+        """The closed chats as last read, at once: listing them can take Orca 20 s after a start, and the open chats
+        don't wait for that. When the last read is old, Orca is asked in the background and ``changed`` is called if
+        its answer differs; a listing that failed is asked for again after VAULT_CACHE_S, as an old one is."""
+        now = self._now()
+        if self._vault_ask is None and (self._vault_asked is None or now - self._vault_asked > VAULT_CACHE_S):
+            self._vault_asked = now
+            self._vault_ask = asyncio.create_task(self._ask_vault(rpc, changed), name="fire-orca-closed-chats")
+        return self._closed_in(self._vault_last, open_ids, allowed)
+
+    async def _ask_vault(self, rpc, changed: Callable[[], None]) -> None:
+        before = self._vault_last
+        try:
+            await self._vault_sessions(rpc)
+        except (OrcaUnavailable, OrcaCallError) as exc:
+            logger.info("the closed chats didn't read (%s)", exc)
+        finally:
+            self._vault_ask = None
+        if self._vault_last != before or self._vault_asked is None:  # None: a chat closed while Orca was answering
+            changed()
+
+    async def close_reads(self) -> None:
+        asks = [ask for ask in (self._vault_ask, self._visibility_ask) if ask is not None]
+        for ask in asks:
+            ask.cancel()
+        await asyncio.gather(*asks, return_exceptions=True)
+
+    def _closed_in(self, sessions: list[dict], open_ids: set[str], allowed: set[str] | None) -> dict[str, list[dict]]:
         found: dict[str, dict[str, dict]] = {}
-        for entry in await self._vault_sessions(rpc):
+        for entry in sessions:
             ref = entry.get("structuredSession") or {}
             session_id, workspace = str(ref.get("sessionId") or ""), str(ref.get("workspaceId") or "")
             if session_id and workspace and session_id not in open_ids:
@@ -158,31 +197,72 @@ class ChatLifecycle:
 
     async def hidden_workspaces(self, rpc, worktrees: list[dict], repos: list[dict]) -> set[str]:
         """Workspaces Orca's sidebar does not show: archived, or not visible by Orca's visibility rules."""
-        now = self._now()
-        if self._visibility is None or now - self._visibility[0] > VISIBILITY_CACHE_S:
-            hidden = {str(w.get("id")) for w in worktrees if w.get("isArchived")}
-            rows: list[dict] = []
-            for repo in repos:
+        while self._visibility_old():
+            await asyncio.shield(self._ask_visibility(rpc, repos))
+        return self._hidden_in(worktrees)
+
+    def hidden_so_far(self, rpc, worktrees: list[dict], repos: list[dict], changed: Callable[[], None]) -> set[str]:
+        """The same as last read, at once: Orca is asked one project after another, up to 8 s each, and the names don't
+        wait for that. When the last read is old, Orca is asked in the background and ``changed`` is called for each
+        project whose answer differs. Nothing hidden shows before its answer: Orca's own list leaves those workspaces
+        out, the tree marks a chat in an unlisted one, and an archived one is marked by its own row."""
+        if self._visibility_old():
+            self._visibility_changed.add(changed)
+            self._ask_visibility(rpc, repos)
+        return self._hidden_in(worktrees)
+
+    def _hidden_in(self, worktrees: list[dict]) -> set[str]:
+        return {str(w.get("id")) for w in worktrees if w.get("isArchived")} \
+            | {str(w["id"]) for rows in self._hidden_rows.values() for w in rows}
+
+    def _visibility_old(self) -> bool:
+        return self._visibility_ask is not None or self._visibility_at is None \
+            or self._now() - self._visibility_at > VISIBILITY_CACHE_S
+
+    def _ask_visibility(self, rpc, repos: list[dict]) -> asyncio.Task:
+        """The reading under way, or a new one."""
+        if self._visibility_ask is None:
+            self._visibility_forgotten = False
+            self._visibility_ask = asyncio.create_task(self._read_visibility(rpc, repos), name="fire-orca-hidden-workspaces")
+        return self._visibility_ask
+
+    async def _read_visibility(self, rpc, repos: list[dict]) -> None:
+        def tell() -> None:
+            for changed in list(self._visibility_changed):
+                changed()
+
+        try:
+            ids = [str(repo.get("id")) for repo in repos]
+            self._hidden_rows = {repo: rows for repo, rows in self._hidden_rows.items() if repo in ids}
+            for repo in ids:
                 try:
-                    listed = await _call(rpc, "worktree.detectedList", {"repo": str(repo.get("id"))})
+                    listed = await _call(rpc, "worktree.detectedList", {"repo": repo})
                 except (OrcaUnavailable, OrcaCallError):
-                    continue
-                invisible = [w for w in listed.get("worktrees") or [] if w.get("visible") is False]
-                hidden.update(str(w.get("id")) for w in invisible)
-                rows.extend(w for w in invisible if isinstance(w, dict) and w.get("id") and not w.get("isArchived"))
-            self._visibility = (now, hidden, rows)
-        return self._visibility[1]
+                    continue  # as last answered
+                rows = [w for w in listed.get("worktrees") or []
+                        if isinstance(w, dict) and w.get("id") and w.get("visible") is False]
+                if rows != self._hidden_rows.get(repo, []):
+                    self._hidden_rows[repo] = rows
+                    tell()
+            self._visibility_at = None if self._visibility_forgotten else self._now()
+        finally:
+            self._visibility_ask = None
+        if self._visibility_forgotten:
+            tell()  # something changed while Orca was answering: the next read asks again
+        self._visibility_changed.clear()
 
     def hidden_worktrees(self) -> list[dict]:
         """The worktrees Orca hides (not archived), as its detected list gives them: the tree lists them marked
         hiddenInOrca, and the page's worktree sources (Settings) decide whether they show, as Orca's own setting does."""
-        return list(self._visibility[2]) if self._visibility is not None else []
+        return [w for rows in self._hidden_rows.values() for w in rows if not w.get("isArchived")]
 
     def forget_vault(self) -> None:
         self._vault = None
+        self._vault_asked = None
 
     def forget_visibility(self) -> None:
-        self._visibility = None
+        self._visibility_at = None
+        self._visibility_forgotten = True
 
     # ── writes ─────────────────────────────────────────────────────────────
 

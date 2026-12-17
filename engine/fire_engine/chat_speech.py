@@ -268,6 +268,12 @@ def voice_language(voice_id: str | None) -> str | None:
     return kokoro_language(voice_id) if voice_id else None
 
 
+def _recorded_in(row: dict) -> str | None:
+    """The language of a catalog's row, as ``voice_language`` answers for its id, read from the row itself: looking each
+    one up again goes through the whole catalog for every voice in it."""
+    return row["locale"].split("-")[0] if row.get("locale") else voice_language(row["id"])
+
+
 def kokoro_lang_code(language: str | None, voice_id: str | None) -> str | None:
     """Kokoro's phonemizer for a phrase in ``language`` spoken in ``voice_id``: None when the voice was recorded in
     that language (it speaks as Fire's does), else the language's own (the voice's accent). None for a language Kokoro
@@ -484,27 +490,32 @@ class ChatSpeech:
         its engine, in its catalog's order."""
         rows = []
         engines = self.engines(base)
+        # Asked once for the whole list, never for each voice in it.
+        left_out = editions.languages_left_out()
+        speakers: dict[str, list[str]] = {}
         for engine in engines:
             catalog = self.stores[engine].catalog()
+            own = {row["id"] for row in catalog if chatterbox.is_own(row["id"])}
             if engine == "chatterbox":  # the user's own by the name they see, then ours in their order
-                catalog = sorted(catalog, key=lambda row: (not chatterbox.is_own(row["id"]),
-                                                           row["name"].casefold() if chatterbox.is_own(row["id"]) else ""))
+                catalog = sorted(catalog, key=lambda row: (row["id"] not in own,
+                                                           row["name"].casefold() if row["id"] in own else ""))
             for row in catalog:
-                lang = voice_language(row["id"]) or DEFAULT_LANGUAGE
-                if offered(lang) != lang:
+                lang = _recorded_in(row) or DEFAULT_LANGUAGE
+                if lang in left_out and lang != DEFAULT_LANGUAGE:
                     continue
-                if engine not in self._speakers(engines, lang, base) and not chatterbox.is_own(row["id"]) \
-                        and lang in chatterbox.SPEAKS:
+                if lang not in speakers:
+                    speakers[lang] = self._speakers(engines, lang, base)
+                if engine not in speakers[lang] and row["id"] not in own and lang in chatterbox.SPEAKS:
                     continue  # it stands in for the box's engine only where that one has no voice of ours
                 rows.append({**row, "lang": lang, "engine": engine, "clones": voice_engines.clones(engine),
                              "language": BY_CODE[lang].name if lang in BY_CODE else row.get("language", "")})
         return rows
 
-    def languages(self, base: str | None = None) -> list[dict]:
+    def languages(self, base: str | None = None, voices: list[dict] | None = None) -> list[dict]:
         """The languages a chat can be in here: those an installed recogniser hears. ``voices``: how many voices are
         recorded in it; ``engines``: which engines can speak it (with a box: the box's), none while Fire has no voice for
-        it: the picker says so, and its replies are text."""
-        voices = self.voices(base)
+        it: the picker says so, and its replies are text. A caller that has the box's voices already gives them."""
+        voices = self.voices(base) if voices is None else voices
         engines = self._listed(base)
         heard = self._heard_on(base)
         rows = []
@@ -570,7 +581,7 @@ class ChatSpeech:
     def _first_recorded_in(self, language: str, order: list[str]) -> tuple[str, str] | None:
         for engine in order:
             for row in self.stores[engine].catalog():
-                if voice_language(row["id"]) == language and not chatterbox.is_added(row["id"]):
+                if _recorded_in(row) == language and not chatterbox.is_added(row["id"]):
                     return row["id"], engine
         return None
 
@@ -747,6 +758,7 @@ class ChatSpeech:
         default_language = self.default_language()
         default_voice, default_engine = self.default_voice(default_language, base)
         fallback, _ = self.default_voice(now.language, base)
+        voices = self.voices(base)
         return {
             "sessionId": session_id,
             "language": now.language,
@@ -757,8 +769,8 @@ class ChatSpeech:
             "default": {"language": default_language, "voice": default_voice, "engine": default_engine},
             #: The voice this chat speaks with no voice of its own (the picker's "Default" row).
             "fallback": fallback,
-            "languages": self.languages(base),
-            "voices": self.voices(base),
+            "languages": self.languages(base, voices),
+            "voices": voices,
             #: The box can't speak yet: why, and which voice speaks meanwhile (None: it speaks).
             "waiting": self.waiting(session_id, base),
         }

@@ -34,11 +34,12 @@ export type DirectoryTreeDescription = {
   states: TreeStates;
 };
 type Edit = { kind: 'file' | 'folder' | 'rename' | 'copy'; parent: string; entry?: Entry; value: string };
-type Confirm = { entries: Entry[]; anchor: HTMLElement; after?: () => void; toTrash?: boolean };
+type Confirm = { entries: Entry[]; anchor: HTMLElement; after?: (trashed?: TrashEntry) => void; toTrash?: boolean };
 type Rename = { action: 'files.rename'; args: { oldRelativePath: string; newRelativePath: string } };
 type Copy = { action: 'files.copy'; entry: Entry; destination: string };
 type FileChange = Rename | Copy | { action: 'files.createFile' | 'files.createDirNoClobber'; args: { relativePath: string } };
-type Operation = { undo: FileChange | Entry; redo: FileChange };
+/** ``trashed``: where Undo put the item this operation made, for Redo to bring back. */
+type Operation = { undo: FileChange | Entry; redo: FileChange; trashed?: TrashEntry };
 type Filters = { caseSensitive: boolean; wholeWord: boolean; useRegex: boolean; includePattern: string; excludePattern: string };
 const initialFilters: Filters = { caseSensitive: false, wholeWord: false, useRegex: false, includePattern: '', excludePattern: '' };
 const newName = { file: 'New File', folder: 'New Folder', rename: 'Rename', copy: 'Duplicate' };
@@ -315,20 +316,25 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
   const renameChange = (oldRelativePath: string, newRelativePath: string): Rename => ({
     action: 'files.rename', args: { oldRelativePath, newRelativePath },
   });
+  /** The item Undo put in Trash comes back as it was then; one no longer there is made again. */
+  const redoChange = async (change: FileChange, trashed?: TrashEntry) => {
+    if (!trashed || !(await trashEntries(id)).some((entry) => entry.id === trashed.id)) return saveChange(change);
+    if (await restoreFromTrash(id, trashed) !== 'restored') throw new Error('Its place is taken');
+  };
   const applyHistory = async (direction: 'undo' | 'redo', anchor: HTMLElement) => {
     const reversing = direction === 'undo';
     const operation = (reversing ? undo : redo).at(-1);
     if (!operation || writing.current) return;
-    const advance = () => {
+    const advance = (trashed?: TrashEntry) => {
       const pop = reversing ? setUndo : setRedo;
       const push = reversing ? setRedo : setUndo;
       pop((previous) => previous.slice(0, -1));
-      push((previous) => [...previous, operation]);
+      push((previous) => [...previous, { ...operation, trashed }]);
     };
     const change = operation[direction];
     if ('path' in change) {
-      setConfirm({ entries: [change], anchor, after: advance });
-    } else if (await mutate(() => saveChange(change), reversing ? 'Fire could not undo that change.' : 'Fire could not redo that change.')) {
+      setConfirm({ entries: [change], anchor, after: advance, toTrash: true });
+    } else if (await mutate(() => reversing ? saveChange(change) : redoChange(change, operation.trashed), reversing ? 'Fire could not undo that change.' : 'Fire could not redo that change.')) {
       advance();
     }
   };
@@ -472,15 +478,16 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
     const { entries, after, toTrash } = confirm;
     setConfirm(null);
     const closeFile = (entry: Entry) => host?.remove(id, entry.path, world?.rootPath || workspace.path || undefined);
+    let trashed: TrashEntry | undefined;
     const success = await mutate(async () => {
-      if (toTrash) await moveToTrash(id, entries, closeFile, binding('moveToTrash')?.command);
+      if (toTrash) await moveToTrash(id, entries, (entry, kept) => { trashed = kept; closeFile(entry); }, binding('moveToTrash')?.command);
       else for (const entry of entries) {
         await dispatch('delete', { relativePath: entry.path, recursive: entry.isDirectory });
         closeFile(entry);
       }
     }, toTrash ? 'Fire could not move every item to Trash. Check the file list.'
       : 'Fire could not delete every selected item. Check the file list.');
-    if (success) after?.();
+    if (success) after?.(trashed);
     setSelection([]);
   };
   const restore = (entry: TrashEntry) => {

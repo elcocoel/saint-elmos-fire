@@ -399,6 +399,8 @@ def test_failed_node_start_offers_try_again_and_open_orca_in_the_orca_row(monkey
     keeper.state = "starting"
     assert home.entry() == {**orca_home.ROW, "state": "starting", "reason": "Starting Orca…"}
     assert home.refusal() == "Starting Orca…"
+    panel = asyncio.run(orca_home.GatedOrcaChat(None, home).list_tree())
+    assert panel["reason"] == "Starting Orca. Your chats come after that."
     keeper.state = "failed"
     row = home.entry()
     assert (row["state"], row["reason"]) == ("not connected", orca_home.NOT_STARTED)

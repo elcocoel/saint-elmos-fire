@@ -122,20 +122,29 @@ One switch says "phone": a touch screen that can't hover, at most 40rem in one d
 A Mac's window never matches, at any width.
 
 - **Safe areas.** The web view runs edge to edge (`.ignoresSafeArea(.container)`). The keyboard's room is the web
-  view's own: its bottom follows the keyboard layout guide, so the page shrinks above a docked keyboard and keeps its
-  full height under the iPad's floating keyboard (SwiftUI's keyboard region shrank it for that too).
+  view's own (`Typing.swift`): its bottom follows the keyboard layout guide, so the page shrinks above a docked keyboard
+  and keeps its full height under the iPad's floating keyboard (SwiftUI's keyboard region shrank it for that too).
   The page pads itself with `env(safe-area-inset-*)`, and the top bar's colour runs up behind the status bar.
 - **The foot.** The usage strip sits in the safe area under the home indicator: Orca's Compact chips, each provider's
   mark and its headline figure ("54%"). The local models figure, the "Used" label and refresh are not shown there; a tap
-  still opens the Usage panel.
+  still opens the Usage panel. It is hidden while the keyboard is up.
 - **The sheet.** The rail and the side panel are hidden. The panel button at the top left brings them up together, over
   the chat except for one rail's width. Picking a chat, tapping outside, swiping it back toward the left edge, or the
   same button puts the sheet away. It moves with the panel's own fold motion.
 - **The top bar.** The bar shows only the chat in view: its tab, then + and the pane's settings. Other tabs and split
-  panes are not drawn, and only the focused pane shows. Other chats are reached through the sheet.
+  panes are not drawn, and only the focused pane shows. Other chats are reached through the sheet, those of another
+  workspace group too: a group's name bar and its outline are not drawn here.
 - **The composer.** It always uses Fire's own stacked arrangement, at every phone width: the text field on its own line,
   with the voice controls under it. While the field has the keyboard, the voice controls and the folder line step aside.
-  The field stays above the keyboard and the page doesn't jump.
+- **Typing.** On an iPhone, the message box and the keyboard move as one. A page resized on every frame of the keyboard's
+  way redraws a few frames behind it, so for the message box the app holds the page at its full height, tells it where
+  the keyboard is going (`fire:typing`) and gives it its new height once the page says it is still. The page carries the
+  message box, the voice controls and the chat's words there with one transform
+  (`packages/side-pane/src/typing-motion.ts`). The newest words keep their distance to the box; a chat scrolled up keeps
+  its place. Other fields, Safari and the iPad are resized as under Safe areas.
+- **Closing the keyboard.** There is no system bar with arrows and a checkmark over it, on the iPhone or the iPad
+  (`PageView`). On the phone a finger down the chat closes it, once it has gone 16 points, and so does a tap on the chat.
+  A tap on a link or a button, and selected text, keep their own meaning.
 
 Still listed: on touch, the chat row's close button doesn't show (close a chat from its tab's ×).
 

@@ -74,7 +74,8 @@ def main() -> None:
         if method == "thread/resume" and params.get("threadId") in os.environ.get("FAKE_CODEX_HELD", "").split(","):
             send({"id": message["id"], "error": {"code": -32603, "message": f"thread {params['threadId']} already has an active writer"}})
             continue
-        if method == "thread/resume" and params.get("threadId") in os.environ.get("FAKE_CODEX_EMPTY", "").split(","):
+        if method in ("thread/resume", "thread/archive", "thread/unarchive", "thread/name/set", "thread/settings/update",
+                      "turn/start") and params.get("threadId") in os.environ.get("FAKE_CODEX_EMPTY", "").split(","):
             send({"id": message["id"], "error": {"code": -32600, "message": f"no rollout found for thread id {params['threadId']}"}})
             continue
         result = answer(method, params)

@@ -565,6 +565,107 @@ def test_a_used_talk_to_codex_chat_survives_the_update(root, proof):
     assert all(m["params"]["threadId"] == "thread-talk" for m in calls if m.get("method") == "turn/start"), "the same thread"
 
 
+def test_a_used_codex_chat_codex_no_longer_has_keeps_its_messages_and_asks_before_a_new_one(root):
+    """Two chats, one whose thread Codex lost: it keeps its messages, says so once, and starts nothing by itself."""
+    from fire_engine.homes.chat import HomesChat, page_of
+
+    _earlier(root, "codex", _program(root, "codex", "fake_codex.py"), FAKE_CODEX_EMPTY="thread-lost")
+    state = root / "state" / "codex"
+    config = {"model": "fake-small", "effort": "low", "permissions": "ask", "mode": "default", "speed": "standard"}
+    (state / "hosted.json").write_text(json.dumps({"week": "thread-lost", "other": "thread-other"}))
+    (state / "chat-info.json").write_text(json.dumps({
+        cid: {"title": cid, "folder": str(root), "archived": False, "config": config} for cid in ("week", "other")}))
+    for cid in ("week", "other"):
+        (state / f"history-{cid}.json").write_text(json.dumps({
+            "resource": f"ahp-chat:/{cid}", "title": cid, "status": 1, "modifiedAt": "2026-12-01T10:00:00Z", "turns": [TURN]}))
+    said = "Codex no longer has this conversation. Your messages stay here. To start a new one, send a message."
+
+    def asked(method):
+        return [m["params"] for m in _log(root / "calls.jsonl") if m.get("method") == method]
+
+    async def week(homes):
+        client = homes.homes["codex"].link.client
+        await client.subscribe("ahp-chat:/week")
+        return client, lambda: client.states["ahp-chat:/week"]
+
+    async def only_says_so(homes):
+        _, now = await week(homes)
+        assert [t["message"]["text"] for t in now()["turns"]] == ["Plan my week", said], "the old messages, then one line"
+        assert asked("thread/start") == [], "no new thread behind the old messages"
+        assert (await HomesChat(object(), homes).send("codex~other", "hello")).ok
+        await _until(lambda: asked("turn/start"), 20, "the other chat works")
+
+    for _ in range(2):  # said once, however often Fire starts
+        asyncio.run(asyncio.wait_for(_opened(root, "codex", only_says_so), 120))
+    assert json.loads((state / "hosted.json").read_text())["week"] == "thread-lost"
+    before = len(asked("turn/start"))
+
+    async def chooses(homes):
+        client, now = await week(homes)
+        chat = HomesChat(object(), homes)
+
+        async def choose(words, option):
+            assert (await chat.send("codex~week", words)).ok
+            card = lambda: next((i for i in page_of(now())["items"] if i["itemId"] in page_of(now())["actionablePromptIds"]), None)  # noqa: E731
+            await _until(card, 20, "the choice")
+            body = card()["body"]
+            assert body["title"] == "Codex no longer has this conversation. Start a new one?"
+            assert [o["label"] for o in body["options"]] == ["Start a new one", "Not now"]
+            assert len(asked("turn/start")) == before, "nothing goes before the choice"
+            active = now()["activeTurn"]
+            call = next(p["toolCall"] for p in active["responseParts"] if p["kind"] == "toolCall")
+            await client.dispatch("ahp-chat:/week", {"type": "chat/toolCallConfirmed", "turnId": active["id"],
+                                                     "toolCallId": call["toolCallId"], "approved": option == "new",
+                                                     "confirmed": "user-action", "selectedOptionId": option})
+            await _until(lambda: not now().get("activeTurn"), 20, "the turn's end")
+
+        await choose("not this", "no")
+        assert asked("thread/start") == []
+        assert now()["turns"][-1]["responseParts"][-1]["error"]["message"] == \
+            "Codex no longer has this conversation. Your message was not sent."
+        await choose("and Sunday", "new")
+        assert len(asked("thread/start")) == 1 and asked("thread/start")[0]["model"] == "fake-small", "its own settings"
+        assert asked("turn/start")[-1]["threadId"] != "thread-lost"
+        assert asked("turn/start")[-1]["input"][0]["text"] == "and Sunday"
+        assert now()["turns"][0]["message"]["text"] == "Plan my week"
+
+    asyncio.run(asyncio.wait_for(_opened(root, "codex", chooses), 120))
+    new = json.loads((state / "hosted.json").read_text())["week"]
+    assert new != "thread-lost"
+
+    async def goes_on(homes):
+        assert (await HomesChat(object(), homes).send("codex~week", "more")).ok
+        await _until(lambda: asked("turn/start")[-1]["input"][0]["text"] == "more", 20, "the turn")
+        assert asked("turn/start")[-1]["threadId"] == new
+
+    asyncio.run(asyncio.wait_for(_opened(root, "codex", goes_on), 120))
+    assert len(asked("thread/start")) == 1
+
+
+def test_a_codex_chat_codex_no_longer_has_still_closes_and_reopens(root):
+    _earlier(root, "codex", _program(root, "codex", "fake_codex.py"), FAKE_CODEX_EMPTY="thread-lost")
+    state = root / "state" / "codex"
+    (state / "hosted.json").write_text(json.dumps({"week": "thread-lost"}))
+    (state / "chat-info.json").write_text(json.dumps({"week": {"title": "week", "folder": str(root), "archived": False, "config": {
+        "model": "fake-small", "effort": "low", "permissions": "ask", "mode": "default", "speed": "standard"}}}))
+    (state / "history-week.json").write_text(json.dumps({
+        "resource": "ahp-chat:/week", "title": "week", "status": 1, "modifiedAt": "2026-12-01T10:00:00Z", "turns": [TURN]}))
+
+    async def closes(homes):
+        await homes.homes["codex"].link.client.request("x-saint-elmo/close", {"channel": "ahp-session:/week"})
+
+    async def reopens(homes):  # started while closed: the reopening is what finds it gone
+        client = homes.homes["codex"].link.client
+        await client.request("x-saint-elmo/reopen", {"channel": "ahp-session:/week"})
+        await client.subscribe("ahp-chat:/week")
+        turns = client.states["ahp-chat:/week"]["turns"]
+        assert [t["id"] for t in turns] == ["t1", "lost-thread-lost"]
+
+    asyncio.run(asyncio.wait_for(_opened(root, "codex", closes), 120))
+    asyncio.run(asyncio.wait_for(_opened(root, "codex", reopens), 120))
+    assert not any(m.get("method") == "thread/start" for m in _log(root / "calls.jsonl"))
+
+
 @pytest.mark.parametrize("in_codex", ["listed", "no rollout"])
 def test_an_unused_talk_to_codex_chat_is_no_longer_listed_and_stays_in_codex(root, in_codex):
     _earlier(root, "codex", _program(root, "codex", "fake_codex.py"), **(
