@@ -108,6 +108,7 @@ import { OrcaLiveContext, liveTree, useOrcaLive } from '@elmo/orca-client/orca-l
 import { allChats, allHiddenChats, type PlacedChat, type TreeWorkspace } from '@elmo/orca-client/orca-tree';
 import { writeLastChat } from '@elmo/side-pane/last-chat';
 import { useLaneFollowsPane } from './lane-follows-pane';
+import { useOpening } from './opening';
 import { layoutOfGroup, setBotLookup, setClaimLookup, setWorkspaceLookup, useSplitStore } from '@elmo/transcript/orca/store/split-store';
 import { MAIN_GROUP, claimIn, groupKeys, workspaceIn, type GroupClaim } from '@elmo/transcript/orca/store/window-groups';
 import { workspaceKeyOf } from '@elmo/orca-windows/generated/windows';
@@ -156,6 +157,7 @@ import { ScopeEmpty, useScopeAdmits } from './scope-empty';
 import { homeOfId } from '@elmo/orca-client/offers';
 import { useFireSetup } from '@elmo/composer-voice/FireSetup';
 import { SetupRailButton } from '@elmo/first-run/SetupRailButton';
+import { useSetupOpen } from '@elmo/first-run/setup-store';
 import { layoutStore, type LayoutStore } from '@elmo/layout/store';
 import { useShownLayout } from '@elmo/layout/actions';
 import { shortcutPlatform, shortcutsEnabled } from '@elmo/ui/shortcuts';
@@ -367,6 +369,11 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
   const laneReady = !liveEnabled || live.connected === true;
   useLaneFollowsPane({ connected, lane: selectedOrcaChatId, listed: !!connected && chatsById.has(connected), ready: laneReady,
     select: selectOrcaChat });
+  // Fire opens on its splash until this window works (opening.ts).
+  const focusedChat = connected && isChatTab(connected) && !isAgentTab(connected) ? connected : null;
+  const laneHasWords = useFloorVMSelector((vm) => vm.selectedOrcaItems.length > 0);
+  useOpening({ setup: useSetupOpen(), listed: !!tree && treeHome === pickedApp, chat: focusedChat,
+    named: !!focusedChat && chatsById.has(focusedChat), lane: selectedOrcaChatId, words: laneHasWords });
   useEffect(() => { if (connected && laneReady) writeLastChat(connected); }, [connected, laneReady]);
 
   // Hiding the chat the voice is on moves the voice to the chat in view (the effect above), or

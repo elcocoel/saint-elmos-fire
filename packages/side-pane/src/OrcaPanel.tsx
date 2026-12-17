@@ -722,6 +722,7 @@ export function OrcaPanel({
   selectedId,
   onSelect,
   empty = false,
+  stuck,
   available = [],
   workspacePanel,
   projectNavigation,
@@ -737,6 +738,8 @@ export function OrcaPanel({
   onSelect: (sessionId: string) => void;
   /** No app is connected (Fire runs without Orca): the panel says so. */
   empty?: boolean;
+  /** The picked app when it can't be reached: why, in full, with its own button when it has one. */
+  stuck?: Home;
   /** Setup cuts: with none connected, the apps on this machine are offered here, each on its own button, as the
    *  "+" card offers them (found, disconnected, or with a first step such as Open Code in Claude). */
   available?: readonly Home[];
@@ -2091,7 +2094,12 @@ export function OrcaPanel({
       {projectNavigation?.activityOpen && live.length ? (
         <div className="fm-sidebody">{nowSection}{projectNavigation.view}</div>
       ) : projectNavigation?.view ?? <div className="fm-sidebody" id="fm-sidebody" ref={bodyRef} tabIndex={sidebar ? -1 : undefined}>
-        {empty && !tree ? (
+        {stuck && error && !tree ? (
+          <div className="fm-empty" role="status" data-stuck={stuck.id}>
+            {/* Orca's row carries setup's line; here it says what is wrong first. */}
+            {stuck.action ? <BuiltInRow home={stuck.id === ORCA_HOME ? { ...stuck, reason: error } : stuck} onDone={() => {}} quiet /> : <p className="fm-empty__hint">{error}</p>}
+          </div>
+        ) : empty && !tree ? (
           <div className="fm-empty" role="status">
             <p className="fm-empty__title">No app is connected</p>
             {available.map((home) => <BuiltInRow key={home.id} home={home} onDone={() => {}} quiet />)}

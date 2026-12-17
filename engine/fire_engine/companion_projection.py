@@ -29,6 +29,7 @@ from fastapi import WebSocket
 from fire_engine import orca_connection, orca_live
 from fire_engine.crew import OrcaCrew, _empty, crew_view, merge_home_crews
 from fire_engine.orca_chat import OrcaCallError
+from fire_engine.orca_home import SILENT, OrcaOff
 from fire_engine.orca_rpc import OrcaUnavailable
 from fire_engine.usage_routes import UsageFeed
 
@@ -138,8 +139,7 @@ def _tree_fields(tree: dict) -> dict:
 
 def _waiting_line(home) -> str:
     """What the panel says of an app that has given no chats yet."""
-    name = str((home.entry or {}).get("name") or home.id)
-    return home.reason if home.reason and home.state != "starting" else f"Connecting {name}."
+    return home.reason or f"Connecting {home.name}."
 
 
 def _chat_labels(trees: dict) -> dict:
@@ -193,6 +193,7 @@ class CompanionProjection:
         self._orca_late = False  # nobody waits for the reading any more: its end starts a read
         self._orca_changed = False  # something changed during the reading: read once more after it
         self._option_homes: set[str] = set()
+        self._orca_error = ""  # why Orca's chats can't be read, as last logged
         self._home_options: dict[str, dict[str, dict]] = {}
         self._catalog_revision = 0
         self.projection = Projection(self._read)
@@ -214,6 +215,7 @@ class CompanionProjection:
             self._option_homes.clear()
             for home_id in option_homes:
                 self._home_options[home_id] = self.chat.mirrored_options(home_id)
+        orca_error = ""
         live = orca_live.hub()
         paired = orca_connection.available(live)
         connected = paired and orca_connection.connected(live)
@@ -234,9 +236,15 @@ class CompanionProjection:
                 else:
                     trees["orca"] = {**raw, **({"live": True} if paired else {})}
         except (OrcaUnavailable, OrcaCallError) as exc:
-            errors["orca"] = {"message": str(exc)}
+            # Orca being off, closed or on its way is said in plain words already; anything else goes to the log.
+            plain = isinstance(exc, OrcaOff)
+            errors["orca"] = {"message": str(exc) if plain else SILENT}
+            if not plain and str(exc) != self._orca_error:
+                logger.info("projection: Orca's chats can't be read: %s", exc)
+            orca_error = "" if plain else str(exc)
             if "orca" in kept:
                 trees["orca"] = kept["orca"]
+        self._orca_error = orca_error
 
         if self.homes is not None:
             for home_id, home in list(self.homes.homes.items()):

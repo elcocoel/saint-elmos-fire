@@ -242,6 +242,25 @@ def test_orcas_closed_chats_come_afterwards_and_stay_while_they_are_read_again()
     run(scenario())
 
 
+def test_orca_that_does_not_answer_is_said_plainly_and_logged_once(tmp_path, caplog):
+    class Silent(Orca):
+        async def list_tree(self, **_):
+            raise OrcaUnavailable("Orca runtime file not found (is Orca running?)")
+
+    async def scenario():
+        caplog.set_level("INFO")
+        owner = _owner(tmp_path, _homes(tmp_path, {}), Silent())
+        try:
+            for _ in range(2):
+                errors = (await owner._read({}))["errors"]
+                assert errors["orca"]["message"] == "Orca didn’t answer. Open Orca and its chats come back here."
+            assert caplog.text.count("runtime file not found") == 1
+        finally:
+            await _close(owner)
+
+    run(scenario())
+
+
 def test_what_the_panel_says_before_there_are_chats_is_true(tmp_path):
     async def scenario():
         homes = _homes(tmp_path, {"hermes": Client()})
@@ -255,8 +274,9 @@ def test_what_the_panel_says_before_there_are_chats_is_true(tmp_path):
             assert errors["orca"]["message"] == "Orca is running. Reading your chats."
             assert errors["hermes"]["message"] == "Connecting Hermes."
 
-            homes._show(hermes, "waiting", "Hermes didn't answer. Trying again.")
-            assert (await owner.projection.snapshot())["errors"]["hermes"]["message"] == "Hermes didn't answer. Trying again."
+            homes._show(hermes, "unreachable", "silent", "Its bridge wrote no live file within 30 s")
+            assert (await owner.projection.snapshot())["errors"]["hermes"]["message"] == \
+                "Hermes didn’t answer. Click its icon on the rail to try again."
 
             hermes.link = link
             homes._show(hermes, "connected", "")

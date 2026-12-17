@@ -49,7 +49,8 @@ from saint_elmo_kit import old_name, registry
 from fire_engine import acp_agents, desktop_platform, window_mcp, worker_process
 from fire_engine.fire_folder import fire_folder
 from fire_engine.home_sections import live_sections, read_sections
-from fire_engine.homes import handoff
+from fire_engine.homes import handoff, said
+from fire_engine.homes.client import HomeRpcError
 from fire_engine.homes.order import ORCA_ID, ConnectOrder
 from fire_engine.orca_home import ROW
 from fire_engine.process_watch import exit_notification
@@ -303,7 +304,10 @@ class Home:
     id: str
     entry: dict | None = None
     state: str = "waiting"  # waiting · starting · connected · unreachable · leaving
-    reason: str = ""
+    reason: str = ""  # what the user reads, when something is in the way (said.py)
+    cause: str = ""  # its name there
+    failed: str = ""  # what went wrong the last time, until it connects: kept in view while Fire tries again
+    detail: str = ""  # what went wrong exactly, for the log
     # A bridge the engine started. A plain Popen, not an asyncio subprocess: closing an asyncio subprocess transport
     # kills a child still running, and a bridge left running for the next engine must outlive this one.
     proc: subprocess.Popen | None = None
@@ -332,6 +336,10 @@ class Home:
             return self.proc.pid
         return self.adopted.get("pid") if self.adopted is not None else None
 
+    @property
+    def name(self) -> str:
+        return said.name_of(self.id, self.entry)
+
     def as_json(self) -> dict:
         entry = self.entry or {}
         connected = self.state == "connected" and self.link is not None
@@ -353,6 +361,8 @@ class Home:
             version = (profile.get("home") or {}).get("version")
             if isinstance(version, str):
                 out["version"] = version
+        if self.cause:
+            out["cause"] = self.cause  # which step it needs (connection_setup.py's button)
         if self.last_error:
             out["lastError"] = dict(self.last_error)
         return out
@@ -665,7 +675,7 @@ class Homes:
             why = "" if isinstance(entry, dict) else f"{entry_file.name} isn't a JSON object"
         if why:
             if home.entry is None:  # an entry being saved is read again on the next tick; what runs keeps running
-                self._show(home, "waiting", why)
+                self._show(home, "waiting", "unfinished", why)
             return
         if entry != home.entry:
             home.entry = entry
@@ -679,24 +689,24 @@ class Homes:
             # show until the row is verified (fire_engine/acp_agents.py). The entry stays, so it comes back then.
             if home.proc is not None or home.adopted is not None or home.link is not None:
                 await self._teardown(home)
-            return self._show(home, "hidden", "Not checked end to end yet.")
+            return self._show(home, "hidden", "", "Not checked end to end yet.")
         # An agent's own bridge for the contract's old name: said on its card, never started. One the earlier engine left
         # running (home.adopted) carries its chats on until they are idle (_ensure_link marks it stale).
         if home.adopted is None and old_name.self_written(entry):
             if home.proc is not None or home.link is not None:
                 await self._teardown(home)
-            return self._show(home, "unreachable", old_name.MAKE_AGAIN)
+            return self._show(home, "unreachable", "old", old_name.MAKE_AGAIN)
         live = self._live(home.id)
         if live is None:
             await self._drop_link(home)
             recipe = entry.get("recipe")
             if recipe is None:
-                return self._show(home, "waiting", "No bridge yet: no live file, and no recipe to start one.")
-            said = self._unrunnable(home, recipe, entry_file)
-            if said:
-                return self._show(home, "waiting", said)
+                return self._show(home, "waiting", "unfinished", "No bridge yet: no live file, and no recipe to start one.")
+            why, detail = self._unrunnable(home, recipe, entry_file)
+            if why:
+                return self._show(home, "waiting", why, detail)
             if self._locked_by_other(home.id):
-                return self._show(home, "starting", "Its agent is starting its bridge.")
+                return self._show(home, "starting", "agent")
             if not self._take_lock(home.id):
                 return
             try:
@@ -733,27 +743,35 @@ class Homes:
                            said if isinstance(said, str) and said else
                            "its bridge doesn't say windowTools (the contract's windowTools)")
 
-    def _show(self, home: Home, state: str, reason: str) -> None:
+    def _show(self, home: Home, state: str, why: str = "", detail: str = "") -> None:
+        """Where an app stands. ``why`` names the sentence the user reads (said.py); ``detail`` is for the log only."""
         if home.state == "leaving" and not (self.homes_dir / f"{home.id}.json").exists():
             return  # disconnected while its attempt was under way: it stays off the rail
+        sentence = said.ICON[why] if why else ""
+        if state == "starting" and not why and home.failed:
+            why, sentence = home.failed, said.trying(home.failed)
+        elif state != "starting":
+            home.failed = why if state == "unreachable" else ""
+        reason = sentence.format(name=home.name)
+        if home.state != state or home.detail != detail:
+            logger.info("homes: %s %s%s", home.id, state, f": {detail or reason}" if detail or reason else "")
+        home.detail = detail
         if home.state != state or home.reason != reason:
-            if home.state != state:
-                logger.info("homes: %s %s%s", home.id, state, f": {reason}" if reason else "")
             before = home.state
-            home.state, home.reason = state, reason
+            home.state, home.reason, home.cause = state, reason, why
             self._tree_changed(home.id, before != state and "connected" in (before, state))
             self._changed()
 
-    def _unrunnable(self, home: Home, recipe, entry_file: Path) -> str:
-        """Why a recipe can't be run, in words, or "" (it can)."""
+    def _unrunnable(self, home: Home, recipe, entry_file: Path) -> tuple[str, str]:
+        """Why a recipe can't be run: the sentence's name and the detail for the log, or two "" (it can)."""
         command = recipe.get("command") if isinstance(recipe, dict) else None
         if not isinstance(command, list) or not command or not all(isinstance(a, str) and a for a in command):
-            return "Its recipe's command isn't a list of arguments, so there's nothing to start."
+            return "unfinished", "Its recipe's command isn't a list of arguments, so there's nothing to start."
         for path in (self.homes_dir, entry_file):
-            said = others_can_change(path)
-            if said:
-                return f"Not started: {said}."
-        return ""
+            detail = others_can_change(path)
+            if detail:
+                return "unsafe", f"Not started: {detail}."
+        return "", ""
 
     def note_error(self, home_id: str, text: str) -> None:
         """What a bridge sent back when something didn't work (a refused action, a failed request), for its card."""
@@ -831,7 +849,7 @@ class Homes:
             await self._drop_link(home)
         if time.monotonic() < home.next_start:
             if home.state != "unreachable":
-                self._show(home, "starting", "Its bridge stopped; starting it again shortly.")
+                self._show(home, "starting", "again")
             return
         home.next_start = 0
         self._show(home, "starting", "")
@@ -852,7 +870,7 @@ class Homes:
             Path(log_path).parent.mkdir(parents=True, exist_ok=True)
             log = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
         except OSError as exc:
-            self._show(home, "unreachable", f"Can't open its bridge's log: {exc}")
+            self._show(home, "unreachable", "start", f"Can't open its bridge's log: {exc}")
             home.next_start = time.monotonic() + 60
             return
         command = list(recipe["command"])
@@ -879,7 +897,9 @@ class Homes:
             home.proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, env=env,
                                          start_new_session=worker_process.process_groups())
         except OSError as exc:
-            self._show(home, "unreachable", f"Its recipe couldn't start: {exc}")
+            # A program that is gone is the app's own; a shipped connection's program is Fire's.
+            gone = isinstance(exc, FileNotFoundError) and not home.entry.get("library")
+            self._show(home, "unreachable", "missing" if gone else "start", f"Its recipe couldn't start: {exc}")
             home.next_start = time.monotonic() + 60
             return
         finally:
@@ -904,14 +924,15 @@ class Homes:
             pass
         finally:
             self._bridge_ready.pop(home.id, None)
-        said = last_log_line(log_path)
-        said = f": {said}" if said else ""
+        last = last_log_line(log_path)
+        after = f": {last}" if last else ""
         if home.proc.poll() is None and self._live(home.id) is None:
             await self._stop_bridge(home)
-            self._show(home, "unreachable", f"Its bridge wrote no live file within {START_WAIT_S:.0f} s{said} (see {log_path})")
+            self._show(home, "unreachable", "silent",
+                       f"Its bridge wrote no live file within {START_WAIT_S:.0f} s{after} (see {log_path})")
         elif home.proc is not None and home.proc.returncode is not None:
-            self._show(home, "unreachable", old_name.MAKE_AGAIN if "mini_elmo" in said.lower() else
-                       f"Its bridge exited with code {home.proc.returncode}{said} (see {log_path})")
+            self._show(home, "unreachable", "old" if "mini_elmo" in last.lower() else said.cause(last, "start"),
+                       f"Its bridge exited with code {home.proc.returncode}{after} (see {log_path})")
             handoff.remove_owner(self.homes_dir, home.id, home.proc.pid)
             home.proc = None
             home.exited = None
@@ -1075,13 +1096,14 @@ class Homes:
             await link.close()
             home.next_link = time.monotonic() + RESTART_PAUSES[min(home.link_retries, len(RESTART_PAUSES) - 1)]
             home.link_retries += 1
-            self._show(home, "unreachable", f"Fire can't reach its bridge ({exc})")
+            self._show(home, "unreachable", said.cause(exc, "error" if isinstance(exc, HomeRpcError) else "silent"),
+                       f"Fire can't reach its bridge ({exc})")
             return
         if link.client.old_names and home.adopted is None:  # an agent's own bridge whose entry doesn't name a profile
             await link.close()
             await self._stop_bridge(home)
             home.next_start = home.next_link = time.monotonic() + RESTART_PAUSES[-1]
-            self._show(home, "unreachable", old_name.MAKE_AGAIN)
+            self._show(home, "unreachable", "old", old_name.MAKE_AGAIN)
             return
         if link.client.old_names and not (home.entry or {}).get("library"):
             home.stale = True  # stopped once idle; its card then says it needs to be made again
@@ -1152,6 +1174,15 @@ class Homes:
             out.extend(self.library.rows() if offers is None else offers)
         out.extend(home.as_json() for _, home in sorted(self.homes.items()) if home.state not in ("leaving", "hidden"))
         return out
+
+    def expects(self, home_id: str) -> bool:
+        """It has an entry the watcher hasn't met yet: the engine has only just started."""
+        return home_id not in self.homes and (self.homes_dir / f"{home_id}.json").exists()
+
+    def away(self, home_id: str) -> str:
+        """What a read or write of an app that isn't connected says."""
+        home = self.homes.get(home_id)
+        return said.AWAY.format(name=home.name if home is not None else said.name_of(home_id, None))
 
     def connected(self, home_id: str) -> Home | None:
         home = self.homes.get(home_id)

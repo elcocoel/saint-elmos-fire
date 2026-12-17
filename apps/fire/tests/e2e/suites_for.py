@@ -69,6 +69,9 @@ SUITES: dict[str, Suite] = {
     "spacing": Suite("apps/fire/tests/e2e/test_spacing_rhythm.py", "every repeated layout keeps its rhythm: Settings, menus, windows, side panel, first run, bot page, file list, in Chromium and WebKit, light and dark"),
     "settings-ownership": Suite("apps/fire/tests/e2e/test_settings_ownership.py", "Settings uses setup's surface and controls, keeps its frame, and names the owner"),
     "updating-line": Suite("apps/fire/tests/e2e/test_updating_line.py", "applying an update: one line, \"Updating, back in a moment\", in the window's centre until the new page; a failed apply gives way to its error; in Chromium and WebKit, light and dark (toy app, no tokens)"),
+    "opening": Suite("apps/fire/tests/e2e/test_opening.py", "Fire opens on its splash until the chat on screen works: nothing connected, an app and Orca that take 15 s, two apps, one that can't, one that never answers, one that drops and returns (a stand-in shell, toy apps, no tokens)"),
+    "splash-dots": Suite("apps/fire/tests/e2e/test_splash_dots.py", "the launch screen's three dots while Fire waits: on \"Starting\" and \"Connecting to …\" only, centred with the words, which stand still; none with a share, an error or buttons; still with reduced motion; in Chromium and WebKit, wide and narrow, light and dark (no engine, no tokens)"),
+    "splash-art": Suite("apps/fire/tests/e2e/test_splash_art.py", "the launch screen's eight prints: the theme's accent where the ink is, the theme's background where a print is clear, the two files adding up to the print; in Chromium and WebKit, every theme, light and dark (no engine, no tokens)"),
     "no-orca": Suite("apps/fire/tests/e2e/test_no_orca.py", "Fire without Orca: starts clean, another app's chat works (toy app, no tokens)"),
     "plain-setup": Suite("apps/fire/tests/e2e/test_plain_setup.py", "alpha's one setup page: apps found, a sign-in, none found, connecting, connected; then Connect and Done on a fresh install: no chat, no message, the microphone off (toy app, no tokens)"),
     "themes": Suite("apps/fire/tests/e2e/test_themes.py", "the themes the user makes: a theme made, made metallic and undone in Fire and seen in another app's door; a hundred chats started and laid out, one undo (toy app, no tokens)"),
@@ -196,6 +199,13 @@ RULES: list[tuple[tuple[str, ...], object]] = [
       "packages/first-run/src/FirstRunPanel.tsx", "packages/side-pane/src/SettingsFormView.tsx"), {"settings-ownership": ()}),
     (("apps/fire/tests/e2e/*no_orca*", "apps/fire/tests/e2e/layers_e2e.mjs"), {"no-orca": (), "phone-wobble": ()}),
     (("apps/fire/tests/e2e/*phone_wobble*",), {"phone-wobble": ()}),
+    # Fire's splash at a start: what the engine and the page tell the shell, and the shells' own page and probe.
+    (("apps/fire/tests/e2e/*opening*", "engine/fire_engine/opening.py", "packages/fire-floor/src/opening.ts",
+      "apps/mac/Resources/fire-splash/*"), {"opening": ()}),
+    (("apps/fire/tests/e2e/*splash_dots*", "apps/mac/Resources/fire-splash/index.html"), {"splash-dots": ()}),
+    (("apps/fire/tests/e2e/*splash_art*", "apps/mac/Resources/fire-splash/art/*", "apps/mac/Resources/fire-splash/paint.js",
+      "apps/mac/Resources/fire-splash/index.html", "apps/mac/Resources/fire-splash/eight.json"), {"splash-art": ()}),
+    (("engine/fire_engine/continuity.py", "packages/fire-floor/src/fire-boot.ts"), {"opening": (), "fire-e2e": ("load",)}),
     (("apps/fire/tests/e2e/*ipad_edges*",), {"ipad-edges": ()}),
     (("apps/fire/tests/e2e/*first_run*",), {"first-run": ()}),
     (("apps/fire/tests/e2e/*plain_*", "apps/fire/tests/e2e/setup_preview*"), {"plain-setup": ()}),
@@ -219,7 +229,7 @@ RULES: list[tuple[tuple[str, ...], object]] = [
     (("packages/first-run/*", "engine/fire_engine/first_run*", "engine/fire_engine/box_catalog*"), {"first-run": (), "plain-setup": (), "fire-e2e": ("load",)}),
     # The surface relay, its page bridge and the CLI.
     (("engine/fire_engine/surface.py", "engine/fire_engine/close_ask.py", "engine/fire_engine/chat_roles.py",
-      "packages/surface/*", "packages/fire-floor/src/FireSurface.tsx", "tools/surface.mjs"), {"agency": (), "approvals": (), "two-door": (), "themes": (), "selection": (), "theme-choice": ()}),
+      "packages/surface/*", "packages/fire-floor/src/FireSurface.tsx", "tools/surface.mjs"), {"agency": (), "approvals": (), "two-door": (), "themes": (), "selection": (), "theme-choice": (), "opening": ()}),
     # The coordinator relationship: Orca's crew read in the engine, the client hook, the panel's nesting.
     (("engine/fire_engine/crew.py", "packages/orca-client/src/crew.ts"), {"agency": (), "two-door": ()}),
     # The panel itself: the side-pane picks plus the agency suite (it nests workers under their coordinator).
@@ -263,7 +273,7 @@ RULES: list[tuple[tuple[str, ...], object]] = [
     (("engine/fire_engine/boxes/*",), {"fire-e2e": VOICE, **VOICE_SUITES, "chatterbox": (), "voice-engines": ()}),
     (("engine/fire_engine/speech_*.py", "engine/fire_engine/heard.py"), {"fire-e2e": ("conversation",), "replay": ()}),
     (("engine/fire_engine/doors.py", "engine/fire_engine/lease.py"),
-     {"two-door": (), "voice-carry": ()}),
+     {"two-door": (), "voice-carry": (), "opening": ()}),
     # The connection library: the shipped bridges run only when the user connects Codex or Claude Code, so no
     # e2e engine runs them (engine/tests/test_connections.py does, against fake apps); its engine half is the homes'.
     (("engine/connections/*",), {}),
@@ -272,7 +282,7 @@ RULES: list[tuple[tuple[str, ...], object]] = [
     (("engine/fire_engine/fire_folder.py", "engine/fire_engine/acp_client.py", "engine/fire_engine/acp_home.py",
       "engine/fire_engine/connection_setup.py"), {"first-run": (), "no-orca": (), "fire-e2e": ("load",)}),
     (("engine/fire_engine/homes/*", "engine/fire_engine/connections.py"),
-     {APP_DOOR: (), APP_CHAT: (), "no-orca": ()}),
+     {APP_DOOR: (), APP_CHAT: (), "no-orca": (), "opening": ()}),
     (("engine/fire_engine/chat_lifecycle.py", "engine/fire_engine/hidden_chats.py", "engine/fire_engine/projects.py",
       "engine/fire_engine/handoff.py",
       "engine/fire_engine/navigator.py", "engine/fire_engine/usage_routes.py", "engine/fire_engine/attachment*",

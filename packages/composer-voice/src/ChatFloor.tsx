@@ -132,10 +132,20 @@ function DraftedComposer({ vm }: { vm: FloorViewModel }) {
   return <AgentConversationComposer vm={useWithSelectedDraft(vm)} />;
 }
 
+/** The engine's answer for a chat no connected app lists (engine/fire_engine/lane.py, select). */
+const UNLISTED_CHAT = /^no Orca chat (\S+)$/;
+
 export function AttentionRow({ vm }: { vm: FloorViewModel }) {
   // Fire's attention row, as a line: the error and its ×. An error the VM
   // can't clear hides here until the next one.
   const [hidden, setHidden] = useState<string | null>(null);
+  // A chat whose app isn't connected has its own line (NotLive): the engine not knowing the chat says nothing more. It
+  // stays hidden as the app connects, until the voice's chat is picked again, which clears it.
+  const unlisted = UNLISTED_CHAT.exec(vm.error ?? '')?.[1] ?? null;
+  const app = useAppOfChat(unlisted);
+  const away = unlisted !== null && !app?.connected;
+  const known = app !== null;  // not yet: nothing shows, and nothing is settled
+  useEffect(() => { if (away && known) setHidden(vm.error); }, [away, known, vm.error]);
   const live = useContext(OrcaLiveContext);
   const notify = useChatLifecycle()?.notify;
   const copy = vm.selectedOrcaChatId && live.journals?.[vm.selectedOrcaChatId] && vm.error
@@ -150,7 +160,7 @@ export function AttentionRow({ vm }: { vm: FloorViewModel }) {
           }
         }}><CopySimple aria-hidden /></button>
     : undefined;
-  if (!vm.error || vm.error === hidden) return null;
+  if (!vm.error || vm.error === hidden || away) return null;
   const close = () => (vm.errorDismissible ? vm.dismissSelectedError() : setHidden(vm.error));
   return <NoticeLine tone="error" className="fm-attention-line" onClose={close} actions={copy}>{vm.error}</NoticeLine>;
 }

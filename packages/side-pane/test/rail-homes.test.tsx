@@ -177,7 +177,7 @@ test('an app on its way: its logo is in the rail at once, with a ring; its card 
   const r = await mount();
   try {
     // The agent registers its entry: its logo is in the rail at once, with a ring.
-    answer = { homes: [ORCA, { id: 'myapp', name: 'My App', agent: 'codex', state: 'waiting', reason: 'No bridge yet: no live file, and no recipe to start one.' }], setup: { message: MESSAGE } };
+    answer = { homes: [ORCA, { id: 'myapp', name: 'My App', agent: 'codex', state: 'waiting', reason: 'My App’s connection isn’t finished. Ask the agent that made it to finish it.' }], setup: { message: MESSAGE } };
     await act(async () => { viewFeed.emit('homes'); });
     const mine = homeButton(r, 'myapp');
     assert.ok(mine, 'in the rail while it connects');
@@ -188,14 +188,14 @@ test('an app on its way: its logo is in the rail at once, with a ring; its card 
     const progress = () => textOf(r.root.findByProps({ className: 'fm-menu fm-home-progress' }));
     assert.match(progress(), /My App/);
     assert.match(progress(), /Waiting to connect/);
-    assert.match(progress(), /No bridge yet/);
+    assert.match(progress(), /connection isn’t finished/);
 
-    // Its bridge stops at start: the ring says stuck, and the card says why, in the log's words.
-    answer = { homes: [ORCA, { id: 'myapp', name: 'My App', agent: 'codex', state: 'unreachable', reason: 'Its bridge exited with code 1: ImportError: no module named app_sdk' }], setup: { message: MESSAGE } };
+    // Its bridge stops at start: the ring says stuck, and the card says why.
+    answer = { homes: [ORCA, { id: 'myapp', name: 'My App', agent: 'codex', state: 'unreachable', reason: 'My App didn’t start. Click its icon on the rail to try again.' }], setup: { message: MESSAGE } };
     await act(async () => { viewFeed.emit('homes'); });
     assert.equal(homeButton(r, 'myapp').props['data-progress'], 'stuck');
     assert.match(progress(), /Not answering/);
-    assert.match(progress(), /ImportError: no module named app_sdk/);
+    assert.match(progress(), /My App didn’t start/);
 
     // Connected: no ring, and a click picks its tree.
     answer = { homes: [ORCA, { id: 'myapp', name: 'My App', agent: 'codex', state: 'connected', reason: '' }], setup: { message: MESSAGE } };
@@ -426,6 +426,56 @@ test('Orca disconnected but on this Mac: off the rail, and the + card connects i
     assert.equal(pickedHome(), 'orca', 'picked: the user asked for its chats');
     await act(async () => { viewFeed.emit('homes'); });
     assert.ok(homeButton(r, 'orca'), 'back on the rail');
+  } finally {
+    act(() => r.unmount());
+  }
+});
+
+test("the only app can't be reached: the panel says its reason, not that no app is connected", async () => {
+  store.clear();
+  pickHome('myapp');
+  const reason = 'My App is signed out. Sign in to it, then click its icon on the rail.';
+  const app = { id: 'myapp', name: 'My App', agent: 'codex', state: 'unreachable', reason };
+  answer = { homes: [app], setup: { message: MESSAGE } };
+  let r!: R;
+  act(() => {
+    r = TestRenderer.create(
+      <CompanionShell tree={null} treeError={reason} selectedId={null} onSelect={() => {}}><div /></CompanionShell>,
+      { createNodeMock: () => ({ style: { setProperty() {}, removeProperty() {} }, getBoundingClientRect: () => ({ width: 1440 }), addEventListener() {}, removeEventListener() {}, contains: () => false }) },
+    );
+  });
+  await settle();
+  try {
+    const line = () => textOf(r.root.findByProps({ className: 'fm-empty' }));
+    assert.equal(line(), reason, 'in full, and nothing else');
+    // It stays while Fire tries again by itself.
+    answer = { homes: [{ ...app, state: 'starting', cause: 'sign-in' }], setup: { message: MESSAGE } };
+    await act(async () => { viewFeed.emit('homes'); });
+    assert.equal(line(), reason);
+    // A connection that comes with Fire has its own button, beside its own reason.
+    answer = { homes: [{ ...app, reason: 'My App didn’t answer. Try again.', action: 'retry' }], setup: { message: MESSAGE } };
+    await act(async () => { viewFeed.emit('homes'); });
+    assert.equal(line(), 'My App didn’t answer. Try again.Try again');
+  } finally {
+    act(() => r.unmount());
+  }
+});
+
+test('Orca closed: the panel says that it is not open, beside its own button', async () => {
+  store.clear();
+  pickHome('orca');
+  const error = "Orca isn't open. Open it and its chats come back here.";
+  answer = { homes: [{ ...ORCA, state: 'not connected', reason: 'Open Orca to bring your chats here.', action: 'open-orca' }], setup: { message: MESSAGE } };
+  let r!: R;
+  act(() => {
+    r = TestRenderer.create(
+      <CompanionShell tree={null} treeError={error} selectedId={null} onSelect={() => {}}><div /></CompanionShell>,
+      { createNodeMock: () => ({ style: { setProperty() {}, removeProperty() {} }, getBoundingClientRect: () => ({ width: 1440 }), addEventListener() {}, removeEventListener() {}, contains: () => false }) },
+    );
+  });
+  await settle();
+  try {
+    assert.equal(textOf(r.root.findByProps({ className: 'fm-empty' })), `${error}Open Orca`);
   } finally {
     act(() => r.unmount());
   }

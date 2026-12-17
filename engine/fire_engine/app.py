@@ -1624,6 +1624,10 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
         # The page's own id (update_routes.page_id): a page in Fire for iPad and iPhone compares it with /api/page and
         # reloads once the Mac serves another (packages/ui/src/page-follow.ts).
         meta = b'<meta name="fire-page" content="' + update_routes.page_id(html).encode() + b'">'
+        opening = surface.opening
+        if opening is not None and door_id == opening.door and (left := opening.page_ms()):
+            # Fire is opening: the page keeps the shell's splash until its chat is drawn (fire_engine/opening.py).
+            meta += b'<meta name="fire-opening" content="%d">' % left
         if can_use_notifications is not None and can_use_notifications(request):
             # Advertise the same access the stream checks, before the browser starts it.
             meta += b'<meta name="fire-notifications" content="available">'

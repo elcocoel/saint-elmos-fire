@@ -1,0 +1,71 @@
+"""What Fire says of an app it can't reach: its name, what is wrong and what to do next, in words anyone can use. What
+went wrong exactly (an exit code, a log's last line, a path) goes to the log (supervisor.py, ``_show``).
+
+Two endings for the same trouble. ``ICON``: the app's icon on the rail starts it again at once (``Homes.go_first``), for
+every app. ``BUTTON``: a connection that comes with Fire has its own button beside the line (connection_setup.py)."""
+
+from __future__ import annotations
+
+ICON = {
+    "missing": "Fire can’t find {name} on this computer. Install it, then click its icon on the rail.",
+    "sign-in": "{name} is signed out. Sign in to it, then click its icon on the rail.",
+    "access": "Your {name} account doesn’t have access. Check the account, then click its icon on the rail.",
+    "quota": "{name} has reached its usage limit. When it resets, click its icon on the rail.",
+    "update": "{name} needs an update. Update it, then click its icon on the rail.",
+    "start": "{name} didn’t start. Click its icon on the rail to try again.",
+    "silent": "{name} didn’t answer. Click its icon on the rail to try again.",
+    "error": "{name} answered with an error. Click its icon on the rail to try again.",
+    "old": "{name}’s connection was made for an older Fire. Ask the agent that made it to make it again.",
+    "unfinished": "{name}’s connection isn’t finished. Ask the agent that made it to finish it.",
+    "unsafe": "Other accounts on this computer can change {name}’s connection, so Fire didn’t start it. "
+              "Ask the agent that made it to fix that.",
+    "again": "{name} stopped. Fire is starting it again.",
+    "agent": "{name}’s agent is starting it.",
+}
+BUTTON = {
+    "missing": "{name} isn’t on this computer. Install it to bring its chats back.",
+    "sign-in": "{name} is signed out. Sign in to bring its chats back.",
+    "access": "Your {name} account doesn’t have access. View its access to see why.",
+    "quota": "{name} has reached its usage limit. View its access to see when it resets.",
+    "update": "{name} needs an update. Update it to bring its chats back.",
+    "start": "{name} didn’t start. Try again.",
+    "silent": "{name} didn’t answer. Try again.",
+    "error": "{name} answered with an error. Try again.",
+}
+#: What a refused read or write says of an app that isn't connected.
+AWAY = "{name} is not connected to Fire right now. Click its icon on the rail to see why."
+
+
+def trying(why: str) -> str:
+    """The sentence while Fire tries again by itself after ``why``: what is wrong stays in view. Where the person has
+    something to do first, that stays too."""
+    sentence = ICON[why]
+    return sentence.partition(". ")[0] + ". Fire is trying again." if why in ("start", "silent", "error") else sentence
+
+
+def blocker(error) -> str:
+    """The step an app's own words ask for; ``retry`` when they name none."""
+    text = str(error).lower()
+    if any(key in text for key in ("quota", "429", "rate limit", "usage limit")):
+        return "quota"
+    if any(key in text for key in ("unauthorized", "401", "not logged", "sign in", "not signed in", "signed out", "expired token")):
+        return "sign-in"
+    if any(key in text for key in ("403", "forbidden", "policy", "permission denied", "not entitled")):
+        return "access"
+    if any(key in text for key in ("unknown command", "method not found", "unknown option", "unsupported",
+                                    "protocol packages are missing", "no dependency environment is committed")):
+        return "update"
+    return "retry"
+
+
+def cause(words, otherwise: str) -> str:
+    """What is wrong, from the app's own last words; ``otherwise`` when they don't say."""
+    if any(key in str(words) for key in ("isn't on this computer", "isn’t on this computer")):
+        return "missing"
+    found = blocker(words)
+    return otherwise if found == "retry" else found
+
+
+def name_of(home_id: str, entry: dict | None) -> str:
+    """The app's name; before its entry can be read, its id as a name (as the page does, ``appNameOf``)."""
+    return str((entry or {}).get("name") or " ".join(part.capitalize() for part in home_id.split("-") if part))

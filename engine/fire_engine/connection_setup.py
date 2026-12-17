@@ -25,6 +25,8 @@ from fire_engine.fire_folder import fire_folder
 from fire_engine import acp_agents, platform_data, worker_process
 from fire_engine.acp_client import AGENTS as ACP_AGENTS, AcpClient, AcpError
 from fire_engine.connections import AVAILABLE, claude_roots, program_env, rescan
+from fire_engine.homes import said
+from fire_engine.homes.said import blocker
 from fire_engine.orca_rpc import OrcaUnavailable
 
 NAMES = {"orca": "Orca", "codex": "Codex", "claude-code": "Claude Code", **ACP_AGENTS}
@@ -48,6 +50,9 @@ REASONS = {
     "install": "Install the app to connect it here.",
     "retry-install": "The installer didn’t finish.",
 }
+
+#: The button for each thing said of an app that can't be reached (homes/said.py); the rest are named as their step is.
+STEPS = {"missing": "install", "start": "retry", "silent": "retry", "error": "retry"}
 
 #: Page two's other apps: the apps with a built-in bridge that aren't on this machine, each installed
 #: by its vendor's own per-user installer (no admin password) once the user selects it and presses Continue, then
@@ -77,20 +82,6 @@ def _app_cell(key, system=None, machine=None):
 def _offered(key):
     cell = _app_cell(key)
     return cell is not None and cell.get("offered", True)
-
-
-def blocker(error):
-    text = str(error).lower()
-    if any(key in text for key in ("quota", "429", "rate limit", "usage limit")):
-        return "quota"
-    if any(key in text for key in ("unauthorized", "401", "not logged", "sign in", "expired token")):
-        return "sign-in"
-    if any(key in text for key in ("403", "forbidden", "policy", "permission denied", "not entitled")):
-        return "access"
-    if any(key in text for key in ("unknown command", "method not found", "unknown option", "unsupported",
-                                    "protocol packages are missing", "no dependency environment is committed")):
-        return "update"
-    return "retry"
 
 
 #: Actions the person is in the middle of (a sign-in open in the terminal, an install running): checked soon, never
@@ -569,15 +560,16 @@ class ConnectionSetup:
                 row.update(action="connect", reason=reason)
             if key in self.accounts and row["state"] == "connected":
                 row["account"] = self.accounts[key]
-            if row["state"] == "connected" and (said := (self.tools(key) or {}).get("said")):
-                row["note"] = said
+            if row["state"] == "connected" and (note := (self.tools(key) or {}).get("said")):
+                row["note"] = note
             if key in NAMES and row["state"] == "unreachable" and self._owned(key):
-                action = blocker(row.get("reason", ""))
-                row.update(action=action, reason=REASONS[action])
+                why = row.pop("cause", None) or said.cause(row.get("reason", ""), "silent")
+                why = why if why in said.BUTTON else "start"
+                row.update(action=STEPS.get(why, why), reason=said.BUTTON[why].format(name=NAMES[key]))
             if key in NAMES and row.get("lastError") and self._owned(key):
                 action = blocker(row["lastError"].get("text", ""))
                 if action in ("sign-in", "access", "quota", "update"):
-                    row.update(action=action, reason=REASONS[action])
+                    row.update(action=action, reason=said.BUTTON[action].format(name=NAMES[key]))
         for key, (action, reason) in self.pending.items():
             if by_id.get(key, {}).get("action") == "start-orca":
                 continue  # the keeper owns this failure and its explicit recovery action

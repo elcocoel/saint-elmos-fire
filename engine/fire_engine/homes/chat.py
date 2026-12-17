@@ -132,7 +132,7 @@ class HomesChat:
         home_id, session = split
         home = self._homes.connected(home_id)
         if home is None:
-            raise OrcaCallError(f"{home_id} is not connected to Fire right now.")
+            raise OrcaCallError(self._homes.away(home_id))
         return home_id, home, session
 
     async def _chat_state(self, home, session: str) -> tuple[str, dict]:

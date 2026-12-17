@@ -489,6 +489,15 @@ class Engine:
         from fire_engine.chat_roles import ChatRoles
         from fire_engine.companion_projection import CompanionProjection
 
+        self.opening = None  # this launch's splash (fire_engine/opening.py): only with a shell, whose splash it is
+        fire = next((d for d in doors if d.kind == "fire"), None)
+        if self.shell_authenticated and self.homes is not None and not self.orca_home.stand_in and fire is not None:
+            from fire_engine.continuity import Continuity
+            from fire_engine.opening import Opening
+
+            self.opening = self.surface.opening = Opening(
+                self.chat_voices.state_root, os.environ["FIRE_SESSION_SECRET"],
+                Continuity(self.chat_voices.state_root).record, door=fire.name)
         self.projection = None if self.orca_home.stand_in else CompanionProjection(
             orca=self.orca, homes=self.homes.homes if self.homes else None, layers=self.layers, chat=lane_chat,
             lifecycle=self.lifecycle, roles=ChatRoles.shared(self.chat_voices.state_root), hidden=self.hidden_chats,
@@ -844,6 +853,10 @@ class Engine:
         if self.homes is not None:
             await self.homes.start()
             stack.push_async_callback(self.homes.close)
+            if self.opening is not None:
+                opening = asyncio.create_task(self.opening.follow(
+                    self.homes.homes, self.orca_home, self.projection.projection), name="fire-opening")
+                stack.push_async_callback(stop_task, opening)
             if self.shell_authenticated:
                 from saint_elmo_kit.registry import new_token, write_private_text
 

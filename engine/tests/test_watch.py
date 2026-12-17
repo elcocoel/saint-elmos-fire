@@ -10,6 +10,8 @@ import pytest
 
 from conftest import THROWAWAY, run
 from fire_engine.orca_chat import OrcaCallError
+from fire_engine.orca_home import NOT_OPEN, OrcaOff
+from fire_engine.orca_rpc import OrcaUnavailable
 from fire_engine.watch import ChatWatch, TooManyWatches, WatchHub
 from test_app import ORIGIN, OTHER, served  # noqa: F401  (fixture)
 
@@ -64,6 +66,16 @@ def test_removed_items_and_errors_are_reported_once():
     assert run(watch.poll_once()) == []
     assert run(watch.poll_once()) == [{"event": "watch_error", "sessionId": "c", "error": None}]
     assert watch.error is None
+
+
+def test_orca_that_cannot_be_reached_is_said_plainly_and_logged(caplog):
+    caplog.set_level("INFO")
+    history = Pages(OrcaUnavailable("Orca did not answer agentSession.history within 8s"), OrcaOff(NOT_OPEN))
+    watch = ChatWatch("c", history)
+    run(watch.poll_once())
+    assert watch.error == "Orca didn’t answer. Open Orca and its chats come back here." and "within 8s" in caplog.text
+    run(watch.poll_once())
+    assert watch.error == NOT_OPEN
 
 
 def test_the_hub_shares_one_watch_per_chat_and_caps_them():

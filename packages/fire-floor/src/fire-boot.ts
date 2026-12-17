@@ -6,9 +6,11 @@ import { bootFireWindow } from '@elmo/composer-voice/fire-window';
 import { installSharedSettings, loadSharedSettings } from '@elmo/surface/shared-settings';
 import { installWorldCommands } from '@elmo/surface/world-commands';
 import { followPage } from '@elmo/ui/page-follow';
+import { holdSplash } from './opening';
 
 /** Boots Fire's window, then `render`s once the shared settings are in place (or could not be read). */
 export function startFireWindow(render: () => void) {
+  holdSplash(); // Fire is opening: its splash stays until the chat on screen is there (opening.ts)
   // Fire's own settings are the same on every device Fire is open on (engine/fire_engine/fire_settings.py).
   installSharedSettings();
   void installWorldCommands(); // a button or key naming an app's own command runs it from the engine's list

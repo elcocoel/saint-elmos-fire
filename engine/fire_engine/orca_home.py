@@ -51,13 +51,14 @@ PROBE_TIMEOUT_S = 5.0
 OFF = "Orca is disconnected from Fire. Connect it again from the + on the rail."
 NOT_OPEN = "Orca isn't open. Open it and its chats come back here."
 RECONNECTING = "Reconnecting to Orca…"
-ABSENT = "Orca isn't on this computer."
+ABSENT = "Orca isn't on this computer. Install it and its chats come back here."
 #: While Fire keeps Orca's headless server (fire_engine/orca_keeper.py), its row says what Fire is doing instead.
 STARTING = "Starting Orca…"
 OPENING = "Opening Orca…"
 #: The panel's line while there are no chats to show yet (companion_projection.py says the same of every other app).
 STARTING_PANEL = "Starting Orca. Your chats come after that."
-NOT_STARTED = "Orca’s server couldn’t start because its background runtime is unavailable."
+NOT_STARTED = "Orca didn’t start. Try again, or open Orca."
+SILENT = "Orca didn’t answer. Open Orca and its chats come back here."
 NEVER = "Orca isn’t connected to Fire yet. Connect it from the + on the rail."
 FOUND = "Bring your chats here."
 AVAILABLE = "Disconnected. Connect it again from the + on the rail."
@@ -214,6 +215,16 @@ class OrcaHome:
         if not self._open:
             return "closed"
         return "open"
+
+    def settling(self) -> bool:
+        """``closed`` isn't an answer yet: Orca hasn't been looked at, or Fire is about to start its server, or that
+        server just started and its first answer is on its way (orca_live, orca_keeper)."""
+        if self.stand_in or self.paired():
+            return False
+        if not self._next_probe:
+            return True
+        live = orca_live.hub()
+        return live is not None and live.starting_server()
 
     def quiet(self) -> bool:
         return self.status() in QUIET

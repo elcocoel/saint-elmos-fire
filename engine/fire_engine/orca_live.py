@@ -1448,6 +1448,14 @@ class OrcaLive:
             self.say("Orca restarted (a new runtime); its state is reloading")
         self._publish(frames)
 
+    def starting_server(self) -> bool:
+        """Fire's start of Orca's server is to come (nothing was said against it), under way, or just done."""
+        if self.keeper is None or self.task is None or self.held:
+            return False
+        if self.reviving is None:
+            return self.said is None
+        return not self.reviving.done() or (not self.connected and self._first_dial_left() > 0)
+
     def _first_dial_left(self) -> float:
         """Seconds left of the first dial after the keeper's last start (0 when there was none, or it is over)."""
         started = self.keeper.started_at if self.keeper is not None else None

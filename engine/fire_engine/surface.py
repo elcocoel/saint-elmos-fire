@@ -83,6 +83,8 @@ class SurfaceRelay:
         #: The chats a door's page shows now (its selected chat and its watched panes), by door name: set by the
         #: engine (fire_engine/doors.py), so a call that names its chat reaches the door that shows it.
         self.shows: Callable[[str], Iterable[str]] | None = None
+        #: This launch's splash (fire_engine/opening.py), when a shell started the engine: set by the engine too.
+        self.opening = None
 
     # ── pages ──
 
@@ -265,8 +267,13 @@ def mount(app, relay: SurfaceRelay, lane, *, door: str) -> None:
     crew.mount(app, roles)
 
     @app.get("/api/surface")
-    async def surface_state(chat: str = ""):
-        """Which doors have a page open, and which door an unqualified command reaches now (from ``chat``, if given)."""
+    async def surface_state(request: Request, chat: str = ""):
+        """Which doors have a page open, and which door an unqualified command reaches now (from ``chat``, if given).
+        The shells ask it, under their splash, until it answers 200: while Fire opens it is the splash's answer."""
+        opening = relay.opening
+        if (opening is not None and door == opening.door and opening.holding() and "authorization" not in request.headers
+                and "sec-fetch-site" not in request.headers):  # the shell's own question: not an agent's, nor a page's
+            return JSONResponse({"opening": opening.app}, status_code=503)
         current, note = relay.route(None, arrived=door, chat=_chat(chat))
         return {"doors": relay.open_doors(), "current": current, "known": relay.doors, "origins": relay.origins,
                 **({"note": note} if note else {})}

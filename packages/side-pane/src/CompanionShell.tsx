@@ -831,7 +831,8 @@ export const CompanionShell = memo(function CompanionShell({
           refresh: refreshTree, visible: panelVisible, setVisible, duplicatePins,
           preferences, externalVisibility, updatePrefs: updateWorkspacePrefs, onWorkspaceActivated: featureHome ? activateWorkspace : undefined,
         } : undefined}
-        empty={loaded && !allHomes.some((h) => ['connected', 'reconnecting', 'starting', 'waiting'].includes(h.state))} available={available}
+        empty={loaded && !allHomes.some((h) => ['connected', 'reconnecting', 'starting', 'waiting', 'unreachable'].includes(h.state))} available={available}
+        stuck={allHomes.find((h) => h.id === home && (['unreachable', 'waiting', 'not connected'].includes(h.state) || (h.state === 'starting' && !!h.cause)))}
         centerSurface={centerSurface && centerDetail
           ? <HomeSectionBody key={centerSurface.section.id} {...centerSurface} centerDetail={centerDetail} /> : null} /></BotOpenContext.Provider>)
       ),

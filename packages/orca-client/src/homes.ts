@@ -36,6 +36,8 @@ export type Home = Readonly<{
   state: string;
   /** What's in the way, in a line, when it isn't connected. */
   reason?: string;
+  /** The name of that reason (engine/fire_engine/homes/said.py), also while Fire tries again after it. */
+  cause?: string;
   action?: string;
   secondaryAction?: string;
   account?: string;

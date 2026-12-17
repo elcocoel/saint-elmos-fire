@@ -19,7 +19,6 @@ import pytest
 from contract_support import CHECK_CHAT, CHECK_SESSION, client_for, completed_turns, message, run, served, turn_started
 from fire_engine.homes import handoff, supervisor
 from fire_engine.homes.supervisor import Homes
-from saint_elmo_kit import old_name
 from test_bridge_handoff import ENGINE, alive, connected, live_pid, posix, root, until  # noqa: F401 (root: a fixture)
 
 BACK = (("saint_elmo", "mini_elmo"), ("SAINT_ELMO", "MINI_ELMO"), ("saint-elmo", "mini-elmo"))
@@ -161,11 +160,11 @@ def test_an_agents_own_bridge_for_the_old_name_is_told_plainly(root, entry):
         engine = Homes(root, tick_s=0.2)
         await engine.start()
         try:
-            home = await until(lambda: (h := engine.homes.get("fx")) and h.reason == old_name.MAKE_AGAIN and h, 30,
+            home = await until(lambda: (h := engine.homes.get("fx")) and h.cause == "old" and h, 30,
                                "the plain message")
             assert home.as_json()["state"] == "unreachable" and "older Fire" in home.as_json()["reason"]
             await asyncio.sleep(1)
-            assert home.reason == old_name.MAKE_AGAIN and home.link is None and not home.bridge_running()
+            assert home.cause == "old" and home.link is None and not home.bridge_running()
             register(root, {"profile": "saint-elmo/1.0", "recipe": recipe(root, "saint_elmo_kit", ENGINE)})
             home.next_start = home.next_link = 0  # its minute's pause
             await connected(engine)
@@ -183,7 +182,7 @@ def test_a_bridge_that_imports_the_old_kit_says_it_needs_to_be_made_again(root):
         engine = Homes(root, tick_s=0.2)
         await engine.start()
         try:
-            await until(lambda: (h := engine.homes.get("fx")) and h.reason == old_name.MAKE_AGAIN, 30, "the plain message")
+            await until(lambda: (h := engine.homes.get("fx")) and h.cause == "old", 30, "the plain message")
         finally:
             await engine.close()
     asyncio.run(asyncio.wait_for(go(), 60))

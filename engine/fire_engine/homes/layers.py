@@ -126,7 +126,7 @@ class Layers:
         home_id = any_id.partition("~")[0]
         home = self.homes.connected(home_id)
         if home is None:
-            raise OrcaCallError(f"{home_id} is not connected to Fire right now.")
+            raise OrcaCallError(self.homes.away(home_id))
         return home_id, home
 
     @staticmethod
@@ -684,7 +684,7 @@ class Layers:
         home_id = home_of_key(key) or ""
         home = self.homes.connected(home_id)
         if home is None:
-            raise OrcaCallError(f"{home_id} is not connected to Fire right now.")
+            raise OrcaCallError(self.homes.away(home_id))
         self._need(home_id, home, "files")
         answer = await self._ask(home_id, home, "resourceResolve", {"channel": ROOT, "uri": file_uri(path)}) or {}
         return {"size": int(answer.get("size") or 0), "isDirectory": answer.get("type") == "directory",
@@ -695,7 +695,7 @@ class Layers:
         home_id = home_of_key(key) or ""
         home = self.homes.connected(home_id)
         if home is None:
-            raise OrcaCallError(f"{home_id} is not connected to Fire right now.")
+            raise OrcaCallError(self.homes.away(home_id))
         self._need(home_id, home, "files")
         answer = await self._ask(home_id, home, "resourceRead", {"channel": ROOT, "uri": file_uri(path), "encoding": "base64",
                                                                   "position": int(offset), "length": int(length)}) or {}

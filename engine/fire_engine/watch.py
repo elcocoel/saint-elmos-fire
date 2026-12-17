@@ -25,7 +25,7 @@ from fire_engine import orca_connection, orca_live
 from fire_engine.homes.supervisor import split_chat_id
 from fire_engine.lane import EMPTY_QUEUE, item_change_key, live_page, queue_of, view_item
 from fire_engine.orca_chat import OrcaCallError, item_text
-from fire_engine.orca_home import OrcaReconnecting
+from fire_engine.orca_home import SILENT, OrcaOff, OrcaReconnecting
 from fire_engine.orca_rpc import OrcaUnavailable
 
 logger = logging.getLogger(__name__)
@@ -76,8 +76,13 @@ class ChatWatch:
             if (isinstance(exc, OrcaUnavailable) and split_chat_id(self.session_id) is None
                     and orca_connection.available(orca_live.hub())):
                 return frames  # one failed read is not an outage: the paired status stream says whether Orca is up
-            if self.error != str(exc):
-                self.error = str(exc)
+            # Orca being off, closed or on its way is plain words already; a socket's own words go to the log.
+            raw = isinstance(exc, OrcaUnavailable) and not isinstance(exc, OrcaOff)
+            error = SILENT if raw else str(exc)
+            if self.error != error:
+                if raw:
+                    logger.info("watch: Orca's chat can't be read: %s", exc)
+                self.error = error
                 frames.append({"event": "watch_error", "sessionId": self.session_id, "error": self.error})
             self.polled = True
             return frames

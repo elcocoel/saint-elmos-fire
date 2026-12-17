@@ -26,6 +26,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from fire_engine.chat_lifecycle import NotGitFolder
+from fire_engine.homes import said
 from fire_engine.orca_chat import OrcaCallError
 from fire_engine.orca_rpc import OrcaUnavailable
 
@@ -90,7 +91,8 @@ def _app_folder(lane, app: str, folder: str) -> dict:
     nothing is sent until its chat starts there (createSession), and its tree then lists the new folder."""
     layers = getattr(lane, "layers", None)
     if layers is None or layers.homes.connected(app) is None:
-        raise OrcaCallError(f"{app} is not connected to Fire right now.")
+        raise OrcaCallError(layers.homes.away(app) if layers is not None else
+                            said.AWAY.format(name=said.name_of(app, None)))
     return {"ok": True, "worktreeId": f"{app}~{folder}", "name": os.path.basename(folder) or folder, "path": folder,
             "added": "folder"}
 
