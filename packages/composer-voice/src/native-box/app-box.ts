@@ -1,15 +1,19 @@
-// fire: the seam between the page and Fire for iPhone's own message box (a test, chosen in the phone's Settings).
+// fire: the seam between the page and Fire for iPhone's and iPad's own message box (a test, chosen in Settings there).
 //
 // The page keeps everything it has today: the draft, the chat it belongs to, the voice and the sending. The app draws a
 // message box and voice controls over the page's place for them and edits the page's draft through here. So turning it
 // off, an app from before it, a page from before it, or any other browser all leave today's box as it was.
 //
 // Who says what (apps/ios/Sources/BoxBridge.swift answers; both lists are closed):
-//   page → app  hello · show · open · words · away · hide · place · look · state · level · covered · blur
+//   page → app  hello · show · open · words · away · hide · place · look · state · level · covered · blur · keys · stay
 //              (words, open: `tail` is where the dictated words stand that may still change, or null)
-//   app → page  hello · ready · words · caret · send · return · paste · orb · hold · mode · press · typing · touch · again · keep · file
+//   app → page  hello · ready · words · caret · send · return · paste · orb · hold · mode · press · typing · touch · again · keep · file · key
 // The page asks for the box (show); the app makes it and says how high it is, and whether the chat runs on under it (ready); only then does the page give up
 // its own, and the app shows its box once the page has said where (place). Two boxes are never drawn, nor none.
+//
+// On an iPad (`pad`) there are panes, and a real keyboard. The box stands in the pane in front: place says where that pane
+// is and how wide, and what a wide one keeps free beside the chat's words. Fire's shortcuts (keys) are the page's while the
+// app's field has the keyboard: the app passes them on (key). A finger on another pane takes the box there and the keyboard with it (stay). The iPad's app answers only a page that says `panes`.
 import { useSyncExternalStore } from 'react';
 import { setAppTyping } from '@elmo/side-pane/typing-motion';
 
@@ -21,23 +25,25 @@ const KEY = 'fire.message-box.v1';
 
 export type Caret = [start: number, end: number];
 export type AppWord =
-  | { word: 'hello'; v: number }
+  | { word: 'hello'; v: number; pad?: boolean }
   | { word: 'ready'; height: number; under?: boolean }
   | ({ word: 'words'; doc: number; caret: Caret } & WordsNews)
   | { word: 'caret'; doc: number; n: number; seen: number; caret: Caret }
-  | { word: 'send' | 'return'; doc: number }
+  | { word: 'send'; doc: number }
+  | { word: 'return'; doc: number; shift?: boolean }
+  | { word: 'key'; doc: number; code: string; key: string; meta: boolean; ctrl: boolean; alt: boolean; shift: boolean }
   | { word: 'paste'; doc: number; text: string }
   | { word: 'orb' }
   | { word: 'hold'; now: 'down' | 'up' | 'cancel' }
   | { word: 'mode'; mode: string }
   | { word: 'press'; what: 'stop' | 'quiet' | 'model' | 'voice' }
-  | { word: 'typing'; on: boolean }
+  | { word: 'typing'; on: boolean; up?: boolean }
   | { word: 'touch' }
   | { word: 'again' }
   | { word: 'keep'; chat: string; text: string; sent: boolean }
   | { word: 'file'; id: string; chat: string; name: string; type: string; part: string; last: boolean };
 
-type PageWord = { word: 'hello' | 'show' | 'open' | 'words' | 'away' | 'hide' | 'place' | 'look' | 'state' | 'level' | 'covered' | 'blur' } & Record<string, unknown>;
+type PageWord = { word: 'hello' | 'show' | 'open' | 'words' | 'away' | 'hide' | 'place' | 'look' | 'state' | 'level' | 'covered' | 'blur' | 'keys' | 'stay' } & Record<string, unknown>;
 interface Door { postMessage(word: PageWord): void }
 
 const door = (): Door | undefined =>
@@ -55,10 +61,12 @@ export interface BoxNow {
   height: number | null;
   /** It is glass: the chat runs on under it. */
   under: boolean;
+  /** The app is the iPad's: it stands in a pane, and passes on the keys of a real keyboard. */
+  pad: boolean;
 }
 
 const chosenBefore = (): boolean => { try { return localStorage.getItem(KEY) === 'iphone'; } catch { return false; } };
-let now: BoxNow = { offered: false, chosen: false, height: null, under: false };
+let now: BoxNow = { offered: false, chosen: false, height: null, under: false, pad: false };
 const listeners = new Set<() => void>();
 function set(change: Partial<BoxNow>): void {
   now = { ...now, ...change };
@@ -103,7 +111,7 @@ function end(): void {
   if (now.height !== null) set({ height: null });
 }
 
-/** Chooses the message box: the iPhone's, or today's. The draft is the page's either way. */
+/** Chooses the message box: the app's own, or today's. The draft is the page's either way. */
 export function chooseAppBox(on: boolean): void {
   try { if (on) localStorage.setItem(KEY, 'iphone'); else localStorage.removeItem(KEY); } catch { /* storage can be blocked: for this visit */ }
   if (!on) end();
@@ -135,7 +143,7 @@ export const setBoxKeeper = (next: BoxKeeper): void => { keeper = next; };
 function hear(event: Event): void {
   const word = (event as CustomEvent<AppWord>).detail;
   switch (word?.word) {
-    case 'hello': set({ offered: word.v === BOX_VERSION, chosen: chosenBefore() }); break;
+    case 'hello': set({ offered: word.v === BOX_VERSION, chosen: chosenBefore(), pad: !!word.pad }); break;
     case 'ready':
       if (!now.offered || !now.chosen) break;
       if (now.height === null) {
@@ -144,7 +152,7 @@ function hear(event: Event): void {
         front.open();
       } else if (word.height !== now.height) set({ height: word.height });
       break;
-    case 'typing': setAppTyping(word.on); break;
+    case 'typing': setAppTyping(word.on, word.up); break;
     case 'file': { const file = part(word); if (file) keeper?.attach(word.chat, file); break; }
     case 'keep': keeper?.keep(word.chat, word.text, word.sent); break;
     case 'words': if (front) front.hear(word); else keeper?.late(word); break;
@@ -154,5 +162,5 @@ function hear(event: Event): void {
 
 if (door() && typeof window.addEventListener === 'function') {
   window.addEventListener('fire:box', hear);
-  toApp({ word: 'hello', v: BOX_VERSION });
+  toApp({ word: 'hello', v: BOX_VERSION, panes: true });
 }

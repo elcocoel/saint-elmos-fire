@@ -15,7 +15,7 @@
 import { useLayoutEffect } from 'react';
 
 import { reducedMotionQuery } from '@elmo/ui/reduced-motion';
-import { KEYBOARD_MIN, markKeyboard, setKeyboardLed } from './keyboard';
+import { KEYBOARD_MIN, markKeyboard, setAppField, setKeyboardLed } from './keyboard';
 
 const FIELD = '.se-composer-textarea';
 const FIELDS = 'textarea, input, [contenteditable]';
@@ -64,8 +64,9 @@ const inChat = (node: EventTarget | null): HTMLElement | null => (node instanceo
 /** The app's own message box has the keyboard (Fire for iPhone's, @elmo/composer-voice/native-box): the page's field stands for it. */
 let appTyping = false;
 let ledAgain: (() => void) | null = null;
-export function setAppTyping(on: boolean): void {
+export function setAppTyping(on: boolean, up?: boolean): void {
   appTyping = on;
+  setAppField(on, up); // on an iPad the page is resized over the keyboard, and marks it (keyboard.ts)
   if (on) ledAgain?.();
 }
 const typingNow = (): HTMLElement | null => {

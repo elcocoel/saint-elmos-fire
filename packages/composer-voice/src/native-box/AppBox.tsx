@@ -20,6 +20,7 @@ import { withVoiceHome } from '../voice-home';
 import { frameLatest } from '@elmo/ui/frame-latest';
 import { heardOf } from '@elmo/transcript/orca-transcript';
 import { setBoxKeeper, takeFront, toApp, useBoxNow, type AppWord, type Caret } from './app-box';
+import { useAppKeys } from './app-keys';
 import { LOOK, modeButton, readDock } from './dock-state';
 import { caretThrough, changeBetween } from './text-change';
 import { readWave } from './wave';
@@ -92,11 +93,31 @@ function watchDock(dock: Element, look: () => void): () => void {
 }
 
 export function AppBox({ vm }: { vm: FloorViewModel }) {
-  const box = useBoxNow();
-  return box.offered && box.chosen && vm.selectedOrcaChatId ? <Front vm={vm} height={box.height} under={box.under} /> : null;
+  const box = useBoxNow(), here = useRef<HTMLSpanElement>(null);
+  const on = box.offered && box.chosen && !!vm.selectedOrcaChatId, room = useRoom(here, on && box.pad);
+  if (!on) return null;
+  return <>
+    {box.pad ? <span ref={here} hidden /> : null}
+    {room || !box.pad ? <Front vm={vm} height={box.height} under={box.under} pad={box.pad} /> : null}
+  </>;
 }
 
-function Front({ vm, height, under }: { vm: FloorViewModel; height: number | null; under: boolean }) {
+/** The narrowest iPhone's width. In a narrower pane the app's controls don't fit, and today's box stays. */
+const LEAST = 320; // ui-gate-ok: a pane's width in CSS pixels, not a drawn size
+function useRoom(here: { current: HTMLElement | null }, on: boolean): boolean {
+  const [room, setRoom] = useState(false);
+  useLayoutEffect(() => {
+    const pane = here.current?.closest<HTMLElement>('[data-tab-group-id]');
+    if (!on || !pane) return;
+    setRoom(pane.offsetWidth >= LEAST);
+    const size = new ResizeObserver(([entry]) => { if (entry) setRoom(entry.contentRect.width >= LEAST); });
+    size.observe(pane);
+    return () => size.disconnect();
+  }, [on]);
+  return room;
+}
+
+function Front({ vm, height, under, pad }: { vm: FloorViewModel; height: number | null; under: boolean; pad: boolean }) {
   const slot = useRef<HTMLDivElement>(null);
   const notify = useChatLifecycle()?.notify;
   const chat = vm.selectedOrcaChatId!;
@@ -159,7 +180,10 @@ function Front({ vm, height, under }: { vm: FloorViewModel; height: number | nul
       held.current = null;
       const light = tail();
       toldTail = JSON.stringify(light);
-      toApp({ word: 'open', doc: doc.current.id, chat: doc.current.chat, text: doc.current.link.text, caret: caret(), tail: light });
+      const { text } = doc.current.link;
+      // On an iPad the keyboard came along: a draft that waited goes on at its end, not before its first letter.
+      if (pad && caret()[1] === 0) field()?.setSelectionRange(text.length, text.length);
+      toApp({ word: 'open', doc: doc.current.id, chat: doc.current.chat, text, caret: caret(), tail: light });
     };
     /** What the page wrote itself goes to the app. */
     const tell = (at: Doc, now: string) => {
@@ -225,11 +249,20 @@ function Front({ vm, height, under }: { vm: FloorViewModel; height: number | nul
           const node = field();
           if (word.doc !== at?.id || !node) break;
           flushSync(() => {});
-          const key = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true });
+          const key = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', shiftKey: !!word.shift, bubbles: true, cancelable: true });
           if (node.dispatchEvent(key)) {
             const start = node.selectionStart;
             typeInto(node, `${node.value.slice(0, start)}\n${node.value.slice(node.selectionEnd)}`, [start + 1, start + 1]);
           }
+          break;
+        }
+        case 'key': { // a real keyboard's, for Fire itself: pressed where the user types, as if this field had it
+          const node = field();
+          if (!node) break;
+          flushSync(() => {});
+          const { code, key } = word;
+          for (const name of ['keydown', 'keyup']) node.dispatchEvent(new KeyboardEvent(name, { key, code,
+            metaKey: word.meta, ctrlKey: word.ctrl, altKey: word.alt, shiftKey: word.shift, bubbles: true, cancelable: true }));
           break;
         }
         case 'paste': {
@@ -257,6 +290,7 @@ function Front({ vm, height, under }: { vm: FloorViewModel; height: number | nul
           orb?.dispatchEvent(new PointerEvent(name, { pointerId: HOLD, isPrimary: true, pointerType: 'touch', bubbles: true, cancelable: true }));
           takenBack.current = word.now === 'cancel';
           forgetTakenBack();
+          holdsPanes(word.now === 'down');
           break;
         }
         case 'mode': { const node = dock(); if (node) modeButton(node, word.mode)?.click(); break; }
@@ -361,9 +395,28 @@ function Front({ vm, height, under }: { vm: FloorViewModel; height: number | nul
     return () => { out(); tellFrame.cancel(); toApp({ word: 'level', wave: [], part: 0 }); };
   }, [shown, isListening, voiceSignal, dock]);
 
-  usePlace(slot, shown, dock);
+  usePlace(slot, shown, dock, pad);
+  useAppKeys(dock, shown && pad);
+  useEffect(() => () => holdsPanes(false), []);
   useUnder(slot, shown && under);
+  useFoot(shown && pad);
   return <div ref={slot} className="fm-app-box" data-under={shown && under ? '' : undefined} aria-hidden="true" style={shown ? { height } : undefined} hidden={!shown} />;
+}
+
+const FINGER = ['pointerdown', 'pointerup', 'mousedown', 'click'] as const;
+/** In the middle of a hold the box stays under the finger that holds it: another finger moves it to no other pane. */
+function elsewhere(event: Event): void {
+  if (!event.isTrusted || !(event.target instanceof Element)) return;
+  const group = event.target.closest('[data-tab-group-id]');
+  if (group && group.hasAttribute('data-focused') && event.target.closest('[data-tab-group-body-id]')) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}
+function holdsPanes(on: boolean): void {
+  for (const name of FINGER) {
+    if (on) window.addEventListener(name, elsewhere, true);
+    else window.removeEventListener(name, elsewhere, true);
+  }
 }
 
 /**
@@ -429,8 +482,41 @@ function useUnder(slot: { current: HTMLDivElement | null }, on: boolean): void {
   }, [on]);
 }
 
-/** Where the app's box stands, the colours it takes, and whether something of the page lies over its place. */
-function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean, dock: HTMLElement | null): void {
+/**
+ * On an iPad the page is made lower and higher for the keyboard. The chats that show their newest words, in every pane,
+ * go on showing them; one scrolled up keeps its place. (On an iPhone typing-motion.ts does it, in the keyboard's movement.)
+ */
+function useFoot(on: boolean): void {
+  useLayoutEffect(() => {
+    if (!on) return;
+    const high = new Map<Element, { width: number; height: number }>();
+    const size = new ResizeObserver((entries) => {
+      for (const { target, borderBoxSize: [box] } of entries) {
+        const width = box?.inlineSize ?? 0, height = box?.blockSize ?? 0, was = high.get(target), view = target as HTMLElement;
+        high.set(target, { width, height });
+        if (!was || was.width !== width || was.height <= height) continue;
+        const most = view.scrollHeight - view.clientHeight, fromFoot = most - (was.height - height) - view.scrollTop;
+        if (fromFoot <= FOOT) view.scrollTop = most - Math.max(0, fromFoot);
+      }
+    });
+    const find = () => {
+      const now = new Set(document.querySelectorAll('.fm-transcript-viewport'));
+      for (const view of high.keys()) if (!now.has(view)) { size.unobserve(view); high.delete(view); }
+      for (const view of now) if (!high.has(view)) { high.set(view, { width: 0, height: 0 }); size.observe(view, { box: 'border-box' }); }
+    };
+    find();
+    // As the app's field takes the keyboard, before the page is made lower: every pane's chat is there by then.
+    const word = (event: Event) => { if ((event as CustomEvent<AppWord>).detail?.word === 'typing') find(); };
+    window.addEventListener('fire:box', word);
+    return () => { window.removeEventListener('fire:box', word); size.disconnect(); };
+  }, [on]);
+}
+
+/**
+ * Where the app's box stands, the colours it takes, and whether something of the page lies over its place. On an iPad
+ * (`pad`) that is a pane's place, told again for every pane, also while the keyboard is up.
+ */
+function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean, dock: HTMLElement | null, pad: boolean): void {
   useLayoutEffect(() => {
     const node = slot.current;
     if (!shown || !node) return;
@@ -439,18 +525,26 @@ function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean, dock
     probe.hidden = true;
     node.append(probe);
     const shell = node.closest<HTMLElement>('.fm-shell');
-    let foot = -1, look = '', covered = '', frame = 0;
+    let foot = -1, at = '', strip = 0, look = '', covered = '', frame = 0;
     let again: ReturnType<typeof setTimeout> | undefined;
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const scheme = window.matchMedia('(prefers-color-scheme: dark)');
     const place = () => {
       // While typing the box stands on the keyboard, which the app sees itself. Measured as laid out: the keyboard's
       // movement only draws the box elsewhere.
-      if (shell && !root.hasAttribute('data-keyboard')) {
+      const typing = root.hasAttribute('data-keyboard');
+      if (shell && (pad || !typing)) {
         let bottom = node.offsetHeight;
         for (let at: HTMLElement | null = node; at && at !== shell; at = at.offsetParent as HTMLElement | null) bottom += at.offsetTop;
         const next = Math.round(shell.offsetHeight - bottom);
-        if (next !== foot) { foot = next; toApp({ word: 'place', foot }); }
+        if (pad) {
+          // The usage line steps away for the keyboard (shell.css): the app knows the box's place in both, before it moves.
+          strip = shell.querySelector<HTMLElement>('.fm-usage-strip')?.offsetHeight || strip;
+          const { left, width } = node.getBoundingClientRect(), words = parseFloat(getComputedStyle(probe).maxWidth);
+          const now = { foot: typing ? next + strip : next, typing: typing ? next : Math.max(0, next - strip), left, width, words: Number.isFinite(words) ? words : width };
+          const told = JSON.stringify(now);
+          if (told !== at) { at = told; toApp({ word: 'place', ...now }); }
+        } else if (next !== foot) { foot = next; toApp({ word: 'place', foot }); }
       }
       const mode = root.getAttribute('data-constellation-mode');
       const colours = { ...readLook(probe), dark: mode === 'dark' || (mode !== 'light' && scheme.matches) };
@@ -484,6 +578,7 @@ function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean, dock
     theme.observe(root, { attributes: true });
     const over = new MutationObserver(around);
     over.observe(document.body, { childList: true });
+    if (shell?.parentElement) over.observe(shell.parentElement, { childList: true }); // setup opens beside the window
     if (shell) over.observe(shell, { attributes: true, attributeFilter: ['data-sheet'] });
     scheme.addEventListener('change', soon);
     place();
@@ -497,5 +592,5 @@ function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean, dock
       clearTimeout(again);
       probe.remove();
     };
-  }, [shown, dock]);
+  }, [shown, dock, pad]);
 }

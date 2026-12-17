@@ -8,7 +8,7 @@ import { App } from './app_box_app.mjs';
 
 const base = process.argv[2];
 const out = process.argv[3];
-const SIZE = { width: 428, height: 926 };
+const SIZE = { width: 428, height: 926 }, PAD = { width: 1210, height: 834 };
 const browser = await launchTestBrowser(chromium, { headless: true, args: ['--disable-gpu', '--mute-audio',
   '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 function dice(seed) {
@@ -27,8 +27,9 @@ async function wait(check, name, ms = 8000) {
 }
 
 const chats = [];
-async function phone({ late, version, under, chosen = true, box = true } = {}) {
-  const context = await browser.newContext({ viewport: SIZE, screen: SIZE, hasTouch: true, isMobile: true, reducedMotion: 'reduce', permissions: ['microphone'] });
+async function phone({ late, version, under, chosen = true, box = true, panes = null } = {}) {
+  const size = panes ? PAD : SIZE;
+  const context = await browser.newContext({ viewport: size, screen: size, hasTouch: true, isMobile: true, reducedMotion: 'reduce', permissions: ['microphone'] });
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   const errors = [], sends = [];
@@ -58,11 +59,19 @@ async function phone({ late, version, under, chosen = true, box = true } = {}) {
     const body = request.postDataJSON?.() ?? {};
     sends.push(body.text ?? body.message ?? body.prompt ?? JSON.stringify(body));
   });
-  await page.addInitScript((on) => {
+  await page.addInitScript(([on, panes]) => {
     localStorage.setItem('fire.home', 'fx');
-    if (on && !sessionStorage.getItem('once')) { localStorage.setItem('fire.message-box.v1', 'iphone'); sessionStorage.setItem('once', '1'); }
-  }, chosen);
-  const app = new App(page, { late, version, ...(under === undefined ? {} : { under }) });
+    if (sessionStorage.getItem('once')) return;
+    sessionStorage.setItem('once', '1');
+    if (on) localStorage.setItem('fire.message-box.v1', 'iphone');
+    if (!panes) return;
+    const groups = Object.fromEntries(panes.chats.map((chat, i) => [`g${i}`, { id: `g${i}`, activeTabId: chat, tabOrder: [chat], recentTabIds: [chat] }]));
+    const layout = { type: 'split', direction: 'horizontal', first: { type: 'leaf', groupId: 'g0' }, second: { type: 'leaf', groupId: 'g1' }, ratio: panes.ratio ?? 0.5 };
+    localStorage.setItem('fire.last-chat', panes.chats[0]);
+    localStorage.setItem('fire.panel-open', 'closed');
+    localStorage.setItem('fire.split-layout.fx', JSON.stringify({ groups, layout, focusedGroupId: 'g0' }));
+  }, [chosen, panes]);
+  const app = new App(page, { late, version, pad: !!panes, ...(under === undefined ? {} : { under }) });
   if (box) await app.install();
   await page.goto(base);
   const field = page.locator('.se-composer-textarea');
@@ -507,6 +516,107 @@ try {
     await it.page.context().close(); // React no longer knows this page
   }
   console.log('ok a dock drawn anew');
+
+  // on an iPad the box is in the pane in front, and goes to the one that is tapped: each chat keeps its draft, a sentence
+  // stays where it began, and a hold where its finger is
+  {
+    const it = await phone({ panes: { chats: [one, two] } }), { page, app } = it;
+    const panes = () => page.evaluate(() => [...document.querySelectorAll('[data-tab-group-id]')].map((pane) => {
+      const { left, width } = pane.getBoundingClientRect();
+      return { left, width, front: pane.hasAttribute('data-focused') };
+    }));
+    const inside = async (nth) => {
+      await app.quiet();
+      const all = await panes(), pane = all[nth];
+      assert.equal(all.length, 2);
+      assert.ok(app.pane.left >= pane.left - 1 && app.pane.left + app.pane.width <= pane.left + pane.width + 1, `the box is in pane ${nth}: ${JSON.stringify([app.pane, pane])}`);
+      assert.ok(app.pane.width > pane.width - 4, 'and as wide');
+      assert.ok(app.pane.typing <= app.pane.foot, 'the usage line steps away for the keyboard');
+      assert.equal(await page.locator('[data-widget="control-dock"]:visible').count(), 0, 'no other box is drawn');
+    };
+    const tap = async (nth) => { const pane = (await panes())[nth]; await page.touchscreen.tap(pane.left + pane.width / 2, 300); };
+    await here(it, one);
+    await inside(0);
+    app.type('for the first');
+    await same(it, 'the first pane');
+    await app.press({ word: 'typing', on: true, up: true });
+    await wait(() => page.evaluate(() => document.documentElement.hasAttribute('data-keyboard')), 'the app says the keyboard is up');
+    await tap(1);
+    await here(it, two);
+    await inside(1);
+    assert.equal(app.text, '', 'the second chat has its own draft');
+    assert.ok(app.log.some((word) => word.word === 'stay'), 'the keyboard stays up for the tap');
+    await page.evaluate(() => { document.body.append(Object.assign(document.createElement('div'), { className: 'fm-chat-commands' })); }); // this agent has no commands
+    await wait(() => app.keys.list, 'with a list open, its arrows are the list’s');
+    await page.evaluate(() => document.querySelector('.fm-chat-commands').remove());
+    await wait(() => !app.keys.list, 'until it closes');
+    app.type('for the second');
+    await same(it, 'the second pane');
+    await tap(0);
+    await here(it, one);
+    assert.equal(app.text, 'for the first', 'and the first its own');
+    assert.deepEqual(app.caret, [13, 13], 'with the caret at its end');
+    await app.press({ word: 'typing', on: false, up: false });
+
+    // a real keyboard: Shift and Return is a line, a shortcut of Fire's is Fire's, Return sends
+    assert.ok(app.keys.chords.length > 10 && app.keys.list === false, 'the app knows which keys are Fire’s');
+    await app.press({ word: 'return', doc: app.doc.id, shift: true });
+    await wait(() => app.text === 'for the first\n', 'a new line');
+    const next = app.keys.chords.find((chord) => /^(Meta|Ctrl)\+BracketRight$/.test(chord)) ?? app.keys.chords.find((chord) => /BracketRight$/.test(chord));
+    assert.ok(next, 'the next pane has a shortcut');
+    await app.key('BracketRight', ']', { meta: next.includes('Meta'), ctrl: next.includes('Ctrl'), alt: next.includes('Alt'), shift: next.includes('Shift') });
+    await here(it, two);
+    await inside(1);
+
+    // in the middle of a sentence
+    await app.press({ word: 'mode', mode: 'dictation' });
+    await wait(() => app.state?.orb.mode === 'dictation', 'dictation');
+    if (app.state.orb.state !== 'listening') await app.press({ word: 'orb' });
+    await wait(() => app.state?.orb.state === 'listening', 'it listens');
+    it.voice.say('turn the hall lamp', false, 'p1');
+    await wait(() => app.text.includes('turn the hall lamp'), 'the words are in the second chat');
+    await tap(0);
+    await here(it, one);
+    it.voice.say('turn the hall lamp off', true, 'p1');
+    await app.quiet();
+    assert.equal(app.text.includes('hall lamp'), false, 'none in the first');
+    await tap(1);
+    await here(it, two);
+    await wait(() => app.text.includes('turn the hall lamp off'), () => `the whole sentence is in the second ("${app.text}")`);
+    await app.press({ word: 'orb' });
+
+    // a hold: another finger moves the box to no other pane until it is let go
+    await app.press({ word: 'mode', mode: 'push-to-talk' });
+    await wait(() => app.state?.orb.mode === 'push-to-talk', 'push to talk');
+    await app.press({ word: 'hold', now: 'down' });
+    await wait(() => app.state?.orb.state === 'transmitting', 'held');
+    await tap(0);
+    await app.quiet();
+    assert.equal((await panes())[1].front, true, 'the box stays under the finger');
+    assert.equal(app.doc.chat, two);
+    await app.press({ word: 'hold', now: 'cancel' });
+    await wait(() => app.state?.orb.state !== 'transmitting', 'let go');
+    await tap(0);
+    await here(it, one);
+    await inside(0);
+    const before = it.sends.length;
+    await app.press({ word: 'return', doc: app.doc.id });
+    await wait(() => it.sends.length > before && app.text === '', 'Return sends');
+    assert.match(it.sends.at(-1), /for the first/);
+    await it.done();
+  }
+  // a pane narrower than the narrowest iPhone keeps today's box; the wide one beside it has the app's
+  {
+    const it = await phone({ panes: { chats: [one, two], ratio: 0.2 } });
+    await it.page.locator('[data-tab-group-id][data-focused] .se-composer-textarea').waitFor();
+    await sleep(600);
+    assert.equal(it.app.shown, false, 'no box of the app’s in a narrow pane');
+    const wide = await it.page.evaluate(() => { const { left, width } = [...document.querySelectorAll('[data-tab-group-id]')][1].getBoundingClientRect(); return left + width / 2; });
+    await it.page.touchscreen.tap(wide, 300);
+    await here(it, two);
+    await it.done();
+  }
+  console.log('ok the panes of an iPad');
 } finally {
   for (const chat of chats) await api(`/api/chats/${chat}/close`, { stop: true }).catch(() => {});
   await browser.kill();

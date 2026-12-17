@@ -33,6 +33,18 @@ export function watchKeyboard(last: KeyboardWatch | null, now: PageNow): Keyboar
   return { tall, width: now.width, up: tall - now.height >= KEYBOARD_MIN };
 }
 
+/** The app's own message box has the keyboard (@elmo/composer-voice/native-box): no field of the page has the focus then. */
+let appField = false;
+/** The iPad's app says itself whether the on-screen keyboard is up for it: the page can't tell that from a turned iPad. */
+let appKeyboard: boolean | undefined;
+let look: (() => void) | null = null;
+export function setAppField(on: boolean, up?: boolean): void {
+  if (on === appField && up === appKeyboard) return;
+  appField = on;
+  appKeyboard = on ? up : undefined;
+  look?.();
+}
+
 const typing = (node: Element | null): boolean =>
   !!node && (node.tagName === 'TEXTAREA' || (node as HTMLElement).isContentEditable
     || (node.tagName === 'INPUT' && !/^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/i.test((node as HTMLInputElement).type)));
@@ -41,7 +53,7 @@ function pageNow(): PageNow {
   const view = window.visualViewport;
   return {
     touch: window.matchMedia(TOUCH_QUERY).matches,
-    typing: typing(document.activeElement),
+    typing: appField || typing(document.activeElement),
     width: window.innerWidth,
     height: Math.min(window.innerHeight, view ? view.height : window.innerHeight),
   };
@@ -68,18 +80,21 @@ export function useKeyboard(): boolean {
     const update = () => {
       if (led) return;
       watch = watchKeyboard(watch, pageNow());
+      if (appKeyboard !== undefined) watch = { ...watch, up: appKeyboard };
       markKeyboard(watch.up);
       setUp(watch.up);
     };
     // Focus moving from one field to the next passes through the page: read it once the next field has it.
     const away = () => { setTimeout(update, 0); };
     update();
+    look = update;
     const view = window.visualViewport;
     window.addEventListener('resize', update);
     view?.addEventListener('resize', update);
     document.addEventListener('focusin', update);
     document.addEventListener('focusout', away);
     return () => {
+      look = null;
       window.removeEventListener('resize', update);
       view?.removeEventListener('resize', update);
       document.removeEventListener('focusin', update);

@@ -2,7 +2,7 @@ import os
 import UIKit
 import WebKit
 
-/// The bridge between Fire's page and the iPhone's own message box (a test, chosen in the phone's Settings).
+/// The bridge between Fire's page and the app's own message box on the iPhone and iPad (a test, chosen in Settings there).
 ///
 /// The page keeps the draft, the chat it belongs to, the voice and the sending; the box edits that draft and presses the
 /// page's own buttons. packages/composer-voice/src/native-box/app-box.ts is the page's end and says who says what: a
@@ -12,7 +12,7 @@ enum BoxWord {
 
     /// What the page may say. Anything else is not read.
     enum Page: String {
-        case hello, show, open, words, away, hide, place, look, state, level, covered, blur
+        case hello, show, open, words, away, hide, place, look, state, level, covered, blur, keys, stay
     }
 
     /// What the dock of the page shows (native-box/dock-state.ts).
@@ -263,15 +263,30 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
     var ours: (WKSecurityOrigin) -> Bool = { _ in false }
     /// The box has the keyboard, or lets it go.
     var types: (Bool) -> Void = { _ in }
-    /// Where the box stands: this far over the page's foot. Nil: it doesn't.
-    var stands: (CGFloat?) -> Void = { _ in }
+    /// Where the box stands. Nil: it doesn't.
+    var stands: (Place?) -> Void = { _ in }
+    struct Place: Equatable {
+        /// How far over the page's foot, and how far while the on-screen keyboard is up.
+        var foot: CGFloat, typing: CGFloat = 0
+        /// The pane's, on an iPad.
+        var left: CGFloat = 0, width: CGFloat?
+    }
+    /// On an iPad the box stands in a pane, and a real keyboard's keys are passed on.
+    let pad: Bool
+    private(set) var keys: BoxKeys?
+    /// What took the box out of sight took a real keyboard from it: it has it again when it is back.
+    private var resumes = false
+    private var up = false
+    /// The on-screen keyboard is up.
+    var keyboard: () -> Bool = { false }
     /// The page asked for the box and hasn't put it away.
     private var wanted = false
     private var told: CGFloat = 0
     let trial = BoxTrial()
 
-    init(page: WKWebView) {
+    init(page: WKWebView, pad: Bool = false) {
         self.page = page
+        self.pad = pad
         dock = BoxDock()
         super.init()
         page.configuration.userContentController.add(Weak(self), name: Self.name)
@@ -288,8 +303,8 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
         guard let word = (body["word"] as? String).flatMap(BoxWord.Page.init) else { return }
         switch word {
         case .hello:
-            guard !trial.failed else { return }  // unanswered, the page keeps its own box
-            say(["word": "hello", "v": BoxWord.version])
+            guard !trial.failed, let answer = answer(body) else { return }  // unanswered, the page keeps its own box
+            say(answer)
         case .show:
             wanted = true
             told = dock.wantedHeight(width: page?.bounds.width ?? 0)
@@ -320,7 +335,14 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
         case .hide: hide()
         case .place:
             guard wanted, let foot = body["foot"] as? Double, foot >= 0, foot < 2000 else { return }
-            stands(foot)
+            if pad {
+                let ok = { (name: String) in (body[name] as? Double).flatMap { (0..<4000).contains($0) ? CGFloat($0) : nil } }
+                guard let typing = ok("typing"), let left = ok("left"), let width = ok("width"), let words = ok("words"), width > 0 else { return }
+                stands(.init(foot: foot, typing: typing, left: left, width: width))
+                dock.pane = (width, words)
+            } else {
+                stands(.init(foot: foot))
+            }
             dock.show(true)
         case .look: dock.look = BoxLook(body: body) ?? dock.look
         case .state: if let state = BoxWord.State(body: body) { dock.state = state }
@@ -333,9 +355,21 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
                                ink: (body["ink"] as? String).flatMap { PadEdges.color($0) })
         case .covered:
             dock.covered = body["on"] as? Bool ?? false
+            if !dock.covered, resumes {
+                resumes = false
+                dock.type()
+            }
             dock.near = body["near"] as? Bool ?? false
-        case .blur: dock.letGo()
+        case .blur: letGo()
+        case .stay: if pad, dock.types { (page as? PageView)?.leavesKeyboard() }
+        case .keys: if pad { keys = BoxKeys(body: body) ?? keys }
         }
+    }
+
+    /// A Fire from before the iPad's box says nothing of panes, and keeps its own there.
+    func answer(_ hello: [String: Any]) -> [String: Any]? {
+        guard pad else { return ["word": "hello", "v": BoxWord.version] }
+        return hello["panes"] as? Bool == true ? ["word": "hello", "v": BoxWord.version, "pad": true] : nil
     }
 
     /// A place in the page's words. Nil when it says none, as a Fire from before the light end never does.
@@ -371,9 +405,25 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
         away()
     }
 
+    /// The box is out of sight with the keyboard still its own. `back`: something of the page's lies over it, for now.
+    func covers(_ back: Bool) {
+        resumes = pad && back && !keyboard()
+        letGo()
+    }
+
+    /// The keyboard leaves the box. On an iPad the page has it then: Fire's shortcuts go on, and its other fields type.
+    private func letGo() {
+        guard dock.types else { return }
+        (page as? PageView)?.takesKeyboard()
+        dock.letGo()
+        if pad { page?.becomeFirstResponder() }
+    }
+
     private func away() {
         wanted = false
-        dock.letGo()
+        resumes = false
+        keys = nil
+        letGo()
         dock.takes = false
         dock.show(false)
         dock.covered = false
@@ -391,7 +441,19 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
         if let word = words.sends() { say(word) }
     }
 
-    func enter() { if let doc = words.doc { dock.settle(); say(["word": "return", "doc": doc.id]) } }
+    func enter(shift: Bool = false) {
+        guard let doc = words.doc else { return }
+        dock.settle()
+        say(shift ? ["word": "return", "doc": doc.id, "shift": true] : ["word": "return", "doc": doc.id])
+    }
+
+    func key(_ key: BoxKeys.Key) {
+        guard let doc = words.doc else { return }
+        dock.settle()  // a shortcut that sends, sends all that is typed
+        say(["word": "key", "doc": doc.id, "code": key.code, "key": key.name, "meta": key.flags.contains(.command), "ctrl": key.flags.contains(.control),
+             "alt": key.flags.contains(.alternate), "shift": key.flags.contains(.shift)])
+    }
+
     func paste(_ text: String) { if let doc = words.doc { dock.settle(); say(["word": "paste", "doc": doc.id, "text": text]) } }
     func orb() { say(["word": "orb"]) }
     func hold(_ now: String) { say(["word": "hold", "now": now]) }
@@ -401,7 +463,15 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
 
     func typing(_ on: Bool) {
         types(on)
-        say(["word": "typing", "on": on])
+        up = keyboard()
+        say(pad ? ["word": "typing", "on": on, "up": up] : ["word": "typing", "on": on])
+    }
+
+    /// The on-screen keyboard comes or goes while the box has it: the page makes room for it, or takes it back.
+    func keyboardMoves(_ up: Bool) {
+        guard dock.types, up != self.up else { return }
+        self.up = up
+        say(["word": "typing", "on": true, "up": up])
     }
 
     func height(_ now: CGFloat) {

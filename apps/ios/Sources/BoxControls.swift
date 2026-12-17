@@ -171,6 +171,12 @@ final class BoxNames: BoxPlate, BoxPainted {
         return (model, said.voice == nil || (short == .one && said.model != nil) ? 0 : voiceFace(short).width)
     }
 
+    /// As wide as the two are written out, with room to the sides: in a wide pane they take no more.
+    var whole: CGFloat {
+        let wide = widths(.none)
+        return wide.model + wide.voice + 4 * Self.lead
+    }
+
     /// The longest form that fits the room; a name still too long for it ends in dots.
     private func fitting() -> Short {
         Short.allCases.first { next in

@@ -124,6 +124,112 @@ final class BoxTests: XCTestCase {
         XCTAssertFalse(bridge.dock.isUserInteractionEnabled && bridge.dock.alpha > 0)
     }
 
+    // MARK: The iPad's
+
+    /// Where the page says the box stands. An iPhone reads only `foot`.
+    private func stands(_ bridge: BoxBridge, foot: Double = 24, left: Double, width: Double, words: Double = 696) {
+        bridge.heard(["word": "place", "foot": foot, "typing": 0.0, "left": left, "width": width, "words": words])
+    }
+
+    func testOnAnIPadTheBoxStandsInItsPane() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+        let (box, bridge) = box(), dock = bridge.dock
+        box.frame.size = CGSize(width: 1210, height: 834)
+        bridge.heard(["word": "show"])
+        bridge.heard(["word": "open", "doc": 1, "chat": "a", "text": "", "caret": [0, 0]])
+        bridge.heard(["word": "place", "foot": 24.0])
+        XCTAssertTrue(dock.isHidden, "a place without its pane")
+        func all(_ view: UIView) -> [UIView] { view.subviews.flatMap { [$0] + all($0) } }
+        let frame = { (id: String) in
+            let piece = try XCTUnwrap(all(dock).first { $0.accessibilityIdentifier == id })
+            return piece.convert(piece.bounds, to: box)
+        }
+        for (left, width) in [(48.0, 578.0), (632, 578), (48, 390)] {
+            stands(bridge, left: left, width: width)
+            bridge.heard(state())
+            box.layoutIfNeeded()
+            dock.layoutIfNeeded()
+            XCTAssertFalse(dock.isHidden)
+            XCTAssertEqual(dock.frame.minX, left)
+            XCTAssertEqual(dock.frame.width, width)
+            XCTAssertEqual(dock.frame.maxY, 810)
+            for id in ["box.plus", "box.mode.conversation", "box.orb", "box.stop", "box.field"] {
+                XCTAssertTrue(dock.frame.contains(try frame(id)), "\(width): \(id)")
+            }
+        }
+        // A wide pane: no wider than the chat's words, and in the middle as they are.
+        stands(bridge, left: 48, width: 1162)
+        box.layoutIfNeeded()
+        dock.layoutIfNeeded()
+        let first = try frame("box.plus"), last = try frame("box.orb")
+        XCTAssertGreaterThanOrEqual(first.minX, 48 + (1162 - 696) / 2 - 1)
+        XCTAssertLessThanOrEqual(last.maxX, 48 + (1162 + 696) / 2 + 1)
+        // Turned, before the page has said where the pane is now: the same part of the window.
+        stands(bridge, left: 605, width: 605)
+        box.layoutIfNeeded()
+        box.frame.size = CGSize(width: 834, height: 1210)
+        box.layoutIfNeeded()
+        XCTAssertEqual(dock.frame.minX, 417, accuracy: 1)
+        XCTAssertEqual(dock.frame.width, 417, accuracy: 1)
+    }
+
+    func testAPassOfLayoutChangesNothingInAPaneEither() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+        for width in [320.0, 390, 578, 1162] {
+            let (box, bridge) = box()
+            box.frame.size = CGSize(width: 1210, height: 834)
+            bridge.heard(["word": "show"])
+            bridge.heard(["word": "open", "doc": 1, "chat": "a", "text": "", "caret": [0, 0]])
+            stands(bridge, left: 48, width: width)
+            let passing = PassesUp()
+            defer { passing.end() }
+            for (body, text) in [(state(), ""), (state(stop: false, quiet: true), String(repeating: "many words over many lines ", count: 30))] {
+                bridge.heard(body)
+                bridge.dock.write(text, caret: nil, takes: true)
+                box.layoutIfNeeded()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+                box.layoutIfNeeded()
+                passing.changes = 0
+                for _ in 0..<5 {
+                    bridge.dock.setNeedsLayout()
+                    box.setNeedsLayout()
+                    box.layoutIfNeeded()
+                }
+                XCTAssertEqual(passing.changes, 0, "\(width): changed by a pass")
+            }
+        }
+    }
+
+    func testAnIPadAnswersOnlyAPageThatKnowsPanes() {
+        let page = PageView(frame: .zero, configuration: .init())
+        XCTAssertNil(BoxBridge(page: page, pad: true).answer(["word": "hello", "v": 1]))
+        XCTAssertEqual(BoxBridge(page: PageView(frame: .zero, configuration: .init()), pad: true).answer(["panes": true])?["pad"] as? Bool, true)
+        let phone = BoxBridge(page: PageView(frame: .zero, configuration: .init())).answer(["word": "hello", "v": 1])
+        XCTAssertEqual(phone?.count, 2, "the iPhone's answer is what it was")
+    }
+
+    func testWhichKeysOfARealKeyboardAreFires() throws {
+        XCTAssertNil(BoxKeys(body: ["chords": "Meta+KeyD", "list": false]))
+        var keys = try XCTUnwrap(BoxKeys(body: ["chords": ["Meta+KeyD", "Meta+KeyF", "Shift+Meta+Enter", "Meta+KeyC", "Ctrl+Digit1"], "list": false]))
+        XCTAssertTrue(keys.takes("KeyD", .command))
+        XCTAssertTrue(keys.takes("Enter", [.command, .shift]))
+        XCTAssertTrue(keys.takes("Digit1", [.control, .alphaShift]), "Caps Lock is no part of a shortcut")
+        XCTAssertTrue(keys.takes("Escape", []))
+        XCTAssertTrue(keys.takes("Tab", .shift))
+        for (code, flags) in [("KeyD", []), ("KeyC", .command), ("KeyV", .command), ("Enter", []), ("Enter", .shift), ("ArrowUp", []), ("KeyK", .command)] as [(String, UIKeyModifierFlags)] {
+            XCTAssertFalse(keys.takes(code, flags), "\(code) is the text's")
+        }
+        keys.list = true
+        XCTAssertTrue(keys.takes("ArrowUp", []))
+        XCTAssertFalse(keys.takes("ArrowLeft", []))
+        // What iPadOS would keep for its own menus is asked for by name, and says the same key.
+        let commands = keys.commands(Selector(("command:")))
+        XCTAssertEqual(Set(commands.compactMap(BoxKeys.Key.init).map(\.code)), ["KeyD", "KeyF", "Digit1", "Escape"])
+        XCTAssertTrue(commands.allSatisfy(\.wantsPriorityOverSystemBehavior))
+        let find = try XCTUnwrap(commands.first { $0.input == "f" })
+        XCTAssertEqual(BoxKeys.Key(find), BoxKeys.Key(code: "KeyF", name: "f", flags: .command))
+    }
+
     func testOnlyTheListedWordsAreRead() {
         let (_, bridge) = box()
         bridge.heard(["word": "eval", "text": "x"])
@@ -158,7 +264,7 @@ final class BoxTests: XCTestCase {
                           "stop": ["on": true, "name": "Stop", "text": "Stop"], "model": ["text": "Opus 5.5", "short": "5.5", "more": "High", "name": "Model"],
                           "voice": ["code": "EN", "text": "Heart", "name": "Voice"], "quiet": false])
             bridge.heard(["word": "show"])
-            bridge.heard(["word": "place", "foot": 30.0])
+            stands(bridge, foot: 30, left: 0, width: width)
             box.setNeedsLayout()
             box.layoutIfNeeded()
             bridge.dock.layoutIfNeeded()
@@ -269,7 +375,7 @@ final class BoxTests: XCTestCase {
         bridge.heard(state(stop: false))
         bridge.heard(["word": "show"])
         bridge.heard(["word": "open", "doc": 1, "chat": "a", "text": "", "caret": [0, 0]])
-        bridge.heard(["word": "place", "foot": 30.0])
+        stands(bridge, foot: 30, left: 0, width: 428)
         box.layoutIfNeeded()
         func all(_ view: UIView) -> [UIView] { view.subviews.flatMap { [$0] + all($0) } }
         let field = try XCTUnwrap(all(dock).first { $0 is BoxField } as? BoxField)
@@ -385,7 +491,7 @@ final class BoxTests: XCTestCase {
             box.frame.size.width = width
             bridge.heard(["word": "show"])
             bridge.heard(["word": "open", "doc": 1, "chat": "a", "text": "", "caret": [0, 0]])
-            bridge.heard(["word": "place", "foot": 30.0])
+            stands(bridge, foot: 30, left: 0, width: width)
             var said = state(stop: false)
             said["orb"] = ["mode": mode, "state": "listening", "name": "Listening", "on": true, "slash": false, "transcribing": false]
             bridge.heard(said)

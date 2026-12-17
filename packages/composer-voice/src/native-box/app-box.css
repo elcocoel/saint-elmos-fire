@@ -4,6 +4,10 @@
    convert card and the composer's own lines. The buttons stand at the top of the app's box, so a list opened from one
    opens above it. */
 .fm-app-box { flex: none; position: relative; }
+/* How wide the chat's words are: in a wider pane the app's box is no wider (AppBox.tsx, usePlace). */
+.fm-app-box > span { max-width: calc(var(--size-chat-comfortable) - 2 * var(--space-8)); }
+html[data-chat-width='wide'] .fm-app-box > span { max-width: calc(var(--size-chat-wide) - 2 * var(--space-8)); }
+html[data-chat-width='full'] .fm-app-box > span { max-width: none; }
 /* Glass: the chat runs on under it (AppBox.tsx, useUnder), and between its pieces the finger is the chat's. */
 .fm-app-box[data-under] { pointer-events: none; }
 :root[data-app-box] .fm-main [data-tab-group-body-id] [data-widget='control-dock'] { position: relative; visibility: hidden; }

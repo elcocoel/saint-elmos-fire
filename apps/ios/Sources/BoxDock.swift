@@ -13,6 +13,8 @@ final class BoxDock: UIView, UITextViewDelegate {
         static let column = orb + 2 * clear
         static let wave: CGFloat = 96, leastWave: CGFloat = 28
         static let lines: CGFloat = 6
+        /// A pane no wider than this has the phone's layout to the point; in a wider one the names keep their own width.
+        static let phone: CGFloat = 480
     }
 
     weak var bridge: BoxBridge?
@@ -23,6 +25,10 @@ final class BoxDock: UIView, UITextViewDelegate {
     /// Something of the page's (a list, a notice) stands just over the box: nothing of the box lies on it.
     var near = false { didSet { if near != oldValue { ground.low = near } } }
     var takes = false
+    /// The pane it stands in on an iPad: how wide that is, and the chat's words in it. Nil on an iPhone: the screen.
+    var pane: (width: CGFloat, words: CGFloat)? {
+        didSet { if pane?.width != oldValue?.width || pane?.words != oldValue?.words { setNeedsLayout(); if shown { grow() } } }
+    }
     private var shown = false
     private var waiting: [() -> Void] = []
     private var quiet: DispatchWorkItem?
@@ -74,6 +80,9 @@ final class BoxDock: UIView, UITextViewDelegate {
         field.onPaste = { [weak self] in self?.bridge?.paste($0) }
         field.onFiles = { [weak self] in self?.pickers.paste($0, $1) }
         field.chat = { [weak self] in self?.bridge?.chat }
+        field.keys = { [weak self] in self?.bridge?.keys }
+        field.pressed = { [weak self] in self?.bridge?.key($0) }
+        field.newLine = { [weak self] in self?.bridge?.enter(shift: true) }
         hint.isAccessibilityElement = false
         hint.adjustsFontForContentSizeCategory = true
         (hint.adjustsFontSizeToFitWidth, hint.minimumScaleFactor) = (true, 0.75)
@@ -232,6 +241,8 @@ final class BoxDock: UIView, UITextViewDelegate {
     }
 
     func letGo() { field.resignFirstResponder() }
+    var types: Bool { field.isFirstResponder }
+    func type() { field.becomeFirstResponder() }
 
     private func wordsChanged() {
         field.lines()
@@ -243,7 +254,7 @@ final class BoxDock: UIView, UITextViewDelegate {
     /// places the pieces. One that changed a button or the field could ask for the next pass, and that one for another.
     /// A box in sight goes there in one movement: up from its foot, with the upper row on it.
     private func grow() {
-        let width = superview?.bounds.width ?? bounds.width
+        let width = pane?.width ?? superview?.bounds.width ?? bounds.width
         boxHigh = boxHeight(width)
         let long = wordsHeight(width) > boxHigh - line + 1
         if field.isScrollEnabled != long { field.isScrollEnabled = long }
@@ -307,7 +318,7 @@ final class BoxDock: UIView, UITextViewDelegate {
         // It stands in for the page's own box, so it is there at once; under a page's sheet it fades with it.
         UIView.animate(withDuration: shown ? 0.16 : 0, delay: 0, options: .beginFromCurrentState) { self.alpha = on ? 1 : 0 }
             completion: { _ in if !(self.shown && !self.covered) { self.isHidden = true } }
-        if !on, field.isFirstResponder { letGo() }
+        if !on, field.isFirstResponder { bridge?.covers(shown) }
     }
 
     // MARK: What it shows
@@ -419,7 +430,14 @@ final class BoxDock: UIView, UITextViewDelegate {
     /// What the words leave at the field's end for Send.
     private var end: CGFloat { send.isHidden || line > 0 ? 0 : Size.round }
 
-    private var inset: UIEdgeInsets { UIEdgeInsets(top: 0, left: superview?.safeAreaInsets.left ?? 0, bottom: 0, right: superview?.safeAreaInsets.right ?? 0) }
+    private var inset: UIEdgeInsets {
+        if let pane {
+            // No wider than the chat's words, and in the middle as they are.
+            let side = max(0, ((pane.width - pane.words) / 2 - Size.side).rounded(.down))
+            return UIEdgeInsets(top: 0, left: side, bottom: 0, right: side)
+        }
+        return UIEdgeInsets(top: 0, left: superview?.safeAreaInsets.left ?? 0, bottom: 0, right: superview?.safeAreaInsets.right ?? 0)
+    }
 
     private func wordsHeight(_ width: CGFloat) -> CGFloat {
         field.sizeThatFits(CGSize(width: boxWidth(width) - end, height: .greatestFiniteMagnitude)).height
@@ -433,7 +451,8 @@ final class BoxDock: UIView, UITextViewDelegate {
     /// Between the modes and Stop, or the wheel's column while there is no Stop.
     private func namesRoom(_ width: CGFloat) -> (x: CGFloat, width: CGFloat) {
         let start = inset.left + Size.side + modes.width + Size.gap
-        return (start, max(0, width - inset.right - Size.column - (state.stop == nil ? 0 : Size.gap + Size.round) - start))
+        let room = max(0, width - inset.right - Size.column - (state.stop == nil ? 0 : Size.gap + Size.round) - start)
+        return (start, pane != nil && width > Size.phone ? min(room, names.whole) : room)
     }
 
     /// How high the box is at this width: the page leaves it this much room.
@@ -447,7 +466,7 @@ final class BoxDock: UIView, UITextViewDelegate {
         super.layoutSubviews()
         if bounds.width != laidWidth {
             laidWidth = bounds.width
-            Task { self.grow() }  // the phone was turned: the words take other lines, after this pass
+            Task { self.grow() }  // the phone was turned, or the pane is another: the words take other lines, after this pass
         }
         // The wheel has a column of its own at the right; both rows end before it.
         let left = inset.left + Size.side, right = bounds.width - inset.right - Size.column, foot = bounds.height - Size.clear
@@ -613,6 +632,58 @@ final class BoxField: UITextView {
             top = whole(min(at, max(at + high - seen, top)))
         }
         if abs(top - contentOffset.y) > 0.1 { contentOffset.y = top }
+    }
+
+    // MARK: A real keyboard, on an iPad
+
+    /// The keys that are Fire's while the user types, and whether a list of the page's is open. Nil: none are.
+    var keys: () -> BoxKeys? = { nil }
+    var pressed: (BoxKeys.Key) -> Void = { _ in }
+    var newLine: () -> Void = {}
+    /// Keys the page has, until they are up again: the field hears neither end of them.
+    private var theirs: Set<UIKeyboardHIDUsage> = []
+    private var commands: (keys: BoxKeys, all: [UIKeyCommand])?
+    private var last: (key: BoxKeys.Key, at: CFTimeInterval)?
+
+    override var keyCommands: [UIKeyCommand]? {
+        guard let keys = keys(), markedTextRange == nil else { return super.keyCommands }
+        if commands?.keys != keys { commands = (keys, keys.commands(#selector(command(_:)))) }
+        return (super.keyCommands ?? []) + (commands?.all ?? [])
+    }
+
+    @objc private func command(_ command: UIKeyCommand) { BoxKeys.Key(command).map(press) }
+
+    /// A key that comes both ways, as a command and as a press, is one.
+    private func press(_ key: BoxKeys.Key) {
+        let now = CACurrentMediaTime()
+        if let last, last.key.code == key.code, last.key.flags == key.flags, now - last.at < 0.05 { return }
+        last = (key, now)
+        pressed(key)
+    }
+
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        var own = presses
+        if let keys = keys(), markedTextRange == nil {
+            for press in presses {
+                guard let key = press.key else { continue }
+                if keys.takes(key) { BoxKeys.Key(key).map(self.press) }
+                else if key.code == "Enter", key.modifierFlags.intersection(.chord) == .shift { newLine() }
+                else { continue }
+                theirs.insert(key.keyCode)
+                own.remove(press)
+            }
+        }
+        if !own.isEmpty { super.pressesBegan(own, with: event) }
+    }
+
+    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        let own = presses.filter { press in press.key.map { theirs.remove($0.keyCode) == nil } ?? true }
+        if !own.isEmpty { super.pressesEnded(own, with: event) }
+    }
+
+    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        let own = presses.filter { press in press.key.map { theirs.remove($0.keyCode) == nil } ?? true }
+        if !own.isEmpty { super.pressesCancelled(own, with: event) }
     }
 
     /// Words only, no stickers or Genmoji. Left to itself a text view finds out by putting a picture on the pasteboard,

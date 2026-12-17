@@ -4,8 +4,8 @@ import { changeBetween, movePlace } from '../../../../packages/composer-voice/sr
 import { WordsLink } from '../../../../packages/composer-voice/src/native-box/words-link.ts';
 
 export class App {
-  constructor(page, { height = 112, late = () => 10, version = 1, under = true } = {}) {
-    Object.assign(this, { page, height, late, version, under, doc: null, text: '', caret: [0, 0], state: null, away: false, open: 0,
+  constructor(page, { height = 112, late = () => 10, version = 1, under = true, pad = false } = {}) {
+    Object.assign(this, { page, height, late, version, under, pad, pane: null, keys: null, doc: null, text: '', caret: [0, 0], state: null, away: false, open: 0,
       shown: false, foot: null, covered: false, log: [], opened: [], toPage: Promise.resolve(), fromPage: Promise.resolve(), carry: null, sent: false, look: null, crossed: 0 });
   }
 
@@ -14,11 +14,11 @@ export class App {
       const wait = this.late();
       this.fromPage = this.fromPage.then(() => new Promise((done) => setTimeout(done, wait))).then(() => this.hear(word));
     });
-    await this.page.addInitScript(() => {
+    await this.page.addInitScript((pad) => {
       const handlers = (window.webkit ??= {}).messageHandlers ??= {};
-      handlers.fireTyping ??= { postMessage: () => {} };
+      if (!pad) handlers.fireTyping ??= { postMessage: () => {} };
       handlers.fireBox = { postMessage: (word) => { void window.__toApp(JSON.parse(JSON.stringify(word))); } };
-    });
+    }, this.pad);
   }
 
   say(word) {
@@ -34,7 +34,8 @@ export class App {
       case 'hello': // a page that loads starts over; its words are carried
         if (this.doc) this.carry = { chat: this.doc.chat, text: this.text, sent: this.sent };
         Object.assign(this, { doc: null, shown: false, state: null });
-        this.say({ word: 'hello', v: this.version });
+        if (this.pad && !word.panes) break; // the iPad's app answers only a page that knows panes
+        this.say({ word: 'hello', v: this.version, ...(this.pad ? { pad: true } : {}) });
         break;
       case 'show': this.say({ word: 'ready', height: this.height, under: this.under }); break;
       case 'open': {
@@ -67,7 +68,8 @@ export class App {
       }
       case 'away': this.away = true; break;
       case 'hide': Object.assign(this, { shown: false, doc: null }); break;
-      case 'place': this.foot = word.foot; this.shown = true; break;
+      case 'place': this.foot = word.foot; this.pane = word; this.shown = true; break;
+      case 'keys': this.keys = word; break;
       case 'state': this.state = word; break;
       case 'covered': this.covered = word.on; break;
       case 'look': this.look = word; break;
@@ -105,6 +107,8 @@ export class App {
 
   send() { this.sent = true; return this.say({ word: 'send', doc: this.doc.id }); }
   press(word) { return this.say(word); }
+  /** A key of a real keyboard that is Fire's. */
+  key(code, key, held = {}) { return this.say({ word: 'key', doc: this.doc.id, code, key, meta: false, ctrl: false, alt: false, shift: false, ...held }); }
 
   /** Until nothing is on its way either way. */
   async quiet() {

@@ -28,14 +28,18 @@
 //  10. `working` marks a pane whose chat in view is at work (`data-working`), in any pane, focused
 //      or not. Its light (`data-working-light`, which lets a running fade finish) draws first in the pane's body,
 //      across the pane's own bottom and sides, under the transcript, the composer and the dock (working-light/WorkingLight.tsx).
+//  11. A finger's tap in the body of another pane focuses it at once (`focusOnTap`); a click need not follow one.
 import type * as React from 'react'
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import SortableTab, { type PaneTab } from '../tab-bar/SortableTab'
 import { WorkingLight } from '../../working-light/WorkingLight'
 import { useTabStripReveal } from '../tab-bar/tab-strip-reveal'
 import { CONTENT_TAB_CONTAINER_WIDTH_CLASSES } from '../tab-bar/drop-indicator'
 import { UNFOCUSED_SPLIT_GROUP_OPACITY } from './split-group-dim'
 import type { LeafEdges } from './TabGroupSplitNodeTree'
+
+const TAP_MS = 450 // ui-gate-ok: longer is a press that selects, not a drawn duration
+const TAP_PX = 10 // ui-gate-ok: how far a tap may wander, not a drawn size
 
 export default function TabGroupPanel({
   groupId,
@@ -122,12 +126,23 @@ export default function TabGroupPanel({
     if (selection && !selection.isCollapsed && selection.anchorNode && rootRef.current?.contains(selection.anchorNode)) return
     onActivateTab(activeTabId)
   }
+  // A finger's tap on a message only shows its hover buttons, on an iPad: no click follows until the second one. A tap
+  // in the body counts by itself then; one on a button or a link is left to its click.
+  const pressed = useRef({ x: 0, y: 0, at: 0 })
+  const focusOnTap = (event: PointerEvent<HTMLDivElement>): void => {
+    const { x, y, at } = pressed.current
+    if (event.pointerType !== 'touch' || event.timeStamp - at > TAP_MS || Math.hypot(event.clientX - x, event.clientY - y) > TAP_PX) return
+    const target = event.target as HTMLElement
+    if (target.closest('[data-tab-group-body-id]') && !target.closest('a, button, input, textarea, summary, [role="button"]')) focusOnClick(event)
+  }
   return (
     <div
       ref={rootRef}
-      onPointerDown={() => {
+      onPointerDown={(event) => {
         scrolledSincePress.current = false
+        pressed.current = { x: event.clientX, y: event.clientY, at: event.timeStamp }
       }}
+      onPointerUp={focusOnTap}
       onClick={focusOnClick}
       // Dim unfocused splits only when siblings exist; keep vertical seams neutral.
       className={`group/tab-group relative flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden${

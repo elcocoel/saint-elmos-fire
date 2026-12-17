@@ -146,7 +146,7 @@ A Mac's window never matches, at any width.
 - **Closing the keyboard.** There is no system bar with arrows and a checkmark over it, on the iPhone or the iPad
   (`PageView`). On the phone a finger down the chat closes it, once it has gone 16 points, and so does a tap on the chat.
   A tap on a link or a button, and selected text, keep their own meaning.
-- **The app's own message box** (a test, off by default). Settings → Daily use → Message box on the phone chooses it and
+- **The app's own message box** (a test, off by default). Settings → Daily use → Message box on the phone or iPad chooses it and
   goes back at once; the draft stays. The app then draws the field, Send, +, the three speaking modes, the model and
   voice line, Stop and the orb (`BoxDock.swift`, `BoxControls.swift`, `BoxPickers.swift`); the page keeps the draft, its
   chat, the voice, the sending and the lists (`packages/composer-voice/src/native-box/`). Both hold the words and tell each
@@ -165,6 +165,15 @@ A Mac's window never matches, at any width.
   the app ends itself, so the phone has a report of where it stood (`BoxWatch`; `-stuck` tries it in the Simulator).
   The pasteboard is another process and may never answer, so nothing in the field asks it on the main thread. UIKit does
   by itself, to see whether stickers fit, each time a text view takes the keyboard: `BoxField` answers that with no.
+- **The same box on the iPad.** It stands in the pane the user is in. The page says where that pane is, how wide it is and
+  how wide the chat's words are (`place`), and the app keeps the box inside: laid out as on the phone up to 480 points,
+  wider with the names written out, never wider than the words. A pane under 320 points keeps the page's box
+  (`AppBox.tsx`, `useRoom`). A tap on another pane takes the box there. The keyboard stays up and goes along, since the
+  page doesn't take it for as long as a tap lasts (`stay`, `PageView`). The page is resized over the keyboard here, as for
+  every field on an iPad; the app tells it whether the keyboard is up, and the box goes to its other place in the keyboard's
+  own movement (`PageBox`). While a hold lasts, another finger changes no pane. With a real keyboard the page names the
+  keys that are Fire's and the app passes those on (`BoxKeys.swift`, `app-keys.ts`); Shift and Return is a new line. The
+  iPad's app answers only a page that says it knows panes: with an older Fire on the computer, the page's box stays.
 
 Still listed: on touch, the chat row's close button doesn't show (close a chat from its tab's ×).
 
