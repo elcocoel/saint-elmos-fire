@@ -1,17 +1,19 @@
 // A bot's own surface inside its workspace group (several bots side by side, each one's
 // group holding its chat and its page; everything about a bot shows in its group): the bot's page (BotPagePanel: Home,
 // its connectors, its chats, its files, its settings) at the group's right edge, as Orca's bot window has its right
-// sidebar beside its chat. Orca shows or hides that sidebar from its title bar; here the toggle sits on the group's name
-// tab (BotGroupPageToggle), and a closed page leaves nothing behind: the chat takes the whole group. The host draws both
+// sidebar beside its chat. Orca shows or hides that sidebar from its title bar; here one button does, always in the same
+// place: the end of the tab row in the group's top right corner, the page's own row while it is open and the chat's
+// (BotGroupPageToggle) while it is closed. A closed page leaves nothing behind: the chat takes the whole group. The host draws both
 // in the bot's group (packages/fire-floor/src/CompanionFloor.tsx); the window's own right frame keeps the ordinary tools
 // (CompanionShell's botPagesInGroups). The page's edge is a sash, as Orca's right sidebar is resizable: one width for
 // every bot's page (Orca keeps one right sidebar width), kept once let go.
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
-import { SidebarSimple } from '@phosphor-icons/react';
 import type { TreeBot, TreeWorkspace } from '@elmo/orca-client/orca-tree';
-import { Tooltip } from '@elmo/ui/Tooltip';
+import { edgeTap, type EdgeTap } from '@elmo/ui/edge-tap';
 import { BotItemLinkContext } from '@elmo/transcript/item-link-context';
-import { BotPageFrameBody, openBotItemLink, useBotPageFrame } from './BotPageFrame';
+import { BotPageFrameBody, leaveBotPage, openBotItemLink, useBotPageFrame } from './BotPageFrame';
+import { BotPageButton } from './BotPageButton';
+import { usePhone } from '../phone';
 import { BotFolderContext } from './bot-folder';
 import './bot-page.css';
 
@@ -21,6 +23,8 @@ export type BotSurfaceHost = Readonly<{
   home: (workspaceId: string) => (TreeWorkspace & { bot: TreeBot }) | null;
   current: string | null;
   openChat: (sessionId: string) => void;
+  /** Whether the tree lists a chat as open (BotPageFrameBody). */
+  listed?: (sessionId: string) => boolean;
   files: (home: TreeWorkspace & { bot: TreeBot }) => ReactNode;
   /** One of Orca's terminals as a tab in the focused group (a terminal worker's); absent without terminal tabs. */
   openTerminal?: (workspace: string, handle: string, title: string) => void;
@@ -31,11 +35,12 @@ export const BotSurfaceContext = createContext<BotSurfaceHost | null>(null);
 /** The bot's page for the bot whose home is `workspaceId`; nothing while the tree does not list the bot, or while its page
  *  is closed. `onFocus`: a press anywhere on the page makes its group the focused one first, as a click in Orca's bot
  *  window makes that window the current one: a chat, a worker or a file the page opens then lands in the bot's group,
- *  not in the group that had focus before. */
-export function BotGroupSurface({ workspaceId, onFocus }: { workspaceId: string; onFocus?: () => void }) {
+ *  not in the group that had focus before.
+ *  `front`: what the group's chats show in front; on a phone, where the page stands over them, another one puts it away. */
+export function BotGroupSurface({ workspaceId, onFocus, front = null }: { workspaceId: string; onFocus?: () => void; front?: string | null }) {
   const host = useContext(BotSurfaceContext);
   const home = host?.home(workspaceId) ?? null;
-  return host && home ? <BotSurface host={host} home={home} onFocus={onFocus} /> : null;
+  return host && home ? <BotSurface host={host} home={home} onFocus={onFocus} front={front} /> : null;
 }
 
 const WIDTH_KEY = 'fire.bot-page-width';
@@ -63,9 +68,10 @@ function keepWidth(width: number | null): void {
 }
 
 /** The page's left edge: a drag sizes the page (written on the page's own element while held, kept on release); a
- *  double click goes back to Orca's width. */
+ *  double click goes back to Orca's width. A finger's tap goes to the control under it (edge-tap.ts). */
 function PageSash({ surface }: { surface: { current: HTMLDivElement | null } }) {
-  const held = useRef<{ pointer: number; x: number; from: number } | null>(null);
+  const held = useRef<{ pointer: number; x: number; from: number; tap: EdgeTap } | null>(null);
+  const passed = useRef(false);
   const finish = (event: PointerEvent<HTMLSpanElement>, save: boolean) => {
     const drag = held.current;
     if (!drag || drag.pointer !== event.pointerId) return;
@@ -74,6 +80,7 @@ function PageSash({ surface }: { surface: { current: HTMLDivElement | null } }) 
     const width = surface.current?.getBoundingClientRect().width;
     if (save && width && Math.round(width) !== Math.round(drag.from)) keepWidth(Math.round(width));
     else surface.current?.style.removeProperty('--fm-bot-page-held');
+    passed.current = save && drag.tap.pass(event);
   };
   return (
     <span className="fm-sash" aria-hidden="true" title="Drag to resize" data-sash-axis="row" data-sash-side="end" data-bot-page-sash=""
@@ -83,40 +90,59 @@ function PageSash({ surface }: { surface: { current: HTMLDivElement | null } }) 
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
         event.currentTarget.setAttribute('data-dragging', '');
-        held.current = { pointer: event.pointerId, x: event.clientX, from };
+        held.current = { pointer: event.pointerId, x: event.clientX, from, tap: edgeTap(event.currentTarget, event) };
       }}
       onPointerMove={(event) => {
         const drag = held.current;
-        if (!drag || drag.pointer !== event.pointerId) return;
+        if (!drag || drag.pointer !== event.pointerId || !drag.tap.dragging(event)) return;
         // Only the page's own element restyles; the browser lays out once a frame however many moves arrive.
         surface.current?.style.setProperty('--fm-bot-page-held', `${drag.from - (event.clientX - drag.x)}px`);
       }}
       onPointerUp={(event) => finish(event, true)}
       onPointerCancel={(event) => finish(event, false)}
       onLostPointerCapture={(event) => finish(event, false)}
-      onDoubleClick={() => keepWidth(null)}>
+      onDoubleClick={() => { if (!passed.current) keepWidth(null); }}>
       <span className="fm-sash-line" />
     </span>
   );
 }
 
-function BotSurface({ host, home, onFocus }: { host: BotSurfaceHost; home: TreeWorkspace & { bot: TreeBot }; onFocus?: () => void }) {
+function BotSurface({ host, home, onFocus, front }: { host: BotSurfaceHost; home: TreeWorkspace & { bot: TreeBot }; onFocus?: () => void; front: string | null }) {
   const bot = home.bot;
   const frame = useBotPageFrame(bot);
   const width = useSyncExternalStore(subscribeWidth, widthNow);
   const surface = useRef<HTMLDivElement | null>(null);
   // The kept width replaces what a drag held on the element, in the same frame.
   useLayoutEffect(() => { surface.current?.style.removeProperty('--fm-bot-page-held'); }, [width]);
+  const phone = usePhone();
+  const was = useRef(front);
+  useLayoutEffect(() => {
+    if (was.current === front) return;
+    was.current = front;
+    if (phone) leaveBotPage();
+  }, [front, phone]);
+  // The app's own message box steps aside for what lies over it (composer-voice native-box/AppBox.tsx): told by the mark.
+  const over = phone && frame.open;
+  useLayoutEffect(() => {
+    if (!over) return;
+    const root = document.documentElement;
+    root.setAttribute('data-bot-page-over', '');
+    return () => root.removeAttribute('data-bot-page-over');
+  }, [over]);
   if (!frame.open) return null;
   return (
-    <div ref={surface} className="fm-bot-group-surface" data-bot-group={bot.id} onPointerDownCapture={onFocus} onKeyDownCapture={onFocus}
+    <div ref={surface} className="fm-bot-group-surface" data-bot-group={bot.id} onKeyDownCapture={onFocus}
+      // A finger's press counts as it lands (the click; `onClick` makes iPadOS send one for a tap on plain ground too):
+      // focusing on the way down redraws the window, and iPadOS then drops the click it was about to send.
+      onPointerDownCapture={(event) => { if (event.pointerType !== 'touch') onFocus?.(); }}
+      onClickCapture={onFocus} onClick={onFocus}
       style={width ? { '--fm-bot-page-width': `${width}px` } as CSSProperties : undefined}>
       <PageSash surface={surface} />
       <div className="fm-bot-group-page" data-bot-page="">
         <BotFolderContext.Provider value={{ workspace: home.id, path: home.path ?? home.location?.path ?? null,
           openTerminal: host.openTerminal }}>
           <BotPageFrameBody key={bot.id} bot={bot} revision={home} tab={frame.tab} onTab={frame.pick} onClose={frame.close}
-            current={host.current} onOpenChat={host.openChat} files={host.files(home)} />
+            current={host.current} onOpenChat={host.openChat} listed={host.listed} files={host.files(home)} />
         </BotFolderContext.Provider>
       </div>
     </div>
@@ -133,22 +159,17 @@ export function BotItemLinkScope({ workspaceId, children }: { workspaceId: strin
   return <BotItemLinkContext.Provider value={open}>{children}</BotItemLinkContext.Provider>;
 }
 
-/** The bot page's show/hide on its group's name tab (Orca's title-bar toggle of the bot window's right sidebar). */
-export function BotGroupPageToggle({ workspaceId }: { workspaceId: string }) {
+/** The button that opens the bot's page, for the end of its chat's tab row; none while the page is open, whose own row
+ *  ends with it. `around` draws what holds it (a group with no chat open has no tab row of its own). */
+export function BotGroupPageToggle({ workspaceId, around }: { workspaceId: string; around?: (button: ReactNode) => ReactNode }) {
   const host = useContext(BotSurfaceContext);
   const home = host?.home(workspaceId) ?? null;
-  return home ? <PageToggle bot={home.bot} /> : null;
+  return home ? <PageToggle bot={home.bot} around={around} /> : null;
 }
 
-function PageToggle({ bot }: { bot: TreeBot }) {
+function PageToggle({ bot, around }: { bot: TreeBot; around?: (button: ReactNode) => ReactNode }) {
   const frame = useBotPageFrame(bot);
-  const words = frame.open ? `Hide ${bot.name}'s page` : `Show ${bot.name}'s page`;
-  return (
-    <Tooltip label={words} side="bottom">
-      <button type="button" className="fm-ws-action fm-window-group-tool" aria-label={words} aria-pressed={frame.open}
-        data-bot-page-toggle={bot.id} onPointerDown={(event) => event.stopPropagation()} onClick={frame.flip}>
-        <SidebarSimple aria-hidden="true" mirrored />
-      </button>
-    </Tooltip>
-  );
+  if (frame.open) return null;
+  const button = <BotPageButton bot={bot} open={false} onPress={frame.flip} />;
+  return around ? around(button) : button;
 }

@@ -90,16 +90,28 @@ test("a bot is a group of its own; its home workspace is the bot's layout, in th
   assert.deepEqual(groupKeys(beside), [MAIN_GROUP], 'the bot shows where its home does: one layout, one group');
 });
 
-test('Move Back closes a group and focus goes to its left; the main group has none', () => {
+test('Move Back closes a group and focus goes to its left', () => {
   let groups = three();
   groups = moveBack(groups, 'w3');
   assert.deepEqual(groupKeys(groups), [MAIN_GROUP, 'w2']);
   assert.equal(groups.focused, 'w2');
   assert.equal(groupOf(groups, BOT), null);
-  assert.equal(moveBack(groups, MAIN_GROUP), groups);
   groups = moveBack(groups, 'w2');
   assert.deepEqual(groups.layout, { type: 'leaf', groupId: MAIN_GROUP });
   assert.equal(groups.focused, MAIN_GROUP);
+});
+
+test("Move Back closes the first group too: its neighbour takes its place, and the last group stays", () => {
+  const groups = moveBack(openBeside(openIn(ONE_GROUP, BOT), MOZ), MAIN_GROUP);
+  assert.deepEqual(groupKeys(groups), [MAIN_GROUP]);
+  assert.deepEqual(groups.main, MOZ);
+  assert.equal(groupOf(groups, BOT), null, 'the bot opened first is closed');
+  // With the focus elsewhere, it stays there.
+  const other = moveBack(three(), MAIN_GROUP);
+  assert.deepEqual(groupKeys(other), [MAIN_GROUP, 'w3']);
+  assert.deepEqual(other.main, MOZ);
+  assert.equal(other.focused, 'w3');
+  assert.equal(moveBack(groups, MAIN_GROUP), groups, 'the last one has nothing to give its place to');
 });
 
 test("a gone workspace's group closes; a gone main workspace leaves the main group empty", () => {

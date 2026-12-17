@@ -109,6 +109,7 @@ import { allChats, allHiddenChats, type PlacedChat, type TreeWorkspace } from '@
 import { writeLastChat } from '@elmo/side-pane/last-chat';
 import { useLaneFollowsPane } from './lane-follows-pane';
 import { useOpening } from './opening';
+import { botOpener } from './open-bot';
 import { layoutOfGroup, setBotLookup, setClaimLookup, setWorkspaceLookup, useSplitStore } from '@elmo/transcript/orca/store/split-store';
 import { MAIN_GROUP, claimIn, groupKeys, workspaceIn, type GroupClaim } from '@elmo/transcript/orca/store/window-groups';
 import { workspaceKeyOf } from '@elmo/orca-windows/generated/windows';
@@ -117,6 +118,8 @@ import { BotGroupPageToggle, BotGroupSurface, BotItemLinkScope } from '@elmo/sid
 import { WindowGroupFrame } from './window-group-frame';
 import { useGroupDrag } from './window-group-drag';
 import { botFacts, botHomes, botOfChat, setBotRegistry } from '@elmo/orca-client/bot-space-facts';
+import { writeBot } from '@elmo/orca-client/bot-settings';
+import { reopenChat } from '@elmo/orca-client/chat-lifecycle-api';
 import { agentTabId, connectedTab, emptyFloor, groupOfTab, fileTabId, isAgentTab, isChatTab, isFileTab, isTerminalTab, leafIds, parseFileTab, type SplitState } from '@elmo/transcript/orca/store/split-model';
 import { liveHandles, rememberTerminalTab, terminalTabFacts, useTerminalTabsFacts } from '@elmo/side-pane/terminal-tabs';
 import type { TerminalHost } from '@elmo/side-pane/CompanionShell';
@@ -134,6 +137,7 @@ import { rememberFile, type FileMatch } from '@elmo/files/file-search';
 import { isFileProblem, statFile, workspaceFileOwner, workspaceOfFileOwner } from '@elmo/files/files-api';
 import { FileTabMenu, type FileTabMenuRequest } from '@elmo/files/FileTabMenu';
 import { TabGroupSplitNodeTree, type LeafEdges } from '@elmo/transcript/orca/components/tab-group/TabGroupSplitNodeTree';
+import { RowEndContext } from '@elmo/transcript/orca/components/tab-group/TabGroupPanel';
 import { ChatTabGroup, chatPaneTab } from '@elmo/composer-voice/ChatTabGroup';
 import { paneNewChatTarget, useNewChatShortcut } from '@elmo/chat-lifecycle/orca/components/tab-bar/TabBarNewChat';
 import type { NewChatTarget } from '@elmo/chat-lifecycle/NewChatDialog';
@@ -457,10 +461,21 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
   const treeNow = useRef(tree);
   treeNow.current = tree;
   const openSplitBot = split.openBot;
-  const openBot = useCallback((botId: string) => {
-    const facts = botFacts(treeNow.current).get(botId);
-    if (facts?.open.length) openSplitBot(facts);
-  }, [openSplitBot]);
+  const refreshNow = useRef(refreshTree);
+  refreshNow.current = refreshTree;
+  const openBot = useMemo(() => botOpener(() => ({
+    facts: (botId) => botFacts(treeNow.current).get(botId),
+    show: openSplitBot,
+    openHome: (botId) => writeBot(botId, { method: 'bots.chat.open', params: {} }),
+    // The tree lands in this component with the next render: two frames later `treeNow` is the one just read.
+    listed: async (sessionId) => {
+      await refreshNow.current();
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      return allChats(treeNow.current).some((chat) => chat.sessionId === sessionId);
+    },
+    reopen: (sessionId) => reopenChat(sessionId),
+    showChat: (sessionId) => useSplitStore.getState().openChat(sessionId),
+  })), [openSplitBot]);
 
   // Open Beside (Orca's Open in New Window): a workspace, a bot or an agent row's chat in a group on the right.
   const openBeside = useCallback((target: BesideTarget) => {
@@ -702,7 +717,7 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
           <OpenInContext.Provider value={setOpenIn}>
           <OpenBesideContext.Provider value={treeHome === ORCA_HOME && !phone ? openBeside : null}>
           <GroupWorkspacesContext.Provider value={treeHome === ORCA_HOME && !phone ? groupWorkspaces : null}>
-          <CompanionShell botPagesInGroups={treeHome === ORCA_HOME && !phone} onSettings={onShellSettings} onOpenSettings={onShellOpenSettings} onOpenInWorkspace={onOpenInWorkspace}
+          <CompanionShell botPagesInGroups={treeHome === ORCA_HOME} onSettings={onShellSettings} onOpenSettings={onShellOpenSettings} onOpenInWorkspace={onOpenInWorkspace}
             // Orca's organizer draws all of Orca's sidebar from its own reads: a door scoped to its folder lists the tree's.
             orcaOrganizer={!scoped}
             tree={tree} treeHome={treeHome} treeError={treeError} refreshTree={refreshTree}
@@ -1343,13 +1358,22 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
   // One group with nothing claimed (another app, or no workspace yet) draws as before, with no header.
   const grouped = framed || !!claimIn(windowGroups, MAIN_GROUP);
   const emptyLine = <p className="font-body text-sm text-[var(--text-secondary)]">{empty ?? 'Select a chat.'}</p>;
-  const groupBody = (key: string): ReactNode => {
+  const frontOf = (key: string): string | null => {
+    const layout = layoutOfGroup(split, key);
+    return layout?.focusedGroupId ? layout.groups[layout.focusedGroupId]?.activeTabId ?? null : null;
+  };
+  // A bot with no chat open still has its tab row, for the button of its page.
+  const emptyRow = (button: ReactNode) => (
+    <div className="fm-empty-row shrink-0 border-b border-border bg-tab-bar" data-tab-group-strip-id=""><div className="fm-row-end" data-corner="">{button}</div></div>
+  );
+  const groupBody = (key: string, botHome?: string): ReactNode => {
     const inFocus = key === windowGroups.focused;
     const layout = layoutOfGroup(split, key);
     const shown = inFocus ? shownLayout : layout && !emptyFloor(layout) ? layout.layout : null;
     if (!layout || !shown) {
       return (
         <div className="flex flex-1 flex-col">
+          {botHome ? <BotGroupPageToggle workspaceId={botHome} around={emptyRow} /> : null}
           {inFocus ? <LaneAttentionRow /> : null}
           <div className="flex flex-1 items-center justify-center">{emptyLine}</div>
         </div>
@@ -1372,16 +1396,17 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
     const claim = claimIn(windowGroups, key);
     return (
       <WindowGroupFrame key={key} groupKey={key} name={groupName(key)} framed={framed} focused={key === windowGroups.focused}
-        onFocus={split.focusGroup} onClose={key === MAIN_GROUP ? undefined : split.moveBack}
+        onFocus={split.focusGroup} onClose={framed ? split.moveBack : undefined}
         selected={groupDrag.selected === key} dragging={groupDrag.drop?.key === key}
-        dropSide={groupDrag.drop?.target === key ? groupDrag.drop.side : null} strip={groupDrag.strip}
-        tools={claim?.kind === 'bot' ? <BotGroupPageToggle workspaceId={claim.homeWorkspaceKey} /> : undefined}>
+        dropSide={groupDrag.drop?.target === key ? groupDrag.drop.side : null} strip={groupDrag.strip}>
         {claim?.kind === 'bot' ? (
           // A bot's group holds its chat and its own page (Home, items, the bot's view), as Orca's bot window does. An
-          // item link in its chats opens the item on that page (BotItemLinkScope).
+          // item link in its chats opens the item on that page (BotItemLinkScope); the page's button ends their tab row.
           <div className="fm-bot-window flex flex-row min-h-0 min-w-0 flex-1 overflow-hidden">
-            <BotItemLinkScope workspaceId={claim.homeWorkspaceKey}>{groupBody(key)}</BotItemLinkScope>
-            <BotGroupSurface workspaceId={claim.homeWorkspaceKey} onFocus={() => split.focusGroup(key)} />
+            <RowEndContext.Provider value={<BotGroupPageToggle workspaceId={claim.homeWorkspaceKey} />}>
+              <BotItemLinkScope workspaceId={claim.homeWorkspaceKey}>{groupBody(key, claim.homeWorkspaceKey)}</BotItemLinkScope>
+            </RowEndContext.Provider>
+            <BotGroupSurface workspaceId={claim.homeWorkspaceKey} onFocus={() => split.focusGroup(key)} front={frontOf(key)} />
           </div>
         ) : groupBody(key)}
       </WindowGroupFrame>

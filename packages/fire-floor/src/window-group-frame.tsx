@@ -1,7 +1,7 @@
 // A workspace group's frame (window-groups.ts: Orca's windows drawn side by side in Fire's one window): a thin header
 // naming what it shows, as the sidebar names its block, and its panes. With several groups each is framed and the
-// focused one is outlined in the accent, a line over the whole group, so it is clear which panes belong together. A group beside the main one has a close, Orca's
-// Move Back to Main Window; a bot's group has its page's show/hide there too (Orca's title-bar toggle). A press on the header makes the group the focused one.
+// focused one is outlined in the accent, a line over the whole group, so it is clear which panes belong together. Every group has a close, Orca's
+// Move Back to Main Window; the button of a bot's page is at the end of its tab row (BotGroupSurface.tsx). A press on the header makes the group the focused one.
 // A phone draws no header and no line (window-group-frame.css): it shows one chat, and the side panel opens the others.
 // With several groups the header is the group's handle (window-group-drag.ts): hovered it grows a little and fills with
 // the accent, pressed it stays so (selected), dragged it carries the group beside another, whose landing half shows.
@@ -18,7 +18,7 @@ export type GroupStripHandlers = {
   onPointerCancel: (event: ReactPointerEvent<HTMLElement>) => void;
 };
 
-export const WindowGroupFrame = memo(function WindowGroupFrame({ groupKey, name, framed, focused, onFocus, onClose, tools,
+export const WindowGroupFrame = memo(function WindowGroupFrame({ groupKey, name, framed, focused, onFocus, onClose,
   selected, dragging, dropSide, strip, children }: {
   groupKey: string;
   name: string;
@@ -26,10 +26,8 @@ export const WindowGroupFrame = memo(function WindowGroupFrame({ groupKey, name,
   framed: boolean;
   focused: boolean;
   onFocus: (key: string) => void;
-  /** Move Back (a group beside the main one). */
+  /** Move Back. */
   onClose?: (key: string) => void;
-  /** What the group shows has its own controls on the tab (a bot's page toggle). */
-  tools?: ReactNode;
   /** The strip was pressed: it stays filled. */
   selected?: boolean;
   /** The group is being dragged by its strip. */
@@ -49,7 +47,6 @@ export const WindowGroupFrame = memo(function WindowGroupFrame({ groupKey, name,
         onPointerMove={framed ? strip?.onPointerMove : undefined} onPointerUp={framed ? strip?.onPointerUp : undefined}
         onPointerCancel={framed ? strip?.onPointerCancel : undefined}>
         <span className="fm-window-group-name" title={name}>{name}</span>
-        {tools}
         {onClose ? (
           <button type="button" className="fm-ws-action fm-window-group-close" aria-label={`Move ${name} back`} title="Move back"
             onPointerDown={(event) => event.stopPropagation()} onClick={() => onClose(groupKey)}>
@@ -58,8 +55,8 @@ export const WindowGroupFrame = memo(function WindowGroupFrame({ groupKey, name,
         ) : null}
       </header>
       <div className="fm-window-group-body">{children}</div>
-      {/* The focused group's line, drawn over everything in it (window-group-frame.css). */}
-      {framed && focused ? <div className="fm-window-group-outline" aria-hidden="true" /> : null}
+      {/* The line around the focused group, or the one whose strip is pointed at, over everything in it (window-group-frame.css). */}
+      {framed ? <div className="fm-window-group-outline" aria-hidden="true" /> : null}
       {dropSide ? <TabGroupDropOverlay zone={dropSide} /> : null}
     </section>
   );

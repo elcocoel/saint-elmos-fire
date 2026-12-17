@@ -73,7 +73,7 @@ try {
 
     check(`${mode}: three groups, in the order they were opened`, (await orderLeftToRight()).join() === 'main,voice-lab,docs-refresh', (await orderLeftToRight()).join());
     const rest = await look('main');
-    check(`${mode}: at rest the strip is the quiet name tab`, rest.background !== rest.accent && rest.height === 16, JSON.stringify(rest));
+    check(`${mode}: at rest the strip is the quiet name tab`, rest.background !== rest.accent && rest.height === 24, JSON.stringify(rest));
     await shot('1-rest');
 
     // Hover: a little taller, over the panes, filled with the accent.

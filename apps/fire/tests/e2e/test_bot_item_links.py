@@ -443,6 +443,65 @@ def main(shots: Path) -> int:
             finally:
                 page("shot", name="16-chat-file.png")
         check("file: a link to a file in the bot's folder opens it", file_link)
+
+        def one_button():
+            """The page's one button, at the end of the tab row: the same corner open and closed, on every device, and on a
+            phone, where the page stands over the chat, it opens the page and goes back."""
+            button = "[data-bot-page-toggle]:visible"  # a split pane's copy is not drawn
+            at = """[...document.querySelectorAll('[data-bot-page-toggle]')].filter((b) => b.getClientRects().length).map((b) => {
+              const r = b.getBoundingClientRect(), row = b.closest('.fm-bot-tabs, [data-tab-group-strip-id]').getBoundingClientRect();
+              return { right: Math.round(innerWidth - r.right), top: r.top, width: r.width, height: r.height, row: row.height, turned: getComputedStyle(b.querySelector('svg')).transform }; })"""
+            for name, size in (("mac", None), ("ipad-sideways", (1194, 834)), ("ipad-upright", (834, 1194)), ("iphone", (393, 852)), ("small-iphone", (320, 568))):
+                press = "click" if size is None else "tap"
+                if size:
+                    page("device", width=size[0], height=size[1])
+                page("goto", url="/")
+                phone = bool(size) and min(size) < 600
+                if phone:
+                    page("tap", sel=".fm-phone-sheet-button")
+                    time.sleep(0.6)
+                else:
+                    until(lambda: page("count", sel=f"[data-bot-id='{bot['id']}'], [aria-label='Show panel']"), f"{name}: the window is drawn", 30)
+                    if page("count", sel="[aria-label='Show panel']"):
+                        page(press, sel="[aria-label='Show panel']")
+                page("wait", sel=f"[data-bot-id='{bot['id']}']")
+                page(press, sel=f"[data-bot-id='{bot['id']}']")
+                page("wait", sel=button)
+                time.sleep(1)
+                if bool(page("count", sel=box)):
+                    assert not phone, "a phone shows the chat first"
+                    page(press, sel=button)
+                until(lambda: not page("count", sel=box), f"{name}: the page is closed")
+                shut = page("eval", js=at)
+                page("shot", name=f"button-{name}-closed.png")
+                page(press, sel=button)
+                until(lambda: page("count", sel=box), f"{name}: the button opens the page")
+                time.sleep(0.5)
+                shown = page("eval", js=at)
+                page("shot", name=f"button-{name}-open.png")
+                assert len(shut) == len(shown) == 1, f"{name}: one button: {shut} {shown}"
+                assert abs(shut[0]["right"] - shown[0]["right"]) <= 2, f"{name}: the same corner: {shut} {shown}"
+                assert {now["turned"] for now in (*shut, *shown)} == {"matrix(-1, 0, 0, 1, 0, 0)"}, f"{name}: the icon's bar is on the page's side: {shut} {shown}"
+                if size:
+                    for now in (*shut, *shown):
+                        assert now["width"] == 44 and now["height"] >= now["row"] - 2, f"{name}: 44 wide, as tall as its row: {now}"
+                if phone:
+                    wide = page("eval", js="[document.querySelector('.fm-bot-group-surface').getBoundingClientRect().width, document.documentElement.scrollWidth, innerWidth]")
+                    assert wide[0] == wide[1] == wide[2], f"{name}: the page takes the phone's width: {wide}"
+                    through = page("eval", js="""[...Array(innerWidth / 8 | 0).keys()].flatMap((x) => [...Array((innerHeight - 60) / 8 | 0).keys()].map((y) => document.elementFromPoint(x * 8 + 4, y * 8 + 4)))
+                      .filter((el) => el && !el.closest('.fm-bot-group-surface, .fm-phone-sheet-button')).map((el) => String(el.className))""")
+                    assert not through, f"{name}: nothing of the chat shows through the page: {sorted(set(through))[:5]}"
+                page(press, sel=button)
+                until(lambda: not page("count", sel=box), f"{name}: the same button goes back")
+                if phone:
+                    page("tap", sel=button)
+                    page("tap", sel=f"{box} [data-bot-tab=chats]")
+                    page("wait", sel=f"{box} input")
+                    words = page("eval", js=f"[...document.querySelectorAll({json.dumps(box + ' input')})].map((el) => parseFloat(getComputedStyle(el).fontSize))")
+                    assert min(words) >= 16, f"{name}: iOS zooms in on a field with words under 16: {words}"
+                    page("tap", sel=f"{box} [data-bot-chat='{home}']")
+                    until(lambda: not page("count", sel=box), f"{name}: a chat picked on the page comes to the front")
+        check("button: one button, the same corner on every device, and back again", one_button)
     finally:
         if page is not None:
             page.close()

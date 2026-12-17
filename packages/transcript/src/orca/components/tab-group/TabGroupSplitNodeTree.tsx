@@ -11,9 +11,12 @@
 //      node paths "first"/"second" joined by ".") and its edge-touch / border-suppression rules, but a
 //      leaf renders the host's pane through `renderLeaf(groupId, edges)` instead of Orca's TabGroupPanel,
 //      and a finished drag commits through `onRatioChange` instead of Orca's store / layout owner.
-//   3. Imports: React's types come from a type import (Orca's tsconfig provides the React namespace globally).
+//   3. A finger grabs the line across 44 points, over the controls beside it: a drag moves the line, a tap goes to the
+//      control under it (@elmo/ui/edge-tap).
+//   4. Imports: React's types come from a type import (Orca's tsconfig provides the React namespace globally).
 import type * as React from 'react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { edgeTap } from '@elmo/ui/edge-tap'
 import type { TabGroupLayoutNode } from '../../shared/tab-types'
 
 export const MIN_RATIO = 0.15
@@ -118,6 +121,7 @@ export function ResizeHandle({
       const startPos = isHorizontal ? event.clientX : event.clientY
       const startRatio = drawnRatio(firstPane, secondPane) ?? measuredRatio(firstPane, secondPane, isHorizontal)
       let draggedRatio: number | null = null
+      const tap = edgeTap(handle, event)
 
       const follow = (moveEvent: PointerEvent): void => {
         const rect = container.getBoundingClientRect()
@@ -146,7 +150,7 @@ export function ResizeHandle({
         // A move with no button held: the release was missed (outside the window), so the gesture is over.
         if (moveEvent.buttons === 0) {
           cleanup()
-        } else {
+        } else if (tap.dragging(moveEvent)) {
           follow(moveEvent)
         }
       }
@@ -190,6 +194,7 @@ export function ResizeHandle({
             follow(upEvent)
           }
           cleanup()
+          tap.pass(upEvent)
         }
       }
 

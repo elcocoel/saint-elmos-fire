@@ -29,7 +29,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { CaretDown, CaretRight, Chat, Chats, DotsThree, Eye, Files, GearSix, House, ListChecks, MagnifyingGlass, Moon, Plug,
-  Plus, SidebarSimple, Hourglass, Lightning, CalendarDots, SlackLogo, GoogleLogo, GithubLogo, XCircle } from '@phosphor-icons/react';
+  Plus, Hourglass, Lightning, CalendarDots, SlackLogo, GoogleLogo, GithubLogo, XCircle } from '@phosphor-icons/react';
 import type { TreeBot } from '@elmo/orca-client/orca-tree';
 import { chatListView, chatRowAction, olderLabel, type BotPage, type BotPageAutomation, type BotPageChat,
   type BotPageItemGroup, type BotPageWorker } from '@elmo/orca-client/bot-page';
@@ -43,6 +43,7 @@ import { chatWrites, itemPlace, itemUnseen, itemWalkOf, itemWalkStep, label, ope
   type BotRecord } from '@elmo/orca-bots/generated/bot-settings';
 import { tuiAgentDisplayName } from '@elmo/ui/orca/shared/agent-launch/catalog/tui-agent-display-names';
 import { BotAvatar } from './BotAvatar';
+import { BotPageButton } from './BotPageButton';
 import { useBotItemRequests } from './bot-item-link';
 import { HoverAnchor } from './BotHoverCard';
 import { BotItemView } from './BotItemView';
@@ -79,11 +80,12 @@ export function compactTabs(width: number | null, active: BotPageTab, counts: Pa
   return new Set(BOT_PAGE_TABS.filter((tab) => tab.id !== active).map((tab) => tab.id));
 }
 
-export function BotPageTabs({ active, counts, onTab, onClose }: {
+export function BotPageTabs({ active, counts, onTab, end }: {
   active: BotPageTab;
   counts: Partial<Record<BotPageTab, number>>;
   onTab: (tab: BotPageTab) => void;
-  onClose?: () => void;
+  /** The button that closes the page (BotPageButton). */
+  end?: ReactNode;
 }) {
   const strip = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState<number | null>(null);
@@ -96,7 +98,23 @@ export function BotPageTabs({ active, counts, onTab, onClose }: {
     watch.observe(node);
     return () => watch.disconnect();
   }, []);
-  const compact = compactTabs(width, active, counts);
+  // The widest strip that had no room even for the open tab's title: from there down every tab is its icon.
+  const [tight, setTight] = useState(0);
+  const compact = width !== null && width <= tight ? new Set(BOT_PAGE_TABS.map((tab) => tab.id)) : compactTabs(width, active, counts);
+  useLayoutEffect(() => {
+    const node = strip.current;
+    if (node && width && width > tight && node.scrollWidth > node.clientWidth) setTight(width);
+  }, [active, width, tight, counts.home, counts.connectors]);
+  // Narrower still the tabs scroll: the open one is brought into view, clear of the button at the end.
+  useLayoutEffect(() => {
+    const node = strip.current;
+    const tab = node?.querySelector<HTMLElement>(`[data-bot-tab="${active}"]`);
+    if (!node || !tab || node.scrollWidth <= node.clientWidth) return;
+    const end = node.querySelector<HTMLElement>('.fm-bot-page-button')?.offsetWidth ?? 0;
+    const over = tab.offsetLeft + tab.offsetWidth - (node.scrollLeft + node.clientWidth - end);
+    if (over > 0) node.scrollLeft += over;
+    else if (tab.offsetLeft < node.scrollLeft) node.scrollLeft = tab.offsetLeft;
+  }, [active, width, tight]);
   // Arrow keys move between tabs, as Orca's activity bar takes them.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const at = BOT_PAGE_TABS.findIndex((tab) => tab.id === active);
@@ -108,7 +126,7 @@ export function BotPageTabs({ active, counts, onTab, onClose }: {
     strip.current?.querySelector<HTMLElement>(`[data-bot-tab="${next.id}"]`)?.focus();
   };
   return (
-    <div className="fm-bot-tabs" ref={strip} role="tablist" aria-label="Bot" onKeyDown={onKeyDown}>
+    <div className="fm-bot-tabs" ref={strip} data-tight={width !== null && width <= tight ? '' : undefined} role="tablist" aria-label="Bot" onKeyDown={onKeyDown}>
       {BOT_PAGE_TABS.map((tab) => {
         const count = counts[tab.id];
         const label = count ? `${tab.title}, ${count} need${count === 1 ? 's' : ''} you` : tab.title;
@@ -124,13 +142,7 @@ export function BotPageTabs({ active, counts, onTab, onClose }: {
         return compact.has(tab.id) ? <Tooltip key={tab.id} label={tab.title} side="bottom">{button}</Tooltip> : button;
       })}
       <span className="fm-bot-tabs-gap" />
-      {onClose ? (
-        <Tooltip label="Toggle right sidebar" side="bottom">
-          <button type="button" className="fm-ws-action fm-bot-tabs-toggle" aria-label="Toggle right sidebar" onClick={onClose}>
-            <SidebarSimple aria-hidden="true" mirrored />
-          </button>
-        </Tooltip>
-      ) : null}
+      {end}
     </div>
   );
 }
@@ -698,7 +710,7 @@ export function BotPagePanel(props: BotPagePanelProps) {
   return (
     <aside className="fm-context-panel fm-bot-page" aria-label={`${bot.name} · ${BOT_PAGE_TABS.find((t) => t.id === tab)!.title}`}
       data-bot-page={bot.id} data-bot-tab={tab}>
-      <BotPageTabs active={tab} counts={counts} onTab={onTab} onClose={props.onClose} />
+      <BotPageTabs active={tab} counts={counts} onTab={onTab} end={props.onClose ? <BotPageButton bot={bot} open onPress={props.onClose} /> : null} />
       <div className="fm-bot-body" role="tabpanel">{body}</div>
     </aside>
   );

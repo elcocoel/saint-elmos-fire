@@ -307,7 +307,7 @@ export const RULE_STRENGTH = 0.5;
 export const RULE_MINIMUM = 1.1;
 
 /** What the faint rule lies on: the composer's card, the page, and the pane in front (orca-theme.css: the page under the
- *  text colour at material-edge-low-opacity), which the focused workspace group's outline runs along. */
+ *  text colour at material-edge-low-opacity). The line around a workspace group runs along all three. */
 export function ruleGrounds(mode: ThemeMode): Record<'card' | 'page' | 'pane', Rgb> {
   const page = rgbOf(mode.core.background);
   return {
@@ -317,14 +317,19 @@ export function ruleGrounds(mode: ThemeMode): Record<'card' | 'page' | 'pane', R
   };
 }
 
-/** The faint rule, one colour wherever it is drawn (over the composer, around the focused group): border-subtle at half
- *  strength, moved by the smallest lightness step where it would not read on one of its grounds. */
+/** The faint rule, over the composer: border-subtle at half strength, moved by the smallest lightness step where it would not read on one of its grounds. */
 export function faintRule(mode: ThemeMode): Paint {
   const grounds = Object.values(ruleGrounds(mode));
   const half = (value: string): Paint => { const rule = parsePaint(value); return at(rule.rgb, rule.alpha * RULE_STRENGTH); };
   const reads = (value: string) => grounds.every((ground) => stackContrast(half(value), [solid(ground)]) >= RULE_MINIMUM);
   const given = String(mode.core.borderSubtle);
   return half(reads(given) ? given : nudgeLightness(given, reads)?.value ?? given);
+}
+
+/** The line around a workspace group: the accent in dark modes, its darker text tone in light ones, where the accent
+ *  itself hardly shows on the page. A quarter softer, into the page, and solid. */
+export function groupLine(mode: ThemeMode, kind: ModeKind): Rgb {
+  return mix(rgbOf(mode.core.background), rgbOf(kind === 'light' ? mode.core.accentText : mode.core.accent), 0.75);
 }
 
 type Layer = readonly [string, Paint];
@@ -466,6 +471,7 @@ export function modePresentation(mode: ThemeMode, kind: ModeKind): Roles {
     edgeStrong: text(light ? 0.32 : 0.36),
     hairline: text(light ? 0.14 : 0.16),
     ruleFaint: css(faintRule(mode)),
+    groupLine: css(solid(groupLine(mode, kind))),
     tint: css(f.tint),
     rowFill: css(f.rowFill),
     familyBand: css(f.familyBand),

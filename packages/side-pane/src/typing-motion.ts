@@ -87,6 +87,8 @@ function followApp(): () => void {
   let arrive: (() => void) | null = null;
   let waiting = 0;
   let finger = false;
+  /** Another field than the message box has the keyboard. */
+  let other = false;
   /** Ends what carries the words of a chat that was under a finger. */
   let settle: (() => void) | null = null;
   // As high as the window's own height (100dvh), so that can be read without laying the window out again.
@@ -229,6 +231,9 @@ function followApp(): () => void {
     const detail = (event as CustomEvent<KeyboardMove>).detail;
     const root = shell();
     cancelAnimationFrame(waiting);
+    // The keyboard was already on its way for another field when the app heard so: the app resizes the page for that one,
+    // and says nothing when it goes, so no height may stay written here.
+    if (other) { release(0, 0); post('still'); return; }
     // The page is as high as the space over the keyboard until the app's new height for it is here, a frame later, and
     // the home indicator's inset with it: it waits for that.
     if (root) root.style.height = `${root.offsetHeight}px`;
@@ -240,7 +245,6 @@ function followApp(): () => void {
   };
   // The message box is the usual field, so the app takes it for granted: its word on a focus can come after the keyboard
   // has begun to move. Another field says so as the finger lands on it.
-  let other = false;
   const onField = (event: Event) => {
     const field = event.target instanceof Element ? event.target.closest(FIELDS) : null;
     if (!field || other === !field.matches(FIELD)) return;

@@ -17,7 +17,32 @@
   min-height: var(--size-row);
   padding: var(--space-1) var(--space-2);
   border-block-end: var(--stroke) solid var(--hairline);
+  /* A page too narrow for its tabs scrolls them sideways; the button that hides the page stays in view at the end. */
+  position: relative;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
 }
+.fm-bot-tabs::-webkit-scrollbar { display: none; }
+.fm-bot-tabs > .fm-bot-page-button { position: sticky; z-index: 1; inset-inline-end: 0; background-color: var(--surface-card); }
+/* The button that opens and closes the page, the last of its tab row, as the chat's gear is drawn. */
+.fm-bot-page-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--size-row) - var(--space-2));
+  height: calc(var(--size-row) - var(--space-2));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+/* The page is on the right, so its icon's bar is too. Turned here: WebKit leaves the icon's own `mirrored` undone. */
+.fm-bot-page-button svg { width: var(--icon-menu); height: var(--icon-menu); transform: scaleX(-1); }
+@media (hover: hover) { .fm-bot-page-button:hover { background: var(--tint); color: var(--text-primary); } }
+.fm-bot-page-button:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
 .fm-bot-tab {
   display: inline-flex;
   flex: none;
@@ -33,6 +58,8 @@
   font: var(--type-item);
   cursor: pointer;
 }
+.fm-bot-tabs[data-tight] { gap: 0; padding-inline: var(--space-1); }
+.fm-bot-tabs[data-tight] > .fm-bot-tab { padding-inline: var(--space-1); }
 .fm-bot-tab svg { flex: none; width: var(--size-icon-small); height: var(--size-icon-small); }
 .fm-bot-tab:hover { background: var(--tint); color: var(--text-primary); }
 .fm-bot-tab[aria-selected='true'] { background: var(--tint); color: var(--text-primary); font-weight: var(--font-weight-semibold); }
@@ -610,7 +637,7 @@
 .fm-bot-item-link-list .fm-bot-item-chip { width: 100%; }
 
 /* The comment box's tool row (BotItemCommentBox): the place and the previous and next item, then Send. */
-.fm-bot-item-tools { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.fm-bot-item-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .fm-bot-item-stepper { display: flex; flex: 1; min-width: 0; align-items: center; justify-content: flex-end; gap: var(--space-1); }
 .fm-bot-item-place { color: var(--text-secondary); font: var(--type-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fm-bot-item-step { padding-inline: var(--space-1); }
@@ -661,6 +688,13 @@
 }
 .fm-bot-group-page { display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; }
 .fm-bot-group-page > * { flex: 1; min-width: 0; }
+/* A phone has room for one of the two: the page stands over the chat, its tab row where the chat's bar was, after the
+   panel's button, and the button at its end goes back. */
+:root[data-phone] .fm-bot-group-surface { position: absolute; inset: 0; z-index: calc(var(--layer-line) - 1); border: 0; background: var(--surface-card); }
+:root[data-phone] .fm-bot-group-surface > .fm-sash { display: none; }
+/* iOS zooms the window in on a field whose words are smaller than 16 points. */
+:root[data-phone] :is(.fm-bot-group-page :is(input, textarea), .fm-bots-form-name, .fm-new-bot-name, .fm-new-bot-purpose) { font-size: var(--font-size-lg); }
+:root[data-phone] .fm-bot-group-page .fm-bot-tabs { min-height: var(--size-control); padding: 0 0 0 var(--size-control); }
 
 /* The item view's keys, pick-several rows, Pick a time…, a wait's card and the box's files (BotItemView.tsx). */
 .fm-bot-item-key {
@@ -729,3 +763,81 @@
 .fm-month-day[data-picked] { background: var(--accent); color: var(--accent-foreground); }
 .fm-month-day:disabled { color: var(--text-tertiary); cursor: default; }
 .fm-bot-item-tools .fm-attach-input { display: none; }
+
+/* A finger on the bot's page (an iPad): every control answers across Apple's 44 points (--size-touch), and none lies
+   over its neighbour. Rows grow to it; a control with a border of its own keeps its picture and takes the room around
+   it. What a mouse finds by hovering, a row's "…", is there to see. The mouse's layout is untouched. */
+@media (pointer: coarse) {
+  .fm-bot-page-button { align-self: stretch; width: var(--size-touch); height: auto; }
+  :is(.fm-bot-group-page, .fm-context-frame[data-bot-page]) {
+    & .fm-ws-action { width: var(--size-touch); height: var(--size-touch); flex: none; background-color: transparent; }
+    & .fm-bot-tabs { gap: 0; padding: 0; }
+    & .fm-bot-tab { min-width: var(--size-touch); height: var(--size-touch); justify-content: center; }
+    & .fm-ws-menu-item { min-height: var(--size-touch); }
+
+    /* Rows */
+    & :is(.fm-bot-row, .fm-bot-group-head, .fm-bot-chat, .fm-bot-search, .fm-bot-comment, .fm-bot-item-reply,
+      .fm-bot-settings-head, .fm-bot-settings-row, .fm-bot-settings-choice, .fm-bot-settings-name, .fm-bot-settings-field,
+      .fm-bot-settings-tabs > button) { min-height: var(--size-touch); }
+    & :is(.fm-bot-row, .fm-bot-settings-row) { padding-block: 0; }
+    & :is(.fm-bot-row-open, .fm-bot-settings-row-open) { min-height: var(--size-touch); }
+    & .fm-bot-search input { align-self: stretch; }
+    & .fm-bot-link { min-width: var(--size-touch); min-height: var(--size-touch); }
+
+    /* The "…" of an item, an automation and a side chat, in the row's own end */
+    & .fm-bot-row > .fm-ws-actions { position: relative; inset: auto; z-index: auto; display: flex; transform: none; }
+    & .fm-bot-chat-wrap > .fm-ws-actions { inset-block-start: 0; z-index: auto; display: flex; transform: none; }
+    & .fm-bot-chat-wrap:has(> .fm-ws-actions) > .fm-bot-chat { padding-inline-end: calc(var(--size-touch) + var(--space-2)); }
+    & :is(.fm-bot-row, .fm-bot-chat-wrap) > .fm-ws-actions[data-open] { z-index: 3; }
+
+    /* Controls that keep their picture: the room around them answers too */
+    & :is(.fm-bot-button, .fm-view-switch, .fm-bot-item-chip, .fm-bot-worker-stop, .fm-bot-settings-chip,
+      .fm-bot-settings-swatch, .fm-bot-settings-picture, .fm-bot-item-replying-hide, .fm-bot-item-replying-show) { position: relative; }
+    & :is(.fm-bot-button, .fm-view-switch, .fm-bot-item-chip, .fm-bot-worker-stop, .fm-bot-settings-chip,
+      .fm-bot-settings-swatch, .fm-bot-settings-picture, .fm-bot-item-replying-hide, .fm-bot-item-replying-show)::after {
+      content: '';
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-start: 50%;
+      width: max(100%, var(--size-touch));
+      height: var(--size-touch);
+      transform: translate(-50%, -50%);
+    }
+    & .fm-bot-item-step { min-width: var(--size-touch); justify-content: center; }
+    & :is(.fm-bot-item-tools, .fm-bot-item-steps-foot, .fm-bot-item-wait-actions, .fm-bot-item-back, .fm-bot-item-replying) { min-height: var(--size-touch); }
+    & .fm-bot-item-stepper { min-width: max-content; gap: 0; }
+    & .fm-bot-item-tools { row-gap: calc(var(--size-touch) - var(--size-button-small)); }
+    & .fm-bot-item-fields dd:has(button) { min-height: var(--size-touch); }
+    & .fm-bot-item-replying-hide { min-width: var(--size-touch); }
+    & .fm-bot-settings-swatches { gap: calc(var(--size-touch) - var(--size-button-small)); }
+    /* Two lines of links, each line 44 apart */
+    & .fm-bot-item-chips {
+      row-gap: calc(var(--size-touch) - var(--bot-item-chip));
+      max-height: calc(2 * var(--size-touch));
+      padding-block: calc((var(--size-touch) - var(--bot-item-chip)) / 2);
+    }
+  }
+  /* Files: the bot's folder, drawn by the Explorer */
+  :is(.fm-bot-group-page, .fm-context-frame[data-bot-page]) {
+    & .fm-explorer-head { flex-wrap: wrap; justify-content: flex-end; gap: 0; padding-block: 0; }
+    & :is(.fm-explorer-switch button, .fm-explorer-options button) { min-width: var(--size-touch); min-height: var(--size-touch); }
+    & .fm-explorer-list .fm-world-row { height: auto; min-height: var(--size-touch); }
+    & .fm-explorer-input input { min-height: var(--size-touch); }
+  }
+  /* A bot's row in the side panel: the row and its "…" both 44, the "…" above the panel's edge as a chat's × is
+     (lifecycle.css). */
+  .fm-row[data-bot-id] { height: var(--size-touch); }
+  .fm-row-wrap:has(> .fm-row[data-bot-id]) > .fm-ws-actions { z-index: 26; right: 0; display: flex; }
+  .fm-row-wrap:has(> .fm-row[data-bot-id]) > .fm-ws-actions[data-open] { z-index: 27; }
+  .fm-row-wrap > .fm-row[data-bot-id] { padding-inline-end: var(--size-touch); }
+  .fm-row-wrap:has(> .fm-row[data-bot-id]) .fm-ws-action { width: var(--size-touch); height: var(--size-touch); background-color: transparent; }
+  .fm-row-wrap:has(> .fm-row[data-bot-id]) .fm-ws-menu-item { min-height: var(--size-touch); }
+  /* The Bots section's + and its menu, over the panel's edge too */
+  .fm-ws-actions.fm-bots-add { z-index: 26; }
+  .fm-bots-add > .fm-ws-action::before { content: ''; position: absolute; inset-block-start: 50%; inset-inline-start: 50%; width: var(--size-touch); height: var(--size-touch); transform: translate(-50%, -50%); }
+  .fm-bots-add .fm-ws-menu-item { min-height: var(--size-touch); }
+  /* New bot */
+  .fm-new-bot :is(.fm-picker-trigger, .fm-overlay-control, .fm-overlay-item, .fm-new-bot-link, .fm-new-bot-chip-name, .fm-new-bot-name) { min-height: var(--size-touch); }
+  .fm-new-bot :is(.fm-new-bot-pencil, .fm-close)::before { content: ''; position: absolute; inset-block-start: 50%; inset-inline-start: 50%; width: var(--size-touch); height: var(--size-touch); transform: translate(-50%, -50%); }
+  .fm-new-bot .fm-close { position: relative; }
+}

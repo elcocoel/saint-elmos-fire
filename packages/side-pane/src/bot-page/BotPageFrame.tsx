@@ -11,12 +11,13 @@ import { closeBotSettings, openBotSettings, useBotSettingsPlace } from '@elmo/or
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { Tooltip } from '@elmo/ui/Tooltip';
 import { BOT_PAGE_TABS, BotPagePanel, type BotPageTab } from './BotPagePanel';
+import { usePhone } from '../phone';
 import { BotSettingsView } from './settings/BotSettingsView';
 import { requestBotItem } from './bot-item-link';
 
 /** The bots whose page the user closed, each on its own (Orca keeps a window's right sidebar open or closed per window,
  *  and each bot's group is its window). One store for every piece that shows or toggles a bot's page (the page in its
- *  group, the toggle on the group's name tab). */
+ *  group, the button at the end of its tab row). */
 const CLOSED_KEY = 'fire.bot-panel.closed-bots';
 const remembered = new Map<string, BotPageTab>();
 
@@ -27,6 +28,8 @@ function readClosed(): Set<string> {
   } catch { return new Set(); }
 }
 
+/** A phone has room for the chat or the page: the bot whose page stands over its chat, none until it is asked for. */
+let phonePage: string | null = null;
 let closedBots: Set<string> | null = null;
 let frameVersion = 0;
 const frameListeners = new Set<() => void>();
@@ -54,16 +57,32 @@ function setBotPageClosed(bot: string, closed: boolean): void {
 export function openBotItemLink(botId: string, number: number): void {
   closeBotSettings(botId);
   remembered.set(botId, 'home');
+  phonePage = botId;
   requestBotItem(botId, number);
   changedFrames();
   setBotPageClosed(botId, false);
+}
+
+/** On a phone, a chat or a file opened: what stood over it goes. `bots`: whose settings close with it. */
+export function leaveBotPage(bots: readonly string[] = []): void {
+  for (const id of bots) closeBotSettings(id);
+  if (!phonePage) return;
+  phonePage = null;
+  changedFrames();
 }
 
 /** The bot page's open tab and whether the panel shows, for one bot. */
 export function useBotPageFrame(bot: TreeBot | null) {
   useSyncExternalStore(subscribeFrames, frameNow);
   const tab = (bot && remembered.get(bot.id)) || 'home';
-  const closed = !!bot && isClosed(bot.id);
+  const phone = usePhone();
+  const closed = !!bot && (phone ? phonePage !== bot.id : isClosed(bot.id));
+  const setClosed = (shut: boolean) => {
+    if (!bot) return;
+    if (!phone) { setBotPageClosed(bot.id, shut); return; }
+    phonePage = shut ? null : bot.id;
+    changedFrames();
+  };
   // The bot's settings (the gear, the row menu's Bot settings…, the + menu's Agent settings…) show in its panel.
   const place = useBotSettingsPlace(bot?.id ?? null);
   const pick = (next: BotPageTab) => {
@@ -71,14 +90,14 @@ export function useBotPageFrame(bot: TreeBot | null) {
     closeBotSettings(bot.id);
     remembered.set(bot.id, next);
     changedFrames();
-    setBotPageClosed(bot.id, false);
+    setClosed(false);
   };
   const open = !!bot && (!closed || !!place);
   // A rail icon: the open tab again closes the panel, as a tools rail's button does.
-  const toggle = (next: BotPageTab) => (!closed && !place && tab === next ? bot && setBotPageClosed(bot.id, true) : pick(next));
+  const toggle = (next: BotPageTab) => (!closed && !place && tab === next ? setClosed(true) : pick(next));
   // Closing the page closes its settings with it: nothing of the page stays behind.
-  const close = () => { if (!bot) return; closeBotSettings(bot.id); setBotPageClosed(bot.id, true); };
-  return { open, tab, pick, toggle, close, flip: () => (open ? close() : bot && setBotPageClosed(bot.id, false)) };
+  const close = () => { if (!bot) return; closeBotSettings(bot.id); setClosed(true); };
+  return { open, tab, pick, toggle, close, flip: () => (open ? close() : setClosed(false)) };
 }
 
 const RAIL_ICONS: Record<BotPageTab, ReactNode> = {
@@ -101,7 +120,7 @@ export function BotPageRail({ bot, open, tab, onToggle }: { bot: TreeBot; open: 
   );
 }
 
-export function BotPageFrameBody({ bot, revision, tab, onTab, onClose, current, files, onOpenChat }: {
+export function BotPageFrameBody({ bot, revision, tab, onTab, onClose, current, files, onOpenChat, listed }: {
   bot: TreeBot;
   /** Anything that changes when Orca says the bot changed (the tree). */
   revision: unknown;
@@ -111,6 +130,8 @@ export function BotPageFrameBody({ bot, revision, tab, onTab, onClose, current, 
   current: string | null;
   files: ReactNode;
   onOpenChat: (sessionId: string) => void;
+  /** Whether the tree lists a chat as open. Orca's page can still call a chat open whose tab was closed: that one reopens. */
+  listed?: (sessionId: string) => boolean;
 }) {
   const lifecycle = useChatLifecycle();
   // The tree, or any of Orca's bot changes the tree doesn't show (an automation added, a setting): one key for both.
@@ -121,7 +142,8 @@ export function BotPageFrameBody({ bot, revision, tab, onTab, onClose, current, 
   const now = useMemo(() => Date.now(), [revision]); // eslint-disable-line react-hooks/exhaustive-deps -- ages move with the tree
   return (
     <BotPagePanel bot={bot} page={read.page} failed={read.failed} retry={read.retry} tab={tab} onTab={onTab}
-      current={current} now={now} files={files} onOpenChat={onOpenChat} onClose={onClose}
+      current={current} now={now} files={files} onClose={onClose}
+      onOpenChat={(id) => (!listed || listed(id) || !lifecycle ? onOpenChat(id) : lifecycle.reopen(id))}
       onReopenChat={(id) => (lifecycle ? lifecycle.reopen(id) : onOpenChat(id))}
       onHistory={(id) => (lifecycle?.sessionHistory ?? lifecycle?.previewClosed ?? lifecycle?.reopen)?.(id)}
       onOpenInOrca={() => lifecycle?.openInOrca('bot', { bot: bot.id })}

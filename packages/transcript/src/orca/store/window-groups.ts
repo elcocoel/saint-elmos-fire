@@ -10,8 +10,9 @@
 //     that shows nothing yet shows it in place.
 //   - Open Beside (Orca's Open in New Window): a new group on the right, holding it; where it already shows, that group
 //     takes focus (Orca's Show Window).
-//   - A group's close is Orca's Move Back to Main Window: the claim is released and the group closes. The main group has
-//     none, as Orca's main window has none.
+//   - A group's close is Orca's Move Back to Main Window: the claim is released and the group closes. Every group has
+//     one, the main group too: the user sees groups, not which of them is Orca's main window. Its neighbour then takes
+//     its place (closeEmpty's hand-over). The last group stays.
 //   - A workspace that is gone closes its group (Orca's dropClaimsForItemGone); the main group then shows nothing.
 //
 // Inside a group everything is the workspace's own layout as before (split-model.ts, one per workspace). The groups sit
@@ -160,9 +161,15 @@ export function openBeside(state: WindowGroups, claim: GroupClaim): WindowGroups
   return { ...state, windows: change.windows, layout, focused: key }
 }
 
-/** A group's close (Orca's Move Back to Main Window): its claim is released, the group closes; the main group stays. */
+/** A group's close (Orca's Move Back to Main Window): its claim is released and the group closes, wherever it sits; the
+ *  main group hands its place to its neighbour. The last group stays. */
 export function moveBack(state: WindowGroups, key: string): WindowGroups {
-  if (key === MAIN_GROUP || !state.windows.some((entry) => entry.windowKey === key)) return state
+  if (key === MAIN_GROUP) {
+    const handed = handOver(state)
+    if (!handed) return state
+    return isRow(state.layout) ? { ...handed.groups, layout: row(groupKeys(handed.groups)) } : handed.groups
+  }
+  if (!state.windows.some((entry) => entry.windowKey === key)) return state
   const change = releaseGroup(state.windows, key)
   const keys = groupKeys(state).filter((other) => other !== key && !change.closed.includes(other))
   const left = groupKeys(state).slice(0, groupKeys(state).indexOf(key)).reverse().find((other) => keys.includes(other))
@@ -201,8 +208,14 @@ export function closeEmpty(state: WindowGroups, key: string): { groups: WindowGr
     const change = releaseGroup(state.windows, key)
     return { groups: closeGroups({ ...state, windows: change.windows }, [key, ...change.closed]), heir: null }
   }
-  // Its neighbour takes over: the group after it in the window's order, or before it when the main group is last (the
-  // user may have moved it anywhere, moveGroup).
+  return handOver(state) ?? { groups: state, heir: null }
+}
+
+/** The main group closes: its neighbour takes over, the group after it in the window's order, or before it when the main
+ *  group is last (the user may have moved it anywhere, moveGroup). Null: there is no other group. */
+function handOver(state: WindowGroups): { groups: WindowGroups; heir: string } | null {
+  const keys = groupKeys(state)
+  if (keys.length < 2) return null
   const at = keys.indexOf(MAIN_GROUP)
   const heir = keys[at + 1] ?? keys[at - 1]!
   const claim = claimOf(state.windows, heir)

@@ -163,6 +163,21 @@ try {
       await keyboard(false);
       near((await page.evaluate(look)).top, 600, 'and as it goes');
       assert.equal(await page.evaluate(() => document.querySelector('.fm-shell').style.height), '', `${name}: the window has its own height again`);
+
+      // another field (a bot's page): the app resizes the page for it, and its word about the keyboard can still come late
+      const late = await page.evaluate(async ([height, full]) => {
+        const other = document.body.appendChild(document.createElement('input'));
+        window.said.length = 0;
+        other.focus();
+        dispatchEvent(new CustomEvent('fire:typing', { detail: { keyboard: height, full, duration: 400, at: Date.now() } }));
+        await new Promise((done) => setTimeout(done, 700));
+        other.remove();
+        return { height: document.querySelector('.fm-shell').style.height, said: [...window.said] };
+      }, [KEYBOARD, FULL]);
+      assert.deepEqual(late, { height: '', said: ['follow', 'still'] }, `${name}: another field leaves no height behind`);
+      await page.evaluate(() => { const chat = document.querySelector('.fm-transcript-viewport'); chat.scrollTop = chat.scrollHeight; });
+      await field.focus();
+      asOne(await keyboard(true), rest, false, 'the message box after another field');
     }
     await context.close();
     console.log(`ok ${name}`);

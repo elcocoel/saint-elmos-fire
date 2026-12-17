@@ -170,6 +170,12 @@
     inset-inline: 0; inset-block-start: 50%; height: var(--size-touch); transform: translateY(-50%);
   }
 }
+/* The open tab's × answers a finger over the tab's whole height and the room on both its sides. */
+@media (pointer: coarse) {
+  [data-testid='sortable-tab'][data-active='true'] [data-tab-close-button]::before {
+    content: ''; position: absolute; inset-block: calc(-1 * var(--space-2)); inset-inline: calc(-1 * var(--space-3)) calc(-1 * var(--space-2));
+  }
+}
 .fm-shell [data-testid='sortable-tab'], .fm-shell .fm-row[data-session-id] {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
@@ -417,4 +423,16 @@
   flex: none;
   border-radius: 50%;
   background: var(--fm-tab-color);
+}
+
+/* The end of the tab row in the group's top right corner (TabGroupPanel's RowEndContext: the button of a bot's page). The
+   chat's name gives way to it, never the other way. Under a finger it answers to the row's own edge. */
+.fm-row-end { display: flex; flex: none; align-items: center; }
+.fm-row-end:is(:empty, :not([data-corner])) { display: none; }
+:root[data-phone] .fm-row-end:not(:empty) { display: flex; }
+.fm-empty-row { display: flex; height: var(--size-row); justify-content: flex-end; padding-inline-end: calc(var(--space-1) * 1.5); }
+:root[data-phone] .fm-empty-row { height: var(--size-control); }
+@media (pointer: coarse) {
+  .fm-row-end { align-items: stretch; }
+  .fm-empty-row, [data-tab-group-strip-id] > div:has(> .fm-row-end:not(:empty)) { padding-inline-end: 0; }
 }

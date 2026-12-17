@@ -790,7 +790,7 @@ def main(shots: Path) -> int:
             assert page("count", sel="[data-window-group]") == 2, "two groups"
             page("shot", name="9b-group-beside.png")
             # Scout's page closed: Seller's stays open, also after a reload, and Scout's chat takes the group's room.
-            page("click", sel=f"[data-bot-group='{scout['id']}'] .fm-bot-tabs-toggle")
+            page("click", sel=f"[data-bot-group='{scout['id']}'] .fm-bot-page-button")
             page("goto", url="/")
             until(lambda: page_in_group(seller) == "Seller", "after a reload Seller's page is open")
             assert not page("count", sel=f"[data-bot-group='{scout['id']}'] [data-bot-page]"), "Scout's stays closed"
@@ -951,8 +951,8 @@ def main(shots: Path) -> int:
             page("shot", name="10d-kept-window-resized.png")
         check("kept window: a bot's group holding three workspaces heals into a named group each, the page in its own", kept_window)
 
-        # ── the same window, focused: the focused group's outline: Fire's faintest hairline, the status strip's rule over the
-        #    composer in its colour and thickness, over everything in the group (name tab, tab bars, panes, the bot's page, the composer), unbroken on all
+        # ── the same window, focused: the focused group's outline: --group-line, as thin as the status strip's rule over the
+        #    composer, over everything in the group (name tab, tab bars, panes, the bot's page, the composer), unbroken on all
         #    four sides; the panes don't move when focus does. Each group focused in turn, light and dark, with close-ups
         #    of the corners and of where the line crosses the name tab and a tab bar ──
         def kept_window_focused():
@@ -961,7 +961,7 @@ def main(shots: Path) -> int:
                   const box = (el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 100) / 100); };
                   const groups = [...document.querySelectorAll('[data-window-group]')];
                   const focused = groups.filter((g) => g.hasAttribute('data-focused'));
-                  const outlines = [...document.querySelectorAll('.fm-window-group-outline')];
+                  const outlines = [...document.querySelectorAll('.fm-window-group-outline')].filter((line) => getComputedStyle(line).display !== 'none');
                   // Every pane's box, and the pieces around them, by what they are.
                   const panes = {};
                   for (const g of groups) {
@@ -983,12 +983,12 @@ def main(shots: Path) -> int:
                   out.width = ['Top', 'Right', 'Bottom', 'Left'].map((s) => style['border' + s + 'Width']);
                   out.colour = ['Top', 'Right', 'Bottom', 'Left'].map((s) => style['border' + s + 'Color']);
                   out.events = style.pointerEvents;
-                  // What the tokens say: the status strip's rule (composer-fit.css), read where the outline is.
+                  // What the tokens say: the status strip's rule for its width (composer-fit.css), --group-line for its colour.
                   const probe = document.createElement('div');
-                  probe.style.cssText = 'position:absolute;border-top:calc(var(--s1) / 8) solid var(--rule-faint)';
+                  probe.style.cssText = 'position:absolute;border-top:calc(var(--s1) / 8) solid var(--group-line)';
                   group.appendChild(probe);
                   out.stroke = getComputedStyle(probe).borderTopWidth;
-                  out.hairline = getComputedStyle(probe).borderTopColor;
+                  out.line = getComputedStyle(probe).borderTopColor;
                   probe.remove();
                   // Topmost along each edge and at each corner: hit-testable for a moment, the outline must be what is hit.
                   outline.style.pointerEvents = 'auto';
@@ -1035,7 +1035,20 @@ def main(shots: Path) -> int:
 
             keys = page("eval", js="[...document.querySelectorAll('[data-window-group]')].map((g) => g.getAttribute('data-window-group'))")
             assert len(keys) == 3, f"three groups: {keys}"
+            strips = page("eval", js="[...document.querySelectorAll('.fm-window-group-head')].map((head) => [head.offsetHeight, [...head.querySelectorAll('button')].map((b) => b.className.includes('fm-window-group-close'))])")
+            assert strips == [[24, [True]]] * 3, f"every group's strip is 24 tall and holds its X alone, the first group's too: {strips}"
             assert page("count", sel=".fm-bot-group-page") == 1, "the bot's group has its page open"
+            # A finger on a page whose group is not in front: iPadOS drops the click when the window is redrawn as the finger
+            # lands, so the group comes to the front with the click. A mouse's press brings it at once.
+            owner = page("eval", js="document.querySelector('.fm-bot-group-page').closest('[data-window-group]').getAttribute('data-window-group')")
+            for pointer, after_press in (("touch", False), ("mouse", True)):
+                page("click", sel=f"[data-window-group='{next(key for key in keys if key != owner)}'] .fm-window-group-name")
+                until(lambda: facts().get("focused") != [owner], "another group is in front")
+                page("eval", js=f"document.querySelector('.fm-bot-group-page').dispatchEvent(new PointerEvent('pointerdown', {{ bubbles: true, pointerType: '{pointer}' }}))")
+                time.sleep(0.3)
+                assert (facts().get("focused") == [owner]) is after_press, f"{pointer}: the group in front after the press: {facts().get('focused')}"
+                page("eval", js="document.querySelector('.fm-bot-group-page').click()")
+                until(lambda: facts().get("focused") == [owner], f"{pointer}: the click brings the bot's group to the front")
             modes = page("eval", js="document.documentElement.getAttribute('data-constellation-mode')")
             baseline = None
             for mode in ("light", "dark"):
@@ -1052,7 +1065,7 @@ def main(shots: Path) -> int:
                     assert all(abs(a - b) <= 0.05 for a, b in zip(f["outlineBox"], f["groupBox"])), \
                         f"the outline's box is the group's: {f['outlineBox']} vs {f['groupBox']}"
                     assert set(f["width"]) == {f["stroke"]}, f"as thin as the status strip's rule on every side: {f['width']} vs {f['stroke']}"
-                    assert set(f["colour"]) == {f["hairline"]}, f"in its colour on every side: {f['colour']} vs {f['hairline']}"
+                    assert set(f["colour"]) == {f["line"]}, f"in the group line's colour on every side: {f['colour']} vs {f['line']}"
                     assert f["events"] == "none", "the outline takes no pointer"
                     assert not f["missed"], f"topmost along every edge, corner, name tab and tab bar: {f['missed'][:8]}"
                     if baseline is None:
@@ -1062,8 +1075,15 @@ def main(shots: Path) -> int:
                     tag = f"11-outline-{mode}-{keys.index(key) + 1}-{'bot' if page('count', sel=f'[data-window-group={json.dumps(key)}] .fm-bot-group-page') else 'workspace'}"
                     page("shot", name=f"{tag}.png")
                     close_ups(tag, f)
+            # The pointer on another group's name strip: the same line around that one too, nothing moves in the panes; gone after.
+            lined = "[...document.querySelectorAll('.fm-window-group-outline')].filter((line) => getComputedStyle(line).display !== 'none').map((line) => line.closest('[data-window-group]').getAttribute('data-window-group'))"
+            page("hover", sel=f"[data-window-group='{keys[0]}'] .fm-window-group-name")
+            until(lambda: page("eval", js=lined) == [keys[0], keys[-1]], "a group's line shows while its strip is pointed at")
+            page("shot", name="11-outline-hovered.png")
+            page("hover", sel="[data-bots-add]")
+            until(lambda: page("eval", js=lined) == [keys[-1]], "and goes with the pointer")
             page("eval", js=f"document.documentElement.setAttribute('data-constellation-mode', {json.dumps(modes)})")
-        check("kept window, focused: the focused group's outline is one faint line over everything, taking no room", kept_window_focused)
+        check("kept window, focused: the focused group's outline is one thin line over everything, taking no room", kept_window_focused)
 
         # ── the same window, emptied: the last chat of a group closed from its tab's ×, the group closes and its room goes to its
         #    neighbours, as Orca's window closes with its last tab; the leftmost (main) group too; also after a reload ──

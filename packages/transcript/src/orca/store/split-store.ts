@@ -243,6 +243,11 @@ function arrange(s: SplitStore, next: WindowGroups, starting = false): Partial<S
   const keys = groupKeys(next);
   const kept = starting ? [] : keys.filter((key) => layouts[key] && workspaceIn(before, key) === workspaceIn(next, key));
   for (const key of kept) out[key] = distinct(layouts[key]!, taken);
+  // The main group closed: its neighbour's workspace shows in it now, with the very panes it had.
+  if (!starting && !out[MAIN_GROUP]) {
+    const from = groupKeys(before).find((key) => layouts[key] && !!workspaceIn(next, MAIN_GROUP) && workspaceIn(before, key) === workspaceIn(next, MAIN_GROUP));
+    if (from) out[MAIN_GROUP] = distinct(layouts[from]!, taken);
+  }
   for (const key of keys) {
     if (out[key]) continue;
     const id = workspaceIn(next, key);

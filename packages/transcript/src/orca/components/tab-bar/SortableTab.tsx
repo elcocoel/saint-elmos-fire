@@ -177,7 +177,7 @@ export default function SortableTab({
       )}
       {!isEditing && tab.hostTab?.color ? <span aria-hidden="true" className="fm-chat-tab-color"
         style={{ '--fm-tab-color': tab.hostTab.color } as React.CSSProperties} /> : null}
-      {tab.hostTab?.pinned ? <PushPin className="mr-1 shrink-0 w-3 h-3 text-muted-foreground" aria-label="Pinned tab" /> : null}
+      {tab.hostTab?.pinned ? <PushPin className="mr-1 min-w-0 w-3 h-3 text-muted-foreground" aria-label="Pinned tab" /> : null}
       {tab.status ? <span className="mr-1.5 shrink-0 inline-flex">{tab.status}</span> : null}
       {onClose && !tab.pinnedFile && <Tooltip label={tab.closeVerb ? tab.closeHint : closeHint} side="bottom">
         <button

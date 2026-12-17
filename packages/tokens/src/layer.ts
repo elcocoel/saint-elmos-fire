@@ -266,8 +266,7 @@ export function glassContrast(themes: readonly ThemeFamily[] = THEMES): Contrast
 
 /**
  * The faintest rule Fire draws (too faint, it is gone in some themes): the status strip's rule over the composer, --border-subtle at half
- * strength on the dock's card. Faint by design, but it must read: at least RULE_MINIMUM against the card. The focused
- * workspace group's outline is the same rule on other grounds too; presentation.ts faintRule keeps both readable there. Every roster theme met it when this was set (the weakest, pitch light, at
+ * strength on the dock's card. Faint by design, but it must read: at least RULE_MINIMUM against the card. Every roster theme met it when this was set (the weakest, pitch light, at
  * 1.11:1); a made theme that falls short has its border-subtle moved by the smallest lightness step (made-themes.ts).
  */
 export { RULE_MINIMUM, RULE_STRENGTH };

@@ -2,24 +2,27 @@
    one's hairline, and the focused one wears an accent line over it all. */
 .fm-window-group { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .fm-window-group[data-framed] { box-shadow: inset 0 0 0 var(--stroke) var(--hairline); }
-/* The focused group's line stays quiet: Fire's faintest hairline, the status strip's rule over the composer, in its own colour and thickness
-   (--rule-faint, a quarter-step tall: composer-fit.css .se-status-bar-widget::after; presentation.ts faintRule
-   keeps it readable on the panes, the page and the composer in every theme). Laid over the group's box above its name tab, tab bars,
-   panes, page and composer, so it runs unbroken on all four sides and takes no room (nothing in the group moves when
-   focus does). Below arrange mode's frames and the menus. */
+/* The focused group's line: --group-line (presentation.ts groupLine), as thin as the status strip's rule over the composer, a
+   quarter-step tall (composer-fit.css .se-status-bar-widget::after). Laid over the group's box above its name tab, tab
+   bars, panes, page and composer, so it runs unbroken on all four sides and takes no room (nothing in the group moves
+   when focus does). Below arrange mode's frames and the menus. */
 .fm-window-group-outline {
   position: absolute;
   inset: 0;
   z-index: var(--layer-line);
-  border: calc(var(--s1) / 8) solid var(--rule-faint);
+  border: calc(var(--s1) / 8) solid var(--group-line);
   pointer-events: none;
+  display: none;
 }
+/* Around the group the user is in, and around the one whose name strip the pointer is on. */
+.fm-window-group[data-focused] > .fm-window-group-outline { display: block; }
+@media (hover: hover) { .fm-window-group-head:hover ~ .fm-window-group-outline { display: block; } }
 .fm-window-group-head {
   display: flex;
   flex: none;
   align-items: center;
   gap: var(--space-1);
-  height: var(--size-icon-small);
+  height: var(--space-6);
   padding-inline: var(--space-1);
   border-block-end: var(--stroke) solid var(--hairline);
   /* A small, soft name tab: Fire's smallest type size and spacing, in the quiet text tones. */
@@ -37,24 +40,38 @@
   touch-action: none;
   transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
-.fm-window-group[data-framed] .fm-window-group-head:hover,
 .fm-window-group:is([data-selected], [data-dragging]) .fm-window-group-head {
-  height: calc(var(--size-icon-small) + var(--space-1));
+  height: calc(var(--space-6) + var(--space-1));
   margin-block-end: calc(-1 * var(--space-1));
   border-block-end-color: var(--accent);
   background: var(--accent);
   color: var(--accent-foreground);
 }
+/* A finger leaves its hover behind: only a pointer that hovers fills the strip without pressing it. */
+@media (hover: hover) {
+  .fm-window-group[data-framed] .fm-window-group-head:hover {
+    height: calc(var(--space-6) + var(--space-1));
+    margin-block-end: calc(-1 * var(--space-1));
+    border-block-end-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-foreground);
+  }
+}
 .fm-window-group[data-dragging] .fm-window-group-head { cursor: grabbing; }
 .fm-window-group[data-framed] .fm-window-group-head:hover .fm-ws-action:not(:hover),
 .fm-window-group:is([data-selected], [data-dragging]) .fm-window-group-head .fm-ws-action:not(:hover) { background: transparent; color: inherit; }
-.fm-window-group-head :is(.fm-window-group-close, .fm-window-group-tool) { width: var(--size-icon-small); height: var(--size-icon-small); }
-.fm-window-group-head :is(.fm-window-group-close, .fm-window-group-tool) svg { width: var(--icon-md); height: var(--icon-md); }
+.fm-window-group-head .fm-window-group-close { width: var(--size-icon-small); height: var(--size-icon-small); }
+.fm-window-group-head .fm-window-group-close svg { width: var(--icon-md); height: var(--icon-md); }
 .fm-window-group-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fm-window-group-body { display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 /* A bot's group: its chat beside its page (BotGroupSurface). The page keeps its width and the chat takes the rest, never
    less than Orca's centre minimum or half the group, so the page's edge moves one for one as it is dragged. */
 .fm-bot-window > :first-child { flex: 1 1 0; min-width: min(var(--fm-orca-center-min), 50%); }
+/* A finger: the strip is the same; its X answers a finger's width, as tall as the strip. */
+@media (pointer: coarse) {
+  .fm-window-group-head { padding-inline-end: 0; }
+  .fm-window-group .fm-window-group-head .fm-window-group-close { flex: none; width: var(--size-touch); height: 100%; background: transparent; }
+}
 /* A phone shows one chat at a time: no name strip, no frame and no focused line. The side panel opens every group's chats. */
-:root[data-phone] :is(.fm-window-group-head, .fm-window-group-outline) { display: none; }
+:root[data-phone] .fm-window-group > :is(.fm-window-group-head, .fm-window-group-outline) { display: none; }
 :root[data-phone] .fm-window-group[data-framed] { box-shadow: none; }

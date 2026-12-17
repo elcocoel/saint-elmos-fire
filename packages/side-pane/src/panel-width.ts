@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from 'react';
+import { edgeTap, type EdgeTap } from '@elmo/ui/edge-tap';
 
 type SizeKey = 'panel-width' | 'panel-height' | 'tools-width';
 type Sizes = Partial<Record<SizeKey, string>>;
@@ -42,6 +43,8 @@ type Drag = {
   coordinate: number;
   from: number;
   moved: boolean;
+  /** A finger's tap goes to the control under the edge (edge-tap.ts). */
+  tap: EdgeTap;
   /** The elements holding the held size, cleared on release. */
   holders: HTMLElement[];
 };
@@ -72,6 +75,7 @@ function holdersOf(key: SizeKey, handle: HTMLElement): HTMLElement[] {
 export function usePanelSize(shell: RefObject<HTMLElement | null>) {
   const [sizes, setSizes] = useState(readSizes);
   const drag = useRef<Drag | null>(null);
+  const passed = useRef(false);
   const style: Partial<Record<`--fm-${SizeKey}`, string>> = {};
   for (const key of SIZE_KEYS) style[property(key)] = sizes[key];
 
@@ -116,6 +120,7 @@ export function usePanelSize(shell: RefObject<HTMLElement | null>) {
       if (size === undefined) {
         release(held);
         shell.current?.removeAttribute('data-sizing');
+        passed.current = save && held.tap.pass(e);
         return;
       }
       // Let go: the size is stored, the panel stays at it (rounded as it is kept), and what waited for the release (the
@@ -137,14 +142,16 @@ export function usePanelSize(shell: RefObject<HTMLElement | null>) {
         const from = sizeOf(e.currentTarget);
         if (from === undefined) return;
         e.preventDefault();
+        passed.current = false;
         e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { pointerId: e.pointerId, handle: e.currentTarget, coordinate: coordinateOf(e), from, moved: false, holders: [] };
+        drag.current = { pointerId: e.pointerId, handle: e.currentTarget, coordinate: coordinateOf(e), from, moved: false, holders: [],
+          tap: edgeTap(e.currentTarget, e) };
         e.currentTarget.setAttribute('data-dragging', '');
         shell.current?.setAttribute('data-sizing', axis);
       },
       onPointerMove: (e: PointerEvent<HTMLElement>) => {
         const held = active(e);
-        if (!held) return;
+        if (!held || !held.tap.dragging(e)) return;
         const delta = coordinateOf(e) - held.coordinate;
         if (!delta && !held.moved) return;
         held.moved = true;
@@ -156,6 +163,7 @@ export function usePanelSize(shell: RefObject<HTMLElement | null>) {
       onLostPointerCapture: (e: PointerEvent<HTMLElement>) => finish(e, false),
       // Fire already offered reset on the side panel. Orca's tools edge is drag-only.
       onDoubleClick: key === 'tools-width' ? undefined : (e: MouseEvent<HTMLElement>) => {
+        if (passed.current) return; // two taps on a control under the edge
         shell.current?.setAttribute('data-sizing', axis);
         commit(key, undefined);
         sizeOf(e.currentTarget); // Apply the reset before restoring the fold transition.

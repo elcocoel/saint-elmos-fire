@@ -96,6 +96,7 @@ import { AudioQueuedDot, ChatRowButton, useChatRowGlyph, ContextRing, Dot, OrcaC
 import { BotHoverAnchor } from './bot-page/BotHoverCard';
 import { BotChatGlyph } from './bot-page/BotChatGlyph';
 import { useBotOpen } from './bot-page/bot-open';
+import { reopenChat } from '@elmo/orca-client/chat-lifecycle-api';
 import { botOlderChats, olderToggleLabel } from '@elmo/orca-client/bot-older-chats';
 import { openBotSettings, readBotSettings, writeBot, type BotSettingsWrite } from '@elmo/orca-client/bot-settings';
 import { rowMenu as botRowMenu, type BotSettingsRead } from '@elmo/orca-bots/generated/bot-settings';
@@ -1278,13 +1279,20 @@ export function OrcaPanel({
   treeForBots.current = tree;
   const selectForBots = useRef(onSelect);
   selectForBots.current = onSelect;
+  const refreshForBots = useRef(workspacePanel?.refresh);
+  refreshForBots.current = workspacePanel?.refresh;
   // row 34: a bot never opened has no Home Chat yet; Orca's bots.chat.open makes it (and sends its first kickoff).
   const openBotHome = useCallback((botId: string) => {
-    const home = treeForBots.current?.projects.flatMap((p) => p.workspaces).find((w) => w.bot?.id === botId)?.bot?.homeChat;
-    if (home) { selectForBots.current(home); return; }
-    void writeBot(botId, { method: 'bots.chat.open', params: {} }).then((answer) => {
+    const at = treeForBots.current?.projects.flatMap((p) => p.workspaces).find((w) => w.bot?.id === botId);
+    const home = at?.bot?.homeChat;
+    // A Home whose tab was closed is opened again the same way: Orca lists it once it is open.
+    if (home && at.chats.some((chat) => chat.sessionId === home)) { selectForBots.current(home); return; }
+    void writeBot(botId, { method: 'bots.chat.open', params: {} }).then(async (answer) => {
       const made = (answer as { sessionId?: unknown } | null)?.sessionId;
-      if (typeof made === 'string') selectForBots.current(made);
+      if (typeof made !== 'string') return;
+      if (home) await reopenChat(made);
+      await refreshForBots.current?.();
+      selectForBots.current(made);
     }, () => undefined);
   }, []);
   // A bot just made opens on its Home chat, as Orca's openCreatedBot does (openBotHomeTab): its pane, then its Home.

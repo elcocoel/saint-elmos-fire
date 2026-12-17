@@ -14,7 +14,7 @@
 import { useDismiss } from '@elmo/ui/dismiss';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
 import { EffortSegments } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent as ReactTouchEvent, memo } from 'react';
+import { useCallback, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent as ReactTouchEvent, memo } from 'react';
 import { CircleHalf, Gear, Plus, Sidebar } from '@phosphor-icons/react';
 import { Tooltip } from '@elmo/ui/Tooltip';
 import settingsManifest from '@/settings/manifest/constellation-settings.manifest.json';
@@ -22,7 +22,7 @@ import type { SettingsManifest } from '@/settings/manifest';
 import { useAppearanceController } from '@/lib/appearance/useAppearanceMode';
 import { allChats, hiddenNeedingYou, needsYou, type OrcaTree, type SidebarPreferences } from '@elmo/orca-client/orca-tree';
 import { OrcaPanel } from './OrcaPanel';
-import { BotPageFrameBody, BotPageRail, useBotPageFrame } from './bot-page/BotPageFrame';
+import { BotPageFrameBody, BotPageRail, leaveBotPage, useBotPageFrame } from './bot-page/BotPageFrame';
 import { BotSurfaceContext, type BotSurfaceHost } from './bot-page/BotGroupSurface';
 import { BotFolderContext } from './bot-page/bot-folder';
 import { botHomes } from '@elmo/orca-client/bot-space-facts';
@@ -314,12 +314,21 @@ export const CompanionShell = memo(function CompanionShell({
     }
   }, [tree, treeHome, home, selectedId, onSelect]);
 
+  // A phone shows a bot's chat or its page: a chat picked anywhere comes to the front (bot-page/BotPageFrame.tsx).
+  const treeNow = useRef(tree);
+  treeNow.current = tree;
+  const showChats = useCallback(() => {
+    if (phone) leaveBotPage(botHomes(treeNow.current).flatMap((home) => (home.bot ? [home.bot.id] : [])));
+  }, [phone]);
   const select = (sessionId: string) => {
     setTerminal(undefined);
     writeLastChat(sessionId);
+    showChats();
     onSelect(sessionId);
     setSheet(false);
   };
+  // A bot's row puts the phone's sheet away, as a chat's row does.
+  const openBot = useMemo(() => (onOpenBot ? (botId: string) => { showChats(); onOpenBot(botId); setSheet(false); } : null), [onOpenBot, showChats]);
   const needs = needsYou([...allChats(tree), ...hiddenNeedingYou(tree)]); // a hidden chat that needs you counts
   // One icon per connected home, Orca always; the picked home fills the panel and carries the "needs you"
   // dot that Now carried. The rail and the "+" card follow the engine's home updates; the card rescans when it opens.
@@ -455,7 +464,8 @@ export const CompanionShell = memo(function CompanionShell({
     (section.view === WORKSPACE_TREE_VIEW || sectionView(section))
     && !(organized && AWAITING_ORCA_SCREEN.has(section.id))
     && sectionVisible(section, railWorkspace, tree?.sidebar?.railSettings)) ?? [];
-  const desktopTools = organized && !phone && !!findBlock(frame.layout, 'panes');
+  const paneTools = organized && !!findBlock(frame.layout, 'panes');
+  const desktopTools = paneTools && !phone;
   const globalSections = organized
     ? visibleSections.filter((section) => !section.placement && section.view !== WORKSPACE_TREE_VIEW
       && !AWAITING_ORCA_ENTRY.has(section.id))
@@ -598,13 +608,14 @@ export const CompanionShell = memo(function CompanionShell({
     openTerminal({ home: ORCA_HOME, handle, workspace, title, binding: ORCA_TERMINAL_BINDING, canSplit: true, onStopped: () => {} })
     : undefined;
   // With workspace groups each bot's page sits in its own group (bot-page/BotGroupSurface.tsx), and reads its bot here.
-  const botSurface: BotSurfaceHost | null = desktopTools && home === ORCA_HOME && botPagesInGroups ? {
+  const botSurface: BotSurfaceHost | null = paneTools && home === ORCA_HOME && botPagesInGroups ? {
     home: (id) => {
       const found = botHomes(tree).find((workspace) => workspace.id === id);
       return found?.bot ? { ...found, bot: found.bot } : null;
     },
     current: selectedId,
-    openChat: (id) => { setTerminal(undefined); onSelect(id); },
+    openChat: (id) => { setTerminal(undefined); showChats(); onSelect(id); },
+    listed: (id) => allChats(tree).some((chat) => chat.sessionId === id),
     openTerminal: openAgentTerminal,
     files: (at) => {
       const view = sectionProps(rightSections.find((section) => section.id === 'explorer'), at);
@@ -813,7 +824,7 @@ export const CompanionShell = memo(function CompanionShell({
       render: () => (
       panelOverride ?? (leftView && !dockedView && !centerSurface ? (
         <HomeSectionHost key={`${home}:${leftView.section.id}:${railWorkspace?.id ?? ''}`} {...leftView} centerDetail={leftUsesCenter ? centerDetail : undefined} />
-      ) : <BotOpenContext.Provider value={onOpenBot ?? null}><OrcaPanel tree={tree} error={treeError} selectedId={selectedId} onSelect={select}
+      ) : <BotOpenContext.Provider value={openBot}><OrcaPanel tree={tree} error={treeError} selectedId={selectedId} onSelect={select}
         deleteWorkspaces={!!renderSettings && home === ORCA_HOME}
         onOpenInWorkspace={onOpenInWorkspace}
         onOpenAgentTerminal={openAgentTerminal}
@@ -880,6 +891,7 @@ export const CompanionShell = memo(function CompanionShell({
                   <BotPageFrameBody key={pageBot.id} bot={pageBot} revision={railWorkspace} tab={botFrame.tab} onTab={botFrame.pick}
                     onClose={botFrame.close} current={selectedId}
                     onOpenChat={(id) => { setTerminal(undefined); onSelect(id); }}
+                    listed={(id) => allChats(tree).some((chat) => chat.sessionId === id)}
                     files={filesView ? <HomeSectionBody {...filesView} /> : <p className="fm-world-note">Files aren't available here.</p>} />
                 </BotFolderContext.Provider>
                 <PanelSash axis="row" side="end" size="tools-width" {...panelSize.sash('tools-width', 'row', 'end')} />

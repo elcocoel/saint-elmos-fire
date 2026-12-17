@@ -301,3 +301,24 @@ test("the main group moved right, then emptied: its neighbour takes its place, i
   assert.deepEqual(groupKeys(s().windowGroups), [MAIN_GROUP]);
   assert.deepEqual(tabs(MAIN_GROUP), ['m1']);
 });
+
+test("the first group closes by its X too: its neighbour keeps its tabs, and the closed one's come back when it opens again", () => {
+  setWorkspaceLookup((tab) => OWNER[tab] ?? null);
+  setClaimLookup((id) => (id === 'H' ? { kind: 'bot', botId: 'bot-1', homeWorkspaceKey: 'folder:H' } : { kind: 'workspace', workspaceKey: id }));
+  store().openChat('m1');
+  while (groupKeys(store().windowGroups).length > 1) store().moveBack(groupKeys(store().windowGroups).find((key) => !tabsOf(key).includes('m1'))!);
+  assert.deepEqual(tabsOf(MAIN_GROUP), ['m1']);
+  store().openBeside({ kind: 'bot', botId: 'bot-1', homeWorkspaceKey: 'folder:H' });
+  store().openChat('home');
+  store().openChat('side');
+  const first = tabsOf(MAIN_GROUP);
+  const firstClaim = store().windowGroups.main;
+  assert.ok(first.length);
+  const panes = Object.keys(layoutOfGroup(store(), 'w2')!.groups);
+  store().moveBack(MAIN_GROUP);
+  assert.deepEqual(groupKeys(store().windowGroups), [MAIN_GROUP]);
+  assert.deepEqual(tabsOf(MAIN_GROUP), ['home', 'side']);
+  assert.deepEqual(Object.keys(layoutOfGroup(store(), MAIN_GROUP)!.groups), panes, 'the very same panes');
+  store().openBeside(firstClaim!);
+  assert.deepEqual(tabsOf('w2'), first);
+});

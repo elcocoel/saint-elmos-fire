@@ -29,8 +29,10 @@
 //      or not. Its light (`data-working-light`, which lets a running fade finish) draws first in the pane's body,
 //      across the pane's own bottom and sides, under the transcript, the composer and the dock (working-light/WorkingLight.tsx).
 //  11. A finger's tap in the body of another pane focuses it at once (`focusOnTap`); a click need not follow one.
+//  12. `RowEndContext`: what the host draws at the very end of the tab row in the group's top right corner, after the
+//      pane's own actions (Fire: the button of a bot's page). A phone shows one pane, and that one has it.
 import type * as React from 'react'
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import SortableTab, { type PaneTab } from '../tab-bar/SortableTab'
 import { WorkingLight } from '../../working-light/WorkingLight'
 import { useTabStripReveal } from '../tab-bar/tab-strip-reveal'
@@ -40,6 +42,8 @@ import type { LeafEdges } from './TabGroupSplitNodeTree'
 
 const TAP_MS = 450 // ui-gate-ok: longer is a press that selects, not a drawn duration
 const TAP_PX = 10 // ui-gate-ok: how far a tap may wander, not a drawn size
+
+export const RowEndContext = createContext<ReactNode>(null)
 
 export default function TabGroupPanel({
   groupId,
@@ -79,7 +83,8 @@ export default function TabGroupPanel({
   working?: boolean
   children: ReactNode
 }): React.JSX.Element {
-  const { touchesLeftEdge, touchesRightEdge, touchesBottomEdge } = edges
+  const { touchesLeftEdge, touchesRightEdge, touchesTopEdge, touchesBottomEdge } = edges
+  const rowEnd = useContext(RowEndContext)
   const { suppressLeftBorder, suppressRightBorder, suppressBottomBorder } = edges
   const singleTab = tabs.length === 1
   const rootRef = useRef<HTMLDivElement>(null)
@@ -195,6 +200,7 @@ export default function TabGroupPanel({
             </div>
           </div>
           {actions ? <div className="flex shrink-0 items-center pl-1">{actions}</div> : null}
+          {rowEnd ? <div className="fm-row-end" data-corner={touchesTopEdge && touchesRightEdge ? '' : undefined}>{rowEnd}</div> : null}
         </div>
       </div>
 

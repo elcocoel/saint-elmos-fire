@@ -9,6 +9,7 @@
 //   useDismiss(open, onClose, [panelRef], { outside: false })   // a surface a press elsewhere must not close
 'use client';
 
+import { pressedAt } from './edge-tap';
 import { isShortcutRecording } from './shortcuts';
 import { useEffect, useRef, type RefObject } from 'react';
 
@@ -50,7 +51,7 @@ function onKey(event: KeyboardEvent) {
 }
 
 function onPointer(event: PointerEvent) {
-  const target = event.target as Node | null;
+  const target = pressedAt(event);
   if (!target) return;
   for (const layer of [...stack].reverse()) {
     if (contains(layer, target)) return;

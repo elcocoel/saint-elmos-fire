@@ -8,7 +8,7 @@
 // scratch fence, where WebKit can't start, runs the page from outside it).
 //   {"op":"click","sel":"[data-bot-id]","text":"Scout"}  ->  {"ok":true}
 //
-// ops: goto, click, fill (then Enter or blur), text, count, attr, wait (a selector visible), gone (detached), hover,
+// ops: device (a new page at width by height, for a finger), tap, goto, click, fill (then Enter or blur), text, count, attr, wait (a selector visible), gone (detached), hover,
 // drag, pull (press, move by dx dy, let go), file (an input's file), press (a key), shot, eval, slow (late or failed reads); each takes sel and an optional `text` (has text) and `nth`.
 import { createRequire } from 'node:module';
 import net from 'node:net';
@@ -22,9 +22,7 @@ const engines = require('playwright-core');
 const base = (process.argv[2] ?? '').replace(/\/$/, '');
 const shots = process.argv[3] ?? '.';
 const browser = await launchBrowser(engines[process.env.BOT_PAGE_BROWSER === 'webkit' ? 'webkit' : 'chromium']);
-const context = await browser.newContext({ viewport: { width: 1440, height: 960 } });
-await context.addInitScript(() => { localStorage.setItem('fire.home', 'orca'); });
-const page = await context.newPage();
+let page;
 const errors = [];
 // A goto leaves the page: what the old one throws as it goes (WebKit reports its cut-off fetches) is not an error of
 // the page loaded next.
@@ -33,10 +31,17 @@ let leaving = false;
 // composer re-fits inside its observer on purpose, ComposerFit.tsx); the notifications arrive next frame, nothing
 // threw. Chromium does not report it. Every other error counts.
 const NOTICE = 'ResizeObserver loop completed with undelivered notifications.';
-page.on('pageerror', (error) => {
-  const said = String(error.message ?? error);
-  if (!leaving && said !== NOTICE) errors.push(said);
-});
+// A page of its own: the desktop's, or (`device`) one a finger uses, at that size.
+const open = async (options) => {
+  const context = await browser.newContext(options);
+  await context.addInitScript(() => { localStorage.setItem('fire.home', 'orca'); });
+  page = await context.newPage();
+  page.on('pageerror', (error) => {
+    const said = String(error.message ?? error);
+    if (!leaving && said !== NOTICE) errors.push(said);
+  });
+};
+await open({ viewport: { width: 1440, height: 960 } });
 
 const at = ({ sel, text, nth }) => {
   let found = page.locator(sel);
@@ -45,6 +50,12 @@ const at = ({ sel, text, nth }) => {
 };
 
 const ops = {
+  device: async ({ width, height }) => {
+    const before = page.context();
+    await open({ viewport: { width, height }, screen: { width, height }, hasTouch: true, isMobile: true });
+    await before.close();
+  },
+  tap: async (cmd) => { await at(cmd).tap({ timeout: cmd.timeout ?? 10_000 }); },
   goto: async ({ url }) => {
     leaving = true;
     try { await page.goto(`${base}${url ?? '/'}`); } finally { leaving = false; }

@@ -434,6 +434,8 @@ html[data-constellation-theme='pitch'][data-constellation-mode='light'],
   --hairline-rgb: 23 23 23;
   --rule-faint: rgb(215 218 224 / 0.5);
   --rule-faint-rgb: 215 218 224;
+  --group-line: #837b6e;
+  --group-line-rgb: 131 123 110;
   --tint: rgb(23 23 23 / 0.05);
   --tint-rgb: 23 23 23;
   --row-fill: #ffffff;
@@ -623,6 +625,8 @@ html[data-constellation-theme='pitch'][data-constellation-mode='dark'],
   --hairline-rgb: 245 240 246;
   --rule-faint: rgb(79 70 81 / 0.5);
   --rule-faint-rgb: 79 70 81;
+  --group-line: #a0947e;
+  --group-line-rgb: 160 148 126;
   --tint: rgb(245 240 246 / 0.07);
   --tint-rgb: 245 240 246;
   --row-fill: #312a35;
@@ -813,6 +817,8 @@ html[data-constellation-theme='pitch'][data-constellation-mode='dark'],
     --hairline-rgb: 23 23 23;
     --rule-faint: rgb(215 218 224 / 0.5);
     --rule-faint-rgb: 215 218 224;
+    --group-line: #837b6e;
+    --group-line-rgb: 131 123 110;
     --tint: rgb(23 23 23 / 0.05);
     --tint-rgb: 23 23 23;
     --row-fill: #ffffff;
@@ -1004,6 +1010,8 @@ html[data-constellation-theme='pitch'][data-constellation-mode='dark'],
     --hairline-rgb: 245 240 246;
     --rule-faint: rgb(79 70 81 / 0.5);
     --rule-faint-rgb: 79 70 81;
+    --group-line: #a0947e;
+    --group-line-rgb: 160 148 126;
     --tint: rgb(245 240 246 / 0.07);
     --tint-rgb: 245 240 246;
     --row-fill: #312a35;
@@ -1194,6 +1202,8 @@ html[data-constellation-theme='saint-elmo'][data-constellation-mode='light'],
   --hairline-rgb: 33 29 24;
   --rule-faint: rgb(216 208 194 / 0.5);
   --rule-faint-rgb: 216 208 194;
+  --group-line: #554e40;
+  --group-line-rgb: 85 78 64;
   --tint: rgb(33 29 24 / 0.05);
   --tint-rgb: 33 29 24;
   --row-fill: #fffdf8;
@@ -1383,6 +1393,8 @@ html[data-constellation-theme='saint-elmo'][data-constellation-mode='dark'],
   --hairline-rgb: 242 236 223;
   --rule-faint: rgb(57 50 41 / 0.5);
   --rule-faint-rgb: 57 50 41;
+  --group-line: #a3874d;
+  --group-line-rgb: 163 135 77;
   --tint: rgb(242 236 223 / 0.07);
   --tint-rgb: 242 236 223;
   --row-fill: #29231c;
@@ -1571,6 +1583,8 @@ html[data-constellation-theme='saint-elmo'][data-constellation-mode='dark'],
     --hairline-rgb: 33 29 24;
     --rule-faint: rgb(216 208 194 / 0.5);
     --rule-faint-rgb: 216 208 194;
+    --group-line: #554e40;
+    --group-line-rgb: 85 78 64;
     --tint: rgb(33 29 24 / 0.05);
     --tint-rgb: 33 29 24;
     --row-fill: #fffdf8;
@@ -1762,6 +1776,8 @@ html[data-constellation-theme='saint-elmo'][data-constellation-mode='dark'],
     --hairline-rgb: 242 236 223;
     --rule-faint: rgb(57 50 41 / 0.5);
     --rule-faint-rgb: 57 50 41;
+    --group-line: #a3874d;
+    --group-line-rgb: 163 135 77;
     --tint: rgb(242 236 223 / 0.07);
     --tint-rgb: 242 236 223;
     --row-fill: #29231c;
@@ -1954,6 +1970,8 @@ html[data-constellation-theme='constellation'][data-constellation-mode='light'],
   --hairline-rgb: 39 33 42;
   --rule-faint: rgb(201 190 203 / 0.5);
   --rule-faint-rgb: 201 190 203;
+  --group-line: #9278a5;
+  --group-line-rgb: 146 120 165;
   --tint: rgb(39 33 42 / 0.05);
   --tint-rgb: 39 33 42;
   --row-fill: #f8f4f8;
@@ -2143,6 +2161,8 @@ html[data-constellation-theme='constellation'][data-constellation-mode='dark'],
   --hairline-rgb: 245 240 246;
   --rule-faint: rgb(89 74 53 / 0.5);
   --rule-faint-rgb: 89 74 53;
+  --group-line: #907ba7;
+  --group-line-rgb: 144 123 167;
   --tint: rgb(245 240 246 / 0.07);
   --tint-rgb: 245 240 246;
   --row-fill: #312a35;
@@ -2333,6 +2353,8 @@ html[data-constellation-theme='constellation'][data-constellation-mode='dark'],
     --hairline-rgb: 39 33 42;
     --rule-faint: rgb(201 190 203 / 0.5);
     --rule-faint-rgb: 201 190 203;
+    --group-line: #9278a5;
+    --group-line-rgb: 146 120 165;
     --tint: rgb(39 33 42 / 0.05);
     --tint-rgb: 39 33 42;
     --row-fill: #f8f4f8;
@@ -2524,6 +2546,8 @@ html[data-constellation-theme='constellation'][data-constellation-mode='dark'],
     --hairline-rgb: 245 240 246;
     --rule-faint: rgb(89 74 53 / 0.5);
     --rule-faint-rgb: 89 74 53;
+    --group-line: #907ba7;
+    --group-line-rgb: 144 123 167;
     --tint: rgb(245 240 246 / 0.07);
     --tint-rgb: 245 240 246;
     --row-fill: #312a35;
@@ -2716,6 +2740,8 @@ html[data-constellation-theme='meridian'][data-constellation-mode='light'],
   --hairline-rgb: 37 33 29;
   --rule-faint: rgb(203 192 178 / 0.5);
   --rule-faint-rgb: 203 192 178;
+  --group-line: #936140;
+  --group-line-rgb: 147 97 64;
   --tint: rgb(37 33 29 / 0.05);
   --tint-rgb: 37 33 29;
   --row-fill: #f4eee5;
@@ -2905,6 +2931,8 @@ html[data-constellation-theme='meridian'][data-constellation-mode='dark'],
   --hairline-rgb: 245 240 232;
   --rule-faint: rgb(51 60 71 / 0.5);
   --rule-faint-rgb: 51 60 71;
+  --group-line: #a26a3c;
+  --group-line-rgb: 162 106 60;
   --tint: rgb(245 240 232 / 0.07);
   --tint-rgb: 245 240 232;
   --row-fill: #1a2027;
@@ -3095,6 +3123,8 @@ html[data-constellation-theme='meridian'][data-constellation-mode='dark'],
     --hairline-rgb: 37 33 29;
     --rule-faint: rgb(203 192 178 / 0.5);
     --rule-faint-rgb: 203 192 178;
+    --group-line: #936140;
+    --group-line-rgb: 147 97 64;
     --tint: rgb(37 33 29 / 0.05);
     --tint-rgb: 37 33 29;
     --row-fill: #f4eee5;
@@ -3286,6 +3316,8 @@ html[data-constellation-theme='meridian'][data-constellation-mode='dark'],
     --hairline-rgb: 245 240 232;
     --rule-faint: rgb(51 60 71 / 0.5);
     --rule-faint-rgb: 51 60 71;
+    --group-line: #a26a3c;
+    --group-line-rgb: 162 106 60;
     --tint: rgb(245 240 232 / 0.07);
     --tint-rgb: 245 240 232;
     --row-fill: #1a2027;
@@ -3478,6 +3510,8 @@ html[data-constellation-theme='brush-legacy'][data-constellation-mode='light'],
   --hairline-rgb: 24 24 27;
   --rule-faint: rgb(215 213 206 / 0.5);
   --rule-faint-rgb: 215 213 206;
+  --group-line: #b4883d;
+  --group-line-rgb: 180 136 61;
   --tint: rgb(24 24 27 / 0.05);
   --tint-rgb: 24 24 27;
   --row-fill: #ffffff;
@@ -3667,6 +3701,8 @@ html[data-constellation-theme='brush-legacy'][data-constellation-mode='dark'],
   --hairline-rgb: 236 236 240;
   --rule-faint: rgb(42 42 49 / 0.5);
   --rule-faint-rgb: 42 42 49;
+  --group-line: #b78128;
+  --group-line-rgb: 183 129 40;
   --tint: rgb(236 236 240 / 0.07);
   --tint-rgb: 236 236 240;
   --row-fill: #19191c;
@@ -3857,6 +3893,8 @@ html[data-constellation-theme='brush-legacy'][data-constellation-mode='dark'],
     --hairline-rgb: 24 24 27;
     --rule-faint: rgb(215 213 206 / 0.5);
     --rule-faint-rgb: 215 213 206;
+    --group-line: #b4883d;
+    --group-line-rgb: 180 136 61;
     --tint: rgb(24 24 27 / 0.05);
     --tint-rgb: 24 24 27;
     --row-fill: #ffffff;
@@ -4048,6 +4086,8 @@ html[data-constellation-theme='brush-legacy'][data-constellation-mode='dark'],
     --hairline-rgb: 236 236 240;
     --rule-faint: rgb(42 42 49 / 0.5);
     --rule-faint-rgb: 42 42 49;
+    --group-line: #b78128;
+    --group-line-rgb: 183 129 40;
     --tint: rgb(236 236 240 / 0.07);
     --tint-rgb: 236 236 240;
     --row-fill: #19191c;

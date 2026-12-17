@@ -814,6 +814,8 @@
   transition: transform var(--fm-settle-duration) var(--fm-settle-ease), visibility 0s;
 }
 :root[data-phone] .fm-shell[data-sheet-dragging] :is(.fm-rail, .fm-sidebar, .fm-phone-scrim) { transition: none; }
+/* a window opened from the sheet (New bot) stands in front of it, no wider than the screen */
+:root[data-phone] .fm-backdrop { z-index: calc(var(--layer-window) + 3); grid-template-columns: minmax(0, 1fr); }
 /* the chat beside the sheet: the theme's own scrim, a tap away from the chat */
 .fm-phone-scrim {
   position: fixed;

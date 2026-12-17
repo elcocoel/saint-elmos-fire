@@ -33,6 +33,9 @@
   padding: 0 var(--space-4) var(--space-2);
   pointer-events: none;
 }
+/* A finger grabs the message box's top line across 44 points (z 10, composer-fit.css), which reaches up over the chip:
+   the chip, smaller and later, answers above it. The line still drags everywhere else. */
+@media (pointer: coarse) { .fm-worker-float { z-index: 11; } }
 html[data-chat-width='wide'] .fm-worker-stack { max-width: var(--size-chat-wide); }
 html[data-chat-width='full'] .fm-worker-stack { max-width: none; }
 

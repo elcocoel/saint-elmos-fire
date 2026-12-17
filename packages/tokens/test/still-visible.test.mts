@@ -1,5 +1,5 @@
-// Three quiet things that must stay visible in every theme, light and dark: the dots behind the conversation, the faint
-// rule (over the composer and around the focused workspace group), and the selected chat's row in the sidebar.
+// Four quiet things that must stay visible in every theme, light and dark: the dots behind the conversation, the faint
+// rule over the composer, the line around the focused workspace group, and the selected chat's row in the sidebar.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
@@ -7,7 +7,7 @@ import test from 'node:test';
 import { MODES, THEMES } from '../src/layer.ts';
 import { compileMadeTheme } from '../src/made-themes.ts';
 import { at, flatten, parsePaint, rgbOf, solid, stackContrast } from '../src/paint.ts';
-import { faintRule, fills, modePaints, modePresentation, RULE_MINIMUM, ruleGrounds } from '../src/presentation.ts';
+import { faintRule, fills, groupLine, modePaints, modePresentation, RULE_MINIMUM, ruleGrounds } from '../src/presentation.ts';
 
 const packages = new URL('../../', import.meta.url);
 const shipped = new URL('../../../engine/fire_engine/themes/', import.meta.url);
@@ -18,6 +18,8 @@ const MODES_OF_ALL = [...THEMES, ...compiled.map((made) => made.family)]
 /** A stylesheet's rules, without its comments: [selectors, declarations]. */
 const rules = (file: string) => [...fs.readFileSync(new URL(file, packages), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
   .matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((rule) => [rule[1]!.trim(), rule[2]!.trim()] as const);
+
+const drawn = (file: string, selector: string) => rules(file).find(([on]) => on.endsWith(selector))?.[1] ?? '';
 
 test('the dots behind the conversation show in every theme', () => {
   assert.ok(compiled.length > 20, 'the shipped themes are read');
@@ -46,9 +48,20 @@ test('the faint rule reads on everything it lies on, and is one colour wherever 
       assert.ok(ratio >= RULE_MINIMUM, `${name}: the faint rule is ${ratio.toFixed(3)}:1 on the ${ground}`);
     }
   }
-  const drawn = (file: string, selector: string) => rules(file).find(([on]) => on.endsWith(selector))?.[1] ?? '';
-  assert.match(drawn('fire-floor/src/window-group-frame.css', '.fm-window-group-outline'), /border: [^;]* solid var\(--rule-faint\)/);
   assert.match(drawn('composer-voice/src/composer-fit.css', '.se-status-bar-widget::after'), /background: var\(--rule-faint\)/);
+});
+
+test("the line around a workspace group is seen in every theme: the accent in dark, its text tone in light, solid", () => {
+  for (const { name, kind, mode } of MODES_OF_ALL) {
+    for (const [ground, paint] of Object.entries(ruleGrounds(mode))) {
+      const ratio = stackContrast(solid(groupLine(mode, kind)), [solid(paint)]);
+      // One theme's dark accent is close to its card: 2.34:1 there, 2.62:1 on its page. Every other is at least 2.5:1.
+      const least = name === 'raidguild.dark' ? 2.3 : 2.5;
+      assert.ok(ratio >= least, `${name}: the group's line is ${ratio.toFixed(3)}:1 on the ${ground}`);
+    }
+    assert.equal(parsePaint(modePresentation(mode, kind).groupLine!).alpha, 1, `${name}: the line is solid`);
+  }
+  assert.match(drawn('fire-floor/src/window-group-frame.css', '.fm-window-group-outline'), /border: [^;]* solid var\(--group-line\)/);
 });
 
 test("the selected chat's row on a workspace's block stands off the block, by its fill and its edge", () => {

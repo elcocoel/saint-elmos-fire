@@ -65,17 +65,17 @@ test('a boot on an older kept copy compiles the made themes again, also the seco
     store.set(KEPT, old);
     bootMadeThemes(manifest, fetcher);
     assert.ok(!style().includes('--text-selection'), 'the kept copy draws first');
-    await wait();
+    const listed = manifest.themeCatalog as { id: string; shipped?: boolean }[];
+    await until(() => listed.some((entry) => entry.id === 'came-along'));
     assert.ok(style().includes('--text-selection'), 'the engine\'s list, compiled by this page, replaces it');
     assert.ok(store.get(KEPT)!.includes('--text-selection'), 'and is kept');
 
-    const listed = manifest.themeCatalog as { id: string; shipped?: boolean }[];
     assert.deepEqual(listed.filter((entry) => entry.shipped).map((entry) => entry.id), ['came-along'], 'the app’s own made themes are told from the person’s');
 
     // The shared settings answer late with another device's older copy, and the window boots again.
     store.set(KEPT, old);
     bootMadeThemes(manifest, fetcher);
-    await wait();
+    await until(() => style().includes('--text-selection') && store.get(KEPT)!.includes('--text-selection'));
     assert.ok(style().includes('--text-selection'), 'the second boot compiles again, though the engine\'s list is the same');
     assert.ok(store.get(KEPT)!.includes('--text-selection'), 'and keeps the fresh copy');
   } finally {
