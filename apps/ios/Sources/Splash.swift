@@ -16,7 +16,8 @@ final class Splash: NSObject, ObservableObject, WKNavigationDelegate, WKScriptMe
     /// The print has been drawn; until then the launch ground stands alone.
     @Published private(set) var drawn = false
     /// The light or dark the user saved in Fire, for the status bar; nil for System. Only ever from what was saved: the
-    /// system's own answer follows this one, so a choice that read it would change its mind for ever.
+    /// system's own answer follows this one, so a choice that read it would change its mind for ever. It holds while the
+    /// splash is up; from then on it is the page's own word (Phone.pageScheme).
     @Published private(set) var scheme: ColorScheme?
     private var saved: ColorScheme?
     /// What the system's launch screen showed, whatever mode the theme asks for, until the print stands over it. Then the
@@ -168,7 +169,6 @@ final class Splash: NSObject, ObservableObject, WKNavigationDelegate, WKScriptMe
     func giveWay() {
         guard up else { return }
         up = false
-        scheme = nil
         Task {  // once it has faded
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             guard !up else { return }
@@ -349,7 +349,11 @@ final class LaunchTheme: NSObject, WKScriptMessageHandler {
         }
     }
 
-    init(_ controller: WKUserContentController) {
+    /// The light or dark the page has now; nil for System.
+    private let onMode: (ColorScheme?) -> Void
+
+    init(_ controller: WKUserContentController, onMode: @escaping (ColorScheme?) -> Void) {
+        self.onMode = onMode
         super.init()
         let world = WKContentWorld.world(name: "Fire launch theme")
         controller.add(self, contentWorld: world, name: "fireTheme")
@@ -358,7 +362,11 @@ final class LaunchTheme: NSObject, WKScriptMessageHandler {
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.frameInfo.isMainFrame, let said = message.body as? String, said.utf8.count < 200_000 else { return }
+        guard message.frameInfo.isMainFrame else { return }
+        if let mode = (message.body as? [String: Any])?["mode"] as? String {
+            onMode(mode == "dark" ? .dark : mode == "light" ? .light : nil)
+        }
+        guard let said = message.body as? String, said.utf8.count < 200_000 else { return }
         UserDefaults.standard.set(said, forKey: Self.key)
     }
 
@@ -366,7 +374,14 @@ final class LaunchTheme: NSObject, WKScriptMessageHandler {
     (() => {
       const root = document.documentElement;
       const names = ['constellation.appearance.themeId', 'constellation.appearance.mode'], made = 'fire:made-themes:v1';
-      let said = '', pending = 0;
+      let said = '', pending = 0, shows = null;
+      // What it shows now, at once; a page still loading has not said.
+      function show() {
+        const mode = root.getAttribute('data-constellation-mode');
+        if (mode === null || mode === shows) return;
+        shows = mode;
+        window.webkit.messageHandlers.fireTheme.postMessage({mode});
+      }
       function tell() {
         pending = 0;
         const values = {};
@@ -381,7 +396,8 @@ final class LaunchTheme: NSObject, WKScriptMessageHandler {
         window.webkit.messageHandlers.fireTheme.postMessage(text);
       }
       // The page marks its theme on the root; a moment later its storage has it too.
-      new MutationObserver(() => { clearTimeout(pending); pending = setTimeout(tell, 300); }).observe(root, {attributes: true});
+      new MutationObserver(() => { show(); clearTimeout(pending); pending = setTimeout(tell, 300); }).observe(root, {attributes: true});
+      show();
       tell();
     })();
     """

@@ -21,4 +21,17 @@
 }
 :root[data-app-box] .fm-main [data-tab-group-body-id] .se-composer-textarea { height: 100%; min-height: 0; }
 :root[data-app-box] .fm-main [data-tab-group-body-id] :is(.fm-attach-strip-host, .fm-convert-offer, .se-composer-error) { position: static; visibility: visible; translate: none; transform: none; }
-:root[data-app-box] .fm-main [data-tab-group-body-id] .fm-attach-strip-host { margin: 0 var(--s3) var(--s2); }
+/* The chips stand whole above the app's box, in the dock's own height, and scroll sideways there. */
+:root[data-app-box] .fm-main [data-tab-group-body-id] .fm-attach-strip-host { display: block; padding: 0 var(--s3); }
+:root[data-app-box] .fm-main [data-tab-group-body-id] .fm-attach-strip { position: static; transform: none; }
+:root[data-app-box] .fm-main [data-tab-group-body-id] .fm-attach-exit { display: none; }
+/* What stands there has the chat's own ground behind it, and the chat fades into that: no letters between the chips.
+   The app's fade then begins at its box (AppBox.tsx, cover). */
+:root[data-app-box] .fm-main [data-tab-group-body-id] [data-widget='control-dock']:has(.fm-attach-strip-host, .fm-convert-offer, .se-composer-error) {
+  isolation: isolate; z-index: 3; padding-bottom: var(--s2);
+}
+:root[data-app-box] .fm-main [data-tab-group-body-id] [data-widget='control-dock']:has(.fm-attach-strip-host, .fm-convert-offer, .se-composer-error)::before {
+  --fm-chat-ground: color-mix(in srgb, var(--text-primary) calc(var(--material-edge-low-opacity) * 100%), var(--background));
+  content: ''; position: absolute; inset: calc(-1 * var(--s8)) 0 0; z-index: -1; visibility: visible; pointer-events: none;
+  background: linear-gradient(transparent, var(--fm-chat-ground) var(--s8));
+}

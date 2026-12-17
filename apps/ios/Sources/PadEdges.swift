@@ -23,7 +23,6 @@ struct PadTopBand: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .preferredColorScheme(edges.explicitScheme)
         // A window resized, maximised or brought back to full screen: its corners and its safe areas change with it.
         .onGeometryChange(for: [CGFloat].self) { geo in
             [geo.size.width, geo.size.height, geo.safeAreaInsets.top, geo.safeAreaInsets.bottom]
@@ -38,7 +37,6 @@ final class PadEdges: NSObject, ObservableObject, WKScriptMessageHandler {
     @Published private(set) var band: UIColor = .systemBackground
     @Published private(set) var line: UIColor = .separator
     @Published private(set) var stroke: CGFloat = 1
-    @Published private(set) var explicitScheme: ColorScheme?
     /// The page whose foot follows the window's corners.
     weak var webView: WKWebView?
     private var corner: CGFloat?
@@ -53,10 +51,6 @@ final class PadEdges: NSObject, ObservableObject, WKScriptMessageHandler {
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let said = message.body as? [String: Any] else { return }
-        if let mode = said["mode"] as? String {
-            let scheme: ColorScheme? = mode == "dark" ? .dark : mode == "light" ? .light : nil
-            if explicitScheme != scheme { explicitScheme = scheme }
-        }
         if let text = said["band"] as? String, let color = Self.color(text) { band = color }
         if let text = said["line"] as? String, let color = Self.color(text) { line = color }
         if let width = said["stroke"] as? Double, width > 0 { stroke = CGFloat(width) }
@@ -122,8 +116,8 @@ final class PadEdges: NSObject, ObservableObject, WKScriptMessageHandler {
       function tell() {
         pending = false;
         const style = getComputedStyle(probe);
-        const now = {mode: root.getAttribute('data-constellation-mode') || 'system', band: style.backgroundColor,
-                     line: style.color, stroke: parseFloat(style.borderTopWidth) || 0};
+        const now = {band: style.backgroundColor, line: style.color,
+                     stroke: parseFloat(style.borderTopWidth) || 0};
         const text = JSON.stringify(now);
         if (text === said) return;
         said = text;

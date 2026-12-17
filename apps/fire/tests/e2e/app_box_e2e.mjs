@@ -127,6 +127,39 @@ try {
   }
   console.log('ok the chat under the box');
 
+  // attached files stand whole over the box, on the chat's own ground, with the newest words over them
+  for (const under of [true, false]) {
+    const it = await phone({ under });
+    await it.page.route(/\/attachments\//, () => {}); // an upload that never ends: its chip is there from the first moment
+    await it.open(one);
+    await here(it, one);
+    const near = () => it.app.log.findLast((word) => word.word === 'covered')?.near;
+    await wait(() => near() === false, 'nothing stands over the box');
+    await it.field.evaluate((field) => {
+      const files = new DataTransfer();
+      for (const name of ['hall.txt', 'window.txt', 'desk.txt']) files.items.add(new File(['lamps'], name, { type: 'text/plain' }));
+      field.dispatchEvent(new ClipboardEvent('paste', { clipboardData: files, bubbles: true, cancelable: true }));
+    });
+    await wait(async () => await it.page.locator('.fm-attach-strip .fm-chip').count() === 3 && near() === true, 'three files over the box, and the app told');
+    const at = await it.page.evaluate(() => {
+      const chat = document.querySelector('.fm-main .fm-transcript-viewport'), box = document.querySelector('.fm-app-box').getBoundingClientRect();
+      chat.scrollTop = chat.scrollHeight;
+      return { box: box.top, width: innerWidth, words: chat.lastElementChild.getBoundingClientRect().bottom, chips: [...document.querySelectorAll('.fm-attach-strip .fm-chip')].map((chip) => {
+        const { left, right, top, bottom } = chip.getBoundingClientRect(), remove = chip.querySelector('.fm-chip-remove')?.getBoundingClientRect();
+        const seen = [[left + 4, bottom - 4], [(left + right) / 2, (top + bottom) / 2]].every(([x, y]) => chip.contains(document.elementFromPoint(x, y)));
+        return { left, right, top: Math.min(top, remove?.top ?? top), bottom, seen };
+      }) };
+    });
+    for (const chip of at.chips) {
+      assert.ok(chip.seen && chip.left >= 0 && chip.right <= at.width, `the file is in sight (${JSON.stringify(at)})`);
+      assert.ok(chip.bottom <= at.box && chip.top >= at.words - 1, `it stands between the newest words and the box (${JSON.stringify(at)})`);
+    }
+    for (let left = 3; left; left -= 1) await it.page.locator('.fm-attach-strip .fm-chip:not([inert]) .fm-chip-remove').first().click();
+    await wait(() => near() === false, 'the files gone, the room is the chat’s again');
+    await it.done();
+  }
+  console.log('ok files over the box');
+
   // typing fast, with any wait either way, while a sentence is dictated into the same box
   let crossed = 0;
   for (let seed = 1; seed <= 8; seed++) {

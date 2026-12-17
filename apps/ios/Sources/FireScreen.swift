@@ -57,6 +57,7 @@ struct FireScreen: View {
         .onChange(of: line, initial: true) { _, now in
             if !link.shown || now == nil { splash.say(now) } else { splash.giveWay() }
         }
+        .onChange(of: link.pageScheme, initial: true) { _, now in phone.pageScheme = now }
         .onChange(of: link.painted) { _, now in if now { Task { await splash.finish() } } }
         .onAppear {
             link.onLearned = { [weak phone] answer, address, identity in
@@ -117,6 +118,8 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
     /// The page's own words are on screen, or it has had its time to put them there.
     @Published private(set) var painted = false
     @Published private(set) var pageBackground: UIColor = .systemBackground
+    /// The light or dark the page has; nil for System.
+    @Published private(set) var pageScheme: ColorScheme?
     /// The Mac's word on its routes, for the pairing in the Keychain.
     var onLearned: ((SessionAnswer, String?, String) -> Void)?
 
@@ -151,11 +154,13 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         #endif
         if let corner = ScreenCorner.script() { config.userContentController.addUserScript(corner) }
         padEdges = UIDevice.current.userInterfaceIdiom == .pad ? PadEdges(config.userContentController) : nil
-        theme = LaunchTheme(config.userContentController)
         webView = PageView(frame: .zero, configuration: config)
         box = PageBox(page: webView)
         padEdges?.webView = webView
         super.init()
+        theme = LaunchTheme(config.userContentController) { [weak self] scheme in
+            if self?.pageScheme != scheme { self?.pageScheme = scheme }
+        }
         box.bridge?.ours = { [weak self] origin in
             origin.protocol == "https" && self?.ours(host: origin.host, port: origin.port) == true
         }

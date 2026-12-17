@@ -25,6 +25,8 @@ import { WordsLink } from './words-link';
 import './app-box.css';
 
 const FIELD = '.se-composer-textarea';
+/** What the page's dock still shows, over the app's box (app-box.css). */
+const STANDS = '.fm-attach-strip-host, .fm-convert-offer, .se-composer-error';
 const NEAR = 32; // ui-gate-ok: where to look, in CSS pixels over the box
 /** How near its foot a chat counts as showing its newest words (follow-the-foot.ts FOOT_THRESHOLD_PX). */
 const FOOT = 64; // ui-gate-ok: a scroll distance in CSS pixels, not a drawn size
@@ -387,7 +389,15 @@ function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean): voi
     let again: ReturnType<typeof setTimeout> | undefined;
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const scheme = window.matchMedia('(prefers-color-scheme: dark)');
+    /** The page's dock, out of sight: its height changes with what it still shows over the box. */
+    let dock: HTMLElement | null = null;
     const place = () => {
+      const next = node.parentElement?.querySelector<HTMLElement>('[data-widget="control-dock"]') ?? null;
+      if (next !== dock) {
+        if (dock) size.unobserve(dock);
+        dock = next;
+        if (dock) size.observe(dock);
+      }
       // While typing the box stands on the keyboard, which the app sees itself. Measured as laid out: the keyboard's
       // movement only draws the box elsewhere.
       if (shell && !root.hasAttribute('data-keyboard')) {
@@ -407,8 +417,8 @@ function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean): voi
         const top_ = document.elementFromPoint(x + width * part, y);
         return !!top_ && top_ !== node && !top_.closest('[data-tab-group-body-id]');
       });
-      // A list or a notice of the page's stands just over the box: what the app draws there makes way.
-      const over = lies(top + height / 2, 0.1, 0.9), near = lies(top - NEAR, 0.1, 0.5, 0.9), told = `${over} ${near}`;
+      // A list, a notice or a file of the page's stands just over the box: what the app draws there makes way.
+      const over = lies(top + height / 2, 0.1, 0.9), near = !!dock?.querySelector(STANDS) || lies(top - NEAR, 0.1, 0.5, 0.9), told = `${over} ${near}`;
       if (told !== covered) { covered = told; toApp({ word: 'covered', on: over, near }); }
       // The user has no message box while it is covered, so nothing may leave it so: it looks again until it is free.
       clearTimeout(again);

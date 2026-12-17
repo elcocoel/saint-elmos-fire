@@ -24,6 +24,22 @@ struct Root: View {
     @EnvironmentObject private var phone: Phone
     @Environment(\.accessibilityReduceMotion) private var still
     @StateObject private var splash = Splash()
+    @Environment(\.scenePhase) private var phase
+    /// The device's own light or dark, for System, while the launch picture is there.
+    @State private var device: ColorScheme?
+
+    /// One choice for the whole window, the page's the same as the splash's before it: the clock and battery keep their
+    /// ink as one gives way to the other, and the keyboard and the menus go with the page. System is said outright over
+    /// the picture: with nothing said, iOS gives the clock the ink that suits what is behind it, and changes it there.
+    private var scheme: ColorScheme? {
+        (splash.up ? splash.scheme : phone.pageScheme) ?? (splash.gone ? nil : device)
+    }
+
+    /// Read from the screen: what is said to the window reaches its scene too.
+    private static var deviceLook: ColorScheme? {
+        let scene = UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first
+        return scene.flatMap { ColorScheme($0.screen.traitCollection.userInterfaceStyle) }
+    }
 
     var body: some View {
         ZStack {
@@ -38,13 +54,14 @@ struct Root: View {
                 SplashScreen(splash: splash)
                     .opacity(splash.up ? 1 : 0)
                     .animation(still ? nil : .easeOut(duration: 0.7), value: splash.up)
-                    .preferredColorScheme(splash.scheme)
             }
             if phone.pairing == nil {
                 // Its own place on top: one that leaves falls behind the others and would be cut, not faded.
                 PairScreen(splash: splash).transition(.opacity.animation(.easeOut(duration: 0.25))).zIndex(1)
             }
         }
+        .preferredColorScheme(scheme)
+        .onChange(of: phase, initial: true) { _, _ in device = Self.deviceLook }
         // From the pairing screen the same page goes on; any other change of Mac begins a new one.
         .onChange(of: phone.pairing.map { [$0.identity, $0.token] }) { old, now in
             if old == nil { splash.paired() } else { splash.open(pairing: now == nil) }
@@ -89,6 +106,8 @@ final class Phone: ObservableObject {
     @Published var pairLine: String?
     @Published private(set) var pairingInFlight = false
     @Published var askingToForget = false
+    /// The light or dark Fire's page has on this device; nil for System.
+    @Published var pageScheme: ColorScheme?
     /// A newer build on the updates page, and whether its question is up.
     @Published private(set) var update: AvailableUpdate?
     @Published var offeringUpdate = false

@@ -125,6 +125,7 @@ A Mac's window never matches, at any width.
   view's own (`Typing.swift`): its bottom follows the keyboard layout guide, so the page shrinks above a docked keyboard
   and keeps its full height under the iPad's floating keyboard (SwiftUI's keyboard region shrank it for that too).
   The page pads itself with `env(safe-area-inset-*)`, and the top bar's colour runs up behind the status bar.
+  The window follows the light or dark chosen in Fire, so the clock, the keyboard and the menus match the page.
 - **The foot.** The usage strip sits in the safe area under the home indicator: Orca's Compact chips, each provider's
   mark and its headline figure ("54%"). The local models figure, the "Used" label and refresh are not shown there; a tap
   still opens the Usage panel. It is hidden while the keyboard is up.
