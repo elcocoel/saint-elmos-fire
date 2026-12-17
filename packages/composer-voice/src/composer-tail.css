@@ -1,0 +1,12 @@
+/* Live words in the message box (composer-tail.ts): the field's words drawn over it, the end that may still change in
+   the chat's lighter tone (heard-rows.css). No cursor of its own, no motion. */
+.se-composer-textarea[data-tentative] { color: transparent; caret-color: var(--text-primary); }
+.fm-composer-tail {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  color: var(--text-primary);
+  pointer-events: none;
+}
+.fm-composer-tail[hidden] { display: none; }
+.fm-composer-tentative { color: var(--text-tertiary); }

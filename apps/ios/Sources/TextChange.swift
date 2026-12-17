@@ -212,6 +212,13 @@ struct WordsLink {
         return change
     }
 
+    /// Where a range of the page's words is here, behind the letters it hasn't seen. Those typed at its edges are outside it.
+    func placed(_ range: NSRange) -> NSRange {
+        var start = range.location, end = range.location + range.length
+        for (_, change) in unseen { (start, end) = (change.moved(start, pushed: true), change.moved(end)) }
+        return NSRange(location: start, length: max(0, end - start))
+    }
+
     /// "I have all of yours", with nothing to add.
     var seen: News { News(n: mine, seen: theirs, change: nil) }
     /// Nothing said here is still on its way.

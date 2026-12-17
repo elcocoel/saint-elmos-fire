@@ -528,7 +528,7 @@ export function ComposerFit() {
     const offWritten = onComposerValueWritten(textarea, () => { if (textarea.value !== measuredText) onInput(); });
     const ownText = (record: MutationRecord) => record.target === textarea || record.target.parentNode === textarea;
     const mutation = new MutationObserver(records => {
-      if (!records.every(record => ownText(record) || (record.target as Element).closest?.('.fm-composer-tab'))) { if (drag) fit(); else schedule(); }
+      if (!records.every(record => ownText(record) || (record.target as Element).closest?.('.fm-composer-tab, .fm-composer-tail'))) { if (drag) fit(); else schedule(); }
     });
     mutation.observe(form, { childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:['data-mode','data-critical'] });
     document.fonts?.ready.then(schedule);

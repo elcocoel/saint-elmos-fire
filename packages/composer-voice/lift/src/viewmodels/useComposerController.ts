@@ -45,10 +45,17 @@ import {
 } from '@/viewmodels/composer-submit';
 import {
   applyDictationTranscript,
+  caretAfterRewrite,
+  tailRangeAfterEdit,
   type ActiveDictationEdit,
   type ComposerSelection,
 } from '@/viewmodels/composer-dictation';
+import { isAtFoot } from '@/shared/web-ui/follow-the-foot';
+import { drawTentative } from '../../../src/composer-tail';
 import { DictationClaimsContext } from '../../../src/dictation-claims';
+
+/** Live words wait this long after a key: they never write into what is being typed. The pause's words don't wait. */
+const TYPING_MS = 1000;
 
 export type ComposerAttachmentUpload = Readonly<{ path: string; name: string }>;
 export type ComposerAttachmentUploader = (
@@ -277,13 +284,19 @@ export function useComposerController({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const composerSelectionRef = useRef<ComposerSelection | null>(null);
   const activeDictationEditRef = useRef<ActiveDictationEdit | null>(null);
-  const pendingDictationSelectionRef = useRef<ComposerSelection | null>(null);
+  const pendingDictationSelectionRef = useRef<(ComposerSelection & { focus: boolean }) | null>(null);
   // Each transcript is the whole of its utterance that no composer has let go of (dictation-claims.ts). The words the
   // active range holds, and whose they are:
   const dictationClaims = useContext(DictationClaimsContext);
   const dictationClaimsRef = useRef(dictationClaims);
   dictationClaimsRef.current = dictationClaims;
-  const shownDictationRef = useRef({ utterance: '', text: '' });
+  // `tail`: its end that may still change (live words), '' once the pause settled it.
+  const shownDictationRef = useRef({ utterance: '', text: '', tail: '' });
+  // The user put the caret somewhere while the range was being written: it stays theirs.
+  const caretIsTheirsRef = useRef(false);
+  // The user changed the text around the tail: its range ends at the pause, and the next words go to the caret.
+  const tailOnlyRef = useRef(false);
+  const typedAtRef = useRef(0);
   // A preview that was there before this composer, or that its range was let go with, is not new speech.
   const settledPreviewRef = useRef(dictationPreview);
   const dictationPreviewRef = useRef(dictationPreview);
@@ -291,9 +304,24 @@ export function useComposerController({
   /** The words in the field are the draft's now: no later transcript of their utterance replaces or repeats them. */
   function letGoOfDictation() {
     if (!activeDictationEditRef.current) return;
-    activeDictationEditRef.current = null;
+    endDictationRange();
     settledPreviewRef.current = dictationPreviewRef.current;
-    dictationClaimsRef.current?.take(shownDictationRef.current.utterance, shownDictationRef.current.text);
+    const { utterance, text, tail } = shownDictationRef.current;
+    dictationClaimsRef.current?.take(utterance, text, tail);
+  }
+  function endDictationRange() {
+    activeDictationEditRef.current = null;
+    caretIsTheirsRef.current = false;
+    tailOnlyRef.current = false;
+    if (textareaRef.current) drawTentative(textareaRef.current, null);
+  }
+  /** Where the tail stands in the field, or null when all of the range is settled. */
+  function tentativeRange(): ComposerSelection | null {
+    const edit = activeDictationEditRef.current;
+    const { tail } = shownDictationRef.current;
+    if (!edit || !tail) return null;
+    const end = edit.end - edit.suffix.length;
+    return { start: end - tail.length, end };
   }
   const dictationScopeRef = useRef(`${target.id}\0${submissionSession ?? ''}`);
   const valueRef = useRef(value);
@@ -627,13 +655,30 @@ export function useComposerController({
 
   function handleValueChange(e: ChangeEvent<HTMLTextAreaElement>) {
     const nextValue = e.currentTarget.value;
+    const tail = tentativeRange();
+    const around = tail && tailRangeAfterEdit(valueRef.current, nextValue, e.currentTarget.selectionEnd, tail);
     valueRef.current = nextValue;
-    letGoOfDictation();
+    typedAtRef.current = Date.now();
+    if (around) {
+      // Live words: the tail was not touched, so the pause still settles it, in its place. The words before it are the
+      // user's now, as after any edit.
+      const shown = shownDictationRef.current;
+      const settled = shown.text.slice(0, -shown.tail.length);
+      activeDictationEditRef.current = around;
+      shownDictationRef.current = { ...shown, text: shown.tail };
+      caretIsTheirsRef.current = true;
+      tailOnlyRef.current = true;
+      if (settled.trim()) dictationClaimsRef.current?.take(shown.utterance, settled, '');
+    } else {
+      letGoOfDictation();
+    }
     composerSelectionRef.current = {
       start: e.currentTarget.selectionStart,
       end: e.currentTarget.selectionEnd,
     };
+    pendingDictationSelectionRef.current = null;
     setValue(nextValue);
+    if (around) drawTentative(e.currentTarget, around);
   }
 
   function handleComposerSelection(e: SyntheticEvent<HTMLTextAreaElement>) {
@@ -648,70 +693,103 @@ export function useComposerController({
   // that chat's draft. In the commit itself, before the next words can arrive.
   useLayoutEffect(() => () => {
     const held = activeDictationEditRef.current ? shownDictationRef.current : null;
-    activeDictationEditRef.current = null;
+    endDictationRange();
     const claims = dictationClaimsRef.current;
-    claims?.take(held?.utterance ?? claims.utterance, held?.text ?? '', true);
+    claims?.take(held?.utterance ?? claims.utterance, held?.text ?? '', held?.tail ?? '', true);
   }, [target.id, submissionSession]);
 
+  const followsDictationRef = useRef(false);
   const lastDictationIdRef = useRef(dictationFinal?.id ?? 0);
   useEffect(() => {
     const dictationScope = `${target.id}\0${submissionSession ?? ''}`;
     if (dictationScope !== dictationScopeRef.current) {
       dictationScopeRef.current = dictationScope;
-      activeDictationEditRef.current = null;
+      endDictationRange();
       composerSelectionRef.current = null;
       pendingDictationSelectionRef.current = null;
       settledPreviewRef.current = dictationPreview;
       lastDictationIdRef.current = dictationFinal?.id ?? lastDictationIdRef.current;
       return;
     }
+    const unseenFinal = dictationFinal && dictationFinal.id !== lastDictationIdRef.current
+      ? dictationFinal
+      : null;
     if (!listening || voiceMode !== 'dictation') {
+      // The voice went off in the redraw that brought the final of the sentence shown here: its words first. An edit
+      // stands, as while listening: only what was said after it is added.
+      if (!listening && unseenFinal && (unseenFinal.utterance ?? '') === shownDictationRef.current.utterance) {
+        writeDictation(unseenFinal.utterance ?? '', unseenFinal.text, '', unseenFinal.id);
+      }
       letGoOfDictation();
       return;
     }
     if (dictationPreview !== settledPreviewRef.current) settledPreviewRef.current = null;
 
-    const unseenFinal = dictationFinal && dictationFinal.id !== lastDictationIdRef.current
-      ? dictationFinal
-      : null;
     const transcript = unseenFinal?.text ?? (settledPreviewRef.current ? null : dictationPreview);
-    if (!transcript) return;
+    if (transcript === null) return;
     const utterance = unseenFinal?.utterance ?? dictationClaims?.utterance ?? '';
+    const tail = unseenFinal ? '' : dictationClaims?.tentative ?? '';
+    if (tail && Date.now() - typedAtRef.current < TYPING_MS) return;
+    writeDictation(utterance, transcript, tail, unseenFinal?.id);
+  }, [target.id, dictationFinal, dictationPreview, dictationClaims?.tentative, listening, submissionSession, voiceMode]);
+
+  /** `transcript` into its range, or into a new one at the caret. No words: the ones shown were none after all. */
+  function writeDictation(utterance: string, transcript: string, tail: string, finalId?: number) {
     // The last sentence never got its final: its words stay, and this one begins after them.
     if (utterance !== shownDictationRef.current.utterance) letGoOfDictation();
-    shownDictationRef.current = { utterance, text: transcript };
+    const edit = activeDictationEditRef.current;
+    if (!transcript && !edit) {
+      if (finalId !== undefined) lastDictationIdRef.current = finalId;
+      return;
+    }
+    shownDictationRef.current = { utterance, text: transcript, tail };
 
     const currentValue = valueRef.current;
     const textarea = textareaRef.current;
-    const selection = composerSelectionRef.current ?? (textarea
-      ? { start: textarea.selectionStart, end: textarea.selectionEnd }
-      : { start: currentValue.length, end: currentValue.length });
-    const next = applyDictationTranscript(
-      currentValue,
-      selection,
-      activeDictationEditRef.current,
-      transcript,
-      Boolean(unseenFinal),
-    );
-    if (unseenFinal) {
-      lastDictationIdRef.current = unseenFinal.id;
-      dictationClaims?.take(utterance, transcript);
-    }
+    const inField = textarea ? { start: textarea.selectionStart, end: textarea.selectionEnd } : null;
+    const selection = composerSelectionRef.current
+      ?? inField ?? { start: currentValue.length, end: currentValue.length };
+    const focused = !!textarea && document.activeElement === textarea;
+    if (edit && focused && (inField!.start !== selection.start || inField!.end !== selection.end)) caretIsTheirsRef.current = true;
+    const next = applyDictationTranscript(currentValue, selection, edit, transcript, finalId !== undefined);
+    const caret = edit && caretIsTheirsRef.current
+      ? caretAfterRewrite(focused ? inField! : selection, edit, next.selection.end)
+      : next.selection;
     valueRef.current = next.value;
     activeDictationEditRef.current = next.activeEdit;
-    composerSelectionRef.current = next.selection;
-    pendingDictationSelectionRef.current = next.selection;
+    composerSelectionRef.current = caret;
+    // Live words never take the focus back from where the user put it; the first and the settled ones do, as before.
+    pendingDictationSelectionRef.current = { ...caret, focus: !(edit && tail) };
+    // Words at the end of a full box stay in sight as they grow, unless the user scrolled away from them.
+    followsDictationRef.current = !!textarea && next.selection.end === next.value.length
+      && (!edit || isAtFoot(textarea));
     setValue(next.value);
-  }, [target.id, dictationFinal, dictationPreview, listening, submissionSession, voiceMode]);
+    if (finalId !== undefined) {
+      lastDictationIdRef.current = finalId;
+      endDictationRange();
+      dictationClaimsRef.current?.take(utterance, transcript, '');
+    } else if (!tail && tailOnlyRef.current) {
+      letGoOfDictation();
+    }
+    if (next.value === currentValue) placeDictation(); // the same words, settled or not: no redraw will do it
+  }
 
-  useLayoutEffect(() => {
+  /** The written range's light end and caret, once the field holds its words. */
+  function placeDictation() {
     const selection = pendingDictationSelectionRef.current;
     const textarea = textareaRef.current;
-    if (!selection || !textarea) return;
-    pendingDictationSelectionRef.current = null;
-    textarea.focus({ preventScroll: true });
-    textarea.setSelectionRange(selection.start, selection.end);
-  }, [value]);
+    if (!textarea) return;
+    drawTentative(textarea, tentativeRange());
+    if (selection) {
+      pendingDictationSelectionRef.current = null;
+      if (selection.focus) textarea.focus({ preventScroll: true });
+      // Asked for the focus, the caret is set even where the field can't take it (the iPhone's own box is over it).
+      if (selection.focus || document.activeElement === textarea) textarea.setSelectionRange(selection.start, selection.end);
+    }
+    if (followsDictationRef.current) textarea.scrollTop = textarea.scrollHeight;
+    followsDictationRef.current = false;
+  }
+  useLayoutEffect(placeDictation, [value]);
 
   useEffect(() => {
     if (!listening || voiceMode === 'dictation') return;

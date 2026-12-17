@@ -328,16 +328,94 @@ def test_a_slow_pass_ends_live_passes_for_its_segment_only():
                          ("slow words settled next segment", "next segment")]
 
 
-def test_dictation_draws_no_tail():
+def test_dictation_shows_its_words_live_under_the_same_conditions_and_sends_nothing():
+    async def scenario(mode):
+        async with Live() as h:
+            await h.pipeline.handle_message({"event": "dispatch", "mode": mode})
+            h.session.live_texts = ["into the", "into the compose", "and on"]
+            await h.begin()
+            ticks = []
+            for seconds in (0.3, 0.3, 0.2, 0.4):
+                h.speak(seconds)
+                ticks.append(await h.tick())
+            await h.cut("into the composer")
+            h.resume()
+            h.speak(0.6)
+            ticks.append(await h.tick())
+            await h.cut("and onwards.")
+            await h.end()
+            return ticks, h.lines(), h.finals(), h.session.live_seconds, h.chat.sent
+
+    ticks, lines, finals, heard, sent = run(scenario("manual"))
+    assert lines == [("into the", "into the"), ("into the compose", "into the compose"), ("into the composer", None),
+                     ("into the composer and on", "and on"), ("into the composer and onwards.", None)]
+    assert finals == ["into the composer and onwards."]
+    assert sent == []
+    assert (ticks, lines, finals, heard) == run(scenario("auto"))[:4]  # the conversation's own passes and lines
+
+
+def test_dictation_says_at_the_pause_that_its_live_words_were_none():
+    async def scenario(mode, settled):
+        async with Live() as h:
+            await h.pipeline.handle_message({"event": "dispatch", "mode": mode})
+            h.session.live_texts = ["thank you", "now look"]
+            await h.begin()
+            h.speak(0.6)
+            await h.tick()
+            await h.cut(settled)
+            h.resume()
+            h.speak(0.6)
+            await h.tick()
+            return h.lines()
+
+    assert run(scenario("manual", "")) == [("thank you", "thank you"), ("", None), ("now look", "now look")]
+    assert run(scenario("auto", "")) == [("thank you", "thank you"), ("now look", "now look")]
+
+
+def test_dictation_takes_back_the_live_words_of_a_segment_that_failed():
     async def scenario():
         async with Live() as h:
             await h.pipeline.handle_message({"event": "dispatch", "mode": "manual"})
-            h.session.live_texts = ["into the composer"]
+            h.session.live_texts = ["first", "lost words", "then these"]
             await h.begin()
             h.speak(0.6)
-            return await h.tick(), h.session.live_seconds
+            await h.tick()
+            await h.cut("first part")
+            h.resume()
+            h.speak(0.6)
+            await h.tick()
+            heard = h.session.transcribe
 
-    assert run(scenario()) == (False, [])
+            async def broken(*_args, **_kwargs):
+                raise RuntimeError("no ears")
+
+            h.session.transcribe = broken
+            await h.cut("never heard")
+            h.session.transcribe = heard
+            h.session.transcripts.clear()
+            h.resume()
+            h.speak(0.6)
+            await h.tick()
+            return h.lines()
+
+    assert run(scenario())[-3:] == [("first part lost words", "lost words"), ("first part", None),
+                                    ("first part then these", "then these")]
+
+
+def test_a_dictation_finished_mid_phrase_ends_with_its_settled_words():
+    async def scenario(settled):
+        async with Live() as h:
+            await h.pipeline.handle_message({"event": "dispatch", "mode": "manual"})
+            h.session.live_texts = ["there for"]
+            await h.begin()
+            h.speak(0.6)
+            await h.tick()
+            h.session.transcripts.append(settled)
+            await h.pipeline.handle_message({"event": "flush"})
+            return h.lines(), h.finals()
+
+    assert run(scenario("therefore we go")) == ([("there for", "there for"), ("therefore we go", None)], ["therefore we go"])
+    assert run(scenario(""))[1] == [""]  # the live words were none: the box takes them out
 
 
 def test_ears_without_live_words_draw_at_the_pause_as_before():

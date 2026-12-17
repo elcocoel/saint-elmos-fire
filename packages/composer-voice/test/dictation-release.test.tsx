@@ -81,6 +81,8 @@ const { FULL_VOICE_WIRE_CAPABILITIES } = await import('@/lib/voice/conversation-
 const { AgentConversationComposer } = await import('@/components/AgentConversationComposer.tsx');
 const { useWithSelectedDraft } = await import('../src/draft-store.ts');
 const { withVoiceHome } = await import('../src/voice-home.ts');
+const { tentativeOf } = await import('../src/composer-tail.ts');
+const { wordsAfterSeen } = await import('../src/dictation-claims.ts');
 
 // ── the scripted voice session ──────────────────────────────────────────────
 type Session = { sent: string[]; log: string[]; flushed?: () => void; callbacks: Record<string, (...args: unknown[]) => void>;
@@ -171,6 +173,32 @@ async function open() {
     /** What the engine says it heard: the whole utterance so far, or its final. */
     hear: (session: Session, text: string, final = false, utterance = 'voice-input:a') => act(async () => {
       session.callbacks.onText!('operator', text, final, { correlationKey: utterance });
+    }),
+    /** Live words, as the engine sends them: the settled words and the light end of the phrase being spoken. */
+    live: (session: Session, settled: string, tail: string, utterance = 'voice-input:a') => act(async () => {
+      const text = [settled, tail].filter(Boolean).join(' ');
+      session.wire!.decodeInbound!({ event: 'text', role: 'user', text, partial: true, correlationKey: utterance, ...(tail ? { tentative: tail } : {}) });
+      session.callbacks.onText!('operator', text, false, { correlationKey: utterance });
+    }),
+    /** The words drawn lighter in the box in front, '' for none. */
+    light: () => {
+      const node = [...fields].at(-1) as unknown as HTMLTextAreaElement;
+      const at = tentativeOf(node);
+      return at ? node.value.slice(at.start, at.end) : '';
+    },
+    field: () => [...fields].at(-1) as unknown as HTMLTextAreaElement,
+    /** The user selects from `start` to `end` in the field. */
+    select: (start: number, end: number) => act(async () => {
+      const node = [...fields].at(-1) as unknown as HTMLTextAreaElement;
+      node.setSelectionRange(start, end);
+      field().props.onSelect({ currentTarget: node });
+    }),
+    /** The user changes the text as a field does: `text` whole, the caret after what was typed. */
+    edit: (text: string, caret: number) => act(async () => {
+      const node = [...fields].at(-1) as unknown as HTMLTextAreaElement;
+      node.value = text;
+      node.setSelectionRange(caret, caret);
+      field().props.onChange({ currentTarget: node, target: node });
     }),
     /** The engine's word that a stretch wasn't heard: the words that were, for the chat's box (none in dictation). */
     unheard: (session: Session, text: string, pane = 0, utterance = 'voice-input:a') => act(async () => {
@@ -618,4 +646,303 @@ scenario('the Dictate shortcut: part of it wasn\'t heard: the same', async (page
   await settle();
   assert.deepEqual(page.boxes(), ['what was heard', '', '']);
   assert.equal(vm.error, UNHEARD);
+});
+
+// ── live words: the light end of the phrase being spoken ────────────────────
+const LATER = 1500; // after the last key: live words wait while the user types
+
+scenario('live words: the phrase grows in the box, its end light, and the pause settles it in place', async (page) => {
+  const { voice } = page;
+  await page.live(voice, '', 'what is');
+  assert.deepEqual([page.boxes()[0], page.light()], ['what is', 'what is']);
+  await page.live(voice, '', 'what is a mew tex');
+  assert.deepEqual([page.boxes()[0], page.light()], ['what is a mew tex', 'what is a mew tex']);
+  await page.live(voice, 'what is a mutex', '');
+  assert.deepEqual([page.boxes()[0], page.light()], ['what is a mutex', '']);
+  await page.live(voice, 'what is a mutex', 'and a');
+  assert.deepEqual([page.boxes()[0], page.light()], ['what is a mutex and a', 'and a']);
+  await page.live(voice, 'what is a mutex and a', '');
+  assert.deepEqual([page.boxes()[0], page.light()], ['what is a mutex and a', ''], 'the same words, no longer light');
+  await page.hear(voice, 'what is a mutex and a lock.', true);
+  assert.deepEqual([page.boxes()[0], page.light()], ['what is a mutex and a lock.', '']);
+});
+
+// What was in the box when Send was pressed is what was sent; the pause hears it again, in as many words as it likes.
+for (const [seen, settled, left] of [
+  ['hello there', 'Hello there.', ''],
+  ['hello there how', 'Hello there, how are you?', 'are you?'],
+  ['there for', 'Therefore, we go.', 'we go.'], // fewer words
+  ['therefore', 'There for us.', 'us.'], // more words
+  ['a note for the par', 'A note for the parser, please.', 'please.'], // the last word was not finished
+  ['what is a mew', 'What is a mutex and a lock', 'and a lock'],
+  ['it costs twenty five', 'It costs 25 today', 'today'],
+  ['hello there thank you', 'Hello there.', ''], // words that were none
+  ['no no', 'No no no, wait', 'no, wait'],
+] as const) {
+  scenario(`live words, sent: "${seen}" settles as "${settled}": ${left ? `only "${left}" is left` : 'nothing comes back'}`, async (page) => {
+    const { voice } = page;
+    await page.live(voice, 'First.', '');
+    await page.live(voice, 'First.', seen);
+    await page.send();
+    assert.deepEqual(voice.sent, [`First. ${seen}`], 'what the box showed');
+    assert.deepEqual([page.boxes()[0], page.light()], ['', '']);
+    await page.live(voice, 'First.', `${seen} and`);
+    assert.equal(page.boxes()[0], '', 'the rest of that phrase waits for its pause');
+    await page.live(voice, `First. ${settled}`, '');
+    assert.equal(page.boxes()[0], left);
+    await page.live(voice, `First. ${settled}`, 'then more');
+    assert.deepEqual([page.boxes()[0], page.light()], [`${left} then more`.trim(), 'then more'], 'the next phrase is live again');
+    await page.hear(voice, `First. ${settled} Then more.`, true);
+    assert.equal(page.boxes()[0], `${left} Then more.`.trim());
+    await page.hear(voice, 'next one', true, 'voice-input:b');
+    assert.equal(page.boxes()[0], `${left} Then more. next one`.trim());
+  });
+}
+
+scenario('live words, sent: the final comes with no settled partial before it', async (page) => {
+  const { voice } = page;
+  await page.live(voice, 'One one two.', 'there for');
+  await page.send();
+  await page.hear(voice, 'One two. Therefore we go.', true); // the final folds a word said twice
+  assert.deepEqual([voice.sent, page.boxes()[0]], [['One one two. there for'], 'we go.']);
+});
+
+scenario('live words, sent: a phrase that was no words at all takes none of the next one', async (page) => {
+  const { voice } = page;
+  await page.live(voice, '', 'thank you');
+  await page.send();
+  await page.live(voice, '', '');
+  await page.live(voice, '', 'now look at');
+  await page.hear(voice, 'Now look at this.', true);
+  assert.deepEqual([voice.sent, page.boxes()[0]], [['thank you'], 'Now look at this.']);
+});
+
+scenario('live words, a send that is refused gives them back, and the settled ones are not added', async (page) => {
+  const { voice } = page;
+  await page.live(voice, '', 'try this');
+  accepts = false;
+  await page.send();
+  await page.hear(voice, 'Try this.', true);
+  assert.equal(page.boxes()[0], 'try this');
+});
+
+scenario('live words that were none go away, and the words they replaced come back', async (page) => {
+  const { voice } = page;
+  await page.type('keep THIS here');
+  later(LATER);
+  await page.select(5, 9);
+  await page.live(voice, '', 'uh');
+  assert.equal(page.boxes()[0], 'keep uh here');
+  await page.live(voice, '', '');
+  assert.deepEqual([page.boxes()[0], page.light()], ['keep THIS here', '']);
+  await page.live(voice, '', 'uh', 'voice-input:b');
+  await page.hear(voice, '', true, 'voice-input:b');
+  assert.deepEqual([page.boxes()[0], page.light()], ['keep THIS here', '']);
+});
+
+scenario('live words, an edit after the light words: both stand, and the pause settles the words in their place', async (page) => {
+  const { voice } = page;
+  await page.live(voice, 'One two.', 'there for');
+  await page.edit('One two. there for, ok', 22);
+  assert.equal(page.light(), 'there for');
+  await page.live(voice, 'One two.', 'there for we');
+  assert.equal(page.boxes()[0], 'One two. there for, ok', 'nothing is written while the user types');
+  await page.live(voice, 'One two. Therefore', '');
+  assert.deepEqual([page.boxes()[0], page.light()], ['One two. Therefore, ok', '']);
+  await page.hear(voice, 'One two. Therefore we go', true);
+  assert.equal(page.boxes()[0], 'One two. Therefore, ok we go', 'the next words are at the caret, as after any edit');
+});
+
+scenario('live words, an edit before them: it stands, and they settle behind it', async (page) => {
+  const { voice } = page;
+  await page.live(voice, 'one two', 'there for');
+  await page.edit('1 two there for', 1);
+  later(LATER);
+  await page.live(voice, 'one two', 'therefore we');
+  assert.deepEqual([page.boxes()[0], page.light()], ['1 two therefore we', 'therefore we']);
+  await page.hear(voice, 'One two. Therefore we go.', true);
+  assert.equal(page.boxes()[0], '1 two Therefore we go.');
+});
+
+scenario('live words, an edit in them: they stand as edited, and only what was said after them is added', async (page) => {
+  const { voice } = page;
+  await page.live(voice, 'one', 'there for');
+  await page.edit('one There for', 5);
+  assert.equal(page.light(), '');
+  await page.live(voice, 'one', 'there for us all');
+  await page.live(voice, 'one therefore us', '');
+  assert.equal(page.boxes()[0], 'one There us for', 'at the caret, as after any edit, and never inside the word');
+});
+
+scenario('live words, the caret moved while they grow: it stays where it was put, and no word is lost', async (page) => {
+  const { voice } = page;
+  const doc = scope.document as { activeElement: unknown };
+  try {
+    await page.live(voice, '', 'one two');
+    doc.activeElement = page.field();
+    page.field().setSelectionRange(3, 3);
+    await page.live(voice, '', 'one two three');
+    assert.deepEqual([page.boxes()[0], page.field().selectionStart], ['one two three', 3]);
+    await page.live(voice, '', 'one two three four');
+    await page.hear(voice, 'one two three four', true);
+    assert.deepEqual([page.boxes()[0], page.field().selectionStart, page.field().selectionEnd], ['one two three four', 3, 3]);
+  } finally { doc.activeElement = null; }
+});
+
+scenario('live words never take the focus back; the settled ones do, as before', async (page) => {
+  const { voice } = page;
+  let focused = 0;
+  await page.live(voice, '', 'one');
+  page.field().focus = () => { focused += 1; };
+  await page.live(voice, '', 'one two');
+  assert.equal(focused, 0);
+  await page.live(voice, 'one two', '');
+  await page.live(voice, 'one two', 'three');
+  await page.hear(voice, 'one two three', true);
+  assert.ok(focused > 0);
+});
+
+for (const [what, guess, settled] of [['more words', 'there for', 'therefore we go'], ['fewer', 'a mew tex', 'a mutex'], ['none', 'uh', '']] as const) {
+  scenario(`live words, another pane mid-phrase, settled as ${what}: the settled words, once, in the box they began in`, async (page) => {
+    const { voice } = page;
+    await page.live(voice, 'One.', guess);
+    await page.pane(1);
+    assert.equal(page.boxes()[0], `One. ${guess}`);
+    await page.live(voice, 'One.', `${guess} and`);
+    assert.equal(page.boxes()[0], `One. ${guess}`, 'a guess is never added to a box that was left');
+    const whole = `One. ${settled}`.trim();
+    await page.live(voice, whole, '');
+    assert.deepEqual(page.boxes(), [whole, '', '']);
+    await page.hear(voice, `${whole} The end.`, true);
+    await settle();
+    assert.deepEqual(page.boxes(), [`${whole} The end.`, '', '']);
+  });
+}
+
+scenario('live words sent, then another pane: what was said after them reaches their own box', async (page) => {
+  const { voice } = page;
+  await page.live(voice, '', 'there for');
+  await page.send();
+  await page.pane(1);
+  await page.hear(voice, 'Therefore we go.', true);
+  await settle();
+  assert.deepEqual([voice.sent, page.boxes()], [['there for'], ['we go.', '', '']]);
+});
+
+scenario('live words, the dock mounted again mid-phrase: settled once', async (page) => {
+  const { voice } = page;
+  await page.live(voice, 'one', 'too');
+  dock += 1;
+  await page.update();
+  await page.live(voice, 'one two', '');
+  await page.hear(voice, 'one two three', true);
+  assert.deepEqual(page.boxes(), ['one two three', '', '']);
+});
+
+scenario('live words, another speaking mode chosen mid-phrase: the sentence ends in the box, then the mode changes', async (page) => {
+  const { voice } = page;
+  await page.live(voice, 'one', 'there for');
+  await act(async () => { vm.setVoiceMode('conversation'); });
+  await settle();
+  assert.deepEqual([page.boxes()[0], page.light()], ['one there for', 'there for']);
+  await page.live(voice, 'one', 'therefore we');
+  await page.hear(voice, 'one therefore we go', true);
+  await settle();
+  assert.deepEqual([page.boxes()[0], page.light(), page.rows(), vm.voiceMode], ['one therefore we go', '', [], 'conversation']);
+});
+
+scenario('a final equal to the last words leaves no old caret behind for the next key', async (page) => {
+  const { voice } = page;
+  await page.live(voice, '', 'one two');
+  await page.live(voice, 'one two', '');
+  await page.hear(voice, 'one two', true);
+  await page.edit('one two!', 8);
+  assert.equal(page.field().selectionStart, 8);
+});
+
+scenario('live words, the microphone muted mid-phrase and opened again: the phrase goes on in its place', async (page) => {
+  const { voice } = page;
+  await page.live(voice, 'one', 'there for');
+  await act(async () => { vm.toggleMicMuted(); });
+  await settle();
+  assert.deepEqual([page.boxes()[0], page.light()], ['one there for', 'there for']);
+  await act(async () => { vm.toggleMicMuted(); });
+  await page.hear(voice, 'one therefore we go', true);
+  assert.equal(page.boxes()[0], 'one therefore we go');
+});
+
+scenario('live words, sent while muted: they are not written again when the microphone opens', async (page) => {
+  const { voice } = page;
+  await page.live(voice, 'one', 'there for');
+  await act(async () => { vm.toggleMicMuted(); });
+  await page.send();
+  await act(async () => { vm.toggleMicMuted(); });
+  await page.live(voice, 'one', 'therefore we');
+  await page.hear(voice, 'one therefore we go', true);
+  assert.deepEqual([voice.sent, page.boxes()[0]], [['one there for'], 'we go']);
+});
+
+scenario('live words, voice turned off mid-phrase: they stand as they were, and the next dictation begins after them', async (page) => {
+  const { voice } = page;
+  await page.live(voice, 'one', 'two');
+  await act(async () => { vm.stopListening(); });
+  await settle();
+  assert.deepEqual([page.boxes()[0], page.light()], ['one two', '']);
+  await act(async () => { await vm.startListening(); });
+  await settle();
+  await page.live(page.voice, '', 'three', 'voice-input:b');
+  assert.equal(page.boxes()[0], 'one two three');
+});
+
+// ── the voice goes off in the redraw that brings the final ──────────────────
+/** The final and the end of the voice in one go, then the next dictation. */
+async function finishAtOnce(page: Awaited<ReturnType<typeof open>>, final: string) {
+  await act(async () => {
+    page.voice.callbacks.onText!('operator', final, true, { correlationKey: 'voice-input:a' });
+    vm.stopListening();
+  });
+  await settle();
+  const finished = page.boxes()[0];
+  assert.equal(page.light(), '');
+  await act(async () => { await vm.startListening(); });
+  await settle();
+  assert.equal(page.boxes()[0], finished, 'the next dictation writes nothing of it again');
+  return finished;
+}
+scenario('finished: the last words are in the box at once, and do not come back with the next dictation', async (page) => {
+  await page.hear(page.voice, 'the first words');
+  assert.equal(await finishAtOnce(page, 'the first words and the last'), 'the first words and the last');
+});
+scenario('finished mid-phrase: a final that differs from the light words takes their place', async (page) => {
+  await page.live(page.voice, 'one', 'there for');
+  assert.equal(await finishAtOnce(page, 'One. Therefore we go.'), 'One. Therefore we go.');
+});
+scenario('finished after an edit: the edit stands', async (page) => {
+  await page.hear(page.voice, 'one two');
+  await page.type('One, TWO!');
+  assert.equal(await finishAtOnce(page, 'one two'), 'One, TWO!');
+});
+scenario('finished after an edit of the light words: the edit stands, and only what was said after it is added', async (page) => {
+  await page.live(page.voice, 'one', 'there for');
+  await page.type('One, THERE for');
+  assert.equal(await finishAtOnce(page, 'one therefore we go'), 'One, THERE for we go');
+});
+scenario('finished right after a send mid-phrase: what was said after it stays in the box', async (page) => {
+  await page.live(page.voice, '', 'there for');
+  await page.send();
+  assert.equal(await finishAtOnce(page, 'Therefore we go.'), 'we go.');
+});
+
+test('what follows the words taken is found however the same words were heard', () => {
+  const after = (seen: string, whole: string) => wordsAfterSeen(whole, seen);
+  assert.equal(after('', 'One two.'), 'One two.');
+  assert.equal(after('one two', ''), '');
+  assert.equal(after('there how', 'hello there how are you'), 'are you', 'the beginning was missed at first');
+  assert.equal(after('a hundred and twenty five', '125 people'), 'people');
+  assert.equal(after("it's over", 'Its over, go on'), 'go on');
+  assert.equal(after('det är för', 'Det är därför vi går'), 'vi går');
+  const long = Array.from({ length: 300 }, (_, n) => `word${'abcdefghij'[n % 10]}${'klmnopq'[n % 7]}`).join(' ');
+  const began = performance.now();
+  assert.equal(after(long, `${long} and the end`), 'and the end');
+  assert.ok(performance.now() - began < 500, 'a long phrase is cheap');
 });

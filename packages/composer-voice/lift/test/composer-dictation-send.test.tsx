@@ -51,7 +51,7 @@ function mount() {
     return null;
   }
   let r!: TestRenderer.ReactTestRenderer;
-  const claims = { get utterance() { return `u${spoken}`; }, take: (utterance: string, shown: string) => { ledger.take(utterance, shown); } };
+  const claims = { get utterance() { return `u${spoken}`; }, tentative: '', take: (utterance: string, shown: string, tail: string) => { ledger.take(utterance, shown, tail); } };
   act(() => { r = TestRenderer.create(<DictationClaimsContext.Provider value={claims}><Harness /></DictationClaimsContext.Provider>); });
   let last = 0;
   return {

@@ -50,6 +50,14 @@ def test_input_mode_while_working(engine):
                    check=True, timeout=120)
 
 
+@needs_voice_models
+@pytest.mark.parametrize("browser", ["chromium", "webkit"])
+def test_dictated_words_are_live_in_the_message_box(engine, browser):
+    """The end of the phrase being spoken is lighter, and stands exactly where the field's own words do."""
+    script = Path(__file__).with_name('dictation_live_e2e.mjs')
+    subprocess.run(['node', '--max-old-space-size=512', str(script), BASE, browser], check=True, timeout=120)
+
+
 @pytest.fixture(scope="module")
 def live_engine():
     """An engine of the scratch Orca world with the live connection on and the run's three chats allowed."""

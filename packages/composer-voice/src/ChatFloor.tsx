@@ -25,6 +25,7 @@ import { TurnQuiet, useTurnQuietPlayer, withTurnQuietPlayer } from './TurnQuiet'
 import { withVoiceHome } from './voice-home';
 import './composer-fit.css';
 import './field-thumb.css';
+import './composer-tail.css';
 import { ComposerAttachments } from './ComposerAttachments';
 import { useComposerTextPieces } from './composer-text-pieces';
 import { PaneFileDrop } from './PaneFileDrop';

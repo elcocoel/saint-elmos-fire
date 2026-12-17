@@ -32,6 +32,7 @@ final class BoxDock: UIView, UITextViewDelegate {
     private let modes = BoxModes()
     private let names = BoxNames()
     private let stop = BoxStop()
+    private let stopPlate = BoxPlate(corner: FireLook.Stop.height / 2)
     private let strip = BoxStrip()
     private let group = BoxPlate.group()
     private let ground = BoxFade()
@@ -40,6 +41,8 @@ final class BoxDock: UIView, UITextViewDelegate {
     private let box = BoxPlate()
     private let orbPlate = BoxPlate(corner: FireLook.Wheel.size / 2)
     private let field = BoxField()
+    /// What the words are seen through: in the box's own edges, and while they scroll never past the last whole line.
+    private let words = BoxPage()
     private let hint = UILabel()
     private let wave = BoxWave()
     private let send = UIButton(type: .custom)
@@ -53,15 +56,20 @@ final class BoxDock: UIView, UITextViewDelegate {
         tall.isActive = true
         addSubview(ground)
         addSubview(group)
-        for view in [modes, names, strip, plusPlate, box, orbPlate] { group.contentView.addSubview(view) }
+        for view in [modes, stopPlate, names, strip, plusPlate, box, orbPlate] { group.contentView.addSubview(view) }
         plusPlate.contentView.addSubview(plus)
-        for view in [field, hint, wave, send] { box.contentView.addSubview(view) }
+        words.addSubview(field)
+        for view in [words, hint, wave, send] { box.contentView.addSubview(view) }
+        // The wave's line is the box's too: a tap there is one on the words.
+        box.contentView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(write(from:))))
         for view in [stop, orb] { addSubview(view) }
         modes.choose = { [weak self] in self?.bridge?.mode($0) }
         names.press = { [weak self] in self?.bridge?.press($0) }
         stop.addAction(UIAction { [weak self] _ in self?.bridge?.press("stop") }, for: .touchUpInside)
         send.addAction(UIAction { [weak self] _ in self?.bridge?.send() }, for: .touchUpInside)
-        strip.isHidden = true
+        for view in [strip, stop, stopPlate] { view.isHidden = true }
+        stop.alpha = 0
+        stopPlate.stands(false)
         field.delegate = self
         field.onPaste = { [weak self] in self?.bridge?.paste($0) }
         field.onFiles = { [weak self] in self?.pickers.paste($0, $1) }
@@ -101,11 +109,17 @@ final class BoxDock: UIView, UITextViewDelegate {
     var text: String { field.text ?? "" }
     var caret: NSRange { field.selectedRange }
 
+    @objc private func write(from tap: UITapGestureRecognizer) {
+        if line > 0, tap.location(in: box).y > words.frame.maxY { field.becomeFirstResponder() }
+    }
+
     /// The page's words for a chat, whole.
     func write(_ text: String, caret: NSRange?, takes: Bool) {
         waiting = []
         writing = true
         if field.text != text { field.text = text }
+        field.light = nil
+        field.away = false
         let length = text.utf16.count
         field.selectedRange = caret.map { NSRange(location: min($0.location, length), length: min($0.length, length - min($0.location, length))) }
             ?? NSRange(location: length, length: 0)
@@ -120,6 +134,7 @@ final class BoxDock: UIView, UITextViewDelegate {
         writing = true
         let was = field.selectedRange
         field.inputDelegate?.textWillChange(field)
+        field.types()
         field.textStorage.beginEditing()
         var at = 0
         for step in change.steps {
@@ -136,12 +151,17 @@ final class BoxDock: UIView, UITextViewDelegate {
         if field.text != text { field.text = text }
         let start = change.moved(was.location, pushed: true), end = change.moved(was.location + was.length, pushed: true)
         let next = caret ?? NSRange(location: start, length: max(0, end - start))
-        if next.location + next.length <= text.utf16.count { field.selectedRange = next }
+        if next != field.selectedRange, next.location + next.length <= text.utf16.count { field.selectedRange = next }
         writing = false
         field.undoManager?.removeAllActions()
         wordsChanged()
-        if caret != nil { field.scrollRangeToVisible(field.selectedRange) }
+        if caret != nil, !field.away { field.scrollRangeToVisible(field.selectedRange) }
+        field.rest()
     }
+
+    /// The end of the dictated words that may still change stands in the chat's lighter tone. Only the colour: the words, the
+    /// caret and the keyboard's own state stay.
+    func lighten(_ range: NSRange?) { field.light = range }
 
     /// The page's news waits for the keyboard: while a word is being composed (Japanese, Chinese, Korean) the field is
     /// the keyboard's, and a change made between two quick keys makes it drop the keys it still has to deliver.
@@ -178,19 +198,32 @@ final class BoxDock: UIView, UITextViewDelegate {
             bridge?.enter()  // the page's: it picks from an open list, or sends, as Return does in today's box
             return false
         }
+        field.types()
         return true
     }
 
     func textViewDidChange(_ textView: UITextView) {
         guard !writing else { return }
+        field.away = false
         wordsChanged()
         if textView.markedTextRange == nil { bridge?.changed() }
         if !waiting.isEmpty { freeSoon() }
     }
 
     func textViewDidChangeSelection(_ textView: UITextView) {
-        if !writing, textView.markedTextRange == nil { bridge?.caretMoved() }
+        guard !writing else { return }
+        field.away = false
+        if textView.markedTextRange == nil { bridge?.caretMoved() }
     }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) { field.rest() }
+
+    func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) {
+        targetContentOffset.pointee.y = field.whole(targetContentOffset.pointee.y)
+    }
+
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate: Bool) { if !willDecelerate { field.stays() } }
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { field.stays() }
 
     func textViewDidBeginEditing(_ textView: UITextView) { bridge?.typing(true) }
     func textViewDidEndEditing(_ textView: UITextView) {
@@ -201,24 +234,58 @@ final class BoxDock: UIView, UITextViewDelegate {
     func letGo() { field.resignFirstResponder() }
 
     private func wordsChanged() {
+        field.lines()
         showWords()
         grow()
     }
 
     /// As high as the words ask, and the page is told. All that depends on the room is chosen here: a pass of layout only
     /// places the pieces. One that changed a button or the field could ask for the next pass, and that one for another.
+    /// A box in sight goes there in one movement: up from its foot, with the upper row on it.
     private func grow() {
         let width = superview?.bounds.width ?? bounds.width
         boxHigh = boxHeight(width)
-        let long = wordsHeight(width) > boxHigh + 1
+        let long = wordsHeight(width) > boxHigh - line + 1
         if field.isScrollEnabled != long { field.isScrollEnabled = long }
-        names.fit(namesRoom(width).width)
+        words.whole = long ? field.textContainerInset.top : 0
+        let room = namesRoom(width).width
+        let moves = moves && laidWidth == width
+        if moves, room != names.room { names.fades() }
+        names.fit(room)
         let now = wantedHeight(width: width)
-        setNeedsLayout()
-        if tall.constant != now { tall.constant = now }
-        superview?.layoutIfNeeded()
+        let place = {
+            self.setNeedsLayout()
+            if self.tall.constant != now { self.tall.constant = now }
+            self.superview?.layoutIfNeeded()
+        }
+        if moves, now != tall.constant || room != names.bounds.width {
+            Self.spring(place)
+        } else { place() }
+        field.rest()
         bridge?.height(now)
     }
+
+    /// In sight, and the user takes movement.
+    private var moves: Bool { shown && !isHidden && window != nil && !UIAccessibility.isReduceMotionEnabled }
+
+    /// The system's own spring. One that begins while the last still goes on takes over from where that is, at its speed:
+    /// words that come twice a second are one movement.
+    private static func spring(_ change: @escaping () -> Void, done: @escaping () -> Void = {}) {
+        UIView.animate(springDuration: 0.5, bounce: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: change) { _ in done() }
+    }
+
+    /// Stop comes out of the names' piece and goes back into it: pieces of one glass, which part and merge by themselves.
+    private func showStop() {
+        let on = state.stop != nil && !holding
+        guard on != stopStands else { return }
+        stopStands = on
+        let look = { self.stop.alpha = on ? self.stop.standing : 0; self.stopPlate.stands(on) }
+        let over = { if !self.stopStands { self.stop.isHidden = true; self.stopPlate.isHidden = true } }
+        if on { (stop.isHidden, stopPlate.isHidden) = (false, false) }
+        if moves, !letsGo { Self.spring(look, done: over) } else { look(); over() }
+    }
+    private var stopStands = false
+    private var letsGo = false
 
     private var boxHigh = Size.round
     /// Never higher than it asks for, whatever lays it out.
@@ -249,9 +316,9 @@ final class BoxDock: UIView, UITextViewDelegate {
 
     private func showState() {
         modes.modes = state.modes
-        names.set(model: state.model, voice: state.voice, quiet: state.quiet)
-        stop.isHidden = state.stop == nil || holding
         stop.isEnabled = state.stop?.on ?? false
+        showStop()
+        names.set(model: state.model, voice: state.voice, quiet: state.quiet)
         stop.accessibilityLabel = state.stop?.name
         plus.isEnabled = state.plus
         orb.shows = state.orb
@@ -261,23 +328,31 @@ final class BoxDock: UIView, UITextViewDelegate {
         grow()
     }
 
+    /// Spaces and empty lines are no message, to the page as here: a kept draft of nothing else would hide the hint and the
+    /// voice's picture, and show a Send that sends nothing.
+    private var blank: Bool { text.allSatisfy(\.isWhitespace) }
+
+    /// Fire listens, and goes on until it is told otherwise: an open microphone, or dictation.
+    private var listens: Bool { ["conversation", "dictation"].contains(state.orb.mode) && state.orb.state == "listening" }
+    /// While it listens the wave is always there: in an empty box all of it, and under words a line of its own, with Send.
+    private var line: CGFloat { listens && !blank ? Size.round - 2 : 0 }
+
     private func showWords() {
-        let empty = text.isEmpty
+        let empty = blank
         hint.text = orb.held && orb.shows.state != "sending" ? "Release to send" : state.hint
-        hint.isHidden = !empty
+        hint.isHidden = listens || !empty || text.contains(where: \.isNewline)
         field.accessibilityHint = hint.text
         send.isHidden = empty && !state.files
         send.isEnabled = state.send.on || !empty
         paintSend()
-        let talking = (state.orb.mode == "conversation" && state.orb.state == "listening") || orb.held
-        wave.isHidden = !talking || !send.isHidden
+        wave.isHidden = !listens && (!orb.held || !send.isHidden)
     }
 
     private func paint() {
         overrideUserInterfaceStyle = look.dark ? .dark : .light
         if turned != look.dark {
             turned = look.dark
-            for plate in [modes, names, strip, plusPlate, box, orbPlate] { plate.turn(overrideUserInterfaceStyle) }
+            for plate in [modes, stopPlate, names, strip, plusPlate, box, orbPlate] { plate.turn(overrideUserInterfaceStyle) }
             // The pieces are drawn by their group, and it too keeps the look it had.
             group.effect = nil
             group.effect = BoxPlate.together()
@@ -285,7 +360,7 @@ final class BoxDock: UIView, UITextViewDelegate {
         ground.colour = look.chat
         for view in [modes, names, stop, strip, orb, wave] as [BoxPainted] { view.paint(look) }
         plus.tintColor = look.ink
-        field.textColor = look.ink
+        field.paint(look)
         field.tintColor = look.lit
         field.keyboardAppearance = look.dark ? .dark : .light
         hint.textColor = look.faint.readable(on: look.fill, ink: look.ink)
@@ -301,7 +376,10 @@ final class BoxDock: UIView, UITextViewDelegate {
     }
 
     private func fonts() {
-        field.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .fire(FireLook.Letter.field), compatibleWith: traitCollection)
+        let metrics = UIFontMetrics(forTextStyle: .body)
+        field.font = metrics.scaledFont(for: .fire(FireLook.Letter.field), compatibleWith: traitCollection)
+        field.high = metrics.scaledValue(for: FireLook.Letter.fieldLine, compatibleWith: traitCollection).rounded()
+        field.lines()
         hint.font = field.font
     }
 
@@ -321,11 +399,13 @@ final class BoxDock: UIView, UITextViewDelegate {
     }
 
     private func hold(_ on: Bool) {
+        letsGo = true  // a hold changes the row at once, under the finger
+        defer { letsGo = false }
         strip.reached = false
         strip.isHidden = !on
         orbPlate.isHidden = !orb.lit
         for view in [modes, names] { view.isHidden = on }
-        stop.isHidden = state.stop == nil || holding
+        showStop()
         showWords()
         setNeedsLayout()
     }
@@ -337,7 +417,7 @@ final class BoxDock: UIView, UITextViewDelegate {
     }
 
     /// What the words leave at the field's end for Send.
-    private var end: CGFloat { send.isHidden ? 0 : Size.round }
+    private var end: CGFloat { send.isHidden || line > 0 ? 0 : Size.round }
 
     private var inset: UIEdgeInsets { UIEdgeInsets(top: 0, left: superview?.safeAreaInsets.left ?? 0, bottom: 0, right: superview?.safeAreaInsets.right ?? 0) }
 
@@ -346,13 +426,14 @@ final class BoxDock: UIView, UITextViewDelegate {
     }
 
     private func boxHeight(_ width: CGFloat) -> CGFloat {
-        min(max(Size.round, ceil(wordsHeight(width))), ceil((field.font?.lineHeight ?? 20) * Size.lines) + 24)
+        let edges = field.textContainerInset.top + field.textContainerInset.bottom
+        return min(max(Size.round, ceil(wordsHeight(width))), field.high * Size.lines + edges) + line
     }
 
-    /// Between the modes and Stop, whose place is kept free for it.
+    /// Between the modes and Stop, or the wheel's column while there is no Stop.
     private func namesRoom(_ width: CGFloat) -> (x: CGFloat, width: CGFloat) {
         let start = inset.left + Size.side + modes.width + Size.gap
-        return (start, max(0, width - inset.right - Size.column - Size.gap - Size.round - start))
+        return (start, max(0, width - inset.right - Size.column - (state.stop == nil ? 0 : Size.gap + Size.round) - start))
     }
 
     /// How high the box is at this width: the page leaves it this much room.
@@ -387,16 +468,25 @@ final class BoxDock: UIView, UITextViewDelegate {
         box.frame = CGRect(x: plusPlate.frame.maxX + Size.gap, y: foot - height, width: boxWidth(bounds.width), height: height)
 
         let wide = box.frame.width, edge = (Size.round - Size.send) / 2
-        field.frame = CGRect(x: 0, y: 0, width: wide - end, height: height)
+        words.frame = CGRect(x: 0, y: 0, width: wide - end, height: height - self.line)
+        field.frame = words.bounds
         send.frame = CGRect(x: wide - Size.send - edge, y: height - Size.send - edge, width: Size.send, height: Size.send)
         stop.frame = CGRect(x: right - Size.round, y: upper, width: Size.round, height: Size.round)
+        stopPlate.frame = stop.frame.insetBy(dx: (Size.round - FireLook.Stop.height) / 2, dy: (Size.round - FireLook.Stop.height) / 2)
 
         let side = field.textContainerInset.left + field.textContainer.lineFragmentPadding
-        let line = wide - side - (send.isHidden ? side : Size.round)
-        hint.frame = CGRect(x: side, y: height - Size.round, width: line, height: Size.round)
-        // The wave has what the hint leaves it.
-        let waves = min(Size.wave, line - hint.intrinsicContentSize.width - Size.gap)
-        wave.frame = CGRect(x: side + line - max(0, waves), y: height - Size.round, width: waves < Size.leastWave ? 0 : waves, height: Size.round)
+        let free = wide - side - (send.isHidden ? side : Size.round)
+        hint.frame = CGRect(x: side, y: height - Size.round, width: free, height: Size.round)
+        wave.frame = CGRect(x: 0, y: height - Size.round, width: 0, height: Size.round)
+        if listens {
+            // In the middle of an empty box; beside Send it begins where the words do.
+            let room = send.isHidden ? wide - 2 * Size.gap : send.frame.minX - 2 * Size.gap, full = min(FireLook.Wave.width, room)
+            (wave.frame.origin.x, wave.frame.size.width) = (send.isHidden ? (wide - full) / 2 : min(side - FireLook.Wave.start, Size.gap + room - full), full)
+        } else {
+            // The wave of a held button has what the hint leaves it.
+            let waves = min(Size.wave, free - hint.intrinsicContentSize.width - Size.gap)
+            if waves >= Size.leastWave { (wave.frame.origin.x, wave.frame.size.width) = (side + free - waves, waves) }
+        }
         let near = Size.clear / 2
         orb.reach = UIEdgeInsets(top: near, left: near, bottom: near, right: near)
         orb.stripBottom = strip.frame.maxY - orb.frame.minY
@@ -438,7 +528,7 @@ final class BoxField: UITextView {
         super.init(frame: .zero, textContainer: nil)
         backgroundColor = .clear
         isScrollEnabled = false
-        textContainerInset = UIEdgeInsets(top: 11, left: 11, bottom: 11, right: 7)
+        textContainerInset = UIEdgeInsets(top: 10.5, left: 11, bottom: 11.5, right: 7)  // a line has its spare room over the letters: they stand in the middle
         // The keyboard's grey guesses would stand in the message until taken; the words in it are only the user's.
         inlinePredictionType = .no
         allowsEditingTextAttributes = false
@@ -446,6 +536,84 @@ final class BoxField: UITextView {
     }
 
     required init?(coder: NSCoder) { fatalError("made in code") }
+
+    /// The height of a line: the page's own, whatever letters stand in it.
+    var high: CGFloat = 22
+
+    private var line: [NSAttributedString.Key: Any] {
+        let style = NSMutableParagraphStyle()
+        (style.minimumLineHeight, style.maximumLineHeight) = (high, high)
+        return [.paragraphStyle: style]
+    }
+
+    /// The words to come have that line, and the ink, also beside the light end. A text view forgets it with each new text
+    /// and each move of the caret.
+    func types() { typingAttributes.merge(line.merging([.foregroundColor: ink]) { $1 }) { $1 } }
+
+    private var ink = UIColor.label, faint = UIColor.secondaryLabel
+    /// Where the words stand that may still change.
+    var light: NSRange? { didSet { tone() } }
+
+    func paint(_ look: BoxLook) {
+        (ink, faint) = (look.ink, look.faint.readable(on: look.fill, ink: look.ink))
+        textColor = ink
+        tone()
+    }
+
+    /// Each word in its tone. Touches only those that have another.
+    private func tone() {
+        let all = NSRange(location: 0, length: textStorage.length)
+        let light = light.map { NSIntersectionRange($0, all) } ?? NSRange()
+        var wrong: [(NSRange, UIColor)] = []
+        for (part, colour) in [(NSRange(location: 0, length: light.location), ink), (light, faint),
+                               (NSRange(location: NSMaxRange(light), length: all.length - NSMaxRange(light)), ink)] where part.length > 0 {
+            textStorage.enumerateAttribute(.foregroundColor, in: part) { has, range, _ in
+                if has as? UIColor != colour { wrong.append((range, colour)) }
+            }
+        }
+        guard !wrong.isEmpty else { return }
+        textStorage.beginEditing()
+        for (range, colour) in wrong { textStorage.addAttribute(.foregroundColor, value: colour, range: range) }
+        textStorage.endEditing()
+    }
+
+    /// Every word has it: the ones that came another way are given it. Not while a word is being composed.
+    func lines() {
+        guard textStorage.length > 0, markedTextRange == nil else { return }
+        let all = NSRange(location: 0, length: textStorage.length)
+        var has = NSRange()
+        let style = textStorage.attribute(.paragraphStyle, at: 0, longestEffectiveRange: &has, in: all) as? NSParagraphStyle
+        if style?.minimumLineHeight != high || has != all { textStorage.addAttributes(line, range: all) }
+    }
+
+    /// The nearest place to scroll to where a whole line is at the top.
+    func whole(_ y: CGFloat) -> CGFloat {
+        let most = max(0, contentSize.height - bounds.height)
+        return min(most, max(0, (y / high).rounded() * high))
+    }
+
+    /// The user scrolled away from the caret: words that come leave the view where it is.
+    var away = false
+    func stays() {
+        guard isScrollEnabled, let end = selectedTextRange?.end else { return away = false }
+        away = !bounds.contains(CGPoint(x: bounds.midX, y: caretRect(for: end).midY))
+    }
+
+    private var resting = false
+    /// Scrolled by a finger it goes as the finger says, and stops at a whole line. Scrolled for the caret, which the system
+    /// brings just into sight, the caret's line is whole too.
+    func rest() {
+        guard isScrollEnabled, !resting, !isTracking, !isDragging, !isDecelerating, bounds.height > 0 else { return }
+        resting = true
+        defer { resting = false }
+        var top = whole(contentOffset.y)
+        if !away, let end = selectedTextRange?.end, isFirstResponder || selectedRange.location == text.utf16.count {
+            let at = ((caretRect(for: end).midY - textContainerInset.top) / high).rounded(.down) * high
+            let seen = bounds.height - textContainerInset.top - textContainerInset.bottom
+            top = whole(min(at, max(at + high - seen, top)))
+        }
+        if abs(top - contentOffset.y) > 0.1 { contentOffset.y = top }
+    }
 
     /// Words only, no stickers or Genmoji. Left to itself a text view finds out by putting a picture on the pasteboard,
     /// each time it takes the keyboard.
@@ -492,5 +660,32 @@ final class BoxField: UITextView {
             default: !scalar.properties.isVariationSelector
             }
         }
+    }
+}
+
+/// Where the words are seen. Words that scroll end at a whole line, at the box's inner edges, above and below.
+final class BoxPage: UIView {
+    private let edge = CAGradientLayer()
+    /// How far in the edges are; 0 while all of the words are there.
+    var whole: CGFloat = 0 { didSet { if whole != oldValue { layer.mask = whole > 0 ? edge : nil; setNeedsLayout() } } }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        clipsToBounds = true
+        edge.colors = [UIColor.clear, .clear, .black, .black, .clear, .clear].map(\.cgColor)
+    }
+
+    required init?(coder: NSCoder) { fatalError("made in code") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard whole > 0, bounds.height > 2 * whole else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        edge.frame = bounds
+        // Where nothing is written: over the first line's letters, and under the last line.
+        let high = bounds.height
+        edge.locations = [0, whole, whole + 2, high - whole, high - whole + 3, high].map { NSNumber(value: Double($0 / high)) }
+        CATransaction.commit()
     }
 }

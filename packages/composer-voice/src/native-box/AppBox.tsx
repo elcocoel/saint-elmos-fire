@@ -6,25 +6,28 @@
 // (dictated words, a restored draft, a slash command, the box emptied by Send) goes to the app as a change.
 'use client';
 
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { sessionScopeKey } from '@/lib/sessions/session-scope';
 import { orcaChatEndpoint } from '@/viewmodels/useSwitchBoardVM';
 import { attachFiles, fileIntake } from '../ComposerAttachments';
 import type { FloorViewModel } from '../ChatFloor';
+import { onTentative, tentativeOf } from '../composer-tail';
 import { readSavedDraft, writeDraft } from '../draft-keeper';
 import { useSelectedDraft } from '../draft-store';
 import { withVoiceHome } from '../voice-home';
-import { buildVoiceFlowOpacity, buildVoiceFlowPoints } from '@/shared/control-dock-widgets/VoiceSignalIndicator';
+import { frameLatest } from '@elmo/ui/frame-latest';
 import { heardOf } from '@elmo/transcript/orca-transcript';
 import { setBoxKeeper, takeFront, toApp, useBoxNow, type AppWord, type Caret } from './app-box';
 import { LOOK, modeButton, readDock } from './dock-state';
-import { changeBetween } from './text-change';
+import { caretThrough, changeBetween } from './text-change';
+import { readWave } from './wave';
 import { WordsLink } from './words-link';
 import './app-box.css';
 
 const FIELD = '.se-composer-textarea';
+const DOCK = '[data-widget="control-dock"]';
 /** What the page's dock still shows, over the app's box (app-box.css). */
 const STANDS = '.fm-attach-strip-host, .fm-convert-offer, .se-composer-error';
 const NEAR = 32; // ui-gate-ok: where to look, in CSS pixels over the box
@@ -34,8 +37,6 @@ const FOOT = 64; // ui-gate-ok: a scroll distance in CSS pixels, not a drawn siz
 const HOLD = 7001;
 /** "I have all of yours" waits this long for a change to carry it. */
 const SEEN_MS = 250; // ui-gate-ok: a wait, not a drawn duration
-/** The wave moves with the voice, not with every sample. */
-const LEVEL_MS = 33; // ui-gate-ok: a wait, not a drawn duration
 /** How often a covered box looks whether it is free. */
 const COVERED_MS = 1000; // ui-gate-ok: a wait, not a drawn duration
 /** A kept draft with files comes back once the engine has answered for them (draft-keeper.ts). */
@@ -106,9 +107,10 @@ function Front({ vm, height, under }: { vm: FloorViewModel; height: number | nul
   const latest = useRef({ vm, notify, files, quiet: false, preview: null as string | null });
   latest.current = { vm, notify, files, quiet: !!vm.audioInterruptEndpoint, preview: voiceHere.dictationPreview };
   const doc = useRef<Doc | null>(null);
-  /** The dictated sentence's words are the composer's to rewrite: a caret moved meanwhile waits for its end. */
+  /** The dictated sentence's words are the composer's to rewrite: a caret moved meanwhile waits here for its end, and
+   *  goes with the words until then. */
   const dictated = useRef(false);
-  const waits = useRef<(() => void) | null>(null);
+  const held = useRef<Caret | null>(null);
   const said = useRef('');
   /** The hold was taken back: the words heard in it leave the chat, one still on its way too, until the next hold. */
   const takenBack = useRef(false);
@@ -122,7 +124,7 @@ function Front({ vm, height, under }: { vm: FloorViewModel; height: number | nul
 
   const work = useRef(null as unknown as ReturnType<typeof makeWork>);
   function makeWork() {
-    const dock = () => slot.current?.parentElement?.querySelector('[data-widget="control-dock"]') ?? null;
+    const dock = () => slot.current?.parentElement?.querySelector(DOCK) ?? null;
     const field = () => dock()?.querySelector<HTMLTextAreaElement>(FIELD) ?? null;
     const press = (selector: string) => dock()?.querySelector<HTMLButtonElement>(selector)?.click();
     let seenSoon: ReturnType<typeof setTimeout> | undefined;
@@ -130,21 +132,51 @@ function Front({ vm, height, under }: { vm: FloorViewModel; height: number | nul
       const node = field(), length = doc.current?.link.text.length ?? 0;
       return node && node.value === doc.current?.link.text ? [node.selectionStart, node.selectionEnd] : [length, length];
     };
+    /** The end of the dictated words that may still change, for the app to draw lighter. */
+    const tail = (): Caret | null => {
+      const node = field(), at = node && node.value === doc.current?.link.text ? tentativeOf(node) : null;
+      return at && [at.start, at.end];
+    };
+    let toldTail = '';
+    /** Words for the app, or only "I have all of yours", and always their light end. */
+    const say = (at: Doc, news: object) => {
+      const light = tail();
+      toldTail = JSON.stringify(light);
+      toApp({ word: 'words', doc: at.id, ...news, tail: light });
+    };
+    /** The pause may settle the words as they were. */
+    const tellTail = () => {
+      const at = doc.current;
+      if (!at || words(at) !== at.link.text || JSON.stringify(tail()) === toldTail) return;
+      say(at, at.link.seen);
+    };
     const open = () => {
       const { drafts, draftScope } = latest.current.vm;
       if (doc.current) left.push(doc.current);
       if (left.length > 8) left.shift();
       doc.current = { id: nextDoc++, chat: latest.current.vm.selectedOrcaChatId!, scope: draftScope, link: new WordsLink(drafts.selected(draftScope).value, true) };
       dictated.current = false;
-      toApp({ word: 'open', doc: doc.current.id, chat: doc.current.chat, text: doc.current.link.text, caret: caret() });
+      held.current = null;
+      const light = tail();
+      toldTail = JSON.stringify(light);
+      toApp({ word: 'open', doc: doc.current.id, chat: doc.current.chat, text: doc.current.link.text, caret: caret(), tail: light });
     };
     /** What the page wrote itself goes to the app. */
     const tell = (at: Doc, now: string) => {
       if (now === at.link.text) return;
-      const [start, end] = field()?.value === now ? [field()!.selectionStart, field()!.selectionEnd] : [now.length, now.length];
+      const there: Caret = field()?.value === now ? [field()!.selectionStart, field()!.selectionEnd] : [now.length, now.length];
       dictated.current = !!latest.current.preview;
       clearTimeout(seenSoon);
-      toApp({ word: 'words', doc: at.id, ...at.link.made(changeBetween(at.link.text, now, end)), caret: [start, end] });
+      const change = changeBetween(at.link.text, now, there[1]);
+      held.current &&= caretThrough(held.current, change);
+      say(at, { ...at.link.made(change), caret: held.current ?? there });
+    };
+    /** The caret the user left somewhere while the sentence was written. */
+    const putHeld = () => {
+      const place = held.current, node = field();
+      held.current = null;
+      if (!place || !node || node.value !== doc.current?.link.text) return;
+      if (place[0] !== node.selectionStart || place[1] !== node.selectionEnd) typeInto(node, node.value, place);
     };
     const words = (at: Doc) => latest.current.vm.drafts.selected(at.scope).value;
     const hearWords = (word: Extract<AppWord, { word: 'words' }>) => {
@@ -158,12 +190,12 @@ function Front({ vm, height, under }: { vm: FloorViewModel; height: number | nul
           const place = word.caret.map((one) => at.link.placed(one, word.seen)) as Caret;
           const node = field();
           dictated.current = false;
-          waits.current = null;
+          held.current = null;
           if (node) typeInto(node, at.link.text, place);
           if (words(at) !== at.link.text) write(latest.current.vm.drafts, at, at.link.text);
         }
         clearTimeout(seenSoon);
-        seenSoon = setTimeout(() => { if (at === doc.current) toApp({ word: 'words', doc: at.id, ...at.link.seen }); }, SEEN_MS);
+        seenSoon = setTimeout(() => { if (at === doc.current) say(at, at.link.seen); }, SEEN_MS);
       } catch {
         open(); // the two ends no longer agree: begin again from the page's draft
       }
@@ -179,20 +211,15 @@ function Front({ vm, height, under }: { vm: FloorViewModel; height: number | nul
           tell(at, words(at));
           if (node.value !== at.link.text) break;
           const place = word.caret.map((one) => at.link.placed(one, word.seen)) as Caret;
-          const text = node.value;
-          const put = () => { // unless the words moved on meanwhile: then the caret went with them
-            if (at !== doc.current || field() !== node || node.value !== text) return;
-            if (place[0] !== node.selectionStart || place[1] !== node.selectionEnd) typeInto(node, text, place);
-          };
-          waits.current = dictated.current ? put : null;
-          if (!dictated.current) put();
+          held.current = place;
+          if (!dictated.current) putHeld();
           break;
         }
         case 'send':
           if (word.doc !== at?.id) break;
           flushSync(() => {});
           press('.se-composer-send');
-          toApp({ word: 'words', doc: at.id, ...at.link.seen });
+          say(at, at.link.seen);
           break;
         case 'return': {
           const node = field();
@@ -244,7 +271,14 @@ function Front({ vm, height, under }: { vm: FloorViewModel; height: number | nul
         default:
       }
     };
-    return { dock, open, hear, tell: () => { if (doc.current) tell(doc.current, words(doc.current)); }, stop: () => clearTimeout(seenSoon) };
+    const letGo = () => {
+      const at = doc.current;
+      if (!at || !held.current || dictated.current) return;
+      flushSync(() => {});
+      tell(at, words(at));
+      putHeld();
+    };
+    return { open, hear, tellTail, letGo, tell: () => { if (doc.current) tell(doc.current, words(doc.current)); }, stop: () => clearTimeout(seenSoon) };
   }
   work.current ??= makeWork();
 
@@ -273,8 +307,7 @@ function Front({ vm, height, under }: { vm: FloorViewModel; height: number | nul
   useEffect(() => {
     if (voiceHere.dictationPreview) return;
     dictated.current = false;
-    waits.current?.();
-    waits.current = null;
+    queueMicrotask(() => work.current.letGo()); // the composer writes its last words in this same turn: they go first
   }, [voiceHere.dictationPreview]);
 
   // It outlives this pane: letters and files on their way when a chat is left still reach it.
@@ -294,40 +327,61 @@ function Front({ vm, height, under }: { vm: FloorViewModel; height: number | nul
   }, [vm.drafts]);
 
   // What the dock shows, for the app to show.
+  const dock = useDock(slot);
   useEffect(() => {
+    if (!dock) return;
     const look = () => {
-      const node = work.current.dock();
-      if (!node) return;
-      const now = JSON.stringify(readDock(node, latest.current));
+      const now = JSON.stringify(readDock(dock, latest.current));
       if (now === said.current) return;
       said.current = now;
       toApp({ word: 'state', ...JSON.parse(now) });
     };
     said.current = '';
     look();
-    const node = work.current.dock();
-    return node ? watchDock(node, look) : undefined;
-  }, [chat, shown, files, !!vm.audioInterruptEndpoint, !!vm.selectedView]);
+    return watchDock(dock, look);
+  }, [dock, chat, shown, files, !!vm.audioInterruptEndpoint, !!vm.selectedView]);
 
-  // The voice, as Fire's own wave draws it: only while there is one.
+  // The light end of the dictated words, also when it alone changes. After the composer has put the caret there too.
+  useEffect(() => {
+    const field = dock?.querySelector<HTMLTextAreaElement>(FIELD);
+    return field ? onTentative(field, () => queueMicrotask(() => work.current.tellTail())) : undefined;
+  }, [dock]);
+
+  // The voice, as Fire's own wave draws it: only while there is one, and once a frame, as that one is drawn.
   const { voiceSignal, isListening } = voiceHere;
   useEffect(() => {
-    if (!shown || !isListening) return;
-    let at = 0;
-    const tell = () => {
-      const now = performance.now();
-      if (now - at < LEVEL_MS) return;
-      at = now;
-      const { trail } = voiceSignal.getSnapshot();
-      toApp({ word: 'level', wave: buildVoiceFlowPoints(trail).map(({ y }) => Math.round(y * 100) / 100), part: buildVoiceFlowOpacity(trail) });
-    };
-    const out = voiceSignal.subscribe(tell);
-    return () => { out(); toApp({ word: 'level', wave: [], part: 0 }); };
-  }, [shown, isListening, voiceSignal]);
+    if (!shown || !isListening || !dock) return;
+    let told = '';
+    const tellFrame = frameLatest<null>(() => {
+      const now = readWave(dock, voiceSignal.getSnapshot().trail), next = JSON.stringify(now);
+      if (next !== told) { told = next; toApp({ word: 'level', ...now }); }
+      if (now.long !== 1) tellFrame.push(null); // the line is on its way to the centre, or back, between two samples too
+    });
+    const out = voiceSignal.subscribe(() => tellFrame.push(null));
+    return () => { out(); tellFrame.cancel(); toApp({ word: 'level', wave: [], part: 0 }); };
+  }, [shown, isListening, voiceSignal, dock]);
 
-  usePlace(slot, shown);
+  usePlace(slot, shown, dock);
   useUnder(slot, shown && under);
   return <div ref={slot} className="fm-app-box" data-under={shown && under ? '' : undefined} aria-hidden="true" style={shown ? { height } : undefined} hidden={!shown} />;
+}
+
+/**
+ * The page's dock beside this slot. Another takes its place when the chat's live journal arrives, a moment after the page
+ * is there (ChatFloor.tsx, ActiveFoot): one that watched the first dock would show a microphone that never goes on.
+ */
+function useDock(slot: { current: HTMLDivElement | null }): HTMLElement | null {
+  const [dock, setDock] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const column = slot.current?.parentElement;
+    if (!column) return;
+    const find = () => setDock(column.querySelector<HTMLElement>(DOCK));
+    find();
+    const tree = new MutationObserver(find);
+    tree.observe(column, { childList: true });
+    return () => tree.disconnect();
+  }, []);
+  return dock;
 }
 
 /**
@@ -376,7 +430,7 @@ function useUnder(slot: { current: HTMLDivElement | null }, on: boolean): void {
 }
 
 /** Where the app's box stands, the colours it takes, and whether something of the page lies over its place. */
-function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean): void {
+function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean, dock: HTMLElement | null): void {
   useLayoutEffect(() => {
     const node = slot.current;
     if (!shown || !node) return;
@@ -389,15 +443,7 @@ function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean): voi
     let again: ReturnType<typeof setTimeout> | undefined;
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const scheme = window.matchMedia('(prefers-color-scheme: dark)');
-    /** The page's dock, out of sight: its height changes with what it still shows over the box. */
-    let dock: HTMLElement | null = null;
     const place = () => {
-      const next = node.parentElement?.querySelector<HTMLElement>('[data-widget="control-dock"]') ?? null;
-      if (next !== dock) {
-        if (dock) size.unobserve(dock);
-        dock = next;
-        if (dock) size.observe(dock);
-      }
       // While typing the box stands on the keyboard, which the app sees itself. Measured as laid out: the keyboard's
       // movement only draws the box elsewhere.
       if (shell && !root.hasAttribute('data-keyboard')) {
@@ -433,6 +479,7 @@ function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean): voi
     const size = new ResizeObserver(soon);
     size.observe(node);
     if (shell) size.observe(shell);
+    if (dock) size.observe(dock); // out of sight: its height changes with what it still shows over the box
     const theme = new MutationObserver(soon);
     theme.observe(root, { attributes: true });
     const over = new MutationObserver(around);
@@ -450,5 +497,5 @@ function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean): voi
       clearTimeout(again);
       probe.remove();
     };
-  }, [shown]);
+  }, [shown, dock]);
 }

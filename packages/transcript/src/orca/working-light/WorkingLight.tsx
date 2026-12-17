@@ -74,6 +74,9 @@ export function WorkingLight({ on }: { on: boolean }) {
   );
 }
 
+/** The app's box fades the chat out over its upper row (apps/ios, BoxFade), and the light's straight foot with it. */
+const APP_FADE = 60; // ui-gate-ok: the app's own points, as CSS pixels
+
 /**
  * Keep the light's box on the top edge of the pane's composer (its dock), or on the pane's bottom edge when there is
  * none: `--fm-light-under` is how far the box stands off the pane's bottom (orca-theme.css). The dock comes with the pane's selection and grows with the composer, so both are followed.
@@ -84,9 +87,10 @@ function standOnComposer(box: HTMLElement, body: HTMLElement): () => void {
   const place = () => {
     // Where the composer stands, not where it is drawn while it moves with a phone's keyboard (side-pane/typing-motion.ts).
     let moved = 0;
-    const foot = app?.hasAttribute('data-under') ? app : dock; // a box of glass has the chat under what stands over it
+    const glass = !!app?.hasAttribute('data-under'); // a box of glass has the chat under what stands over it
+    const foot = glass ? app : dock;
     for (let node = foot; node && node !== body; node = node.parentElement) moved += new DOMMatrixReadOnly(getComputedStyle(node).transform).m42;
-    const under = foot ? Math.max(0, body.getBoundingClientRect().bottom - foot.getBoundingClientRect().top + moved) : 0;
+    const under = foot ? Math.max(0, body.getBoundingClientRect().bottom - foot.getBoundingClientRect().top + moved - (glass ? APP_FADE : 0)) : 0;
     box.style.setProperty('--fm-light-under', `${under}px`);
   };
   const size = new ResizeObserver(place);

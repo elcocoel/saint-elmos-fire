@@ -27,12 +27,13 @@ enum FireLook {
     }
 
     enum Size {
-        static let modeIcon: CGFloat = 12
-        static let sendIcon: CGFloat = 20
-        static let plusIcon: CGFloat = 20
+        static let modeIcon: CGFloat = 17
+        static let sendIcon: CGFloat = 22
+        static let plusIcon: CGFloat = 24
+        static let menuIcon: CGFloat = 20
         static let voiceDown: CGFloat = 12
         static let modelDown: CGFloat = 10.4
-        static let rowIcon: CGFloat = 14
+        static let signIcon: CGFloat = 17
     }
 
     enum Wheel {
@@ -96,6 +97,7 @@ enum FireLook {
     /// The listening wave: its box, and where its line runs in it.
     enum Wave {
         static let width: CGFloat = 160, height: CGFloat = 32, start: CGFloat = 4, run: CGFloat = 152, flat: CGFloat = 0.7
+        static let eases: Double = 0.24
         static let line = Ink("border-subtle"), ink = Ink("text-secondary")
     }
 }

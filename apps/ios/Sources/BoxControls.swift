@@ -68,7 +68,8 @@ final class BoxModes: BoxPlate, BoxPainted {
 final class BoxNames: BoxPlate, BoxPainted {
     /// What goes first where there is little room: how hard the model thinks, the voice's language, the chevrons, the
     /// voice's name for Fire's sign of a voice with the model's short name (as Fire's own narrow row). Where two fingers'
-    /// widths don't fit, one button asks which of the two.
+    /// widths don't fit, one button asks which of the two. While a reply is read aloud the room is for "Stop audio": the
+    /// model's name is there only if its short form is, whole.
     enum Short: Int, Comparable, CaseIterable {
         case none, effort, code, downs, sign, one
         static func < (a: Short, b: Short) -> Bool { a.rawValue < b.rawValue }
@@ -78,19 +79,22 @@ final class BoxNames: BoxPlate, BoxPainted {
     /// What a button shows. It is given to the button only when it is another.
     private struct Face: Equatable {
         var line: NSAttributedString, icon: FireLook.Icon?, size: CGFloat = 0, gap: CGFloat = 0, colour: UIColor
+        var lead = BoxNames.lead, trail = BoxNames.trail
 
         /// As wide as the button makes itself for it (BoxTests), worked out without touching the button.
         @MainActor var width: CGFloat {
             let dots = max(1, UITraitCollection.current.displayScale), whole = { (side: CGFloat) in ceil(side * dots) / dots }
-            return max(44, ceil(BoxNames.lead + whole(line.size().width) + (icon == nil ? 0 : gap + whole(size)) + BoxNames.trail))
+            return max(44, ceil(lead + whole(line.size().width) + (icon == nil ? 0 : gap + whole(size)) + trail))
         }
     }
 
     private static let lead: CGFloat = 9, trail: CGFloat = 8
+    /// Beside the voice's sign, which brings its own room, the short name has the least of it: it is whole more often.
+    private static let near: CGFloat = 7
     private var look = BoxLook()
     private var said: (model: BoxWord.State.Model?, voice: BoxWord.State.Voice?, quiet: Bool) = (nil, nil, false)
     private var short = Short.none
-    private var room: CGFloat = 0
+    private(set) var room: CGFloat = 0
     private var drawn: (model: Face?, voice: Face?) = (nil, nil)
     private(set) var wide: (model: CGFloat, voice: CGFloat) = (0, 0)
     var press: (String) -> Void = { _ in }
@@ -136,11 +140,13 @@ final class BoxNames: BoxPlate, BoxPainted {
     }
 
     private func modelFace(_ short: Short) -> Face {
-        Face(line: modelLine(short), icon: short < .downs ? .down : nil, size: FireLook.Size.modelDown, gap: FireLook.Letter.labelGap, colour: look.soft)
+        var face = Face(line: modelLine(short), icon: short < .downs ? .down : nil, size: FireLook.Size.modelDown, gap: FireLook.Letter.labelGap, colour: look.soft)
+        if short == .sign, !said.quiet, said.voice != nil { (face.lead, face.trail) = (Self.near, 0) }
+        return face
     }
 
     private func voiceFace(_ short: Short) -> Face {
-        if short >= .sign, !said.quiet { return Face(line: NSAttributedString(), icon: .voice, size: FireLook.Size.rowIcon, colour: look.soft) }
+        if short >= .sign, !said.quiet { return Face(line: NSAttributedString(), icon: .voice, size: FireLook.Size.signIcon, colour: look.soft) }
         return Face(line: voiceLine(short), icon: short < .downs && !said.quiet ? .down : nil, size: FireLook.Size.voiceDown, gap: FireLook.Letter.captionGap, colour: look.soft)
     }
 
@@ -154,22 +160,22 @@ final class BoxNames: BoxPlate, BoxPainted {
             style.imagePadding = face.gap
         }
         style.baseForegroundColor = face.colour
-        style.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: lead, bottom: 0, trailing: trail)
+        style.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: face.lead, bottom: 0, trailing: face.trail)
         return style
     }
 
     /// The widths of the two in this form; 0 for one that isn't there.
     private func widths(_ short: Short) -> (model: CGFloat, voice: CGFloat) {
         let model = said.model == nil ? 0 : modelFace(short).width
-        let none = (said.voice == nil && !said.quiet) || (short == .one && said.model != nil)
-        return (model, none ? 0 : voiceFace(short).width)
+        if said.quiet { return (short == .one ? 0 : model, voiceFace(short).width) }
+        return (model, said.voice == nil || (short == .one && said.model != nil) ? 0 : voiceFace(short).width)
     }
 
     /// The longest form that fits the room; a name still too long for it ends in dots.
     private func fitting() -> Short {
         Short.allCases.first { next in
             let wide = widths(next)
-            return wide.model + wide.voice <= room || (next == .sign && room >= 88)
+            return wide.model + wide.voice <= room || (next == .sign && room >= 88 && !said.quiet)
         } ?? .one
     }
 
@@ -180,15 +186,15 @@ final class BoxNames: BoxPlate, BoxPainted {
         if faces.model != drawn.model { model.configuration = Self.style(faces.model) }
         if faces.voice != drawn.voice { voice.configuration = Self.style(faces.voice) }
         drawn = (faces.model, faces.voice)
-        let one = short == .one && said.model != nil && (said.voice != nil || said.quiet)
+        let one = short == .one && said.model != nil && said.voice != nil && !said.quiet
         if model.showsMenuAsPrimaryAction != one {
             model.showsMenuAsPrimaryAction = one
             model.menu = one ? which : nil
         }
-        model.accessibilityLabel = one ? [said.model?.name, said.quiet ? "Stop audio" : said.voice?.name].compactMap { $0 }.joined(separator: ", ") : said.model?.name
+        model.accessibilityLabel = one ? [said.model?.name, said.voice?.name].compactMap { $0 }.joined(separator: ", ") : said.model?.name
         voice.accessibilityLabel = said.quiet ? "Stop audio" : said.voice?.name
-        model.isHidden = said.model == nil
-        voice.isHidden = (said.voice == nil && !said.quiet) || (short == .one && !model.isHidden)
+        model.isHidden = wide.model == 0
+        voice.isHidden = wide.voice == 0
         contentView.isHidden = model.isHidden && voice.isHidden
         setNeedsLayout()
     }
@@ -198,10 +204,16 @@ final class BoxNames: BoxPlate, BoxPainted {
         UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] done in
             guard let self else { return done([]) }
             let model = UIAction(title: said.model?.text ?? "") { [weak self] _ in self?.press("model") }
-            let quiet = said.quiet
-            let voice = UIAction(title: quiet ? "Stop audio" : said.voice?.text ?? "", image: FireLook.Icon.voice.image(FireLook.Size.plusIcon)) { [weak self] _ in self?.press(quiet ? "quiet" : "voice") }
+            let voice = UIAction(title: said.voice?.text ?? "", image: FireLook.Icon.voice.image(FireLook.Size.menuIcon)) { [weak self] _ in self?.press("voice") }
             done([model, voice])
         }])
+    }
+
+    /// The names give way to their other form as the piece takes its new width.
+    func fades() {
+        let fade = CATransition()
+        (fade.type, fade.duration) = (.fade, 0.25)
+        contentView.layer.add(fade, forKey: "names")
     }
 
     /// Never from a layout pass: it changes the buttons.
@@ -222,8 +234,12 @@ final class BoxNames: BoxPlate, BoxPainted {
         let spare = bounds.width - m - v
         // Room over is shared; too little is taken from the model's name.
         let left = v == 0 ? bounds.width : m == 0 ? 0 : spare >= 0 ? m + spare / 2 : bounds.width - v
-        model.frame = CGRect(x: 0, y: 0, width: left, height: bounds.height)
-        voice.frame = CGRect(x: left, y: 0, width: bounds.width - left, height: bounds.height)
+        // The piece takes its new width; the names are at once where they belong in it, and fade.
+        UIView.performWithoutAnimation {
+            model.frame = CGRect(x: 0, y: 0, width: left, height: bounds.height)
+            voice.frame = CGRect(x: left, y: 0, width: bounds.width - left, height: bounds.height)
+            for view in [model, voice] { view.layoutIfNeeded() }
+        }
     }
 }
 
@@ -241,7 +257,8 @@ final class BoxStop: UIControl, BoxPainted {
     }
 
     required init?(coder: NSCoder) { fatalError("made in code") }
-    override var isEnabled: Bool { didSet { alpha = isEnabled ? 1 : FireLook.Stop.off } }
+    var standing: CGFloat { isEnabled ? 1 : FireLook.Stop.off }
+    override var isEnabled: Bool { didSet { if isEnabled != oldValue, alpha > 0 { alpha = standing } } }
     override var isHighlighted: Bool { didSet { mark.alpha = isHighlighted ? 0.6 : 1 } }
 
     func paint(_ look: BoxLook) {
@@ -270,8 +287,8 @@ final class BoxStrip: BoxPlate, BoxPainted {
 
     init() {
         super.init()
-        cross.image = FireLook.Icon.cross.image(FireLook.Size.rowIcon)
-        arrow.image = FireLook.Icon.send.image(FireLook.Size.rowIcon)
+        cross.image = FireLook.Icon.cross.image(FireLook.Size.signIcon)
+        arrow.image = FireLook.Icon.send.image(FireLook.Size.signIcon)
         word.text = "Slide up here to cancel"
         word.font = .fire(FireLook.Letter.item)
         word.adjustsFontSizeToFitWidth = true
@@ -305,56 +322,81 @@ final class BoxStrip: BoxPlate, BoxPainted {
 
 /// Fire's listening wave: the page says where its line runs, this draws it.
 final class BoxWave: UIView, BoxPainted {
-    struct Said: Equatable { var points: [CGFloat] = [], part: CGFloat = 0 }
+    struct Said: Equatable {
+        var points: [CGFloat] = [], part: CGFloat = 0
+        /// The line's length about its centre as a pause runs out, how faded it is then, and the colour Voice ID gives it.
+        var long: CGFloat = 1, shade: CGFloat = 1, ink: UIColor?
+    }
 
-    private let lines = CAShapeLayer(), path = CAShapeLayer(), fading = CAGradientLayer()
+    /// Drawn in Fire's own box for it, and pressed flat as a whole, strokes too, as the page does.
+    private let drawn = CALayer(), lines = CAShapeLayer(), path = CAShapeLayer(), fading = CAGradientLayer()
+    private var ink = UIColor.clear
     var said = Said() { didSet { if said != oldValue, !isHidden { draw() } } }
     override var isHidden: Bool { didSet { if !isHidden { draw() } } }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
-        for line in [lines, path] { (line.fillColor, line.lineWidth) = (nil, 1) }
+        drawn.bounds = CGRect(x: 0, y: 0, width: FireLook.Wave.width, height: FireLook.Wave.height)
+        for line in [lines, path] { (line.fillColor, line.lineWidth, line.frame) = (nil, 1, drawn.bounds) }
         path.strokeColor = UIColor.black.cgColor
-        (fading.startPoint, fading.endPoint) = (CGPoint(x: 0, y: 0.5), CGPoint(x: 1, y: 0.5))
+        fading.frame = drawn.bounds
+        let end = { (x: CGFloat) in CGPoint(x: x / FireLook.Wave.width, y: 0.5) }
+        (fading.startPoint, fading.endPoint) = (end(FireLook.Wave.start), end(FireLook.Wave.start + FireLook.Wave.run))
         fading.locations = [0, 0.25, 0.75, 1]
         fading.mask = path
-        layer.addSublayer(lines)
-        layer.addSublayer(fading)
+        drawn.addSublayer(lines)
+        drawn.addSublayer(fading)
+        layer.addSublayer(drawn)
     }
 
     required init?(coder: NSCoder) { fatalError("made in code") }
 
     func paint(_ look: BoxLook) {
         lines.strokeColor = look[FireLook.Wave.line].cgColor
-        let ink = look[FireLook.Wave.ink], none = ink.withAlphaComponent(0)
-        fading.colors = [none, ink, ink, none].map(\.cgColor)
+        ink = look[FireLook.Wave.ink]
+        draw()
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        fading.frame = bounds
         draw()
     }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        for layer in [drawn, lines, path, fading] { layer.contentsScale = max(1, traitCollection.displayScale) }
+    }
+
     private func draw() {
-        (lines.isHidden, fading.isHidden) = (bounds.width == 0, bounds.width == 0)
-        let wide = bounds.width / FireLook.Wave.width, half = FireLook.Wave.height / 2
-        let x = { (part: CGFloat) in (FireLook.Wave.start + part * FireLook.Wave.run) * wide }
+        let middle = FireLook.Wave.height / 2
+        let x = { (part: CGFloat) in FireLook.Wave.start + part * FireLook.Wave.run }
         let points = said.points.count < 2 ? [] : said.points.enumerated().map { i, y in
-            CGPoint(x: x(CGFloat(i) / CGFloat(said.points.count - 1)), y: bounds.midY + (y - half) * FireLook.Wave.flat)
+            CGPoint(x: x(CGFloat(i) / CGFloat(said.points.count - 1)), y: y)
         }
         let still = UIAccessibility.isReduceMotionEnabled, rest = CGMutablePath()
-        rest.move(to: CGPoint(x: x(0), y: bounds.midY))
-        rest.addLine(to: CGPoint(x: x(1), y: bounds.midY))
+        rest.move(to: CGPoint(x: x(0), y: middle))
+        rest.addLine(to: CGPoint(x: x(1), y: middle))
         for point in points where !still {
             rest.move(to: point)
-            rest.addLine(to: CGPoint(x: point.x, y: bounds.midY))
+            rest.addLine(to: CGPoint(x: point.x, y: middle))
         }
+        let ink = said.ink ?? ink, none = ink.withAlphaComponent(0)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        drawn.isHidden = bounds.width == 0
+        drawn.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        // As wide as Fire draws it, in the middle of its room; narrower only where that is less.
+        drawn.setAffineTransform(CGAffineTransform(scaleX: max(0.001, min(1, bounds.width / FireLook.Wave.width) * said.long), y: FireLook.Wave.flat))
+        drawn.opacity = Float(said.shade)
         lines.path = rest
         path.path = still ? nil : FirePath.wave(points)
+        fading.colors = [none, ink, ink, none].map(\.cgColor)
+        CATransaction.commit()
+        // How much of it is seen follows a little later, as there.
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(FireLook.Wave.eases)
+        CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeInEaseOut))
         fading.opacity = Float(said.part)
         CATransaction.commit()
     }

@@ -6,6 +6,7 @@
 //
 // Who says what (apps/ios/Sources/BoxBridge.swift answers; both lists are closed):
 //   page → app  hello · show · open · words · away · hide · place · look · state · level · covered · blur
+//              (words, open: `tail` is where the dictated words stand that may still change, or null)
 //   app → page  hello · ready · words · caret · send · return · paste · orb · hold · mode · press · typing · touch · again · keep · file
 // The page asks for the box (show); the app makes it and says how high it is, and whether the chat runs on under it (ready); only then does the page give up
 // its own, and the app shows its box once the page has said where (place). Two boxes are never drawn, nor none.

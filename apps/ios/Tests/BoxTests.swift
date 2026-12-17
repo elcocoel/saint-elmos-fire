@@ -262,6 +262,186 @@ final class BoxTests: XCTestCase {
         }
     }
 
+    /// Words that come as they are spoken, in pieces: each line has the same height, and where they scroll the top line and
+    /// the last are whole.
+    func testALongTextIsSeenInWholeLines() throws {
+        let (box, bridge) = box(), dock = bridge.dock
+        bridge.heard(state(stop: false))
+        bridge.heard(["word": "show"])
+        bridge.heard(["word": "open", "doc": 1, "chat": "a", "text": "", "caret": [0, 0]])
+        bridge.heard(["word": "place", "foot": 30.0])
+        box.layoutIfNeeded()
+        func all(_ view: UIView) -> [UIView] { view.subviews.flatMap { [$0] + all($0) } }
+        let field = try XCTUnwrap(all(dock).first { $0 is BoxField } as? BoxField)
+        var said = ""
+        for piece in 0..<24 {
+            let next = said + (said.isEmpty ? "" : " ") + "lamps in the hall"
+            dock.change(.between(said, next), to: next, caret: NSRange(location: next.utf16.count, length: 0))
+            said = next
+            box.layoutIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.03))
+            let edges = field.textContainerInset.top + field.textContainerInset.bottom
+            let lines = (field.contentSize.height - edges) / field.high
+            XCTAssertEqual(lines, lines.rounded(), accuracy: 0.02, "\(piece): \(field.contentSize.height), lines of \(field.high)")
+            let top = field.contentOffset.y / field.high
+            XCTAssertEqual(top, top.rounded(), accuracy: 0.02, "\(piece): begins at \(field.contentOffset.y)")
+        }
+        XCTAssertTrue(field.isScrollEnabled)
+        XCTAssertEqual(field.bounds.height, field.high * 6 + 22, accuracy: 0.5, "six lines")
+        XCTAssertEqual(field.contentOffset.y, field.contentSize.height - field.bounds.height, accuracy: 1, "the last words are in sight")
+    }
+
+    /// The end of a dictated phrase that may still change is lighter. Only its tone: the words, a selection and what the
+    /// user types stay as they are, and a Fire that says nothing of it has every word in ink.
+    func testTheWordsThatMayStillChangeAreLighter() throws {
+        let (box, bridge) = box(), dock = bridge.dock
+        bridge.heard(state(stop: false))
+        bridge.heard(["word": "show"])
+        bridge.heard(["word": "open", "doc": 1, "chat": "a", "text": "", "caret": [0, 0]])
+        bridge.heard(["word": "place", "foot": 30.0])
+        box.layoutIfNeeded()
+        func all(_ view: UIView) -> [UIView] { view.subviews.flatMap { [$0] + all($0) } }
+        let field = try XCTUnwrap(all(dock).first { $0 is BoxField } as? BoxField)
+        func light() -> String {
+            let ink = field.textStorage.length > 0 ? dock.look.ink : nil
+            var out = ""
+            field.textStorage.enumerateAttribute(.foregroundColor, in: NSRange(location: 0, length: field.textStorage.length)) { has, range, _ in
+                if has as? UIColor != ink { out += (field.text as NSString).substring(with: range) }
+            }
+            return out
+        }
+        func words(_ n: Int, _ change: Any, _ caret: [Int], _ more: [String: Any] = [:]) {
+            bridge.heard(["word": "words", "doc": 1, "n": n, "seen": 0, "change": change, "caret": caret].merging(more) { $1 })
+        }
+        words(0, ["Turn on the"], [11, 11])
+        XCTAssertEqual(light(), "", "an older Fire")
+        words(1, [11, " hall lamp"], [21, 21], ["tail": [12, 21]])
+        XCTAssertEqual(light(), "hall lamp")
+        XCTAssertEqual(field.selectedRange, NSRange(location: 21, length: 0))
+        words(2, [17, "light", -4], [5, 7], ["tail": [17, 22]])
+        XCTAssertEqual(field.text, "Turn on the hall light")
+        XCTAssertEqual(light(), "light")
+        XCTAssertEqual(field.selectedRange, NSRange(location: 5, length: 2), "the user's selection")
+        // The user types before it, and the page has not heard of it yet.
+        field.selectedRange = NSRange(location: 0, length: 0)
+        field.types()
+        field.insertText("So ")
+        XCTAssertEqual(light(), "light")
+        words(3, [22, " now"], [26, 26], ["tail": [17, 26]])
+        XCTAssertEqual(field.text, "So Turn on the hall light now")
+        XCTAssertEqual(light(), "light now")
+        XCTAssertEqual(field.selectedRange, NSRange(location: 3, length: 0))
+        let same = dock.look
+        dock.look = same
+        XCTAssertEqual(light(), "light now", "in another theme too")
+        words(4, NSNull(), [0, 0], ["tail": NSNull()])
+        XCTAssertEqual(field.text, "So Turn on the hall light now")
+        XCTAssertEqual(light(), "", "settled as they were")
+        XCTAssertEqual(field.selectedRange, NSRange(location: 3, length: 0))
+    }
+
+    /// A kept draft of spaces and empty lines is no message: no Send, and the hint as in an empty box.
+    func testABlankTextIsNoMessage() throws {
+        let (box, bridge) = box(), dock = bridge.dock
+        bridge.heard(state(stop: false))
+        bridge.heard(["word": "show"])
+        bridge.heard(["word": "open", "doc": 1, "chat": "a", "text": "", "caret": [0, 0]])
+        func all(_ view: UIView) -> [UIView] { view.subviews.flatMap { [$0] + all($0) } }
+        let send = try XCTUnwrap(all(dock).first { $0.accessibilityIdentifier == "box.send" })
+        for (text, gone) in [("", true), ("  ", true), ("\n\n", true), ("a", false), (" a\n", false)] {
+            dock.write(text, caret: nil, takes: true)
+            box.layoutIfNeeded()
+            XCTAssertEqual(send.isHidden, gone, text.debugDescription)
+        }
+    }
+
+    /// Without Stop its room is the names'; with it, the piece ends before it.
+    func testTheNamesHaveTheRoomThatIsThere() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        let (box, bridge) = box(), dock = bridge.dock
+        bridge.heard(["word": "show"])
+        bridge.heard(["word": "open", "doc": 1, "chat": "a", "text": "", "caret": [0, 0]])
+        func all(_ view: UIView) -> [UIView] { view.subviews.flatMap { [$0] + all($0) } }
+        let names = try XCTUnwrap(all(dock).first { $0 is BoxNames }), stop = try XCTUnwrap(all(dock).first { $0 is BoxStop })
+        var wide: [CGFloat] = []
+        for there in [false, true, false] {
+            bridge.heard(state(short: "Opus 5.5", stop: there))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+            box.layoutIfNeeded()
+            XCTAssertEqual(stop.isHidden, !there)
+            if there { XCTAssertLessThan(names.frame.maxX, stop.frame.minX) } else { XCTAssertEqual(names.frame.maxX, stop.frame.maxX, accuracy: 0.5) }
+            wide.append(names.frame.width)
+        }
+        XCTAssertEqual(wide[0], wide[2])
+        XCTAssertEqual(wide[0] - wide[1], 52, accuracy: 0.5)
+    }
+
+    /// While Fire listens its wave is there, at the Mac's own width where that fits: in the middle of an empty box, and under
+    /// words on a line of its own with Send, the words over the whole width. No piece lies on another.
+    func testTheWaveHasItsOwnLineUnderWords() throws {
+        func all(_ view: UIView) -> [UIView] { view.subviews.flatMap { [$0] + all($0) } }
+        for (width, mode) in [(375.0, "dictation"), (428, "dictation"), (428, "conversation")] {
+            let (box, bridge) = box(), dock = bridge.dock
+            box.frame.size.width = width
+            bridge.heard(["word": "show"])
+            bridge.heard(["word": "open", "doc": 1, "chat": "a", "text": "", "caret": [0, 0]])
+            bridge.heard(["word": "place", "foot": 30.0])
+            var said = state(stop: false)
+            said["orb"] = ["mode": mode, "state": "listening", "name": "Listening", "on": true, "slash": false, "transcribing": false]
+            bridge.heard(said)
+            let wave = try XCTUnwrap(all(dock).first { $0 is BoxWave }), field = try XCTUnwrap(all(dock).first { $0 is BoxField })
+            let send = try XCTUnwrap(all(dock).first { $0.accessibilityIdentifier == "box.send" }), plate = try XCTUnwrap(wave.superview)
+            for text in ["", "a line", String(repeating: "many words over many lines ", count: 30)] {
+                dock.write(text, caret: nil, takes: true)
+                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+                box.layoutIfNeeded()
+                XCTAssertFalse(wave.isHidden, "\(width) \(mode)")
+                XCTAssertLessThanOrEqual(wave.frame.width, FireLook.Wave.width)
+                XCTAssertGreaterThanOrEqual(wave.frame.minX, 0)
+                XCTAssertEqual(wave.frame.maxY, plate.bounds.height, accuracy: 0.5)
+                if text.isEmpty {
+                    XCTAssertTrue(send.isHidden)
+                    XCTAssertEqual(wave.frame.midX, plate.bounds.midX, accuracy: 0.5)
+                } else {
+                    XCTAssertLessThan(wave.frame.maxX, send.frame.minX)
+                    let words = field.convert(field.bounds, to: plate)
+                    XCTAssertEqual(words.width, plate.bounds.width, accuracy: 0.5)
+                    XCTAssertLessThanOrEqual(words.maxY, send.frame.minY + 2)
+                }
+            }
+            if width == 428 { XCTAssertEqual(wave.frame.width, FireLook.Wave.width, "as on the Mac") }
+        }
+    }
+
+    /// A lone "…" says nothing: beside "Stop audio" the model's name is whole in its short form, or not there.
+    func testWhileAReplyIsReadTheRoomIsForStopAudio() throws {
+        let names = BoxNames(), buttons = names.contentView.subviews.compactMap { $0 as? UIButton }
+        let said = try XCTUnwrap(BoxWord.State(body: state(quiet: true)))
+        names.set(model: said.model, voice: said.voice, quiet: true)
+        for room in stride(from: CGFloat(60), through: 300, by: 4) {
+            names.fit(room)
+            names.frame = CGRect(x: 0, y: 0, width: room, height: 44)
+            names.layoutIfNeeded()
+            XCTAssertFalse(buttons[1].isHidden, "\(room)")
+            if buttons[0].isHidden { XCTAssertEqual(buttons[1].frame.width, room, "\(room): all of it") }
+            else { XCTAssertGreaterThanOrEqual(buttons[0].frame.width, names.wide.model, "\(room): whole") }
+        }
+        XCTAssertFalse(buttons[0].isHidden, "both, where both fit")
+        names.fit(104)
+        XCTAssertTrue(buttons[0].isHidden, "an iPhone's room")
+    }
+
+    /// What the page has over the box is never under the fade, and no letters are read behind the field's.
+    func testTheFadeBeginsAtTheBox() {
+        let fade = BoxFade()
+        XCTAssertEqual(fade.ground(-1), 0)
+        XCTAssertEqual(fade.ground(0), 0)
+        XCTAssertLessThan(fade.ground(24), 0.4)
+        XCTAssertGreaterThan(fade.ground(64), 0.9)
+        fade.low = true
+        XCTAssertGreaterThan(fade.ground(0), 0.9, "on from the ground over the box")
+    }
+
     /// The room a name needs is worked out, not asked of the button: it is the same.
     func testTheNamesAreAsWideAsTheirButtons() throws {
         for (model, short, voice, quiet) in [("Opus 5.5", "5.5", "Heart", false), ("GPT-5.6 Codex Max", "5.6 Codex Max", "Longest name", false), ("Opus 5.5", "5.5", "Heart", true), ("i", "i", "Ågot ÆØ", false)] {
@@ -392,6 +572,11 @@ final class BoxTests: XCTestCase {
         let (_, bridge) = box()
         bridge.heard(["word": "level", "wave": [16.0, 12.5, 20.0], "part": 0.5])
         XCTAssertEqual(bridge.dock.heard, .init(points: [16, 12.5, 20], part: 0.5))
+        bridge.heard(["word": "level", "wave": [16.0, 12.5, 20.0], "part": 1.0, "long": 0.5, "shade": 0.8, "ink": "rgb(255, 0, 0)"])
+        XCTAssertEqual(bridge.dock.heard, .init(points: [16, 12.5, 20], part: 1, long: 0.5, shade: 0.8, ink: UIColor(red: 1, green: 0, blue: 0, alpha: 1)))
+        bridge.heard(["word": "level", "wave": [16.0, 12.5, 20.0], "part": 1.0, "long": 70.0, "ink": NSNull()])
+        XCTAssertEqual(bridge.dock.heard.long, 1)
+        XCTAssertNil(bridge.dock.heard.ink)
         bridge.heard(["word": "level", "wave": [16.0, 4000.0], "part": 0.5])
         bridge.heard(["word": "level", "wave": ["x"], "part": 0.5])
         XCTAssertEqual(bridge.dock.heard.points.count, 3)

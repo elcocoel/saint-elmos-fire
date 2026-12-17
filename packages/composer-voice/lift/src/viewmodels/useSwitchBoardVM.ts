@@ -114,7 +114,8 @@
 //      leave, POST /api/turn {joins}; refused, they come back as they were.
 //  23. Live words: an operator partial's `tentative` (the end of its words that may still change) is read by the wire
 //      adapter and carried on the listening row (`heard.tentative`), for the transcript's lighter tail. Any later
-//      partial without one, or the final, draws the row without it.
+//      partial without one, or the final, draws the row without it. Dictation reads the same tail (`tailOf`) for the
+//      message box (modification 28).
 //  24. A message being spoken stays with the chat it began in, in every door (13 Dec). Losing the voice focus (another
 //      window of this door clicked, the page hidden, another door's page holding the engine's mic lease) used to
 //      discard it: the focus loss detached the mic with abortMic. Now, while an utterance is open (20's
@@ -138,6 +139,10 @@
 //      agent can't take them, a file beside them didn't upload):
 //      their row leaves and they go, once, to the end of their own chat's draft, with the reason in that chat's
 //      attention row until they are sent (voice opening again there clears only its own errors). Dictation's words are there already, so its frame brings the reason alone.
+//  28. Live words in the message box (17 Dec). The ledger (src/dictation-claims.ts) is told each partial's tail and
+//      hands it on with the words (`dictationClaims.tentative`): the composer draws that end lighter and rewrites it
+//      until the pause. A tail that was no words is taken out again. A guess is never added to the draft of a pane that
+//      was left: the one its composer leaves there is replaced by its settled words (`withLeftover`).
 'use client';
 
 import type { DraftCompositionTarget } from '../../../src/draft-composition-target';
@@ -150,7 +155,7 @@ import {
   type RouteWatch,
 } from '../../../src/phone-voice-recovery';
 import { createDraftStore, useWithSelectedDraft } from '../../../src/draft-store';
-import { createDictationLedger, type DictationClaims } from '../../../src/dictation-claims';
+import { createDictationLedger, withLeftover, type DictationClaims, type Leftover } from '../../../src/dictation-claims';
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react';
 import type { AgentEndpoint, AgentProfile, AgentView, Turn } from '@/lib/domain/types';
 import {
@@ -735,6 +740,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     null
   );
   const [dictationUtterance, setDictationUtterance] = useState('');
+  const [dictationTentative, setDictationTentative] = useState('');
   // Ticks when a committed utterance is answered; here, at commit.
   const [voiceCommitSettledAt, setVoiceCommitSettledAt] = useState(0);
   const voiceCommitSeqRef = useRef(0);
@@ -759,6 +765,12 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
   const onOperatorCommitRef = useRef<(scope: VoiceScope) => void>(() => {});
   /** Modification 23: the tail each utterance's latest partial named, by its correlation key, until its row draws it. */
   const tentativeRef = useRef(new Map<string, { text: string; tentative: string }>());
+  /** The tail this very partial named (the wire adapter read it), once; none for a final. */
+  const tailOf = useCallback((key: string | undefined, text: string, complete = false): string | undefined => {
+    const live = key ? tentativeRef.current.get(key) : undefined;
+    if (key && (complete || live?.text === text)) tentativeRef.current.delete(key);
+    return !complete && live?.text === text ? live.tentative : undefined;
+  }, []);
   // A released hold or continuous utterance owns its final until the old mode consumes it.
   // The preference can move ahead of the session during this interval.
   const [voiceMode, setAppliedVoiceMode] = useState(selectedVoiceMode);
@@ -774,24 +786,28 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     }
   }, []);
   /** Modification 20: a dictation final into its own chat's draft (set once the drafts exist, below). */
-  const dictateIntoRef = useRef<(scope: string, text: string) => void>(() => {});
+  const dictateIntoRef = useRef<(left: Leftover) => void>(() => {});
   // Modification 25: the words each utterance's composers let go of.
   const [dictationLedger] = useState(createDictationLedger);
   const captionUtteranceRef = useRef('');
   /** The utterance has no composer (any more): what its chat's draft lacks goes there. */
-  const leaveDictation = useCallback((utterance: string) => {
-    const left = dictationLedger.leave(utterance);
-    if (left?.rest) dictateIntoRef.current(left.chat, left.rest);
+  const leaveDictation = useCallback((utterance: string, tail = '') => {
+    const left = dictationLedger.leave(utterance, tail);
+    if (left?.rest || left?.left) dictateIntoRef.current(left);
     if (captionUtteranceRef.current === utterance) setDictationPreview(null);
   }, [dictationLedger]);
   const dictationClaims = useMemo<DictationClaims>(() => ({
     utterance: dictationUtterance,
-    take: (utterance, shown, gone) => {
-      const rest = dictationLedger.take(utterance, shown);
-      if (gone) leaveDictation(utterance);
-      else if (captionUtteranceRef.current === utterance) setDictationPreview(rest || null);
+    tentative: dictationTentative,
+    take: (utterance, shown, tail, gone) => {
+      const { rest, tentative } = dictationLedger.take(utterance, shown, tail);
+      if (gone) leaveDictation(utterance, tail);
+      else if (captionUtteranceRef.current === utterance) {
+        setDictationPreview(rest || null);
+        setDictationTentative(tentative);
+      }
     },
-  }), [dictationLedger, dictationUtterance, leaveDictation]);
+  }), [dictationLedger, dictationTentative, dictationUtterance, leaveDictation]);
   const voiceControlsRef = useRef<ConversationVoiceControls | null>(null);
   if (!voiceControlsRef.current) {
     voiceControlsRef.current = createConversationVoiceControls({
@@ -813,12 +829,14 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
         // session was let go.
         if (text === null) {
           setDictationPreview(null);
+          setDictationTentative('');
           return;
         }
         if (!ownsCaptionLine(scope as VoiceScope | undefined)) return;
         const voice = scope as VoiceScope;
         const utterance = voice.correlationKey ?? '';
-        const { rest, gone } = dictationLedger.hear(utterance, sessionScopeKey(voice.endpoint, voice.sessionKey), text);
+        const { rest, tentative, gone } = dictationLedger.hear(
+          utterance, sessionScopeKey(voice.endpoint, voice.sessionKey), text, tailOf(voice.correlationKey, text));
         captionUtteranceRef.current = utterance;
         // Modification 20: dictation that began in a pane no longer in front is that pane's; the composer in front
         // shows none of it.
@@ -827,7 +845,8 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
           return;
         }
         setDictationUtterance(utterance);
-        setDictationPreview(rest || null);
+        setDictationPreview(rest); // '': the words the composer may show were none after all
+        setDictationTentative(tentative);
       },
       onCaptionFinal: (final, scope) => {
         if (!ownsCaptionLine(scope as VoiceScope | undefined)) return;
@@ -835,7 +854,8 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
         const utterance = voice.correlationKey ?? '';
         const { rest, gone } = dictationLedger.hear(utterance, sessionScopeKey(voice.endpoint, voice.sessionKey), final.text);
         if (gone || voice.sessionKey !== viewedSessionKeyRef.current) leaveDictation(utterance);
-        else if (rest) setDictationFinal({ id: final.id, text: rest, utterance });
+        else setDictationFinal({ id: final.id, text: rest, utterance }); // '': as above
+        tailOf(utterance, '', true);
         if (!utterance) dictationLedger.forget(utterance); // unnamed: the next one is another
       },
     });
@@ -1365,10 +1385,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
       identity: { correlationKey?: string; turnId?: string },
     ) => {
       if (complete && identity.turnId) return;
-      // Modification 23: the tail this very partial named (the wire adapter read it), only while the row is heard.
-      const live = identity.correlationKey ? tentativeRef.current.get(identity.correlationKey) : undefined;
-      const tentative = !complete && live?.text === text ? live.tentative : undefined;
-      if (identity.correlationKey && (complete || live?.text === text)) tentativeRef.current.delete(identity.correlationKey);
+      const tentative = tailOf(identity.correlationKey, text, complete); // modification 23: only while the row is heard
       setTranscripts((prev) => {
         const scope = sessionScopeKey(endpoint, sessionKey);
         const existing = prev[scope] ?? [];
@@ -2730,7 +2747,11 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     });
   }, [drafts]);
   giveBackTypedRef.current = (typed) => intoDraft(sessionScopeKey(typed.endpoint, typed.sessionKey), typed.text, typed.paths);
-  dictateIntoRef.current = (scope, text) => intoDraft(scope, text);
+  dictateIntoRef.current = (left) => drafts.update((prev) => {
+    const current = prev[left.chat] ?? EMPTY_DRAFT;
+    const value = withLeftover(current.value, left);
+    return value === current.value ? prev : { ...prev, [left.chat]: { ...current, value } };
+  });
   toMessageBoxRef.current = (chat, key, text, reason) => {
     const scope = sessionScopeKey(orcaChatEndpoint(chat), chat);
     const rowId = optimisticTurnId(key);

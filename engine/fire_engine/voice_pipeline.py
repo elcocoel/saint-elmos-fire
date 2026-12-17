@@ -639,7 +639,7 @@ class MiniVoicePipeline:
             if self._live_tail:
                 # Too short to be heard (as today): the words its live pass drew are not the user's message.
                 self._live_tail = ""
-                if self._accumulated_text and self._voice_input_key:
+                if self._voice_input_key:
                     await self._send_partial(self._voice_input_key)
             return
         self.detector.segment_count += 1
@@ -686,10 +686,14 @@ class MiniVoicePipeline:
                         # The whole utterance so far, never this segment alone: the page's line grows in place
                         # instead of each pause replacing the words before it. Push to Talk too, now its words are live.
                         await self._send_partial(input_key)
-                elif had_tail and self._is_accumulating and self._accumulated_text:
+                elif had_tail and self._is_accumulating:
                     await self._send_partial(input_key)  # its live words were no words after all
             except Exception:
                 logger.exception("Transcription error")
+                if self._dispatch_manual and self._live_tail and input_key == self._voice_input_key:
+                    # The message box must not take the next segment's words for these, which no settled pass will name.
+                    self._live_tail = ""
+                    await self._send_partial(input_key)
                 detail = "transcription failed for one segment; utterance may be incomplete"
                 try:
                     await self._send_json({"event": "pipeline_fault", "stage": "stt", "detail": detail, "recoverable": True})
@@ -703,10 +707,12 @@ class MiniVoicePipeline:
 
     async def _send_partial(self, input_key: str) -> None:
         """The line so far: the settled words, and after them (the segments' own join) the tail of the segment being
-        spoken, named in ``tentative``, the only part that may still change. A page that ignores it shows the line."""
+        spoken, named in ``tentative``, the only part that may still change. A page that ignores it shows the line.
+        In dictation an empty line is said too, when the tail it drew was no words after all: those words are in the
+        message box, where the user could send them (a spoken row goes at the utterance's end, with its empty final)."""
         tail = self._live_tail
         text = f"{self._accumulated_text} {tail}" if self._accumulated_text and tail else self._accumulated_text or tail
-        if not text:
+        if not text and not (self._dispatch_manual and self._drawn_key == input_key):
             return
         frame = {"event": "text", "role": "user", "text": text, "partial": True, "correlationKey": input_key}
         if tail:
@@ -733,8 +739,8 @@ class MiniVoicePipeline:
         be fed here instead; none does yet."""
         if self._live_task is not None and not self._live_task.done():
             return
-        if self._enrolment_only or self._dispatch_manual or self._live_slow or self._live_segment_started is None:
-            return  # dictation's words are the composer's: no tail there
+        if self._enrolment_only or self._live_slow or self._live_segment_started is None:
+            return
         if not (self._is_accumulating and self._voice_input_key and self.detector.is_listening):
             return
         if self.detector.state not in (SpeechState.STARTING, SpeechState.SPEAKING):

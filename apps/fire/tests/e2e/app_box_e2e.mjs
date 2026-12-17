@@ -288,6 +288,39 @@ try {
   }
   console.log('ok a caret moved as a sentence ends');
 
+  // the end of the sentence that may still change is told with the words, also when the pause leaves them as they were;
+  // a selection made meanwhile stays the user's through all of it
+  {
+    const it = await phone();
+    await it.open(one);
+    await here(it, one);
+    await it.app.press({ word: 'mode', mode: 'dictation' });
+    await it.app.press({ word: 'orb' });
+    await wait(() => it.app.state?.orb.state === 'listening' && it.voice.mode === 'manual', 'dictating');
+    const say = (settled, tail) => it.voice.socket.send(JSON.stringify({ event: 'text', role: 'user', partial: true,
+      text: [settled, tail].filter(Boolean).join(' '), correlationKey: 'live', ...(tail ? { tentative: tail } : {}) }));
+    const light = () => it.app.tail && it.app.text.slice(...it.app.tail);
+    say('', 'turn the');
+    await wait(() => it.app.text === 'turn the' && light() === 'turn the', 'the first words are light');
+    say('Turn the hall', 'lamp');
+    await wait(() => it.app.text === 'Turn the hall lamp' && light() === 'lamp', 'only their end is');
+    await it.app.place(5, 8);
+    await it.app.quiet();
+    say('Turn the hall', 'lamp on now');
+    await wait(() => it.app.text === 'Turn the hall lamp on now' && light() === 'lamp on now', 'the end grows');
+    assert.deepEqual(it.app.caret, [5, 8], 'the selection stays');
+    say('Turn the hall lamp on now', '');
+    await wait(() => it.app.tail === null, 'settled as they were');
+    assert.equal(it.app.text, 'Turn the hall lamp on now');
+    assert.deepEqual(it.app.caret, [5, 8]);
+    it.voice.say('Turn the hall lamp on now.', true, 'live');
+    await wait(() => it.app.text === 'Turn the hall lamp on now.', () => `the last of it: "${it.app.text}"`);
+    await same(it, 'live words');
+    assert.deepEqual(it.app.caret, [5, 8]);
+    await it.done();
+  }
+  console.log('ok live words, their light end, and the user’s selection');
+
   // push to talk: let go, it is sent; slid up, nothing is, and its words leave the chat, a late one too. The draft stays.
   {
     const it = await phone();
@@ -454,6 +487,26 @@ try {
     await it.done();
   }
   console.log('ok the computer’s own draft, the page’s own changes, and the switch');
+
+  // the page draws its dock anew, as it does when the chat's live journal arrives after the app opened: the box shows the
+  // new one. One that kept to the first would show a microphone that never goes on, while Fire listens.
+  {
+    const it = await phone();
+    await it.open(one);
+    await here(it, one);
+    await wait(() => it.app.state?.orb, 'the box knows the microphone');
+    const was = it.app.state.orb.state;
+    await it.page.evaluate(() => {
+      const dock = document.querySelector('.fm-main [data-widget="control-dock"]');
+      dock.replaceWith(dock.cloneNode(true));
+    });
+    await sleep(100);
+    await it.page.evaluate(() => { document.querySelector('.fm-main [data-widget="control-dock"] .se-voice-orb').dataset.state = 'listening'; });
+    assert.notEqual(was, 'listening');
+    await wait(() => it.app.state.orb.state === 'listening', 'the box shows the dock that is there');
+    await it.page.context().close(); // React no longer knows this page
+  }
+  console.log('ok a dock drawn anew');
 } finally {
   for (const chat of chats) await api(`/api/chats/${chat}/close`, { stop: true }).catch(() => {});
   await browser.kill();

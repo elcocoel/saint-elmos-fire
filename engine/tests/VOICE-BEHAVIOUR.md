@@ -279,7 +279,7 @@ Nearly the same: in lower case, with only letters a to z, digits and spaces kept
 
 - **`auto`**: section 13.
 - **`release`**, Push to Talk: nothing is sent until `flush`, however many turns end in between. Then the whole hold is one message, up to the last chunk, even mid-word. One word is a message, and the same words twice are two.
-- **`manual`**, dictation: the final words go back to the page. Nothing is sent, and there is no `utterance` frame.
+- **`manual`**, dictation: the final words go back to the page. Nothing is sent, and there is no `utterance` frame. Its words are live too (`tentative`), from the same passes as the other modes; when a tail turns out to be no words and nothing else was heard, the partial is said with an empty `text`, so the message box takes them out.
 
 `flush` takes what is still in the buffer, waits for its words, deals with them as at a turn end, and goes to `quiet`. It answers `state` and then `flush_complete`, with the `id` if one was given. With nothing said it only answers.
 

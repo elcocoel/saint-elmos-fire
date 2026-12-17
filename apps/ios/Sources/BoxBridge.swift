@@ -134,7 +134,7 @@ struct BoxWords {
 /// note goes up again and the app is ended: iOS keeps a report of where it stood, and the next start has today's box.
 @MainActor
 final class BoxTrial {
-    private static let note = "box.coming-up"
+    private nonisolated static let note = "box.coming-up"
     private let store: UserDefaults, seconds: Double
     /// The last start ended with the box coming up and the app no longer answering.
     let failed: Bool
@@ -298,7 +298,8 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
             guard wanted, let id = body["doc"] as? Int, let chat = body["chat"] as? String,
                   let text = body["text"] as? String else { return }
             let (again, also) = words.open(.init(id: id, chat: chat), text: text)
-            dock.write(text, caret: caret(body), takes: true)
+            dock.write(text, caret: range(body, "caret"), takes: true)
+            dock.lighten(range(body, "tail"))
             if let also { say(also) }
             if let again {
                 dock.write(again, caret: NSRange(location: again.utf16.count, length: 0), takes: true)
@@ -309,7 +310,10 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
             let raw = body["change"]
             let change = TextChange(json: raw)
             guard change != nil || raw == nil || raw is NSNull else { return }
-            dock.whenFree { [weak self] in self?.take(id, .init(n: n, seen: seen, change: change), self?.caret(body)) }
+            dock.whenFree { [weak self] in 
+                guard let self else { return }
+                take(id, .init(n: n, seen: seen, change: change), caret: range(body, "caret"), tail: range(body, "tail"))
+            }
         case .away:
             dock.settle()
             words.leaves()
@@ -323,7 +327,10 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
         case .level:
             guard let points = body["wave"] as? [Double], points.count <= 400, let part = body["part"] as? Double,
                   (points + [part]).allSatisfy({ (0...FireLook.Wave.height).contains($0) }) else { return }
-            dock.heard = .init(points: points.map { CGFloat($0) }, part: min(1, part))
+            // A Fire from before these says none of them.
+            let of = { (name: String) in CGFloat((body[name] as? Double).flatMap { (0...2).contains($0) ? $0 : nil } ?? 1) }
+            dock.heard = .init(points: points.map { CGFloat($0) }, part: min(1, part), long: of("long"), shade: min(1, of("shade")),
+                               ink: (body["ink"] as? String).flatMap { PadEdges.color($0) })
         case .covered:
             dock.covered = body["on"] as? Bool ?? false
             dock.near = body["near"] as? Bool ?? false
@@ -331,15 +338,19 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
         }
     }
 
-    private func caret(_ body: [String: Any]) -> NSRange? {
-        guard let at = body["caret"] as? [Int], at.count == 2, at[0] >= 0, at[1] >= at[0] else { return nil }
+    /// A place in the page's words. Nil when it says none, as a Fire from before the light end never does.
+    private func range(_ body: [String: Any], _ name: String) -> NSRange? {
+        guard let at = body[name] as? [Int], at.count == 2, at[0] >= 0, at[1] >= at[0] else { return nil }
         return NSRange(location: at[0], length: at[1] - at[0])
     }
 
-    private func take(_ id: Int, _ news: WordsLink.News, _ caret: NSRange?) {
+    private func take(_ id: Int, _ news: WordsLink.News, caret: NSRange?, tail: NSRange?) {
         do {
-            guard let (change, theirs) = try words.heard(id, news) else { return }
-            dock.change(change, to: words.text, caret: theirs ? caret : nil)
+            if let (change, theirs) = try words.heard(id, news) {
+                dock.change(change, to: words.text, caret: theirs ? caret : nil)
+            }
+            guard id == words.doc?.id else { return }
+            dock.lighten(tail.map { words.link.placed($0) })  // in the same frame as the words
         } catch {
             // The two ends no longer agree: begin again from the page, over which these words are put back.
             words.pageWent()

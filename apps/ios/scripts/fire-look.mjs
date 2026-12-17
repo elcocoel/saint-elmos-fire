@@ -101,6 +101,7 @@ const signal = read(`${DOCK}/VoiceSignalIndicator.tsx`);
 const flow = /viewBox="0 0 (\d+) (\d+)"[^>]*>\s*<defs>/.exec(signal) ?? fail('the wave is drawn another way');
 const spread = /4 \+ progress \* (\d+)/.exec(signal)?.[1] ?? fail('the wave is spread another way');
 const flat = /scaleY\(([\d.]+)\)/.exec(of('.se-status-bar-zone--announcement [data-status-presence="listening"] .se-voice-signal-flow', 'transform'))?.[1] ?? fail('the wave is as high as it was lifted');
+const eases = /^opacity calc\(var\(--duration-fast\) \* (\d+)\)/.exec(of('.se-voice-signal-flow__path', 'transition'))?.[1] ?? fail('the wave comes and goes another way');
 
 // ── the icons ──
 const names = Object.fromEntries([...(/PHOSPHOR_SEMANTIC_ICON_NAMES = \{([^}]+)\}/.exec(read(`${DOCK}/phosphor-semantic-icons.ts`))?.[1] ?? fail('no icon names'))
@@ -108,6 +109,10 @@ const names = Object.fromEntries([...(/PHOSPHOR_SEMANTIC_ICON_NAMES = \{([^}]+)\
 if (!/weight="regular"/.test(read(`${DOCK}/SemanticIcon.tsx`))) fail('the icons have another weight');
 /** What the box uses, by Fire's name for the job, and how large Fire draws it there. */
 const icons = { microphone: 'mic', 'push-to-talk': 'hold', dictation: 'dictate', add: 'plus', send: 'send', disclosure: 'down', close: 'cross', 'a voice': 'voice' };
+
+/** In the iPhone's box each stands alone in a circle of a finger's size, where the page has a row of small buttons: there
+ *  they are this large, in points. Only the size is the phone's; the wheel and the marks beside a name are as Fire's. */
+const phone = { mode: 17, plus: 24, send: 22, sign: 17 };
 
 /** An SVG path as moves, lines and curves only, from its beginning: what a phone's path takes. */
 function plain(d) {
@@ -199,12 +204,13 @@ ${shapes.map(({ name, path: d }) => `            case .${name}: "${d}"`).join('\
     }
 
     enum Size {
-        static let modeIcon: CGFloat = ${n(px(of('.se-voice-controls-widget[data-layout="mode-stack"] .se-voice-mode-rail button svg', 'width')))}
-        static let sendIcon: CGFloat = ${n(px(of(`${SEND} svg`, 'width')))}
-        static let plusIcon: CGFloat = ${n(px(of(`${SEND} svg`, 'width')))}
+        static let modeIcon: CGFloat = ${n(phone.mode)}
+        static let sendIcon: CGFloat = ${n(phone.send)}
+        static let plusIcon: CGFloat = ${n(phone.plus)}
+        static let menuIcon: CGFloat = ${n(px(of(`${SEND} svg`, 'width')))}
         static let voiceDown: CGFloat = ${n(px(of('.fm-picker-trigger .fm-picker-chevron', 'width')))}
         static let modelDown: CGFloat = ${n(LABEL.size)}
-        static let rowIcon: CGFloat = ${n(px(of('.fm-picker-trigger svg', 'width')))}
+        static let signIcon: CGFloat = ${n(phone.sign)}
     }
 
     enum Wheel {
@@ -257,6 +263,7 @@ ${sends.map((name) => `            case "${name}": ${send(`[data-state="${name}"
     /// The listening wave: its box, and where its line runs in it.
     enum Wave {
         static let width: CGFloat = ${flow[1]}, height: CGFloat = ${flow[2]}, start: CGFloat = 4, run: CGFloat = ${spread}, flat: CGFloat = ${flat}
+        static let eases: Double = ${n(parseFloat(tokens['--duration-fast']) / 1000 * eases)}
         static let line = ${ink(of('.se-voice-signal-flow__datum', 'stroke')).replace('.init', 'Ink')}, ink = ${ink(of('.se-voice-signal-indicator[data-voice-signal="flow"]', 'color')).replace('.init', 'Ink')}
     }
 }

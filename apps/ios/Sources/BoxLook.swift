@@ -90,7 +90,11 @@ class BoxPlate: UIVisualEffectView {
     static func group() -> UIVisualEffectView { UIVisualEffectView(effect: together()) }
 
     static func together() -> UIVisualEffect? {
-        if #available(iOS 26.0, *), glass { return UIGlassContainerEffect() }
+        if #available(iOS 26.0, *), glass {
+            let group = UIGlassContainerEffect()
+            group.spacing = 6  // less than the room between the pieces at rest: they merge only as one comes out of another
+            return group
+        }
         return nil
     }
 
@@ -116,6 +120,13 @@ class BoxPlate: UIVisualEffectView {
         return glass
     }
 
+    /// There, or gone, as the system's glass comes and goes when this is asked within a movement.
+    func stands(_ on: Bool) {
+        away = !on
+        if #available(iOS 26.0, *), Self.glass { effect = on ? Self.piece(answers) : nil } else { alpha = on ? 1 : 0 }
+    }
+    private var away = false
+
     /// Light or dark as Fire is, not as the phone is. Glass that is on the screen can keep the look it had, so it is
     /// given anew.
     func turn(_ style: UIUserInterfaceStyle) {
@@ -123,7 +134,7 @@ class BoxPlate: UIVisualEffectView {
         overrideUserInterfaceStyle = style
         if #available(iOS 26.0, *), Self.glass {
             effect = nil
-            effect = Self.piece(answers)
+            if !away { effect = Self.piece(answers) }
         }
     }
 
@@ -193,13 +204,17 @@ extension UIFont {
 }
 
 /// The chat goes on under the box and fades there, into its own ground: no letters behind a label, and still no bar.
+/// It begins at the box's own top, so what the page has just over the box (the workers' chip) stays whole.
 final class BoxFade: UIView {
     /// How much of the ground lies over the chat under the box.
     private static let most: CGFloat = 0.98
-    /// It begins this far over the box, and is done where the working light over the box ends.
-    static let over: CGFloat = 56, done: CGFloat = 8
+    /// This long and even, it is done where the box's lower row begins. The page's working light ends there too
+    /// (WorkingLight.tsx, APP_FADE).
+    private static let long: CGFloat = 60
+    /// A short one over the box, for when what stands there has a ground of its own.
+    static let over: CGFloat = 8
     var colour = UIColor.clear { didSet { paint() } }
-    /// It begins at the box itself.
+    /// What the page has over the box stands on the chat's ground already: here it goes on from there.
     var low = false { didSet { if low != oldValue { paint() } } }
     override class var layerClass: AnyClass { CAGradientLayer.self }
 
@@ -215,12 +230,16 @@ final class BoxFade: UIView {
         paint()
     }
 
+    /// How much of the ground there is this far down the box.
+    func ground(_ down: CGFloat) -> CGFloat {
+        let part = low ? (down + Self.over) / Self.over : down / Self.long, way = min(1, max(0, part))
+        return way * way * (3 - 2 * way) * Self.most
+    }
+
     private func paint() {
         guard let layer = layer as? CAGradientLayer, bounds.height > 0 else { return }
-        // An eased way down, done just over the box.
-        let parts: [CGFloat] = [0, 0.1, 0.35, 0.68, 0.9, 1], from = low ? (Self.over - Self.done) / bounds.height : 0
-        let reach = (low ? Self.over : Self.over - Self.done) / bounds.height - from
-        layer.colors = parts.map { colour.withAlphaComponent($0 * Self.most).cgColor }
-        layer.locations = parts.indices.map { NSNumber(value: Double(from + CGFloat($0) / CGFloat(parts.count - 1) * reach)) }
+        let steps = (0...12).map { low ? CGFloat($0) / 12 * Self.over - Self.over : CGFloat($0) / 12 * Self.long }
+        layer.colors = steps.map { colour.withAlphaComponent(ground($0)).cgColor }
+        layer.locations = steps.map { NSNumber(value: Double(($0 + Self.over) / bounds.height)) }
     }
 }

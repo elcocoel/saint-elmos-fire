@@ -44,6 +44,7 @@ export class App {
         this.link = new WordsLink(word.text, false);
         this.text = word.text;
         this.caret = word.caret;
+        this.tail = word.tail;
         this.sent = false;
         const carry = this.carry;
         this.carry = null;
@@ -54,6 +55,7 @@ export class App {
       }
       case 'words': {
         if (word.doc !== this.doc?.id) break;
+        this.tail = word.tail;
         const change = this.link.heard(word);
         if (!change) break;
         this.sent = false;

@@ -146,9 +146,12 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         #if targetEnvironment(simulator)
             // Headless proof runs: the Simulator plays and records through this Mac's own devices, so they stay silent.
             if ProcessInfo.processInfo.arguments.contains("-silent") {
+                // `-made-up-mic`: WebKit's own pretend microphone, which hears nothing of the room. Without it there is none.
+                let pretends = ProcessInfo.processInfo.arguments.contains("-made-up-mic")
+                if pretends { config.preferences.setValue(true, forKey: "mockCaptureDevicesEnabled") }
                 config.userContentController.addUserScript(
                     WKUserScript(
-                        source: Self.silent, injectionTime: .atDocumentStart,
+                        source: pretends ? Self.silent.replacingOccurrences(of: "if (navigator.mediaDevices)", with: "if (false)") : Self.silent, injectionTime: .atDocumentStart,
                         forMainFrameOnly: false))
             }
         #endif

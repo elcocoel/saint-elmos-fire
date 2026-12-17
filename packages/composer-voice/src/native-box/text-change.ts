@@ -98,3 +98,17 @@ export function movePlace(place: number, change: TextChange, pushed = false): nu
   }
   return moved;
 }
+
+/** Where a caret or a selection of the user's goes when dictated words are written anew: at their end it goes on with
+ *  them, before them or in them it stays. */
+export function caretThrough(caret: [number, number], change: TextChange): [number, number] {
+  const through = (place: number) => {
+    let at = 0, last = 0; // how far the change reaches into the text as it was
+    for (const step of change) {
+      if (typeof step === 'number') at += Math.abs(step);
+      if (typeof step === 'string' || step < 0) last = at;
+    }
+    return movePlace(place, change, place >= last);
+  };
+  return [through(caret[0]), through(caret[1])];
+}
