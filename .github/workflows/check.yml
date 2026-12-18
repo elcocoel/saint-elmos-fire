@@ -28,6 +28,12 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: ./setup.sh
       - run: uv pip install --python .venv/bin/python -r engine/requirements-test.txt -c engine/constraints.txt
+      # The web tests draw pages in Playwright's own Chromium and WebKit, at the versions package-lock.json pins.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - run: npx --no-install playwright-core install chromium-headless-shell webkit
       - run: tools/check.sh
         env:
           CHECK_BASE: origin/main
