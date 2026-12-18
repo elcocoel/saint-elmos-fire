@@ -31,6 +31,8 @@
 //  11. A finger's tap in the body of another pane focuses it at once (`focusOnTap`); a click need not follow one.
 //  12. `RowEndContext`: what the host draws at the very end of the tab row in the group's top right corner, after the
 //      pane's own actions (Fire: the button of a bot's page). A phone shows one pane, and that one has it.
+//  13. The tabs' part of the row is a size container (`fm-tab-room`) and the strip says how many tabs it holds
+//      (`--fm-tab-count`), so a tab's minimum is a share of the row's room, never of the strip (orca-theme.css).
 import type * as React from 'react'
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import SortableTab, { type PaneTab } from '../tab-bar/SortableTab'
@@ -171,14 +173,15 @@ export default function TabGroupPanel({
         data-tab-group-strip-id={groupId}
       >
         <div className="flex h-full items-stretch pr-1.5">
-          <div className="min-w-0 flex-1 h-full">
+          <div className="fm-tab-room min-w-0 flex-1 h-full">
             <div className="flex items-stretch h-full overflow-hidden flex-1 min-w-0">
               <div
                 data-single-tab={singleTab ? '' : undefined}
                 className="group/tab-strip relative flex min-h-0 w-max min-w-0 max-w-full shrink"
                 role="tablist"
               >
-                <div ref={stripRef} className="terminal-tab-strip flex h-full min-w-0 max-w-full flex-1 items-stretch overflow-x-auto overflow-y-hidden border-r border-border/70">
+                <div ref={stripRef} className="terminal-tab-strip flex h-full min-w-0 max-w-full flex-1 items-stretch overflow-x-auto overflow-y-hidden border-r border-border/70"
+                  style={{ '--fm-tab-count': tabs.length } as React.CSSProperties}>
                   {tabs.map((tab, index) => (
                     <div key={tab.id} className={CONTENT_TAB_CONTAINER_WIDTH_CLASSES}>
                       <SortableTab

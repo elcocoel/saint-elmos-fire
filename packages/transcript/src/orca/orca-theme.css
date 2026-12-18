@@ -88,6 +88,19 @@
   width: 0;
   height: 0;
 }
+/* A tab's minimum (TabGroupPanel 13, drop-indicator.ts 2): Orca's 144px, or its fair share of the room the row's tabs
+   have (the tabs' part of the row less its "+", tab-bar-new-chat.css, and the strip's line), whichever is less, and never
+   under two of a row's squares, its mark and its ×, unless the row is narrower still. A length the browser knows before it
+   lays the strip out, so the strip is as wide as its tabs: no tab is cut while the row has room, and when it runs out the
+   tabs narrow together, the name first. Only when mark and × no longer fit does the strip scroll, the open tab in view. */
+.fm-tab-room { --fm-tab-room: calc(100cqw - var(--size-row) - var(--stroke)); container-type: inline-size; }
+.terminal-tab-strip > * {
+  min-width: max(min(2 * var(--size-row), var(--fm-tab-room)), min(144px, calc(var(--fm-tab-room) / var(--fm-tab-count, 1)))); /* ui-gate-ok: Orca's tab minimum (tab-width-rules.ts) */
+}
+/* A tab narrower than its mark, pin and × keeps the × at its end and gives way at its start; nothing of it, a finger's
+   reach around its × included, reaches past its own edges. Not while its name is a field. */
+[data-testid='sortable-tab'] { overflow: clip; }
+[data-testid='sortable-tab']:not(:has(.fm-tab-rename)) { justify-content: flex-end; }
 
 /* main.css 1083-1128: tab-group split resize handle — wide hit area, visible center line. */
 .tab-group-split-resize-handle {

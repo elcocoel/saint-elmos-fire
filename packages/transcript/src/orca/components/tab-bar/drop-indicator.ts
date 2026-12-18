@@ -2,10 +2,14 @@
 // MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
 // Changes:
 //   1. Only the tab state, border and width class helpers are taken (no drop-indicator insertion marks yet).
-//   2. In a strip narrower than one tab (a bot's chat among three bots) the tab takes the strip and its name gives way,
-//      so its × stays in view: Orca's 144px minimum, never more than the strip.
+//   2. A tab's minimum is Orca's 144px or its fair share of the row, whichever is less (orca-theme.css, "a tab's
+//      minimum"): with room every tab shows whole, and only when the row runs out do the tabs shrink together, their
+//      names giving way and their × in view. Never a percentage of the strip: the strip is sized from its tabs, so a
+//      browser reads that percentage as 0 while sizing it and as 144px after, and the last tab was cut (v0.2.83).
+//   3. The open tab's line is one stroke (--stroke), as thin as the line beside an agent's reply (SpeakerTurn's
+//      border-l); Orca's is 2px.
 export const ACTIVE_TAB_INDICATOR_CLASSES =
-  'pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-tab-active-indicator z-20 group-data-[single-tab]/tab-strip:hidden'
+  'pointer-events-none absolute inset-x-0 bottom-0 h-[var(--stroke)] bg-tab-active-indicator z-20 group-data-[single-tab]/tab-strip:hidden'
 
 export function getTabRootStateClasses(isActive: boolean): string {
   return isActive
@@ -29,6 +33,6 @@ export function getTabStripBorderClasses(
 
 // Cap intrinsic child widths too, so flex shrink starts from 300px even for very long labels.
 export const CONTENT_TAB_CONTAINER_WIDTH_CLASSES =
-  'w-max max-w-[300px] min-w-[min(144px,100%)] flex-initial [&>*]:max-w-[300px]'
+  'w-max max-w-[300px] flex-initial [&>*]:max-w-[300px]'
 
 export const TAB_LABEL_WIDTH_CLASSES = 'tab-label min-w-0 flex-1 truncate'

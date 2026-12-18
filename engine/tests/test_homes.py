@@ -79,6 +79,14 @@ def _row(homes: Homes, home_id: str = "echo") -> dict:
     return {h["id"]: h for h in homes.listing()}[home_id]
 
 
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
 def _live_pid(root: Path, home_id: str = "echo") -> int | None:
     try:
         return json.loads((root / "homes" / f"{home_id}.live.json").read_text()).get("pid")
@@ -200,6 +208,8 @@ def test_an_entry_and_a_reachable_bridge_is_shown_with_what_it_offers(root):
             entry.unlink()
             await _until(lambda: "echo" not in homes.homes, 10, "the app to leave")
             await _until(lambda: not (root / "homes" / "echo.live.json").exists(), 10, "the bridge to stop")
+            # The bridge is told to stop; it may take a moment to exit on a slow machine (GitHub's runners).
+            await _until(lambda: not _alive(pid), 5, "the bridge's process to exit")
             with pytest.raises(ProcessLookupError):
                 os.kill(pid, 0)
             assert [h["id"] for h in homes.listing()] == ["orca"]
