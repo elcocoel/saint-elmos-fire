@@ -36,7 +36,7 @@ export type AppWord =
   | { word: 'orb' }
   | { word: 'hold'; now: 'down' | 'up' | 'cancel' }
   | { word: 'mode'; mode: string }
-  | { word: 'press'; what: 'stop' | 'quiet' | 'model' | 'voice' }
+  | { word: 'press'; what: 'stop' | 'quiet' | 'model' | 'voice' | 'speaker' | 'settings' | 'id' }
   | { word: 'typing'; on: boolean; up?: boolean }
   | { word: 'touch' }
   | { word: 'again' }

@@ -13,7 +13,18 @@ export interface DockState {
   model: { text: string; short: string; more: string; name: string } | null;
   voice: { code: string; text: string; name: string } | null;
   quiet: boolean;
+  /** The voice bay's left column, as on the Mac: the reply's speaker, the voice's settings, Voice ID. */
+  aside: { speaker: Aside | null; settings: Aside | null; id: Aside | null };
 }
+
+export interface Aside { name: string; on: boolean; pressed: boolean }
+
+/** The buttons of the voice bay's left column, top to bottom (VoiceControlsWidget, VoiceOutputMute). */
+export const ASIDE = {
+  speaker: '.fm-voice-output-mute',
+  settings: '.se-voice-settings-trigger',
+  id: '.se-voice-id-dock-toggle:not(.fm-voice-output-mute)',
+} as const;
 
 /** Fire's colours the app draws with, by their tokens' names (apps/ios/Sources/FireLook.generated.swift uses no other:
  *  ios-look.test.mts). */
@@ -39,6 +50,9 @@ const text = (node: Element | null | undefined): string => node?.textContent?.tr
 /** In dictation the app's orb finishes; today's, which names itself, mutes there (AppBox.tsx). */
 const orbName = (mode: string, state: string) => (mode === 'dictation' && state === 'listening' ? 'Listening — tap to finish' : undefined);
 
+const aside = (node: HTMLButtonElement | null, name = ''): Aside | null =>
+  node ? { name: label(node) || node.title || name, on: !node.disabled, pressed: node.getAttribute('aria-pressed') === 'true' } : null;
+
 export function readDock(dock: Element, facts: { quiet: boolean; files: boolean }): DockState {
   const button = (selector: string) => dock.querySelector<HTMLButtonElement>(selector);
   const orb = button('.se-voice-orb');
@@ -63,6 +77,11 @@ export function readDock(dock: Element, facts: { quiet: boolean; files: boolean 
     model: model ? { text: text(model.querySelector('.fm-model-label-full')) || text(model), short: text(model.querySelector('.fm-model-label-short')) || text(model), more: text(model.querySelector('small')), name: label(model) } : null,
     voice: voice ? { code: text(voice.querySelector('.fm-voice-chip-code')), text: text(voice.querySelector('.fm-picker-trigger-label')), name: label(voice) } : null,
     quiet: facts.quiet,
+    aside: {
+      speaker: aside(button(ASIDE.speaker)),
+      settings: aside(button(ASIDE.settings), 'Voice settings'),
+      id: aside(button(ASIDE.id)),
+    },
   };
 }
 

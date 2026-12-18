@@ -9,7 +9,9 @@ final class BoxModes: BoxPlate, BoxPainted {
     private var look = BoxLook()
     var choose: (String) -> Void = { _ in }
     var modes: [BoxWord.State.Mode] = [] { didSet { if modes != oldValue { show(rebuilt: modes.map(\.id) != oldValue.map(\.id)) } } }
-    var width: CGFloat { CGFloat(max(modes.count, 1)) * 44 }
+    /// Each mode's width: narrower than a finger's 44, as people seldom change it; as high as the row.
+    static let step: CGFloat = 34
+    var width: CGFloat { CGFloat(max(modes.count, 1)) * Self.step }
 
     init() {
         super.init(answers: true)
@@ -58,8 +60,11 @@ final class BoxModes: BoxPlate, BoxPainted {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        for (i, button) in buttons.enumerated() { button.frame = CGRect(x: CGFloat(i) * 44, y: 0, width: 44, height: bounds.height) }
-        if let i = modes.firstIndex(where: \.chosen) { lit.frame = CGRect(x: CGFloat(i) * 44, y: 0, width: 44, height: bounds.height).insetBy(dx: 3, dy: 3) }
+        let step = Self.step
+        for (i, button) in buttons.enumerated() { button.frame = CGRect(x: CGFloat(i) * step, y: 0, width: step, height: bounds.height) }
+        // The chosen one's round, as wide as its step leaves it: within the plate's round ends.
+        let round = step - 4
+        if let i = modes.firstIndex(where: \.chosen) { lit.frame = CGRect(x: CGFloat(i) * step + 2, y: (bounds.height - round) / 2, width: round, height: round) }
         lit.layer.cornerRadius = lit.frame.height / 2
     }
 }
@@ -141,6 +146,8 @@ final class BoxNames: BoxPlate, BoxPainted {
 
     private func modelFace(_ short: Short) -> Face {
         var face = Face(line: modelLine(short), icon: short < .downs ? .down : nil, size: FireLook.Size.modelDown, gap: FireLook.Letter.labelGap, colour: look.soft)
+        // One button for both: the model's whole name where the room has it, else its short one.
+        if short == .one { let whole = Face(line: modelLine(.downs), icon: nil, colour: look.soft); if whole.width <= room { face = whole } }
         if short == .sign, !said.quiet, said.voice != nil { (face.lead, face.trail) = (Self.near, 0) }
         return face
     }
@@ -249,13 +256,19 @@ final class BoxNames: BoxPlate, BoxPainted {
     }
 }
 
-/// Stops the agent's work: Fire's own button, round, with its mark only.
+/// Stops the agent's work: Fire's own button. Long, with its word, where the names keep their room beside it (an iPad,
+/// a wide pane); round, with its mark only, where they don't (BoxDock.stopWidth).
 final class BoxStop: UIControl, BoxPainted {
-    private let plate = UIView(), mark = UIView()
+    private let plate = UIView(), mark = UIView(), word = UILabel()
+    private var look = BoxLook()
+    var square = true { didSet { if square != oldValue { word.isHidden = square; setNeedsLayout() } } }
+    var text = "" { didSet { if text != oldValue { write() } } }
+    var fullWidth: CGFloat { 2 * FireLook.Stop.side + FireLook.Stop.mark + FireLook.Stop.gap + ceil(word.intrinsicContentSize.width) }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        for view in [plate, mark] { addSubview(view); view.isUserInteractionEnabled = false }
+        for view in [plate, mark, word] { addSubview(view); view.isUserInteractionEnabled = false }
+        word.isHidden = true
         mark.layer.cornerRadius = FireLook.Stop.markCorner
         plate.layer.borderWidth = 1
         isAccessibilityElement = true
@@ -265,23 +278,34 @@ final class BoxStop: UIControl, BoxPainted {
     required init?(coder: NSCoder) { fatalError("made in code") }
     var standing: CGFloat { isEnabled ? 1 : FireLook.Stop.off }
     override var isEnabled: Bool { didSet { if isEnabled != oldValue, alpha > 0 { alpha = standing } } }
-    override var isHighlighted: Bool { didSet { mark.alpha = isHighlighted ? 0.6 : 1 } }
+    override var isHighlighted: Bool { didSet { mark.alpha = isHighlighted ? 0.6 : 1; word.alpha = mark.alpha } }
+
+    private func write() {
+        word.attributedText = NSAttributedString(string: text.uppercased(), attributes: [
+            .font: UIFont.fire(FireLook.Letter.label), .kern: FireLook.Letter.track, .foregroundColor: look[FireLook.Stop.ink],
+        ])
+        setNeedsLayout()
+    }
 
     func paint(_ look: BoxLook) {
+        self.look = look
         let fill = FireLook.Stop.fill
         plate.backgroundColor = look[FireLook.Stop.under].mixed(fill.part, of: look[.init(fill.token)])
         plate.layer.borderColor = look[FireLook.Stop.edge].cgColor
         mark.backgroundColor = look[FireLook.Stop.ink]
+        write()
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         // As high as Fire draws it, in a finger's size.
         let spare = (bounds.height - FireLook.Stop.height) / 2
-        plate.frame = bounds.insetBy(dx: spare, dy: spare)
+        plate.frame = bounds.insetBy(dx: square ? spare : 0, dy: spare)
         plate.layer.cornerRadius = plate.bounds.height / 2
-        let side = FireLook.Stop.mark
-        mark.frame = CGRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)
+        let side = FireLook.Stop.mark, wide = ceil(word.intrinsicContentSize.width)
+        let x = square ? (bounds.width - side) / 2 : FireLook.Stop.side
+        mark.frame = CGRect(x: x, y: bounds.midY - side / 2, width: side, height: side)
+        word.frame = CGRect(x: x + side + FireLook.Stop.gap, y: 0, width: wide, height: bounds.height)
     }
 }
 
@@ -602,5 +626,92 @@ final class BoxOrb: UIControl, BoxPainted {
         guard shows.on else { return false }
         if !talks { heard(.tap) } else if held { finish(.up) } else if shows.state != "sending" { start() }
         return true
+    }
+}
+
+/// The voice bay's left column, as Fire draws it beside its wheel on the Mac and in the phone's own page: the reply's
+/// speaker, the voice's settings and Voice ID, top to bottom, small to the eye. Each answers a finger over the whole
+/// third of the column it stands in (`reach`).
+final class BoxAside: UIView, BoxPainted {
+    enum Size {
+        /// Fire's column: the speaker and ID in their small row's height, the gear in its round, a small gap between.
+        static let small: CGFloat = 20, gear: CGFloat = 40, gap: CGFloat = 4
+        static let speakerIcon: CGFloat = 14, gearIcon: CGFloat = 16, led: CGFloat = 4, letter: CGFloat = 10
+    }
+
+    let speaker = UIButton(type: .custom), settings = UIButton(type: .custom), id = UIButton(type: .custom)
+    private let led = UIView(), word = UILabel(), speakerMark = UIImageView(), gearMark = UIImageView()
+    private var look = BoxLook()
+    var press: (String) -> Void = { _ in }
+    var said: BoxWord.State.Asides? { didSet { if said != oldValue { show() } } }
+    /// The Mac's column, from its top: as high as the wheel at most.
+    static var high: CGFloat { 2 * Size.small + Size.gear + 2 * Size.gap }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        for (button, name) in [(speaker, "speaker"), (settings, "settings"), (id, "id")] {
+            button.accessibilityIdentifier = "box.\(name)"
+            button.addAction(UIAction { [weak self] _ in self?.press(name) }, for: .touchUpInside)
+            addSubview(button)
+        }
+        gearMark.image = FireLook.Icon.gear.image(Size.gearIcon)
+        speaker.addSubview(speakerMark)
+        settings.addSubview(gearMark)
+        for view in [led, word] { id.addSubview(view) }
+        for view in [led, word, speakerMark, gearMark] as [UIView] { view.isUserInteractionEnabled = false }
+        led.layer.cornerRadius = Size.led / 2
+        let display = UIFont(name: "Syne-SemiBold", size: Size.letter) ?? .fire(Size.letter)
+        word.attributedText = NSAttributedString(string: "ID", attributes: [.font: display, .kern: Size.letter * 0.055])
+        show()
+    }
+
+    required init?(coder: NSCoder) { fatalError("made in code") }
+
+    private func show() {
+        let speakerOff = said?.speaker?.pressed == true && said?.speaker?.on == true
+        speakerMark.image = (speakerOff ? FireLook.Icon.speakerOff : .speaker).image(Size.speakerIcon)
+        for (button, one) in [(speaker, said?.speaker), (settings, said?.settings), (id, said?.id)] {
+            button.isHidden = one == nil
+            button.isEnabled = one?.on ?? false
+            button.accessibilityLabel = one?.name
+            button.accessibilityTraits = one?.pressed == true ? [.button, .selected] : .button
+        }
+        paint(look)
+    }
+
+    func paint(_ look: BoxLook) {
+        self.look = look
+        let speakerOff = said?.speaker?.pressed == true && said?.speaker?.on == true, idOn = said?.id?.pressed == true
+        speakerMark.tintColor = speakerOff ? look.alert : look.faint
+        gearMark.tintColor = look.soft
+        word.textColor = idOn ? look.soft : look.faint
+        led.backgroundColor = idOn ? look.accent : look.faint
+        led.layer.shadowColor = look.accent.cgColor
+        (led.layer.shadowOpacity, led.layer.shadowRadius, led.layer.shadowOffset) = (idOn ? 1 : 0, 4, .zero)
+        for (button, one) in [(speaker, said?.speaker), (settings, said?.settings), (id, said?.id)] { button.alpha = one?.on == false ? 0.45 : 1 }
+    }
+
+    /// Only its buttons take a finger.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        return hit === self ? nil : hit
+    }
+
+    /// Each button answers over a third of the column; its mark stands where Fire's column has it.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let third = bounds.height / 3, top = (bounds.height - Self.high) / 2
+        speaker.frame = CGRect(x: 0, y: 0, width: bounds.width, height: third)
+        settings.frame = CGRect(x: 0, y: third, width: bounds.width, height: third)
+        id.frame = CGRect(x: 0, y: 2 * third, width: bounds.width, height: bounds.height - 2 * third)
+        // The marks, at Fire's places in the column: centred on the wheel's middle.
+        let centres = [top + Size.small / 2, top + Size.small + Size.gap + Size.gear / 2, top + Self.high - Size.small / 2]
+        let middle = bounds.width / 2
+        speakerMark.frame = CGRect(x: middle - Size.speakerIcon / 2, y: centres[0] - Size.speakerIcon / 2, width: Size.speakerIcon, height: Size.speakerIcon)
+        gearMark.frame = CGRect(x: middle - Size.gearIcon / 2, y: centres[1] - third - Size.gearIcon / 2, width: Size.gearIcon, height: Size.gearIcon)
+        word.sizeToFit()
+        let row = Size.led + Size.gap + word.bounds.width, y = centres[2] - 2 * third
+        led.frame = CGRect(x: (bounds.width - row) / 2, y: y - Size.led / 2, width: Size.led, height: Size.led)
+        word.frame.origin = CGPoint(x: led.frame.maxX + Size.gap, y: y - word.bounds.height / 2)
     }
 }

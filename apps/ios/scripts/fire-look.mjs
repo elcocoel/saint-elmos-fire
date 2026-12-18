@@ -108,7 +108,8 @@ const names = Object.fromEntries([...(/PHOSPHOR_SEMANTIC_ICON_NAMES = \{([^}]+)\
   .matchAll(/"?([\w-]+)"?: "(\w+)"/g)].map(([, role, name]) => [role, name]));
 if (!/weight="regular"/.test(read(`${DOCK}/SemanticIcon.tsx`))) fail('the icons have another weight');
 /** What the box uses, by Fire's name for the job, and how large Fire draws it there. */
-const icons = { microphone: 'mic', 'push-to-talk': 'hold', dictation: 'dictate', add: 'plus', send: 'send', disclosure: 'down', close: 'cross', 'a voice': 'voice' };
+const icons = { microphone: 'mic', 'push-to-talk': 'hold', dictation: 'dictate', add: 'plus', send: 'send', disclosure: 'down', close: 'cross', 'a voice': 'voice',
+  settings: 'gear', speaker: 'speaker', 'speaker off': 'speakerOff' };
 
 /** In the iPhone's box each stands alone in a circle of a finger's size, where the page has a row of small buttons: there
  *  they are this large, in points. Only the size is the phone's; the wheel and the marks beside a name are as Fire's. */
@@ -118,7 +119,7 @@ const phone = { mode: 17, plus: 24, send: 22, sign: 17 };
 function plain(d) {
   const parts = d.match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g);
   const out = [];
-  let i = 0, command = '', x = 0, y = 0, sx = 0, sy = 0, hx = null, hy = null;
+  let i = 0, command = '', x = 0, y = 0, sx = 0, sy = 0, hx = null, hy = null, quad = false;
   // The two flags of an arc may be written without a space between them and what follows.
   const number = () => parseFloat(parts[i++]);
   const flag = () => { const said = parts[i]; if (said.length === 1) { i++; return Number(said); } parts[i] = said.slice(1); return Number(said[0]); };
@@ -127,16 +128,21 @@ function plain(d) {
   while (i < parts.length) {
     if (/[a-zA-Z]/.test(parts[i])) command = parts[i++];
     const up = command.toUpperCase(), relative = command !== up, [ox, oy] = relative ? [x, y] : [0, 0];
-    const was = [hx, hy];
-    [hx, hy] = [null, null];
+    const was = [hx, hy, quad];
+    [hx, hy, quad] = [null, null, false];
     if (up === 'Z') { put('Z'); [x, y] = [sx, sy]; command = ''; }
     else if (up === 'M') { [x, y] = [ox + number(), oy + number()]; [sx, sy] = [x, y]; put('M', x, y); command = relative ? 'l' : 'L'; }
     else if (up === 'L') { [x, y] = [ox + number(), oy + number()]; put('L', x, y); }
     else if (up === 'H') { x = ox + number(); put('L', x, y); }
     else if (up === 'V') { y = oy + number(); put('L', x, y); }
     else if (up === 'C') curve(ox + number(), oy + number(), ox + number(), oy + number(), ox + number(), oy + number());
-    else if (up === 'S') { const [a, b] = was[0] === null ? [x, y] : [2 * x - was[0], 2 * y - was[1]]; curve(a, b, ox + number(), oy + number(), ox + number(), oy + number()); }
-    else if (up === 'A') {
+    else if (up === 'S') { const [a, b] = was[0] === null || was[2] ? [x, y] : [2 * x - was[0], 2 * y - was[1]]; curve(a, b, ox + number(), oy + number(), ox + number(), oy + number()); }
+    else if (up === 'Q' || up === 'T') { // a quadratic, as the cubic that draws the same
+      const [qx, qy] = up === 'Q' ? [ox + number(), oy + number()] : was[2] ? [2 * x - was[0], 2 * y - was[1]] : [x, y];
+      const ex = ox + number(), ey = oy + number();
+      curve(x + 2 / 3 * (qx - x), y + 2 / 3 * (qy - y), ex + 2 / 3 * (qx - ex), ey + 2 / 3 * (qy - ey), ex, ey);
+      [hx, hy, quad] = [qx, qy, true];
+    } else if (up === 'A') {
       const rx0 = Math.abs(number()), ry0 = Math.abs(number()), tilt = number() * Math.PI / 180, large = flag(), sweep = flag(), ex = ox + number(), ey = oy + number();
       for (const at of arc(x, y, rx0, ry0, tilt, large, sweep, ex, ey)) curve(...at);
       [x, y, hx, hy] = [ex, ey, null, null];
@@ -176,6 +182,9 @@ async function shape(role) {
 }
 
 names['a voice'] = /<(\w+) className="fm-voice-chip-icon"/.exec(read('packages/composer-voice/src/ChatVoicePicker.tsx'))?.[1] ?? fail('a voice has another sign');
+// The voice bay's left column: the reply's speaker (VoiceOutputMute.tsx), heard and muted, above the gear.
+const mute = /\{muted \? <(\w+) aria-hidden="true" \/> : <(\w+) aria-hidden="true" \/>\}/.exec(read('packages/composer-voice/src/VoiceOutputMute.tsx')) ?? fail('the speaker has another sign');
+[names['speaker off'], names.speaker] = [mute[1], mute[2]];
 const shapes = [];
 for (const [role, name] of Object.entries(icons)) shapes.push({ role, ...(await shape(role)), name });
 

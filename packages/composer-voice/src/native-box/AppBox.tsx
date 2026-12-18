@@ -21,7 +21,7 @@ import { frameLatest } from '@elmo/ui/frame-latest';
 import { heardOf } from '@elmo/transcript/orca-transcript';
 import { setBoxKeeper, takeFront, toApp, useBoxNow, type AppWord, type Caret } from './app-box';
 import { useAppKeys } from './app-keys';
-import { LOOK, modeButton, readDock } from './dock-state';
+import { ASIDE, LOOK, modeButton, readDock } from './dock-state';
 import { caretThrough, changeBetween } from './text-change';
 import { readWave } from './wave';
 import { WordsLink } from './words-link';
@@ -296,7 +296,7 @@ function Front({ vm, height, under, pad }: { vm: FloorViewModel; height: number 
         case 'mode': { const node = dock(); if (node) modeButton(node, word.mode)?.click(); break; }
         case 'press':
           if (word.what === 'quiet') latest.current.vm.interruptFloor();
-          else press({ stop: '.se-composer-turn-stop', model: '.fm-model-trigger', voice: '.fm-voice-chip' }[word.what]);
+          else press({ stop: '.se-composer-turn-stop', model: '.fm-model-trigger', voice: '.fm-voice-chip', ...ASIDE }[word.what]);
           break;
         case 'again': open(); break; // the app's end no longer agrees
         case 'touch': // a finger on the app's box is a finger outside the page's lists

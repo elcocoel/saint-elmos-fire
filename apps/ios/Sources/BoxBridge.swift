@@ -23,6 +23,9 @@ enum BoxWord {
         struct Mode: Decodable, Equatable { var id: String; var name: String; var chosen: Bool; var on: Bool }
         struct Model: Decodable, Equatable { var text: String; var short: String; var more: String; var name: String }
         struct Voice: Decodable, Equatable { var code: String; var text: String; var name: String }
+        /// One button of the voice bay's left column (the speaker, the gear, Voice ID).
+        struct Aside: Decodable, Equatable { var name: String; var on: Bool; var pressed: Bool }
+        struct Asides: Decodable, Equatable { var speaker: Aside?; var settings: Aside?; var id: Aside? }
         var hint = ""
         var send = Send(on: false, name: "", state: "")
         var plus = false
@@ -33,6 +36,7 @@ enum BoxWord {
         var model: Model?
         var voice: Voice?
         var quiet = false
+        var aside: Asides?
 
         init() {}
 

@@ -288,14 +288,75 @@ final class BoxTests: XCTestCase {
         }
     }
 
-    private func state(model: String = "Opus 5.5", short: String = "5.5", more: String = "High", voice: String = "Heart", hint: String = "Write, or tap to talk", stop: Bool = true, quiet: Bool = false) -> [String: Any] {
+    private func state(model: String = "Opus 5.5", short: String = "5.5", more: String = "High", voice: String = "Heart", hint: String = "Write, or tap to talk", stop: Bool = true, quiet: Bool = false, aside: Bool = false) -> [String: Any] {
         var body: [String: Any] = [
             "word": "state", "hint": hint, "send": ["on": false, "name": "Send", "state": "idle"], "plus": true, "files": false,
             "orb": ["mode": "conversation", "state": "idle", "name": "Start", "on": true, "slash": false, "transcribing": false],
             "modes": ["conversation", "push-to-talk", "dictation"].map { ["id": $0, "name": $0, "chosen": $0 == "conversation", "on": true] },
             "model": ["text": model, "short": short, "more": more, "name": "Model"], "voice": ["code": "EN", "text": voice, "name": "Voice"], "quiet": quiet]
         if stop { body["stop"] = ["on": true, "name": "Stop", "text": "Stop"] }
+        if aside {
+            body["aside"] = ["speaker": ["name": "Mute the spoken reply", "on": true, "pressed": false],
+                             "settings": ["name": "Open voice settings", "on": true, "pressed": false],
+                             "id": ["name": "Turn Voice ID on", "on": false, "pressed": false]]
+        }
         return body
+    }
+
+    /// The voice bay's left column, as on the Mac: the speaker, the gear and Voice ID, top to bottom, beside the wheel. Each
+    /// answers a finger over the column's width and a third of the box's height; the column stands in the middle between the
+    /// rows and the wheel's disc, level with the wheel, on nothing else. Stop is Fire's long one where the names stay whole.
+    func testTheVoiceBaysColumnStandsBesideTheWheel() throws {
+        func all(_ view: UIView) -> [UIView] { view.subviews.flatMap { [$0] + all($0) } }
+        for (width, stop) in [(375.0, false), (375, true), (402, true), (428, true), (834, true)] {
+            let (box, bridge) = box(), dock = bridge.dock
+            box.frame.size.width = width
+            bridge.heard(["word": "show"])
+            bridge.heard(["word": "open", "doc": 1, "chat": "a", "text": "", "caret": [0, 0]])
+            stands(bridge, foot: 30, left: 0, width: width)
+            bridge.heard(state(stop: stop, aside: true))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+            box.layoutIfNeeded()
+            let at = { (id: String) throws -> CGRect in
+                let piece = try XCTUnwrap(all(dock).first { $0.accessibilityIdentifier == id }, id)
+                XCTAssertFalse(piece.isHidden, id)
+                return piece.convert(piece.bounds, to: dock)
+            }
+            let three = try ["box.speaker", "box.settings", "box.id"].map(at), orb = try at("box.orb"), field = try at("box.field")
+            let named = ["box.speaker", "box.settings", "box.id"].compactMap { id in all(dock).first { $0.accessibilityIdentifier == id }?.accessibilityLabel }
+            XCTAssertEqual(named, ["Mute the spoken reply", "Open voice settings", "Turn Voice ID on"], "\(width)")
+            for (i, one) in three.enumerated() {
+                XCTAssertGreaterThanOrEqual(one.width, 44, "\(width): a finger's width")
+                XCTAssertGreaterThanOrEqual(one.height, 40, "\(width): a third of the box")
+                if i > 0 { XCTAssertEqual(one.minY, three[i - 1].maxY, accuracy: 0.5, "\(width): top to bottom, one under the other") }
+                XCTAssertFalse(one.intersects(orb.insetBy(dx: 2, dy: 2)) && one.maxX > orb.minX + 2, "\(width): off the wheel")
+            }
+            let column = three[0].union(three[2]), rows = field.maxX
+            XCTAssertEqual(orb.width, 88, accuracy: 0.5, "the wheel, a little smaller")
+            XCTAssertEqual(column.midY, orb.midY, accuracy: 0.5, "\(width): level with the wheel")
+            let disc = orb.minX + (orb.width - FireLook.Wheel.face * orb.width / FireLook.Wheel.size) / 2
+            XCTAssertEqual(column.midX, (rows + disc) / 2, accuracy: 0.5, "\(width): in the middle between the rows and the disc")
+            XCTAssertGreaterThanOrEqual(column.minX, rows - 0.5, "\(width): off the field")
+            // The modes, narrower than a finger and as high as the row; what they leave goes to the model's name.
+            let modes = try ["box.mode.conversation", "box.mode.push-to-talk", "box.mode.dictation"].map(at)
+            for (i, one) in modes.enumerated() {
+                XCTAssertEqual(one.size, CGSize(width: 34, height: 44), "\(width)")
+                if i > 0 { XCTAssertEqual(one.minX, modes[i - 1].maxX, accuracy: 0.5) }
+            }
+            let model = try at("box.model")
+            let title = (all(dock).first { $0.accessibilityIdentifier == "box.model" } as? UIButton)?.configuration?.title ?? ""
+            XCTAssertGreaterThanOrEqual(model.width, 44, "\(width)")
+            XCTAssertGreaterThanOrEqual(model.minX, modes[2].maxX, "\(width)")
+            XCTAssertTrue(title.contains("5.5"), "\(width): \(title)")
+            if stop {
+                let stopped = try at("box.stop")
+                XCTAssertLessThanOrEqual(stopped.maxX, column.minX + 0.5, "\(width): off Stop")
+                XCTAssertEqual(stopped.width > 44, width > 480, "\(width): the long Stop only where the names stay whole")
+                XCTAssertLessThanOrEqual(model.maxX, stopped.minX, "\(width): the name ends before Stop")
+                if width == 402 { XCTAssertEqual(title, "OPUS 5.5", "an iPhone 17: the model's whole name beside Stop") }
+                if width == 375 { XCTAssertEqual(title, "5.5", "the narrowest: its short name") }
+            }
+        }
     }
 
     /// A pass of layout only places things. Were it to change a button or the field as well, and the system to pass that up
