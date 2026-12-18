@@ -772,6 +772,10 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
         from fire_engine import fire_settings
 
         fire_settings.mount(app, chat_voices.state_root, door=door_id)
+        # The Mac window's arrangement of panes, for a paired iPad to take on open (fire_engine/pane_layout.py).
+        from fire_engine import pane_layout
+
+        pane_layout.mount(app, chat_voices.state_root, door=door_id)
     # Match Claude Code to the terminal theme (fire_engine/claude_theme_sync.py, Orca's desktop sync): this machine's
     # window only, never a paired phone.
     if door_id == "fire" or door_id.startswith("fire@"):

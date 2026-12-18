@@ -62,6 +62,13 @@ stock-only opt-in that copies the real Codex login into that profile. `down`
 removes the copy. If the copy refreshes a ChatGPT token first, the original
 login may be signed out. Restart the scratch world to change its provider.
 
+## A phone door for the Simulator
+
+`SCRATCH_ORCA_PHONE_PORT=<port>` gives the world's engine a phone door on
+127.0.0.1 at that port (never the real Fire's 8851). `POST /api/phone/pair` on
+the engine answers a `firephone://pair?...` link for `xcrun simctl openurl`, so
+Fire for iPad in a Simulator pairs with the scratch engine, not the user's.
+
 ## Running a suite
 
 Build Fire in your checkout, then run a selector command inside the

@@ -14,6 +14,8 @@
 //   3. A finger grabs the line across 44 points, over the controls beside it: a drag moves the line, a tap goes to the
 //      control under it (@elmo/ui/edge-tap).
 //   4. Imports: React's types come from a type import (Orca's tsconfig provides the React namespace globally).
+//   5. A split and its two sides are marked (`fm-split`, `fm-split-side`), so a host can hold them at their panes'
+//      minimum and scroll instead of crushing a pane (Fire's floor: fire-floor/src/window-group-frame.css).
 import type * as React from 'react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { edgeTap } from '@elmo/ui/edge-tap'
@@ -297,10 +299,10 @@ function SplitNode({
 
   return (
     <div
-      className="flex flex-1 min-w-0 min-h-0 overflow-hidden"
+      className="fm-split flex flex-1 min-w-0 min-h-0 overflow-hidden"
       style={{ flexDirection: isHorizontal ? 'row' : 'column' }}
     >
-      <div className="flex min-w-0 min-h-0 overflow-hidden" style={{ flex: `${ratio} 1 0%` }}>
+      <div className="fm-split-side flex min-w-0 min-h-0 overflow-hidden" style={{ flex: `${ratio} 1 0%` }}>
         <SplitNode
           node={node.first}
           nodePath={nodePath.length > 0 ? `${nodePath}.first` : 'first'}
@@ -321,7 +323,7 @@ function SplitNode({
         onResizeStart={() => {}}
         onRatioChange={(nextRatio) => onRatioChange(nodePath, nextRatio)}
       />
-      <div className="flex min-w-0 min-h-0 overflow-hidden" style={{ flex: `${1 - ratio} 1 0%` }}>
+      <div className="fm-split-side flex min-w-0 min-h-0 overflow-hidden" style={{ flex: `${1 - ratio} 1 0%` }}>
         <SplitNode
           node={node.second}
           nodePath={nodePath.length > 0 ? `${nodePath}.second` : 'second'}

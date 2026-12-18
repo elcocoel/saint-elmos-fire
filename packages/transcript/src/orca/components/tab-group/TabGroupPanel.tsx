@@ -31,8 +31,9 @@
 //  11. A finger's tap in the body of another pane focuses it at once (`focusOnTap`); a click need not follow one.
 //  12. `RowEndContext`: what the host draws at the very end of the tab row in the group's top right corner, after the
 //      pane's own actions (Fire: the button of a bot's page). A phone shows one pane, and that one has it.
-//  13. The tabs' part of the row is a size container (`fm-tab-room`) and the strip says how many tabs it holds
-//      (`--fm-tab-count`), so a tab's minimum is a share of the row's room, never of the strip (orca-theme.css).
+//  13. The tabs' part of the row is a size container (`fm-tab-room`), so a tab's minimum is Orca's 144px or the row's
+//      room when that is less, never a share of the strip; the strip says how many tabs it holds (`--fm-tab-count`) for
+//      the room it leaves after its last tab when it scrolls, so it can rest on a whole tab at its end (orca-theme.css).
 import type * as React from 'react'
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import SortableTab, { type PaneTab } from '../tab-bar/SortableTab'

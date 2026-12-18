@@ -109,6 +109,7 @@ import { allChats, allHiddenChats, type PlacedChat, type TreeWorkspace } from '@
 import { writeLastChat } from '@elmo/side-pane/last-chat';
 import { useLaneFollowsPane } from './lane-follows-pane';
 import { useOpening } from './opening';
+import { useSnapEnd } from './group-snap';
 import { botOpener } from './open-bot';
 import { layoutOfGroup, setBotLookup, setClaimLookup, setWorkspaceLookup, useSplitStore } from '@elmo/transcript/orca/store/split-store';
 import { MAIN_GROUP, claimIn, groupKeys, workspaceIn, type GroupClaim } from '@elmo/transcript/orca/store/window-groups';
@@ -1357,6 +1358,9 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
   const framed = groupList.length > 1;
   // One group with nothing claimed (another app, or no workspace yet) draws as before, with no header.
   const grouped = framed || !!claimIn(windowGroups, MAIN_GROUP);
+  // The window's row of groups (or of panes) rests on a whole one when it scrolls sideways (group-snap.ts).
+  const rowRef = useRef<HTMLDivElement>(null);
+  useSnapEnd(rowRef, grouped ? windowGroups.layout : shownLayout);
   const emptyLine = <p className="font-body text-sm text-[var(--text-secondary)]">{empty ?? 'Select a chat.'}</p>;
   const frontOf = (key: string): string | null => {
     const layout = layoutOfGroup(split, key);
@@ -1420,12 +1424,12 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
           <div className="floor-conversation flex flex-1 flex-col overflow-hidden">
             {grouped ? (
               // Workspace groups side by side, each in its frame, resized as panes are (Orca's split tree, a group a leaf).
-              <div className="fm-window-groups flex min-h-0 min-w-0 flex-1 overflow-hidden">
+              <div ref={rowRef} className="fm-window-groups flex min-h-0 min-w-0 flex-1 overflow-hidden">
                 <TabGroupSplitNodeTree layout={windowGroups.layout} renderLeaf={renderGroup} onRatioChange={split.setGroupsRatio} rootTouchesBottomEdge />
               </div>
             ) : (
               /* Orca's split panes, in a sized flex container (TabGroupSplitNodeTree needs one). */
-              <div className="fm-panes flex min-h-0 min-w-0 flex-1 overflow-hidden">
+              <div ref={rowRef} className="fm-panes flex min-h-0 min-w-0 flex-1 overflow-hidden">
                 <TabGroupSplitNodeTree layout={shownLayout!} renderLeaf={renderLeaf} onRatioChange={split.setRatio} rootTouchesBottomEdge />
               </div>
             )}

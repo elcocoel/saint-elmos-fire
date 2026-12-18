@@ -170,6 +170,9 @@ html[data-constellation-theme][data-constellation-mode],
   --size-rail: 3rem;
   --size-sidebar: 16.5rem;
   --size-bot-panel: 21.875rem;
+  --size-tab-min: 9rem;
+  --size-pane-min: 20rem;
+  --size-page-min: 13.75rem;
   --size-icon: 1.125rem;
   --size-icon-small: 1rem;
   --size-float: 30rem;

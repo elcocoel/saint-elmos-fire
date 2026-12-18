@@ -7,6 +7,8 @@
 // Changes: only these two parts of Orca's overflow navigation. Orca's sticky active dock,
 // scroll buttons and scroll anchor are not ported. The strip hides its scrollbar, so before this an active tab past
 // the strip's end (the ninth chat opened at 1440 px) stayed out of sight, and a mouse wheel could not reach it.
+// The strip snaps to its tabs' starts (orca-theme.css), so the reveal lands on one: the open tab whole, and the tab at
+// the strip's start whole too (snapReveal; the window's groups use it the same way, fire-floor/src/group-snap.ts).
 'use client';
 
 import { useEffect, type RefObject } from 'react';
@@ -21,6 +23,25 @@ export function revealScrollDelta(viewLeft: number, clientWidth: number, left: n
   return 0;
 }
 
+/**
+ * Where a scroller that snaps to its items' starts goes to show the item spanning [start, end] (content px) whole:
+ * where it is when the item already shows; else the item's own start when it lies before, or the first item start from
+ * which its end shows when it lies past the end. Never past `max`, the furthest the scroller goes.
+ */
+export function snapReveal(starts: readonly number[], scroll: number, width: number, max: number, start: number, end: number): number {
+  if (start >= scroll - 0.5 && end <= scroll + width + 0.5) return scroll;
+  const clamp = (x: number): number => Math.min(Math.max(x, 0), max);
+  if (start < scroll) return clamp(start);
+  const places = starts.map(clamp).sort((x, y) => x - y);
+  return places.find((place) => place >= end - width - 0.5 && place <= start + 0.5) ?? clamp(start);
+}
+
+/** Item starts in a scroller's content (px from its scrolled content's start). */
+export function itemStarts(scroller: HTMLElement, items: Iterable<Element>): number[] {
+  const left = scroller.getBoundingClientRect().left + scroller.clientLeft - scroller.scrollLeft;
+  return [...items].map((item) => item.getBoundingClientRect().left - left);
+}
+
 /** Keep the strip's active tab in view, and let a vertical wheel scroll the strip (Orca's tab strip). */
 export function useTabStripReveal(stripRef: RefObject<HTMLElement | null>, activeTabId: string | null, tabCount: number): void {
   useEffect(() => {
@@ -28,10 +49,13 @@ export function useTabStripReveal(stripRef: RefObject<HTMLElement | null>, activ
     if (!strip || !activeTabId) return;
     const tab = strip.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(activeTabId)}"]`);
     if (!tab) return;
-    const box = tab.getBoundingClientRect();
-    const viewLeft = strip.getBoundingClientRect().left + strip.clientLeft;
-    const delta = revealScrollDelta(viewLeft, strip.clientWidth, box.left, box.right);
-    if (delta !== 0) strip.scrollLeft += delta;
+    const slots = [...strip.children];
+    const starts = itemStarts(strip, slots);
+    const slot = tab.closest('.terminal-tab-strip > *') ?? tab;
+    const at = starts[slots.indexOf(slot)] ?? itemStarts(strip, [slot])[0];
+    const width = slot.getBoundingClientRect().width;
+    const to = snapReveal(starts, strip.scrollLeft, strip.clientWidth, strip.scrollWidth - strip.clientWidth, at, at + width);
+    if (Math.abs(to - strip.scrollLeft) > 0.5) strip.scrollLeft = to;
   }, [stripRef, activeTabId, tabCount]);
 
   useEffect(() => {

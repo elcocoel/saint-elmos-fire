@@ -64,9 +64,29 @@
 .fm-window-group-head .fm-window-group-close svg { width: var(--icon-md); height: var(--icon-md); }
 .fm-window-group-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fm-window-group-body { display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
-/* A bot's group: its chat beside its page (BotGroupSurface). The page keeps its width and the chat takes the rest, never
-   less than Orca's centre minimum or half the group, so the page's edge moves one for one as it is dragged. */
-.fm-bot-window > :first-child { flex: 1 1 0; min-width: min(var(--fm-orca-center-min), 50%); }
+/* A bot's group: its chat beside its page (BotGroupSurface). The page keeps its width and the chat takes the rest, so
+   the page's edge moves one for one as it is dragged; the chat never goes under a pane's minimum, nor the page under
+   Orca's sidebar minimum (bot-page.css). */
+.fm-bot-window > :first-child { flex: 1 1 0; min-width: var(--size-pane-min); }
+
+/* No pane is crushed (CompanionFloor's .fm-window-groups and .fm-panes, a split tree each): a chat's pane never goes
+   under Orca's centre minimum (--size-pane-min), a bot's page never under its own, and a group is as wide as the panes
+   in it need. Each split and its sides are at least their panes' minimums; a pane counts as its minimum alone (its
+   tab row's tabs are its own to scroll), and when the window can't hold them all its groups and panes scroll sideways.
+   A phone shows one pane at a time and keeps its own. */
+/* At rest the row starts on a whole group (or pane, with one group): it snaps to their starts, and its last one grows by
+   the room the others leave, so its furthest place is a start too (group-snap.ts) and nothing is cut at its start. */
+:root:not([data-phone]) :is(.fm-window-groups, .fm-panes) { overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; }
+:root:not([data-phone]) .fm-window-groups [data-window-group],
+:root:not([data-phone]) .fm-panes [data-tab-group-id] { scroll-snap-align: start; }
+/* The panes inside a group move with their group; only the window's own row snaps to them. */
+:root:not([data-phone]) .fm-window-groups .fm-panes { scroll-snap-type: none; }
+:root:not([data-phone]) :is(.fm-window-groups, .fm-panes) :is(.fm-split, .fm-split-side),
+:root:not([data-phone]) :is(.fm-window-groups, .fm-panes) > * { min-width: min-content; }
+/* Clipped, not hidden: a hidden split would be a scroll box of its own, and its groups no snap points of the row. */
+:root:not([data-phone]) :is(.fm-window-groups, .fm-panes) :is(.fm-split, .fm-split-side) { overflow: clip; }
+:root:not([data-phone]) :is(.fm-window-groups, .fm-panes) [data-tab-group-id] { min-width: var(--size-pane-min); contain: inline-size; }
+:root:not([data-phone]) .fm-window-group-head { contain: inline-size; }
 /* A finger: the strip is the same; its X answers a finger's width, as tall as the strip. */
 @media (pointer: coarse) {
   .fm-window-group-head { padding-inline-end: 0; }

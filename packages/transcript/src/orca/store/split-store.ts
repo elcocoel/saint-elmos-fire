@@ -549,6 +549,14 @@ onPickedHome((next) => {
   useSplitStore.setState(restore(next));
 });
 
+/** The panes as this page's storage keeps them now, shown (split-carry.ts: the Mac's arrangement just put in place). */
+export function reloadKeptPanes(): void {
+  workspace = readShown();
+  savedOthers = {};
+  savedGroups = null;
+  useSplitStore.setState(restore(home));
+}
+
 /** Pane ids of the whole window, every group's, in order: the focused group's first. */
 export function allPaneIds(state: SplitStore): string[] {
   return allLayouts(state).flatMap((layout) => leafIds(layout.layout));

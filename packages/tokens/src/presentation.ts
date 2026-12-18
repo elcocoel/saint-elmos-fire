@@ -66,6 +66,9 @@ const sizes = {
   sizeRail: '3rem', // the icon rail: Space 8 + a 32px icon button + Space 8 (Petals SideRail)
   sizeSidebar: '16.5rem', // Sidebar width 264
   sizeBotPanel: '21.875rem', // an Orca bot's right panel: Orca 1.4.301's right sidebar width (350, profile defaults)
+  sizeTabMin: '9rem', // a tab's minimum: Orca's 144, its name legible beside its mark and its ×; a fuller row scrolls
+  sizePaneMin: '20rem', // a pane's minimum on the floor: Orca's centre minimum 320; a fuller window scrolls sideways
+  sizePageMin: '13.75rem', // a bot's page's minimum beside its chat: Orca's sidebar minimum 220
   sizeIcon: '1.125rem', // Icon size 18
   sizeIconSmall: '1rem', // Icon small 16, beside UI text
   sizeFloat: '30rem', // Petals' float width 480

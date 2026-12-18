@@ -673,7 +673,8 @@
 .fm-bot-item-wait-on svg { width: var(--icon-menu); height: var(--icon-menu); }
 
 /* A bot's page inside its workspace group (BotGroupSurface.tsx): beside the bot's chat, at Orca's bot page width or the
-   one the user dragged; in a narrow group the chat keeps its minimum (window-group-frame.css) and the page gives way;
+   one the user dragged; in a narrow group the page gives way down to Orca's sidebar minimum and the chat keeps its
+   own (window-group-frame.css), and the window scrolls before either is crushed;
    closed, it is gone and the chat has the whole group. Its left edge is a sash (BotGroupSurface's PageSash): the
    width held while dragging and the kept one are written on this element alone. */
 @property --fm-bot-page-width { syntax: '*'; inherits: false; }
@@ -682,7 +683,8 @@
   position: relative;
   display: flex;
   flex: 0 1 var(--fm-bot-page-held, var(--fm-bot-page-width, var(--size-bot-panel)));
-  min-width: 0;
+  min-width: var(--size-page-min);
+  contain: inline-size;
   min-height: 0;
   border-inline-start: var(--stroke) solid var(--hairline);
 }

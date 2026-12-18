@@ -212,6 +212,8 @@ world_env() {
   fi
   [[ -z ${SCRATCH_ORCA_ACP_TRY:-} ]] || world+=("FIRE_ACP_TRY=$SCRATCH_ORCA_ACP_TRY")
   [[ -z ${FIRE_MCP_CONNECTORS:-} ]] || world+=("FIRE_MCP_CONNECTORS=$FIRE_MCP_CONNECTORS")
+  # A phone door for a Simulator to pair with: on loopback only, on its own port (never the real Fire's 8851).
+  [[ -z ${SCRATCH_ORCA_PHONE_PORT:-} ]] || world+=("FIRE_PHONE_HOST=127.0.0.1" "FIRE_PHONE_PORT=$SCRATCH_ORCA_PHONE_PORT")
   # No Orca window runs here: Orca's web client follows Fire's latest state as the window would (fire_engine/orca_landing.py).
   [[ -z ${FIRE_CONTINUITY_ORCA_NAVIGATION:-} ]] || world+=("FIRE_CONTINUITY_ORCA_NAVIGATION=$FIRE_CONTINUITY_ORCA_NAVIGATION")
   world+=(

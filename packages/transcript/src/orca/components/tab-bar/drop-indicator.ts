@@ -2,10 +2,10 @@
 // MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
 // Changes:
 //   1. Only the tab state, border and width class helpers are taken (no drop-indicator insertion marks yet).
-//   2. A tab's minimum is Orca's 144px or its fair share of the row, whichever is less (orca-theme.css, "a tab's
-//      minimum"): with room every tab shows whole, and only when the row runs out do the tabs shrink together, their
-//      names giving way and their × in view. Never a percentage of the strip: the strip is sized from its tabs, so a
-//      browser reads that percentage as 0 while sizing it and as 144px after, and the last tab was cut (v0.2.83).
+//   2. A tab's minimum is Orca's 144px (--size-tab-min), or the row's room when that is less (orca-theme.css, "a tab's
+//      minimum"): with room every tab shows whole; when the row runs out the tabs shrink together down to it, their names
+//      still legible, and then the strip scrolls. Never a percentage of the strip: the strip is sized from its tabs, so
+//      a browser reads that percentage as 0 while sizing it and as 144px after, and the last tab was cut (v0.2.83).
 //   3. The open tab's line is one stroke (--stroke), as thin as the line beside an agent's reply (SpeakerTurn's
 //      border-l); Orca's is 2px.
 export const ACTIVE_TAB_INDICATOR_CLASSES =

@@ -5,10 +5,13 @@
 // A phone draws no header and no line (window-group-frame.css): it shows one chat, and the side panel opens the others.
 // With several groups the header is the group's handle (window-group-drag.ts): hovered it grows a little and fills with
 // the accent, pressed it stays so (selected), dragged it carries the group beside another, whose landing half shows.
-import { memo, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+// When the window can't hold every group at its panes' minimum the groups scroll sideways (window-group-frame.css), and
+// the group that takes focus (a chat opened, the voice going there) scrolls into view, whole, on a snap point.
+import { memo, useEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { X } from '@phosphor-icons/react';
 import TabGroupDropOverlay from '@elmo/transcript/orca/components/tab-group/TabGroupDropOverlay';
 import type { GroupSide } from './window-group-drag';
+import { revealInRow } from './group-snap';
 import './window-group-frame.css';
 
 export type GroupStripHandlers = {
@@ -38,8 +41,25 @@ export const WindowGroupFrame = memo(function WindowGroupFrame({ groupKey, name,
   strip?: GroupStripHandlers;
   children: ReactNode;
 }) {
+  const frame = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const group = frame.current;
+    if (!framed || !focused || !group) return;
+    const reveal = () => revealInRow(group);
+    reveal();
+    // A group that widens while focused (a bot's page arriving beside its chat) is brought into view whole again.
+    if (typeof ResizeObserver === 'undefined') return;
+    let width = -1;
+    const watch = new ResizeObserver(([entry]) => {
+      const now = entry?.contentRect.width ?? width;
+      if (width >= 0 && now > width) reveal();
+      width = now;
+    });
+    watch.observe(group);
+    return () => watch.disconnect();
+  }, [framed, focused]);
   return (
-    <section className="fm-window-group" data-window-group={groupKey} data-framed={framed || undefined}
+    <section ref={frame} className="fm-window-group" data-window-group={groupKey} data-framed={framed || undefined}
       data-focused={framed && focused ? '' : undefined} data-selected={framed && selected ? '' : undefined}
       data-dragging={dragging || undefined} aria-label={name}>
       <header className="fm-window-group-head"

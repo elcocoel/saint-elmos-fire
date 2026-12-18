@@ -848,7 +848,8 @@
 :root[data-phone] .fm-shell [data-tab-group-id][data-connected] .fm-rail-host::before { opacity: 0; }
 :root[data-phone] .fm-main [data-tab-group-strip-id] { height: var(--size-control); padding-inline-start: var(--size-control); }
 :root[data-phone] .fm-main [data-tab-group-strip-id] [role='tablist'] { flex: 1; width: auto; }
-:root[data-phone] .fm-main .terminal-tab-strip { border-right: 0; }
+:root[data-phone] .fm-main .terminal-tab-strip { border-right: 0; scroll-snap-type: none; }
+:root[data-phone] .fm-main .terminal-tab-strip::after { display: none; }
 :root[data-phone] .fm-main .terminal-tab-strip > :has(> [data-active='false']) { display: none; }
 :root[data-phone] .fm-main .terminal-tab-strip > :has(> [data-active='true']) { flex: 1; width: auto; max-width: none; min-width: 0; }
 :root[data-phone] .fm-main .terminal-tab-strip > * > [data-active='true'] { max-width: none; background: transparent; font: var(--type-item); }
