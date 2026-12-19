@@ -832,7 +832,7 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
       <div ref={contentRef} className="compact-transcript-content mx-auto max-w-reading px-6 py-10 sm:px-8 lg:py-14">
         {handoffProgress ? <OrcaNoticeRow notice={handoffProgress} /> : null}
         {missions.length > 0 && <TranscriptBox><MissionsStrip missions={[...missions]} /></TranscriptBox>}
-        {turns.length === 0 && !items.some((item) => item.liveTurn) ? emptyState : layout.map(renderEntry)}
+        {turns.length === 0 && layout.length === 0 && !items.some((item) => item.liveTurn) ? emptyState : layout.map(renderEntry)}
         {unanchored.map((endpoint) => (
           <div key={endpoint}>
             {hasActivity(runtimeBySpeaker[endpoint]!) && (

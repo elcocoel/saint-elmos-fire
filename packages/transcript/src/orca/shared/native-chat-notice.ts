@@ -44,6 +44,9 @@
 //     event reads as an ordinary line; model ids in the fallback line are shown as the provider sent them.
 //   - A system row with a background-task block reads as 'background-task' with Orca's run rows; the row's
 //     other prose (its twins removed) is kept as text.
+//   - A row Orca wrote itself (host-message-kind.ts) is asked first: a bot's later kickoff and a took-over turn are
+//     dividers, and the cards a bot's actions leave (an automation saved, a wait, a run that couldn't start, a tool
+//     added, an item note) are the 'request' look as one event row, its mark (`icon`) and lines from Orca's words.
 
 import {
   accountSwitchNoticeText,
@@ -56,6 +59,7 @@ import type { LiveChildWork } from '@elmo/orca-client/orca-live';
 import type { ItemView } from '@elmo/orca-client/companion-api';
 import { turnVerdict } from './native-chat-turn-status';
 import { formatContextTokenCount } from './native-chat-context-usage-summary';
+import { hostDrawingOf } from './host-message-kind';
 
 // ─── Presentation keys and copy ─────────────────────────────────────────────
 
@@ -167,8 +171,11 @@ export type OrcaNotice = Readonly<{
   forkedFrom?: Readonly<{ sessionId: string; sourceName: string }>;
   /** On 'background-task': one row per task block. */
   tasks?: readonly OrcaBackgroundTaskRun[];
-  /** On 'request': its heading ("Handed to", "Asked"), the chat it went to, and its subject ('' for none). */
-  request?: Readonly<{ heading: string; recipient: string; subject: string }>;
+  /** On 'request': Orca's event row. Its heading ("Handed to", "Asked", "Created automation"), what it names (the
+   *  chat it went to, the automation), what follows ('' for none), and its mark (a sent request when absent). */
+  request?: OrcaEventLine;
+  /** On 'request': the event's further lines, each drawn the same way (an item note that changed several items). */
+  moreRequests?: readonly OrcaEventLine[];
   /** On 'compaction': the context sizes the provider reported, "152k → 9.8k tokens". */
   sizes?: string;
   /** On 'memory': what changed, each value already hidden where it looks secret. */
@@ -183,6 +190,11 @@ export type BotMemoryUpdatedNote = Readonly<{
   topics: readonly string[];
   otherChanges: number;
 }>;
+
+/** The mark an event row wears: a sent request, or one of the cards Orca writes when a bot acts through it. */
+export type OrcaEventIcon = 'sent' | 'automation' | 'wait' | 'failed' | 'tool' | 'item';
+
+export type OrcaEventLine = Readonly<{ heading: string; recipient: string; subject: string; icon?: OrcaEventIcon }>;
 
 export type OrcaNoticeContext = Readonly<{
   /** The chat's agent, for sentences that name it ("Claude hit its usage limit."). */
@@ -997,6 +1009,9 @@ function orcaBody(item: ItemView): Rec | null {
 
 /** The notice an item draws as: a status item, or a system message. Null when it is not one. */
 export function noticeOfItem(item: ItemView, context: OrcaNoticeContext = {}): OrcaNotice | null {
+  // A row Orca wrote itself: its notice, or a took-over turn's divider above the owner's goal.
+  const host = hostDrawingOf(item);
+  if (host) return host.drawing === 'notice' ? host.notice : host.drawing === 'owner' ? host.divider ?? null : null;
   const body = orcaBody(item);
   if (!body) return null;
   if (body.kind === 'status') {

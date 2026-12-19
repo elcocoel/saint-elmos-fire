@@ -40,7 +40,11 @@ import {
   X,
   CircleDashed,
   CircleNotch,
+  Clock,
   FlowArrow,
+  Hourglass,
+  ListChecks,
+  Wrench,
   Info,
   PaperPlaneTilt,
   Pulse,
@@ -61,8 +65,21 @@ import {
   type OrcaBackgroundTaskKind,
   type OrcaBackgroundTaskRun,
   type OrcaBackgroundTaskState,
+  type OrcaEventIcon,
+  type OrcaEventLine,
   type OrcaNotice,
 } from '../../shared/native-chat-notice';
+
+/** An event row's mark, by what it records (Orca draws a sent request's plane, an automation's clock, a wait's
+ *  hourglass, a run that couldn't start, a tool, an item). */
+const EVENT_ICONS: Record<OrcaEventIcon, Icon> = {
+  sent: PaperPlaneTilt,
+  automation: Clock,
+  wait: Hourglass,
+  failed: WarningCircle,
+  tool: Wrench,
+  item: ListChecks,
+};
 
 const TONE_ICONS: Record<NonNullable<OrcaNotice['tone']>, Icon> = {
   warning: Warning,
@@ -177,7 +194,13 @@ function NoticeBody({ notice, renderBody = plainBody, actions, actionError, onDi
         </div>
       );
     case 'request':
-      return notice.request ? <RequestRow request={notice.request} /> : <NoticeLine notice={{ ...notice, look: 'line' }} />;
+      return notice.request ? (
+        <>
+          {[notice.request, ...(notice.moreRequests ?? [])].map((line, index) => (
+            <RequestRow key={index} request={line} tone={notice.tone} />
+          ))}
+        </>
+      ) : <NoticeLine notice={{ ...notice, look: 'line' }} />;
     case 'line':
       return <NoticeLine notice={notice} actions={actions} actionError={actionError} onDismiss={onDismiss} onCopy={onCopy} />;
   }
@@ -303,11 +326,12 @@ function NoticeDetails({
 
 /** A message this chat sent another chat, as Orca's event row draws it: Fire's task-row line, its heading, the
  *  chat it went to and its subject sharing what is left (each cut short with its whole words in a tooltip). */
-function RequestRow({ request }: { request: NonNullable<OrcaNotice['request']> }) {
+function RequestRow({ request, tone }: { request: OrcaEventLine; tone: OrcaNotice['tone'] }) {
+  const EventIcon = EVENT_ICONS[request.icon ?? 'sent'];
   return (
-    <div className="fm-notice-task" data-request="">
+    <div className="fm-notice-task" data-request="" data-event={request.icon ?? 'sent'} data-tone={tone ?? undefined}>
       <div className="fm-notice-task-head">
-        <PaperPlaneTilt aria-hidden="true" className="fm-notice-task-kind" />
+        <EventIcon aria-hidden="true" className="fm-notice-task-kind" />
         <span className="fm-notice-request-heading">{request.heading}</span>
         <span className="fm-notice-task-label fm-notice-request-share" title={request.recipient}>
           {request.recipient}

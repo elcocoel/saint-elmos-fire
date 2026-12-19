@@ -262,6 +262,7 @@
   gap: calc(var(--space-1) * 1.5);
 }
 .fm-notice-task-kind { width: var(--icon-menu); height: var(--icon-menu); flex: none; color: var(--text-tertiary); }
+.fm-notice-task[data-tone='error'] .fm-notice-task-kind { color: var(--status-error); }
 .fm-notice-task-label {
   min-width: 0;
   overflow: hidden;
@@ -411,6 +412,9 @@
    item tone, given the room the sender names would take. */
 .fm-agent-card-avatar[data-item-mail] { border-color: transparent; background: transparent; color: var(--text-tertiary); }
 .fm-agent-card-avatar[data-item-mail] svg { width: var(--icon-menu); height: var(--icon-menu); }
+/* A message Orca wrote itself (host-message-kind.ts): its automation's or connector's mark, drawn as item mail's is. */
+.fm-agent-card-avatar[data-host-mark] { border-color: transparent; background: transparent; color: var(--text-tertiary); }
+.fm-agent-card-avatar[data-host-mark] svg { width: var(--icon-menu); height: var(--icon-menu); }
 .fm-agent-card-heading[data-item-mail] { max-width: none; flex: 1; color: var(--type-item-tone); }
 .fm-agent-card-senders {
   display: flex;

@@ -9,6 +9,9 @@
 //   tool-call          -> Fire's native-work row (Turn.activity 'tool_use'); tool output is never forwarded
 //   diff               -> the same row, labelled Diff: Codex's finished edit, a line in its tool run (code in the chat)
 //   status             -> Fire's native-work row (Turn.activity 'status')
+//   a message Orca wrote itself (an automation's run, a connector's delivery, a bot's kickoff, a card's answer, a
+//   took-over turn, an envelope Orca unwraps) -> what orca/shared/host-message-kind.ts says: the row with Orca's
+//   words, or no row (the layout draws its notice, or nothing)
 //   approval, turn     -> no row (approvals are the consent card; turn items set the assistant rows' state)
 // Rows follow Orca's `sequence`. A message's `image-ref` blocks ride on its row as `images` (attachments A3).
 // A subagent's own items (Orca's `agentId`) are not the chat's rows: Orca v1.4.301 moves them out of the conversation
@@ -22,6 +25,7 @@
 // message (`placeHeardRows`).
 import type { AgentEndpoint, Turn } from '@/lib/domain/types';
 import type { ItemView } from '@elmo/orca-client/companion-api';
+import { hostDrawingOf, readHostDrawings } from './orca/shared/host-message-kind';
 
 /** First-seen times, for items Orca does not timestamp. */
 export type SeenAt = ReadonlyMap<string, string>;
@@ -88,6 +92,7 @@ export function orcaTranscript(
   endpoint: AgentEndpoint,
   options: Readonly<{ working: boolean; seenAt: SeenAt }>,
 ): OrcaTurn[] {
+  readHostDrawings(items);
   const ordered = sortItems(items.filter((item) => !isSubagentOwnItem(item)));
   const turnItems = new Map<string, ItemView>();
   for (const item of ordered) if (item.kind === 'turn') turnItems.set(item.itemId, item);
@@ -103,11 +108,17 @@ export function orcaTranscript(
     const images = item.kind === 'message' ? imagesOfItem(item) : [];
     const withImages = images.length ? { images } : {};
 
+    // A message Orca wrote itself (host-message-kind.ts): nothing, a notice the layout places, or a row with the words
+    // Orca shows. A host card stays this row; the layout draws it as the card.
+    const host = item.kind === 'message' ? hostDrawingOf(item) : null;
+    if (host?.drawing === 'none' || host?.drawing === 'notice') return;
+    const shown = host?.drawing === 'owner' || host?.drawing === 'agent' ? host.text : item.text ?? '';
+
     if (item.kind === 'message' && item.role === 'user') {
       rows.push({
         ...base,
         speaker: 'operator',
-        content: item.text ?? '',
+        content: shown,
         source: item.origin === 'voice' ? 'voice' : 'text',
         complete: true,
         ...withImages,
@@ -139,7 +150,7 @@ export function orcaTranscript(
       rows.push({
         ...base,
         speaker,
-        content: item.text ?? '',
+        content: shown,
         complete,
         ...(interrupted ? { state: 'interrupted' as const } : complete ? {} : { state: 'streaming' as const }),
         ...withImages,

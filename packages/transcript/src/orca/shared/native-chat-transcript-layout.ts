@@ -29,6 +29,7 @@ import { selectTurnBars, type TurnBar } from './native-chat-turn-status';
 import { isProviderRetryItem, isUsageLimitItem, turnOutcomeNotices } from './native-chat-notice';
 import { isImageOperationItem, isSubagentOwnItem, renderKeyOf } from '../../orca-transcript';
 import { isQuietBotResult, isQuietTurn, quietBotAnswer } from './bot-quiet-result';
+import { hostDrawingOf } from './host-message-kind';
 
 export type ToolSegment = { kind: 'run'; items: ItemView[] } | { kind: 'item'; item: ItemView };
 
@@ -134,7 +135,9 @@ export function orcaTranscriptLayout(
   const subagentKey = (item: ItemView) => (item.kind === 'message' && item.role === 'system' ? classify.subagentKey?.(item) ?? null : null);
   const subagentRows = new Map<string, SubagentsEntry>();
   const notices = items
-    .filter((item) => !rowIds.has(item.itemId) && ((item.kind === 'message' && item.role === 'system' && (subagentKey(item) !== null || classify.isNotice(item))) || isCreation(item)))
+    .filter((item) => !rowIds.has(item.itemId) && ((item.kind === 'message' && item.role === 'system' && (subagentKey(item) !== null || classify.isNotice(item))) || isCreation(item)
+      // Orca's own rows (host-message-kind.ts): a bot's kickoff, a took-over divider, an automation saved, a wait, an item note.
+      || (hostDrawingOf(item)?.drawing === 'notice' && classify.isNotice(item))))
     .concat(turnOutcomeNotices(items))
     .sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0));
   let nextNotice = 0;
@@ -185,6 +188,9 @@ export function orcaTranscriptLayout(
       placed.push({ entry: { kind: 'agent-card', key: turn.id, turn, item }, turnId, fold: 'keep' });
     } else if (turn.speaker === 'operator') {
       promptId = turn.id;
+      // Orca's took-over turn: its divider, then the owner's goal as their words.
+      const host = item ? hostDrawingOf(item) : null;
+      if (host?.drawing === 'owner' && host.divider) placeNotice(item!, `divider:${turn.id}`, turnId);
       // A heard row and the Orca row that settles it share one key: the spoken line becomes the sent message in place.
       placed.push({ entry: { kind: 'row', key: renderKeyOf(turn), turn }, turnId, fold: 'keep' });
     } else if (turn.activity && item && isImageOperationItem(item)) {

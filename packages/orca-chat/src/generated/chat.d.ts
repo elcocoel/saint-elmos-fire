@@ -318,3 +318,25 @@ export function chatHistoryNoticeWords(notice: { bytes: number }): { title: stri
 export function deleteOldChatsWords(preview: { chats: number; bytes: number }): { title: string; description: string; settingsLink: string; cancel: string; confirm: string }
 export function deleteOldChatsParams(previewId: string, now: number): { previewId: string; replyBy: number }
 export function deletionOutcome(result: OldOrcaChatsDeletion): DeletionOutcome
+
+// ── host-written messages (src/host-message.ts) ──
+export const HOST_MESSAGE_ORIGINS: readonly ['connector', 'bot-created', 'card-answer', 'took-over', 'automation-run']
+export const ORCA_CARD_KINDS: readonly ['agent-start', 'agent-handoff', 'automation-saved', 'tool-added', 'wait-ended', 'automation-run-not-started', 'bot-item-note']
+export type AutomationRowMark = 'github' | 'slack' | 'linear' | 'google' | 'webhook' | 'schedule' | 'deadline' | 'manual' | 'event'
+/** One line of Orca's event row: its lead, the thing it names, what follows. */
+export type HostEventLine = { lead: string; name: string; after: string }
+/** What Orca draws for a host-written item, in Orca's words. */
+export type HostMessageWords =
+  | { kind: 'automation-run'; lead: string; name: string; mark: AutomationRowMark; instructions: string }
+  | { kind: 'connector'; source: string; sender: string; label: string; text: string }
+  | { kind: 'event'; icon: 'automation' | 'wait' | 'failed' | 'tool' | 'item'; lines: HostEventLine[]; tone?: 'error' }
+  | { kind: 'divider'; label: string; goal?: string }
+  | { kind: 'hidden' }
+  | { kind: 'text'; text: string }
+  | { kind: 'line'; text: string }
+  | { kind: 'unknown-origin'; text: string }
+export type HostMessageContext = { firstKickoffId: string | null; runs: unknown[]; endedWaits: Map<string, { ending: unknown; on: unknown[] }> }
+/** Read once per chat: what an item's row needs to know of the others. */
+export function hostMessageContext(items: readonly Record<string, unknown>[]): HostMessageContext
+/** Orca's words for a host-written item; null for anything Orca draws as an ordinary message or row. */
+export function hostMessageWords(item: Record<string, unknown>, context?: HostMessageContext): HostMessageWords | null

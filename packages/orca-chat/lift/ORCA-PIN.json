@@ -4,7 +4,8 @@
     "tag": "v1.4.309",
     "commit": "6c21a7f1b26fa222553c9dbaffd73342982b6369",
     "repository": "https://github.com/stablyai/orca",
-    "license": "MIT, LICENSE beside this file"
+    "license": "MIT, LICENSE beside this file",
+    "tarballSha256": "c35f196aa9754652bb46b29dd206eb31c1210957586316475afe448be8e3d2f9"
   },
   "why": "Fire's chat pane follows Orca's own: the worker chip's counts, words, order and grouping, the workers' approval cards, and the chat's background work, copied byte for byte from one Orca release. Fire's bridge (packages/orca-chat/src) feeds them from the engine's frames and names what Fire draws.",
   "entries": [
@@ -49,7 +50,19 @@
     "src/shared/workspace-cleanup/orca-chat-history-disk-usage.ts",
     "src/shared/workspace-cleanup/old-orca-chats.ts",
     "src/shared/perf-notices/perf-notice-settings.ts",
-    "src/renderer/src/components/perf-notices/perf-notice-ledger.ts"
+    "src/renderer/src/components/perf-notices/perf-notice-ledger.ts",
+    "src/shared/automations/automation-run-row-words.ts",
+    "src/shared/automations/automation-chat-row.ts",
+    "src/shared/connectors/connector-message-asker-view.ts",
+    "src/shared/bots/bot-item-note-lines.ts",
+    "src/shared/bots/bot-tool-added-card-view.ts",
+    "src/shared/agent-session/view/messages/antigravity-orca-context-prefix.ts",
+    "src/shared/agent-session/view/messages/codex-heartbeat-display-text.ts",
+    "src/shared/agent-session/view/messages/antigravity-task-notice-echo-display-text.ts",
+    "src/shared/agent-session/journal/codex-browser-completion.ts",
+    "src/shared/native-chat/took-over-notice.ts",
+    "src/shared/connector-asker-prompt.ts",
+    "src/shared/bots/bot-row-line.ts"
   ],
   "assets": [
     "LICENSE",

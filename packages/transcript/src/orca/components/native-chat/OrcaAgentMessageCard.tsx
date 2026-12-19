@@ -13,6 +13,9 @@
 //   - The copy button and the timestamp are dropped; the body's open state is local (Orca's disclosure store),
 //     without the expand animation. Image attachments: the host passes Orca's image strip
 //     as `media`, drawn at the top of the body as Orca draws NativeChatImageAttachments there.
+//   - A message Orca wrote itself (`message.host`: an automation's run, a connector's delivery) wears its mark in
+//     place of the agent's logo and names its automation or place where the senders go; a connector's words show
+//     open, as Orca shows them on the person's row (host-message-kind.ts).
 //   - The body is plain pre-wrap text unless the caller passes `renderBody` (the integrator passes Fire's
 //     MarkdownView); Orca renders NativeChatMarkdown. Phosphor CaretDown for lucide's ChevronDown;
 //     fm-agent-card-* classes, styles in ../../native-chat-notices.css with Fire's tokens.
@@ -23,7 +26,11 @@ import { chatTitleText } from '@elmo/orca-client/chat-title';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 
 import { Fragment, useId, useState, type ReactNode } from 'react';
-import { CaretDown, ListChecks } from '@phosphor-icons/react';
+import {
+  CaretDown, ChatCircleDots, Clock, DiscordLogo, GithubLogo, GoogleLogo, Hourglass, Lightning, ListChecks, Play,
+  SlackLogo, WebhooksLogo, type Icon,
+} from '@phosphor-icons/react';
+import type { HostCardMark } from '../../shared/host-message-kind';
 
 import { agentName } from '@elmo/orca-client/orca-tree';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
@@ -53,7 +60,8 @@ export function OrcaAgentMessageCard({
   /** The message's images (A3: Orca's strip), at the top of the body. */
   media?: ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const host = message.host;
+  const [open, setOpen] = useState(defaultOpen || !!host?.open);
   const labelId = useId();
   const bodyId = useId();
   const expandable = agentMessageCanCopy(message.text) || message.hasImages;
@@ -76,13 +84,17 @@ export function OrcaAgentMessageCard({
           ) : null}
           {itemMail ? (
             <span className="fm-agent-card-avatar" data-item-mail="" aria-hidden="true"><ListChecks /></span>
+          ) : host ? (
+            <HostMarkAvatar mark={host.mark} />
           ) : (
             <AgentMessageAvatar sender={agentMessagePrimarySender(message.from)} />
           )}
           <span id={labelId} className="fm-agent-card-heading" data-item-mail={itemMail ? '' : undefined}>
             {message.headingText}
           </span>
-          {itemMail ? null : <AgentMessageSenders message={message} />}
+          {itemMail ? null : host ? (
+            host.sender ? <div className="fm-agent-card-senders"><span className="fm-agent-card-sender" title={host.sender}>{host.sender}</span></div> : null
+          ) : <AgentMessageSenders message={message} />}
           {expandable ? <CaretDown aria-hidden="true" className="fm-agent-card-caret" /> : null}
         </div>
         {expandable ? (
@@ -97,6 +109,25 @@ export function OrcaAgentMessageCard({
         ) : null}
       </div>
     </TranscriptBox>
+  );
+}
+
+/** A host card's mark (Orca's automation and connector marks, else Orca's own chat mark), where an agent's logo goes. */
+const HOST_MARK_ICONS: Record<string, Icon> = {
+  github: GithubLogo,
+  slack: SlackLogo,
+  discord: DiscordLogo,
+  google: GoogleLogo,
+  webhook: WebhooksLogo,
+  schedule: Clock,
+  deadline: Hourglass,
+  manual: Play,
+};
+
+function HostMarkAvatar({ mark }: { mark: HostCardMark }) {
+  const MarkIcon = HOST_MARK_ICONS[mark.icon] ?? (mark.kind === 'orca' ? ChatCircleDots : Lightning);
+  return (
+    <span className="fm-agent-card-avatar" data-host-mark={mark.kind} aria-hidden="true"><MarkIcon /></span>
   );
 }
 

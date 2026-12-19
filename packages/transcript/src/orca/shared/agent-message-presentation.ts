@@ -24,6 +24,7 @@
 
 import { crewStatusLabel, type LiveCrewSnapshot } from '@elmo/orca-client/crew';
 import type { ItemView } from '@elmo/orca-client/companion-api';
+import { hostDrawingOf, type HostCard } from './host-message-kind';
 import { sliceAtCodeUnitLimit } from '@elmo/ui/orca/shared/surrogate-safe-text-slice';
 
 // ─── The source ─────────────────────────────────────────────────────────────
@@ -472,6 +473,9 @@ export type OrcaAgentMessage = Readonly<{
   /** Whether the message carries images (Orca opens the card for them too; they are not drawn here). */
   hasImages: boolean;
   timestamp: number | null;
+  /** A message Orca wrote itself (an automation's run, a connector's delivery): its mark, heading and words
+   *  (host-message-kind.ts), drawn on this card in place of an agent's. */
+  host?: HostCard;
 }>;
 
 function readBodyBlocks(value: unknown): BodyBlock[] {
@@ -508,6 +512,22 @@ export function agentMessageOfItem(
       ...(!handoff && typeof body.dispatchId === 'string' ? { dispatchId: body.dispatchId } : {}),
       hasImages: false,
       timestamp,
+    };
+  }
+  const host = hostDrawingOf(item);
+  if (host?.drawing === 'card' && body.kind === 'message') {
+    const blocks = readBodyBlocks(body.blocks);
+    return {
+      id: item.itemId,
+      from: { kind: 'agent', senders: [], orchestration: null },
+      heading: 'generic',
+      headingText: host.card.heading,
+      text: host.card.text,
+      agentStart: false,
+      agentHandoff: false,
+      hasImages: blocks.some((block) => block.type === 'image-ref'),
+      timestamp,
+      host: host.card,
     };
   }
   if (body.kind !== 'message' || body.role !== 'user' || body.from === undefined) return null;
