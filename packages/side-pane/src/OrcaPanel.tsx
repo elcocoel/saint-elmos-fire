@@ -797,8 +797,10 @@ export function OrcaPanel({
     updateFolds((f) => ({ ...f, earlier: [...change(new Set(f.earlier))] }));
   /** Orca's organization: fold or open Orca's groups (a project's header, a lineage, Pinned, Bots, Projects). Orca's
    *  collapsedGroups are the only folds: the whole set goes to Orca, as its toggleCollapsedGroup sends it
-   *  (ui-slice-preference-actions.ts:189-198), through orca.sidebarSettings (the user's own), shown at once. */
-  const setGroupOpen = (keys: readonly string[], open: boolean) => setOrcaFolds.current(keys, open);
+   *  (ui-slice-preference-actions.ts:189-198), through orca.sidebarSettings (the user's own), shown at once. A press on a
+   *  fold ends the reveal (as updatePrefs does in Fire's own organization): a revealed workspace showed through its
+   *  project's fold until then, so that project could not be folded again. */
+  const setGroupOpen = (keys: readonly string[], open: boolean) => { setReveal(null); setOrcaFolds.current(keys, open); };
   const setOrcaFolds = useRef<(keys: readonly string[], open: boolean) => void>(() => {});
   const now = tree?.capturedAt ?? Date.now();
   // One pick for every row, the same function across renders, so a memoised row never draws again for a new one.

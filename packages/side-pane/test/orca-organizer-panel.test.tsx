@@ -295,3 +295,33 @@ test('the child workspaces fold from the title line, and a workspace another gro
     assert.ok(!asked.includes('/api/orca/sidebar/activate'));
   } finally { act(() => renderer.unmount()); }
 });
+
+test("a project folds after one of its workspaces was opened: the press on its header ends that workspace's reveal", async (context) => {
+  // Opening a workspace from its card reveals it: it shows through its project's fold. The project's header still folds
+  // when pressed, and stays folded once Orca keeps the fold.
+  const served = { ...answer, ui: { ...answer.ui, collapsedGroups: [] as string[] } };
+  stubPage(context, served);
+  const page = (globalThis as Record<string, unknown>).fetch as typeof fetch;
+  (globalThis as Record<string, unknown>).fetch = async (url: string, init?: RequestInit) => {
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) as { ui?: { collapsedGroups?: string[] } } : null;
+    if (url === '/api/orca/sidebar/settings' && body?.ui?.collapsedGroups) served.ui = { ...served.ui, collapsedGroups: body.ui.collapsedGroups };
+    return page(url, init);
+  };
+  const renderer = await draw(true);
+  try {
+    const organizer = await loadOrganizer();
+    const rows = organizer.planPanel(served).rows;
+    const workspace = rows.find((row) => row.kind === 'workspace' && row.id === FEAT_A)!;
+    const header = rows.slice(0, rows.indexOf(workspace)).reverse().find((row) => row.kind === 'header');
+    assert.ok(header && header.kind === 'header');
+    const headerButton = () => renderer.root.find((node) => node.type === 'button' && node.props.className?.includes('fm-shead-button')
+      && node.findAll((n) => n.props.className === 'fm-shead-title').some((n) => n.children.join('') === header.name));
+    act(() => { renderer.root.find((node) => node.type === 'button' && node.props['data-workspace-key'] === FEAT_A).props.onClick(); });
+    for (let i = 0; i < 5; i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    assert.equal(headerButton().props['aria-expanded'], true, 'the opened workspace shows, its project open');
+    act(() => { headerButton().props.onClick(); });
+    for (let i = 0; i < 5; i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    assert.deepEqual(served.ui.collapsedGroups, [header.collapseKey], 'the fold went to Orca');
+    assert.equal(headerButton().props['aria-expanded'], false, 'and the project is folded');
+  } finally { act(() => renderer.unmount()); }
+});

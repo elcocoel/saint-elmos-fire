@@ -34,9 +34,10 @@ export type GroupClaim = Readonly<
 
 /** Orca's key for a workspace: a folder workspace's is `folder:<id>` (a bot's home is one), a worktree's its id. Fire's
  *  workspace ids are Orca's keys already (the engine names a folder workspace `folder:<id>`); a bare folder id gets the
- *  prefix. */
+ *  prefix. A worktree's id (`repoId::path`) is its key as it is, a folder project's too: the tree marks that workspace a
+ *  folder (its repo is one), and a prefix there named no workspace the tree lists, so its group closed as gone. */
 export function workspaceKeyOf(id: string, folder: boolean): string {
-  return folder && !id.startsWith('folder:') ? `folder:${id}` : id
+  return folder && !id.startsWith('folder:') && !id.includes('::') ? `folder:${id}` : id
 }
 
 /** The workspace whose layout a group shows (its key, which is Fire's id): the workspace's own, a bot's home. */

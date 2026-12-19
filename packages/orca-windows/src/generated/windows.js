@@ -517,7 +517,7 @@ function dropClaimsForItemGone(windows, event) {
 
 // packages/orca-windows/src/index.ts
 function workspaceKeyOf(id, folder) {
-  return folder && !id.startsWith("folder:") ? `folder:${id}` : id;
+  return folder && !id.startsWith("folder:") && !id.includes("::") ? `folder:${id}` : id;
 }
 function claimWorkspace(claim) {
   return claim.kind === "bot" ? claim.homeWorkspaceKey : claim.workspaceKey;
