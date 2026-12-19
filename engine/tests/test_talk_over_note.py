@@ -82,3 +82,26 @@ def test_pause_and_resume_are_one_line_each(tmp_path, caplog):
     said = [r.getMessage() for r in caplog.records if r.getMessage().startswith("voice reply ")]
     assert said == [f"voice reply paused: speech=t1#1 session={THROWAWAY}",
                     f"voice reply resumed: speech=t1#1 session={THROWAWAY}"]
+
+
+def test_speech_over_a_reply_the_page_does_not_hold_names_the_holder_and_the_key(caplog):
+    unheld = {"event": "talk_over", "at": "unheld", "holder": "http://127.0.0.1:18848/runtime-doors/b::b",
+              "key": "http://127.0.0.1:18848/runtime-doors/a::a", "own": False, "started": "live", "reply_s": 12.34}
+
+    async def scenario():
+        async with Harness() as h:
+            vad = fake_mic(h)
+            await h.pipeline.handle_message({"event": "start"})
+            await hear(h, vad, SPEECH, 20)
+            h.frames.clear()
+            await h.pipeline.handle_message(unheld)
+            await h.pipeline.handle_message({**unheld, "holder": "some words the user said <x>", "key": 7, "own": "yes"})
+            return [f for f in h.frames if f["event"] != "metrics"]
+
+    with caplog.at_level(logging.INFO):
+        assert run(scenario()) == []  # nothing goes back to the page
+    said = [r.getMessage() for r in caplog.records if "talk-over unheld" in r.getMessage()]
+    assert said[0] == (f"voice talk-over unheld: chat={THROWAWAY} started=live mode=open reply=12.3s own=False "
+                       "holder=http://127.0.0.1:18848/runtime-doors/b::b key=http://127.0.0.1:18848/runtime-doors/a::a "
+                       "detector=speaking")
+    assert "holder=unknown key=unknown" in said[1] and "own=False" in said[1] and "some words" not in caplog.text

@@ -30,6 +30,8 @@ import {
 import {
   admissionCount,
   bargePlayback,
+  floorHolderKey,
+  isVoicing,
   noteTransportDetached,
   replyStart,
   settleTurn,
@@ -648,6 +650,20 @@ export function createAudioSession(
     if (!ended) return; // confirmed, or the reply was stopped
     try {
       noteTalkOver({ at: 'unconfirmed', ended, started: was.started, reply_s: was.replySeconds, ...measureSound([...new Set([...was.heard, ...rollingBuffer])]) });
+    } catch {} // a note may never reach the voice
+  }
+
+  // Fire: speech the engine heard while a reply sounds and this session is not holding the floor: this page will not stop
+  // that reply (it stops one only on its own candidate). One `talk_over` frame per utterance (`speech_start` comes once),
+  // with the keys only: who holds the floor, this session's playback key, and how the sounding reply started.
+  function talkOverUnheld(): void {
+    try {
+      const holder = floorHolderKey();
+      if (holder === null || !isVoicing(holder)) return; // nothing sounds: an ordinary onset
+      const key = getPlaybackKey();
+      const reply = replyStart(holder);
+      noteTalkOver({ at: 'unheld', holder, key, own: holder === key, started: reply?.how,
+        reply_s: reply ? (Date.now() - reply.at) / 1000 : undefined });
     } catch {} // a note may never reach the voice
   }
 
@@ -1315,6 +1331,7 @@ export function createAudioSession(
             // is enrolled. Only meaningful here as a barge CONFIRM; ordinary
             // utterance onsets (no candidate pending) need no client action.
             if (bargeCandidate) confirmBarge();
+            else talkOverUnheld();
             break;
           }
           case 'dispatch_state': {

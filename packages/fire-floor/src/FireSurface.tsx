@@ -13,7 +13,8 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { OrcaTree, PlacedChat } from '@elmo/orca-client/orca-tree';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/ChatLifecycle';
-import { useSplitStore, workspaceOfTab } from '@elmo/transcript/orca/store/split-store';
+import { allLayouts, useSplitStore, workspaceOfTab } from '@elmo/transcript/orca/store/split-store';
+import { groupKeys } from '@elmo/transcript/orca/store/window-groups';
 import { connectedTab, groupOfTab, isChatTab, isFileTab, isTerminalTab, newGroupId, parseFileTab, type SplitState } from '@elmo/transcript/orca/store/split-model';
 import { terminalTabFacts } from '@elmo/side-pane/terminal-tabs';
 import type { TabGroupLayoutNode } from '@elmo/transcript/orca/shared/tab-types';
@@ -48,8 +49,9 @@ type Props = {
   brief?: () => string;
 };
 
-/** What undo puts back: the panes, and the window's layout when a layout action changed it. */
-export type FireSnap = SplitState & { frame?: FrameSnap; workspace?: string | null };
+/** What undo puts back: the panes, the window's layout when a layout action changed it, and the group a chat of another
+ *  workspace was opened in (panes.split), which undo closes. */
+export type FireSnap = SplitState & { frame?: FrameSnap; workspace?: string | null; opened?: string };
 
 /** The panes, and in Orca the workspace they belong to (split-store.ts: one layout per workspace), so undo puts them back
  *  in their own workspace. */
@@ -126,6 +128,8 @@ function makeActions(latest: Latest, undos: { current: DoorUndo<FireSnap>[] }, l
     return fail('pane_unavailable', `There is no pane ${String(value)}; there ${ids.length === 1 ? 'is 1 pane' : `are ${ids.length} panes`}.`);
   };
   const paneArg: Prop = { type: ['string', 'number'], description: 'A pane number from view.read (1 is the first, left or top), or "focused".' };
+  /** Whether a chat is in a pane of any group (the focused group's or another's). */
+  const groupWithTabOf = (sessionId: string) => allLayouts(split()).some((layout) => !!groupOfTab(layout, sessionId));
   const paneOf = (sessionId: string) => {
     const group = groupOfTab(split(), sessionId);
     return group ? numbers().get(group) ?? null : null;
@@ -172,7 +176,8 @@ function makeActions(latest: Latest, undos: { current: DoorUndo<FireSnap>[] }, l
       };
     },
     snapshot: () => pick(split()),
-    restore: ({ frame, workspace, ...panes }) => {
+    restore: ({ frame, workspace, opened, ...panes }) => {
+      if (opened && groupKeys(useSplitStore.getState().windowGroups).includes(opened)) useSplitStore.getState().moveBack(opened);
       if (workspace) useSplitStore.getState().showWorkspace(workspace);
       useSplitStore.setState(panes);
       if (frame) layouts.restore(frame);
@@ -191,7 +196,7 @@ function makeActions(latest: Latest, undos: { current: DoorUndo<FireSnap>[] }, l
     // The window's layout (connect/LAYOUTS.md).
     ...layoutActions({ store: layouts, label, view, remember: (label, frame) => remember(label, { ...pick(split()), frame }) }),
 
-    action('panes.split', 'Open a chat in a new pane beside a pane (default: beside the focused pane, to the right). The new pane takes focus and the voice.', {
+    action('panes.split', 'Open a chat in a new pane beside a pane (default: beside the focused pane, to the right). A chat of another workspace opens in a group of its own on that side of the pane\'s group (as dragging it there does), or in the group already showing its workspace; every other group stays as it was. The chat takes focus and the voice.', {
       chat: chatArg, pane: paneArg, side: { type: 'string', enum: ['right', 'down', 'left', 'up'], description: 'Where the new pane goes (default right).' },
     }, ['chat'], async (args) => {
       const chat = await reach(args.chat); // any connected app's chat: its app comes up on the rail first
@@ -201,10 +206,16 @@ function makeActions(latest: Latest, undos: { current: DoorUndo<FireSnap>[] }, l
       const side = (typeof args.side === 'string' ? args.side : 'right') as 'right' | 'down' | 'left' | 'up';
       if (!['right', 'down', 'left', 'up'].includes(side)) return fail('invalid_arguments', 'side is right, down, left or up.');
       const before = pick(split());
+      const groupsBefore = groupKeys(split().windowGroups);
       const wasHidden = hiddenIds().has(chat.sessionId);
       if (wasHidden) await showChats([chat.sessionId]);
+      // A chat of another workspace than the one the pane shows never joins its panes (one workspace per group).
+      const own = workspaceOfTab(chat.sessionId);
+      const elsewhere = !!pane && !!split().layout && !!own && !!split().workspace && own !== split().workspace;
       if (!pane || !split().layout) {
         split().openChat(chat.sessionId);
+      } else if (elsewhere && groupWithTabOf(chat.sessionId)) {
+        split().openChat(chat.sessionId); // already in its workspace's group: that group and the chat come to the front
       } else {
         const from = groupOfTab(split(), chat.sessionId);
         if (from === pane && split().groups[pane]!.tabOrder.length === 1) {
@@ -214,11 +225,16 @@ function makeActions(latest: Latest, undos: { current: DoorUndo<FireSnap>[] }, l
       }
       const placed = await until(() => connectedTab(split()) === chat.sessionId, 2_000);
       await settleVoice();
-      remember(`split ${chat.title}`, before, [], wasHidden ? [chat.sessionId] : []);
+      const opened = groupKeys(split().windowGroups).find((key) => !groupsBefore.includes(key));
+      remember(`split ${chat.title}`, opened ? { ...before, opened } : before, [], wasHidden ? [chat.sessionId] : []);
+      if (!placed) return fail('not_applied', `${chat.title} did not open in a new pane.`, { view: view() });
+      const where = side === 'down' ? 'below' : side === 'up' ? 'above' : `to the ${side}`;
+      if (elsewhere) {
+        const groups = groupKeys(split().windowGroups).length;
+        return ok({ said: `${chat.title} opened ${opened ? `in a group of its own ${where}` : `in its workspace's group`} (${chat.workspace.name}); ${plural(groups, 'group')} now.${voiceLine()}`, undo: 'undo', view: view() });
+      }
       const count = paneLeaves(split().layout).length;
-      return placed
-        ? ok({ said: `${chat.title} opened ${side === 'down' ? 'below' : side === 'up' ? 'above' : `to the ${side}`}; ${plural(count, 'pane')} now.${voiceLine()}`, undo: 'undo', view: view() })
-        : fail('not_applied', `${chat.title} did not open in a new pane.`, { view: view() });
+      return ok({ said: `${chat.title} opened ${where}; ${plural(count, 'pane')} now.${voiceLine()}`, undo: 'undo', view: view() });
     }),
 
     // "Open a hundred panes" as one even grid (pane-grid.ts), not a hundred halvings.

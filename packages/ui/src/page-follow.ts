@@ -39,6 +39,13 @@ export function pageHeld(): boolean {
   return holds.size > 0;
 }
 
+/** `listener` once, when the last hold on the page goes; the answer forgets it before then. */
+export function whenPageReleased(listener: () => void): () => void {
+  const once = () => { released.delete(once); listener(); };
+  released.add(once);
+  return () => { released.delete(once); };
+}
+
 // ── the decision ───────────────────────────────────────────────────────────────
 
 export type FollowTrigger = 'return' | 'tick' | 'released';

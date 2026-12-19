@@ -6,7 +6,9 @@ Codex double, and a bot (Scout, made through the engine as Orca's New bot makes 
 headless Chromium from out here: three groups opened by sidebar presses; the strip at rest, hovered, selected, mid-drag
 and after the move; a group stacked below another; the arrangement after a reload; light and dark. Then
 sidebar_press_e2e.mjs: a press on a workspace in the sidebar focuses the group showing it or opens it beside, never
-replacing one, and every group's workspace is marked in the sidebar, also after a reload. Whole-window screenshots go to
+replacing one, and every group's workspace is marked in the sidebar, also after a reload. Then split_any_workspace_e2e.mjs:
+panes.split with a chat of another workspace opens it in a group beside the asking pane's group, the rest as it was, and
+in a narrow window a workspace opened beside never fills it alone. Whole-window screenshots go to
 GROUP_MOVE_SHOTS (default: the world's shots folder). The world is taken down at the end unless GROUP_MOVE_KEEP is set.
 """
 from __future__ import annotations
@@ -65,7 +67,7 @@ def test_group_move():
         bot_id = made_bot["result"]["bot"]["id"]
         engine_post(port, f"/api/bots/{bot_id}/settings", {"method": "bots.chat.open", "params": {}})
         browsers = os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or str(Path.home() / "Library/Caches/ms-playwright")
-        for script in ("group_move_e2e.mjs", "sidebar_press_e2e.mjs"):
+        for script in ("group_move_e2e.mjs", "sidebar_press_e2e.mjs", "split_any_workspace_e2e.mjs"):
             run = subprocess.run(["node", "--max-old-space-size=512", str(HERE / script), f"http://127.0.0.1:{port}/", str(shots)],
                                  cwd=ROOT, env={**os.environ, "PLAYWRIGHT_BROWSERS_PATH": browsers},
                                  capture_output=True, text=True, timeout=600)

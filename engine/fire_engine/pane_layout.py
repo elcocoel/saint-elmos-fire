@@ -8,8 +8,10 @@ the engine keeps the Mac window's copy:
   GET  /api/panes/layout    {ok, mac, stamp, keys: {key: text}}   mac: this door is the Mac's own window
   PUT  /api/panes/layout    {keys: {key: text}}  the Mac's window only  -> {ok, stamp}
 
-One way: the Mac's window writes (after a pause in its changes), a paired device only reads. ``stamp`` changes whenever
-what the Mac keeps changes. A device takes the Mac's arrangement when the stamp differs from the one it last took, on
+One way: the Mac's window writes (after a pause in its changes), a paired device only reads. ``stamp`` changes when the
+Mac's arrangement changes: which chats are open, in which groups and splits, in what order. Which tab or pane has focus
+(``activeTabId``, ``recentTabIds``, ``focusedGroupId``, the groups' ``focused``) changes with every click, a voice turn
+or an agent moving focus; the keys keep the latest, the stamp stays, so an iPad the user rearranged keeps its own. A device takes the Mac's arrangement when the stamp differs from the one it last took, on
 open; otherwise it keeps its own, and nothing it rearranges goes back (packages/transcript/src/orca/store/split-carry.ts).
 """
 
@@ -33,6 +35,8 @@ PREFIX = "fire.split-layout"
 MAX_BODY = 1024 * 1024
 MAX_KEYS = 512
 _LOCK = threading.Lock()
+# Where focus is, not what is open: kept with the keys, never a new stamp by itself.
+FOCUS = frozenset({"activeTabId", "recentTabIds", "focusedGroupId", "focused"})
 
 
 def writes(door: str) -> bool:
@@ -62,15 +66,34 @@ class PaneLayout:
             return {"stamp": self.stamp, "keys": dict(self.keys)}
 
     def put(self, keys: dict[str, str]) -> str | None:
-        """Keeps the Mac's arrangement; a new stamp only when it differs from the one kept."""
+        """Keeps the Mac's arrangement; a new stamp only when the arrangement differs from the one kept, not where
+        focus is."""
         with _LOCK:
             if keys != self.keys or self.stamp is None:
+                if self.stamp is None or arrangement(keys) != arrangement(self.keys):
+                    self.stamp = secrets.token_hex(8)
                 self.keys = dict(keys)
-                self.stamp = secrets.token_hex(8)
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 write_private_text(self.path, json.dumps({"stamp": self.stamp, "keys": self.keys},
                                                          ensure_ascii=False, sort_keys=True))
             return self.stamp
+
+
+def arrangement(keys: dict[str, str]) -> dict:
+    """The keys without where focus is: what the stamp follows."""
+    def strip(value):
+        if isinstance(value, dict):
+            return {k: strip(v) for k, v in value.items() if k not in FOCUS}
+        if isinstance(value, list):
+            return [strip(v) for v in value]
+        return value
+    out = {}
+    for key, text in keys.items():
+        try:
+            out[key] = strip(json.loads(text))
+        except ValueError:
+            out[key] = text
+    return out
 
 
 def _key(key: object) -> bool:

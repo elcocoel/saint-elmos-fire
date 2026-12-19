@@ -72,3 +72,28 @@ def test_only_pane_keys_and_kept_across_restarts(tmp_path):
     again = pane_layout.PaneLayout(tmp_path)  # a restarted engine
     assert again.view() == {"stamp": stamp, "keys": MAC}
     assert json.loads((tmp_path / pane_layout.FILE).read_text())["stamp"] == stamp
+
+
+def test_focus_alone_keeps_the_stamp(tmp_path):
+    """A click on another tab or pane, a voice turn or an agent moving focus on the Mac changes no arrangement: the keys
+    keep the latest, the stamp stays, so an iPad the user rearranged since keeps its own. Opening, closing or moving a
+    chat is a new stamp."""
+    layout = pane_layout.PaneLayout(tmp_path)
+
+    def panes(tabs, active, focused="g1", group_focus="main"):
+        split = {"groups": {"g1": {"id": "g1", "activeTabId": active, "tabOrder": tabs, "recentTabIds": [active]},
+                            "g2": {"id": "g2", "activeTabId": "c9", "tabOrder": ["c9"], "recentTabIds": ["c9"]}},
+                 "layout": {"type": "split", "direction": "horizontal", "first": {"type": "leaf", "groupId": "g1"},
+                            "second": {"type": "leaf", "groupId": "g2"}, "ratio": 0.5},
+                 "focusedGroupId": focused}
+        groups = {"main": {"kind": "workspace", "workspaceKey": "w1"}, "windows": [],
+                  "layout": {"type": "leaf", "groupId": "main"}, "focused": group_focus}
+        return {"fire.split-layout.ws:w1": json.dumps(split), "fire.split-layout.groups": json.dumps(groups)}
+
+    first = layout.put(panes(["c1", "c2"], "c1"))
+    assert layout.put(panes(["c1", "c2"], "c2", focused="g2")) == first
+    assert json.loads(layout.view()["keys"]["fire.split-layout.ws:w1"])["groups"]["g1"]["activeTabId"] == "c2"
+    assert json.loads((tmp_path / pane_layout.FILE).read_text())["stamp"] == first
+    opened = layout.put(panes(["c1", "c2", "c3"], "c3"))
+    assert opened != first
+    assert layout.put(panes(["c2", "c1", "c3"], "c3")) != opened, "the same chats in another order is another arrangement"

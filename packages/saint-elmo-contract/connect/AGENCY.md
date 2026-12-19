@@ -52,7 +52,7 @@ Run `discover` for the current list; it is the authority. Today, in Fire:
 | `chats.show {chats}` | Bring hidden chats back. |
 | `chats.close {chat}` | Stop and close a chat. While it works, Fire asks your user, who answers on screen or by voice ("yes" or "no"). Only your user can answer: tell them it is asking. |
 | `chats.rename {chat, title}` | Rename a chat (its own name in its app). |
-| `panes.split {chat, pane?, side?}` | Open a chat in a new pane beside another. |
+| `panes.split {chat, pane?, side?}` | Open a chat in a new pane beside another. A chat of another workspace opens in a group of its own beside that pane's group (or in the group already showing its workspace); the other groups stay as they were. |
 | `panes.focus {pane}` | Give a pane the voice and typing. |
 | `panes.closeTab {tab}` | What a tab's × does: a chat hides, a file closes. |
 | `roles.set {chats, role, coordinator?}` | Remember what your user said about who is who: coordinators, and the workers of a coordinator. Kept for every door. |

@@ -484,11 +484,19 @@ export const useSplitStore = create<SplitStore>((set, get) => {
       const to = groupWithPane(target.groupId);
       const from = groupWithTab(drag.unifiedTabId);
       if (!to || (from && from !== to)) return;
-      // A chat of another workspace dragged in from the rows opens in its own workspace's group (the one showing it,
-      // else a new one beside), never in this workspace's panes.
+      // A chat of another workspace dragged in from the rows (or put beside a pane by an agent) opens in its own
+      // workspace's group, never in this workspace's panes: the group showing it, else a new one on the side of the
+      // pane's group it was dropped on (right for its middle). Every other group stays as it was.
       const own = from ? null : workspaceLookup?.(drag.unifiedTabId);
       if (own && own !== workspaceIn(get().windowGroups, to)) {
-        regroup((groups) => openBesideIn(groups, claimFor(own)));
+        const claim = claimFor(own);
+        const side = target.zone === 'center' ? 'right' : target.zone;
+        regroup((groups) => {
+          if (groupOf(groups, claim)) return openBesideIn(groups, claim);
+          const opened = openBesideIn(groups, claim);
+          const key = groupOf(opened, claim);
+          return key && key !== to ? moveGroupIn(opened, key, to, side) : opened;
+        });
         apply((s) => openChat(s, drag.unifiedTabId, botLookup));
         return;
       }

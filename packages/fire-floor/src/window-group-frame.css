@@ -74,8 +74,8 @@
    in it need. Each split and its sides are at least their panes' minimums; a pane counts as its minimum alone (its
    tab row's tabs are its own to scroll), and when the window can't hold them all its groups and panes scroll sideways.
    A phone shows one pane at a time and keeps its own. */
-/* At rest the row starts on a whole group (or pane, with one group): it snaps to their starts, and its last one grows by
-   the room the others leave, so its furthest place is a start too (group-snap.ts) and nothing is cut at its start. */
+/* At rest the row starts on a whole group (or pane, with one group): it snaps to their starts (group-snap.ts). Its far
+   end is where its groups end, so a group opened beside the others shows beside them, never alone across the window. */
 :root:not([data-phone]) :is(.fm-window-groups, .fm-panes) { overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; }
 :root:not([data-phone]) .fm-window-groups [data-window-group],
 :root:not([data-phone]) .fm-panes [data-tab-group-id] { scroll-snap-align: start; }

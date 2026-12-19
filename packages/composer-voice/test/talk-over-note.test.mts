@@ -165,3 +165,26 @@ test('how a reply started: live, Play, Resume; its next phrase is the same start
   assert.equal(authority.isFloorHolder(KEY), true, 'a note that fails changed the playback');
   session.stop();
 });
+
+test('speech the engine hears while a reply this session does not hold sounds leaves one note with the two keys', async () => {
+  const session = await replying();
+  const OTHER = 'door::other';
+  // The reply now sounding is held under another key: this page will not stop it.
+  authority.setFocusedConversation(OTHER);
+  await authority.admitSpeech({ conversationKey: OTHER, identity: { sequence: 1, speechId: 'o1#0', turnId: 'o1', messageId: 'o1' }, audio: 'AAAA', source: 'live', terminal: true });
+  await sleep(5);
+  assert.equal(authority.isFloorHolder(OTHER), true);
+  socket!.say({ event: 'speech_start' });
+  const [note, ...more] = notes('unheld');
+  assert.ok(note, 'nothing was said about speech over a reply the page could not stop');
+  assert.equal(more.length, 0);
+  assert.deepEqual({ holder: note.holder, key: note.key, own: note.own, started: note.started }, { holder: OTHER, key: KEY, own: false, started: 'live' });
+  assert.ok(note.reply_s >= 0 && note.reply_s < 1);
+  assert.equal(authority.isFloorHolder(OTHER), true, 'the note stopped nothing');
+  // Nothing sounding: an ordinary onset, no note.
+  authority.stopPlayback(OTHER);
+  await sleep(5);
+  socket!.say({ event: 'speech_start' });
+  assert.equal(notes('unheld').length, 1);
+  session.stop();
+});
