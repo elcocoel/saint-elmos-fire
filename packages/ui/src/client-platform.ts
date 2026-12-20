@@ -58,3 +58,9 @@ export function markScrollbars(root: Element | null = typeof document === 'undef
   if (classic) root?.setAttribute('data-scrollbars', 'classic');
   return classic;
 }
+
+/** The phone and tablet keep their touch sheets even in a wide window. */
+export const TOUCH_QUERY = '(hover: none) and (pointer: coarse)';
+export function touchLayout(): boolean {
+  return !!fireApp() || (typeof window !== 'undefined' && !!window.matchMedia?.(TOUCH_QUERY).matches);
+}

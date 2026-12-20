@@ -5,7 +5,7 @@
 // Checks: it opens by itself; page 1 shows the Mac, Swedish needed, medium use and the set the engine proposes.
 // Downloads begin only after page one approval. Other languages and another level take the engine's
 // new set and cancel what it no longer needs. Moving (the user's notes): the arrows, Return, the panel's edges (with their
-// hover cue), Continue; Escape and a click outside close it and the rail's button opens it where it was; moving on from
+// hover cue), Continue; Escape closes it, a click outside leaves it open and the rail's button opens it where it was; moving on from
 // the apps connects Echo. Page 2 also keeps the theme and light or dark; model changes go back to page one for approval.
 // Page 2's button connects Echo and setup stays open, its button now Done. After it no chat has been started, nothing was
 // sent and the microphone is off; the person then opens a chat and types. The pick lands installed. Set up, a
@@ -211,9 +211,7 @@ try {
   await rail.click();
   check('setup reopens on apps and appearance', await titled('Your agent'));
   await page.mouse.click(20, 980);
-  check('a click outside closes setup', await waitFor(async () => (await overlay.count()) === 0, 3000));
-  await rail.click();
-  check('setup reopens on apps and appearance again', await titled('Your agent'));
+  check('a click outside leaves setup open', await titled('Your agent'));
   await edgeClick('back');
   check('the left edge goes back to page one', await titled('Welcome to Fire'));
   answer = await chooser('need=EN&nice=&level=medium');

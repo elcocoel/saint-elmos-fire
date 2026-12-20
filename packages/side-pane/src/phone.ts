@@ -10,8 +10,10 @@
 // window, so the width half reads the window: an iPad in a narrow window still gets the phone's layout.
 import { useLayoutEffect, useState } from 'react';
 
+import { TOUCH_QUERY } from '@elmo/ui/client-platform';
+
 /** A touch screen that can't hover: an iPhone or an iPad, never a Mac. */
-export const TOUCH_QUERY = '(hover: none) and (pointer: coarse)';
+export { TOUCH_QUERY } from '@elmo/ui/client-platform';
 /** A window as narrow as a phone. */
 export const NARROW_QUERY = '(max-width: 40rem)'; // ui-gate-ok: a media query cannot read a token
 /** The same edge in CSS pixels, for the screen's short side (a media query's rem is the initial 16px). */

@@ -142,7 +142,7 @@ try {
     assert.ok(await panel.getByRole('searchbox', { name: 'Search settings', exact: true })
       .evaluate(input => !!input.closest('.fm-filter.fr-search')),
     'Settings must use the same search field as setup');
-    assert.ok(await panel.evaluate(element => element.classList.contains('fr-panel')));
+    assert.ok(await panel.evaluate(element => element.matches('.fr-surface-frame') && !!element.querySelector('.fr-panel')));
     assert.equal(await page.getByRole('button', { name: 'Back to app', exact: true }).count(), 0);
     const search = panel.getByRole('searchbox', { name: 'Search settings', exact: true });
     await search.fill('default shell');

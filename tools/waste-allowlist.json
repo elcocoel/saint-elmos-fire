@@ -38,8 +38,6 @@
     { "file": "packages/composer-voice/src/ChatFloor.tsx", "rule": "view-model-held", "line": "const vm = useFloorVM(true, target);",
       "reason": "a local draft's own composer: everything under it is the composer, which shows the view model" },
     { "file": "packages/hud/src/Hud.tsx", "rule": "view-model-held", "line": "const vm = useFloorVM(true, undefined, true);",
-      "reason": "the HUD's own small window: one transcript and the composer, both of which show the view model" },
-    { "file": "packages/ui/src/orca/components/native-chat/NativeChatPopover.tsx", "rule": "state-per-event", "line": "addEventListener('scroll', measure, true)",
-      "reason": "only while the popover is open; it renders only when its place moved (samePlace)" }
+      "reason": "the HUD's own small window: one transcript and the composer, both of which show the view model" }
   ]
 }

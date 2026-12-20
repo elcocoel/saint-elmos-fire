@@ -1,3 +1,4 @@
+import { useDismiss } from '@elmo/ui/dismiss';
 import { SearchField } from '@elmo/ui/SearchField';
 import { useFrameLatest } from '@elmo/ui/frame-latest';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
@@ -54,6 +55,10 @@ export function LanguagePicker({ languages, selected, advice, checking, onSelect
     setPaint(null);
   };
 
+  // During a drag, Escape cancels the selection before it can dismiss the window.
+  const [selecting, setSelecting] = useState(false);
+  useDismiss(selecting, cancel, [gridRef], { outside: false });
+
   const start = (event: PointerEvent<HTMLElement>) => {
     suppressClick.current = false;
     const target = event.target as Element;
@@ -72,6 +77,7 @@ export function LanguagePicker({ languages, selected, advice, checking, onSelect
     node.setPointerCapture(event.pointerId);
     const bounds = grid.getBoundingClientRect();
     const root = grid.ownerDocument.documentElement;
+    setSelecting(true);
     root.setAttribute('data-fr-selecting', '');
     const listeners = new AbortController();
     const pointer = event.pointerId;
@@ -82,14 +88,12 @@ export function LanguagePicker({ languages, selected, advice, checking, onSelect
       adding: !button?.dataset.language || !selected.includes(button.dataset.language),
       stop: () => {
         listeners.abort();
+        setSelecting(false);
         root.removeAttribute('data-fr-selecting');
         if (node.hasPointerCapture(pointer)) node.releasePointerCapture(pointer);
       },
     };
     window.addEventListener('blur', cancel, { signal: listeners.signal });
-    window.addEventListener('keydown', (key) => {
-      if (key.key === 'Escape') { key.preventDefault(); cancel(); }
-    }, { signal: listeners.signal });
   };
 
   const move = (event: PointerEvent<HTMLElement>) => {

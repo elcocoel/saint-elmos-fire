@@ -6,7 +6,7 @@
 // Both stay open after a connection, for another app, until Done. Setup starts no chat, sends no message to any app and
 // leaves the microphone off: after it the person is in the window, and the first chat is theirs to start.
 // Moving between dev's pages: the left and right arrow keys move back and forward, Return moves forward and Escape closes;
-// a click outside the panel closes it as "Set up later" does; a click on the panel's right edge moves forward and its left
+// a click on the panel's right edge moves forward and its left
 // edge back, like a story. Continue stays, but nothing depends on finding it. Closed any of those ways, it opens again
 // where it was; after Done it starts from the top.
 // It opens by itself on a fresh Fire (nothing connected, no box installed: the engine says `fresh`), and on asking:
@@ -21,7 +21,7 @@ import type { SettingsManifest } from '@/settings/manifest';
 import { useAppearanceController } from '@/lib/appearance/useAppearanceMode';
 import { useVoicePreferences } from '@/lib/voice/voice-preferences';
 import { actionLabel, actOnHome, downloadApp, fetchHomes, progressWords, refreshHomes, watchHomes, type AppDownload, type Home } from '@elmo/orca-client/homes';
-import { FirstRunOverlay, FirstRunPanel, type DownloadCue } from './FirstRunPanel';
+import { desktopWindows, FirstRunOverlay, FirstRunPanel, type DownloadCue } from './FirstRunPanel';
 import { DownloadsPill, useDownloads } from './DownloadsList';
 import { AppsFrame, COPY, Later, Next, SettleFrame, WelcomeVoice, type AppRow, type FrameNav, type SetupAppearance } from './frames';
 import { PLAIN_COPY, PlainSetup, SetupLine } from './PlainSetup';
@@ -690,7 +690,7 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
     if (!row.connected) connectApps([row]);
   }, [open, step, waitingFor, rows]); // eslint-disable-line react-hooks/exhaustive-deps -- connectApps is the render's own
   const back = useCallback(() => setStep((at) => Math.max(0, at - 1)), []);
-  /** "Set up later", Escape, a click outside. Alpha keeps the voice on the page, so setup doesn't open by itself again;
+  /** "Set up later", Escape, a press outside a touch sheet. Alpha keeps the voice on the page, so setup doesn't open by itself again;
    *  an app still connecting goes on, and its row says so next time. */
   const leave = useRef(() => {});
   leave.current = () => { if (choices) { keepVoice(); setPressed(new Set()); } close(); };
@@ -702,6 +702,7 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+      if (desktopWindows() && (event.target as Element)?.closest?.('.se-interactive-surface__move, .se-interactive-surface__resize')) return;
       if (document.documentElement?.hasAttribute?.('data-fr-selecting')) return;
       if (document.documentElement?.hasAttribute?.('data-fr-confirming')) return; // a Remove's consent has the keys
       const move = keyMove(event.key, event.target as HTMLElement | null);
@@ -816,7 +817,7 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
   return (
     <>
       {voiceSettings}
-      <FirstRunOverlay onOutside={later}>{plain ? <SetupSurface label={PLAIN_COPY.title}>{frame}</SetupSurface> : frame}{downloadPanel}</FirstRunOverlay>
+      <FirstRunOverlay windowKind="setup" onOutside={later}>{plain && !desktopWindows() ? <SetupSurface label={PLAIN_COPY.title}>{frame}</SetupSurface> : frame}{downloadPanel}</FirstRunOverlay>
     </>
   );
 }

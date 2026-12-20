@@ -53,7 +53,7 @@ test('the rail: one tab per agent named by Orca, the browsed one selected, arrow
   assert.deepEqual(browsed, ['gemini']);
 });
 
-test("another agent's pane: a model pick waits for the next message and stays open; an effort pick closes", async () => {
+test("another agent's pane: a model pick waits for the next message and stays open; an effort pick stays open", async () => {
   const picks: AgentPickRequest[] = [];
   let closed = 0;
   let root!: TestRenderer.ReactTestRenderer;
@@ -65,7 +65,7 @@ test("another agent's pane: a model pick waits for the next message and stays op
   await act(async () => sonnet.props.onClick());
   assert.deepEqual(picks, [{ agent: 'claude', options: { model: 'sonnet' }, modelLabel: 'Sonnet 5.5' }]);
   assert.equal(closed, 0);
-  // With Opus picked, its efforts show on its row; a level closes the picker.
+  // With Opus picked, its efforts show on its row; a level leaves the picker open.
   act(() => root.update(<PickedAgentPanel agent="claude" models={MODELS} pick={PICK} busy={false}
     onPick={async (request) => { picks.push(request); }} onClose={() => { closed += 1; }} />));
   const row = root.root.find((n) => n.props.className === 'fm-model-row' && n.props['data-current'] === 'true');
@@ -74,7 +74,7 @@ test("another agent's pane: a model pick waits for the next message and stays op
   assert.deepEqual(effort.findAllByType('option').map((o) => texts(o)), ['Low', 'High']);
   await act(async () => effort.props.onChange({ target: { value: 'low' } }));
   assert.deepEqual(picks.at(-1), { agent: 'claude', options: { model: 'opus', effort: 'low' }, modelLabel: 'Opus 5.5' });
-  assert.equal(closed, 1);
+  assert.equal(closed, 0);
 });
 
 test("the pending line: Orca's words and a Cancel; nothing without a pick", () => {

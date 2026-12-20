@@ -38,7 +38,7 @@ import { SettingsSearch, type SettingsTab } from './SettingsSearch';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowSquareOut, SlidersHorizontal } from '@phosphor-icons/react';
-import { FirstRunOverlay, FirstRunPanel } from '@elmo/first-run/FirstRunPanel';
+import { desktopWindows, FirstRunOverlay, FirstRunPanel } from '@elmo/first-run/FirstRunPanel';
 import '@elmo/first-run/first-run.css';
 import { SettingsPicker } from '@elmo/side-pane/SettingsPicker';
 import { appleKeyboard } from '@elmo/ui/client-platform';
@@ -332,7 +332,7 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
   chatItems?: readonly ItemView[]; prefs: FireAppearance; update: Update; close: () => void; workspaceSettings?: WorkspaceSettings; rail: RailSettings;
   initialSection?: string; notifications?: Notifications;
 }) {
-  const frame = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState<HTMLDivElement | null>(null);
   const pending = useRef({ dirty: false, busy: false });
   const [leaving, setLeaving] = useState<{ trigger: HTMLElement; go: () => void }>();
   const [searchAttempt, revealAgain] = useState(0);
@@ -350,10 +350,10 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
     if (pending.current.busy) return;
     if (!pending.current.dirty) { go(); return; }
     const active = trigger ?? document.activeElement;
-    setLeaving({ go, trigger: active instanceof HTMLElement ? active : frame.current ?? document.body });
+    setLeaving({ go, trigger: active instanceof HTMLElement ? active : mounted ?? document.body });
   };
   const closeSettings = () => { if (!leaving) leave(close); };
-  useDismiss(true, closeSettings, [frame], { outside: false });
+  useDismiss(!desktopWindows(), closeSettings, [], { outside: false });
   const lifecycle = useChatLifecycle();
   const [phone] = usePhoneState();
   const oneColumn = usePhoneWidth();
@@ -477,13 +477,13 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
     const app = document.getElementById('root');
     const wasInert = app?.inert ?? false;
     if (app) app.inert = true;
-    frame.current?.focus({ preventScroll: true });
+    if (!desktopWindows()) mounted?.focus({ preventScroll: true });
     return () => { if (app) app.inert = wasInert; };
-  }, []);
+  }, [mounted]);
 
   // Search lands on the row even when its value arrives after navigation.
   useEffect(() => {
-    const body = frame.current?.querySelector('.fm-settings-page-scroll');
+    const body = mounted?.querySelector('.fm-settings-page-scroll');
     if (!initialQuery || !body) return;
     const words = initialQuery.toLowerCase().split(/\s+/);
     const reveal = () => {
@@ -509,7 +509,7 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
     const observer = new MutationObserver(() => { if (reveal()) observer.disconnect(); });
     observer.observe(body, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, [section, initialQuery, searchAttempt]);
+  }, [mounted, section, initialQuery, searchAttempt]);
 
   const scopes = [{ owner: 'Fire Settings', tabs: fireTabs, landing: fireTabs[0] }, ...appGroups];
   const navigation = <>
@@ -531,9 +531,9 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
         onClick={event => choose(tab.value, event.currentTarget)}>{tab.label}</button>)}
     </nav>}
   </>;
-  return createPortal(<FirstRunOverlay onOutside={closeSettings}>
+  return createPortal(<FirstRunOverlay windowKind="settings" onOutside={closeSettings}>
     <FirstRunPanel title="Settings" icon={<SlidersHorizontal aria-hidden />} aside={<span className="fm-section-label">{owner}</span>} onClose={closeSettings}>
-    <div className="fm-connected-settings fm-settings-root" ref={frame} role="region" aria-label={owner} tabIndex={-1}
+    <div className="fm-connected-settings fm-settings-root" ref={setMounted} role="region" aria-label={owner} tabIndex={-1}
       data-mcp={(category === 'agents' && showMcp) || appPage === MCP || (!!appGroup?.mcpPage && appPage === appGroup.mcpPage) || undefined}>
       <div className="fm-settings-content">
         <SettingsPage key={section} title={active.label} navigation={navigation} description={pageLine && <p>{pageLine}</p>}>

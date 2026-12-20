@@ -27,6 +27,7 @@ import { CaretDown, Check, GenderFemale, GenderMale, Play, Stop, Waveform } from
 
 import { useBoxNow } from './native-box/app-box';
 import { VoiceSettingsRow, VoiceSwitches } from './native-box/VoiceRows';
+import { touchLayout } from '@elmo/ui/client-platform';
 import { Popover, usePopover } from '@elmo/ui/orca/components/native-chat/NativeChatPopover';
 import {
   chipLabel,
@@ -425,7 +426,7 @@ export function ChatVoicePicker({ sessionId, pipeline }: { sessionId: string | n
   const anchor = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
-  const popover = usePopover(trigger, 'end', 396);
+  const popover = usePopover(trigger, touchLayout() ? 'end' : 'center', 396);
   const state = useChatSpeech(sessionId, pipeline, popover.open);
   const preview = useVoicePreview();
   const [scope, setScope] = useState<SpeechScope>('chat');
@@ -503,7 +504,7 @@ export function ChatVoicePicker({ sessionId, pipeline }: { sessionId: string | n
           )
         : null}
       {popover.open && speech ? (
-        <Popover onClose={() => popover.close()} title={VOICE_PICKER_COPY.title} icon={<Waveform aria-hidden="true" />} place={popover.place} panel={popover.panel} label={VOICE_PICKER_COPY.title} className="fm-popover--voice">
+        <Popover fixedSize onClose={() => popover.close()} title={VOICE_PICKER_COPY.title} icon={<Waveform aria-hidden="true" />} place={popover.place} panel={popover.panel} label={VOICE_PICKER_COPY.title} className="fm-popover--voice">
           {appBox ? <VoiceSwitches dock={dockNear(anchor.current)} /> : null}
           <VoicePickerPanel
             speech={speech}

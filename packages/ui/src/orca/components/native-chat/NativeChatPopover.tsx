@@ -10,6 +10,8 @@
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { touchLayout } from '@elmo/ui/client-platform';
+import { useFrameLatest } from '@elmo/ui/frame-latest';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { CornerClose, SurfaceHead } from '@elmo/ui/SurfaceHead';
 
@@ -17,7 +19,7 @@ export type PopoverPlace =
   | { left: number; bottom: number; width: number; maxHeight: number }
   | { left: number; top: number; width: number; maxHeight: number };
 export type PopoverAlign = 'start' | 'center' | 'end';
-export type PopoverSide = 'top' | 'bottom';
+export type PopoverSide = 'top' | 'bottom' | 'right';
 
 /**
  * Where a popover of `width` goes above (or, with side 'bottom', under) a trigger at `rect`, inside a window of
@@ -30,8 +32,16 @@ export function popoverPlace(
   width: number,
   offset = 4,
   side: PopoverSide = 'top',
+  height = 0,
 ): PopoverPlace {
   const gap = 8;
+  if (side === 'right') {
+    const left = rect.right + offset;
+    const maxHeight = Math.max(0, viewport.height - 2 * gap);
+    const wanted = (rect.top + (rect.bottom ?? rect.top) - height) / 2;
+    const top = Math.max(gap, Math.min(wanted, viewport.height - height - gap));
+    return { left, top, width: Math.max(0, Math.min(width, viewport.width - left - gap)), maxHeight };
+  }
   const w = Math.min(width, viewport.width - 2 * gap);
   const wanted = align === 'start' ? rect.left : align === 'end' ? rect.right - w : (rect.left + rect.right) / 2 - w / 2;
   const left = Math.max(gap, Math.min(wanted, viewport.width - w - gap));
@@ -43,7 +53,7 @@ export function popoverPlace(
     left,
     bottom: viewport.height - rect.top + offset,
     width: w,
-    maxHeight: Math.max(160, rect.top - 2 * gap),
+    maxHeight: Math.max(0, rect.top - 2 * gap),
   };
 }
 
@@ -54,6 +64,48 @@ export function samePlace(a: PopoverPlace | null, b: PopoverPlace): boolean {
   return ['left', 'top', 'bottom', 'width', 'maxHeight'].every((k) => x[k] === y[k]);
 }
 
+// A rail menu can supply its size in CSS. The other pickers have a fixed width and grow upwards.
+export function usePopoverPlace(
+  open: boolean, trigger: RefObject<HTMLElement | null>, panel: RefObject<HTMLElement | null>,
+  align: PopoverAlign, width: number | null, offset: number, side: PopoverSide,
+) {
+  const [place, setPlace] = useState<PopoverPlace | null>(null);
+  const measure = useCallback(() => {
+    const rect = trigger.current?.getBoundingClientRect();
+    if (!rect) return;
+    const size = width == null ? panel.current?.getBoundingClientRect() : null;
+    const next = popoverPlace(rect, { width: window.innerWidth, height: window.innerHeight }, align,
+      width ?? size?.width ?? 0, offset, side, size?.height);
+    setPlace(current => samePlace(current, next) ? current : next);
+  }, [trigger, panel, align, width, offset, side]);
+  const placeFrame = useFrameLatest(measure);
+  useLayoutEffect(() => {
+    const button = trigger.current;
+    if (!open || !button) return;
+    measure();
+    const update = () => placeFrame.push(undefined);
+    const watch = new ResizeObserver(update);
+    // The trigger can change width after a pick, or move when the composer grows.
+    watch.observe(button);
+    if (button.parentElement) watch.observe(button.parentElement);
+    const dock = button.closest('.se-control-dock');
+    if (dock) watch.observe(dock);
+    if (width == null && panel.current) watch.observe(panel.current);
+    const scroll = (event: Event) => {
+      if (event.target instanceof Node && event.target.contains(button)) update();
+    };
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', scroll, true);
+    return () => {
+      watch.disconnect();
+      placeFrame.cancel();
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', scroll, true);
+    };
+  }, [open, measure, trigger, panel, width, placeFrame]);
+  return place;
+}
+
 export function usePopover(
   trigger: RefObject<HTMLElement | null>,
   align: PopoverAlign,
@@ -62,24 +114,7 @@ export function usePopover(
 ) {
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<PopoverPlace | null>(null);
-  const measure = useCallback(() => {
-    const rect = trigger.current?.getBoundingClientRect();
-    if (!rect) return;
-    const next = popoverPlace(rect, { width: window.innerWidth, height: window.innerHeight }, align, width, offset, side);
-    // any scroll in the window measures again; the popover renders only when its place moved
-    setPlace((current) => samePlace(current, next) ? current : next);
-  }, [trigger, align, width, offset, side]);
-  useLayoutEffect(() => {
-    if (!open) return;
-    measure();
-    window.addEventListener('resize', measure);
-    window.addEventListener('scroll', measure, true);
-    return () => {
-      window.removeEventListener('resize', measure);
-      window.removeEventListener('scroll', measure, true);
-    };
-  }, [open, measure]);
+  const place = usePopoverPlace(open, trigger, panel, align, width, offset, side);
   const close = useCallback(
     (focusTrigger = refocus) => {
       setOpen(false);
@@ -102,6 +137,7 @@ export function Popover({
   onClose,
   title,
   icon,
+  fixedSize = false,
 }: {
   place: PopoverPlace | null;
   panel: Ref<HTMLDivElement>;
@@ -115,7 +151,17 @@ export function Popover({
   /** A pop-over with a title: New chat's head (rule 1) in place of the corner ×. */
   title?: ReactNode;
   icon?: ReactNode;
+  fixedSize?: boolean;
 }) {
+  // Size the picker from its unfiltered list. Further choices and expanded lists scroll inside it.
+  const fixed = fixedSize && !touchLayout();
+  const [height, setHeight] = useState(0);
+  const visible = !!place;
+  useLayoutEffect(() => {
+    const node = typeof panel === 'object' && panel?.current;
+    if (!fixed || !visible || !node) return;
+    setHeight(node.getBoundingClientRect().height);
+  }, [fixed, visible, panel]);
   if (!place) return null;
   return createPortal(
     <div
@@ -123,9 +169,7 @@ export function Popover({
       className={`fm-popover ${className}${onClose && !title ? ' fm-has-corner-close' : ''}`}
       role="dialog"
       aria-label={label}
-      style={'top' in place
-        ? { left: place.left, top: place.top, width: place.width, maxHeight: place.maxHeight }
-        : { left: place.left, bottom: place.bottom, width: place.width, maxHeight: place.maxHeight }}
+      style={{ ...place, height: height || undefined }}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >

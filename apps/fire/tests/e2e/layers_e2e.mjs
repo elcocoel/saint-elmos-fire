@@ -89,15 +89,14 @@ try {
   const chipSays = async () => (await chip.locator('.fm-picker-trigger-label').innerText()).trim();
   check("settings: the permission chip, in the app's own words", await waitFor(async () => (await chip.count()) > 0
     && (await chipSays()) === 'Ask', 10000));
-  const pick = async (mode) => {
-    await chip.click();
-    await page.locator(`[role="radio"][data-mode="${mode}"]`).click();
-  };
+  await chip.click();
+  const pick = (mode) => page.locator(`[role="radio"][data-mode="${mode}"]`).click();
   await pick('auto');
   check('settings: a pick goes back through the app', await waitFor(async () =>
     (await call('GET', `/api/chats/${HISTORY}/options`)).body?.permission?.value === 'auto' && (await chipSays()) === 'Auto', 8000));
   await pick('ask');
   check('settings: and back', await waitFor(async () => (await chipSays()) === 'Ask', 8000));
+  await page.keyboard.press('Escape');
 
   // ── each layer, through the app ──
   const started = await call('POST', '/api/workspaces/start', { worktree: WORKSPACE, agent: 'fixture', prompt: 'hello from the layers e2e' });

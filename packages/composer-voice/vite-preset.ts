@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import tailwindcss from 'tailwindcss';
 import autoprefixer from 'autoprefixer';
-import type { UserConfig } from 'vite';
+import { normalizePath, type Plugin, type UserConfig } from 'vite';
 import liftedTailwind from './lift/tailwind.config.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -23,11 +23,27 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const LIFT = path.join(ROOT, 'packages/composer-voice/lift');
 const SOURCES = '**/*.{ts,tsx,mdx}';
 
+// Keep the lifted component verbatim. Give just its barrel export and its own layout and
+// frame imports Fire's desktop defaults. Direct imports in the adapters still read the originals.
+function desktopWindows(): Plugin {
+  const ui = normalizePath(path.join(LIFT, 'src/shared/web-ui'));
+  const adapter = path.join(ROOT, 'packages/ui/src/FireWindow.tsx');
+  return {
+    name: 'fire-desktop-windows',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (importer === `${ui}/index.ts` && source === './FloatingSurface') return adapter;
+      if (importer === `${ui}/FloatingSurface.tsx`
+          && (source === './InteractiveSurface' || source === './use-persistent-surface-layout')) return adapter;
+    },
+  };
+}
+
 // `preflight: false` leaves Tailwind's page-wide reset out of the build; that door scopes it to Fire's chat
 // floor itself. The default builds every door exactly as before.
 export function elmoVite({ app, mode, preflight = true }: { app: string; mode: string; preflight?: boolean }): UserConfig {
   return {
-    plugins: [react()],
+    plugins: [desktopWindows(), react()],
     resolve: {
       alias: [
         // The roster's theme catalog (Fire's four themes, then fire's): exactly the lifted manifest's

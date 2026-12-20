@@ -78,12 +78,27 @@
 }
 .se-floating-surface-layer .se-floating-surface .se-dismiss-control svg { width: var(--icon-menu); height: var(--icon-menu); }
 
-/* Geometry, only where Fire floats the surface (its compact layout, under 768 × 520, stays full-screen).
+/* The desktop frame and its stored rectangle agree, including below the touch sheet breakpoint. */
+.fm-window-anchor { display: contents; }
+.se-floating-surface-layer:has(> .fm-desktop-window) { overflow: clip; }
+.se-floating-surface-layer .se-floating-surface.fm-desktop-window {
+  position: absolute;
+  width: var(--se-surface-width);
+  height: var(--se-surface-height);
+  min-height: 0;
+  transform: translate3d(var(--se-surface-x), var(--se-surface-y), 0);
+}
+.se-floating-surface-layer .fm-desktop-window > .se-floating-surface__header .se-interactive-surface__move {
+  align-self: stretch;
+  padding: 0;
+}
+
+/* Touch geometry, only where Fire floats the surface (its compact layout, under 768 × 520, stays full-screen).
    The voice settings pane takes the overlay's panel width, kept on the centre Fire computed for its own
    width, and its height follows its content up to Fire's. Width is the overlay's, so the side and corner
    grips go; the top and bottom ones still size it, and the header still moves it. */
 @media (min-width: 768px) and (min-height: 520px) {
-  .se-floating-surface.settings-popup-surface.se-voice-settings-surface {
+  .se-floating-surface.settings-popup-surface.se-voice-settings-surface:not(.fm-desktop-window) {
     width: var(--overlay-width-panel);
     height: auto;
     max-height: var(--se-surface-height);
@@ -93,7 +108,7 @@
       0
     );
   }
-  .se-floating-surface.settings-popup-surface.se-voice-settings-surface > .se-interactive-surface__resize:is(
+  .se-floating-surface.settings-popup-surface.se-voice-settings-surface:not(.fm-desktop-window) > .se-interactive-surface__resize:is(
     .se-interactive-surface__resize--east,
     .se-interactive-surface__resize--west,
     .se-interactive-surface__resize--north-east,
@@ -136,7 +151,7 @@
   :root[data-keyboard]:not([data-phone]) .se-floating-surface > .se-floating-surface__body {
     border-radius: 0 0 calc(var(--overlay-radius) - var(--stroke)) calc(var(--overlay-radius) - var(--stroke));
   }
-  :root[data-keyboard]:not([data-phone]) .se-floating-surface.settings-popup-surface.se-voice-settings-surface {
+  :root[data-keyboard]:not([data-phone]) .se-floating-surface.settings-popup-surface.se-voice-settings-surface:not(.fm-desktop-window) {
     width: var(--overlay-width-panel);
     height: auto;
     max-height: var(--se-surface-height);

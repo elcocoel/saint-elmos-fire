@@ -43,6 +43,12 @@ def test_composer_block(engine):
     assert result.returncode == 0, 'composer block checks failed (see output above)'
 
 
+@pytest.mark.parametrize("browser", ["chromium", "webkit"])
+def test_desktop_panels(engine, browser):
+    script = Path(__file__).with_name('desktop_panels_e2e.mjs')
+    subprocess.run(['node', '--max-old-space-size=512', str(script), BASE, browser], check=True, timeout=120)
+
+
 @needs_voice_models
 def test_input_mode_while_working(engine):
     script = Path(__file__).with_name('input_mode_e2e.mjs')

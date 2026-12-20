@@ -77,7 +77,8 @@ async function hairlines(at, name) {
     const out = [];
     const box = (selector) => panel.querySelector(selector).getBoundingClientRect();
     const near = (a, b, what) => { if (Math.abs(a - b) > 1) out.push(`${what}: ${a} and ${b}`); };
-    const [all, head, band, foot] = ['.fr-panel', '.fm-surface-head', '.fr-band', '.fr-foot'].map(box);
+    const all = panel.getBoundingClientRect();
+    const [head, band, foot] = ['.fm-surface-head', '.fr-band', '.fr-foot'].map(box);
     const area = Object.fromEntries(['apps', 'appearance', 'voice', 'machine'].map((id) => [id, box(`[data-area="${id}"]`)]));
     const title = Object.fromEntries(Object.keys(area).map((id) => [id, box(`[data-area="${id}"] .fr-area-label`)]));
     for (const [what, r] of Object.entries({ head, band, foot })) { near(r.left, all.left + 1, `${what} left`); near(r.right, all.right - 1, `${what} right`); }
@@ -343,7 +344,10 @@ try {
     const columns = (selector) => at.panel.locator(selector).first().evaluate((row) => getComputedStyle(row).gridTemplateColumns.split(' ').length);
     const had = [await columns('.fr-tiles'), await columns('.fm-themes-row'), await themes()];
     check('usual size', Math.round(usual.width) === 1000 && Math.round(usual.height) === 736, JSON.stringify(usual));
-    await drag('south-east', 185, 30);
+    await at.page.setViewportSize({ width: 1800, height: 1000 });
+    const title = at.panel.locator('.se-interactive-surface__move');
+    await title.dblclick();
+    await drag('south-east', 370, 60);
     const wide = await box();
     check('a corner drags the panel larger, the pointer on it', Math.abs(wide.width - 1370) <= 4 && Math.abs(wide.height - 796) <= 4, JSON.stringify(wide));
     const has = [await columns('.fr-tiles'), await columns('.fm-themes-row'), await themes()];
@@ -359,7 +363,7 @@ try {
     const most = await box();
     check('it has a largest size', Math.round(most.width) === 1400 && Math.round(most.height) === 812, JSON.stringify(most));
     await at.page.setViewportSize({ width: 1440, height: 900 }); await at.page.waitForTimeout(300);
-    await drag('west', 900, 0); await drag('north', 0, 900);
+    await drag('west', 1200, 0); await drag('north', 0, 900);
     const least = await box();
     check('it has a smallest size, with its bottom row', Math.round(least.width) === 360 && Math.round(least.height) === 560 && await foot(), JSON.stringify(least));
     const order = await at.panel.locator('[data-area]').evaluateAll((all) => [...all].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((el) => el.dataset.area).join());
@@ -377,11 +381,11 @@ try {
     await at.panel.locator('[data-theme-choice][aria-checked="true"]').focus(); await at.page.keyboard.press('End'); await at.page.waitForTimeout(400);
     check('narrow: the keys bring the theme they choose into view', await last.getAttribute('aria-checked') === 'true' && await last.evaluate((el) => { const a = el.getBoundingClientRect(); const b = el.closest('.fr-middle').getBoundingClientRect(); return a.top >= b.top && a.bottom <= b.bottom; }) && await fixed() === bars);
     await at.panel.locator(`[data-theme-choice="${chosen}"]`).click();
-    const corner = at.panel.locator('.se-interactive-surface__resize--south-east');
-    await corner.focus(); await at.page.keyboard.press('ArrowRight'); await at.page.keyboard.press('ArrowDown'); await at.page.waitForTimeout(450);
+    const corner = at.panel.locator('.se-interactive-surface__resize--north-west');
+    await corner.focus(); await at.page.keyboard.press('ArrowLeft'); await at.page.keyboard.press('ArrowUp'); await at.page.waitForTimeout(450);
     check('the arrow keys size it too', (await box()).width > least.width && (await box()).height > least.height, JSON.stringify(await box()));
-    await corner.dblclick(); await at.page.waitForTimeout(450);
-    check('two clicks on an edge: the usual size', Math.round((await box()).width) === 1000 && Math.round((await box()).height) === 736);
+    await title.dblclick(); await at.page.waitForTimeout(450);
+    check('two clicks on the title bar: the usual size', Math.round((await box()).width) === 1000 && Math.round((await box()).height) === 736);
     await at.page.setViewportSize({ width: 700, height: 600 }); await at.page.waitForTimeout(300);
     check('a smaller window: inside it, the bottom row in sight', await inside() && await foot());
     check('sizing asks nothing of the engine', at.asked.length === 0, at.asked.join(' '));

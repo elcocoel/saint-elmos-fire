@@ -188,16 +188,43 @@ try {
     assert.equal(await button.getAttribute('aria-pressed'), 'true');
   };
   const editor = page.locator('textarea.se-composer-textarea');
+  const settings = page.locator('.fm-desktop-window.se-voice-settings-surface');
+  const openSettings = async () => {
+    await page.locator('.se-voice-settings-trigger').click();
+    await settings.waitFor();
+  };
+  const moveSettings = async () => {
+    const handle = settings.locator('.se-interactive-surface__move');
+    const { x, y } = await handle.boundingBox();
+    await page.mouse.move(x + 24, y + 16);
+    await page.mouse.down();
+    await page.mouse.move(x + 64, y + 36, { steps: 4 });
+    await page.mouse.up();
+    await wait(async () => (await handle.boundingBox()).x > x + 20, 'voice settings moved');
+  };
+  const closeSettings = async () => {
+    await page.keyboard.press('Escape');
+    await settings.waitFor({ state: 'hidden' });
+  };
   const say = (text, complete, key) => send({ event: 'text', role: 'user', text, complete, correlationKey: key });
   await page.getByRole('button', { name: 'Start conversation', exact: true }).click();
   await wait(() => mode === 'auto', 'conversation selected on the voice socket');
   send({ event: 'media', mime: 'audio/wav', audio: pcm(), speech_id: turn + '#0', turn_id: turn, speech_sequence: 0 });
   await page.waitForFunction(() => window.speechPlayback.starts === 1);
+  await openSettings();
+  await moveSettings();
+  assert.deepEqual(await page.evaluate(() => window.speechPlayback), { starts: 1, stops: 0, ended: 0 });
+  await closeSettings();
   await choose('Dictation');
   await wait(() => mode === 'manual', 'dictation dispatch');
+  await openSettings();
   send({ event: 'state', state: 'stopping' });
   say('old partial', false, 'dictation-input');
   await wait(async () => (await editor.inputValue()) === 'old partial', 'dictation preview');
+  await moveSettings();
+  say('new partial', false, 'dictation-input');
+  await wait(async () => (await editor.inputValue()) === 'new partial', 'dictation after moving settings');
+  await closeSettings();
   await choose('Push to talk');
   assert.equal(mode, 'manual', 'dictation owns its final');
   say('finished dictation', true, 'dictation-input');
@@ -238,8 +265,11 @@ try {
   await page.waitForFunction(() => window.speechPlayback.starts === 2);
   await choose('Conversation');
   await wait(() => mode === 'auto', 'switch back to conversation');
+  await openSettings();
+  await moveSettings();
   say('conversation follow-up', true, 'conversation-input');
   await page.getByText('conversation follow-up', { exact: true }).first().waitFor();
+  await closeSettings();
   assert.equal(await editor.inputValue(), 'finished dictation');
   assert.equal(opens, 1);
   assert.equal(controls.filter(event => event === 'flush').length, 2);

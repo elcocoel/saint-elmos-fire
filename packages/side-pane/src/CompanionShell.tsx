@@ -13,10 +13,13 @@
 
 import { ModeChoices } from '@elmo/first-run/frames';
 import { ThemePicker, pickerThemes } from '@elmo/ui/ThemePicker';
+import { createPortal } from 'react-dom';
+import { touchLayout } from '@elmo/ui/client-platform';
+import { usePopoverPlace } from '@elmo/ui/orca/components/native-chat/NativeChatPopover';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
 import { EffortSegments } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
-import { useCallback, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent as ReactTouchEvent, memo } from 'react';
+import { useCallback, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject, type ReactNode, type TouchEvent as ReactTouchEvent, memo } from 'react';
 import { CircleHalf, Gear, Plus, Sidebar } from '@phosphor-icons/react';
 import { Tooltip } from '@elmo/ui/Tooltip';
 import settingsManifest from '@/settings/manifest/constellation-settings.manifest.json';
@@ -96,13 +99,16 @@ function useMediaQuery(query: string): boolean {
   return matches;
 }
 
-function AppearanceMenu({ onClose, onPairPhone, onSettings }: { onClose: () => void; onPairPhone?: () => void; onSettings?: () => void }) {
+function AppearanceMenu({ trigger, onClose, onPairPhone, onSettings }: { trigger: RefObject<HTMLButtonElement>; onClose: () => void; onPairPhone?: () => void; onSettings?: () => void }) {
   const appearance = useAppearanceController(manifest);
   const [modelLine, setModelLine] = useModelLine();
   const ref = useRef<HTMLDivElement>(null);
-  useDismiss(true, onClose, [ref, '[data-appearance-trigger]']);
-  return (
-    <div className="fm-menu fm-appearance" role="menu" aria-label="Appearance" ref={ref}>
+  const desktop = !touchLayout();
+  const place = usePopoverPlace(desktop, trigger, ref, 'center', null, 4, 'right');
+  useDismiss(true, onClose, [ref, trigger]);
+  const menu = (
+    <div className="fm-menu fm-appearance" role="menu" aria-label="Appearance" ref={ref}
+      style={desktop && place && 'top' in place ? { position: 'fixed', left: place.left, top: place.top, bottom: 'auto', maxHeight: place.maxHeight } : undefined}>
       <SurfaceHead icon={<CircleHalf aria-hidden="true" />} title="Appearance" onClose={onClose}>
         <ModeChoices modes={manifest.appearanceProjection.modes} mode={appearance.mode} onMode={appearance.setMode} />
       </SurfaceHead>
@@ -127,6 +133,7 @@ function AppearanceMenu({ onClose, onPairPhone, onSettings }: { onClose: () => v
       </div>}
     </div>
   );
+  return desktop ? createPortal(menu, document.body) : menu;
 }
 
 /** A section's button runs its command (one function: the rail's buttons stay memoised). */
@@ -232,6 +239,7 @@ export const CompanionShell = memo(function CompanionShell({
   // The layout's panel: its usual width (size px), the drag's bounds (min, max), and which side of the panes it is on.
   const panelNode = findBlock(frame.layout, 'panel')?.node;
   const panelSize = usePanelSize(shell);
+  const appearanceTrigger = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const lifecycle = useChatLifecycle();
   const savedSidebarPrefs = useSidebarPreferences();
@@ -785,13 +793,14 @@ export const CompanionShell = memo(function CompanionShell({
             aria-label="Appearance"
             aria-haspopup="menu"
             aria-expanded={menuOpen}
+            ref={appearanceTrigger}
             data-appearance-trigger=""
             {...commandButton('appearance.menu')}
           >
             <CircleHalf aria-hidden="true" focusable="false" />
           </button>
         </Tooltip>
-        {menuOpen ? <AppearanceMenu onClose={() => setMenuOpen(false)} onPairPhone={ownRailTools ? undefined : openPairing}
+        {menuOpen ? <AppearanceMenu trigger={appearanceTrigger} onClose={() => setMenuOpen(false)} onPairPhone={ownRailTools ? undefined : openPairing}
           onSettings={ownRailTools ? undefined : openSettings} /> : null}
         {phoneOpen ? <PhonePairWindow onClose={() => setPhoneOpen(false)} /> : null}
       </nav>

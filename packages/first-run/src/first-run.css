@@ -34,6 +34,23 @@
 @property --se-surface-width { syntax: '*'; inherits: false; }
 @property --se-surface-height { syntax: '*'; inherits: false; }
 .fr-surface { display: contents; }
+.fr-overlay.se-floating-surface-layer {
+  display: block;
+  padding: 0;
+  z-index: calc(var(--layer-window) + 1);
+}
+.fr-surface-frame > .fr-window-body {
+  overflow: hidden;
+  border-radius: 0 0 calc(var(--overlay-radius) - var(--stroke)) calc(var(--overlay-radius) - var(--stroke));
+}
+.fr-window-body .fm-themes-scroll { overflow-anchor: none; }
+.fr-window-body > .fr-panel {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
 .fr-surface-frame:focus { outline: 0; }
 .fr-panel[data-plain] { container-type: size; width: 100%; height: 100%; }
 /* The handles: a line along the edge, or a dot on the corner, under the pointer and with the keys. */

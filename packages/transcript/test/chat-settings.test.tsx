@@ -304,11 +304,11 @@ test('model: search, the models, the current one with its Effort and Speed on it
   act(() => buttonWith(root, 'Opus 5.5').props.onClick()); // current: nothing written
   act(() => buttonWith(root, 'Sonnet 5.5').props.onClick());
   assert.equal(closed, 0, 'a model pick keeps the list open');
-  act(() => effort.props.onChange({ target: { value: 'xhigh' } })); // current: nothing written, closes
+  act(() => effort.props.onChange({ target: { value: 'xhigh' } })); // current: nothing written
   act(() => effort.props.onChange({ target: { value: 'high' } }));
   act(() => speed.props.onChange({ target: { value: 'true' } }));
   assert.deepEqual(sets, [['model', 'claude-sonnet-5-5'], ['effort', 'high'], ['fastMode', 'true']]);
-  assert.equal(closed, 2, 'an effort pick closes the picker');
+  assert.equal(closed, 0, 'an effort pick keeps the picker open');
   // Only the current model's row carries its settings.
   assert.equal(root.findAllByType('select').length, 2);
 });

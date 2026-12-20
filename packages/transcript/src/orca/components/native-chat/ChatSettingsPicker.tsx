@@ -20,8 +20,7 @@
 //     4px / 8px, popovers w-72 and w-96), restyled with Fire's tokens; Phosphor icons for lucide's;
 //     English strings. Reads and writes go through the companion server (GET / POST
 //     /api/chats/{id}/options → agentSession.options / setOption) instead of Orca's option state machine.
-//   - Kept from Orca: picking the current value writes nothing; an effort pick closes the popover, a model
-//     pick does not; the model search matches every typed word anywhere in the id, label or description;
+//   - Kept from Orca: picking the current value writes nothing; the popover stays open on desktop; the model search matches every typed word anywhere in the id, label or description;
 //     Full access reads in the warning colour; nothing locks while the agent works.
 //   - Another app's chat (Codex and Claude Code chats came without it): the same chip, drawn from the
 //     chat's own permission setting (the app's choices, in its words; the options' `permission`), and every other
@@ -36,6 +35,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { Brain, CaretDown, Check, PencilRuler, ShieldCheck, SlidersHorizontal, X } from '@phosphor-icons/react';
 
+import { touchLayout } from '@elmo/ui/client-platform';
 import { SemanticIcon } from '@/shared/control-dock-widgets';
 import {
   useChatSettings,
@@ -189,7 +189,7 @@ function ChatPermissionPicker({ options, pending, onSet, onOpen }: {
   options: ChatSettingsOptions; pending: ChatOptionKey | null; onSet: OnSet; onOpen: () => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const popover = usePopover(trigger, 'start', 288);
+  const popover = usePopover(trigger, touchLayout() ? 'start' : 'center', 288);
   const modes = (options.permissionModes ?? []).filter(isAgentChatPermissionMode);
   useEffect(() => {
     if (popover.open) popover.panel.current?.querySelector<HTMLElement>('[aria-checked="true"], button:not(:disabled)')?.focus();
@@ -217,13 +217,13 @@ function ChatPermissionPicker({ options, pending, onSet, onOpen }: {
           <CaretDown className="fm-picker-chevron" aria-hidden="true" />
         </button>
         {popover.open ? (
-          <Popover onClose={() => popover.close()} title={NATIVE_CHAT_PERMISSION_PICKER_TITLE} icon={<ShieldCheck aria-hidden="true" />} place={popover.place} panel={popover.panel} label={NATIVE_CHAT_PERMISSION_PICKER_TITLE} className="fm-popover--menu">
+          <Popover fixedSize onClose={() => popover.close()} title={NATIVE_CHAT_PERMISSION_PICKER_TITLE} icon={<ShieldCheck aria-hidden="true" />} place={popover.place} panel={popover.panel} label={NATIVE_CHAT_PERMISSION_PICKER_TITLE} className="fm-popover--menu">
             <AppPermissionList
               setting={own}
               disabled={pending === 'permissionMode'}
               onSelect={(value) => {
                 if (value !== own.value) onSet('permissionMode', value);
-                popover.close();
+                if (touchLayout()) popover.close();
               }}
             />
           </Popover>
@@ -257,7 +257,7 @@ function ChatPermissionPicker({ options, pending, onSet, onOpen }: {
         <CaretDown className="fm-picker-chevron" aria-hidden="true" />
       </button>
       {popover.open ? (
-        <Popover onClose={() => popover.close()} title={NATIVE_CHAT_PERMISSION_PICKER_TITLE} icon={<ShieldCheck aria-hidden="true" />} place={popover.place} panel={popover.panel} label={NATIVE_CHAT_PERMISSION_PICKER_TITLE} className="fm-popover--menu">
+        <Popover fixedSize onClose={() => popover.close()} title={NATIVE_CHAT_PERMISSION_PICKER_TITLE} icon={<ShieldCheck aria-hidden="true" />} place={popover.place} panel={popover.panel} label={NATIVE_CHAT_PERMISSION_PICKER_TITLE} className="fm-popover--menu">
           <PermissionModeList
             modes={modes}
             agent={options.agent}
@@ -265,7 +265,7 @@ function ChatPermissionPicker({ options, pending, onSet, onOpen }: {
             disabled={pending === 'permissionMode'}
             onSelect={(mode) => {
               if (mode !== current) onSet('permissionMode', mode);
-              popover.close();
+              if (touchLayout()) popover.close();
             }}
           />
         </Popover>
@@ -313,9 +313,8 @@ export function ModelPanel({
           value={options.effort}
           busy={pending === 'effort'}
           onChoose={(value) => {
-            // Orca: effort is the last thing set before typing, so its level closes the picker.
             if (value !== options.effort) onSet('effort', value);
-            onClose();
+            if (touchLayout()) onClose();
           }}
         />
       ) : null}
@@ -366,10 +365,10 @@ export function ModelPanel({
         onChoose={options.modelEditable === false ? undefined : (id) => {
           if (remember && preference?.editable) {
             onSet(preference.key, id);
-            onClose();
+            if (touchLayout()) onClose();
           } else {
             if (id !== options.model) onSet('model', id);
-            if (preference) onClose();
+            if (preference && touchLayout()) onClose();
           }
         }}
         {...(pins ? { defaultId: defaultModel, onPin: (id: string) => onSet('default:model', id) } : {})}
@@ -465,7 +464,7 @@ export function PickedAgentPanel({ agent, models, pick, busy, onPick, onClose, t
         <OptionSelect title={COPY.effort}
           choices={chosen.efforts.map((level) => ({ value: level.value, label: nativeChatLevelLabel(level.value, level.label) }))}
           value={mine?.options?.effort ?? chosen.defaultEffort} busy={busy}
-          onChoose={(value) => void onPick(request(chosen, value)).then(onClose)} />
+          onChoose={(value) => void onPick(request(chosen, value)).then(() => { if (touchLayout()) onClose(); })} />
       ) : null}
       // Orca: a model pick of another agent is saved for the next message; the list stays open.
       onChoose={(id) => {
@@ -761,7 +760,7 @@ function ChatModelPicker({ sessionId, options, pending, onSet, agentLabel, live,
         <SemanticIcon name="disclosure" className="sovereign-model-selector-chevron" />
       </button>
       {popover.open ? (
-        <Popover onClose={() => popover.close()} title={COPY.model} icon={<Brain aria-hidden="true" />} place={popover.place} panel={popover.panel} label={COPY.model} className="fm-popover--model">
+        <Popover fixedSize onClose={() => popover.close()} title={COPY.model} icon={<Brain aria-hidden="true" />} place={popover.place} panel={popover.panel} label={COPY.model} className="fm-popover--model">
           {switchable ? (
             <AgentSwitcher sessionId={switchable} options={options} pending={pending} onSet={onSet} onClose={() => popover.close()} />
           ) : (

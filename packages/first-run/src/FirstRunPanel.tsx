@@ -5,9 +5,16 @@
 //     and a foot with the step bars on the left and Back / the next step on the right;
 //   - drawn in the theme the user has (any roster theme, either mode), from the token layer only (first-run.css).
 // Pictures only: no frame here does anything but call the handlers it is given (FirstRun.tsx gives the real ones).
-import { useId, useState, type MouseEvent, type ReactNode } from 'react';
+import { createContext, useContext, useId, useState, type MouseEvent, type ReactNode } from 'react';
 import { CaretLeft, CaretRight, MagicWand } from '@phosphor-icons/react';
+import { FloatingSurface } from '@elmo/ui/FireWindow';
+import { touchLayout } from '@elmo/ui/client-platform';
+import { SETUP_SIZE, SETUP_MIN, SETUP_MAX } from './SetupSurface';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
+
+const WindowKind = createContext<'setup' | 'settings' | null>(null);
+
+export const desktopWindows = () => typeof document !== 'undefined' && !!document.body?.nodeType && !touchLayout();
 
 /** A pill of what goes on meanwhile: the voice's download, the agent's connection (it keeps going while the user
  *  moves on). `note` replaces the percent when there is something to say instead (a step, or what failed). */
@@ -36,7 +43,7 @@ export type FirstRunPanelProps = {
   plain?: boolean;
   /** Across the whole panel, right under its title bar. */
   band?: ReactNode;
-  /** The window's close × (as "Set up later", Escape and a click outside). */
+  /** The window's close × (as "Set up later" and Escape). */
   onClose?: () => void;
 };
 
@@ -51,6 +58,7 @@ export function edgeAt(x: number, width: number, onControl: boolean): 'back' | '
 }
 
 export function FirstRunPanel({ cues, title, icon = <MagicWand aria-hidden="true" />, aside, line, step, steps, actions, actionNote, actionNoteId, actionNoteAlert, children, onEdge, onClose, plain, band }: FirstRunPanelProps) {
+  const kind = useContext(WindowKind);
   const titleId = useId();
   const [edge, setEdge] = useState<'back' | 'next' | null>(null);
   const sideOf = (event: MouseEvent<HTMLDivElement>) => {
@@ -61,8 +69,12 @@ export function FirstRunPanel({ cues, title, icon = <MagicWand aria-hidden="true
   };
   const pills = cues?.length ? <div className="fr-cues">{cues.map((cue) => <ProgressCue key={cue.label} {...cue} />)}</div> : null;
   const speechSetup = step === 0;
-  return (
-    <div className="fr-panel" {...(plain ? {} : { role: 'dialog', 'aria-modal': true, 'aria-labelledby': titleId })} tabIndex={-1}
+  const panel = (
+    <div className="fr-panel" {...(plain || kind ? {} : { role: 'dialog', 'aria-modal': true, 'aria-labelledby': titleId })} tabIndex={-1}
+      onKeyDown={kind ? event => {
+        // A disclosure is a native Tab stop that the floating frame's focus list omits.
+        if (event.key === 'Tab' && (event.target as Element).closest('summary')) event.stopPropagation();
+      } : undefined}
       data-edge={edge ?? undefined} data-speech-setup={speechSetup || undefined} data-plain={plain || undefined}
       onMouseMove={onEdge ? (event) => setEdge(sideOf(event)) : undefined} onMouseLeave={onEdge ? () => setEdge(null) : undefined}
       onClick={onEdge ? (event) => {
@@ -74,10 +86,10 @@ export function FirstRunPanel({ cues, title, icon = <MagicWand aria-hidden="true
       } : undefined}>
       {onEdge?.back ? <span className="fr-edge" data-side="back" aria-hidden="true"><CaretLeft /></span> : null}
       {onEdge?.next ? <span className="fr-edge" data-side="next" aria-hidden="true"><CaretRight /></span> : null}
-      <SurfaceHead id={titleId} icon={icon} title={title} onClose={onClose}>
+      {!kind && <SurfaceHead id={titleId} icon={icon} title={title} onClose={onClose}>
         {aside}
         {pills}
-      </SurfaceHead>
+      </SurfaceHead>}
       {band}
       <div className="fr-body">
         <div className="fr-content" onScroll={speechSetup ? (event) => {
@@ -95,6 +107,13 @@ export function FirstRunPanel({ cues, title, icon = <MagicWand aria-hidden="true
       </div>
     </div>
   );
+  if (!kind) return panel;
+  return <FloatingSurface surfaceId={kind} title={title} icon={icon} aside={<>{aside}{pills}</>}
+    layerClassName="fr-overlay" className="fr-surface-frame" bodyClassName="fr-window-body"
+    initialSize={plain ? SETUP_SIZE : { width: 1130, height: 820 }}
+    constraints={plain ? { minWidth: SETUP_MIN.width, minHeight: SETUP_MIN.height, maxWidth: SETUP_MAX.width, maxHeight: SETUP_MAX.height }
+      : { minWidth: 560, minHeight: 360 }}
+    dismissible={!!onClose} onDismiss={onClose ?? (() => {})}>{panel}</FloatingSurface>;
 }
 
 /** Orca's step bars: the current one long, the ones done darker, the rest faint. */
@@ -124,9 +143,11 @@ export function ProgressCue({ label, percent, note }: DownloadCue) {
   );
 }
 
-/** The overlay: the window dimmed behind (the theme's --surface-overlay) and the panel in the middle. A click outside
- *  the panel (`onOutside`) closes it, as "Set up later" does. */
-export function FirstRunOverlay({ children, onOutside }: { children: ReactNode; onOutside?: () => void }) {
+/** On desktop the FloatingSurface owns the backdrop. Touch sheets keep their outside press. */
+export function FirstRunOverlay({ children, onOutside, windowKind }: {
+  children: ReactNode; onOutside?: () => void; windowKind?: 'setup' | 'settings';
+}) {
+  if (windowKind && desktopWindows()) return <WindowKind.Provider value={windowKind}>{children}</WindowKind.Provider>;
   return (
     <div className="fr-overlay" data-outside={onOutside ? '' : undefined}
       onClick={onOutside ? (event) => { if (event.target === event.currentTarget) onOutside(); } : undefined}>
