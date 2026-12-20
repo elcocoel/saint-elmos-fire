@@ -335,7 +335,7 @@ const ITEMS: readonly Item[] = [
       {lifecycle((l) => l.startIn({ worktreeId: 'orca-ws', name: 'login-fix', path: '/projects/login-fix' }))}
     </Opened>
   ) },
-  { name: 'Hand off', kind: 'window', height: 680, surface: '.fm-handoff', ways: ALL, render: (close) => (
+  { name: 'Hand off', kind: 'window', height: 680, surface: '.fm-desktop-window', ways: ['escape', 'close'], render: (close) => (
     <AgentSessionContinuationDialog open agents={['claude', 'codex']} onOpenChange={(open) => { if (!open) close(); }} onStart={async () => false}
       request={{ source: { sourceAgent: 'codex', sourceTitle: 'Fix the login page', capturedText: 'context' },
         worktreeId: 'orca-ws', workspacePath: '/projects/login-fix', launchSource: 'gallery' } as never} />

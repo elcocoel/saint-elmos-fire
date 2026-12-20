@@ -7,14 +7,13 @@
 // Pictures only: no frame here does anything but call the handlers it is given (FirstRun.tsx gives the real ones).
 import { createContext, useContext, useId, useState, type MouseEvent, type ReactNode } from 'react';
 import { CaretLeft, CaretRight, MagicWand } from '@phosphor-icons/react';
-import { FloatingSurface } from '@elmo/ui/FireWindow';
-import { touchLayout } from '@elmo/ui/client-platform';
+import { desktopWindows, FloatingSurface } from '@elmo/ui/FireWindow';
 import { SETUP_SIZE, SETUP_MIN, SETUP_MAX } from './SetupSurface';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
 
 const WindowKind = createContext<'setup' | 'settings' | null>(null);
 
-export const desktopWindows = () => typeof document !== 'undefined' && !!document.body?.nodeType && !touchLayout();
+export { desktopWindows };
 
 /** A pill of what goes on meanwhile: the voice's download, the agent's connection (it keeps going while the user
  *  moves on). `note` replaces the percent when there is something to say instead (a step, or what failed). */

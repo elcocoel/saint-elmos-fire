@@ -9,14 +9,15 @@
 //      is limited to chat agents and their per-agent model and effort drafts.
 //   3. Starting calls the host's onStart(agent, prompt, options) (Fire: POST /api/chats/{id}/handoff, then
 //      agent.launch) instead of launchAgentSessionContinuation; i18n strings are English.
-//   4. It is a real modal (aria-modal): Escape and the backdrop close it, and Fire's push-to-talk leaves
-//      Space alone while it is open. Icons are Phosphor (Chats for lucide MessageSquarePlus).
+//   4. Fire's desktop window owns focus, Escape and layout. The touch dialog keeps backdrop dismissal.
+//      Push-to-talk leaves Space alone while it is open. Icons are Phosphor (Chats for lucide MessageSquarePlus).
 'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { CloseButton } from '@elmo/ui/CloseButton';
+import { desktopWindows, FloatingSurface, windowHome } from '@elmo/ui/FireWindow';
 import { Tooltip } from '@elmo/ui/Tooltip';
 import './agent-session-continuation.css';
 import { fetchHandoffModels, type HandoffModels, type HandoffOptions } from '@elmo/orca-client/handoff-api';
@@ -38,6 +39,9 @@ export function getAgentLabel(agent: string): string {
 }
 
 export type ContinuationDestination = { name: string; branch?: string | null };
+
+const HANDOFF_LIMITS = { minWidth: 384, minHeight: 280 };
+const HANDOFF_SIZE = { width: 480, height: HANDOFF_LIMITS.minHeight };
 
 type AgentSessionContinuationDialogProps = {
   open: boolean;
@@ -148,8 +152,23 @@ export function AgentSessionContinuationDialog({
   }, [starting]);
 
   const startButton = useRef<HTMLButtonElement>(null);
-  const frame = useRef<HTMLDivElement>(null);
-  useDismiss(open, () => onOpenChange(false), [frame], { outside: false }); // the backdrop's press is below
+  // Measure the opening form as the agents and Configure button arrive. Later choices
+  // scroll inside that rectangle. FloatingSurface gives a saved size precedence over it.
+  const [homeHeight, setHomeHeight] = useState(HANDOFF_SIZE.height);
+  const opening = !preparing && !pick && !setup && !contextPick;
+  const measure = useCallback((fields: HTMLDivElement | null) => {
+    const panel = fields?.closest<HTMLElement>('.fm-desktop-window');
+    if (!panel) return;
+    // Measure before paint at the home width, even on a reopen where the saved width wraps more lines.
+    const bounds = { width: window.innerWidth, height: window.innerHeight };
+    const { width } = windowHome(HANDOFF_SIZE, bounds, HANDOFF_LIMITS);
+    panel.style.width = `${width}px`;
+    panel.style.height = 'auto';
+    const height = panel.getBoundingClientRect().height;
+    panel.style.width = '';
+    panel.style.height = '';
+    setHomeHeight(Math.ceil(height));
+  }, [setupLabel]);
   useEffect(() => {
     if (open && request) startButton.current?.focus({ focusVisible: false } as FocusOptions);
   }, [open, request]);
@@ -184,15 +203,142 @@ export function AgentSessionContinuationDialog({
       ? 'Uses the latest status and current workspace, reading older transcript details only when needed.'
       : 'Asks the new agent to read the complete saved session before continuing. This can take longer and use significant context, plan usage, or API credits.';
 
+  return (
+    <HandOffFrame titleId={titleId} startButton={startButton} homeHeight={homeHeight} close={() => onOpenChange(false)}>
+      <div className="fm-handoff-body" ref={opening ? measure : undefined}>
+        <p className="fm-handoff-description" id={`${titleId}-description`}>
+          Start a fresh agent session from this stopping point. The original session stays unchanged.
+        </p>
+        <div className="fm-handoff-source">
+          <div className="fm-handoff-source-name">{sourceName || 'Current session'}</div>
+          {sourceAgentLabel && <div className="fm-handoff-source-agent">Original agent: {sourceAgentLabel}</div>}
+        </div>
+
+        <div className="fm-handoff-field">
+          <div className="fm-handoff-agent-label">
+            <span className="fm-handoff-label" id={`${titleId}-agent`}>Agent</span>
+            {setupLabel && selectedAgent && <Tooltip label={setupLabel} side="left">
+              <button type="button" className="fm-handoff-trigger" aria-label={setupLabel} disabled={controlsDisabled}
+                aria-expanded={showSetup} aria-controls={showSetup ? `${titleId}-setup` : undefined}
+                onClick={() => setSetup(showSetup ? null : { request, agent: selectedAgent })}>
+                <SlidersHorizontal aria-hidden />
+              </button>
+            </Tooltip>}
+          </div>
+          <div className="fm-handoff-agents" role="radiogroup" aria-labelledby={`${titleId}-agent`}>
+            {agents.map((agent) => (
+              <button
+                key={agent}
+                type="button"
+                role="radio"
+                className="fm-handoff-agent"
+                aria-checked={agent === selectedAgent}
+                disabled={controlsDisabled}
+                onClick={() => {
+                  if (agent !== selectedAgent) setSetup(null);
+                  setPick({ request, agent });
+                }}
+              >
+                <span className="fm-glyph" aria-hidden="true"><AgentIcon agent={agent} /></span>
+                <span className="fm-handoff-agent-name">{getAgentLabel(agent)}</span>
+              </button>
+            ))}
+          </div>
+          {preparing && <p className="fm-handoff-note">Preparing saved chat context…</p>}
+          {problem && <p className="fm-handoff-note fm-handoff-note--error">{problem}</p>}
+          {request && agents.length === 0 && <p className="fm-handoff-note">No enabled agents were detected on this workspace host.</p>}
+          {draftUnavailable && current?.error && <p className="fm-handoff-note fm-handoff-note--error" role="status">{current.error}</p>}
+        </div>
+
+        {showSetup && <div className="fm-handoff-field" id={`${titleId}-setup`}>
+          <span className="fm-handoff-label">Model</span>
+          <div className="fm-newchat-models">
+            <ModelChoiceList key={selectedAgent} models={selection.rows} current={selection.model?.id ?? selection.unlisted}
+              disabled={controlsDisabled} label="Model" onChoose={(model) => {
+                if (model !== selection.unlisted) choose({ model, effort: draft.effort });
+              }} />
+          </div>
+          {selection.model?.efforts.length ? <>
+            <span className="fm-handoff-label" id={`${titleId}-effort`}>Effort</span>
+            <EffortSegments efforts={selection.model.efforts} current={selection.effort} labelledBy={`${titleId}-effort`}
+              disabled={controlsDisabled} onChoose={(effort) => choose({ ...draft, effort })} />
+          </> : null}
+        </div>}
+
+        <div className="fm-handoff-field">
+          <span className="fm-handoff-label" id={`${titleId}-context`}>Context</span>
+          <EffortSegments
+            efforts={[{ value: 'focused', label: 'Focused handoff (Recommended)' }, { value: 'full', label: 'Full session transcript' }]}
+            unavailable={hasFullContext ? [] : ['full']}
+            current={contextMode}
+            labelledBy={`${titleId}-context`}
+            disabled={controlsDisabled}
+            onChoose={(value) => {
+              if (value === 'focused' || value === 'full') setContextPick({ request, mode: value });
+            }}
+          />
+          {request && <p className="fm-handoff-note">{contextHelp}</p>}
+        </div>
+
+        {destination && <div className="fm-handoff-field">
+          <span className="fm-handoff-label">Starts in</span>
+          <div className="fm-handoff-workspace">
+            <span><Folder aria-hidden />{destination.name}</span>
+            {destination.branch && <span><GitBranch aria-hidden />{destination.branch}</span>}
+          </div>
+        </div>}
+        {startError ? <p className="fm-handoff-note fm-handoff-note--error" role="status">{startError}</p> : null}
+      </div>
+
+      <div className="fm-handoff-foot">
+        <button type="button" className="fm-handoff-button" onClick={() => onOpenChange(false)}>
+          Cancel
+        </button>
+        <button
+          ref={startButton}
+          type="button"
+          className="fm-handoff-button fm-handoff-button--primary"
+          data-surface-human-only=""
+          disabled={startDisabled}
+          onClick={() => void handleStart()}
+        >
+          {showStarting ? <CircleNotch className="fm-handoff-spin" aria-hidden="true" /> : null}
+          {starting ? 'Starting…' : 'Start new session'}
+        </button>
+      </div>
+    </HandOffFrame>
+  );
+}
+
+function HandOffFrame({ titleId, startButton, homeHeight, close, children }: {
+  titleId: string;
+  startButton: RefObject<HTMLButtonElement>;
+  homeHeight: number;
+  close: () => void;
+  children: ReactNode;
+}) {
+  const title = 'Hand Off to Another Agent';
+  const frame = useRef<HTMLDivElement>(null);
+  const desktop = desktopWindows();
+  useDismiss(!desktop, close, [frame], { outside: false });
+  // Portal events bubble through the pane that owns the dialog. Keep presses inside the window.
+  if (desktop) return (
+    <div className="fm-window-anchor" onClick={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}>
+      <FloatingSurface surfaceId="handoff" title={title} icon={<Chats aria-hidden="true" />}
+        initialSize={{ ...HANDOFF_SIZE, height: homeHeight }} constraints={HANDOFF_LIMITS}
+        bodyClassName="fm-handoff" initialFocusRef={startButton} onDismiss={close}>
+        {children}
+      </FloatingSurface>
+    </div>
+  );
+
   return createPortal(
-    // React bubbles portal events through the component tree: stop them here, so nothing in the dialog
-    // reaches the pane under it (a click there would count as a click in that pane).
     <div
       className="fm-backdrop"
       onClick={(event) => event.stopPropagation()}
       onPointerDown={(event) => {
         event.stopPropagation();
-        if (event.target === event.currentTarget) onOpenChange(false);
+        if (event.target === event.currentTarget) close();
       }}
     >
       <div
@@ -206,112 +352,11 @@ export function AgentSessionContinuationDialog({
         <div className="fm-window-head">
           <h2 id={titleId} className="fm-window-title fm-handoff-title">
             <Chats aria-hidden="true" />
-            Hand Off to Another Agent
+            {title}
           </h2>
-          <CloseButton onClose={() => onOpenChange(false)} />
+          <CloseButton onClose={close} />
         </div>
-
-        <div className="fm-handoff-body">
-          <p className="fm-handoff-description" id={`${titleId}-description`}>
-            Start a fresh agent session from this stopping point. The original session stays unchanged.
-          </p>
-          <div className="fm-handoff-source">
-            <div className="fm-handoff-source-name">{sourceName || 'Current session'}</div>
-            {sourceAgentLabel && <div className="fm-handoff-source-agent">Original agent: {sourceAgentLabel}</div>}
-          </div>
-
-          <div className="fm-handoff-field">
-            <div className="fm-handoff-agent-label">
-              <span className="fm-handoff-label" id={`${titleId}-agent`}>Agent</span>
-              {setupLabel && selectedAgent && <Tooltip label={setupLabel} side="left">
-                <button type="button" className="fm-handoff-trigger" aria-label={setupLabel} disabled={controlsDisabled}
-                  aria-expanded={showSetup} aria-controls={showSetup ? `${titleId}-setup` : undefined}
-                  onClick={() => setSetup(showSetup ? null : { request, agent: selectedAgent })}>
-                  <SlidersHorizontal aria-hidden />
-                </button>
-              </Tooltip>}
-            </div>
-            <div className="fm-handoff-agents" role="radiogroup" aria-labelledby={`${titleId}-agent`}>
-              {agents.map((agent) => (
-                <button
-                  key={agent}
-                  type="button"
-                  role="radio"
-                  className="fm-handoff-agent"
-                  aria-checked={agent === selectedAgent}
-                  disabled={controlsDisabled}
-                  onClick={() => {
-                    if (agent !== selectedAgent) setSetup(null);
-                    setPick({ request, agent });
-                  }}
-                >
-                  <span className="fm-glyph" aria-hidden="true"><AgentIcon agent={agent} /></span>
-                  <span className="fm-handoff-agent-name">{getAgentLabel(agent)}</span>
-                </button>
-              ))}
-            </div>
-            {preparing && <p className="fm-handoff-note">Preparing saved chat context…</p>}
-            {problem && <p className="fm-handoff-note fm-handoff-note--error">{problem}</p>}
-            {request && agents.length === 0 && <p className="fm-handoff-note">No enabled agents were detected on this workspace host.</p>}
-            {draftUnavailable && current?.error && <p className="fm-handoff-note fm-handoff-note--error" role="status">{current.error}</p>}
-          </div>
-
-          {showSetup && <div className="fm-handoff-field" id={`${titleId}-setup`}>
-            <span className="fm-handoff-label">Model</span>
-            <div className="fm-newchat-models">
-              <ModelChoiceList key={selectedAgent} models={selection.rows} current={selection.model?.id ?? selection.unlisted}
-                disabled={controlsDisabled} label="Model" onChoose={(model) => {
-                  if (model !== selection.unlisted) choose({ model, effort: draft.effort });
-                }} />
-            </div>
-            {selection.model?.efforts.length ? <>
-              <span className="fm-handoff-label" id={`${titleId}-effort`}>Effort</span>
-              <EffortSegments efforts={selection.model.efforts} current={selection.effort} labelledBy={`${titleId}-effort`}
-                disabled={controlsDisabled} onChoose={(effort) => choose({ ...draft, effort })} />
-            </> : null}
-          </div>}
-
-          <div className="fm-handoff-field">
-            <span className="fm-handoff-label" id={`${titleId}-context`}>Context</span>
-            <EffortSegments
-              efforts={[{ value: 'focused', label: 'Focused handoff (Recommended)' }, { value: 'full', label: 'Full session transcript' }]}
-              unavailable={hasFullContext ? [] : ['full']}
-              current={contextMode}
-              labelledBy={`${titleId}-context`}
-              disabled={controlsDisabled}
-              onChoose={(value) => {
-                if (value === 'focused' || value === 'full') setContextPick({ request, mode: value });
-              }}
-            />
-            {request && <p className="fm-handoff-note">{contextHelp}</p>}
-          </div>
-
-          {destination && <div className="fm-handoff-field">
-            <span className="fm-handoff-label">Starts in</span>
-            <div className="fm-handoff-workspace">
-              <span><Folder aria-hidden />{destination.name}</span>
-              {destination.branch && <span><GitBranch aria-hidden />{destination.branch}</span>}
-            </div>
-          </div>}
-          {startError ? <p className="fm-handoff-note fm-handoff-note--error" role="status">{startError}</p> : null}
-        </div>
-
-        <div className="fm-handoff-foot">
-          <button type="button" className="fm-handoff-button" onClick={() => onOpenChange(false)}>
-            Cancel
-          </button>
-          <button
-            ref={startButton}
-            type="button"
-            className="fm-handoff-button fm-handoff-button--primary"
-            data-surface-human-only=""
-            disabled={startDisabled}
-            onClick={() => void handleStart()}
-          >
-            {showStarting ? <CircleNotch className="fm-handoff-spin" aria-hidden="true" /> : null}
-            {starting ? 'Starting…' : 'Start new session'}
-          </button>
-        </div>
+        {children}
       </div>
     </div>,
     document.body,

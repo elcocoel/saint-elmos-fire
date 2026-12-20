@@ -110,19 +110,28 @@ async function check(viewport) {
     await settle();
   }
   for (const [name, button] of [
+    ['handoff', '.fm-handoff-trigger[aria-label="Hand Off to Another Agent"]'],
     ['voice-settings', '.se-voice-settings-trigger'], ['setup', '[data-setup-trigger]'],
     ['settings', '.fm-rail [data-command="app.settings"]'],
   ]) {
     const trigger = page.locator(button).first();
     const panel = page.locator('.fm-desktop-window');
     const title = panel.locator('.se-interactive-surface__move');
-    const target = name === 'voice-settings' ? await page.locator('[data-tab-group-id][data-focused]').boundingBox()
+    const target = name === 'voice-settings' || name === 'handoff' ? await page.locator('[data-tab-group-id][data-focused]').boundingBox()
       : { x: 0, y: 0, width, height };
     await trigger.click();
-    const ready = name === 'setup' ? panel.locator('.fr-quad, [data-download-model]').first() : panel;
+    const ready = name === 'setup' ? panel.locator('.fr-quad, [data-download-model]').first()
+      : name === 'handoff' ? panel.getByRole('button', { name: /^Configure / }) : panel;
     await ready.waitFor({ timeout: 15000 });
     const row = await capture(name, panel);
     const home = row.box;
+    if (name === 'handoff') {
+      const gap = await panel.evaluate(el => {
+        const fields = el.querySelector('.fm-handoff-body');
+        return fields.getBoundingClientRect().bottom - fields.lastElementChild.getBoundingClientRect().bottom;
+      });
+      near(gap, 0, 'handoff fields fill the opening window');
+    }
     near(home.x, Math.max(16, Math.min(width - home.width - 16, target.x + (target.width - home.width) / 2)), name);
     near(home.y, Math.max(16, Math.min(height - home.height - 16, target.y + (target.height - home.height) / 2)), name);
     await page.mouse.click(1, 1);
@@ -131,6 +140,14 @@ async function check(viewport) {
     await drag(panel.locator('.se-interactive-surface__resize--south-east'), -52, -42);
     const smaller = await panel.boundingBox();
     assert.ok(smaller.width < home.width && smaller.height < home.height, 'resize ' + name);
+    if (name === 'handoff') {
+      await ready.click();
+      await panel.getByRole('radio', { name: 'Fixture large' }).click();
+      await settle();
+      same(await panel.boundingBox(), smaller);
+      const start = await panel.getByRole('button', { name: 'Start new session' }).boundingBox();
+      assert.ok(start.y + start.height <= smaller.y + smaller.height, 'handoff actions outside the window');
+    }
     await drag(title, 24, 18);
     const moved = await panel.boundingBox();
     assert.ok(moved.x > smaller.x && moved.y > smaller.y, 'move ' + name);

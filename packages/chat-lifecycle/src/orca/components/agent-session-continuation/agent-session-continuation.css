@@ -32,6 +32,10 @@
 /* the window's rhythm, set here once: its parts --rhythm-group apart, a field's label and control --rhythm-label */
 .fm-handoff > * + :not(.fm-window-head) { margin-top: var(--rhythm-group); }
 .fm-handoff > .fm-window-head + * { margin-top: 0; }
+/* Inside a resizable window only the fields scroll. Keep both actions in reach. */
+.se-floating-surface__body.fm-handoff { display: flex; flex-direction: column; width: auto; overflow: hidden; }
+.se-floating-surface__body.fm-handoff > .fm-handoff-body { flex: 1; overflow: auto; padding-top: var(--overlay-panel-padding); }
+.se-floating-surface__body.fm-handoff > .fm-handoff-foot { flex: none; }
 .fm-handoff-title { display: flex; align-items: center; gap: var(--space-2); }
 .fm-handoff-title svg { width: var(--icon-menu); height: var(--icon-menu); flex: none; }
 .fm-handoff-description { margin: 0; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }

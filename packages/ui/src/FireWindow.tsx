@@ -1,4 +1,4 @@
-// The three desktop windows use the lifted FloatingSurface, including its portal, focus, Escape,
+// The desktop windows use the lifted FloatingSurface, including its portal, focus, Escape,
 // gestures and layout store. The Vite preset connects its two internal imports to the adapters
 // below. Other surfaces and touch devices pass straight through to the originals.
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
@@ -18,9 +18,11 @@ type WindowOptions = Pick<Props, 'surfaceId' | 'icon' | 'aside' | 'onDismiss' | 
 };
 const DesktopWindow = createContext<WindowOptions | null>(null);
 
+export const desktopWindows = () => typeof document !== 'undefined' && !!document.body?.nodeType && !touchLayout();
+
 export function FloatingSurface(props: Props) {
   const { surfaceId } = props;
-  if (touchLayout() || !['voice-settings', 'setup', 'settings'].includes(surfaceId)) {
+  if (!desktopWindows() || !['voice-settings', 'handoff', 'setup', 'settings'].includes(surfaceId)) {
     return <DesktopWindow.Provider value={null}><Surface {...props} /></DesktopWindow.Provider>;
   }
   return <WindowSurface {...props} />;
@@ -29,7 +31,7 @@ export function FloatingSurface(props: Props) {
 function WindowSurface(props: Props) {
   const { surfaceId, icon, aside, onDismiss, dismissible } = props;
   const voice = surfaceId === 'voice-settings';
-  const [pane] = useState(() => voice ? document.activeElement?.closest('[data-tab-group-id]')
+  const [pane] = useState(() => voice || surfaceId === 'handoff' ? document.activeElement?.closest('[data-tab-group-id]')
     ?? document.querySelector('[data-tab-group-id][data-focused]') : null);
   const reset = useRef(() => {});
   const flush = useRef(() => {});
