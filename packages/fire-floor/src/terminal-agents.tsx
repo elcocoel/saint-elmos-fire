@@ -67,7 +67,7 @@ export const SHOW_TERMINAL = 'Show terminal';
 export const CONTINUE_IN_CHAT = 'Continue in chat';
 
 /** A pane's body while a terminal agent's tab is in front: its terminal, or its transcript. `close`: the tab leaves the
- *  pane (the agent keeps running in its app and stays listed). */
+ *  pane and waits in the hidden fold while the agent keeps running in its app. */
 export function TerminalAgentBody({ id, chat, close }: { id: string; chat: PlacedChat | undefined; close: () => void }) {
   const view = useAgentView(id, chat);
   const vm = useFloorVMValue();

@@ -124,7 +124,7 @@ import { agentTabId, connectedTab, emptyFloor, groupOfTab, fileTabId, isAgentTab
 import { liveHandles, rememberTerminalTab, terminalTabFacts, useTerminalTabsFacts } from '@elmo/side-pane/terminal-tabs';
 import type { TerminalHost } from '@elmo/side-pane/CompanionShell';
 import { usePhone } from '@elmo/side-pane/phone';
-import { openNewTerminal, requestTerminalClose, TerminalTabBody, terminalPaneTab, useNewTerminalCommand, type TerminalPlace } from './terminal-tabs';
+import { openNewTerminal, TerminalTabBody, terminalPaneTab, useNewTerminalCommand, type TerminalPlace } from './terminal-tabs';
 import { agentView, flipAgentView, forkSourceOf, setAgentView, TerminalAgentBody, useAgentView } from './terminal-agents';
 import { TerminalAgentDock } from './terminal-voice';
 import { FileOpenContext, type FileOpener } from '@elmo/transcript/file-open-context';
@@ -165,7 +165,7 @@ import { useSetupOpen } from '@elmo/first-run/setup-store';
 import { layoutStore, type LayoutStore } from '@elmo/layout/store';
 import { useShownLayout } from '@elmo/layout/actions';
 import { shortcutPlatform, shortcutsEnabled } from '@elmo/ui/shortcuts';
-import { useChatTabShortcuts } from './chat-tab-shortcuts';
+import { closePaneTab, useChatTabShortcuts } from './chat-tab-shortcuts';
 import { AgentDashboardShortcut } from './appearance/AgentDashboard';
 import { FloatingWorkspace } from './appearance/FloatingWorkspace';
 import { useWindowPreferences, windowCall, windowCapability } from './appearance/window-preferences';
@@ -1296,8 +1296,7 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
   const leafActions = useRef<LeafActions>(null!);
   leafActions.current = {
     activate,
-    close: (tabId) => (isTerminalTab(tabId) ? void requestTerminalClose(tabId, lifecycle)
-      : isFileTab(tabId) || isAgentTab(tabId) ? split.closeTab(tabId) : lifecycle ? (lifecycle.hide ?? lifecycle.requestClose)(tabId) : split.closeTab(tabId)),
+    close: (tabId) => closePaneTab(tabId, lifecycle),
     fileMenu: (tabId, event) => {
       const owner = parseFileTab(tabId);
       if (owner) setFileMenu({ tabId, sessionId: owner.sessionId, path: owner.path, x: event.clientX, y: event.clientY });

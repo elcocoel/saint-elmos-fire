@@ -19,6 +19,7 @@ from fire_engine.chat_lifecycle import ChatLifecycle
 from fire_engine.hidden_chats import GONE_GRACE_S, STATE_FILE, HiddenChats
 from fire_engine.lane import ChatLane
 from fire_engine.orca_chat import OrcaChat, build_tree
+from test_terminal_agents import agent_tab, plain
 from test_chat_lifecycle import BASE, CLOSED_1, ORIGIN, REAL, WS_A, WS_B, ScriptedOrca, _workspaces
 
 ORCA_WRITES = {"agentSession.close", "session.tabs.close", "agentSession.cancel", "agentSession.send"}
@@ -65,6 +66,64 @@ def test_hiding_a_working_chat_asks_nothing_and_sends_nothing_to_orca(tmp_path):
     assert hidden[0]["state"] in {"idle", "working", "done", "blocked", "waiting"}   # the row keeps its status dot
     assert hidden[0]["selectable"] is True
     assert THROWAWAY not in _chat_ids(workspace, "closed")                 # hidden is not closed
+
+
+AGENT = "agent:orca:term_1"
+
+
+def terminal_chat(tmp_path, store=None):
+    guard, rpc, lane = make(tmp_path, store=store)
+    lane.allowed.update({AGENT, "agent:orca:shell"})
+    terminals = [agent_tab(state="working"), plain(terminal="shell")]
+    call = rpc.call
+
+    async def with_terminals(method, params, **kwargs):
+        reply = await call(method, params, **kwargs)
+        if method == "session.tabs.listAll":
+            reply["result"]["snapshots"][0]["tabs"].extend(terminals)
+        return reply
+
+    rpc.call = with_terminals
+    return guard, rpc, terminals
+
+
+def test_terminal_agent_hides_and_shows_without_stopping_the_terminal(tmp_path):
+    guard, rpc, _ = terminal_chat(tmp_path)
+    with TestClient(guard, base_url=BASE) as client:
+        assert client.post("/api/chats/agent:orca:shell/hide", json={}, headers=ORIGIN).status_code == 404
+        response = client.post(f"/api/chats/{AGENT}/hide", json={}, headers=ORIGIN)
+        assert response.status_code == 200, response.text
+        assert client.post(f"/api/chats/{AGENT}/show", json={}, headers=ORIGIN).status_code == 200
+        assert AGENT in _chat_ids(_workspaces(client.get("/api/tree").json())[WS_A])
+    assert not ORCA_WRITES.intersection(rpc.methods())
+    assert not any(method.startswith("terminal.") for method in rpc.methods())
+
+
+def test_hidden_terminal_agent_is_only_in_the_hidden_fold():
+    snapshots = [{"worktree": WS_A, "tabs": [agent_tab(state="working")]}]
+    workspace = _workspaces(build_tree(snapshots, [], [], hidden_chats={AGENT}))[WS_A]
+    assert not workspace["chats"]
+    assert _chat_ids(workspace, "hidden") == [AGENT]
+    assert workspace["hidden"][0]["terminalAgent"]["handle"] == "term_1"
+    assert workspace["hidden"][0]["state"] == "working"
+
+
+def test_hidden_terminal_agent_stays_hidden_until_the_terminal_is_gone(tmp_path):
+    clock = Clock()
+    store = HiddenChats(tmp_path, now=clock)
+    guard, _, terminals = terminal_chat(tmp_path, store)
+    store.hide(AGENT, ["fire"])
+    with TestClient(guard, base_url=BASE) as client:
+        client.get("/api/tree")
+        clock.t += GONE_GRACE_S + 1
+        workspace = _workspaces(client.get("/api/tree").json())[WS_A]
+        assert store.hidden_in("fire") == {AGENT}
+        assert AGENT not in _chat_ids(workspace) and THROWAWAY in _chat_ids(workspace)
+        terminals.clear()
+        client.get("/api/tree")
+        clock.t += GONE_GRACE_S + 1
+        client.get("/api/tree")
+        assert not store.hidden_in("fire")
 
 
 def test_show_brings_it_back_into_the_ordinary_list(tmp_path):

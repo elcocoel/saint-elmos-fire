@@ -41,13 +41,14 @@ from fire_engine.orca_chat import (
     SendReceipt,
     item_text,
     normalize_item,
+    open_chat_ids,
 )
 from fire_engine.homes.chat import ASKING_KEYS
 from fire_engine.homes.client import HomeWriteRefused, agent_request
 from fire_engine.homes.supervisor import split_chat_id
 from fire_engine.orca_rpc import OrcaUnavailable
 from fire_engine.handoff import default_agent, default_surfaces, launch_handoff, launchable_agents, read_handoff
-from fire_engine.chat_lifecycle import ChatLifecycle, LifecycleRefused, _find_open
+from fire_engine.chat_lifecycle import ChatLifecycle, LifecycleRefused
 from fire_engine.hidden_chats import HiddenChats
 from fire_engine.user_turns import UserTurns
 from fire_engine.orca_bots import BOT_ID
@@ -494,7 +495,7 @@ class ChatLane:
         tabs = await self._chat.rpc.call("session.tabs.listAll", {})
         from fire_engine.orca_chat import _frame_result
 
-        if _find_open(_frame_result(tabs), session_id) is None:
+        if session_id not in open_chat_ids(_frame_result(tabs).get("snapshots") or []):
             from fire_engine.handoff import HandoffChatMissing
 
             raise HandoffChatMissing(f"Orca has no open chat {session_id}.")

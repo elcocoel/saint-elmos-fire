@@ -4,7 +4,7 @@ import { runCommandFor } from '@elmo/surface/commands';
 import { requestChatRename } from '@elmo/chat-lifecycle/orca/components/tab-bar/use-sortable-tab-rename';
 import type { ChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { activateChatTab } from '@elmo/orca-client/live-chat-controls';
-import { isChatTab, isFileTab, isTerminalTab, type SplitState } from '@elmo/transcript/orca/store/split-model';
+import { isAgentTab, isChatTab, isFileTab, isTerminalTab, type SplitState } from '@elmo/transcript/orca/store/split-model';
 import { lastClosedTerminalAt, reopenClosedTerminal, requestTerminalClose } from './terminal-tabs';
 import { useSplitStore } from '@elmo/transcript/orca/store/split-store';
 import { surfaceActions } from '@elmo/surface/actions';
@@ -15,6 +15,13 @@ import type { CallContext } from '@elmo/surface/actions';
 type Group = SplitState['groups'][string];
 
 const tabKind = (id: string | null | undefined) => (isFileTab(id) ? 'file' : isTerminalTab(id) ? 'terminal' : 'chat');
+
+/** The strip's × and a terminal agent's dismiss. Hide a chat in the tree too, or bot sync puts it back. */
+export function closePaneTab(id: string, life: ChatLifecycle | null) {
+  if (isTerminalTab(id)) void requestTerminalClose(id, life);
+  else if (isFileTab(id) || !life) useSplitStore.getState().closeTab(id);
+  else (life.hide ?? life.requestClose)(id);
+}
 
 export function nextChatTab(group: Group, direction: number, sameType: boolean, recent: boolean): string | undefined {
   const ids = recent
@@ -99,7 +106,7 @@ function tabCommands(lifecycle: () => ChatLifecycle | null) {
       if (isFileTab(active)) {
         split.closeTab(active);
         done('closing a tab');
-      } else if (life.liveTabs) {
+      } else if (life.liveTabs && !isAgentTab(active)) {
         const panes = { groups: split.groups, layout: split.layout, focusedGroupId: split.focusedGroupId };
         life.requestClose(active);
         done('closing a tab', async () => {

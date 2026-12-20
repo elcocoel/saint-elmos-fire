@@ -18,7 +18,7 @@ import re
 import time
 import uuid
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 from fire_engine import agent_pick
 from fire_engine import attachments as att
@@ -309,6 +309,16 @@ def _snapshot_path(key: str) -> str:
     return parts[1] if len(parts) > 1 else key
 
 
+def open_chat_ids(snapshots: list[dict]) -> Iterator[str]:
+    """The ids the tree lists, including running terminal agents, for Hide and its cleanup."""
+    for snapshot in snapshots:
+        for tab in snapshot.get("tabs") or []:
+            if tab.get("type") == "agent-session" and tab.get("sessionId"):
+                yield str(tab["sessionId"])
+            elif terminal_agents.is_agent_tab(tab):
+                yield terminal_agents.chat_id(tab["terminal"])
+
+
 def _chat_view(tab: dict, allowed: set[str] | None, live_status: dict | None = None) -> dict:
     status = tab.get("chatStatus") or {}
     main = status.get("mainAgent") or {}
@@ -463,21 +473,16 @@ def build_tree(
                 # An agent Orca started in a terminal ("Open agents as: Terminal"): a chat whose views are its terminal
                 # and its own transcript (terminal_agents.py).
                 view = terminal_agents.chat_view(tab, allowed)
-                if e2e and not (allowed and view["sessionId"] in allowed):
-                    continue
-                if view["sessionId"] not in seen:
-                    seen.add(view["sessionId"])
-                    chats.append(view)
-                continue
-            if tab.get("type") != "agent-session":
-                continue
-            view = _chat_view(tab, allowed, (statuses or {}).get(str(tab.get("sessionId") or "")))
-            if live_tabs and view["selectable"] and isinstance(tab.get("id"), str):
-                from fire_engine.live_chat_controls import tab_facts
+            elif tab.get("type") == "agent-session":
+                view = _chat_view(tab, allowed, (statuses or {}).get(str(tab.get("sessionId") or "")))
+                if live_tabs and view["selectable"] and isinstance(tab.get("id"), str):
+                    from fire_engine.live_chat_controls import tab_facts
 
-                view["tab"] = tab_facts(tab)
-            if attention is not None and (mark := attention.get(view["sessionId"])) is not None:
-                view["attention"] = mark
+                    view["tab"] = tab_facts(tab)
+                if attention is not None and (mark := attention.get(view["sessionId"])) is not None:
+                    view["attention"] = mark
+            else:
+                continue
             if e2e and not (allowed and view["sessionId"] in allowed):
                 continue  # the e2e harness's chats: only a test engine that allows them lists them
             if e2e and view["lastActiveAt"] is None:  # just launched (no status yet): now, so its workspace opens
@@ -913,7 +918,7 @@ class OrcaChat:
                 lifecycle.forget_visibility()
             self._workspace_revision = revision
         worktrees, repos = await self._lists()
-        open_ids = {str(t.get("sessionId")) for s in snapshots for t in s.get("tabs") or [] if t.get("type") == "agent-session"}
+        open_ids = set(open_chat_ids(snapshots))
         chosen = None
         if hidden_chats is not None:
             hidden_chats.prune(open_ids)
