@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 
@@ -73,6 +74,22 @@ def _chat(accepts_images=True, **extra) -> tuple[OrcaChat, FakeRpc]:
         **extra,
     })
     return OrcaChat(rpc), rpc
+
+
+def test_visual_only_from_this_chat_even_if_orca_answers_with_a_fork_ancestor(tmp_path):
+    folder = tmp_path / "chat-scratch" / hashlib.sha256(CLAUDE.encode()).hexdigest()[:32]
+    folder.mkdir(parents=True)
+    page = folder / "chart.html"
+    page.write_text("<h1>Local chart</h1>")
+    answer = {"ok": True, "path": str(page), "html": page.read_text()}
+    chat, rpc = _chat(**{"agentSession.readVisual": answer})
+    assert run(chat.read_visual(CLAUDE, page.name)) == page.read_text()
+    assert rpc.calls == [("agentSession.readVisual", {"sessionId": CLAUDE, "file": page.name})]
+    assert run(chat.read_visual(CODEX, page.name)) is None
+    answer["html"] = "é" * (256 * 1024)
+    assert run(chat.read_visual(CLAUDE, page.name)) == answer["html"]
+    answer["html"] += "!"
+    assert run(chat.read_visual(CLAUDE, page.name)) is None
 
 
 # ── the store ──────────────────────────────────────────────────────────────

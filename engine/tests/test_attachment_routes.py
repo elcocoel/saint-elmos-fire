@@ -75,6 +75,10 @@ class AttachChat(FakeOrcaChat):
         await self._call("chat-image", worktree, path)
         return {"content": base64.b64encode(PNG).decode(), "mimeType": "image/png", "isBinary": True, "isImage": True}
 
+    async def read_visual(self, session_id, file):
+        await self._call("visual", session_id, file)
+        return "<h1>Chart</h1>" if file == "chart.html" else None
+
 
 NAMED_PAGE = {"working": False, "fence": 1, "items": [
     {"itemId": "u1", "sequence": 1, "revision": 1,
@@ -104,6 +108,22 @@ def served(store):
 
 def _url(chat: str, step: str) -> str:
     return f"/api/chats/{chat}/attachments/{step}"
+
+
+def test_visual_is_json_only_for_an_allowed_chat_and_a_bare_filename(served):
+    client, chat, _ = served
+    url = f"/api/chats/{THROWAWAY}/visual"
+    assert client.get(url.replace(THROWAWAY, OTHER), params={"file": "chart.html"}).status_code == 403
+    for bad in ("../chart.html", "/other/chart.html", "sub\\chart.html", "file.txt"):
+        assert client.get(url, params={"file": bad}).status_code == 404
+    assert not chat.calls
+    response = client.get(url, params={"file": "chart.html"})
+    assert response.json() == {"html": "<h1>Chart</h1>"}
+    assert response.headers["cache-control"] == "no-store"
+    assert chat.calls == [("visual", THROWAWAY, "chart.html")]
+    assert client.get(url, params={"file": "missing.html"}).status_code == 404
+    chat.refuse = "method_not_found"
+    assert client.get(url, params={"file": "chart.html"}).status_code == 404
 
 
 # ── upload pass-through ─────────────────────────────────────────────────────

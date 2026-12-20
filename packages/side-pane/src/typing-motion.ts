@@ -7,6 +7,8 @@
 // transform, on the keyboard's own curve. So the voice controls leave under the keyboard and come back from under it, and
 // nothing is laid out again on the way. When it is still, the page takes the layout it arrived at and tells the app,
 // which gives it that height; the swap changes no pixel.
+// The voice bar over the box shrinks away in the same movement: the block's top edge, and the chat's words with it, go that
+// much less far than the box, which slides over the bar.
 // The chat: at its newest words, those keep their distance to the message box; scrolled up, it keeps its place. Under a
 // finger, or still gliding from one, its scroll is the finger's: the words are carried, and the scroll takes over what they
 // moved once the chat is still.
@@ -20,6 +22,8 @@ import { KEYBOARD_MIN, markKeyboard, setAppField, setKeyboardLed } from './keybo
 const FIELD = '.se-composer-textarea';
 const FIELDS = 'textarea, input, [contenteditable]';
 const CHAT = '.fm-transcript-viewport';
+/** The message box's block, with the voice bar at its top. */
+const DOCK = '.se-control-dock';
 /** How near its foot a chat counts as showing its newest words (follow-the-foot.ts FOOT_THRESHOLD_PX). */
 const FOOT = 64; // ui-gate-ok: a scroll distance in CSS pixels, not a drawn size
 /** The keyboard's own curve, as it moves in the iOS Simulator. */
@@ -169,6 +173,7 @@ function followApp(): () => void {
   const spots = () => {
     const view = chat();
     return { box: pane?.querySelector(FIELD)?.getBoundingClientRect().bottom ?? 0,
+      edge: pane?.querySelector(DOCK)?.getBoundingClientRect().top ?? 0,
       words: view?.lastElementChild?.getBoundingClientRect().top ?? 0 };
   };
   /** Gives the window its own height back once that is what the app gave the page: 100dvh follows a frame or two behind. */
@@ -220,7 +225,17 @@ function followApp(): () => void {
         [{ transform: `translateY(${start}px)` }, { transform: `translateY(${end}px)` }],
         { duration: left, easing: CURVE, fill: 'both' });
     });
-    motions.push(...carry(dock, from.box - base.box, to.box - base.box, true));
+    motions.push(...carry(dock, from.edge - base.edge, to.edge - base.edge, true));
+    // The voice bar: what stands under it slides over it, on the block's own surface, by as much as the bar gives up.
+    const bar = pane?.querySelector<HTMLElement>(`${DOCK} [data-widget='status-bar']`);
+    const block = bar?.closest(DOCK);
+    const over = (spot: typeof base) => (spot.box - spot.edge) - (base.box - base.edge);
+    if (bar && block && bar.offsetHeight > 0 && over(from) !== over(to)) {
+      const rows = [...bar.parentElement?.children ?? []].filter((node): node is HTMLElement => node !== bar && node instanceof HTMLElement);
+      const front = { zIndex: 1, backgroundColor: getComputedStyle(block).backgroundColor };
+      motions.push(...carry(rows, over(from), over(to), false), ...rows.map((row) => row.animate([front, front], { duration: left, fill: 'both' })),
+        bar.animate([from, to].map((spot) => ({ opacity: 1 + over(spot) / bar.offsetHeight })), { duration: left, easing: CURVE, fill: 'both' }));
+    }
     if (under === null) motions.push(...carry(words, from.words - base.words, to.words - base.words, false));
     else if (under > 0) whenStill(view, under, carry(words, 0, under, false));
     const mine = arrive;

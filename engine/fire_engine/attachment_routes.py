@@ -14,6 +14,7 @@ started for: this door refuses another chat's upload id.
 
 Read back:
 
+* ``GET /api/chats/{chat}/visual?file=`` a local scratch page, returned as JSON for a sandboxed frame.
 * ``GET /api/chats/{chat}/image?path=`` an image's bytes. A store path goes through Orca's store read
   (``agentSessionAttachment.read``: committed store images only). Any other local path only when this chat's
   history names it (``named_paths``), through Orca's chat-image read for the chat's workspace
@@ -244,6 +245,18 @@ def mount(app: FastAPI, lane: ChatLane, history) -> NamedPaths:
             return _error("Orca's upload reply was unreadable.", 502)
         return {"ok": True, "path": stored, "name": result.get("name") or converted_name(name),
                 "byteLength": result.get("byteLength", len(data))}
+
+    @app.get("/api/chats/{chat}/visual")
+    async def chat_visual(chat: str, file: str = ""):
+        if (denied := refused(chat)) is not None:
+            return denied
+        if (app_of(chat) or not file.endswith(".html") or len(file) > 128 or ".." in file
+                or any(c in file for c in "/\\:\0")):
+            return _error(NOT_SERVED, 404)
+        html = await orca(lane._chat.read_visual(chat, file))
+        if not isinstance(html, str):
+            return _error(NOT_SERVED, 404)
+        return JSONResponse({"html": html}, headers={**IMAGE_HEADERS, "Cache-Control": "no-store"})
 
     @app.get("/api/chats/{chat}/image")
     async def chat_image(chat: str, path: str = ""):

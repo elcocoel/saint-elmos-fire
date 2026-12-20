@@ -136,7 +136,8 @@ A Mac's window never matches, at any width.
   panes are not drawn, and only the focused pane shows. Other chats are reached through the sheet, those of another
   workspace group too: a group's name bar and its outline are not drawn here.
 - **The composer.** It always uses Fire's own stacked arrangement, at every phone width: the text field on its own line,
-  with the voice controls under it. While the field has the keyboard, the voice controls and the folder line step aside.
+  with the voice controls under it. While the field has the keyboard, the voice controls, the folder line and
+  the voice bar above the box step aside; the bar only goes out of sight, and the voice carries on.
 - **Typing.** On an iPhone, the message box and the keyboard move as one. A page resized on every frame of the keyboard's
   way redraws a few frames behind it, so for the message box the app holds the page at its full height, tells it where
   the keyboard is going (`fire:typing`) and gives it its new height once the page says it is still. The page carries the

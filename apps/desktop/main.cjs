@@ -247,6 +247,10 @@ function pageWindow(key, number, bounds) {
   for (const event of ['move','resize','maximize','unmaximize','enter-full-screen','leave-full-screen']) w.on(event, scheduleSave);
   w.webContents.setWindowOpenHandler(({url}) => { if (new URL(url).origin !== origin) external(url).catch(() => {}); return {action:'deny'}; });
   w.webContents.on('will-navigate',(e,url) => {if (new URL(url).origin !== origin) {e.preventDefault(); external(url).catch(() => {});}});
+  // Only inline chat documents in subframes. Never let a visual navigate to a door route.
+  w.webContents.on('will-frame-navigate', e => {
+    if (!e.isMainFrame && e.url !== 'about:srcdoc' && e.url !== 'about:blank') e.preventDefault();
+  });
   w.webContents.on('before-input-event',(e,input) => {if (windows.newWindowKeys(input)) {e.preventDefault(); openWindow();}});
   // A second window keeps its number in the taskbar ("Fire 2"); the page's own title would name every window "Fire".
   if (key !== windows.MAIN) w.on('page-title-updated', e => e.preventDefault());

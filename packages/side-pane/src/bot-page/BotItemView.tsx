@@ -62,6 +62,7 @@ import { appleKeyboard } from '@elmo/ui/client-platform';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { NativeChatImageAttachments } from '@elmo/transcript/orca/components/native-chat/media/images/NativeChatImageAttachments';
 import { NativeChatTextAttachments } from '@elmo/transcript/orca/components/native-chat/media/text/NativeChatTextAttachments';
+import { ChatVisuals } from '@elmo/transcript/orca/components/native-chat/media/visuals/ChatVisuals';
 import { withoutStoreAttachmentRefs } from '@elmo/transcript/orca/shared/native-chat-text-attachment-references';
 import { answeredCount, askShape, assigneeName, closeNoteLead, commentPlaceholder, foldedLabel, heldAnswersText, itemActor, itemAskSteps,
   itemEventLine, itemReplyTarget, itemWaitEventId, itemIsOpen, itemNumber, itemSnoozed, itemStatusChoices,
@@ -203,7 +204,7 @@ function MultiRows({ replies, initial, action, onSubmit }: {
 
 /** The open question's card: its words, then its question with its quick replies and Other… (BotItemCommentCard). Keys
  *  press the rows of a card with one question. */
-export function QuestionCard({ question, onAnswer }: { question: ItemQuestion; onAnswer: (text: string) => void }) {
+export function QuestionCard({ question, onAnswer, chat = null }: { question: ItemQuestion; onAnswer: (text: string) => void; chat?: string | null }) {
   const card = useRef<HTMLDivElement>(null);
   useReplyKeys(card);
   const one = question.decisions.length <= 1;
@@ -211,7 +212,7 @@ export function QuestionCard({ question, onAnswer }: { question: ItemQuestion; o
   return (
     <div ref={card} className="fm-bot-item-question" data-surface-human-only="" data-item-question={question.eventId}>
       <span className="fm-bot-item-tag">{label('bots.items.status.needsYou')}</span>
-      {question.gist ? <p className="fm-bot-item-words">{question.gist}</p> : null}
+      {question.gist ? <CommentWords chat={chat} text={question.gist} /> : null}
       {question.decisions.map((decision) => (
         <div key={decision.question} className="fm-bot-item-decision" role="group" aria-label={decision.question}>
           <p className="fm-bot-item-ask">{decision.question}</p>
@@ -258,7 +259,8 @@ function FoldedLine({ line, answer, skipped, onOpen }: { line: string; answer?: 
 /** A several-question ask as steps (BotItemQuestionStep): each answered or picked line folds to one row, only the
  *  first open line shows with its replies and Skip; the pick that fills the last open line sends them all as one
  *  comment, and Send sends what is picked so far. */
-function QuestionSteps({ question, steps, held, onPick, onSkip, onChange, onSend }: {
+function QuestionSteps({ question, chat, steps, held, onPick, onSkip, onChange, onSend }: {
+  chat: string | null;
   question: ItemQuestion; steps: ItemAskSteps; held: HeldAnswers; onPick: (index: number, words: string, toggle?: boolean) => void;
   onSkip: (index: number, on: boolean) => void; onChange: (index: number) => void; onSend: () => void;
 }) {
@@ -269,7 +271,7 @@ function QuestionSteps({ question, steps, held, onPick, onSkip, onChange, onSend
   return (
     <div ref={card} className="fm-bot-item-question" data-surface-human-only="" data-item-question={question.eventId} data-item-steps="">
       <span className="fm-bot-item-tag">{label('bots.items.status.needsYou')}</span>
-      {question.gist ? <p className="fm-bot-item-words">{question.gist}</p> : null}
+      {question.gist ? <CommentWords chat={chat} text={question.gist} /> : null}
       {steps.lines.map((line, index) => {
         if (index === shown) return null;
         if (line.answered !== null) return <FoldedLine key={line.question} line={line.line} answer={line.answered} />;
@@ -309,14 +311,20 @@ function QuestionSteps({ question, steps, held, onPick, onSkip, onChange, onSend
   );
 }
 
+const commentProse = (words: string) => <p className="fm-bot-item-words">{words}</p>;
+
+function CommentWords({ chat, text }: { chat: string | null; text: string }) {
+  return text.includes('::orca-') ? <ChatVisuals chat={chat} text={text} prose={commentProse} /> : commentProse(text);
+}
+
 /** A comment's words; an answered Needs you comment, its words and its questions (Orca folds it to them). Both without
  *  the `@path`s of stored files, whose cards stand for them. */
-function AskedWords({ event, words }: { event: ItemEvent; words: string }) {
+function AskedWords({ event, words, chat }: { event: ItemEvent; words: string; chat: string | null }) {
   const shape = askShape(event);
-  if (!shape) return <p className="fm-bot-item-words">{words}</p>;
+  if (!shape) return <CommentWords chat={chat} text={words} />;
   return (
     <>
-      {shape.body && withoutStoreAttachmentRefs(shape.body) ? <p className="fm-bot-item-words">{withoutStoreAttachmentRefs(shape.body)}</p> : null}
+      {shape.body && withoutStoreAttachmentRefs(shape.body) ? <CommentWords chat={chat} text={withoutStoreAttachmentRefs(shape.body)} /> : null}
       {shape.decisions.map((decision) => <p key={decision.question} className="fm-bot-item-words fm-bot-item-asked">{decision.question}</p>)}
     </>
   );
@@ -679,8 +687,8 @@ function CommentMedia({ event, chat }: { event: ItemEvent; chat: string | null }
 /** The events a long item shows at first, and each "Show earlier" adds. */
 const ACTIVITY_PAGE = 30;
 
-function Activity({ item, question, chat, scroll }: {
-  item: ItemRead; question: ReactNode; chat: string | null; scroll: React.RefObject<HTMLDivElement | null>;
+function Activity({ item, question, chat, visualChat, scroll }: {
+  item: ItemRead; question: ReactNode; chat: string | null; visualChat: string | null; scroll: React.RefObject<HTMLDivElement | null>;
 }) {
   const waitId = itemWaitEventId(item);
   const lines = item.events.map((event) => ({ event, line: itemEventLine(event, item) }))
@@ -716,7 +724,8 @@ function Activity({ item, question, chat, scroll }: {
         <div key={event.id} className="fm-bot-item-comment" data-item-event={event.id} role="article"
           aria-label={label('bots.items.activity.commentLabel', { name: line!.by, time: new Date(event.at).toLocaleString() })}>
           <b className="fm-bot-item-by">{line!.by}</b>
-          {item.question?.eventId === event.id ? question : <AskedWords event={event} words={withoutStoreAttachmentRefs(line!.words)} />}
+          {item.question?.eventId === event.id ? question : <AskedWords event={event}
+            chat={visualChat} words={withoutStoreAttachmentRefs(line!.words)} />}
           <CommentMedia event={event} chat={chat} />
         </div>
       ) : (
@@ -981,12 +990,12 @@ export function BotItemView({ bot, uid: ref, asked = 0, revision, walk, onBack, 
             </div>
           ) : null}
           <ItemFields item={item} botName={bot.name} homeChat={bot.homeChat ?? null} onOpenChat={onOpenChat} send={send} />
-          <Activity key={item.uid} scroll={scroll} item={item} chat={readChat} question={item.question ? (steps && held ? (
-            <QuestionSteps question={item.question} steps={steps} held={held} onPick={pick}
+          <Activity key={item.uid} scroll={scroll} item={item} chat={readChat} visualChat={attachChat} question={item.question ? (steps && held ? (
+            <QuestionSteps question={item.question} chat={attachChat} steps={steps} held={held} onPick={pick}
               onSkip={(index, on) => keep({ ...held, skipped: on ? [...held.skipped, index] : held.skipped.filter((at) => at !== index),
                 picks: on ? held.picks.map((was, at) => (at === index ? null : was)) : held.picks, reopened: null })}
               onChange={(index) => keep({ ...held, reopened: index })} onSend={() => sendHeld(held.picks)} />
-          ) : <QuestionCard question={item.question} onAnswer={(text) => post(text, item.question?.eventId)} />) : null} />
+          ) : <QuestionCard question={item.question} chat={attachChat} onAnswer={(text) => post(text, item.question?.eventId)} />) : null} />
           <div ref={end} aria-hidden="true" />
         </div>
       )}

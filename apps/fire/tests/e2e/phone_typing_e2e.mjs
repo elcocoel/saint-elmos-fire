@@ -1,6 +1,7 @@
 // Typing on the iPhone (packages/side-pane/src/typing-motion.ts). Headless WebKit as a phone, with the app's side of it
 // played here (apps/ios/Sources/Typing.swift): the keyboard's word, and the page's height once the page says it is still.
-// The message box, the voice controls and the chat's newest words move as one; a chat scrolled up keeps its place; a
+// The message box, the voice controls and the chat's newest words move as one, and the voice bar over the box shrinks away
+// and comes back on the way, in the page all along; a chat scrolled up keeps its place; a
 // finger down the chat or a tap on it lets the keyboard go, a tap on a link does not; the usage line and the group bar
 // stay away. Then the same phone without the app, as in Safari. Run by test_phone_typing.py. Shots in <out> when given.
 import assert from 'node:assert/strict';
@@ -19,6 +20,8 @@ const look = () => {
   };
   const chat = document.querySelector('.fm-transcript-viewport');
   return { box: edge('.se-composer-textarea', 'bottom'), voice: edge('[data-widget="voice-controls"]', 'top'),
+    dock: edge('.se-control-dock', 'top'), strip: edge('.se-status-bar-widget', 'height'),
+    stripKept: document.querySelector('.se-status-bar-widget') === (window.__strip ??= document.querySelector('.se-status-bar-widget')),
     words: chat?.lastElementChild?.getBoundingClientRect().bottom ?? null, top: chat?.scrollTop ?? null,
     usage: edge('.fm-usage-strip', 'top'), bar: edge('.fm-window-group-head', 'top'),
     typing: document.activeElement?.matches('.se-composer-textarea') ?? false };
@@ -78,6 +81,7 @@ try {
         while (!window.said.includes('still')) {
           await new Promise(requestAnimationFrame);
           seen.push({ box: spot('.se-composer-textarea', 'bottom'), voice: spot('[data-widget="voice-controls"]', 'top'),
+            dock: spot('.se-control-dock', 'top'),
             words: document.querySelector('.fm-transcript-viewport').lastElementChild.getBoundingClientRect().bottom });
           if (seen.length > 400) throw new Error('the page never said it was still');
         }
@@ -88,20 +92,25 @@ try {
       return frames;
     };
     const near = (a, b, words) => assert.ok(a !== null && b !== null && Math.abs(a - b) <= 1, `${name}: ${words} (${a}, ${b})`);
-    /** One way, every frame: the box never turns back, and the words and the voice controls keep their distance to it. */
+    /** One way, every frame: the box never turns back, the voice controls keep their distance to it and the words theirs to
+     * the block's top edge, and the voice bar between that edge and the box only shrinks, or only grows. */
     const asOne = (frames, rest, down, words) => {
       const moving = frames.slice(0, -1); // the last is the layout it arrived at
       assert.ok(moving.length > 3, `${name}: ${words} is a movement (${moving.length} frames)`);
       moving.forEach((frame, i) => {
-        near(frame.words - frame.box, rest.words - rest.box, `${words}: the newest words keep to the box`);
+        near(frame.words - frame.dock, rest.words - rest.dock, `${words}: the newest words keep to the block`);
         near(frame.voice - frame.box, rest.voice - rest.box, `${words}: the voice controls keep to the box`);
         const step = i ? frame.box - moving[i - 1].box : 0;
         assert.ok(down ? step >= -0.5 : step <= 0.5, `${name}: ${words}: the box goes one way (${step})`);
+        const gave = i ? (frame.box - frame.dock) - (moving[i - 1].box - moving[i - 1].dock) : 0;
+        assert.ok(down ? gave >= -0.5 : gave <= 0.5, `${name}: ${words}: the voice bar goes one way (${gave})`);
       });
+      const gaps = moving.map((frame) => rest.box - rest.dock - (frame.box - frame.dock));
+      assert.ok(gaps.some((gap) => gap > 2 && gap < rest.strip - 2), `${name}: ${words}: the voice bar shrinks on the way, not at once (${gaps})`);
     };
 
     const rest = await page.evaluate(look);
-    assert.ok(rest.usage !== null && rest.voice !== null, `${name}: at rest the usage line and the voice controls show`);
+    assert.ok(rest.usage !== null && rest.voice !== null && rest.strip > 0, `${name}: at rest the usage line, the voice controls and the voice bar show`);
     assert.equal(rest.bar, null, `${name}: no group bar`);
 
     await field.focus();
@@ -109,9 +118,12 @@ try {
     const typing = await page.evaluate(look);
     if (out) await page.screenshot({ path: `${out}/${app ? 'app' : 'browser'}-typing.png` });
     assert.deepEqual([typing.usage, typing.voice], [null, null], `${name}: no usage line and no voice controls while typing`);
+    assert.equal(typing.strip, null, `${name}: no voice bar while typing`);
+    assert.ok(typing.stripKept, `${name}: the voice bar is only out of sight`);
+    near(typing.box - typing.dock, rest.box - rest.dock - rest.strip, 'its space goes with it');
     if (app) {
       asOne(opening, rest, false, 'opening');
-      near(typing.words - typing.box, rest.words - rest.box, 'the newest words stay by the box');
+      near(typing.words - typing.dock, rest.words - rest.dock, 'the newest words stay by the block');
       assert.ok(typing.box < SPACE, `${name}: the box stands over the keyboard`);
     }
 
@@ -133,7 +145,8 @@ try {
     const closing = await keyboard(false);
     const back = await page.evaluate(look);
     if (app) asOne(closing, rest, true, 'closing');
-    for (const part of ['box', 'voice', 'usage', ...(app ? ['words'] : [])]) near(back[part], rest[part], `${part} is back where it was`);
+    assert.ok(back.stripKept, `${name}: the voice bar that comes back is the one that went`);
+    for (const part of ['box', 'voice', 'dock', 'strip', 'usage', ...(app ? ['words'] : [])]) near(back[part], rest[part], `${part} is back where it was`);
 
     // a finger down the chat: it keeps the words under it, and the chat is right once it is up
     await field.focus();

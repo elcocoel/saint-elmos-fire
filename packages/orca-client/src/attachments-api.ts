@@ -9,6 +9,18 @@ export function chatImageUrl(sessionId: string, path: string): string {
   return `/api/chats/${encodeURIComponent(sessionId)}/image?path=${encodeURIComponent(path)}`;
 }
 
+/** JSON only. A refusal or an older host leaves the plain title in place. */
+export async function readChatVisual(sessionId: string, file: string, signal: AbortSignal): Promise<string | null> {
+  try {
+    const url = `/api/chats/${encodeURIComponent(sessionId)}/visual?file=${encodeURIComponent(file)}`;
+    const response = await fetch(url, { signal, redirect: 'error' });
+    const page = response.ok ? await response.json() : null;
+    return typeof page?.html === 'string' ? page.html : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The chat an Orca runtime door names (`<origin>/runtime-doors/<sessionId>`, useSwitchBoardVM's orcaChatEndpoint). */
 export function chatIdOfEndpoint(endpoint: string | null | undefined): string | null {
   if (!endpoint) return null;

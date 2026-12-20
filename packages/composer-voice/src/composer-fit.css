@@ -31,6 +31,15 @@
   --fm-ear: max(var(--space-3), (100cqw - var(--fm-composer-width)) / 2);
   --control-dock-composer-inline-end: var(--fm-ear);
 }
+/* On a phone the voice bar over the message box (the wave, the state words, Stop audio) goes on the same terms, and its
+   space with it. It is only out of sight: it stays in the page at no height, so the voice runs on and ComposerFit still
+   finds the card's top from it. A terminal's note is not over a message box and stays. */
+:root[data-phone]:is([data-keyboard], :not([data-keyboard-led]):has(.fm-main .se-composer-textarea:focus)) .fm-main [data-widget='control-dock']:not([data-agent-dock='terminal'] *) .se-control-dock {
+  --control-dock-status-height: 0px;
+}
+:root[data-phone]:is([data-keyboard], :not([data-keyboard-led]):has(.fm-main .se-composer-textarea:focus)) .fm-main [data-widget='control-dock']:not([data-agent-dock='terminal'] *) .se-status-bar-widget {
+  height: 0; overflow: hidden; visibility: hidden;
+}
 
 /* The where-line is the dock's final row, after the voice bay in either layout. */
 .fm-main [data-widget='control-dock'] .se-control-dock-layout {

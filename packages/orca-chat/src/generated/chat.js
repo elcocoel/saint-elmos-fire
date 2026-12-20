@@ -9212,8 +9212,125 @@ function codexBrowserCompletionTitle({
   return identity?.provider === "codex" || identity?.provider === "legacy" && identity.agent === "codex" ? title : null;
 }
 
+// packages/orca-chat/lift/src/shared/connector-webhook-id-pattern.ts
+var WEBHOOK_HOOK_ID_PATTERN = /^wh_[A-Za-z0-9]{16}$/;
+
 // packages/orca-chat/lift/src/shared/native-chat/visuals/native-chat-visual-directive.ts
+var NATIVE_CHAT_VISUAL_DIRECTIVE_MARKER = "::orca-visual{";
+var NATIVE_CHAT_WEBHOOK_DIRECTIVE_MARKER = "::orca-webhook{";
+var DIRECTIVE_MARKERS = [
+  NATIVE_CHAT_VISUAL_DIRECTIVE_MARKER,
+  NATIVE_CHAT_WEBHOOK_DIRECTIVE_MARKER
+];
+var NATIVE_CHAT_VISUAL_DIRECTIVE_MAX_LINE_LENGTH = 512;
+var NATIVE_CHAT_VISUAL_FILE_MAX_LENGTH = 128;
+var NATIVE_CHAT_VISUAL_TITLE_MAX_LENGTH = 120;
+var NATIVE_CHAT_VISUAL_MAX_PER_MESSAGE = 8;
 var NATIVE_CHAT_VISUAL_MAX_BYTES = 512 * 1024;
+var FILE_NAME_PATTERN = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}._-]*\.html$/u;
+var WINDOWS_DEVICE_BASE_NAME = /^(?:con|prn|aux|nul|com[0-9\u00B9\u00B2\u00B3]|lpt[0-9\u00B9\u00B2\u00B3]|conin\$|conout\$)$/i;
+var ATTRIBUTE_PATTERN = /^([a-z]+)="([^"]*)"/;
+var LINE_SPACE = /^[ \t]*/;
+function isNativeChatVisualFileName(name) {
+  if (name.length === 0 || name.length > NATIVE_CHAT_VISUAL_FILE_MAX_LENGTH || !FILE_NAME_PATTERN.test(name) || name.includes("..")) {
+    return false;
+  }
+  const baseName = name.slice(0, name.indexOf("."));
+  return !WINDOWS_DEVICE_BASE_NAME.test(baseName);
+}
+function isPlainAttributeValue(value) {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < 32 || code === 127 || code === 92) {
+      return false;
+    }
+  }
+  return true;
+}
+function stripLineEnding(line) {
+  if (line.endsWith("\r\n")) {
+    return line.slice(0, -2);
+  }
+  return line.endsWith("\n") || line.endsWith("\r") ? line.slice(0, -1) : line;
+}
+function leadingSpaceCount(line) {
+  let count2 = 0;
+  while (line[count2] === " ") {
+    count2 += 1;
+  }
+  return count2;
+}
+function parseAttributes(body) {
+  const attributes = /* @__PURE__ */ new Map();
+  let rest = body.replace(LINE_SPACE, "");
+  while (rest.length > 0) {
+    const match = ATTRIBUTE_PATTERN.exec(rest);
+    if (!match) {
+      return null;
+    }
+    const [whole, key, value] = match;
+    if (attributes.has(key) || !isPlainAttributeValue(value)) {
+      return null;
+    }
+    attributes.set(key, value);
+    rest = rest.slice(whole.length);
+    const separator = LINE_SPACE.exec(rest)?.[0] ?? "";
+    if (rest.length > 0 && separator.length === 0) {
+      return null;
+    }
+    rest = rest.slice(separator.length);
+  }
+  return attributes;
+}
+function directiveAttributes(rawLine, marker) {
+  const line = stripLineEnding(rawLine);
+  if (line.length > NATIVE_CHAT_VISUAL_DIRECTIVE_MAX_LINE_LENGTH || /[\r\n]/.test(line)) {
+    return null;
+  }
+  const indent = leadingSpaceCount(line);
+  if (indent > 3 || !line.startsWith(marker, indent)) {
+    return null;
+  }
+  const trimmedEnd = line.replace(/[ \t]+$/, "");
+  if (!trimmedEnd.endsWith("}")) {
+    return null;
+  }
+  return parseAttributes(trimmedEnd.slice(indent + marker.length, -1));
+}
+function parseNativeChatVisualDirectiveLine(rawLine) {
+  const attributes = directiveAttributes(rawLine, NATIVE_CHAT_VISUAL_DIRECTIVE_MARKER);
+  const file = attributes?.get("file");
+  if (!attributes || file === void 0 || !isNativeChatVisualFileName(file)) {
+    return null;
+  }
+  const title = attributes.get("title")?.trim() ?? "";
+  if (title.length > NATIVE_CHAT_VISUAL_TITLE_MAX_LENGTH) {
+    return null;
+  }
+  return { file, title: title.length > 0 ? title : null };
+}
+function parseNativeChatWebhookDirectiveLine(rawLine) {
+  const hookId = directiveAttributes(rawLine, NATIVE_CHAT_WEBHOOK_DIRECTIVE_MARKER)?.get("hook");
+  return hookId !== void 0 && WEBHOOK_HOOK_ID_PATTERN.test(hookId) ? { hookId } : null;
+}
+function isPendingNativeChatVisualDirectiveTail(lastLine) {
+  const line = stripLineEnding(lastLine);
+  if (line.length === 0 || line.length > NATIVE_CHAT_VISUAL_DIRECTIVE_MAX_LINE_LENGTH) {
+    return false;
+  }
+  const indent = leadingSpaceCount(line);
+  if (indent > 3 || indent === line.length) {
+    return false;
+  }
+  const rest = line.slice(indent);
+  return DIRECTIVE_MARKERS.some(
+    (marker) => rest.length <= marker.length ? marker.startsWith(rest) : rest.startsWith(marker) && !/[\r\n]/.test(rest)
+  );
+}
+function withoutPendingNativeChatVisualDirectiveTail(text) {
+  const lineStart = text.lastIndexOf("\n") + 1;
+  return isPendingNativeChatVisualDirectiveTail(text.slice(lineStart)) ? text.slice(0, lineStart) : text;
+}
 
 // packages/orca-chat/lift/src/shared/bot-quiet-result.ts
 var BOT_QUIET_MARKER = "NO_REPLY";
@@ -13436,6 +13553,8 @@ export {
   CONTEXT_USAGE_COPY,
   DELETE_OLD_ORCA_CHATS_REPLY_MS,
   HOST_MESSAGE_ORIGINS,
+  NATIVE_CHAT_VISUAL_DIRECTIVE_MAX_LINE_LENGTH,
+  NATIVE_CHAT_VISUAL_MAX_PER_MESSAGE,
   ORCA_CARD_KINDS,
   ORCA_CHAT_HISTORY_NOTICE_BYTES,
   OWNER_DENY_REASON,
@@ -13483,6 +13602,8 @@ export {
   keyContextUsageRows,
   livePick,
   parseAgentSessionInteractionCommand,
+  parseNativeChatVisualDirectiveLine,
+  parseNativeChatWebhookDirectiveLine,
   pendingQuestionNotificationBody,
   pendingSwitchNotice,
   pickFor,
@@ -13513,6 +13634,7 @@ export {
   summarizeContextUsage,
   switchingAccountsLabel,
   usageLimitSwitchHold,
+  withoutPendingNativeChatVisualDirectiveTail,
   workerDockClearable,
   workerDockElsewhereChip,
   workerDockElsewhereOpenable,

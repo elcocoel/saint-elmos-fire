@@ -1736,6 +1736,19 @@ class OrcaChat:
         return next((row.get("folderPath") for row in rows if isinstance(row, dict) and not row.get("connectionId")
                      and f"folder:{row.get('id')}" == worktree), None)
 
+    async def read_visual(self, session_id: str, file: str) -> str | None:
+        """Orca checks the local session, basename, symlinks, size and UTF-8 before returning HTML.
+        Its read can also find a fork ancestor's file. Accept only this session's own scratch folder
+        (native-chat-scratch-folder.ts), and never pass the host path to the page."""
+        result = await self._result("agentSession.readVisual", {"sessionId": session_id, "file": file})
+        folder = hashlib.sha256(session_id.encode()).hexdigest()[:32]
+        path, html = result.get("path"), result.get("html")
+        if (result.get("ok") is not True or not isinstance(path, str)
+                or not path.replace("\\", "/").endswith(f"/chat-scratch/{folder}/{file}")
+                or not isinstance(html, str) or len(html.encode()) > 512 * 1024):
+            return None
+        return html
+
     async def read_chat_image(self, worktree: str, path: str) -> dict:
         """A local image outside the store (a Codex image, a file Claude read), through Orca's own chat-image
         read for that workspace: ``{content (base64), mimeType, isBinary, isImage}``."""

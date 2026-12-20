@@ -88,6 +88,9 @@ import { ChatFindOpenContext } from '@elmo/side-pane/ChatNavigator';
 import { OrcaLiveContext, useOrcaComposer, type LiveChildWork, type LiveJournal } from '@elmo/orca-client/orca-live';
 import type { LiveCrews } from '@elmo/orca-client/crew';
 import { chatIdOfEndpoint, chatImageUrl } from '@elmo/orca-client/attachments-api';
+import { homeOfId } from '@elmo/orca-client/offers';
+import { stripAgentMarkers } from '@/shared/transcript-widgets/types';
+import { ChatVisuals } from './orca/components/native-chat/media/visuals/ChatVisuals';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { cutTurnIds, keptScrollTop } from './keep-place';
 import { agentMessageOfItem } from './orca/shared/agent-message-presentation';
@@ -773,6 +776,10 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
         // A spoken row's life (heard, sending, answered, not sent) in its eyebrow and its words'
         // tone; Orca's row that settles it has none and keeps its key (the same element: no remount).
         const heard = endpoint === null ? heardOf(turn) : undefined;
+        const visuals = endpoint && chatId && !homeOfId(chatId) && (turn.content.includes('::orca-') ||
+          (!turn.complete && /^ {0,3}:/m.test(turn.content))) ? () => (
+            <ChatVisuals chat={chatId} text={stripAgentMarkers(turn.content)} streaming={!turn.complete} prose={renderMarkdown} />
+          ) : undefined;
         const row = (
           <SpeakerTurn
             key={entry.key}
@@ -789,7 +796,7 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
               <HeardTail tail={heard?.state === 'listening' ? heard.tentative : undefined}>
                 {composerChat ? <UserMessageFold text={withoutStoreAttachmentRefs(turn.content)}>{markdown}</UserMessageFold> : markdown}
               </HeardTail>
-            ) : undefined}
+            ) : visuals}
             status={heard ? HEARD_STATUS[heard.state] : null}
           />
         );

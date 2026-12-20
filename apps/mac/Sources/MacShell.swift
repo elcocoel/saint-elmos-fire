@@ -307,6 +307,11 @@ final class MacShell: NSObject, NSApplicationDelegate, WKUIDelegate, WKDownloadD
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { decisionHandler(.cancel); return }
+        // A chat visual is an inline sandbox. It never navigates, even to another route on this door.
+        if action.targetFrame?.isMainFrame == false {
+            decisionHandler(["about:srcdoc", "about:blank"].contains(url.absoluteString) ? .allow : .cancel)
+            return
+        }
         if action.shouldPerformDownload, url.scheme == "blob", own(action.sourceFrame.securityOrigin) {
             decisionHandler(.download); return
         }
