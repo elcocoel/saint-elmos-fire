@@ -9,13 +9,15 @@ export function chatImageUrl(sessionId: string, path: string): string {
   return `/api/chats/${encodeURIComponent(sessionId)}/image?path=${encodeURIComponent(path)}`;
 }
 
+export type ChatVisualPage = { html: string; isolated?: boolean };
+
 /** JSON only. A refusal or an older host leaves the plain title in place. */
-export async function readChatVisual(sessionId: string, file: string, signal: AbortSignal): Promise<string | null> {
+export async function readChatVisual(sessionId: string, file: string, signal: AbortSignal): Promise<ChatVisualPage | null> {
   try {
     const url = `/api/chats/${encodeURIComponent(sessionId)}/visual?file=${encodeURIComponent(file)}`;
     const response = await fetch(url, { signal, redirect: 'error' });
     const page = response.ok ? await response.json() : null;
-    return typeof page?.html === 'string' ? page.html : null;
+    return typeof page?.html === 'string' ? page : null;
   } catch {
     return null;
   }

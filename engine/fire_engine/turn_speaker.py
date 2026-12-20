@@ -55,6 +55,7 @@ import logging
 from dataclasses import dataclass, field
 
 from fire_engine.bot_quiet_result import is_quiet_bot_result, quiet_bot_result_text
+from fire_engine.visual_directives import without_visual_lines
 from fire_engine.lane import (
     AssistantItemDone,
     AssistantText,
@@ -444,9 +445,9 @@ class TurnSpeaker:
                         logger.info("turn speaker: commentary phrase %d of turn %s not spoken: the turn settled",
                                     job.index, job.turn_id[-24:])
                         continue
-                    words = quiet_bot_result_text(job.text)
+                    words = quiet_bot_result_text(without_visual_lines(job.text))
                     if not words.strip():
-                        logger.info("turn speaker: phrase %d of turn %s is Orca's quiet marker; not spoken",
+                        logger.info("turn speaker: phrase %d of turn %s has no spoken words",
                                     job.index, job.turn_id[-24:])
                         continue
                     self._current_say = asyncio.create_task(

@@ -111,3 +111,12 @@ test('the sandbox starts offline and only browser links leave it', () => {
   assert.equal(browserLink('file:///chart.html'), null);
   assert.equal(browserLink('https://example.test/'), 'https://example.test/');
 });
+
+test('a visual containing local images permits only the bootstrap script', () => {
+  const page = '<img src="data:image/png;base64,YWJj"><script>author()</script>';
+  const doc = visualDocument(page, { scheme: 'dark', css: '' }, true);
+  const nonce = doc.match(/script-src 'nonce-([^']+)'/)?.[1];
+  assert.ok(nonce && doc.includes(`<script nonce="${nonce}">`));
+  assert.ok(doc.endsWith(page));
+  assert.doesNotMatch(doc, /script-src 'unsafe-inline'/);
+});

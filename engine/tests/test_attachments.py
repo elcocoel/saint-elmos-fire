@@ -83,13 +83,41 @@ def test_visual_only_from_this_chat_even_if_orca_answers_with_a_fork_ancestor(tm
     page.write_text("<h1>Local chart</h1>")
     answer = {"ok": True, "path": str(page), "html": page.read_text()}
     chat, rpc = _chat(**{"agentSession.readVisual": answer})
-    assert run(chat.read_visual(CLAUDE, page.name)) == page.read_text()
+    assert run(chat.read_visual(CLAUDE, page.name)) == {"html": page.read_text()}
     assert rpc.calls == [("agentSession.readVisual", {"sessionId": CLAUDE, "file": page.name})]
     assert run(chat.read_visual(CODEX, page.name)) is None
     answer["html"] = "é" * (256 * 1024)
-    assert run(chat.read_visual(CLAUDE, page.name)) == answer["html"]
+    assert run(chat.read_visual(CLAUDE, page.name)) == {"html": answer["html"]}
     answer["html"] += "!"
     assert run(chat.read_visual(CLAUDE, page.name)) is None
+
+
+def test_visual_embeds_only_its_own_scratch_images_once_per_name():
+    folder = hashlib.sha256(CLAUDE.encode()).hexdigest()[:32]
+    html = """<style>body{background:url('a.png')}</style>
+<img src="a.png"><img srcset="a.png 1x, sub/b.png 2x"><img src="missing.png">
+<a href="link.png">plot</a><script>const text = '<img src="fake.png">'</script>
+<img src="../x.png"><img src="%2e%2e/x.png"><img src="/x.png"><img src="https://example.test/a.png">"""
+    page = {"ok": True, "path": f"/chat-scratch/{folder}/chart.html", "html": html}
+    image = {"ok": True, "offset": 0, "mimeType": "image/png", "sizeBytes": 3, "base64": "YWJj"}
+    chat, rpc = _chat(**{"agentSession.readVisual": page,
+                         "agentSession.readVisualImage": lambda p: image if p["src"] != "missing.png" else None})
+    result = run(chat.read_visual(CLAUDE, "chart.html"))
+    assert result["isolated"] and result["html"].count("data:image/png;base64,YWJj") == 4
+    assert rpc.calls[1:] == [("agentSession.readVisualImage", {
+        "sessionId": CLAUDE, "src": src, "sharedCopy": True,
+        "maxBytes": (16 * 1024 * 1024) // 3 if src == "a.png" else 8 * 1024 * 1024,
+    }) for src in ("a.png", "sub/b.png", "missing.png")]
+
+
+def test_visual_preserves_the_page_on_unreadable_or_excess_images():
+    folder = hashlib.sha256(CLAUDE.encode()).hexdigest()[:32]
+    html = "<h3>Cards</h3>" + "".join(f'<img src="{n}.png">' for n in range(40))
+    page = {"ok": True, "path": f"/chat-scratch/{folder}/chart.html", "html": html}
+    image = {"ok": True, "offset": 0, "mimeType": "text/html", "sizeBytes": 3, "base64": "YWJj"}
+    chat, rpc = _chat(**{"agentSession.readVisual": page, "agentSession.readVisualImage": image})
+    assert run(chat.read_visual(CLAUDE, "chart.html")) == {"html": html, "isolated": True}
+    assert len(rpc.calls) == 1 + 32
 
 
 # ── the store ──────────────────────────────────────────────────────────────

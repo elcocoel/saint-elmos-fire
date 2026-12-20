@@ -1,10 +1,11 @@
 import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { readChatVisual } from '@elmo/orca-client/attachments-api';
+import { readChatVisual, type ChatVisualPage } from '@elmo/orca-client/attachments-api';
 import { visualBlocks } from './visual-blocks';
 import { browserLink, MAX_HEIGHT, MIN_HEIGHT, visualDocument, visualTheme } from './visual-document';
 
-function VisualFrame({ html, title }: { html: string; title: string }) {
+function VisualFrame({ page, title }: { page: ChatVisualPage; title: string }) {
   const ref = useRef<HTMLIFrameElement>(null);
+  const [ready, setReady] = useState(false);
   useLayoutEffect(() => {
     const frame = ref.current;
     if (!frame) return;
@@ -28,11 +29,26 @@ function VisualFrame({ html, title }: { html: string; title: string }) {
       if (streak >= 10) return;
       frame!.height = String(last = pending);
     }
+    const render = () => visualDocument(page.html, theme(), page.isolated);
+    // Payload updates can run in a shell which cancels about:srcdoc without firing an error.
+    // Only fall back if the sandbox never connected. Keep the title until a page measures itself.
+    const fallback = window.setTimeout(() => {
+      frame.src = '/api/visual-frame';
+      frame.removeAttribute('srcdoc');
+    }, 750);
     function connect(event: MessageEvent) {
-      if (port || event.source !== frame!.contentWindow || event.data !== 'fire-chat-visual' || !event.ports[0]) return;
+      if (port || event.source !== frame!.contentWindow || event.origin !== 'null' || !event.ports[0]) return;
+      if (event.data === 'fire-chat-visual-frame' && !frame!.hasAttribute('srcdoc')) {
+        event.ports[0].postMessage(render());
+        event.ports[0].close();
+        return;
+      }
+      if (event.data !== 'fire-chat-visual') return;
+      clearTimeout(fallback);
       port = event.ports[0];
       port.onmessage = ({ data }) => {
         if (Number.isFinite(data?.height) && data.height > 0) {
+          if (!pending) setReady(true);
           pending = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, Math.ceil(data.height)));
           if (!timer) timer = window.setTimeout(fit, 50);
         } else {
@@ -47,31 +63,33 @@ function VisualFrame({ html, title }: { html: string; title: string }) {
       refresh();
     }
     window.addEventListener('message', connect);
-    frame.srcdoc = visualDocument(html, theme());
+    frame.srcdoc = render();
     return () => {
+      clearTimeout(fallback);
       clearTimeout(timer);
       port?.close();
       observer.disconnect();
       system.removeEventListener('change', refresh);
       window.removeEventListener('message', connect);
     };
-  }, [html]);
-  return <div className="pb-[var(--rhythm-group)] last:pb-0">
+  }, [page]);
+  return <div className="relative pb-[var(--rhythm-group)] last:pb-0">
+    {!ready && <p>{title}</p>}
     <iframe ref={ref} sandbox="allow-scripts" referrerPolicy="no-referrer" title={title}
-      className="block w-full border-0" height={MIN_HEIGHT} />
+      className={ready ? 'block w-full border-0' : 'absolute top-0 invisible w-full border-0'} height={MIN_HEIGHT} />
   </div>;
 }
 
 const ChatVisual = memo(function ChatVisual({ chat, file, title }: { chat: string; file: string; title: string }) {
-  const [html, setHtml] = useState<string | null>(null);
+  const [page, setPage] = useState<ChatVisualPage | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     void readChatVisual(chat, file, controller.signal).then((page) => {
-      if (!controller.signal.aborted) setHtml(page);
+      if (!controller.signal.aborted) setPage(page);
     });
     return () => controller.abort();
   }, [chat, file]);
-  return html === null ? <p>{title}</p> : <VisualFrame html={html} title={title} />;
+  return page === null ? <p>{title}</p> : <VisualFrame page={page} title={title} />;
 });
 
 /** One message. Its words keep the caller's usual markup and the file belongs to this chat alone. */

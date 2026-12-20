@@ -9,6 +9,7 @@ from urllib.parse import unquote, urlsplit
 import numpy as np
 
 from voice.speaker import _SPEECH_ABBREVIATIONS, sanitize_for_tts
+from fire_engine.visual_directives import visual_line, without_visual_lines
 
 
 # Twice each engine's median seconds/character on the fixed voice-glitch baseline (32 replies).
@@ -141,7 +142,7 @@ def prepare(text: str, language: str | None = None) -> str:
     from fire_engine.bot_quiet_result import quiet_bot_result_text
 
     # Orca's quiet marker (NO_REPLY) is never said: alone it says nothing, after a report the report is said.
-    text = _FENCE.sub("", quiet_bot_result_text(strip_card_blocks(text)))
+    text = _FENCE.sub("", quiet_bot_result_text(strip_card_blocks(without_visual_lines(text))))
     # A newline makes some boxes synthesize separate clips with large pauses. A spoken
     # comma marks the next bullet while keeping a terse list in one utterance.
     text = re.sub(r"(?m)([^\s.,;:!?])([ \t]*\n)[ \t]*[-*+•◦▪‣][ \t]+", r"\1, ", text)
@@ -213,8 +214,11 @@ def _line(text: str, start: int) -> tuple[str, int]:
 
 def _block(text: str, start: int, final: bool) -> tuple[str, int, bool]:
     """The block whose first line begins at ``start``: its kind, how far it surely reaches, and
-    whether that is its end. Kinds: "fence" (not spoken), "heading" (one phrase), "text"."""
+    whether that is its end. Kinds: "fence", "visual" (silent raw slice), "heading", "text"."""
     first, end = _line(text, start)
+    if visual_line(first, pending=end < 0 and not final):
+        # Keep the entire raw slice for replay offsets. The renderer silences it as one unit.
+        return "visual", len(text) if end < 0 else end, end >= 0 or final
     fence = _FENCE_LINE.match(first)
     if fence:
         while end >= 0:
@@ -241,8 +245,11 @@ def _block(text: str, start: int, final: bool) -> tuple[str, int, bool]:
             if after < 0 and not final:
                 return kind, end, False
             break
-        if after < 0 and not final and len(following.strip()) < 12:
+        if after < 0 and not final and (len(following.strip()) < 12 or
+                                        (len(following) <= 513 and following.lstrip().startswith("::orca-"))):
             return kind, end, False  # too little of it to tell a list marker from prose yet
+        if visual_line(following):
+            break
         if _LIST_LINE.match(following) or _FENCE_LINE.match(following) or _HEADING_LINE.match(following.lstrip()):
             break
         if after < 0:
@@ -330,7 +337,9 @@ class SpeechPhraseStream:
                     break
                 self._at = limit
                 continue
-            if kind == "heading":
+            if kind == "visual":
+                end = limit if closed else None
+            elif kind == "heading":
                 if limit - self._at > MAX_CHARS:
                     end = _clause_cut(text, self._at)
                 else:

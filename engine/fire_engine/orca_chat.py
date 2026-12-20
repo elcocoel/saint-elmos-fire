@@ -27,6 +27,7 @@ from fire_engine import terminal_agents
 from fire_engine import orca_live, preview_mode
 from fire_engine.orca_bots import place_bots
 from fire_engine.orca_rpc import OrcaRpc, OrcaUnavailable
+from fire_engine.visual_images import visual_page
 from fire_engine.home_sections import orca_rail_profile, ssh_port_scope
 from fire_engine.workspace_sidebar import WorkspaceSidebar, workspace_facts
 
@@ -858,6 +859,7 @@ class OrcaChat:
 
     def __init__(self, rpc: OrcaRpc | None = None) -> None:
         self.rpc = rpc or OrcaRpc()
+        self._visual_reads = asyncio.Semaphore(2)  # Bound multi-megabyte replies across all mounted visuals.
         self._tree_cache: tuple[float, list[dict], list[dict]] | None = None
         self._workspace_revision: tuple[str | None, int] | None = None
         self._sidebar_cache: tuple[float, dict, list[dict], list[dict], set[str]] | None = None
@@ -1736,7 +1738,7 @@ class OrcaChat:
         return next((row.get("folderPath") for row in rows if isinstance(row, dict) and not row.get("connectionId")
                      and f"folder:{row.get('id')}" == worktree), None)
 
-    async def read_visual(self, session_id: str, file: str) -> str | None:
+    async def read_visual(self, session_id: str, file: str) -> dict | None:
         """Orca checks the local session, basename, symlinks, size and UTF-8 before returning HTML.
         Its read can also find a fork ancestor's file. Accept only this session's own scratch folder
         (native-chat-scratch-folder.ts), and never pass the host path to the page."""
@@ -1747,7 +1749,27 @@ class OrcaChat:
                 or not path.replace("\\", "/").endswith(f"/chat-scratch/{folder}/{file}")
                 or not isinstance(html, str) or len(html.encode()) > 512 * 1024):
             return None
-        return html
+
+        offline = False
+
+        async def image(src, limit):
+            # Orca's shared-copy mode enforces realpath containment in this scratch folder,
+            # excluding project files and fork ancestors. Never retry with broader access.
+            nonlocal offline
+            if offline:
+                return None
+            try:
+                async with self._visual_reads:
+                    return await self._result("agentSession.readVisualImage", {
+                        "sessionId": session_id, "src": src, "sharedCopy": True, "maxBytes": limit,
+                    })
+            except OrcaUnavailable:
+                offline = True
+                return None
+            except OrcaCallError:
+                return None
+
+        return await visual_page(html, image)
 
     async def read_chat_image(self, worktree: str, path: str) -> dict:
         """A local image outside the store (a Codex image, a file Claude read), through Orca's own chat-image

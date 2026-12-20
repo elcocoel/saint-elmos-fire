@@ -157,7 +157,7 @@ test('a hold with no reply sends every frame, quiet ones included', async (t) =>
   assert.equal(socket.stops().length, 0, 'nothing was playing, so nothing was stopped');
 });
 
-test('Conversation mode keeps its barge gate: a reply playing withholds the open mic', async (t) => {
+test('Conversation mode stops a reply when the detector confirms sustained speech over it', async (t) => {
   try { t.mock.timers.enable({ apis: ['setTimeout'] }); } catch { /* already enabled */ }
   const key = `agent::conv-${++conversations}`;
   const session = createAudioSession(
@@ -173,4 +173,10 @@ test('Conversation mode keeps its barge gate: a reply playing withholds the open
   assert.ok(sources.at(-1)?.playing, 'a reply is playing');
   speak(5); // under the barge gate's sustained-frame count
   assert.equal(latest().media().length, 0);
+  speak(12);
+  assert.ok(latest().media().length > 0, 'the engine heard the interruption');
+  assert.ok(sources.at(-1)?.playing, 'loudness alone only ducks the reply');
+  latest().deliver({ event: 'speech_start' });
+  assert.equal(sources.at(-1)?.playing, false, 'talking over the reply stopped playback');
+  assert.deepEqual(latest().stops().map((stop) => stop.source), ['barge']);
 });

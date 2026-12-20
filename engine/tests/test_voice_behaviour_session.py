@@ -568,11 +568,12 @@ def test_the_dispatch_mode_is_answered_and_an_unknown_one_is_not():
 FIRST, SECOND = "The worker has finished.", "All of the tests are green."
 
 
-def test_a_barge_stops_this_reply_and_not_the_next():
+@pytest.mark.parametrize("first_message", [FIRST, FIRST + '\n::orca-visual{file="cards.html" title="Cards"}'])
+def test_a_barge_stops_this_reply_and_not_the_next(first_message):
     async def scenario():
         async with Session() as s:
             await s.send("start")
-            await s.reply(("a", FIRST), end=False)
+            await s.reply(("a", first_message), end=False)
             await s.send("stop", target="playback", source="barge")
             s.lane_events.put_nowait(AssistantText(THROWAWAY, "turn-1", "b", SECOND, SECOND))
             s.lane_events.put_nowait(AssistantItemDone(THROWAWAY, "turn-1", "b", SECOND))
@@ -589,7 +590,7 @@ def test_a_barge_stops_this_reply_and_not_the_next():
     assert s.pipeline.detector.is_listening
     # The words still arrive on the page: only the voice stopped.
     assert "".join(f["data"]["delta"] for f in s.named("hermes") if f["data"]["type"] == "text").startswith(
-        f"{FIRST}\n\n{SECOND}")
+        f"{first_message}\n\n{SECOND}")
 
 
 @pytest.mark.parametrize("frame", [{"event": "stop", "target": "playback", "source": "operator"}, {"event": "interrupt"}])

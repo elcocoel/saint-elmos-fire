@@ -77,7 +77,7 @@ class AttachChat(FakeOrcaChat):
 
     async def read_visual(self, session_id, file):
         await self._call("visual", session_id, file)
-        return "<h1>Chart</h1>" if file == "chart.html" else None
+        return {"html": "<h1>Chart</h1>"} if file == "chart.html" else None
 
 
 NAMED_PAGE = {"working": False, "fence": 1, "items": [
@@ -108,6 +108,15 @@ def served(store):
 
 def _url(chat: str, step: str) -> str:
     return f"/api/chats/{chat}/attachments/{step}"
+
+
+def test_old_shell_visual_frame_is_static_sandboxed_and_only_for_its_own_door(served):
+    client, chat, _ = served
+    response = client.get("/api/visual-frame", params={"file": "never.html"})
+    assert response.status_code == 200 and not chat.calls and "never.html" not in response.text
+    csp = response.headers["content-security-policy"]
+    assert "sandbox allow-scripts;" in csp and "frame-ancestors 'self'" in csp and "default-src 'none'" in csp
+    assert "location.origin" in response.text
 
 
 def test_visual_is_json_only_for_an_allowed_chat_and_a_bare_filename(served):

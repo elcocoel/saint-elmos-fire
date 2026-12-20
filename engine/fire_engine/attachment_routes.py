@@ -45,6 +45,7 @@ them and an SVG opened on its own runs nothing.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import time
@@ -246,6 +247,28 @@ def mount(app: FastAPI, lane: ChatLane, history) -> NamedPaths:
         return {"ok": True, "path": stored, "name": result.get("name") or converted_name(name),
                 "byteLength": result.get("byteLength", len(data))}
 
+    @app.get("/api/visual-frame")
+    async def visual_frame():
+        # Older desktop shells admit only a door URL in a subframe. This static, opaque
+        # document accepts one page on a private channel. No file or session in its URL.
+        return Response("""<!doctype html><meta charset="utf-8"><script>
+if (parent !== window) {
+  const {port1, port2} = new MessageChannel();
+  port1.onmessage = ({data}) => {
+    port1.close();
+    document.open();
+    document.write(data);
+    document.close();
+  };
+  parent.postMessage('fire-chat-visual-frame', location.origin, [port2]);
+}
+</script>""", media_type="text/html", headers={
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "sandbox allow-scripts; frame-ancestors 'self'; default-src 'none'; "
+                                       "base-uri about:; form-action 'none'; script-src 'unsafe-inline'; "
+                                       "style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:",
+        })
+
     @app.get("/api/chats/{chat}/visual")
     async def chat_visual(chat: str, file: str = ""):
         if (denied := refused(chat)) is not None:
@@ -253,10 +276,10 @@ def mount(app: FastAPI, lane: ChatLane, history) -> NamedPaths:
         if (app_of(chat) or not file.endswith(".html") or len(file) > 128 or ".." in file
                 or any(c in file for c in "/\\:\0")):
             return _error(NOT_SERVED, 404)
-        html = await orca(lane._chat.read_visual(chat, file))
-        if not isinstance(html, str):
+        page = await orca(lane._chat.read_visual(chat, file))
+        if not isinstance(page, dict):
             return _error(NOT_SERVED, 404)
-        return JSONResponse({"html": html}, headers={**IMAGE_HEADERS, "Cache-Control": "no-store"})
+        return await asyncio.to_thread(JSONResponse, page, headers={**IMAGE_HEADERS, "Cache-Control": "no-store"})
 
     @app.get("/api/chats/{chat}/image")
     async def chat_image(chat: str, path: str = ""):
