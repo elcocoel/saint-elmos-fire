@@ -18,12 +18,12 @@ import { createPortal } from 'react-dom';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { CloseButton } from '@elmo/ui/CloseButton';
 import { desktopWindows, FloatingSurface, windowHome } from '@elmo/ui/FireWindow';
-import { Tooltip } from '@elmo/ui/Tooltip';
 import './agent-session-continuation.css';
 import { fetchHandoffModels, type HandoffModels, type HandoffOptions } from '@elmo/orca-client/handoff-api';
 import { useOffers } from '@elmo/orca-client/offers';
-import { EffortSegments, ModelChoiceList } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
-import { Chats, CircleNotch, Folder, GitBranch, SlidersHorizontal } from '@phosphor-icons/react';
+import { EffortSegments, OptionSelect } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
+import { NATIVE_CHAT_SESSION_OPTION_COPY as COPY, nativeChatLevelLabel } from '@elmo/ui/orca/shared/native-chat-session-option-labels';
+import { Chats, CircleNotch, Folder, GitBranch } from '@phosphor-icons/react';
 import {
   buildAgentSessionContinuationPrompt,
   hasFullAgentSessionContext,
@@ -69,7 +69,6 @@ export function AgentSessionContinuationDialog({
 }: AgentSessionContinuationDialogProps): ReactNode {
   const titleId = useId();
   const [pick, setPick] = useState<{ request: AgentSessionContinuationRequest | null; agent: string } | null>(null);
-  const [setup, setSetup] = useState<typeof pick>(null);
   const [contextPick, setContextPick] = useState<{
     request: AgentSessionContinuationRequest | null;
     mode: AgentSessionContinuationContextMode;
@@ -79,7 +78,6 @@ export function AgentSessionContinuationDialog({
   const [startError, setStartError] = useState<string | null>(null);
   if (!open) {
     if (pick) setPick(null);
-    if (setup) setSetup(null);
     if (contextPick) setContextPick(null);
     if (startingFor) setStartingFor(null);
   }
@@ -129,8 +127,6 @@ export function AgentSessionContinuationDialog({
   const current = loadModels && listing && listing.request === request && listing.agent === selectedAgent ? listing : null;
   const draft = request && selectedAgent && drafts?.request === request ? drafts.byAgent[selectedAgent] ?? {} : {};
   const selection = continuationModelSelection(current?.catalog ?? { models: [] }, draft);
-  const setupLabel = selectedAgent && current?.catalog?.models.length ? `Configure ${getAgentLabel(selectedAgent)}` : null;
-  const showSetup = Boolean(setupLabel && setup?.request === request && setup.agent === selectedAgent);
   // A draft must never launch with empty options while its agent's catalog is reloading.
   const draftUnavailable = Boolean(draft.model || draft.effort) && loadModels && !current?.catalog;
   const choose = (next: HandoffOptions) => {
@@ -152,10 +148,10 @@ export function AgentSessionContinuationDialog({
   }, [starting]);
 
   const startButton = useRef<HTMLButtonElement>(null);
-  // Measure the opening form as the agents and Configure button arrive. Later choices
+  // Measure the opening form when the agents arrive. Later choices
   // scroll inside that rectangle. FloatingSurface gives a saved size precedence over it.
   const [homeHeight, setHomeHeight] = useState(HANDOFF_SIZE.height);
-  const opening = !preparing && !pick && !setup && !contextPick;
+  const opening = !preparing && !pick && !contextPick;
   const measure = useCallback((fields: HTMLDivElement | null) => {
     const panel = fields?.closest<HTMLElement>('.fm-desktop-window');
     if (!panel) return;
@@ -168,7 +164,7 @@ export function AgentSessionContinuationDialog({
     panel.style.width = '';
     panel.style.height = '';
     setHomeHeight(Math.ceil(height));
-  }, [setupLabel]);
+  }, []);
   useEffect(() => {
     if (open && request) startButton.current?.focus({ focusVisible: false } as FocusOptions);
   }, [open, request]);
@@ -215,33 +211,36 @@ export function AgentSessionContinuationDialog({
         </div>
 
         <div className="fm-handoff-field">
-          <div className="fm-handoff-agent-label">
-            <span className="fm-handoff-label" id={`${titleId}-agent`}>Agent</span>
-            {setupLabel && selectedAgent && <Tooltip label={setupLabel} side="left">
-              <button type="button" className="fm-handoff-trigger" aria-label={setupLabel} disabled={controlsDisabled}
-                aria-expanded={showSetup} aria-controls={showSetup ? `${titleId}-setup` : undefined}
-                onClick={() => setSetup(showSetup ? null : { request, agent: selectedAgent })}>
-                <SlidersHorizontal aria-hidden />
-              </button>
-            </Tooltip>}
-          </div>
+          <span className="fm-handoff-label" id={`${titleId}-agent`}>Agent</span>
           <div className="fm-handoff-agents" role="radiogroup" aria-labelledby={`${titleId}-agent`}>
             {agents.map((agent) => (
-              <button
-                key={agent}
-                type="button"
-                role="radio"
-                className="fm-handoff-agent"
-                aria-checked={agent === selectedAgent}
-                disabled={controlsDisabled}
-                onClick={() => {
-                  if (agent !== selectedAgent) setSetup(null);
-                  setPick({ request, agent });
-                }}
-              >
-                <span className="fm-glyph" aria-hidden="true"><AgentIcon agent={agent} /></span>
-                <span className="fm-handoff-agent-name">{getAgentLabel(agent)}</span>
-              </button>
+              <div key={agent} className="fm-handoff-agent-row">
+                <button
+                  type="button"
+                  role="radio"
+                  className="fm-handoff-agent"
+                  aria-checked={agent === selectedAgent}
+                  disabled={controlsDisabled}
+                  onClick={() => setPick({ request, agent })}
+                >
+                  <span className="fm-glyph" aria-hidden="true"><AgentIcon agent={agent} /></span>
+                  <span className="fm-handoff-agent-name">{getAgentLabel(agent)}</span>
+                </button>
+                {agent === selectedAgent && current?.catalog?.models.length ? (
+                  <span className="fm-model-controls">
+                    <OptionSelect title={COPY.model} value={selection.model?.id ?? selection.unlisted}
+                      choices={selection.rows.map(({ id, label }) => ({ value: id, label: label || id }))}
+                      disabled={controlsDisabled} onChoose={(model) => {
+                        if (model !== selection.unlisted) choose({ model, effort: draft.effort });
+                      }} />
+                    {selection.model?.efforts.length ? (
+                      <OptionSelect title={COPY.effort} value={selection.effort}
+                        choices={selection.model.efforts.map(({ value, label }) => ({ value, label: nativeChatLevelLabel(value, label) }))}
+                        disabled={controlsDisabled} onChoose={(effort) => choose({ ...draft, effort })} />
+                    ) : null}
+                  </span>
+                ) : null}
+              </div>
             ))}
           </div>
           {preparing && <p className="fm-handoff-note">Preparing saved chat context…</p>}
@@ -249,21 +248,6 @@ export function AgentSessionContinuationDialog({
           {request && agents.length === 0 && <p className="fm-handoff-note">No enabled agents were detected on this workspace host.</p>}
           {draftUnavailable && current?.error && <p className="fm-handoff-note fm-handoff-note--error" role="status">{current.error}</p>}
         </div>
-
-        {showSetup && <div className="fm-handoff-field" id={`${titleId}-setup`}>
-          <span className="fm-handoff-label">Model</span>
-          <div className="fm-newchat-models">
-            <ModelChoiceList key={selectedAgent} models={selection.rows} current={selection.model?.id ?? selection.unlisted}
-              disabled={controlsDisabled} label="Model" onChoose={(model) => {
-                if (model !== selection.unlisted) choose({ model, effort: draft.effort });
-              }} />
-          </div>
-          {selection.model?.efforts.length ? <>
-            <span className="fm-handoff-label" id={`${titleId}-effort`}>Effort</span>
-            <EffortSegments efforts={selection.model.efforts} current={selection.effort} labelledBy={`${titleId}-effort`}
-              disabled={controlsDisabled} onChoose={(effort) => choose({ ...draft, effort })} />
-          </> : null}
-        </div>}
 
         <div className="fm-handoff-field">
           <span className="fm-handoff-label" id={`${titleId}-context`}>Context</span>

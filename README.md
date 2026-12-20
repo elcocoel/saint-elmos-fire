@@ -11,8 +11,7 @@ Fire puts all your AI agents side by side in one window, and gives every one of 
 Already use an AI that can run commands on your computer, like Claude Code, Codex or OpenCode? Paste this and it sets up Fire for you:
 
 ```
-Set up Fire on this computer using https://www.elementarycomplexity.com/fire/install.md.
-First tell me what it downloads and changes, ask me Light or Better, and wait for my answer.
+Set up Fire on this computer using https://www.elementarycomplexity.com/fire/install.md
 ```
 
 Or download it: [Mac](https://github.com/elcocoel/fire-releases/releases/latest/download/Fire.dmg) · [Windows](https://github.com/elcocoel/fire-releases/releases/latest/download/Fire-Setup.exe) · [Linux](https://github.com/elcocoel/fire-releases/releases/latest/download/Fire.AppImage) · [Linux on ARM](https://github.com/elcocoel/fire-releases/releases/latest/download/Fire-arm64.AppImage)

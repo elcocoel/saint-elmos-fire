@@ -65,11 +65,13 @@ test('only explicit, available options go to the new chat', () => {
 });
 
 test('switching agents ignores a late catalog and starts the displayed model and effort', async (t) => {
-  let settleOld!: (response: Response) => void;
-  const old = new Promise<Response>(resolve => { settleOld = resolve; });
-  t.mock.method(globalThis, 'fetch', (url: string) =>
-    new URL(url, 'http://localhost').searchParams.get('agent') === 'codex'
-      ? old : Promise.resolve(Response.json({ models, defaultModel: 'first' })));
+  let settleOld!: () => void;
+  const old = new Promise<void>(resolve => { settleOld = resolve; });
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const codex = new URL(url, 'http://localhost').searchParams.get('agent') === 'codex';
+    if (codex) await old;
+    return Response.json({ models, defaultModel: codex ? 'second' : 'first' });
+  });
   const started: unknown[] = [];
   const request = { source: { sourceAgent: 'codex', capturedText: 'fixture context' },
     worktreeId: 'worktree', workspacePath: '/fixture', launchSource: 'test' };
@@ -81,14 +83,24 @@ test('switching agents ignores a late catalog and starts the displayed model and
   try {
     const byClass = (name: string) => renderer.root.findAllByProps({ className: name }).filter(n => n.type === 'button');
     await act(async () => { byClass('fm-handoff-agent')[1].props.onClick(); });
-    await act(async () => { settleOld(Response.json({ models: [] })); });
-    assert.equal(byClass('fm-model-item').length, 0);
-    await act(async () => { renderer.root.findByProps({ 'aria-label': 'Configure Claude' }).props.onClick(); });
-    const rows = byClass('fm-model-item');
-    assert.deepEqual(rows.map(row => [row.props.title, row.props['aria-checked']]), [['first', true], ['second', false]]);
-    assert.equal(renderer.root.findAllByProps({ title: 'High' }).length, 0);
-    await act(async () => { rows[1].props.onClick(); });
-    await act(async () => { renderer.root.findByProps({ title: 'High' }).props.onClick(); });
+    await act(async () => { settleOld(); });
+    const rows = renderer.root.findAllByProps({ className: 'fm-handoff-agent-row' });
+    const model = () => renderer.root.findByProps({ 'aria-label': 'Model' });
+    const effort = () => renderer.root.findByProps({ 'aria-label': 'Effort' });
+    assert.equal(renderer.root.findAllByProps({ className: 'fm-handoff-trigger' }).length, 0);
+    assert.deepEqual(rows.map(row => row.findAllByType('select').length), [0, 1]);
+    assert.equal(model().props.value, 'first');
+    assert.deepEqual(model().findAllByType('option').map(option => option.props.value), ['first', 'second']);
+    await act(async () => { model().props.onChange({ target: { value: 'second' } }); });
+    assert.deepEqual(rows.map(row => row.findAllByType('select').length), [0, 2]);
+    assert.equal(effort().props.value, 'low');
+    await act(async () => { effort().props.onChange({ target: { value: 'high' } }); });
+    await act(async () => { byClass('fm-handoff-agent')[0].props.onClick(); });
+    assert.deepEqual(rows.map(row => row.findAllByType('select').length), [2, 0]);
+    assert.equal(effort().props.value, 'low');
+    await act(async () => { byClass('fm-handoff-agent')[1].props.onClick(); });
+    assert.equal(model().props.value, 'second');
+    assert.equal(effort().props.value, 'high');
     await act(async () => { byClass('fm-handoff-button fm-handoff-button--primary')[0].props.onClick(); });
     assert.deepEqual(started, [['claude', { model: 'second', effort: 'high' }]]);
   } finally {
@@ -112,6 +124,7 @@ test('uses the hand-off copy and shows the destination workspace and the chosen 
     assert.equal(renderer.root.findAll((n) => n.type === 'button' && n.props['data-surface-human-only'] === '').length, 1);
     assert.match(view(), /Hand Off to Another Agent.*Start a fresh agent session from this stopping point\. The original session stays unchanged\..*Saved conversation.*Original agent: .*Codex.*Context.*Focused handoff \(Recommended\).*Full session transcript.*Uses the latest status.*Starts in.*Working copy.*experiment.*Start new session/);
     assert.doesNotMatch(view(), /\/private\/|Configure Codex|Search models/);
+    assert.equal(renderer.root.findAllByType('select').length, 0);
     await act(async () => { renderer.root.findByProps({ title: 'Full session transcript' }).props.onClick(); });
     assert.match(view(), /Asks the new agent to read the complete saved session before continuing/);
   } finally {

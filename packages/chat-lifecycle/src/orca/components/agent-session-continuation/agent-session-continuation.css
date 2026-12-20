@@ -55,7 +55,6 @@
 .fm-handoff-source-agent { min-height: calc(var(--font-size-sm) * var(--line-height-snug)); color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
 
 .fm-handoff-field { display: flex; min-width: 0; flex-direction: column; gap: var(--rhythm-label); }
-.fm-handoff-agent-label { display: flex; align-items: center; justify-content: space-between; }
 .fm-handoff-label { padding: 0; color: var(--overlay-label-tone); font: var(--overlay-label); }
 .fm-handoff-agents { display: flex; flex-direction: column; gap: var(--overlay-gap); }
 .fm-handoff-agent {
@@ -73,27 +72,19 @@
   cursor: pointer;
 }
 .fm-handoff-agent:hover:not(:disabled) { background: var(--overlay-item-hover); }
-.fm-handoff-agent[aria-checked='true'] { background: var(--overlay-item-selected); box-shadow: inset 0 0 0 var(--stroke) var(--overlay-edge); }
+.fm-handoff-agents > .fm-handoff-agent[aria-checked='true'] { background: var(--overlay-item-selected); box-shadow: inset 0 0 0 var(--stroke) var(--overlay-edge); }
+.fm-handoff-agent-row { display: flex; align-items: center; border-radius: var(--overlay-item-radius); }
+.fm-handoff-agent-row:has([aria-checked='true']) { background: var(--overlay-item-selected); }
+.fm-handoff-agent-row .fm-handoff-agent { flex: 1; min-width: 0; }
+/* Leave room for the agent even when the longest model in the menu is very wide. */
+.fm-handoff-agent-row .fm-model-controls { max-width: calc(100% * 2 / 3); padding-inline-end: var(--space-1); }
+.fm-handoff-agent-row .fm-model-option { min-width: 0; overflow: hidden; }
+.fm-handoff-agent-row .fm-model-option + .fm-model-option { flex-shrink: 0; max-width: 45%; }
+.fm-handoff-agent-row select { min-width: 0; width: 100%; text-overflow: ellipsis; }
 .fm-handoff-agent:disabled { opacity: var(--opacity-disabled); cursor: default; }
 .fm-handoff-agent:focus-visible,
-.fm-handoff-select:focus-visible,
 .fm-handoff-button:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
 .fm-handoff-agent-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.fm-handoff-select {
-  width: 100%;
-  min-width: 0;
-  height: var(--overlay-control-height);
-  padding: 0 var(--space-2);
-  border: var(--stroke) solid var(--overlay-edge);
-  border-radius: var(--overlay-item-radius);
-  background: var(--overlay-surface);
-  color: var(--type-item-tone);
-  font: var(--type-item);
-  cursor: pointer;
-}
-.fm-handoff-select:hover:not(:disabled) { background: var(--overlay-item-hover); }
-.fm-handoff-select:disabled { opacity: var(--opacity-disabled); }
 
 .fm-handoff-note { min-height: calc(var(--font-size-sm) * var(--line-height-snug)); margin: 0; padding: 0; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
 .fm-handoff-note p { margin: 0; }
@@ -128,5 +119,4 @@
 @keyframes fm-handoff-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .fm-handoff-spin { animation: none; } }
 
-/* The model list in a window is a list under its search field, not a box around both. */
 .fm-handoff .fm-segmented { justify-content: flex-start; }

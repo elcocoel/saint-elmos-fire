@@ -12,7 +12,7 @@ const { chromium } = require('playwright-core');
 import { launchTestBrowser } from './test_browser.mjs';
 
 /** The line everyone gives their AI (packages/first-run/src/setup-line.ts), written out: a change there is meant. */
-const LINE = 'Set up Fire on this computer using https://www.elementarycomplexity.com/fire/install.md. First tell me what it downloads and changes, ask me Light or Better, and wait for my answer.';
+const LINE = 'Set up Fire on this computer using https://www.elementarycomplexity.com/fire/install.md';
 
 const [two, signIn, none, many, danish, shots] = process.argv.slice(2);
 mkdirSync(shots, { recursive: true });

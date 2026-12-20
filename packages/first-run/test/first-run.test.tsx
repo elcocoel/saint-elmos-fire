@@ -1475,7 +1475,7 @@ test('alpha: the add-on ticked after connecting comes on Done, its languages wit
 
 test('alpha: the line is the same whatever is chosen, and the setup it begins shows on this page', async () => {
   const { keepOutside, followingHere } = await import('../src/setup-store.ts');
-  assert.equal(SETUP_LINE, 'Set up Fire on this computer using https://www.elementarycomplexity.com/fire/install.md. First tell me what it downloads and changes, ask me Light or Better, and wait for my answer.');
+  assert.equal(SETUP_LINE, 'Set up Fire on this computer using https://www.elementarycomplexity.com/fire/install.md');
   const asked: string[] = [];
   const renderer = await alphaSetup(alphaEngine({ homes: [home('echo', 'available', { action: 'connect' })] }, asked, { addOn: false }));
   const root = renderer.root;

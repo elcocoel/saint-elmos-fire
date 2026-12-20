@@ -25,12 +25,8 @@ try {
   try {
     await page.getByRole('button', { name: 'Hand Off to Another Agent', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Hand Off to Another Agent' });
-    const models = dialog.getByRole('radiogroup', { name: 'Model' });
-    await dialog.getByRole('button', { name: /^Configure / }).waitFor();
-    assert.equal(await models.count(), 0);
-    await dialog.getByRole('button', { name: /^Configure / }).click();
-    await models.getByRole('radio', { name: 'Fixture large' }).click();
-    await dialog.getByRole('radiogroup', { name: 'Effort' }).getByTitle('High', { exact: true }).click();
+    await dialog.getByRole('combobox', { name: 'Model' }).selectOption('fixture-large');
+    await dialog.getByRole('combobox', { name: 'Effort' }).selectOption('high');
     const launched = page.waitForResponse(r => r.url().endsWith(`/api/chats/${source}/handoff`) && r.request().method() === 'POST');
     await dialog.getByRole('button', { name: 'Start new session', exact: true }).click();
     const response = await launched;

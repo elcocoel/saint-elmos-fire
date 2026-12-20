@@ -151,8 +151,7 @@ def test_setups_page_where_the_line_was_copied_shows_the_setup_as_it_happens(wor
     world.start()
     world.open_window("copy")
     line = until(lambda: next((row["copied"] for row in world.seen() if "copied" in row), None), 60, "the copied line", world)
-    assert line == ("Set up Fire on this computer using https://www.elementarycomplexity.com/fire/install.md. First tell me what it "
-                    "downloads and changes, ask me Light or Better, and wait for my answer.")
+    assert line == "Set up Fire on this computer using https://www.elementarycomplexity.com/fire/install.md"
     did = world.did()
     assert did["downloads listed"] == [] and did["settings files"] == [] and did["messages"] == [], "a copy begins nothing"
     asked = ("--app", app, "--voice", "light", "--language-add-on") if app == "codex" else ("--app", app, "--voice", "better", "--no-language-add-on")

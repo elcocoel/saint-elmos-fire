@@ -121,7 +121,7 @@ async function check(viewport) {
       : { x: 0, y: 0, width, height };
     await trigger.click();
     const ready = name === 'setup' ? panel.locator('.fr-quad, [data-download-model]').first()
-      : name === 'handoff' ? panel.getByRole('button', { name: /^Configure / }) : panel;
+      : name === 'handoff' ? panel.getByRole('combobox', { name: 'Model' }) : panel;
     await ready.waitFor({ timeout: 15000 });
     const row = await capture(name, panel);
     const home = row.box;
@@ -141,8 +141,7 @@ async function check(viewport) {
     const smaller = await panel.boundingBox();
     assert.ok(smaller.width < home.width && smaller.height < home.height, 'resize ' + name);
     if (name === 'handoff') {
-      await ready.click();
-      await panel.getByRole('radio', { name: 'Fixture large' }).click();
+      await ready.selectOption('fixture-large');
       await settle();
       same(await panel.boundingBox(), smaller);
       const start = await panel.getByRole('button', { name: 'Start new session' }).boundingBox();
