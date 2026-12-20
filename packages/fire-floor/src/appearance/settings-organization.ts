@@ -2,7 +2,7 @@
 export const settingsCategories = [
   { id: 'daily', label: 'Daily use', description: 'How tabs, workspaces, the editor, the terminal and notifications behave.' },
   { id: 'appearance', label: 'Appearance', description: 'How Fire looks: theme, fonts, chat, editor, terminal and the rail.' },
-  { id: 'agents', label: 'Agents & tools', description: 'The tools your agents can use: MCP servers and connectors.' },
+  { id: 'agents', label: 'Agents & tools', description: 'How Fire works with each app and the tools your agents can use.' },
   { id: 'connections', label: 'Network & devices', description: 'Your phone, and how it reaches this machine.' },
   { id: 'privacy', label: 'Privacy & permissions', description: 'What Fire may use on this machine, and what it may share.' },
   { id: 'support', label: 'Updates & help', description: 'Versions, updates, help and usage.' },

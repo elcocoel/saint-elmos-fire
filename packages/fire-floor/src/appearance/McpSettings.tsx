@@ -1,5 +1,5 @@
 import { SettingsPicker } from '@elmo/side-pane/SettingsPicker';
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { BookmarkSimple, CaretRight, Minus, Plugs, Plus } from '@phosphor-icons/react';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
 import { Tooltip } from '@elmo/ui/Tooltip';
@@ -279,7 +279,10 @@ function Control({ hint, children, onClick, busy }: { hint?: string; children: R
   </Tooltip>;
 }
 
-export function McpSettings({ registrationApp }: { registrationApp?: string }) {
+export function McpSettings({ registrationApp, onCodexToolsVisibility }: {
+  registrationApp?: string;
+  onCodexToolsVisibility?: (visible: boolean | undefined) => void;
+}) {
   const [apps, setApps] = useState<Connector[]>([]);
   const [servers, setServers] = useState<Server[]>([]);
   const [preferences, setPreferences] = useState<Preferences | null>(null);
@@ -391,13 +394,19 @@ export function McpSettings({ registrationApp }: { registrationApp?: string }) {
     }
   }
 
+  const app = apps.find(row => row.id === (registrationApp ?? filter));
+  const visibleApps = app ? [app] : apps;
+  const showCodexTools = visibleApps.some(row => row.id === 'codex');
+  useLayoutEffect(() => {
+    onCodexToolsVisibility?.(showCodexTools);
+    return () => onCodexToolsVisibility?.(undefined);
+  }, [showCodexTools, onCodexToolsVisibility]);
+
   if (!preferences) return error
     ? <p className="fm-mcp-empty" role="alert">{error}</p>
     : <p className="fm-mcp-empty" role="status">Loading connected apps…</p>;
 
-  const app = apps.find(row => row.id === (registrationApp ?? filter));
   if (registrationApp && !app) return <p className="fm-mcp-empty" role="status">MCP configuration is unavailable.</p>;
-  const visibleApps = app ? [app] : apps;
   const managedApps = new Set(apps.filter(row => row.editable).map(row => row.id));
   const projects = new Map(apps.flatMap(app => {
     const project = app.registrationProjects?.find(row => row.id === projectChoices[app.id]);
@@ -489,7 +498,7 @@ export function McpSettings({ registrationApp }: { registrationApp?: string }) {
               }))} />
           </SettingsRow>;
         })}
-        {visibleApps.some(row => row.id === 'codex') && <SettingsRow label="Codex tools" description="Starts Codex’s configured MCP servers to list their tools.">
+        {showCodexTools && <SettingsRow label="Codex tools" description="Starts Codex’s configured MCP servers to list their tools.">
           <Control busy={busy} onClick={async () => {
             setBusy(true); setError(''); setNotice('');
             try { await load(true); } finally { setBusy(false); }

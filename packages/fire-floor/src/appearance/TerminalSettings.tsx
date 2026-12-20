@@ -13,7 +13,7 @@ import '@elmo/side-pane/settings-form.css';
 import { settleOrcaTerminalSettings } from '@elmo/side-pane/orca-terminal-settings';
 import { WorkspaceTerminal } from './WorkspaceTerminal';
 import TerminalAppearanceSettings from './TerminalAppearanceSettings';
-import { ManageSessions, TerminalLimitRow } from './TerminalSessions';
+import { ManageSessions } from './TerminalSessions';
 
 type Update = (patch: Partial<TerminalPreferences>) => void;
 const scrollbackOptions = [
@@ -160,10 +160,9 @@ export default function TerminalSettings({ navigation, workspace, area, closeSet
     </SettingsRow>
     <Contrast value={prefs.minimumContrast} update={update} />
     <details className="fm-terminal-more"><DisclosureSummary><SettingsFoldLabel label="Scrolling and keys"
-      description={platform === 'darwin' ? 'Scroll speed, scrollback, the terminal limit, word separators and the Option key.' : 'Scroll speed, scrollback, the terminal limit and word separators.'} /></DisclosureSummary>
+      description={platform === 'darwin' ? 'Scroll speed, scrollback, word separators and the Option key.' : 'Scroll speed, scrollback and word separators.'} /></DisclosureSummary>
       <ScrollSpeed prefs={prefs} update={update} />
       <Scrollback value={prefs.scrollback} update={update} />
-      <TerminalLimitRow />
       <WordSeparators value={prefs.wordSeparator} update={update} />
       {platform === 'darwin' && <SettingsRow label="Option as Alt" description="Which Option keys send Alt to the terminal." labelId="fm-terminal-option-alt">
         <EffortSegments labelledBy="fm-terminal-option-alt" efforts={optionAsAlt} current={prefs.optionAsAlt}

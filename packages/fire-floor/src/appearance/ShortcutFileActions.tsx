@@ -1,6 +1,7 @@
 import { CaretDown } from '@phosphor-icons/react';
 import { PopupMenu } from '@elmo/ui/PopupMenu';
-import { SettingsRow } from '@elmo/ui/SettingsPage';
+import { DisclosureSummary } from '@elmo/ui/DisclosureSummary';
+import { SettingsFoldLabel, SettingsRow } from '@elmo/ui/SettingsPage';
 import { useEffect, useState } from 'react';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
 import {
@@ -122,9 +123,12 @@ export default function ShortcutFileActions({ onPendingChange }: { onPendingChan
             run: async () => { await fileRequest('POST', { action: key, confirmed: true }); } }) })),
         { key: 'reload', label: 'Reload from disk', action: () => discard(menu, reload) },
       ]} />}
-    <SettingsRow label="Legacy shortcuts" description="Copy shortcuts kept in Orca’s earlier format into this file.">
-      <button type="button" className="fm-overlay-control" disabled={busy || draft !== undefined} onClick={event => prepareImport(event.currentTarget)}>Import</button>
-    </SettingsRow>
+    <details className="fm-reading-advanced">
+      <DisclosureSummary><SettingsFoldLabel label="Import shortcuts" description="Review older bindings before copying them into this file." /></DisclosureSummary>
+      <SettingsRow label="Legacy shortcuts" description="Copy shortcuts kept in Orca’s earlier format into this file.">
+        <button type="button" className="fm-overlay-control" disabled={busy || draft !== undefined} onClick={event => prepareImport(event.currentTarget)}>Import</button>
+      </SettingsRow>
+    </details>
     {draft !== undefined && <div className="fm-shortcut-file-editor">
       <label>{file?.name}<textarea aria-label="Keybindings file contents" rows={10} value={draft} spellCheck={false}
         maxLength={128 * 1024} onChange={event => setDraft(event.currentTarget.value)} /></label>

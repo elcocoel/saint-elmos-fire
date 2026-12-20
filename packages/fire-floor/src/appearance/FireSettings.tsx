@@ -6,7 +6,9 @@ import SupportSettings from './SupportSettings';
 import NotificationSettings from '../notifications/NotificationSettings';
 import KeyboardShortcuts from './KeyboardShortcuts';
 import ConnectedUpdates from './ConnectedUpdates';
-import WindowSettings from './WindowSettings';
+import WindowSettings, { FloatingWorkspaceSettings } from './WindowSettings';
+import { useWindowPreferences } from './window-preferences';
+import { ClaudeCodeThemeSyncRow } from './TerminalAppearanceSettings';
 import TerminalSettings from './TerminalSettings';
 import PhoneSettings from './PhoneSettings';
 import MessageBoxSetting from './MessageBoxSetting';
@@ -45,7 +47,7 @@ import { DELETION_PREFERENCES, DELETION_PREFERENCES_KEY, readDeletionPreferences
 import { loadShortcutState, shortcutsEnabled } from '@elmo/ui/shortcuts';
 import { EffortSegments } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
 import { useChatWidth } from '@elmo/orca-client/chat-settings';
-import type { HomeSection } from '@elmo/orca-client/homes';
+import { connectedHomes, type HomeSection } from '@elmo/orca-client/homes';
 import type { RailSettings } from '@elmo/side-pane/CompanionShell';
 import { usePhoneState } from '@elmo/side-pane/PhonePair';
 import { usePhoneWidth } from '@elmo/side-pane/phone';
@@ -183,13 +185,14 @@ function InterfaceRows({ prefs, update }: { prefs: FireAppearance; update: Updat
 // Which panel draws Orca's workspaces.
 const sidebarOrganizers = [{ value: 'orca', label: 'Orca’s organization' }, { value: 'fire', label: 'Fire’s earlier one' }];
 
-function WorkspaceRows({ settings }: { settings: WorkspaceSettings }) {
+const pinsLabel = 'Show pinned workspaces in their original lists';
+function WorkspaceRows({ settings }: { settings: NonNullable<RailSettings['workspacePreferences']> }) {
   const { organizer, setOrganizer } = settings;
   return <>
     {organizer && setOrganizer && <SettingsRow label="Sidebar" description="How the panel orders and folds Orca’s workspaces.">{({ labelId }) =>
       <EffortSegments labelledBy={labelId} efforts={sidebarOrganizers} current={organizer}
         onChoose={value => setOrganizer(value === 'fire' ? 'fire' : 'orca')} />}</SettingsRow>}
-    <SettingsSwitchRow label="Show pinned workspaces in their original lists" description="A pinned workspace also stays in its project’s list."
+    <SettingsSwitchRow label={pinsLabel} description="A pinned workspace also stays in its project’s list."
       checked={settings.duplicatePins} onToggle={() => settings.setDuplicatePins(!settings.duplicatePins)} />
   </>;
 }
@@ -320,7 +323,7 @@ const railChoice = (section: HomeSection) => section.railVisible !== undefined &
 function RailSections({ homes, refresh }: RailSettings) {
   return <>{homes.map(home => <SettingsPage key={home.id} title={homes.length > 1 ? `${home.name} in the rail` : 'Rail'} card
     description={<p>Which of {home.name}’s views have a button in the rail.</p>}>
-    {home.sections?.filter(railChoice).map(section =>
+    {home.sections?.map(section =>
       <RailSwitch key={section.id} home={home.id} section={section} refresh={refresh} />)}
   </SettingsPage>)}</>;
 }
@@ -332,6 +335,7 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
   const frame = useRef<HTMLDivElement>(null);
   const pending = useRef({ dirty: false, busy: false });
   const [leaving, setLeaving] = useState<{ trigger: HTMLElement; go: () => void }>();
+  const [searchAttempt, revealAgain] = useState(0);
   const [initialQuery, setInitialQuery] = useState<string | undefined>(() => initialSection === 'Terminal' ? 'Terminal' : undefined);
   const edits = useRef(new Map<string, { dirty: boolean; busy: boolean }>());
   const reporters = useRef(new Map<string, (dirty: boolean, busy: boolean) => void>());
@@ -361,12 +365,14 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
     : initialSection === 'Projects' ? appTab('orca', PROJECTS) : settingsCategory(initialSection));
   const showOrca = orcaSettingsEnabled && (selectedSection.startsWith(appTab('orca', '')) || workspaceSettings
     || rail.homes.some(home => home.id === 'orca' && home.state === 'connected'));
-  const railHomes = rail.homes.filter(home => home.sections?.some(railChoice));
+  const railHomes = rail.homes.flatMap(home => {
+    const sections = home.sections?.filter(railChoice);
+    return sections?.length ? [{ ...home, sections }] : [];
+  });
   // The shell that can read the system's permission states says so; no other window shows the page.
   const permissions = window.fireShell?.capabilities.includes('permissions.status') === true;
-  const fireTabs: SettingsTab[] = settingsCategories.filter(category =>
-    (category.id !== 'connections' || phone) && (category.id !== 'agents' || showMcp))
-    .map(category => ({ value: category.id, label: category.label }));
+  const sidebar = rail.workspacePreferences ?? workspaceSettings;
+  const { floatingEnabled } = useWindowPreferences();
   // Each connected app keeps its own pages, in its own order and names; Fire adds the app's command-line tools and
   // MCP registration as pages of that app.
   const ownSettings = useAppSettings(rail.homes);
@@ -395,6 +401,62 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
     const landing = own?.description.defaultPage && appTab(home.id, own.description.defaultPage);
     return tabs.length ? [{ home, owner, own, tabs, mcpPage, landing: tabs.find(tab => tab.value === landing) ?? tabs[0] }] : [];
   });
+  // These are Fire preferences even when the corresponding app has no native page or isn't connected.
+  const connected = connectedHomes(rail.homes).filter(home => !home.settingsOnly);
+  const appPreferences = [
+    { id: 'orca', body: <details key="orca" className="fm-reading-advanced">
+      <DisclosureSummary><SettingsFoldLabel label="Orca" description="Workspaces, floating terminal and artifact links." /></DisclosureSummary>
+      <WorkspaceDefaultSettings area="nesting" />
+      <WorkspaceDefaultSettings />
+      {sidebar && <WorkspaceRows settings={sidebar} />}
+      <FloatingWorkspaceSettings />
+      <WorkspaceDefaultSettings area="artifacts" />
+    </details> },
+    { id: 'claude-code', body: <details key="claude-code" className="fm-reading-advanced" data-surface-human-only="">
+      <DisclosureSummary><SettingsFoldLabel label="Claude Code" description="Terminal theme sync." /></DisclosureSummary>
+      <ClaudeCodeThemeSyncRow />
+    </details> },
+  ];
+  const current = appPreferences.filter(item => connected.some(home => home.id === item.id));
+  const others = appPreferences.filter(item => !current.includes(item));
+  // Away from Agents & tools use the connected homes. On the page, respect its loaded inventory and app filter.
+  const [codexToolsVisible, setCodexToolsVisible] = useState<boolean>();
+  const codexTools = showMcp && codexToolsVisible !== false
+    && connected.some(home => home.id === 'codex' && home.settings?.mcpRegistration !== false);
+  const orcaRows = [
+    { label: 'Nest workspaces', keywords: 'nesting workspace creation' },
+    { label: 'Worktrees from other tools', keywords: 'sources custom remove' },
+    { label: 'Claude Code worktrees', target: 'Claude Code' },
+    { label: 'GSD' }, { label: 'Other locations' }, { label: 'Worktree root', keywords: 'add custom locations folder' },
+    ...(sidebar?.organizer && sidebar.setOrganizer ? [{ label: 'Sidebar', keywords: 'organizer organization' }] : []),
+    ...(sidebar ? [{ label: pinsLabel, keywords: 'pins' }] : []),
+    { label: 'Floating workspace', keywords: floatingEnabled ? '' : 'terminal directory button location' },
+    ...(floatingEnabled ? [{ label: 'Terminal directory', keywords: 'choose clear floating workspace folder' }, { label: 'Floating workspace button', keywords: 'location' }] : []),
+    { label: 'Allow publishing public artifact links', keywords: 'artifacts share' },
+  ];
+  const fireRows: Partial<Record<SettingsCategory, SettingsTab['rows']>> = {
+    daily: [
+      ...(tabPrefs && setTabPreferences ? [{ label: 'Closing a pinned tab' }] : []),
+      { label: 'Manage sessions', group: 'Orca', keywords: 'terminal recovery daemon restart kill refresh' },
+      { label: 'Maximum running terminals', group: 'Orca', keywords: 'terminal limit' },
+      ...(shortcutsEnabled ? [{ label: 'Legacy shortcuts', group: 'Orca', keywords: 'import shortcuts' }] : []),
+    ],
+    agents: [
+      ...(codexTools ? [{ label: 'Codex tools' }] : []),
+      ...(others.length ? [{ label: 'Other apps' }] : []),
+      { label: 'Match Claude Code to terminal theme', keywords: 'sync colors colours' },
+      { label: 'Orca' },
+      ...orcaRows.map(row => ({ ...row, group: 'Orca' })),
+    ],
+  };
+  const conditionalWords: Partial<Record<SettingsCategory, string>> = {
+    daily: notificationsEnabled && notifications ? 'notifications agent task complete input bell machines hidden workspaces sound volume suppress delivery recent' : '',
+    appearance: railHomes.flatMap(home => [home.name, 'rail side panel button visibility', ...home.sections.map(section => section.label)]).join(' '),
+    agents: 'app preferences ' + (showMcp ? 'servers mcp projects connectors' : ''),
+    privacy: permissions ? 'macOS permissions microphone camera screen recording accessibility full disk automation local network usb bluetooth' : '',
+  };
+  const fireTabs: SettingsTab[] = settingsCategories.filter(category => category.id !== 'connections' || phone)
+    .map(category => ({ value: category.id, label: category.label, keywords: conditionalWords[category.id], rows: fireRows[category.id] }));
   const tabs = [...fireTabs, ...appGroups.flatMap(group => group.tabs)];
   const active = tabs.find(tab => tab.value === selectedSection) ?? fireTabs[0];
   const section = active.value;
@@ -404,7 +466,10 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
   const appPage = appGroup ? section.slice(appTab(appGroup.home.id, '').length) : '';
   const pageLine = appGroup ? undefined : settingsCategories.find(item => item.id === category)?.description;
   const choose = (next: string, trigger?: HTMLElement, query?: string) => {
-    if (next === section && query === initialQuery) return;
+    if (next === section && query === initialQuery) {
+      if (query && active.rows) revealAgain(count => count + 1);
+      return;
+    }
     leave(() => { setInitialQuery(query); setSection(next); }, trigger);
   };
 
@@ -422,12 +487,17 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
     if (!initialQuery || !body) return;
     const words = initialQuery.toLowerCase().split(/\s+/);
     const reveal = () => {
-      const rows = body.querySelectorAll<HTMLElement>('label, summary, .fr-row > span:first-child, .fm-settings-name > :first-child, [aria-label], h2, h3');
-      const heading = Array.from(body.querySelectorAll<HTMLElement>('h2, h3')).find(row => row.textContent?.trim().toLowerCase() === initialQuery.toLowerCase());
-      const target = heading ?? Array.from(rows).find(row => {
-        const label = (row.getAttribute('aria-label') || row.textContent || '').trim().toLowerCase();
-        return label.length < 160 && words.every(word => label.includes(word));
-      });
+      // Match the exact name inside a fold, even when the summary mentions a child that is still loading.
+      // A custom result name disambiguates a row from an app summary (Claude Code).
+      const named = active.rows?.find(row => row.label === initialQuery);
+      const selector = named?.target ? '.fr-row .fr-row-name' : '.fr-row-name';
+      const target = named
+        ? Array.from(body.querySelectorAll<HTMLElement>(selector)).find(row => row.textContent === (named.target ?? named.label))
+        : Array.from(body.querySelectorAll<HTMLElement>('h2, h3')).find(row => row.textContent?.trim().toLowerCase() === initialQuery.toLowerCase())
+          ?? Array.from(body.querySelectorAll<HTMLElement>('label, summary, .fr-row > span:first-child, .fm-settings-name > :first-child, [aria-label], h2, h3')).find(row => {
+            const label = (row.getAttribute('aria-label') || row.textContent || '').trim().toLowerCase();
+            return label.length < 160 && words.every(word => label.includes(word));
+          });
       if (!target) return false;
       for (let node = target.parentElement; node && node !== body; node = node.parentElement) {
         if (node instanceof HTMLDetailsElement) node.open = true;
@@ -439,7 +509,7 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
     const observer = new MutationObserver(() => { if (reveal()) observer.disconnect(); });
     observer.observe(body, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, [section, initialQuery]);
+  }, [section, initialQuery, searchAttempt]);
 
   const scopes = [{ owner: 'Fire Settings', tabs: fireTabs, landing: fireTabs[0] }, ...appGroups];
   const navigation = <>
@@ -464,7 +534,7 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
   return createPortal(<FirstRunOverlay onOutside={closeSettings}>
     <FirstRunPanel title="Settings" icon={<SlidersHorizontal aria-hidden />} aside={<span className="fm-section-label">{owner}</span>} onClose={closeSettings}>
     <div className="fm-connected-settings fm-settings-root" ref={frame} role="region" aria-label={owner} tabIndex={-1}
-      data-mcp={category === 'agents' || appPage === MCP || (!!appGroup?.mcpPage && appPage === appGroup.mcpPage) || undefined}>
+      data-mcp={(category === 'agents' && showMcp) || appPage === MCP || (!!appGroup?.mcpPage && appPage === appGroup.mcpPage) || undefined}>
       <div className="fm-settings-content">
         <SettingsPage key={section} title={active.label} navigation={navigation} description={pageLine && <p>{pageLine}</p>}>
           <SettingsSections>
@@ -489,7 +559,7 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
                   <SettingsSwitchRow label="Reuse a tab when opening files" description="Files open in one preview tab. Double-click the tab to keep it."
                     checked={editor.reusePreview} onToggle={() => saveEditorSettings({ reusePreview: !editor.reusePreview })} />
                 </SettingsPage>
-                <SettingsPage title="Workspaces" card><WorkspaceDefaultSettings area="nesting" /><WorkspaceDefaultSettings /><OpenInSettings /></SettingsPage>
+                <SettingsPage title="Workspaces" card><OpenInSettings /></SettingsPage>
                 <SettingsPage title="Confirmations" card description={<p>Fire asks before each of these.</p>}>
                   {tabPrefs && setTabPreferences && <TabConfirmations value={tabPrefs} update={setTabPreferences} />}
                   <DeletionRows />
@@ -507,7 +577,6 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
               {category === 'appearance' && <>
                 <SettingsPage title="Interface" card>
                   <InterfaceRows prefs={prefs} update={update} />
-                  {workspaceSettings && <WorkspaceRows settings={workspaceSettings} />}
                   <details className="fm-reading-advanced"><DisclosureSummary><SettingsFoldLabel label="File explorer"
                     description="File icons and Git-ignored files." /></DisclosureSummary>
                     <SettingsRow label="File icons" description="Icons beside files in the file explorer.">{({ helpId }) =>
@@ -525,12 +594,20 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
                 {phone && <PhoneSettings state={phone} area="appearance" />}
                 {railHomes.length > 0 && <RailSections homes={railHomes} refresh={rail.refresh} />}
               </>}
-              {category === 'agents' && showMcp && <McpSettings />}
+              {category === 'agents' && <>
+                {showMcp && <McpSettings onCodexToolsVisibility={setCodexToolsVisible} />}
+                <SettingsPage title="App preferences in Fire" card>
+                  {current.map(item => item.body)}
+                  {others.length > 0 && <details className="fm-reading-advanced">
+                    <DisclosureSummary><SettingsFoldLabel label="Other apps" /></DisclosureSummary>
+                    {others.map(item => item.body)}
+                  </details>}
+                </SettingsPage>
+              </>}
               {category === 'connections' && phone && <PhoneSettings state={phone} area="connections" />}
               {category === 'privacy' && <>
                 {permissions && <DeveloperPermissions navigation={null} title={permissionTab} />}
                 <SessionSearch navigation={null} close={closeSettings} homes={rail.homes} />
-                <SettingsPage title="Artifacts" card><WorkspaceDefaultSettings area="artifacts" /></SettingsPage>
               </>}
               {category === 'support' && <>
                 {updatesEnabled && <ConnectedUpdates navigation={null} />}

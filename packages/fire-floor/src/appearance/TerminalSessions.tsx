@@ -16,10 +16,10 @@ import {
 import { goToTerminal } from '../terminal-tabs';
 
 const LIMIT_LABEL = 'Maximum running terminals';
-const LIMIT_DESCRIPTION = 'Limits your running terminals across projects on this host.';
+const LIMIT_DESCRIPTION = 'Limits Orca terminals across projects on this host.';
 
 /** Orca's terminal limit field: the saved limit, typed and committed on Enter or leaving the field. */
-export function TerminalLimitRow() {
+function TerminalLimitRow() {
   const [status, setStatus] = useState<TerminalLimitStatus | null | undefined>(undefined);
   const [draft, setDraft] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -141,7 +141,8 @@ export function ManageSessions({ closeSettings }: { closeSettings?: () => void }
   const count = rows?.length ?? 0;
   return <details className="fm-terminal-more" data-terminal-sessions="">
     <DisclosureSummary><SettingsFoldLabel label="Manage sessions"
-      description="Recover from a frozen or misbehaving terminal by killing sessions or restarting the underlying daemon." /></DisclosureSummary>
+      description="Set the terminal limit, end sessions or restart the terminal service." /></DisclosureSummary>
+    <TerminalLimitRow />
     <div className="fm-settings-row fm-ssh-host-row fr-row">
       <div className="fm-settings-copy"><span>{rows ? `Sessions (${count})` : 'Sessions'}</span></div>
       <span className="fm-terminal-sessions-actions">

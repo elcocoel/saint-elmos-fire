@@ -10,6 +10,10 @@ await server.listen();
 const fixture = await server.transformIndexHtml('/settings-ownership-fixture',
   '<!doctype html><html><head><meta charset="utf-8"></head><body><div id="root"></div>' +
   '<script type="module" src="/tests/e2e/settings_ownership_fixture.tsx"></script></body></html>');
+const workspaceDefaults = {
+  revision: 'fixture', nestWorkspaces: false, allowArtifactPublishing: false,
+  worktreeVisibilityDefaults: { sourcePreferences: { builtIn: {}, custom: {} }, external: 'show', customSources: [] },
+};
 const rowDividers = async page => page.locator('.fm-settings-page-content').evaluate(content => {
   const probe = document.createElement('span');
   probe.style.borderTop = 'var(--overlay-divider)';
@@ -49,10 +53,14 @@ try {
     await page.route('**/api/settings/session-search/refresh', route => route.fulfill({
       json: { ...searchStatus, sessions: 2, indexedAt: 124 },
     }));
-    await page.route('**/api/settings/workspaces', route => route.fulfill({ json: {
-      revision: 'fixture', nestWorkspaces: false, allowArtifactPublishing: false,
-      worktreeVisibilityDefaults: { sourcePreferences: { builtIn: {}, custom: {} }, external: 'show', customSources: [] },
-    } }));
+    let nestWorkspaces = false;
+    await page.route('**/api/settings/workspaces', route => {
+      if (route.request().method() === 'POST') {
+        assert.deepEqual(route.request().postDataJSON(), { revision: 'fixture', nestWorkspaces: true });
+        nestWorkspaces = true;
+      }
+      return route.fulfill({ json: { ...workspaceDefaults, nestWorkspaces } });
+    });
     await page.route('**/api/settings/command-line', route => route.fulfill({ json: {
       platform: 'darwin', apps: [
         { id: 'orca', name: 'Orca', command: 'orca', state: 'missing', commandPath: '/fixture/orca', canRegister: true },
@@ -159,17 +167,33 @@ try {
     assert.deepEqual(await rowDividers(settings), [], 'Fire General uses setup dividers only between rows');
     assert.equal(await settings.getByRole('switch', { name: 'Nest workspaces', exact: true }).count(), 0);
     assert.equal(await settings.getByRole('switch', { name: 'Shell command', exact: true }).count(), 0);
-    // Nesting is Fire's (unified): it sits with Fire's workspaces, never on Orca's pages.
+    // Nesting is saved by Fire but only used to create Orca workspaces. Search follows the row.
     await fireNavigation.getByRole('button', { name: 'Daily use', exact: true }).click();
-    await settings.getByRole('switch', { name: 'Nest workspaces', exact: true }).waitFor();
+    await settings.getByText('Open in', { exact: true }).waitFor();
+    assert.equal(await settings.getByRole('switch', { name: 'Nest workspaces', exact: true }).count(), 0);
     const orcaNavigation = panel.getByRole('navigation', { name: 'Orca Settings', exact: true });
+    await search.fill('nest workspaces');
+    const results = panel.getByRole('navigation', { name: 'Settings search results' }).getByRole('button');
+    assert.equal(await results.count(), 1);
+    await results.filter({ hasText: 'Agents & tools · Fire Settings' }).click();
+    const nesting = settings.getByRole('switch', { name: 'Nest workspaces', exact: true });
+    await nesting.click();
+    await nesting.and(panel.locator('[aria-checked="true"]')).waitFor();
+    await fireNavigation.getByRole('button', { name: 'Daily use', exact: true }).click();
+    await fireNavigation.getByRole('button', { name: 'Agents & tools', exact: true }).click();
+    assert.deepEqual(await settings.locator('.fm-settings-section-card > details > summary .fr-row-name').allTextContents(),
+      ['Orca', 'Other apps']);
+    await settings.locator('summary').filter({ hasText: 'Orca' }).first().click();
+    await nesting.and(panel.locator('[aria-checked="true"]')).waitFor();
+    await panel.getByText('Worktrees from other tools', { exact: true }).waitFor();
     await switchOwner('Orca Settings');
+    assert.equal(await panel.getByText('Nest workspaces', { exact: true }).count(), 0);
     // Orca's own pages, names and order, then Fire's command-line and MCP pages for it.
     assert.deepEqual(await orcaNavigation.getByRole('button').allTextContents(), ['Agents', 'AI Provider Accounts', 'General',
       'Git & Source Control', 'Terminal', 'Chat UI', 'SSH Hosts', 'Privacy & Telemetry', 'Advanced', 'Experimental', 'Plugins',
       'Bots', 'Projects', 'Command-line tools', 'MCP servers']);
     assert.equal(await orcaNavigation.getByRole('button', { name: 'General', exact: true }).getAttribute('aria-current'), 'page');
-    assert.equal(await panel.getByRole('region', { name: 'Orca Settings', exact: true }).getByRole('switch', { name: 'Nest workspaces', exact: true }).count(), 0);
+    assert.deepEqual(orcaWrites, []);
     await orcaNavigation.getByRole('button', { name: 'Command-line tools', exact: true }).click();
     await panel.getByText('/fixture/orca', { exact: true }).waitFor();
     assert.equal(await panel.getByText('/fixture/hermes', { exact: true }).count(), 0);
@@ -278,6 +302,52 @@ try {
     assert.equal(await page.locator('#root').evaluate(root => root.inert), false);
     await page.close();
   }
+  // Only actual preference owners get a fold. The Codex action belongs to the filtered MCP inventory.
+  for (const variant of ['codex', 'both']) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.route('**/settings-ownership-fixture', route => route.fulfill({ contentType: 'text/html', body: fixture }));
+    await page.route('**/api/**', route => route.fulfill({ json: { entities: [], unavailable: [] } }));
+    await page.route('**/api/settings/workspaces', route => route.fulfill({ json: workspaceDefaults }));
+    const connectors = variant === 'codex' ? ['Codex'] : ['Codex', 'Orca', 'Claude Code'];
+    await page.route(url => url.pathname === '/api/world' && url.searchParams.get('kind') === 'mcpConnector,mcpServer,mcpPreferences', route => route.fulfill({ json: {
+      entities: [{ ref: { kind: 'mcpPreferences' }, entity: { default: { mode: 'all' }, apps: {} } },
+        ...connectors.map(name => ({ ref: { kind: 'mcpConnector' }, entity: { name, id: name.toLowerCase().replace(' ', '-'), usage: 0 } }))],
+      unavailable: [],
+    } }));
+    await page.goto(new URL('settings-ownership-fixture#' + variant, server.resolvedUrls.local[0]).href);
+    const panel = page.getByRole('dialog', { name: 'Settings', exact: true });
+    const search = panel.getByRole('searchbox', { name: 'Search settings' });
+    const results = panel.getByRole('navigation', { name: 'Settings search results' }).getByRole('button')
+      .filter({ hasText: 'Agents & tools · Fire Settings' });
+    await panel.getByRole('heading', { name: 'Daily use', exact: true }).waitFor();
+    await search.fill('Codex tools');
+    await results.click();
+    await panel.getByText('Codex tools', { exact: true }).waitFor();
+    assert.deepEqual(await panel.locator('.fm-settings-page-scroll h2').allTextContents(),
+      ['Default tool selection', 'MCP servers', 'App preferences in Fire']);
+    assert.deepEqual(await panel.locator('.fm-settings-section-card > details > summary .fr-row-name').allTextContents(),
+      variant === 'codex' ? ['Other apps'] : ['Orca', 'Claude Code']);
+    await search.fill('Other apps');
+    if (variant === 'codex') {
+      assert.equal(await panel.getByText('Orca', { exact: true }).isVisible(), false);
+      await results.click();
+      await panel.getByText('Orca', { exact: true }).waitFor();
+      await panel.locator('summary').getByText('Claude Code', { exact: true }).waitFor();
+      await panel.getByText('Other apps', { exact: true }).click();
+      await search.fill('theme sync');
+      await results.click();
+      await panel.getByRole('switch', { name: 'Match Claude Code to terminal theme' }).waitFor();
+    } else {
+      assert.equal(await results.count(), 0);
+      await search.fill('');
+      await panel.getByRole('button', { name: 'Filter by app' }).click();
+      await page.getByRole('menuitemradio', { name: 'Orca', exact: true }).click();
+      await panel.getByText('Codex tools', { exact: true }).waitFor({ state: 'hidden' });
+      await search.fill('Codex tools');
+      assert.equal(await results.count(), 0);
+    }
+    await page.close();
+  }
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const nativeErrors = [];
   page.on('pageerror', error => nativeErrors.push(error.message));
@@ -312,14 +382,22 @@ try {
   });
   await page.route('**/settings-ownership-fixture', route => route.fulfill({ contentType: 'text/html', body: fixture }));
   await page.route('**/api/**', route => route.fulfill({ json: { entities: [], unavailable: [] } }));
-  await page.route('**/api/settings/workspaces', route => route.fulfill({ json: {
-    revision: 'fixture', nestWorkspaces: false, allowArtifactPublishing: false,
-    worktreeVisibilityDefaults: { sourcePreferences: { builtIn: {}, custom: {} }, external: 'show', customSources: [] },
-  } }));
+  await page.route('**/api/settings/workspaces', route => route.fulfill({ json: workspaceDefaults }));
   await page.route('**/api/settings/updates/servers', route => route.fulfill({json:{servers:[]}}));
-  await page.goto(new URL('settings-ownership-fixture', server.resolvedUrls.local[0]).href);
+  await page.goto(new URL('settings-ownership-fixture#no-apps', server.resolvedUrls.local[0]).href);
   const panel = page.getByRole('dialog', { name: 'Settings', exact: true });
   const fireNavigation = panel.getByRole('navigation', { name: 'Fire sections', exact: true });
+  // The destination is stable even without any connected app.
+  await panel.getByText('Open in', { exact: true }).waitFor();
+  assert.equal(await panel.getByText('Nest workspaces', { exact: true }).count(), 0);
+  assert.equal(await panel.getByText('Floating workspace', { exact: true }).count(), 0);
+  await panel.getByRole('searchbox', { name: 'Search settings', exact: true }).fill('Codex tools');
+  assert.equal(await panel.getByRole('navigation', { name: 'Settings search results' }).getByRole('button').count(), 0);
+  await panel.getByRole('searchbox', { name: 'Search settings', exact: true }).fill('nest workspaces');
+  await panel.getByRole('navigation', { name: 'Settings search results' }).getByRole('button', { name: /Agents & tools.*Fire Settings/ }).click();
+  await panel.getByRole('switch', { name: 'Nest workspaces', exact: true }).waitFor();
+  assert.equal(await panel.locator('details[open] > summary').filter({ hasText: 'Other apps' }).count(), 1);
+  await panel.getByText('Worktrees from other tools', { exact: true }).waitFor();
   await fireNavigation.getByRole('button', { name: 'Privacy & permissions', exact: true }).click();
   const mic = panel.getByRole('group', { name: 'Microphone', exact: true });
   await mic.getByRole('button', { name: 'Open System Settings', exact: true }).waitFor();
@@ -392,12 +470,19 @@ try {
         }),
       ];
     });
-    await settings.getByText('Worktrees from other tools', { exact: true }).waitFor();
+    await settings.getByText('Open in', { exact: true }).waitFor();
     assert.deepEqual(await faults(), [], `Daily use at ${viewport.width}`);
     await pick('Page', 'Appearance');
     await settings.getByRole('heading', { name: 'Appearance', exact: true, level: 1 }).waitFor();
     assert.deepEqual(await faults(), [], `Appearance at ${viewport.width}`);
+    await pick('Page', 'Agents & tools');
+    await settings.locator('summary').filter({ hasText: 'Orca' }).first().click();
+    await settings.getByText('Worktrees from other tools', { exact: true }).click();
+    await settings.getByLabel('Worktree root').waitFor();
+    assert.deepEqual(await faults(), [], `Agents & tools at ${viewport.width}`);
     await pick('Settings for', 'Orca Settings');
+    await settings.getByRole('heading', { name: 'General', exact: true, level: 1 }).waitFor();
+    assert.deepEqual(await faults(), [], `Orca's General at ${viewport.width}`);
     await pick('Page', 'Git & Source Control');
     await settings.getByRole('heading', { name: 'Git & Source Control', exact: true, level: 1 }).waitFor();
     assert.deepEqual(await faults(), [], `Orca's Git & Source Control at ${viewport.width}`);

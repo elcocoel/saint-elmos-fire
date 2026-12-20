@@ -1001,9 +1001,13 @@ export const CompanionShell = memo(function CompanionShell({
     offs.push(provideView('window', () => frameView(hostRef.current)));
     return () => { for (const off of offs) off(); };
   }, []);
-  const settings = home === ORCA_HOME && tree?.sidebar && refreshTree ? {
+  // Fire can configure its Orca sidebar before a project or even a connection exists.
+  const workspacePreferences = {
     duplicatePins, setDuplicatePins,
     ...(orcaOrganizer ? { organizer: sidebarOrganizer, setOrganizer: setSidebarOrganizer } : {}),
+  };
+  const settings = home === ORCA_HOME && tree?.sidebar && refreshTree ? {
+    ...workspacePreferences,
     projects: tree.projects.filter((project) => !!project.repo),
     workspace: railWorkspace?.id,
     selectedRepo: workspaceEntries.find(entry => entry.workspace.id === railWorkspace?.id)?.project.repo ?? undefined,
@@ -1039,11 +1043,15 @@ export const CompanionShell = memo(function CompanionShell({
         ...(phone ? swipe : {}),
         style: sizingStyle,
       }} />
-    {renderSettings?.(settings, { homes: [...connectedHomes(homes), ...allHomes.filter((h) => h.settingsOnly)], refresh: refreshHomes })}
+    {renderSettings?.(settings, { workspacePreferences, homes: [...connectedHomes(homes), ...allHomes.filter((h) => h.settingsOnly)], refresh: refreshHomes })}
   </>);
 });
 
-export type RailSettings = { homes: readonly Home[]; refresh: () => Promise<void> };
+export type RailSettings = {
+  homes: readonly Home[];
+  refresh: () => Promise<void>;
+  workspacePreferences?: Pick<WorkspaceSettings, 'duplicatePins' | 'setDuplicatePins' | 'organizer' | 'setOrganizer'>;
+};
 
 function PanelSash({ axis, side, size, style, ...handlers }: ReturnType<ReturnType<typeof usePanelSize>['sash']> & {
   axis: 'row' | 'column';

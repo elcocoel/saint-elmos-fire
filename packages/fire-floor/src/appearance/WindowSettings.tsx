@@ -45,6 +45,36 @@ function activeSessions(trees: Readonly<Record<string, Parameters<typeof allChat
     .map(chat => [chat.sessionId, chat])).values()];
 }
 
+export function FloatingWorkspaceSettings() {
+  const prefs = useWindowPreferences();
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  async function chooseDirectory() {
+    setBusy(true);
+    try {
+      const path = await pickFolder(prefs.floatingDirectory || undefined);
+      if (path) saveWindowPreferences({ floatingDirectory: path });
+    } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not choose a folder.'); }
+    finally { setBusy(false); }
+  }
+
+  const directory = <div className="fm-window-terminal-directory"><input className="fm-setting-field" aria-label="Terminal directory" readOnly
+    title={prefs.floatingDirectory || '~'} value={prefs.floatingDirectory} placeholder="~" />
+    <button type="button" className="fm-overlay-control fm-settings-icon-button" aria-label="Choose floating workspace directory" disabled={busy}
+      onClick={event => { if (event.nativeEvent.isTrusted) void chooseDirectory(); }}><FolderOpen size={17} aria-hidden /></button>
+    {prefs.floatingDirectory && <button type="button" className="fm-overlay-control" aria-label="Clear terminal directory"
+      onClick={() => saveWindowPreferences({ floatingDirectory: '' })}>Clear</button>}</div>;
+  return <section className="fm-window-controls" aria-label="Floating workspace" data-surface-human-only="">
+    <SettingsRow label="Floating workspace" description="A terminal over the window, opened from its own button.">{({ helpId }) =>
+      <Toggle name="Floating workspace" describedBy={helpId} value={prefs.floatingEnabled}
+        change={() => saveWindowPreferences({ floatingEnabled: !prefs.floatingEnabled })} />}</SettingsRow>
+    {prefs.floatingEnabled && <SettingsRow label="Terminal directory" description="Where the floating terminal starts.">{directory}</SettingsRow>}
+    {prefs.floatingEnabled && <Segments name="Floating workspace button" description="Where the button that opens it sits."
+      value={prefs.buttonLocation} options={{ floating: 'Floating', status: 'Status bar' }} onChange={buttonLocation => saveWindowPreferences({ buttonLocation })} />}
+    {notice && <p role="status">{notice}</p>}
+  </section>;
+}
+
 export default function WindowSettings({ navigation, area }: { navigation?: ReactNode; area: 'daily' | 'appearance' | 'support' }) {
   const prefs = useWindowPreferences();
   const [native, writeNative] = useNativeWindowPreferences();
@@ -115,25 +145,10 @@ export default function WindowSettings({ navigation, area }: { navigation?: Reac
         throw new Error('Could not quit Fire.');
     } });
   }
-  async function chooseDirectory() {
-    setBusy(true);
-    try {
-      const path = await pickFolder(prefs.floatingDirectory || undefined);
-      if (path) saveWindowPreferences({ floatingDirectory: path });
-    } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not choose a folder.'); }
-    finally { setBusy(false); }
-  }
-
   const dashboardButton = <button type="button" className="fm-overlay-control" onClick={event => {
     if (prefs.dashboard === 'in-window') { showDashboard(value => !value); return; }
     setPending({ label: 'Open agent dashboard', trigger: event.currentTarget, apply: popOutAgentDashboard });
   }}>{dashboardOpen && prefs.dashboard === 'in-window' ? 'Close' : 'Open'}</button>;
-  const directory = <div className="fm-window-terminal-directory"><input className="fm-setting-field" aria-label="Terminal directory" readOnly
-    title={prefs.floatingDirectory || '~'} value={prefs.floatingDirectory} placeholder="~" />
-    <button type="button" className="fm-overlay-control fm-settings-icon-button" aria-label="Choose floating workspace directory" disabled={busy}
-      onClick={event => { if (event.nativeEvent.isTrusted) void chooseDirectory(); }}><FolderOpen size={17} aria-hidden /></button>
-    {prefs.floatingDirectory && <button type="button" className="fm-overlay-control" aria-label="Clear terminal directory"
-      onClick={() => saveWindowPreferences({ floatingDirectory: '' })}>Clear</button>}</div>;
   const footer = <>
     {notice && <p role="status">{notice}</p>}
     {pending && <ActionConfirm pending={{ action: { label: pending.label }, title: pending.detail,
@@ -148,10 +163,6 @@ export default function WindowSettings({ navigation, area }: { navigation?: Reac
   if (area === 'daily') return <SettingsPage title="Window" navigation={navigation} contentClass="fm-window-controls" humanOnly card footer={footer}>
     {tray && <SettingsRow label="Minimize to tray on close" description="Closing the window keeps Fire running in the tray.">{({ helpId }) =>
       <Toggle name="Minimize to tray on close" describedBy={helpId} value={minimizeToTray === true} disabled={busy || minimizeToTray === undefined} change={setTray} />}</SettingsRow>}
-    <SettingsRow label="Floating workspace" description="A terminal over the window, opened from its own button.">{({ helpId }) =>
-      <Toggle name="Floating workspace" describedBy={helpId} value={prefs.floatingEnabled}
-        change={() => saveWindowPreferences({ floatingEnabled: !prefs.floatingEnabled })} />}</SettingsRow>
-    {prefs.floatingEnabled && <SettingsRow label="Terminal directory" description="Where the floating terminal starts.">{directory}</SettingsRow>}
     {desktop && <SettingsRow label="Keep awake" description="Stop this machine from sleeping.">
       <span className="fm-window-awake">
         {native && <output>{native.active ? 'Active' : 'Inactive'}</output>}
@@ -180,8 +191,6 @@ export default function WindowSettings({ navigation, area }: { navigation?: Reac
             if (!await setMenuBarIcon(visible)) throw new Error('Menu bar preference couldn’t be saved.');
           });
         }} />}</SettingsRow>}
-      {prefs.floatingEnabled && <Segments name="Floating workspace button" description="Where the button that opens it sits."
-        value={prefs.buttonLocation} options={{ floating: 'Floating', status: 'Status bar' }} onChange={buttonLocation => saveWindowPreferences({ buttonLocation })} />}
       <Segments name="Agent dashboard" description="Where the agent dashboard opens." value={prefs.dashboard}
         options={{ 'in-window': 'In window', 'pop-out': 'Pop out' }} onChange={dashboard => saveWindowPreferences({ dashboard })} />
     </SettingsPage>

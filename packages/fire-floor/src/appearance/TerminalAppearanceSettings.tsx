@@ -53,11 +53,9 @@ function ColorRow({ label, description, value, fallback, change }: { label: stri
   </div></SettingsRow>;
 }
 
-/** The terminal's look on Appearance: its text, then its theme, each one card; the rarer settings fold away last.
- *  `rows` are the caller's own rows for the first card (Inline images); `before` sits above them. */
 /** Orca's ClaudeCodeThemeSyncSetting, with Orca's words: Claude Code on this machine wears the terminal's colours
  *  (@elmo/side-pane/claude-theme-sync; the engine writes Claude Code's files). */
-function ClaudeCodeThemeSyncRow() {
+export function ClaudeCodeThemeSyncRow() {
   const platform = shortcutPlatform();
   const [prefs, setPrefs] = useState(() => loadTerminalPreferences(platform));
   useEffect(() => watchTerminalPreferences(platform, setPrefs), [platform]);
@@ -67,6 +65,8 @@ function ClaudeCodeThemeSyncRow() {
     onToggle={() => setPrefs(setTerminalPreferences({ claudeCodeThemeSync: !prefs.claudeCodeThemeSync }, platform))} />;
 }
 
+/** The terminal's look on Appearance: its text, then its theme, each one card; the rarer settings fold away last.
+ *  `rows` are the caller's own rows for the first card (Inline images); `before` sits above them. */
 export default function TerminalAppearanceSettings({ before, rows }: { before?: ReactNode; rows?: ReactNode }) {
   const look = useTerminalAppearance();
   const change = saveTerminalAppearance;
@@ -196,7 +196,6 @@ export default function TerminalAppearanceSettings({ before, rows }: { before?: 
         {choices.filter(theme => theme.label.toLowerCase().includes(query.toLowerCase())).map(theme =>
           <button type="button" key={theme.id} className="fm-overlay-control" onClick={() => selectTheme(theme.id)}>{theme.label}</button>)}
       </div>}
-      <ClaudeCodeThemeSyncRow />
       {undo && <SettingsRow label={undo.text} description="Changed."><button type="button" className="fm-overlay-control" onClick={() => { undo.apply(); setUndo(undefined); }}>Undo</button></SettingsRow>}
       <ColorRow label={`${label} divider color`} description="The line between panes in this mode." value={look[`${slot}Divider`]}
         fallback={slot === 'light' ? '#d4d4d8' : '#3f3f46'} change={color => change({ [`${slot}Divider`]: color })} />
