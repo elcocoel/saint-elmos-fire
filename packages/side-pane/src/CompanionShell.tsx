@@ -11,6 +11,8 @@
 // every behaviour it had. Left out, the layout is Fire's own.
 'use client';
 
+import { ModeChoices } from '@elmo/first-run/frames';
+import { ThemePicker, pickerThemes } from '@elmo/ui/ThemePicker';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
 import { EffortSegments } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
@@ -100,26 +102,11 @@ function AppearanceMenu({ onClose, onPairPhone, onSettings }: { onClose: () => v
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(true, onClose, [ref, '[data-appearance-trigger]']);
   return (
-    <div className="fm-menu" role="menu" aria-label="Appearance" ref={ref}>
-      <SurfaceHead icon={<CircleHalf aria-hidden="true" />} title="Appearance" onClose={onClose} />
-      <div className="fm-menu-head">Theme</div>
-      {manifest.themeCatalog.map((theme) => (
-        <button
-          key={theme.id}
-          type="button"
-          role="menuitemradio"
-          className="fm-menu-item"
-          aria-checked={appearance.themeId === theme.id}
-          onClick={() => appearance.setTheme(theme.id)}
-        >
-          {(theme as { name?: string }).name ?? theme.id}
-        </button>
-      ))}
-      <div className="fm-menu-head" id="fm-appearance-mode">Mode</div>
-      <div className="fm-option-row fm-menu-option">
-        <EffortSegments efforts={manifest.appearanceProjection.modes.map((mode) => ({ value: mode.id, label: mode.label }))}
-          current={appearance.mode} labelledBy="fm-appearance-mode" onChoose={(mode) => appearance.setMode(mode)} />
-      </div>
+    <div className="fm-menu fm-appearance" role="menu" aria-label="Appearance" ref={ref}>
+      <SurfaceHead icon={<CircleHalf aria-hidden="true" />} title="Appearance" onClose={onClose}>
+        <ModeChoices modes={manifest.appearanceProjection.modes} mode={appearance.mode} onMode={appearance.setMode} />
+      </SurfaceHead>
+      <ThemePicker themes={pickerThemes(manifest.themeCatalog)} current={appearance.themeId} mode={appearance.mode} onTheme={appearance.setTheme} />
       <div className="fm-menu-head">Side panel</div>
       <div className="fm-option-row fm-menu-option" id="fm-appearance-model-line">
         <span>Model line</span>

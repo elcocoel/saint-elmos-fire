@@ -1,7 +1,7 @@
 // A chat's own settings, for another app's chats (Codex and Claude Code chats came without the
 // permission chip). Orca's chip, as it is, drawn from the app's own choices and words; every other setting the app
-// reports as a row in the model popover, like Effort (ChatSettingsPicker.tsx; the engine's options `permission` and
-// `settings`, homes/chat.py).
+// reports on the current model's row in the model popover, like Effort (ChatSettingsPicker.tsx; the engine's options
+// `permission` and `settings`, homes/chat.py).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -88,21 +88,31 @@ test("a chat whose app won't take changes here shows its permission, and nothing
   assert.ok(rows.length === 2 && rows.every((r) => r.props.disabled === true));
 });
 
-test("every other setting the app reports is a row in the model popover, written back by its own key", () => {
+test("every other setting the app reports is on the current model's row in the model popover, written back by its own key", () => {
   const set: [string, string][] = [];
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
     renderer = TestRenderer.create(<ModelPanel options={CODEX} pending={null} onSet={(k, v) => set.push([k, v])} onClose={() => {}} />);
   });
-  const root = renderer.root;
-  assert.match(texts(root), /Mode/);
-  assert.match(texts(root), /Speed/);
-  const groups = root.findAll((n) => n.props.role === 'radiogroup' && n.type === 'div');
-  const mode = groups.find((g) => texts(g).includes('plan'))!;
-  act(() => mode.findAll((n) => n.type === 'button' && texts(n) === 'plan')[0]!.props.onClick());
+  const row = renderer.root.find((n) => n.props.className === 'fm-model-row' && n.props['data-current'] === 'true');
+  const mode = row.findByProps({ 'aria-label': 'Mode' });
+  const speed = row.findByProps({ 'aria-label': 'Speed' });
+  assert.deepEqual(mode.findAllByType('option').map((o) => texts(o)), ['default', 'plan']);
+  assert.equal(mode.props.value, 'default');
+  act(() => mode.props.onChange({ target: { value: 'plan' } }));
   assert.deepEqual(set, [['mode', 'plan']]);
-  const speed = groups.find((g) => texts(g).includes('fast'))!;
-  assert.ok(speed.findAll((n) => n.type === 'button').every((b) => b.props.disabled === true), 'not changeable here');
-  act(() => mode.findAll((n) => n.type === 'button' && texts(n) === 'default')[0]!.props.onClick());
+  assert.equal(speed.props.disabled, true, 'not changeable here');
+  assert.equal(speed.props.value, 'standard', 'shown, not picked');
+  act(() => mode.props.onChange({ target: { value: 'default' } }));
   assert.deepEqual(set, [['mode', 'plan']], 'the current value writes nothing (Orca)');
+});
+
+test("a chat whose model isn't in its list keeps its settings in a row under the list", () => {
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(<ModelPanel options={{ ...CODEX, model: 'gone' }} pending={null} onSet={() => {}} onClose={() => {}} />);
+  });
+  assert.equal(renderer.root.findAll((n) => n.props.className === 'fm-model-row' && n.props['data-current'] === 'true').length, 0);
+  const rows = renderer.root.find((n) => n.props.className === 'fm-option-rows');
+  assert.ok(rows.findByProps({ 'aria-label': 'Mode' }) && rows.findByProps({ 'aria-label': 'Speed' }));
 });

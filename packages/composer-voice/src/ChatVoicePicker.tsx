@@ -16,6 +16,9 @@
 // The chip follows the box: only the box's voices and languages, always. While
 // the box can't speak (no voice on this machine yet, or still downloading) it lists none, and one plain line at the top
 // of the voices says why, in the engine's own words, and which voice speaks meanwhile; the chip names that voice.
+// The layout approved 20 Dec (chat-voice.css): the language's name and its selector on one line, the voices in two
+// columns of 32px rows (one on a narrow window), the words in a voice's brackets on a quieter line under its name, the
+// current voice's row tinted.
 'use client';
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -96,13 +99,31 @@ function GenderMark({ gender }: { gender: string }) {
   return null;
 }
 
+/** A voice's name and the words its name carries in brackets ("Ada (Female, Direct)": "Ada", "(Female, Direct)"), so
+ *  the bracket can sit as a quieter line under the name; the whole name stays the row's text. Exported for tests. */
+export function voiceNameParts(name: string): { name: string; detail: string | null } {
+  const match = name.match(/^(.*\S)\s+(\([^()]+\))$/);
+  return match ? { name: match[1]!, detail: match[2]! } : { name, detail: null };
+}
+
 /** A row's quiet line: Kokoro's description, and US or UK for its English voices. */
-function secondaryOf(voice: SpeechVoice, own: boolean): string {
+export function secondaryOf(voice: SpeechVoice, own: boolean): string {
   const accent = own ? ENGLISH_ACCENT[voice.locale] : undefined;
   return [voice.description, accent].filter(Boolean).join(' · ');
 }
 
-function VoiceRow({
+/** A voice's name, the words in its brackets on a quieter line of their own. */
+function VoiceName({ label }: { label: string }) {
+  const parts = voiceNameParts(label);
+  return (
+    <span className="fm-overlay-item-name">
+      {parts.name}
+      {parts.detail ? <span className="fm-voice-name-detail">{` ${parts.detail}`}</span> : null}
+    </span>
+  );
+}
+
+export function VoiceRow({
   voice,
   label,
   secondary,
@@ -141,7 +162,7 @@ function VoiceRow({
         onClick={onChoose}
       >
         <span className="fm-overlay-item-body">
-          <span className="fm-overlay-item-name">{label}</span>
+          <VoiceName label={label} />
           {secondary ? <span className="fm-overlay-item-secondary">{secondary}</span> : null}
         </span>
         <GenderMark gender={voice.gender} />
@@ -153,13 +174,95 @@ function VoiceRow({
   );
 }
 
-/** The popover's content, given the chat's speech. Exported for tests. */
 /** A cloned voice (Chatterbox, VoxCPM2, Fish): the engine says so on each voice (`clones`); an engine from before says
  * nothing, and its Chatterbox voices are the cloned ones. */
 function isCloned(voice: SpeechVoice): boolean {
   return voice.clones ?? voice.engine === 'chatterbox';
 }
 
+/** The languages in their groups: those with voices; those spoken with an accent (an engine speaks them, no voice was
+ *  recorded in them); those with no voice yet (their replies are text). While the box can't speak it has no voices yet,
+ *  so none is "spoken with an accent": one plain list. */
+export function languageGroups(speech: ChatSpeech) {
+  return {
+    native: speech.waiting ? speech.languages.filter((row) => row.engines.length > 0) : speech.languages.filter((row) => row.voices > 0),
+    accented: speech.waiting ? [] : speech.languages.filter((row) => row.voices === 0 && row.engines.length > 0),
+    voiceless: speech.languages.filter((row) => row.engines.length === 0 && row.voices === 0), // an added voice is one to pick
+  };
+}
+
+/** The language: its label, the selector naming the chosen one, and the list it opens in its groups; a pick of another
+ *  closes the list. The voice picker's first section, and the language in Voice settings. Exported for tests. */
+export function VoiceLanguagePicker({ speech, language, pending, onChoose }: {
+  speech: ChatSpeech; language: string; pending: boolean; onChoose: (code: string) => void;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const row = speech.languages.find((item) => item.code === language);
+  const name = row?.name ?? language;
+  const { native, accented, voiceless } = languageGroups(speech);
+  const languageRow = (code: string, name: string, nativeName: string) => (
+    <button
+      key={code}
+      type="button"
+      role="radio"
+      aria-checked={code === language}
+      className="fm-overlay-item fm-voice-language"
+      disabled={pending}
+      onClick={() => {
+        setOpen(false);
+        if (code !== language) onChoose(code);
+      }}
+    >
+      <span className="fm-overlay-item-body">
+        <span className="fm-overlay-item-name">{name}</span>
+      </span>
+      {nativeName !== name ? <span className="fm-voice-native">{nativeName}</span> : null}
+      <span className="fm-voice-check" aria-hidden="true">
+        {code === language ? <Check /> : null}
+      </span>
+    </button>
+  );
+
+  return (
+    <section className="fm-voice-section" aria-labelledby={id}>
+      <div id={id} className="fm-overlay-label">
+        {VOICE_PICKER_COPY.language}
+      </div>
+      <button
+        type="button"
+        className="fm-overlay-item fm-voice-language-trigger"
+        aria-expanded={open}
+        onClick={() => setOpen((was) => !was)}
+      >
+        <span className="fm-overlay-item-body">
+          <span className="fm-overlay-item-name">{name}</span>
+        </span>
+        {row && row.native !== row.name ? <span className="fm-voice-native">{row.native}</span> : null}
+        <CaretDown className="fm-voice-caret" aria-hidden="true" />
+      </button>
+      {open ? (
+        <div className="fm-voice-languages" role="radiogroup" aria-labelledby={id}>
+          {native.map((item) => languageRow(item.code, item.name, item.native))}
+          {accented.length ? (
+            <div role="group" aria-label={VOICE_PICKER_COPY.accented} className="fm-voice-group">
+              <div className="fm-overlay-label">{VOICE_PICKER_COPY.accented}</div>
+              {accented.map((item) => languageRow(item.code, item.name, item.native))}
+            </div>
+          ) : null}
+          {voiceless.length ? (
+            <div role="group" aria-label={VOICE_PICKER_COPY.noVoice} className="fm-voice-group">
+              <div className="fm-overlay-label">{VOICE_PICKER_COPY.noVoice}</div>
+              {voiceless.map((item) => languageRow(item.code, item.name, item.native))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** The popover's content, given the chat's speech. Exported for tests. */
 export function VoicePickerPanel({
   speech,
   scope,
@@ -182,12 +285,9 @@ export function VoicePickerPanel({
   /** Where a pick may apply; with one (the first run, before any chat: "All chats"), the switch isn't drawn. */
   scopes?: readonly SpeechScope[];
 }) {
-  const ids = { language: useId(), voice: useId(), scope: useId() };
-  const [languagesOpen, setLanguagesOpen] = useState(false);
+  const ids = { voice: useId(), scope: useId() };
   const [allOpen, setAllOpen] = useState(false);
   const shown = speechFor(speech, scope);
-  const language = speech.languages.find((row) => row.code === shown.language);
-  const languageName = language?.name ?? shown.language;
   const { recorded, others } = voicesFor(speech, shown.language);
   const byId = new Map(speech.voices.map((voice) => [voice.id, voice]));
   const own = scope === 'chat' ? speech.own.voice : shown.voice;
@@ -196,10 +296,7 @@ export function VoicePickerPanel({
     { label: VOICE_PICKER_COPY.cloned, voices: recorded.filter(isCloned) },
     { label: VOICE_PICKER_COPY.builtIn, voices: recorded.filter((voice) => !isCloned(voice)) },
   ].filter((section) => section.voices.length > 0);
-  // While the box can't speak it has no voices yet, so no language is "spoken with an accent": one plain list.
-  const native = speech.waiting ? speech.languages.filter((row) => row.engines.length > 0) : speech.languages.filter((row) => row.voices > 0);
-  const accented = speech.waiting ? [] : speech.languages.filter((row) => row.voices === 0 && row.engines.length > 0);
-  const voiceless = speech.languages.filter((row) => row.engines.length === 0 && row.voices === 0); // an added voice is one to pick
+  const { voiceless } = languageGroups(speech);
   const choose = (change: Omit<SpeechChange, 'scope'>) => onChoose({ scope, ...change });
   const row = (voice: SpeechVoice, fromElsewhere: boolean) => (
     <VoiceRow
@@ -214,65 +311,9 @@ export function VoicePickerPanel({
       onPlay={() => onPlay(voice.id, fromElsewhere ? shown.language : null)}
     />
   );
-  const languageRow = (code: string, name: string, nativeName: string) => (
-    <button
-      key={code}
-      type="button"
-      role="radio"
-      aria-checked={code === shown.language}
-      className="fm-overlay-item fm-voice-language"
-      disabled={pending}
-      onClick={() => {
-        setLanguagesOpen(false);
-        if (code !== shown.language) choose({ language: code });
-      }}
-    >
-      <span className="fm-overlay-item-body">
-        <span className="fm-overlay-item-name">{name}</span>
-      </span>
-      {nativeName !== name ? <span className="fm-voice-native">{nativeName}</span> : null}
-      <span className="fm-voice-check" aria-hidden="true">
-        {code === shown.language ? <Check /> : null}
-      </span>
-    </button>
-  );
-
   return (
     <div className="fm-voice-picker" aria-busy={pending}>
-      <section className="fm-voice-section" aria-labelledby={ids.language}>
-        <div id={ids.language} className="fm-overlay-label">
-          {VOICE_PICKER_COPY.language}
-        </div>
-        <button
-          type="button"
-          className="fm-overlay-item fm-voice-language-trigger"
-          aria-expanded={languagesOpen}
-          onClick={() => setLanguagesOpen((was) => !was)}
-        >
-          <span className="fm-overlay-item-body">
-            <span className="fm-overlay-item-name">{languageName}</span>
-          </span>
-          {language && language.native !== language.name ? <span className="fm-voice-native">{language.native}</span> : null}
-          <CaretDown className="fm-voice-caret" aria-hidden="true" />
-        </button>
-        {languagesOpen ? (
-          <div className="fm-voice-languages" role="radiogroup" aria-labelledby={ids.language}>
-            {native.map((item) => languageRow(item.code, item.name, item.native))}
-            {accented.length ? (
-              <div role="group" aria-label={VOICE_PICKER_COPY.accented} className="fm-voice-group">
-                <div className="fm-overlay-label">{VOICE_PICKER_COPY.accented}</div>
-                {accented.map((item) => languageRow(item.code, item.name, item.native))}
-              </div>
-            ) : null}
-            {voiceless.length ? (
-              <div role="group" aria-label={VOICE_PICKER_COPY.noVoice} className="fm-voice-group">
-                <div className="fm-overlay-label">{VOICE_PICKER_COPY.noVoice}</div>
-                {voiceless.map((item) => languageRow(item.code, item.name, item.native))}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </section>
+      <VoiceLanguagePicker speech={speech} language={shown.language} pending={pending} onChoose={(code) => choose({ language: code })} />
       <hr className="fm-overlay-divider" />
       <section className="fm-voice-section fm-voice-voices" aria-labelledby={ids.voice}>
         <div id={ids.voice} className="fm-overlay-label">
@@ -384,7 +425,7 @@ export function ChatVoicePicker({ sessionId, pipeline }: { sessionId: string | n
   const anchor = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
-  const popover = usePopover(trigger, 'end', 384);
+  const popover = usePopover(trigger, 'end', 396);
   const state = useChatSpeech(sessionId, pipeline, popover.open);
   const preview = useVoicePreview();
   const [scope, setScope] = useState<SpeechScope>('chat');

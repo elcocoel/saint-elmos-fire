@@ -659,9 +659,9 @@ def test_with_no_choice_the_chats_speak_the_systems_language(tmp_path, monkeypat
 
 
 class NoVoice(ChatVoices):
-    """A chat whose language Fire has no voice in (``ChatSpeech.default_voice``)."""
+    """SpeechVoices.get returns an empty string for a language without a voice, None for the default."""
 
-    def effective(self, session_id):
+    def get(self, session_id):
         return ""
 
 

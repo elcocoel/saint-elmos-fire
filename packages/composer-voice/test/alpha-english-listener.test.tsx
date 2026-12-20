@@ -38,14 +38,16 @@ function render(boxes: VoiceBoxes, downloads: Download[] = []) {
   const actions = () => renderer.root.findAll((n) => n.type === 'button' && n.props.className === 'fm-voice-box-download');
   const text = (n: TestRenderer.ReactTestInstance) => n.findAll((c) => typeof c.type === 'string')
     .flatMap((c) => c.children.filter((x) => typeof x === 'string')).join(' ');
-  return { renderer, rows, actions, text, picked, asked };
+  // Parakeet's line sits under the choice, the row described by it.
+  const line = () => renderer.root.find((n) => n.type === 'p' && n.props.id === rows()[1]!.props['aria-describedby']);
+  return { renderer, rows, actions, text, line, picked, asked };
 }
 
 test('Standard is chosen on the standard ears, and Parakeet is picked with the voice kept', () => {
   const view = render(data('unified'));
   assert.equal(view.text(view.renderer.root).startsWith(ALPHA_VOICE_COPY.listener), true);
   assert.deepEqual(view.rows().map((r) => r.props['aria-pressed']), [true, false]);
-  assert.match(view.text(view.rows()[1]!), /English only\. Other languages keep Standard\./);
+  assert.match(view.text(view.line()), /English only\. Other languages keep Standard\./);
   act(() => view.rows()[1]!.props.onClick());
   assert.deepEqual(view.picked, ['chatterbox_parakeet_pvad']);
   assert.equal(view.actions().length, 0);
@@ -67,7 +69,8 @@ test('Parakeet not here yet: its row and its button download it, and a running d
   assert.deepEqual(view.picked, []);
   const going = render(data('unified', { installed: false }), [{ id: 'parakeet', state: 'downloading' } as unknown as Download]);
   assert.equal(going.text(going.actions()[0]!), 'Cancel');
-  assert.match(going.text(going.rows()[1]!), /Downloading/);
+  assert.match(going.text(going.line()), /Downloading/);
+  assert.equal(going.line().props['aria-live'], 'polite');
   act(() => going.actions()[0]!.props.onClick());
   assert.deepEqual(going.asked, ['cancel parakeet']);
 });

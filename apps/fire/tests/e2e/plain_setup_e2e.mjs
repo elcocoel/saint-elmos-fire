@@ -156,7 +156,11 @@ try {
       await band.getByRole('button', { name: 'Copied' }).waitFor({ timeout: 3_000 });
       return at.page.evaluate(() => navigator.clipboard.readText());
     };
+    const button = band.getByRole('button');
+    const beforeCopy = await button.boundingBox();
     const seen = [await copied()];
+    const afterCopy = await button.boundingBox();
+    check('Copy and Copied keep the same button width', beforeCopy.width === afterCopy.width);
     for (const voice of ['light', 'better']) {
       await at.panel.locator(`[data-voice-choice="${voice}"]`).click(); seen.push(await copied());
       await at.panel.locator('[data-language-add-on]').click(); seen.push(await copied());

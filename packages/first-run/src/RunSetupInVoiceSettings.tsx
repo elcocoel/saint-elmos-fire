@@ -1,7 +1,8 @@
 // fire: "Run setup again" in Voice settings. Fire's
 // settings section is lifted, so nothing in its markup changes: like the voice boxes list (VoiceBoxes.tsx), this card
-// is portalled into Fire's settings stack whenever Voice settings is open, after the voice boxes, in the stack's own
-// card language. Mounted by the first run, so it shows only in a door that has one.
+// is portalled into Fire's settings stack whenever Voice settings is open, after the microphone and playback (beside
+// them on a wide window, the layout approved 20 Dec: voice-boxes.css), in the stack's own card language. Mounted by the
+// first run, so it shows only in a door that has one.
 'use client';
 
 import { useLayoutEffect, useState } from 'react';
@@ -33,14 +34,15 @@ export function RunSetupInVoiceSettings({ onRun }: { onRun: () => void }) {
     const attach = () => {
       frame = 0;
       const stack = document.querySelector(STACK);
+      // After the microphone and playback; a stack without them: after the voice boxes, else last.
+      const after = stack?.querySelector(':scope > .voice-device-settings') ?? stack?.querySelector(':scope > .fm-voice-boxes-host') ?? null;
       setHost((current) => {
-        if (current && stack && current.parentElement === stack) return current;
+        if (current && stack && current.parentElement === stack && (!after || current.previousElementSibling === after)) return current;
         current?.remove();
         if (!stack) return null;
         const next = document.createElement('div');
         next.className = HOST;
-        const boxes = stack.querySelector(':scope > .fm-voice-boxes-host');
-        if (boxes?.nextSibling) stack.insertBefore(next, boxes.nextSibling);
+        if (after) after.after(next);
         else stack.appendChild(next);
         return next;
       });

@@ -73,3 +73,50 @@
 .fm-popover--voice .fm-voice-language-trigger { background: var(--overlay-item-hover); }
 .fm-popover--voice .fm-voice-language-trigger:hover:not(:disabled) { background: var(--overlay-item-selected); }
 .fm-popover--voice .fm-voice-picker > .fm-overlay-divider { display: none; }
+
+/* The layout approved 20 Dec: 32px rows; the language's name and its selector on one line, its list under both; the
+ * voices in two columns (one on a narrow window), each a row box tinted while it is the current one, the check only on
+ * that one; a name's bracketed words and a voice's quiet line under the name; the default's voice beside "Default";
+ * the whole pop-over scrolls when the window is short, each list inside itself. */
+.fm-popover--voice { overflow-y: auto; overscroll-behavior: contain; }
+.fm-popover--voice .fm-voice-picker { min-height: 0; gap: var(--rhythm-group); }
+.fm-popover--voice .fm-voice-section { gap: var(--rhythm-label); padding: 0; }
+.fm-popover--voice .fm-voice-section:first-child { display: grid; grid-template-columns: 1fr 2fr; align-items: center; }
+.fm-popover--voice .fm-voice-language-trigger,
+.fm-popover--voice .fm-voice-language,
+.fm-popover--voice .fm-voice-fold { min-height: var(--space-8); }
+.fm-popover--voice .fm-voice-languages {
+  max-height: min(calc(var(--space-8) * 6), 26dvh);
+  grid-column: 1 / -1;
+  grid-auto-rows: max-content;
+}
+.fm-popover--voice .fm-voice-voices { min-height: calc(var(--space-8) * 2); }
+.fm-popover--voice .fm-voice-list { max-height: calc(var(--space-8) * 13); grid-auto-rows: max-content; padding: 0; }
+.fm-popover--voice .fm-voice-list .fm-voice-group {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  column-gap: var(--space-2);
+}
+.fm-popover--voice .fm-voice-list .fm-voice-group > .fm-overlay-label {
+  display: flex;
+  min-height: var(--space-8);
+  grid-column: 1 / -1;
+  align-items: center;
+}
+.fm-popover--voice .fm-voice-row { min-height: var(--space-8); gap: 0; padding-left: var(--space-1); border-radius: var(--overlay-item-radius); }
+.fm-popover--voice .fm-voice-row[data-current] { background: var(--overlay-item-hover); }
+.fm-popover--voice .fm-voice-row .fm-voice-pick { align-self: stretch; gap: var(--space-1); padding: var(--space-1); }
+.fm-popover--voice .fm-voice-pick[aria-checked='true'] { background: none; }
+.fm-popover--voice .fm-voice-check:empty { display: none; }
+.fm-popover--voice .fm-voice-row .fm-overlay-item-name { line-height: var(--line-height-snug); overflow-wrap: anywhere; white-space: normal; }
+.fm-popover--voice .fm-voice-row :is(.fm-voice-name-detail, .fm-overlay-item-secondary) {
+  display: block;
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+}
+.fm-popover--voice .fm-voice-list > .fm-voice-row .fm-overlay-item-body { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+.fm-popover--voice .fm-voice-picker > .fm-voice-scope { padding: var(--space-2) 0 0; border-top: var(--overlay-divider); }
+.fm-popover--voice .fm-voice-scope .fm-option-row { min-height: var(--space-8); }
+@media (max-width: 375px) {
+  .fm-popover--voice .fm-voice-list .fm-voice-group { grid-template-columns: minmax(0, 1fr); }
+}

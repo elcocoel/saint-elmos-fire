@@ -6,13 +6,21 @@
 // starts with ("All chats", POST /api/chats/{id}/speech with scope 'all'); a chat's own pick in its chip stays its own.
 // Light or Better sets Fire's speech pipeline as a voice-engine row does (VoiceBoxes.tsx): the row's `select`, or its
 // download when it isn't here yet. The dev edition keeps the full list.
+// The layout approved 20 Dec (voice-boxes.css): Voice ID leads the dialog, and under it, in their own slot
+// (VoiceBoxesInSettings), the English listener and the user's own voices; then How you speak; then this card: Quality,
+// the language add-on, the language (the voice picker's own selector, VoiceLanguagePicker) and the voices in a bounded
+// two-column list (the voice picker's rows, VoiceRow); then the microphone and playback, and Run setup again. A choice
+// and its two options share one line; a row's own line (a download's progress, Parakeet's note) stays the engine's
+// words.
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
-import { Check, Play, Stop } from '@phosphor-icons/react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Check } from '@phosphor-icons/react';
 import type { Download } from '@elmo/first-run/downloads';
 import { turnLanguageAddOn } from '@elmo/first-run/chooser';
 import { OwnVoices } from './OwnVoices';
+import { secondaryOf, VoiceLanguagePicker, VoiceRow } from './ChatVoicePicker';
 import { useChatSpeech, useVoicePreview, voicesFor } from './voice-per-chat';
 import type { VoiceBoxes, VoiceBoxRow } from './VoiceBoxes';
 
@@ -35,19 +43,22 @@ export const ALPHA_VOICE_COPY = {
   parakeet: 'Parakeet',
   addOn: 'Language add-on',
   parakeetLine: 'English only. Other languages keep Standard.',
+  own: 'Your voices',
 } as const;
 
 /** The engine that speaks the user's own recordings is here and chosen. */
 export const speaksOwn = (data: VoiceBoxes): boolean =>
   data.voice === 'chatterbox' && data.boxes.some((row) => row.id === 'chatterbox' && row.installed);
 
-function Row({ chosen, disabled, name, line, onPick, action }: {
+function Row({ chosen, disabled, name, line, onPick, action, describedBy }: {
   chosen: boolean; disabled?: boolean; name: string; line?: string | null; onPick: () => void; action?: ReactNode;
+  /** Its line drawn under the whole choice instead (the English listener's). */ describedBy?: string;
 }) {
   return (
     <div className="fm-voice-box" data-installed="true">
       <div className="fm-voice-box-row">
-        <button type="button" className="fm-voice-box-pick" aria-pressed={chosen} disabled={disabled} onClick={onPick}>
+        <button type="button" className="fm-voice-box-pick" aria-pressed={chosen} disabled={disabled} onClick={onPick}
+          aria-describedby={describedBy}>
           <span className="fm-voice-box-mark" aria-hidden="true">{chosen ? <Check /> : null}</span>
           <span className="fm-voice-box-body">
             <span className="fm-voice-box-head"><span className="fm-voice-box-name">{name}</span></span>
@@ -67,6 +78,7 @@ export function EnglishListener({ data, pending, onPick, onFetch, onCancel, down
   data: VoiceBoxes; pending: boolean; onPick: (pipeline: string) => void; onFetch: (id: string) => void;
   onCancel: (id: string) => void; downloads: readonly Download[]; downloadLine: (download: Download) => string;
 }) {
+  const lineId = useId();
   const standard = data.boxes.find((row) => row.id === 'unified');
   const parakeet = data.boxes.find((row) => row.id === 'parakeet');
   if (!standard || !parakeet || parakeet.locked) return null;
@@ -75,19 +87,21 @@ export function EnglishListener({ data, pending, onPick, onFetch, onCancel, down
   const going = !!download && download.state !== 'ready' && download.state !== 'failed';
   const line = going && download ? downloadLine(download) : parakeet.installed ? ALPHA_VOICE_COPY.parakeetLine
     : parakeet.memoryNote ?? ALPHA_VOICE_COPY.parakeetLine;
+  // The choice and its two options on one line; Parakeet's line (its note, or its download) under them.
   return (
-    <>
+    <div className="fm-alpha-voice-pair fm-alpha-voice-listener">
       <h4 className="fm-alpha-voice-label">{ALPHA_VOICE_COPY.listener}</h4>
       <Row chosen={!onParakeet || !parakeet.installed} disabled={pending} name={ALPHA_VOICE_COPY.standard}
         onPick={() => onPick(standard.select)} />
-      <Row chosen={onParakeet && parakeet.installed} disabled={pending} name={ALPHA_VOICE_COPY.parakeet} line={line}
+      <Row chosen={onParakeet && parakeet.installed} disabled={pending} name={ALPHA_VOICE_COPY.parakeet} describedBy={lineId}
         onPick={() => (parakeet.installed ? onPick(parakeet.select) : onFetch(parakeet.id))}
         action={parakeet.installed ? null : (
           <button type="button" className="fm-voice-box-download" onClick={() => (going ? onCancel(parakeet.id) : onFetch(parakeet.id))}>
             {going ? 'Cancel' : ALPHA_VOICE_COPY.download(parakeet.size)}
           </button>
         )} />
-    </>
+      <p id={lineId} className="fm-voice-box-line fm-alpha-voice-line" aria-live={going ? 'polite' : undefined}>{line}</p>
+    </div>
   );
 }
 
@@ -130,11 +144,13 @@ export function LanguageAddOnRow({ data, onFetch, onCancel, downloads, downloadL
     )} />;
 }
 
-export function AlphaVoice({ data, choices, sessionId, pending, onPick, downloads, onDownload, onCancel, downloadLine, onChanged = () => {} }: {
+export function AlphaVoice({ data, choices, sessionId, pending, onPick, downloads, onDownload, onCancel, downloadLine, onChanged = () => {}, personal = null }: {
   data: VoiceBoxes; choices: readonly VoiceChoice[]; sessionId: string | null | undefined; pending: boolean;
   onPick: (pipeline: string) => void; downloads: readonly Download[]; onDownload: (id: string) => void; onCancel: (id: string) => void;
   downloadLine: (download: Download) => string;
   /** The language add-on was added or taken off: the rows are read again. */ onChanged?: () => void;
+  /** The slot under Voice ID (VoiceBoxesInSettings) for the English listener and the user's own voices; without one
+   *  they lead this card. */ personal?: HTMLElement | null;
 }) {
   const { speech, choose, pending: speechPending, reread } = useChatSpeech(sessionId, data.pipeline, true);
   const preview = useVoicePreview();
@@ -154,55 +170,59 @@ export function AlphaVoice({ data, choices, sessionId, pending, onPick, download
     await choose({ scope: 'all', language: language ?? undefined, voice });
     await choose({ scope: 'chat', voice: null });
   };
+  const mine = (
+    <div className="fm-alpha-voice-layout fm-alpha-voice-personal">
+      <EnglishListener data={data} pending={pending} onPick={onPick} onFetch={fetchChoice} onCancel={onCancel}
+        downloads={downloads} downloadLine={downloadLine} />
+      {speech && language && speaksOwn(data) ? (
+        <div className="fm-alpha-voice-own">
+          <h4 className="fm-alpha-voice-label">{ALPHA_VOICE_COPY.own}</h4>
+          <OwnVoices languages={speech.languages} language={language} onAdded={reread} />
+        </div>
+      ) : null}
+    </div>
+  );
   return (
     <section className="settings-card fm-voice-boxes fm-alpha-voice" aria-label={ALPHA_VOICE_COPY.title}>
-      <div className="settings-card__header">
-        <div className="settings-card__title"><span>{ALPHA_VOICE_COPY.title}</span></div>
-      </div>
       <div className="settings-card__body fm-voice-boxes-body">
-        <h4 className="fm-alpha-voice-label">{ALPHA_VOICE_COPY.language}</h4>
-        {speech ? (
-          <div className="fm-alpha-voice-languages" role="radiogroup" aria-label={ALPHA_VOICE_COPY.language}>
-            {speech.languages.map((row) => (
-              <button key={row.code} type="button" className="fm-chip-toggle" role="radio" aria-checked={row.code === language}
-                aria-pressed={row.code === language} disabled={speechPending} onClick={() => void choose({ scope: 'all', language: row.code })}>
-                {row.native}
-              </button>
-            ))}
+        {personal ? createPortal(mine, personal) : mine}
+        <div className="fm-alpha-voice-layout">
+          <div className="fm-alpha-voice-pair">
+            <h4 className="fm-alpha-voice-label">{ALPHA_VOICE_COPY.quality}</h4>
+            {choices.map((choice) => {
+              const row = rowOf(choice);
+              if (!row) return null;
+              const download = row.installed ? null : downloads.find((d) => d.id === row.id) ?? null;
+              const going = !!download && download.state !== 'ready' && download.state !== 'failed';
+              const line = going && download ? downloadLine(download) : row.installed ? null : row.memoryNote ?? null;
+              return <Row key={choice.id} chosen={row.selected && row.installed} disabled={pending} name={choice.label} line={line}
+                onPick={() => (row.installed ? onPick(row.select) : fetchChoice(row.id))}
+                action={row.installed ? null : (
+                  <button type="button" className="fm-voice-box-download" onClick={() => (going ? onCancel(row.id) : fetchChoice(row.id))}>
+                    {going ? 'Cancel' : ALPHA_VOICE_COPY.download(row.size)}
+                  </button>
+                )} />;
+            })}
           </div>
-        ) : <p className="fm-voice-box-line">{ALPHA_VOICE_COPY.noChat}</p>}
-        <LanguageAddOnRow data={data} onFetch={onDownload} onCancel={onCancel} downloads={downloads} downloadLine={downloadLine}
-          onChanged={() => { reread(); onChanged(); }} />
-        <h4 className="fm-alpha-voice-label">{ALPHA_VOICE_COPY.quality}</h4>
-        {choices.map((choice) => {
-          const row = rowOf(choice);
-          if (!row) return null;
-          const download = row.installed ? null : downloads.find((d) => d.id === row.id) ?? null;
-          const going = !!download && download.state !== 'ready' && download.state !== 'failed';
-          const line = going && download ? downloadLine(download) : row.installed ? null : row.memoryNote ?? null;
-          return <Row key={choice.id} chosen={row.selected && row.installed} disabled={pending} name={choice.label} line={line}
-            onPick={() => (row.installed ? onPick(row.select) : fetchChoice(row.id))}
-            action={row.installed ? null : (
-              <button type="button" className="fm-voice-box-download" onClick={() => (going ? onCancel(row.id) : fetchChoice(row.id))}>
-                {going ? 'Cancel' : ALPHA_VOICE_COPY.download(row.size)}
-              </button>
-            )} />;
-        })}
-        <EnglishListener data={data} pending={pending} onPick={onPick} onFetch={fetchChoice} onCancel={onCancel}
-          downloads={downloads} downloadLine={downloadLine} />
-        <h4 className="fm-alpha-voice-label">{ALPHA_VOICE_COPY.voice}</h4>
-        {voices.length ? voices.map((voice) => (
-          <Row key={voice.id} chosen={voice.id === speech?.default.voice} disabled={speechPending} name={voice.name}
-            line={voice.description || null} onPick={() => void pickVoice(voice.id)}
-            action={(
-              <button type="button" className="fm-overlay-control fm-voice-play" aria-pressed={preview.playing === voice.id}
-                aria-label={preview.playing === voice.id ? ALPHA_VOICE_COPY.stop(voice.name) : ALPHA_VOICE_COPY.play(voice.name)}
-                onClick={() => preview.toggle(voice.id)}>
-                {preview.playing === voice.id ? <Stop aria-hidden="true" /> : <Play aria-hidden="true" />}
-              </button>
-            )} />
-        )) : <p className="fm-voice-box-line">{!speech ? null : unspoken ? ALPHA_VOICE_COPY.noVoice : ALPHA_VOICE_COPY.noVoices}</p>}
-        {speech && language && speaksOwn(data) ? <OwnVoices languages={speech.languages} language={language} onAdded={reread} /> : null}
+          <LanguageAddOnRow data={data} onFetch={onDownload} onCancel={onCancel} downloads={downloads} downloadLine={downloadLine}
+            onChanged={() => { reread(); onChanged(); }} />
+          {speech ? (
+            <VoiceLanguagePicker speech={speech} language={language ?? ''} pending={speechPending}
+              onChoose={(code) => void choose({ scope: 'all', language: code })} />
+          ) : <p className="fm-voice-box-line">{ALPHA_VOICE_COPY.noChat}</p>}
+          <div className="fm-alpha-voice-catalogue">
+            <h4 className="fm-alpha-voice-label">{ALPHA_VOICE_COPY.voice}</h4>
+            {voices.length ? (
+              <div className="fm-alpha-voice-voices" role="radiogroup" aria-label={ALPHA_VOICE_COPY.voice}>
+                {voices.map((voice) => (
+                  <VoiceRow key={voice.id} voice={voice} label={voice.name} secondary={secondaryOf(voice, true)}
+                    current={voice.id === speech?.default.voice} playing={preview.playing === voice.id} disabled={speechPending}
+                    onChoose={() => void pickVoice(voice.id)} onPlay={() => preview.toggle(voice.id)} />
+                ))}
+              </div>
+            ) : <p className="fm-voice-box-line">{!speech ? null : unspoken ? ALPHA_VOICE_COPY.noVoice : ALPHA_VOICE_COPY.noVoices}</p>}
+          </div>
+        </div>
       </div>
     </section>
   );

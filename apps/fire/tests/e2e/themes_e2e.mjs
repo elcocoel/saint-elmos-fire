@@ -142,7 +142,7 @@ try {
   check('the other app has the made theme', !!inOther);
   const menuOpened = await other.getByRole('button', { name: 'Appearance', exact: true })
     .click({ timeout: 10_000 }).then(() => true, () => false);
-  const themes = other.getByRole('menu', { name: 'Appearance' }).getByRole('menuitemradio');
+  const themes = other.getByRole('menu', { name: 'Appearance' }).locator('[data-theme-choice]');
   const item = themes.filter({ hasText: 'Coca-Cola' });
   const inMenu = menuOpened && await item.waitFor({ timeout: 5_000 }).then(() => true, () => false);
   check('the other app’s theme menu lists it after the shipped themes', inMenu && (await themes.last().textContent()).trim() === 'Coca-Cola');

@@ -13,16 +13,18 @@ import { OrcaQueuedMessageCard } from '../src/orca/components/native-chat/queue/
 import { OrcaQueuedMessageList } from '../src/orca/components/native-chat/queue/OrcaQueuedMessageList.tsx';
 import { AppPermissionList, ModelPanel, PermissionModeList } from '../src/orca/components/native-chat/ChatSettingsPicker.tsx';
 
-/** The labels of the drawn buttons an agent could still press. */
+/** The labels of the drawn buttons an agent could still press, and the choices of the selects it could still set. */
 function openToAgents(element: React.ReactElement): string[] {
   let r!: TestRenderer.ReactTestRenderer;
   act(() => { r = TestRenderer.create(element, { createNodeMock: () => ({ getBoundingClientRect: () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }),
     scrollWidth: 0, clientWidth: 0, scrollHeight: 0, style: {}, value: '', closest: () => null, focus() {}, setSelectionRange() {}, addEventListener() {}, removeEventListener() {} }) }); });
   const marked = (n: TestRenderer.ReactTestInstance | null): boolean => !!n && (n.props['data-surface-human-only'] === '' || marked(n.parent));
   const words = (n: TestRenderer.ReactTestInstance | string): string => typeof n === 'string' ? n : n.children.map(words).join('');
-  const buttons = r.root.findAll((n) => n.type === 'button');
+  const buttons = r.root.findAll((n) => n.type === 'button' || n.type === 'select');
   assert.ok(buttons.length > 0);
-  const open = buttons.filter((b) => !marked(b)).map((b) => words(b) || String(b.props['aria-label']));
+  // A select's choices are each one an agent could set (controls.setValue).
+  const open = buttons.filter((b) => !marked(b)).flatMap((b) => b.type === 'select'
+    ? b.findAllByType('option').map((o) => words(o)) : [words(b) || String(b.props['aria-label'])]);
   act(() => r.unmount());
   return open;
 }

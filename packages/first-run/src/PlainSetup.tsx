@@ -101,7 +101,11 @@ export function SetupLine({ onCopied }: { onCopied?: () => void }) {
     <h3 className="fr-band-title">{PLAIN_COPY.useAi}</h3>
     <p className="fr-band-line">{SETUP_LINE}</p>
     <button type="button" className="fm-overlay-control fm-overlay-control--prominent fm-overlay-control--primary" onClick={() => void copy()}>
-      {copied ? <><Check aria-hidden="true" />{PLAIN_COPY.copied}</> : PLAIN_COPY.copy}</button>
+      <span className="fr-copy-labels">
+        <span aria-hidden={!!copied}>{PLAIN_COPY.copy}</span>
+        <span aria-hidden={!copied}><Check aria-hidden="true" />{PLAIN_COPY.copied}</span>
+      </span>
+    </button>
     {copied === false && <p className="fr-band-note fr-error" role="alert">{PLAIN_COPY.notCopied}</p>}
   </section>;
 }

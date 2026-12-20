@@ -13,8 +13,8 @@
 // "Cancel"; then the first run's words for the steps after (Waiting, Checking, Setting up); a failure is the engine's
 // own words on the line, and the button downloads again. One queue per engine, so a download the first run started
 // shows here too. Once it lands the rows are read again, and the box is there to pick.
-// Fire's settings section is lifted, so nothing in its markup changes: the list is portalled in front of Fire's card and
-// the card is hidden by an attribute (voice-boxes.css, imported by each door's main.tsx). Picking a row sets Fire's own speech pipeline preference, so the
+// Fire's settings section is lifted, so nothing in its markup changes: the list is portalled in front of Fire's card (alpha's
+// English listener and own voices into a second slot, right under Voice ID) and the card is hidden by an attribute (voice-boxes.css, imported by each door's main.tsx). Picking a row sets Fire's own speech pipeline preference, so the
 // voice reopens on the new box as before (useSwitchBoardVM modification 15).
 'use client';
 
@@ -263,8 +263,9 @@ export function VoiceBoxesInSettings({ pipeline, onPipelineChange, sessionId }: 
   sessionId?: string | null;
 }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
-  /** Alpha's Voice page leads the dialog (language, quality, voice, then how the microphone listens). */
-  const [first, setFirst] = useState(false);
+  /** Alpha's Voice page: its English listener and the user's own voices go in a slot under Voice ID. */
+  const [alpha, setAlpha] = useState(false);
+  const [personal, setPersonal] = useState<HTMLElement | null>(null);
   const [data, setData] = useState<VoiceBoxes | null>(null);
   const [pending, setPending] = useState(false);
   const [reads, setReads] = useState(0);
@@ -278,13 +279,12 @@ export function VoiceBoxesInSettings({ pipeline, onPipelineChange, sessionId }: 
       const stack = document.querySelector(STACK);
       const card = stack ? pipelineCard(stack) : null;
       setHost((current) => {
-        if (current && card && (first ? stack?.firstElementChild === current : current.nextElementSibling === card)) return current;
+        if (current && card && current.nextElementSibling === card) return current;
         current?.remove();
         if (!card || !stack) return null;
         const next = document.createElement('div');
         next.className = 'fm-voice-boxes-host';
-        if (first) stack.prepend(next);
-        else card.before(next);
+        card.before(next);
         return next;
       });
     };
@@ -301,7 +301,40 @@ export function VoiceBoxesInSettings({ pipeline, onPipelineChange, sessionId }: 
         return null;
       });
     };
-  }, [first]);
+  }, []);
+
+  // Alpha's slot right under Voice ID, in the same stack (only its own children are watched).
+  useLayoutEffect(() => {
+    const stack = host?.parentElement;
+    if (!stack || !alpha) return;
+    let frame = 0;
+    const attach = () => {
+      frame = 0;
+      const voiceId = stack.querySelector(':scope > .se-voice-id-settings');
+      setPersonal((current) => {
+        if (current && voiceId && current.previousElementSibling === voiceId) return current;
+        current?.remove();
+        if (!voiceId) return null;
+        const next = document.createElement('div');
+        next.className = 'fm-voice-personal-host';
+        voiceId.after(next);
+        return next;
+      });
+    };
+    attach();
+    const watcher = new MutationObserver(() => {
+      if (!frame) frame = requestAnimationFrame(attach);
+    });
+    watcher.observe(stack, { childList: true });
+    return () => {
+      watcher.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+      setPersonal((current) => {
+        current?.remove();
+        return null;
+      });
+    };
+  }, [host, alpha]);
 
   // Fire's card stays in its place, hidden, while the list stands in for it.
   useLayoutEffect(() => {
@@ -320,7 +353,7 @@ export function VoiceBoxesInSettings({ pipeline, onPipelineChange, sessionId }: 
       (next) => {
         if (!live) return;
         setData(next);
-        setFirst(next.edition === 'alpha' && !!next.voiceChoices?.length);
+        setAlpha(next.edition === 'alpha' && !!next.voiceChoices?.length);
         setPending(false);
       },
       () => live && setPending(false),
@@ -339,7 +372,8 @@ export function VoiceBoxesInSettings({ pipeline, onPipelineChange, sessionId }: 
   if (data.edition === 'alpha' && data.voiceChoices?.length) {
     return createPortal(
       <AlphaVoice data={data} choices={data.voiceChoices} sessionId={sessionId} pending={pending} onPick={pick}
-        downloads={downloads} onDownload={(id) => void start(id)} onCancel={(id) => void cancel(id)} downloadLine={downloadLine} onChanged={reread} />,
+        downloads={downloads} onDownload={(id) => void start(id)} onCancel={(id) => void cancel(id)} downloadLine={downloadLine} onChanged={reread}
+        personal={personal} />,
       host,
     );
   }

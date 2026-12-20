@@ -296,6 +296,85 @@
 .fm-switch-cancel:hover:not(:disabled) { background: var(--overlay-item-hover); color: var(--text-primary); }
 .fm-switch-cancel:disabled { opacity: var(--opacity-disabled); cursor: progress; }
 
+/* The model popover's layout (approved 20 Dec): a 32px row rhythm for the rail's tabs, the search and the rows; the
+   list nine rows high, scrolling inside itself, and the switcher's body as tall whichever agent it shows; the check slot
+   leads each row, a long name wraps; the current model's row tinted, its own settings after its name as compact selects
+   (OptionSelect), wrapping under the name on a narrow window. */
+.fm-popover--model { overflow: auto; }
+.fm-popover--model .fm-agent-rail { gap: var(--space-1); padding: 0 var(--space-2) 0 0; }
+.fm-popover--model .fm-agent-rail-tab { width: var(--space-8); height: var(--space-8); }
+.fm-popover--model .fm-agent-pane { padding-left: var(--space-3); }
+.fm-popover--model .fm-agent-switcher-body {
+  height: calc(var(--space-8) * 10 + var(--space-3));
+  min-height: min(calc(var(--space-8) * 6 + var(--space-2)), 38dvh);
+}
+.fm-popover--model .fm-model-choice { min-height: 0; }
+.fm-popover--model .fm-model-search { height: calc(var(--space-8) + var(--space-1)); padding: 0 var(--space-2); }
+.fm-popover--model .fm-model-list {
+  max-height: calc(var(--space-8) * 9);
+  grid-auto-rows: max-content;
+  padding: 0;
+  overscroll-behavior: contain;
+}
+.fm-popover--model .fm-model-row { min-width: 0; min-height: var(--space-8); gap: var(--space-1); }
+.fm-popover--model .fm-model-row .fm-model-item {
+  align-self: stretch;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+}
+.fm-popover--model .fm-model-item-check { order: -1; }
+.fm-popover--model .fm-model-item-label { line-height: var(--line-height-snug); overflow-wrap: anywhere; white-space: normal; }
+.fm-popover--model .fm-model-row[data-current] { padding-right: var(--space-1); background: var(--overlay-item-hover); }
+.fm-popover--model .fm-model-row[data-current] .fm-model-item { min-height: var(--space-8); font-weight: var(--font-weight-semibold); }
+.fm-model-controls { display: flex; flex: none; align-items: center; gap: var(--space-1); }
+.fm-option-row.fm-model-controls { justify-content: flex-end; }
+.fm-model-option {
+  position: relative;
+  display: grid;
+  padding: var(--space-1) var(--space-2);
+  border-radius: calc(var(--overlay-item-radius) - var(--space-1) / 2);
+  background: var(--overlay-surface);
+  cursor: pointer;
+}
+.fm-model-option:hover { background: var(--overlay-item-hover); }
+.fm-model-option:focus-within { box-shadow: var(--shadow-ring); }
+.fm-model-option select {
+  padding: 0 var(--space-4) 0 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: var(--type-item);
+  line-height: var(--line-height-snug);
+  appearance: none;
+  cursor: pointer;
+}
+.fm-model-option select:focus-visible { box-shadow: none; } /* the ring is the label's (:focus-within) */
+.fm-model-option select:disabled { opacity: var(--opacity-disabled); cursor: progress; }
+.fm-model-option option { background: var(--background); color: var(--text-primary); }
+.fm-model-option svg {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--space-1) * 1.5);
+  width: var(--icon-md);
+  height: var(--icon-md);
+  color: var(--text-secondary);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+@media (min-width: 375px) and (max-width: 413px) {
+  .fm-popover--model .fm-agent-pane { padding-left: var(--space-2); }
+  .fm-popover--model .fm-model-option { padding-inline: var(--space-1); }
+  .fm-popover--model .fm-model-option svg { right: var(--space-1); }
+  .fm-popover--model .fm-model-row[data-current] .fm-model-item { padding-inline-end: 0; }
+}
+@media (max-width: 374px) {
+  .fm-popover--model .fm-agent-pane { padding-left: var(--space-2); }
+  .fm-popover--model .fm-model-row[data-current] { flex-wrap: wrap; gap: 0; }
+  .fm-popover--model .fm-model-row[data-current] .fm-model-item { flex-basis: 100%; }
+  .fm-popover--model .fm-model-row .fm-model-controls { flex-wrap: wrap; padding: 0 0 var(--space-1) var(--space-5); }
+}
+
 /* The CLI update section at the top of a model list (NativeChatModelCliUpdatePrompt): one heading line with its
    button, then the models the user's CLI is too old to offer, quiet and not selectable. */
 .fm-cli-update { display: grid; flex: none; gap: var(--rhythm-label); padding: var(--space-1); border-bottom: var(--overlay-divider); }

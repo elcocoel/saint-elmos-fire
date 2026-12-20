@@ -55,11 +55,15 @@
 .fr-panel[data-plain] .fr-action-note { grid-row: 1; grid-column: 1; justify-self: start; }
 .fr-panel[data-plain] .fr-actions { grid-row: 1; grid-column: 2; justify-content: end; }
 .fr-panel[data-plain] .fr-actions .fr-later { margin-inline-end: 0; }
-.fr-band { display: grid; flex: none; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: var(--rhythm-group) var(--space-2); padding: var(--space-5) var(--fr-inset) var(--fr-inset); border-bottom: var(--overlay-divider); }
+.fr-band { display: grid; flex: none; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: var(--space-2); padding: var(--space-4) var(--fr-inset); border-bottom: var(--overlay-divider); }
 .fr-band > * { margin: 0; }
-.fr-band-title { grid-column: 1 / -1; color: var(--text-primary); font: var(--type-heading); text-wrap: balance; }
+.fr-band-title { grid-column: 1 / -1; color: var(--text-primary); font: var(--type-section); text-wrap: pretty; }
 .fr-band-line { display: grid; align-items: center; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--overlay-item-hover); color: var(--text-primary); font: var(--type-ui); overflow-wrap: anywhere; user-select: text; }
 .fr-band > button { height: 100%; min-width: calc(var(--space-12) * 2 + var(--space-8)); }
+/* Let the longer label and its check set the width before the first press. */
+.fr-copy-labels { display: inline-grid; place-items: center; gap: inherit; }
+.fr-copy-labels > span { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: inherit; white-space: nowrap; }
+.fr-copy-labels > [aria-hidden='true'] { visibility: hidden; }
 .fr-band-note { grid-column: 1 / -1; font: var(--type-item-secondary); }
 .fr-middle { flex: 1; }
 .fr-middle > .fm-scroll-in { height: 100%; }
@@ -532,14 +536,8 @@ html[data-fr-selecting] .fr-language-tiles .fm-chip-toggle[data-tip]::after { di
   .fr-quad[data-area='machine'] > .fr-quad-body { flex: none; height: auto; }
 }
 @container (max-width: 40rem) {
-  .fr-band { grid-template-columns: minmax(0, 1fr); padding-block: var(--fr-inset); }
+  .fr-band { grid-template-columns: minmax(0, 1fr); }
   .fr-band > button { height: auto; }
-}
-@container (max-height: 40rem) {
-  .fr-band { gap: var(--space-2); padding-block: var(--space-3); }
-}
-@container (max-width: 40rem) and (max-height: 40rem) {
-  .fr-band-title { font: var(--type-section); }
 }
 /* CSS container conditions use literals. Match the token layer's compact and float widths. */
 @container (max-width: 48rem) {

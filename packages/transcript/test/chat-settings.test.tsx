@@ -284,7 +284,7 @@ test('popover: above the trigger, aligned start, centre or end, kept 8px inside 
 
 // ── the model picker ───────────────────────────────────────────────────────
 
-test('model: search, models with their line, Effort and Speed; picks write, the current value does not', () => {
+test('model: search, the models, the current one with its Effort and Speed on its row; picks write, the current value does not', () => {
   const sets: [string, string][] = [];
   let closed = 0;
   let renderer!: TestRenderer.ReactTestRenderer;
@@ -293,18 +293,36 @@ test('model: search, models with their line, Effort and Speed; picks write, the 
   });
   const root = renderer.root;
   assert.ok(root.findByProps({ type: 'search' }));
-  assert.match(texts(root), /Effort/);
-  assert.match(texts(root), /Speed/);
+  const row = root.find((n) => n.props.className === 'fm-model-row' && n.props['data-current'] === 'true');
+  assert.match(texts(row), /Opus 5\.5/);
+  const effort = row.findByProps({ 'aria-label': 'Effort' });
+  const speed = row.findByProps({ 'aria-label': 'Speed' });
+  assert.deepEqual(effort.findAllByType('option').map((o) => texts(o)), ['Low', 'High', 'Extra high']);
+  assert.deepEqual(speed.findAllByType('option').map((o) => texts(o)), ['Standard', 'Fast']);
+  assert.deepEqual([effort.props.value, speed.props.value], ['xhigh', 'false']);
+  assert.equal(root.findAll((n) => n.props.className === 'fm-option-rows').length, 0, 'no rows under the list');
   act(() => buttonWith(root, 'Opus 5.5').props.onClick()); // current: nothing written
   act(() => buttonWith(root, 'Sonnet 5.5').props.onClick());
   assert.equal(closed, 0, 'a model pick keeps the list open');
-  act(() => buttonWith(root, 'XHigh').props.onClick()); // current: nothing written, closes
-  act(() => buttonWith(root, 'High').props.onClick());
-  act(() => buttonWith(root, 'Fast').props.onClick());
+  act(() => effort.props.onChange({ target: { value: 'xhigh' } })); // current: nothing written, closes
+  act(() => effort.props.onChange({ target: { value: 'high' } }));
+  act(() => speed.props.onChange({ target: { value: 'true' } }));
   assert.deepEqual(sets, [['model', 'claude-sonnet-5-5'], ['effort', 'high'], ['fastMode', 'true']]);
   assert.equal(closed, 2, 'an effort pick closes the picker');
-  const levels = root.findAll((n) => n.type === 'button' && n.props.role === 'radio' && n.props.title && !String(n.props.title).startsWith('claude'));
-  assert.deepEqual(levels.map((l) => texts(l)), ['Low', 'High', 'XHigh', 'Standard', 'Fast']);
+  // Only the current model's row carries its settings.
+  assert.equal(root.findAllByType('select').length, 2);
+});
+
+test('model: a write in flight disables its select; a level the model does not offer shows as a dash', () => {
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(<ModelPanel options={{ ...CLAUDE, effort: 'max' }} pending="effort" onSet={() => {}} onClose={() => {}} />);
+  });
+  const effort = renderer.root.findByProps({ 'aria-label': 'Effort' });
+  assert.equal(effort.props.disabled, true);
+  assert.equal(effort.props.value, '');
+  assert.equal(texts(effort.findAllByType('option')[0]!), '—');
+  assert.equal(renderer.root.findByProps({ 'aria-label': 'Speed' }).props.disabled, false);
 });
 
 test('model: no Effort or Speed rows for a model without them; search filters; a write in flight disables', () => {

@@ -1484,8 +1484,10 @@ test('alpha: the line is the same whatever is chosen, and the setup it begins sh
   const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: async (text: string) => { copied.push(text); } } } });
   const press = async () => act(async () => { await band().findByType('button').props.onClick(); });
+  const copyLabel = () => band().findAll((n: TestRenderer.ReactTestInstance) => n.type === 'span' && n.props['aria-hidden'] === false).map(texts);
+  assert.deepEqual(copyLabel(), [PLAIN_COPY.copy]);
   await press();
-  assert.match(texts(band()), /Copied/);
+  assert.deepEqual(copyLabel(), [PLAIN_COPY.copied]);
   await act(async () => { root.find((n) => n.props['data-voice-choice'] === 'light').props.onClick(); });
   await act(async () => { tickOf(root).props.onChange(); });
   await press();

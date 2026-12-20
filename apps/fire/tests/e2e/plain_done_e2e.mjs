@@ -43,8 +43,11 @@ try {
   check('setup opens by itself, with Echo to connect', await shown(connect, 45_000));
   await page.waitForTimeout(1500);
   const setupAsked = () => asked.filter((line) => /^\/api\/(homes|voice-boxes|first-run)\//.test(line));
-  check('before the press: Echo is not connected, and the page has asked for nothing',
-    (await api('/api/homes')).homes.find((home) => home.id === 'echo').state === 'available' && setupAsked().length === 0, setupAsked().join(' '));
+  // The rail reports which apps are on screen, even during setup. A click on that route
+  // carries an extra "clicked" field and must still fail this check.
+  const beforePress = setupAsked().filter((line) => !/^\/api\/homes\/front \{"apps":\["[^"]+"(?:,"[^"]+")*\]\}$/.test(line));
+  check('before the press: Echo is not connected and no connection or setup was requested',
+    (await api('/api/homes')).homes.find((home) => home.id === 'echo').state === 'available' && beforePress.length === 0, beforePress.join(' '));
   await connect.click();
   check('Echo’s row says Connected, with no button', await shown(echo.locator('[data-state="connected"]'), 30_000) && await echo.locator('button').count() === 0,
     await echo.innerText());

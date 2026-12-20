@@ -102,3 +102,156 @@
 .fm-own-voice-file { overflow-wrap: anywhere; }
 .fm-own-voice-form > label { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
 .fm-own-voice-form > input { min-width: 0; height: var(--overlay-control-height); padding: 0 var(--space-2); border: 0; border-radius: var(--overlay-item-radius); color: var(--type-item-tone); font: var(--type-item); }
+
+/* ── Voice settings, the layout approved 20 Dec (the dialog the orb's gear opens; full Settings is not touched) ──
+ * One column of chapters split by the overlay divider: Voice ID (its switch and Manage on one line), then alpha's slot
+ * under it (the English listener, the user's own voices), How you speak (three across), the voice card (Quality, the
+ * language add-on, the language, the voices in a bounded two-column list), and last the microphone and playback with
+ * Run setup again beside them. A choice and its two options share one line. 32px rows; the chosen option in the
+ * accent's tint. Narrow (a 415px dialog and under): one option per line, Run setup again under the audio. */
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface {
+  --overlay-width-panel: min(calc(var(--overlay-width-window) + var(--space-2)), var(--se-surface-width));
+}
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .se-settings-section-projection-content { container-type: inline-size; }
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .voice-settings-card-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: start;
+}
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .voice-settings-card-stack > * { min-width: 0; grid-column: 1 / -1; }
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .voice-settings-card-stack > * + * { margin: 0 !important; padding: 0; }
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .voice-settings-card-stack
+  > :is(.se-voice-settings-section:not(.se-voice-id-settings), .fm-voice-boxes-host, .voice-device-settings, .fm-setup-again-host) {
+  margin-top: var(--space-2) !important;
+  padding-top: var(--space-2);
+  border-top: var(--overlay-divider) !important;
+}
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .voice-settings-card-stack > .voice-device-settings { grid-column: 1; }
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .voice-settings-card-stack > .fm-setup-again-host { display: flex; grid-column: 2; align-self: stretch; }
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .fm-setup-again {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: end;
+  padding-inline-end: var(--space-2);
+}
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .fm-setup-again > .settings-card__header { display: none; }
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .voice-settings-card-stack .settings-card__header { padding-block: var(--space-1); }
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface :is(.se-voice-id-settings, .voice-device-settings) .settings-card__header,
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .se-voice-id-settings .settings-field:last-child .settings-field__copy { display: none; }
+
+/* a field: its name and line, its control on the same line */
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .voice-settings-card-stack .settings-field {
+  display: flex;
+  min-height: var(--space-6);
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding-block: var(--space-1);
+}
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .voice-settings-card-stack .settings-field__control { width: auto; flex: none; }
+/* Voice ID: its switch and Manage Voice ID on one line; anything else it shows (the strictness, an error) under them */
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .se-voice-id-settings > .settings-card__body {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .se-voice-id-settings > .settings-card__body > :not(.settings-field:first-child, .settings-field:last-child) { grid-column: 1 / -1; }
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .se-voice-id-settings .settings-field:first-child { gap: var(--space-2); }
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .se-voice-id-settings .settings-field:first-child .settings-field__label { font-weight: var(--font-weight-semibold); }
+
+/* How you speak: three across, each its glyph, name and line */
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .voice-settings-card-stack > .se-voice-settings-section:not(.se-voice-id-settings) > .settings-card__body {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .voice-settings-card-stack > .se-voice-settings-section .settings-card__body > button {
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .voice-settings-card-stack > .se-voice-settings-section .settings-card__body > button[aria-pressed='true'] {
+  background: var(--accent-subtle);
+  box-shadow: none;
+}
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .se-voice-settings-mode-copy { min-width: 0; }
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .se-voice-settings-mode-copy small { white-space: normal; }
+
+/* the voice card and the slot under Voice ID */
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .fm-voice-personal-host { padding: 0; border: 0; }
+.fm-alpha-voice-layout { display: grid; gap: var(--space-1); }
+.fm-alpha-voice-personal { gap: var(--space-2); }
+.fm-alpha-voice-personal:not(:empty) { padding-top: var(--space-2); }
+.fm-alpha-voice-layout .fm-alpha-voice-label {
+  margin: 0;
+  padding-inline: var(--space-2);
+  color: var(--overlay-label-tone);
+  font: var(--overlay-label);
+  letter-spacing: normal;
+}
+/* a choice and its two options: the label, then one option per column; a line under them all */
+.fm-alpha-voice-pair,
+.fm-alpha-voice-layout .fm-voice-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: var(--space-1);
+}
+.fm-alpha-voice-layout .fm-voice-section { padding: 0; }
+.fm-alpha-voice-layout .fm-voice-section > .fm-overlay-label { padding: 0 var(--space-2); color: var(--overlay-label-tone); font: var(--overlay-label); }
+.fm-alpha-voice-layout .fm-voice-language-trigger { min-height: var(--space-8); grid-column: span 2; }
+.fm-alpha-voice-layout .fm-voice-languages { max-height: calc(var(--space-8) * 5); grid-column: 1 / -1; }
+.fm-alpha-voice-layout .fm-voice-language { min-height: var(--space-8); }
+.fm-alpha-voice-pair > .fm-alpha-voice-line { grid-column: 1 / -1; margin: 0; padding-inline: var(--space-2); }
+.fm-alpha-voice-layout .fm-voice-box-pick { min-height: var(--space-8); align-items: center; padding: var(--space-1) var(--space-2); }
+.fm-alpha-voice-layout .fm-voice-box-mark { order: 1; flex: none; margin: 0; }
+.fm-alpha-voice-layout .fm-voice-box-body { flex: 1; }
+.fm-alpha-voice-layout .fm-voice-box-pick[aria-pressed='true'] { background: var(--accent-subtle); color: var(--accent-text); }
+/* the user's own voices: the label, then Add a voice and Show in folder on its line; the form for a new one under it */
+.fm-alpha-voice-own,
+.fm-alpha-voice-own .fm-own-voice-buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1); }
+.fm-alpha-voice-own .fm-own-voices { padding: var(--space-1) var(--space-2); }
+.fm-alpha-voice-own .fm-own-voices:has(form) { flex-basis: 100%; }
+/* the voices: two columns of the voice picker's rows, four lines high and a part of the next (three on a short
+ * window), scrolling inside themselves */
+.fm-alpha-voice-catalogue { display: grid; gap: var(--space-1); }
+.fm-alpha-voice-voices {
+  display: grid;
+  max-height: clamp(calc(var(--space-8) * 3 + var(--space-1) * 2), calc(100dvh - var(--space-12) * 12.5 - var(--space-1) / 2), calc(var(--space-8) * 4.5 + var(--space-1) * 3.5));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  gap: var(--space-1) var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.fm-alpha-voice-voices .fm-voice-row { min-height: var(--space-8); gap: 0; padding-left: var(--space-1); border-radius: var(--overlay-item-radius); }
+.fm-alpha-voice-voices .fm-voice-row[data-current] { background: var(--accent-subtle); color: var(--accent-text); }
+.fm-alpha-voice-voices .fm-voice-row .fm-voice-pick { align-self: stretch; gap: var(--space-1); padding: var(--space-1); }
+.fm-alpha-voice-voices .fm-voice-pick[aria-checked='true'] { background: none; color: inherit; }
+.fm-alpha-voice-voices .fm-voice-check:empty { display: none; }
+.fm-alpha-voice-voices .fm-voice-row .fm-overlay-item-name { line-height: var(--line-height-snug); overflow-wrap: anywhere; white-space: normal; }
+.fm-alpha-voice-voices .fm-voice-row :is(.fm-voice-name-detail, .fm-overlay-item-secondary) {
+  display: block;
+  color: var(--type-item-secondary-tone);
+  font: var(--type-item-secondary);
+}
+
+@container (max-width: 415px) {
+  .se-floating-surface.settings-popup-surface.se-voice-settings-surface .voice-settings-card-stack > .se-voice-settings-section:not(.se-voice-id-settings) > .settings-card__body { grid-template-columns: minmax(0, 1fr); }
+  .se-floating-surface.settings-popup-surface.se-voice-settings-surface .voice-settings-card-stack > .se-voice-settings-section .settings-card__body > button { padding: var(--space-1) var(--space-2); }
+  .se-floating-surface.settings-popup-surface.se-voice-settings-surface .voice-settings-card-stack > :is(.voice-device-settings, .fm-setup-again-host) { grid-column: 1 / -1; }
+  .se-floating-surface.settings-popup-surface.se-voice-settings-surface .fm-setup-again { justify-content: space-between; }
+  .se-floating-surface.settings-popup-surface.se-voice-settings-surface .fm-setup-again > .settings-card__header { display: flex; }
+  .fm-alpha-voice-pair,
+  .fm-alpha-voice-layout .fm-voice-section { grid-template-columns: minmax(0, 1.1fr) repeat(2, minmax(0, 1fr)); }
+  .fm-alpha-voice-layout .fm-voice-box-pick { gap: var(--space-1); }
+}
+@container (max-width: 325px) {
+  .fm-alpha-voice-voices { grid-template-columns: minmax(0, 1fr); }
+  .fm-alpha-voice-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fm-alpha-voice-pair > .fm-alpha-voice-label { grid-column: 1 / -1; }
+}

@@ -65,11 +65,14 @@ test("another agent's pane: a model pick waits for the next message and stays op
   await act(async () => sonnet.props.onClick());
   assert.deepEqual(picks, [{ agent: 'claude', options: { model: 'sonnet' }, modelLabel: 'Sonnet 5.5' }]);
   assert.equal(closed, 0);
-  // With Opus picked, its efforts show; a level closes the picker.
+  // With Opus picked, its efforts show on its row; a level closes the picker.
   act(() => root.update(<PickedAgentPanel agent="claude" models={MODELS} pick={PICK} busy={false}
     onPick={async (request) => { picks.push(request); }} onClose={() => { closed += 1; }} />));
-  const low = root.root.findAll((n) => n.type === 'button' && texts(n) === 'Low')[0]!;
-  await act(async () => low.props.onClick());
+  const row = root.root.find((n) => n.props.className === 'fm-model-row' && n.props['data-current'] === 'true');
+  assert.match(texts(row), /Opus 5\.5/);
+  const effort = row.findByProps({ 'aria-label': 'Effort' });
+  assert.deepEqual(effort.findAllByType('option').map((o) => texts(o)), ['Low', 'High']);
+  await act(async () => effort.props.onChange({ target: { value: 'low' } }));
   assert.deepEqual(picks.at(-1), { agent: 'claude', options: { model: 'opus', effort: 'low' }, modelLabel: 'Opus 5.5' });
   assert.equal(closed, 1);
 });

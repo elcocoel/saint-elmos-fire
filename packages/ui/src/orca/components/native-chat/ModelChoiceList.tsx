@@ -10,10 +10,12 @@
 //   orca/native-chat.css (.fm-model-*, .fm-segmented) on the overlay tokens.
 // Changes: an optional "make default" pin per model (DefaultPin), the
 //   default for new chats of the app, which Fire holds (Orca keeps its per-agent default in its settings).
+// Changes: the model popover's rows (`current`): each model a row box, and the current model's own settings (its
+//   effort, speed and the app's settings) inline on its row instead of in rows under the list (ChatSettingsPicker).
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { Check, MagnifyingGlass, PushPin } from '@phosphor-icons/react';
+import { CaretDown, Check, MagnifyingGlass, PushPin } from '@phosphor-icons/react';
 
 import { NATIVE_CHAT_SESSION_OPTION_COPY as COPY, nativeChatLevelLabel, nativeChatLevelShortLabel } from '../../shared/native-chat-session-option-labels';
 
@@ -36,6 +38,7 @@ export function ModelChoiceList({
   defaultId,
   onPin,
   top,
+  currentControls,
 }: {
   models: readonly ModelChoice[];
   current: string | null | undefined;
@@ -48,8 +51,11 @@ export function ModelChoiceList({
   onPin?: (id: string) => void;
   /** Rows above the models for the same search (Orca's CLI update section); while it shows, "no models match" does not. */
   top?: (query: string) => ReactNode;
+  /** Given (even empty), each model is a row box, and the current model's row carries these controls after its name. */
+  currentControls?: ReactNode;
 }) {
   const [query, setQuery] = useState('');
+  const boxed = currentControls !== undefined || !!onPin;
   const shown = models.filter((m) => modelMatches(m, query));
   const above = top?.(query) ?? null;
   return (
@@ -89,16 +95,20 @@ export function ModelChoiceList({
               </span>
             </button>
           );
-          if (!onPin) return item;
+          if (!boxed) return item;
+          const controls = isCurrent && currentControls ? <span className="fm-model-controls">{currentControls}</span> : null;
           return (
-            <div key={m.id} className="fm-model-row">
+            <div key={m.id} className="fm-model-row" data-current={isCurrent ? 'true' : undefined}>
               {item}
-              <DefaultPin
-                pinned={m.id === defaultId}
-                what={m.label || m.id}
-                disabled={disabled || busy}
-                onPin={() => onPin(m.id)}
-              />
+              {controls}
+              {onPin ? (
+                <DefaultPin
+                  pinned={m.id === defaultId}
+                  what={m.label || m.id}
+                  disabled={disabled || busy}
+                  onPin={() => onPin(m.id)}
+                />
+              ) : null}
             </div>
           );
         })}
@@ -173,5 +183,45 @@ export function EffortSegments({
         </button>
       ))}
     </div>
+  );
+}
+
+/** One of the current model's settings on its row (the model popover): a compact select, its name as its label and
+ *  its title; a value it doesn't offer shows as a dash. A setting the app won't change here shows, not picked. */
+export function OptionSelect({
+  title,
+  value,
+  choices,
+  disabled = false,
+  busy = false,
+  humanOnly = false,
+  onChoose,
+}: {
+  title: string;
+  value: string | null | undefined;
+  choices: readonly { value: string; label: string }[];
+  disabled?: boolean;
+  busy?: boolean;
+  /** The user's own choice: an agent driving the window can't make it (data-surface-human-only). */
+  humanOnly?: boolean;
+  onChoose: (value: string) => void;
+}) {
+  const present = choices.some((choice) => choice.value === value);
+  return (
+    <label className="fm-model-option" title={title} {...(humanOnly ? { 'data-surface-human-only': '' } : {})}>
+      <select
+        aria-label={title}
+        aria-busy={busy}
+        value={present ? (value as string) : ''}
+        disabled={disabled || busy}
+        onChange={(event) => onChoose(event.target.value)}
+      >
+        {present ? null : <option value="" disabled>—</option>}
+        {choices.map((choice) => (
+          <option key={choice.value} value={choice.value}>{choice.label}</option>
+        ))}
+      </select>
+      <CaretDown aria-hidden="true" />
+    </label>
   );
 }
