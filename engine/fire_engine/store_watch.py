@@ -4,13 +4,18 @@ import asyncio
 import logging
 import os
 import select
+import threading
 from collections.abc import AsyncIterator, Callable
 from contextlib import aclosing, suppress
 from pathlib import Path
 
 from watchfiles import Change, awatch
 
+from fire_engine.desktop_platform import watch_visits_folders
+
 REPAIR_S = 120.0
+#: How long a snapshot waits for the watch, so that one reading does for both.
+ATTACH_S = 1.0
 logger = logging.getLogger(__name__)
 
 
@@ -70,49 +75,94 @@ class OpenFileChanges:
             self.queue.close()
 
 
+def _walk(folders: list[Path], stop: threading.Event) -> None:
+    """Look into every folder once. Attaching a recursive watch on Linux does the same, and holds up the whole program
+    until it is through: after this it finds the folders in memory, however slow the disk is."""
+    found = [str(folder) for folder in folders]
+    while found and not stop.is_set():
+        with suppress(OSError), os.scandir(found.pop()) as entries:
+            found.extend(entry.path for entry in entries if entry.is_dir(follow_symlinks=False))
+
+
 async def store_changes(folder: Path, *, accept: Callable[[Path], bool] = lambda _: True,
-                        recursive: bool = True) -> AsyncIterator[set[Path] | None]:
+                        recursive: bool = True, inside: tuple[str, ...] | None = None) -> AsyncIterator[set[Path] | None]:
     """Yield a batch of paths. None calls for a snapshot at attach and after a watcher gap.
 
+    ``inside``: the only subfolders of ``folder`` whose whole contents matter; of the rest, just what is directly in it.
+    For an app's home folder, which can hold whole projects with everything they installed.
+
     An app can create its store after the bridge starts. Watch the nearest parent until
-    the store exists. Losing a file watch falls back to one slow read per retry.
+    the store exists. A watch that is slow to attach, or can't (Linux allows a user only so many),
+    holds no snapshot up. Losing a file watch falls back to one slow read per retry.
     """
     folder = folder.resolve()
+    parts = {folder / name for name in inside or ()}
     while True:
         anchor = folder
         while not anchor.is_dir() and anchor.parent != anchor:
             anchor = anchor.parent
         child = anchor / folder.relative_to(anchor).parts[0] if anchor != folder else None
+        deep = [] if child is not None or not recursive else [anchor] if inside is None else sorted(filter(Path.is_dir, parts))
+
+        def ours(path: Path) -> bool:
+            return path.is_relative_to(folder) and accept(path)  # a link's own contents can come under another path
 
         def wanted(_, name: str) -> bool:
             path = Path(name)
-            return path in (anchor, folder) or (path == child if child is not None else accept(path))
+            return path in (anchor, folder) or (path == child if child is not None else path in parts or ours(path))
 
-        events = awatch(anchor, recursive=recursive and child is None, watch_filter=wanted, debounce=120, step=45)
-        pending = asyncio.create_task(anext(events))
+        def watch(paths, whole):
+            events = awatch(*paths, recursive=whole, watch_filter=wanted, debounce=120, step=45)
+            watches.append(events)
+            pending[asyncio.create_task(anext(events))] = events
+
+        def another_store(kind, path) -> bool:
+            if child is not None:
+                return child.is_dir()
+            return kind == Change.deleted and path in {folder, *parts} or path in parts and path not in deep and path.is_dir()
+
+        watches, pending, told, stop = [], {}, False, threading.Event()
+        walked = asyncio.create_task(asyncio.to_thread(_walk, deep if watch_visits_folders() else [], stop))
         try:
+            await asyncio.wait({walked}, timeout=ATTACH_S)
+            if not walked.done():
+                told = True
+                yield None
+            await walked
+            if anchor not in deep:
+                watch([anchor], False)
+            if deep:
+                watch(deep, True)
             await asyncio.sleep(0)  # arm the filesystem watch before the caller takes its snapshot
-            if pending.done():  # watcher setup can fail synchronously
-                pending.result()
+            for task in pending:
+                if task.done():  # watcher setup can fail synchronously
+                    task.result()
+            told = True
             yield None
             while True:
-                batch = await pending
-                if (child is not None and child.is_dir()) or any(
-                    kind == Change.deleted and Path(name) in (anchor, folder) for kind, name in batch
-                ):
+                done, _ = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+                batch = set()
+                for task in done:
+                    batch |= {(kind, Path(name)) for kind, name in task.result()}
+                if any(another_store(kind, path) for kind, path in batch):
                     break
-                pending = asyncio.create_task(anext(events))
-                if paths := {Path(name) for _, name in batch if Path(name) not in (anchor, folder)}:
+                for task in done:
+                    events = pending.pop(task)
+                    pending[asyncio.create_task(anext(events))] = events
+                if paths := {path for _, path in batch if path not in (anchor, folder) and (child is not None or ours(path))}:
                     yield paths
-        except (OSError, RuntimeError, StopAsyncIteration):
-            logger.warning("Bridge file watch interrupted for %s", folder)
+        except (OSError, RuntimeError, StopAsyncIteration) as exc:
+            logger.warning("Bridge file watch interrupted for %s: %s", folder, str(exc)[:200])
+            if not told:
+                yield None
             await asyncio.sleep(REPAIR_S)
-            yield None
         finally:
-            if not pending.done():
-                pending.cancel()
-                await asyncio.gather(pending, return_exceptions=True)
-            await events.aclose()
+            stop.set()
+            for task in (walked, *pending):
+                task.cancel()
+            await asyncio.gather(walked, *pending, return_exceptions=True)
+            for events in watches:
+                await events.aclose()
 
 
 async def file_changes(path: Path) -> AsyncIterator[None]:

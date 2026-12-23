@@ -526,7 +526,7 @@ class HermesHome(AcpHome):
             changed.set()
 
         async def follow_paths():
-            async with aclosing(store_changes(root, accept=relevant)) as changes:
+            async with aclosing(store_changes(root, accept=relevant, inside=("profiles",))) as changes:
                 async for paths in changes:
                     mark(paths)
 

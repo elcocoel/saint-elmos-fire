@@ -64,6 +64,8 @@ ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 CORE_GRANTS = ("see", "drive", "answer", "settings")
 TICK_S = REPAIR_S
 START_WAIT_S = 30.0
+#: How often its live file is looked for meanwhile: a machine that is out of file watches says nothing by itself.
+LOOK_S = 1.0
 RESTART_PAUSES = (2, 4, 8, 16, 30, 60)
 TREE_STATES = ("working", "blocked", "waiting", "done", "idle")
 #: A chat in these states is in the middle of a turn: at work, or waiting on the person (an approval, a question).
@@ -922,7 +924,8 @@ class Homes:
                     live = self._live(home.id)
                     if live is not None and live.get("pid") == home.proc.pid:
                         return
-                    await ready.wait()
+                    with contextlib.suppress(TimeoutError):  # the folder's watch says so at once, where there is one
+                        await asyncio.wait_for(ready.wait(), LOOK_S)
         except TimeoutError:
             pass
         finally:

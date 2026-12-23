@@ -180,6 +180,8 @@ export type OrcaTree = Readonly<{
   projects: readonly TreeProject[];
   /** An app that can start chats: where a new one starts (an app with no chat yet has no workspace to start in). */
   start?: TreeStart;
+  /** How many older chats the app has that this tree leaves out. */
+  more?: number;
   /** Headless-Orca batch 1: the engine holds a live connection to Orca's streams (FIRE_ORCA_LIVE); absent when not. */
   live?: true;
   sidebar?: WorkspaceSidebar;

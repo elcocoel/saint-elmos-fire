@@ -522,6 +522,8 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
     }
   };
 
+  /** The presses the engine is still at work on. */
+  const asking = useRef(new Map<string, object>());
   /** Alpha's one press (POST /api/first-run/start): these voices start, and this app connects, and no other. Nothing is
    *  sent, written or downloaded before it. */
   const startSetup = async (row: AppRow, boxes?: readonly string[]) => {
@@ -529,6 +531,8 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
     for (const id of boxes ?? []) started.current.add(id);
     const path = '/api/first-run/start';
     const label = `Connecting ${row.name ?? row.id}`;
+    const press = {};
+    asking.current.set(row.id, press);
     try {
       const response = await engineFetch(label, fetcher, path, { method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Fire-Action': '1' }, body: JSON.stringify({ home: row.id, boxes: boxes?.length ? boxes : undefined, languageAddOn: voice.addOn?.ticked }) });
@@ -541,6 +545,8 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
       if (!response.ok) throw await failedRequest(label, requestLine('POST', path), response, body?.home ?? body);
     } catch (failed) {
       setConnectErrors((was) => ({ ...was, [row.id]: failed instanceof Error ? failed.message : String(failed) }));
+    } finally {
+      if (asking.current.get(row.id) === press) asking.current.delete(row.id);
     }
   };
 
@@ -655,7 +661,8 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
   };
   // Alpha: a pressed app has connected: its row says so, and the voice comes with it (an app whose sign-in or install
   // came first starts it here). A step it asked for that is done connects it, once; a failure is on its row, and its
-  // button is the person's again. One that says nothing for a minute says it hasn't connected.
+  // button is the person's again. One that says nothing for a minute after the engine's answer to the press says it hasn't
+  // connected; until that answer the engine is still at work on it (Codex can take minutes to index many chats).
   const stepsOpen = useRef(new Set<string>());
   const waits = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   useEffect(() => {
@@ -666,6 +673,7 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
       if (row.connected || row.error) { through.push(row.id); if (row.connected) { turnAddOn(); takeVoice(); } continue; }
       if (row.action && row.action !== 'joining') { if (actionLabel(row.action, row.name)) stepsOpen.current.add(row.id); continue; }
       if (!row.action && stepsOpen.current.delete(row.id)) void startSetup(row, takeVoice());
+      if (asking.current.has(row.id)) continue;
       waiting.add(row.id);
       if (!waits.current.has(row.id)) waits.current.set(row.id, setTimeout(() => {
         waits.current.delete(row.id);

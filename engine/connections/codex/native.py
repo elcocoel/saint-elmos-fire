@@ -46,7 +46,7 @@ BACKGROUND="""Background shell work must stay managed by Codex. For a requested 
 
 class RPC:
  def __init__(self):self.seq=0;self.pending={};self.queues={};self.proc=None;self.observe=None
- async def start(self, program=None, *, quiet=False, env=None):
+ async def start(self, program=None, *, quiet=False, env=None, wait=90):
   codex=program or find_codex()
   if not codex:raise SystemExit("Codex isn't on this computer: no ChatGPT app with Codex, and no codex on PATH.")
   self.err=None
@@ -57,14 +57,14 @@ class RPC:
   argv,env=launch([codex,'app-server','--listen','stdio://'],env,app='codex')
   self.proc=await asyncio.create_subprocess_exec(*argv,stdin=-1,stdout=-1,stderr=self.err or asyncio.subprocess.DEVNULL,env=env,limit=32*1024*1024)
   self.reader=asyncio.create_task(self.read())
-  self.info=await self.call('initialize',{'clientInfo':{'name':'fire','title':'Fire','version':'0.1.0'},'capabilities':{'experimentalApi':True}})
+  self.info=await self.call('initialize',{'clientInfo':{'name':'fire','title':'Fire','version':'0.1.0'},'capabilities':{'experimentalApi':True}},wait)
   await self.send({'method':'initialized','params':{}})
  async def send(self,d):
   self.proc.stdin.write((json.dumps(d)+'\n').encode());await self.proc.stdin.drain()
- async def call(self,m,p):
+ async def call(self,m,p,wait=90):
   self.seq+=1;i=self.seq;f=asyncio.get_running_loop().create_future();self.pending[i]=f
   await self.send({'id':i,'method':m,'params':p})
-  try:return await asyncio.wait_for(asyncio.shield(f),90)
+  try:return await asyncio.wait_for(asyncio.shield(f),wait)
   except TimeoutError:raise TimeoutError('Codex didn’t answer.') from None
   finally:self.pending.pop(i,None)
  async def read(self):

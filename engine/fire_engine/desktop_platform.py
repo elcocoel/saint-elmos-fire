@@ -262,6 +262,12 @@ def posix_permissions():
     return os.name != "nt"
 
 
+def watch_visits_folders():
+    """Whether watching a folder with everything in it looks into each folder to start (Linux: one watch for each);
+    the Mac and Windows watch the whole of it at once."""
+    return sys.platform.startswith("linux")
+
+
 def login_shells():
     """Whether a program may be on a PATH only the user's login shell sets (POSIX); Windows keeps PATH in the
     registry (windows_path)."""

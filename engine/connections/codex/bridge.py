@@ -378,7 +378,7 @@ class CodexBridge(Bridge):
         return profile
 
     def __init__(self,*args):
-        self.input_waiting={};self.catalogue_changed=asyncio.Event()
+        self.input_waiting={};self.catalogue_changed=asyncio.Event();self.projects_read=asyncio.Event()
         self.held={}  #: chat channel -> what the user did there that waits for its thread (on_dispatch)
         super().__init__(*args);self.offsets={};self.rollout_inodes={}
         for l in self.live.values():self.take_in(l)
@@ -491,7 +491,7 @@ class CodexBridge(Bridge):
 
     async def read_projects(self):
         before=self.app.projects
-        await self.app.read_projects()
+        await self.app.read_projects();self.projects_read.set()
         if self.app.projects==before:return
         for live in list(self.live.values()):
             if project:=self.project_of(live.chat):self.host.update_session(live.session,{'project':project})
@@ -524,7 +524,7 @@ class CodexBridge(Bridge):
             return (parts[0] in ROLLOUT_ROOTS and (len(parts) == 1 or path.suffix == '.jsonl')
                     or parts == ('session_index.jsonl',))
 
-        async with aclosing(store_changes(CODEX_HOME, accept=relevant)) as changes:
+        async with aclosing(store_changes(CODEX_HOME, accept=relevant, inside=tuple(ROLLOUT_ROOTS))) as changes:
             async for paths in changes:
                 if paths is None:
                     self.catalogue_changed.set()

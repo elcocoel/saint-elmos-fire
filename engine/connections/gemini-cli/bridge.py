@@ -203,7 +203,7 @@ class GeminiHome(AcpHome):
             return (parts[0] == "tmp" and (len(parts) <= 3 or parts[2] == "chats")
                     or parts in (("projects.json",), ("settings.json",)))
 
-        async with aclosing(store_changes(config, accept=relevant)) as changes:
+        async with aclosing(store_changes(config, accept=relevant, inside=("tmp",))) as changes:
             async for paths in changes:
                 relatives = [path.relative_to(config).parts for path in paths or ()]
                 if not relatives or any(parts in (("projects.json",), ("tmp",)) for parts in relatives):

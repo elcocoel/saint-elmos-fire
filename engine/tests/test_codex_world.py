@@ -279,3 +279,44 @@ def test_mcp_registration_uses_versioned_native_key_and_checks_readback():
         assert len(reads) == 6 and list(servers) == ["stay"]
 
     asyncio.run(exercise())
+
+
+def test_a_list_of_projects_waits_for_codex_to_name_them_and_for_a_silent_codex_only_once(monkeypatch):
+    """Codex is connected before its projects are read: "no projects" was the answer to a section opened meanwhile."""
+    import asyncio
+    import runpy
+    import time
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    parts = runpy.run_path(str(Path(__file__).resolve().parents[1] / "connections/codex/world.py"))
+    monkeypatch.setitem(parts["World"].inventory.__globals__, "PROJECTS_S", 0.3)
+    demo = {"id": "demo", "name": "Demo", "roots": [{"path": "/tmp/demo"}]}
+
+    def world(app):
+        async def workspaces(conn, params):
+            return {"projects": [{"id": "demo", "name": "Demo", "path": "/tmp/demo"}] if app.projects else [], "workspaces": []}
+
+        bridge = SimpleNamespace(home_id="codex", app=app, host=SimpleNamespace(requests={}, sessions={}),
+                                 projects_read=asyncio.Event(), navigation=SimpleNamespace(workspaces=workspaces))
+        return bridge, parts["World"](bridge)
+
+    async def exercise():
+        app = SimpleNamespace(projects={}, metadata={}, native={})
+        bridge, answers = world(app)
+        asked = asyncio.create_task(answers.inventory(None, {"kinds": ["project"]}))
+        await asyncio.sleep(0.05)
+        assert not asked.done()
+        app.projects = {"demo": demo}
+        bridge.projects_read.set()
+        assert [row["fields"]["name"] for row in (await asked)["rows"]] == ["Demo"]
+
+        _, answers = world(SimpleNamespace(projects={}, metadata={}, native={}))
+        took = []
+        for _ in range(2):
+            began = time.monotonic()
+            assert (await answers.inventory(None, {"kinds": ["project"]}))["rows"] == []
+            took.append(time.monotonic() - began)
+        assert took[0] >= 0.25 and took[1] < 0.1
+
+    asyncio.run(exercise())

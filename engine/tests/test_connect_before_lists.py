@@ -3,6 +3,7 @@ takes nothing down. (Codex 0.174 and 0.177.4 were seen to read 24,000 chats page
 
 import asyncio
 import json
+import os
 import time
 
 import pytest
@@ -123,3 +124,53 @@ def test_a_codex_that_never_answers_says_so_beside_try_again_and_which_program_f
         assert told["program"] == str(root / "bin" / "codex")
 
     _with_homes(homes, run)
+
+
+def test_a_bridge_is_seen_on_a_machine_that_is_out_of_file_watches(root, monkeypatch):
+    """Linux gives each user so many, and an editor can take them all: nothing says then that the live file is there."""
+    from fire_engine.homes import supervisor
+
+    async def says_nothing(*_, **__):
+        yield None
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(supervisor, "store_changes", says_nothing)
+    homes = _codex(root, monkeypatch, [])
+    _with_homes(homes, lambda: _until(lambda: homes.connected("codex"), SOON, "Codex connected"))
+
+
+def test_setup_does_not_stop_a_codex_that_is_still_putting_its_old_chats_in_its_index(root, monkeypatch):
+    """Codex answers nothing before its index is done, and one that is stopped halfway refuses the next starts for minutes."""
+    from fire_engine import connection_setup
+
+    class Codex:
+        async def start(self, *_, wait, **__):
+            assert wait >= 300
+            await asyncio.sleep(0.3)
+
+        async def call(self, method, _):
+            if self.silent:
+                await asyncio.sleep(30)
+            return {"account": {"type": "apiKey"}}
+
+        async def close(self):
+            pass
+
+    async def never_starts():
+        rpc = connection_setup.RPC()
+        try:
+            await rpc.start(_program(root, "codex", "fake_codex.py"), quiet=True, wait=0.5,
+                            env={**os.environ, "HOME": str(root), "FAKE_LOG": str(root / "calls.jsonl"), "FAKE_CODEX_SILENT": str(root / "silent")})
+        finally:
+            await rpc.close()
+
+    (root / "silent").write_text("initialize")
+    with pytest.raises(TimeoutError, match="Codex didn’t answer"):
+        asyncio.run(asyncio.wait_for(never_starts(), SOON))
+    monkeypatch.setattr(connection_setup, "RPC", Codex)
+    monkeypatch.setattr(connection_setup, "CODEX_ACCOUNT_S", 0.1)
+    Codex.silent = False
+    assert asyncio.run(connection_setup.account("codex", "/fake/codex")) == (None, "API billing")
+    Codex.silent = True
+    with pytest.raises(TimeoutError):
+        asyncio.run(connection_setup.account("codex", "/fake/codex"))

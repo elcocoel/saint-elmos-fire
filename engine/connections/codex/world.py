@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from base64 import b64encode
+from contextlib import suppress
 from pathlib import Path
 import time
 from urllib.parse import urlsplit
@@ -14,6 +15,8 @@ from saint_elmo_kit.host import INVALID_PARAMS, RpcError
 PROJECT_SCHEME = "codex-project:/"
 ARTWORK_TYPES = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp", ".gif": "gif", ".svg": "svg+xml"}
 MAX_ARTWORK_BYTES = 128 * 1024
+#: How long a list of the projects waits for Codex's first answer.
+PROJECTS_S = 5.0
 
 SECTIONS = [
     {"id": "projects", "label": "Projects", "icon": "folders", "view": "workspace-tree"},
@@ -126,6 +129,10 @@ class World:
         kinds = set(params.get("kinds") or [])
         rows, unavailable = [], []
         home = self.bridge.home_id
+        if "project" in kinds:  # "no projects" is said only once Codex has named them, or took too long, once
+            with suppress(TimeoutError):
+                await asyncio.wait_for(self.bridge.projects_read.wait(), PROJECTS_S)
+            self.bridge.projects_read.set()
         if kinds & {"project", "workspace"}:
             places = await self.bridge.navigation.workspaces(conn, {})
             projects = self.bridge.app.projects

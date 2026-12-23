@@ -1368,6 +1368,28 @@ test('alpha: an app that needs a sign-in says so on its row; once done it goes o
   act(() => renderer.unmount());
 });
 
+test('alpha: a row says Connecting for as long as the engine is at work on the press, and gives up a minute after its answer', async t => {
+  // Codex's first start puts every old chat in its index, which took 87 s with 24,000 chats. The minute is 100 ms here.
+  const real = globalThis.setTimeout;
+  t.mock.method(globalThis, 'setTimeout', (run: () => void, ms?: number, ...rest: unknown[]) => real(run, ms === 60_000 ? 100 : ms, ...rest));
+  let answer!: (value: Response) => void;
+  const working = new Promise<Response>((done) => { answer = done; });
+  const state: Parameters<typeof fakeEngine>[0] = { homes: [home('echo', 'available', { action: 'connect' })] };
+  const renderer = await alphaSetup(alphaEngine(state, [], {}, () => working as never));
+  await act(async () => { connectEcho(renderer.root).props.onClick(); });
+  await settle(300);
+  assert.match(texts(renderer.root), /Echo Connecting/);
+  assert.doesNotMatch(texts(renderer.root), /hasn’t connected/);
+  answer({ ok: true, status: 200, json: async () => ({ ok: true }) } as unknown as Response);
+  await settle();
+  await act(async () => { viewFeed.emit('homes'); });
+  await settle();
+  assert.match(texts(renderer.root), /Echo Connecting/, 'answered: it joins in a moment');
+  await settle(300);
+  assert.match(texts(renderer.root), /Echo hasn’t connected\. Try again/);
+  act(() => renderer.unmount());
+});
+
 test('alpha: an app that fails says why on its row, with Try again, and setup stays', async () => {
   const asked: string[] = [];
   let fails = true;

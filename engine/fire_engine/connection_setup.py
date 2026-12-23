@@ -51,6 +51,12 @@ REASONS = {
     "retry-install": "The installer didn’t finish.",
 }
 
+#: How long Codex may take to start. The first start after an install or an update puts every old chat in Codex's index
+#: (24,000 took 87 s beside the voice's download), and one that is stopped halfway refuses the next starts for minutes.
+CODEX_START_S = 300
+#: How long a started Codex may take to say whose account it is: it can ask ChatGPT first.
+CODEX_ACCOUNT_S = 30
+
 #: The button for each thing said of an app that can't be reached (homes/said.py); the rest are named as their step is.
 STEPS = {"missing": "install", "start": "retry", "silent": "retry", "error": "retry"}
 
@@ -213,8 +219,8 @@ async def account(home_id, program, env=None):
 
     rpc = RPC()
     try:
-        async with asyncio.timeout(12):
-            await rpc.start(program, quiet=True, env={**os.environ, **program_env(program), **(env or {})})
+        await rpc.start(program, quiet=True, env={**os.environ, **program_env(program), **(env or {})}, wait=CODEX_START_S)
+        async with asyncio.timeout(CODEX_ACCOUNT_S):
             data = await rpc.call("account/read", {"refreshToken": False})
             identity = data.get("account")
             if isinstance(identity, dict):
