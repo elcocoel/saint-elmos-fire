@@ -1,7 +1,9 @@
 """A fake Codex app-server (``codex app-server --listen stdio://``) for the shipped Codex bridge's tests: no account,
 no tokens. JSON-RPC over stdio, one message per line: the requests the bridge makes at start (initialize, model/list,
 config/read, thread/start, thread/resume, project/list, thread/list) and one turn (turn/start, streamed as deltas). Every request is
-written to ``$FAKE_LOG`` (one JSON line each) so a test can read what the bridge asked for."""
+written to ``$FAKE_LOG`` (one JSON line each) so a test can read what the bridge asked for.
+``$FAKE_CODEX_SILENT`` names a file of methods, one per line, that are not answered while they stand in it
+(they are at the first message after that)."""
 
 import json
 import os
@@ -19,6 +21,14 @@ FOREIGN = {"id": "thread-from-the-app", "name": "A chat in the ChatGPT app", "pr
 def send(message: dict) -> None:
     sys.stdout.write(json.dumps(message) + "\n")
     sys.stdout.flush()
+
+
+def silent(method: str) -> bool:
+    try:
+        with open(os.environ["FAKE_CODEX_SILENT"]) as handle:
+            return method in handle.read().split()
+    except (KeyError, OSError):
+        return False
 
 
 def log(message: dict) -> None:
@@ -62,6 +72,7 @@ def main() -> None:
     if sys.argv[1:2] == ["--version"]:
         print("codex-cli 0.999.0")
         return
+    unanswered: list = []
     for line in sys.stdin:
         try:
             message = json.loads(line)
@@ -71,6 +82,12 @@ def main() -> None:
         if "id" not in message or "method" not in message:
             continue  # a notification (initialized) or an answer to a request of ours
         method, params = message["method"], message.get("params") or {}
+        for late in [held for held in unanswered if not silent(held["method"])]:
+            unanswered.remove(late)
+            send({"id": late["id"], "result": answer(late["method"], late.get("params") or {})})
+        if silent(method):
+            unanswered.append(message)
+            continue
         if method == "thread/resume" and params.get("threadId") in os.environ.get("FAKE_CODEX_HELD", "").split(","):
             send({"id": message["id"], "error": {"code": -32603, "message": f"thread {params['threadId']} already has an active writer"}})
             continue

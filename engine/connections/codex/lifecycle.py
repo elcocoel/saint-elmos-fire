@@ -15,7 +15,7 @@ class Lifecycle:
  def save_registry(self):
   p=STATE
   (p/'hosted.json').write_text(json.dumps(self.app.native))
-  info={}
+  info=dict(self.app.unproven)
   for l in self.b.live.values():
    if not l.chat.read_only and l.chat.id not in self.app.shared:info[l.chat.id]={'title':l.chat.title,'folder':str(l.chat.folder),'config':self.app.configs[l.chat.id],'archived':bool(self.host.states[l.channel]['status']&64),
                                            **({'writable':self.app.writable[l.chat.id]} if self.app.writable.get(l.chat.id) else {})}

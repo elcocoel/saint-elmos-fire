@@ -41,6 +41,8 @@ export type Home = Readonly<{
   action?: string;
   secondaryAction?: string;
   account?: string;
+  /** The program Fire picked for an app that didn't connect: this machine may have several. */
+  program?: string;
   /** Connected, with one thing that didn't work, in one sentence (its settings didn't take Fire's window tools). */
   note?: string;
   /** What it offers: the core, and every capability its bridge declares. */

@@ -64,7 +64,9 @@ class RPC:
  async def call(self,m,p):
   self.seq+=1;i=self.seq;f=asyncio.get_running_loop().create_future();self.pending[i]=f
   await self.send({'id':i,'method':m,'params':p})
-  return await asyncio.wait_for(asyncio.shield(f),90)
+  try:return await asyncio.wait_for(asyncio.shield(f),90)
+  except TimeoutError:raise TimeoutError('Codex didn’t answer.') from None
+  finally:self.pending.pop(i,None)
  async def read(self):
   try:
    while line:=await self.proc.stdout.readline():

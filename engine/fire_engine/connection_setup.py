@@ -424,6 +424,7 @@ class ConnectionSetup:
         self.tools = tools  # whether an app's own settings took Fire's window tools (window_tools.WindowTools.answer)
         self.pending = {}
         self.accounts = {}
+        self.programs = {}  # key -> the program last asked who is signed in
         self.joining = set()
         self.links = {}
         self.jobs = {}
@@ -566,6 +567,8 @@ class ConnectionSetup:
                 why = row.pop("cause", None) or said.cause(row.get("reason", ""), "silent")
                 why = why if why in said.BUTTON else "start"
                 row.update(action=STEPS.get(why, why), reason=said.BUTTON[why].format(name=NAMES[key]))
+                if row["action"] == "retry" and (program := self._program(key)):
+                    row["program"] = program  # which one Fire picked: the user may have several
             if key in NAMES and row.get("lastError") and self._owned(key):
                 action = blocker(row["lastError"].get("text", ""))
                 if action in ("sign-in", "access", "quota", "update"):
@@ -574,6 +577,8 @@ class ConnectionSetup:
             if by_id.get(key, {}).get("action") == "start-orca":
                 continue  # the keeper owns this failure and its explicit recovery action
             by_id[key] = {**by_id.get(key, {}), **self._row(key, action, reason)}
+            if action == "retry" and (program := self.programs.get(key)):
+                by_id[key]["program"] = program
         # An agent app that hasn't passed the end-to-end check is never shown, whatever state it is in.
         return [row for key, row in by_id.items() if acp_agents.shown(key)]
 
@@ -667,6 +672,7 @@ class ConnectionSetup:
                 here = app and await asyncio.to_thread(app.here)
                 self._set(key, self._missing_action(key, here))
             return
+        self.programs[key] = program
         env = self._profile_env(key)
         try:
             action, label = await account(key, program, env)

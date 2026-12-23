@@ -4,7 +4,7 @@
 // (FirstRun.tsx), and its tile says Connected; the page stays open for another app until Done. An app that needs a step
 // or failed says so on its tile, with its one button. No chat starts here and no app is sent a message.
 // The person sizes the page (SetupSurface.tsx). Every area keeps its heading and scrolls by itself; nothing else moves.
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Check } from '@phosphor-icons/react';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
 import { actionLabel, type AppDownload } from '@elmo/orca-client/homes';
@@ -38,6 +38,7 @@ export const PLAIN_COPY = {
   get: 'Get',
   again: 'Try again',
   timedOut: (name: string) => `${name} hasn’t connected.`,
+  used: (program: string) => `Fire used ${program}.`,
   /** A step on its app's own tile: the app is named there, so its button is short (the whole name is its label). */
   steps: {
     'sign-in': 'Sign in', install: 'Get', update: 'Update', reconnect: 'Reconnect', access: 'View access', quota: 'View access',
@@ -47,6 +48,8 @@ export const PLAIN_COPY = {
 } as const;
 
 const COPIED_MS = 2_000;
+/** The steps that are a failure to try again (the engine's, connection_setup.py). */
+const FAILED = new Set(['retry', 'retry-install', 'start-orca']);
 
 /** What an app's tile says, and its one button: `press` connects the app, `act` is the step the engine names. A connected
  *  app has none, and a line only where something didn't work. An app nothing is known about yet has its name and Connect. */
@@ -57,12 +60,23 @@ export function plainRow(app: AppRow, pressed: boolean): {
   const full = app.action ? actionLabel(app.action, app.name) : undefined;
   const step = full ? { label: PLAIN_COPY.steps[app.action!] ?? full, full, does: 'act' as const } : undefined;
   if (app.error) return { line: app.error, failed: true, button: step ?? { label: PLAIN_COPY.again, does: 'press' } };
+  // "Try again" names no step, so the row says what went wrong, and which program Fire picked.
+  if (step?.label === PLAIN_COPY.again && FAILED.has(app.action!)) {
+    const line = [app.reason, app.program && PLAIN_COPY.used(app.program)].filter(Boolean).join(' ');
+    return { ...(line ? { line, failed: true } : {}), button: step };
+  }
   // The button says the step; an account that may not be used says why.
   if (step) return { line: app.action === 'access' || app.action === 'quota' ? app.reason : undefined, button: step };
   if (app.action) return pressed && app.action === 'joining' ? { state: 'connecting' } : { line: app.reason };
   if (pressed || app.words === PLAIN_COPY.connecting) return { state: 'connecting' };
   if (app.offered) return { button: { label: PLAIN_COPY.connect, does: 'press' } };
   return { line: app.words, button: { label: PLAIN_COPY.again, does: 'press' } };
+}
+
+/** A line that may hold a program's path: it can go on to the next line between its folders. */
+function breakable(line: string): ReactNode {
+  const parts = line.split(/(?<=[^\s/\\][/\\])/);
+  return parts.length < 2 ? line : parts.map((part, at) => <Fragment key={at}>{at > 0 && <wbr />}{part}</Fragment>);
 }
 
 /** An app as one tile: its logo, its name over what it says, and its button or state at the end. */
@@ -72,7 +86,7 @@ function AppTile({ id, agent, name, line, failed, children }: {
   return <div className="fr-tile" data-app={id}>
     <span className="fr-mark"><AgentIcon agent={agent} size={20} /></span>
     <span className="fr-option-copy"><strong>{name}</strong>
-      {line && <span className={failed ? 'fr-error' : undefined} role={failed ? 'alert' : undefined}>{line}</span>}</span>
+      {line && <span className={failed ? 'fr-error' : undefined} role={failed ? 'alert' : undefined}>{breakable(line)}</span>}</span>
     {children}
   </div>;
 }

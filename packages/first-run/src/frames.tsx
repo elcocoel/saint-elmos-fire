@@ -517,6 +517,8 @@ export type AppRow = Readonly<{
   action?: string;
   secondaryAction?: string;
   reason?: string;
+  /** The program Fire picked, where the app didn't connect. */
+  program?: string;
   account?: string;
 }>;
 

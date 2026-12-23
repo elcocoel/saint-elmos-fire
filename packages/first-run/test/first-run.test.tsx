@@ -1194,6 +1194,13 @@ test('alpha: an app’s row says one thing, with one button', () => {
     { line: undefined, button: { label: 'Sign in', full: 'Continue in Claude', does: 'act' } }, 'short on its tile, whole in its name');
   assert.deepEqual(plainRow(row({ action: 'access', reason: 'This account’s policy prevents access.' }), true),
     { line: 'This account’s policy prevents access.', button: { label: 'View access', full: 'View access in Claude', does: 'act' } });
+  assert.deepEqual(plainRow(row({ action: 'retry', reason: 'Codex didn’t answer. Try again.', program: '/usr/lib/chatgpt/resources/codex' }), true),
+    { line: 'Codex didn’t answer. Try again. Fire used /usr/lib/chatgpt/resources/codex.', failed: true, button: { label: 'Try again', full: 'Try again', does: 'act' } },
+    'a failure says why, and which program Fire picked');
+  assert.deepEqual(plainRow(row({ action: 'start-orca', reason: 'Orca didn’t start.' }), false),
+    { line: 'Orca didn’t start.', failed: true, button: { label: 'Try again', full: 'Try again', does: 'act' } });
+  assert.deepEqual(appRows([{ id: 'codex', name: 'Codex', agent: 'codex', state: 'unreachable', action: 'retry', reason: 'Codex didn’t answer. Try again.', program: '/opt/codex' }], new Set(), {})[0].program,
+    '/opt/codex', 'as the engine names it');
   assert.deepEqual(plainRow(row({ action: 'installing', reason: 'Installing.' }), false), { line: 'Installing.' });
   assert.deepEqual(plainRow(row({ error: 'It didn’t start.' }), false), { line: 'It didn’t start.', failed: true, button: { label: 'Try again', does: 'press' } });
   assert.deepEqual(plainRow(row({ offered: false, connected: true }), false), { state: 'connected' });

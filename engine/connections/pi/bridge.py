@@ -593,7 +593,7 @@ class PiHome(AcpHome):
                 if wanted and wanted != model_id(model):
                     provider, _, name = wanted.partition("/")
                     model = await rpc.call("set_model", provider=provider, modelId=name)
-                blocks = self.prompt_blocks(message, images="image" in model.get("input", []))
+                blocks = await self.prompt_blocks(message, images="image" in model.get("input", []))
                 text = "\n\n".join(block["text"] if block["type"] == "text" else
                                     f"Attached local file: {_uri_path(block['uri'])}" for block in blocks if block["type"] != "image")
                 images = [{key: block[key] for key in ("type", "data", "mimeType")}

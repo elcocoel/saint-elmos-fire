@@ -79,7 +79,7 @@ export function appRows(homes: readonly Home[], connecting: ReadonlySet<string>,
     const words = connected || action ? undefined : waiting ? 'Connecting' : h.state === 'available' ? undefined
       : h.state === 'not connected' ? (h.reason || progressWords(h)) : progressWords(h);
     return { id: h.id, name: h.name, agent: h.agent, offered: (!!action || h.state === 'available') && !waiting, connected, words,
-      ...(action ? { action, reason: h.reason } : connected && h.note ? { reason: h.note } : {}),
+      ...(action ? { action, reason: h.reason, ...(h.program ? { program: h.program } : {}) } : connected && h.note ? { reason: h.note } : {}),
       ...(h.secondaryAction ? { secondaryAction: h.secondaryAction } : {}),
       ...(h.account ? {account: h.account} : {}), error: errors[h.id] };
   });
