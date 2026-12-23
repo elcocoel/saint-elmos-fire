@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/native-chat-message-sender-fields.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/native-chat-message-sender-fields.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { AgentJournalRenderItem } from './agent-session/journal/agent-session-journal-types'
@@ -19,10 +19,20 @@ export function nativeChatMessageSenderFields(
   role: NativeChatMessage['role']
 ): Pick<
   NativeChatMessage,
-  'from' | 'asker' | 'typist' | 'itemOwner' | 'orcaNotice' | 'tookOver' | 'automationRun'
+  | 'from'
+  | 'asker'
+  | 'typist'
+  | 'itemOwner'
+  | 'orcaNotice'
+  | 'tookOver'
+  | 'automationRun'
+  | 'restartContinuation'
 > {
   if (body.kind !== 'message' || role !== 'user') {
     return {}
+  }
+  if (body.origin === 'restart-continuation') {
+    return { restartContinuation: true }
   }
   // A malformed run draws as the message it always was.
   const automationRun =

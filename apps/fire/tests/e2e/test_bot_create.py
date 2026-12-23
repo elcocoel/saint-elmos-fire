@@ -31,6 +31,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 SCRATCH = ROOT / "tools/scratch-orca.sh"
 LABELS = json.loads((ROOT / "packages/orca-bots/src/generated/labels.json").read_text())
+LABELS |= json.loads((ROOT / "packages/orca-bots/src/kept-words.json").read_text())["words"]
 
 # What two bots made from the same answers may differ in: who they are and where they live.
 OWN = {"id", "name", "folder", "folderWorkspaceId", "chatSessionId", "createdAt", "updatedAt", "order", "firstRun",

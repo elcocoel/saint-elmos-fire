@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/google/google-bot-accounts.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/google/google-bot-accounts.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Which of the Google accounts signed in on its host a bot may use. Google on with no list is every

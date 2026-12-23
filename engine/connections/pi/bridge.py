@@ -31,6 +31,7 @@ from fire_engine.store_watch import store_changes
 from saint_elmo_kit import registry
 from saint_elmo_kit.kit_platform import unix_sockets
 from saint_elmo_kit.host import INVALID_PARAMS, RpcError
+from saint_elmo_kit.tool_facts import output
 
 from connections.pi import mcp as pi_mcp
 from pi_rpc import PiRpc
@@ -555,8 +556,13 @@ class PiHome(AcpHome):
                     self.emit(chat, "toolCallReady", turn, toolCallId=tool, invocationMessage=name, confirmed="not-needed")
                 elif kind == "tool_execution_end":
                     name = event["toolName"]
+                    blocks = (event.get("result") or {}).get("content") if isinstance(event.get("result"), dict) else None
+                    content, cut = output("\n".join(block["text"] for block in blocks or [] if isinstance(block, dict)
+                                                    and isinstance(block.get("text"), str)))
                     self.emit(chat, "toolCallComplete", turn, toolCallId=f"pi-tool:{event['toolCallId']}",
-                              result={"success": not event["isError"], "pastTenseMessage": name})
+                              **({"_meta": cut} if cut else {}),
+                              result={"success": not event["isError"], "pastTenseMessage": name,
+                                      **({"content": content} if content else {})})
                 if kind in ("tool_execution_update", "tool_execution_end") and event.get("toolName") == "subagent":
                     result = event.get("result") or event.get("partialResult") or {}
                     self.observe_children(chat, event["toolCallId"], result.get("details"), time.time_ns() // 1_000_000)

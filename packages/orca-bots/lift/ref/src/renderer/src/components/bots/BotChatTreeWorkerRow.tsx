@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/BotChatTreeWorkerRow.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/BotChatTreeWorkerRow.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // One worker under its chat in the Chats tab, one line; or a search's worker hit, its chat on line 2.

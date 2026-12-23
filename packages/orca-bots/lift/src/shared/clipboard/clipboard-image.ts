@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/clipboard/clipboard-image.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/clipboard/clipboard-image.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 export const CLIPBOARD_IMAGE_MAX_BASE64_CHARS = 24 * 1024 * 1024

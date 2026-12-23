@@ -1,6 +1,8 @@
-// Lifted from: orca src/shared/automations/history/automation-run-failure-copy.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/automations/history/automation-run-failure-copy.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
+import { providerDetailShown } from './automation-run-content'
+
 // One English table for automation run skip/failure reasons: main persists `error`, the renderer translates by code.
 // Skip coalescing keys on exact `error` text, so wording changes here also split folded runs.
 export const AUTOMATION_RUN_FAILURE_COPY = {
@@ -106,6 +108,7 @@ export type AutomationAgentNamedFailureCode =
 export type AutomationRunFailureCodeFields = {
   errorCode?: string
   errorParams?: Record<string, string | number>
+  providerDetail?: string
 }
 
 export type AutomationRunFailure = { error: string } & AutomationRunFailureCodeFields
@@ -163,4 +166,12 @@ export function automationRunFailure(
         errorParams: params
       }
     : { error: template, errorCode }
+}
+
+/** A run's provider detail, left out when a text already shown beside it contains it. */
+export function automationRunProviderDetail(
+  detail: string | undefined,
+  shown: readonly (string | null | undefined)[]
+): Pick<AutomationRunFailureCodeFields, 'providerDetail'> {
+  return detail && !providerDetailShown(detail, shown) ? { providerDetail: detail } : {}
 }

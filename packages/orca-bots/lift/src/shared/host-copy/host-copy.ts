@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/host-copy/host-copy.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/host-copy/host-copy.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { ANTIGRAVITY_HOST_COPY } from './antigravity-host-copy'
@@ -20,6 +20,8 @@ export const HOST_COPY = {
   skillSourceClaudePlugin: 'Claude plugin {{plugin}}',
   skillSourceAntigravityPlugin: 'Antigravity plugin {{plugin}}',
   skillSourceClaudePlugins: 'Claude plugins',
+  orcaAccountCertificateFailed:
+    'Orca couldn’t verify the sign-in server’s certificate ({{code}}). Check your network or proxy settings.',
   orcaAccountOrgPolicyInvalid:
     'This device has an invalid organization policy ({{error}}). Contact your IT administrator.',
   orcaAccountOrgNotApproved:

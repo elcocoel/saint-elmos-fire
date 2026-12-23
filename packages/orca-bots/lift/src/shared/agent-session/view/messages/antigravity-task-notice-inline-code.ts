@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/view/messages/antigravity-task-notice-inline-code.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/view/messages/antigravity-task-notice-inline-code.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Paragraph-local multiline inline-code checker clipped to `[minStart, ...)` so stripped notices never poison outer prose.

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/journal/agent-session-journal-schemas.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/journal/agent-session-journal-schemas.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Validate replayed JSON deeply before unguarded reducers/renderers read it; malformed rows fail load without deletion.
@@ -105,7 +105,8 @@ const PromptOption = z.object({
   label: z.string(),
   description: z.string().optional(),
   preview: z.string().optional(),
-  intent: z.enum(AGENT_JOURNAL_PROMPT_INTENTS).optional()
+  intent: z.enum(AGENT_JOURNAL_PROMPT_INTENTS).optional(),
+  sessionOnly: z.literal(true).optional()
 })
 
 const Question = z.object({

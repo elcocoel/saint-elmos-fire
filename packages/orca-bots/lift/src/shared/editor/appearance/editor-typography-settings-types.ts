@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/editor/appearance/editor-typography-settings-types.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/editor/appearance/editor-typography-settings-types.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Opt-in code-editor typography; every unset key keeps the rendering Orca had before it existed. */

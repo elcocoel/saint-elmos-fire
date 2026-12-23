@@ -1,0 +1,19 @@
+{
+  "why": "Words Fire shows as Orca 1.4.310 said them: Orca 1.4.315 dropped or reworded them, and Fire's pages keep theirs. label() reads these before generated/labels.json. Delete a line to take Orca's own word.",
+  "words": {
+    "bots.connectors.emptyNote": "Let people reach {{name}} in Slack, GitHub and Linear, and let it work in your Google and other apps.",
+    "bots.groups.nameIt": "Name the group",
+    "bots.items.wait.titleOne": "What is {{title}} waiting on?",
+    "bots.new.validation.addName": "Add a name",
+    "bots.settingsView.boundProject": "Bound project",
+    "bots.settingsView.items": "Items",
+    "bots.settingsView.itemsStale.shortTitle": "Stale after",
+    "bots.settingsView.pathCopied": "Path copied",
+    "components.settings.workspaceCleanup.rules.botWorkspacesDescription": "Removed once a bot finishes and its work is landed, or after 7 idle days. Uncommitted changes keep the workspace, and unmerged branches are kept.",
+    "settings.bots.agentModelDescription": "Used for bot conversations and automations. Model and option changes apply to existing Home Chats on their next message.",
+    "settings.bots.composioKeyDescription": "One key for every bot on this computer, for the apps you connect at Composio. Your app sign-ins are held by Composio.",
+    "settings.bots.enableDescription": "Shows bots on this computer, including bots on your servers, and lets this computer’s bots take messages and run automations. Turning this off hides them; their folders, memory and chats stay where they are.",
+    "settings.bots.lookAround.onDescription": "Reads connected apps and projects to suggest next steps. Read-only; it can’t post or change files.",
+    "settings.bots.tidyUp.onDescription": "Merges repeats, marks facts that changed, files details into topic files and moves old lines to memory/archive.md. Changes memory files only; it can’t post or touch projects."
+  }
+}

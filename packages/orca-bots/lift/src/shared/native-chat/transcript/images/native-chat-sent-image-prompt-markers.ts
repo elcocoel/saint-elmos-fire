@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { NATIVE_CHAT_QUOTED_FILE_REFERENCE } from '../../input/composer/agent-image-paste'

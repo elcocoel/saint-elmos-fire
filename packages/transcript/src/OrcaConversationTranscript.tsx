@@ -740,7 +740,7 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
       }
       case 'turn-diffs': {
         const diff = orcaTurnDiff(entry.items);
-        return diff ? <OrcaTurnDiffCard key={entry.key} diff={diff} chat={composerChat} /> : null;
+        return diff ? <OrcaTurnDiffCard key={entry.key} diff={diff} chat={composerChat ?? (homeOfId(chatId) ? chatId : null)} /> : null;
       }
       case 'work':
         return <SpeakerTurn key={entry.key} turn={entry.turn} labelFor={labelFor} />;
@@ -769,7 +769,8 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
                 <SpeakerActivity runtime={live} />
               </LiveActivity>
             )}
-            {live ? <SessionHint notices={live.notices} progress={null} /> : null}
+            {/* The pane's own notices are at its foot, once; a turn with a runtime of its own keeps its own here. */}
+            {live && turn.runtime ? <SessionHint notices={live.notices} progress={null} /> : null}
           </>
         ) : null;
         const files = endpoint === null ? filesFor(turn.content) : null;
@@ -847,7 +848,6 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
                 <SpeakerActivity runtime={runtimeBySpeaker[endpoint]!} />
               </LiveActivity>
             )}
-            <SessionHint notices={runtimeBySpeaker[endpoint]!.notices} progress={null} />
           </div>
         ))}
         {progress && (
@@ -914,6 +914,9 @@ function SpeakerActivity({ runtime }: { runtime: PaneRuntimeState }) {
 const HINT_LINE =
   'mb-6 border-l-2 border-[var(--accent)] pl-4 font-display text-label uppercase tracking-widest text-[var(--text-secondary)]';
 
+/** What a stop says about itself is whole without its code; every other notice keeps the code that names it. */
+const STOP_CODES: ReadonlySet<string> = new Set(['cancel-turn', 'stop-output', 'no_live_turn']);
+
 function SessionHint({ notices, progress }: { notices: readonly { code?: string | null; text: string }[]; progress: string | null }) {
   if (notices.length === 0 && !progress) return null;
   return (
@@ -921,7 +924,7 @@ function SessionHint({ notices, progress }: { notices: readonly { code?: string 
       <div role="status" aria-live="polite" aria-atomic="false">
         {notices.map((notice, index) => (
           <div key={`${notice.code ?? 'notice'}:${index}`} className={HINT_LINE}>
-            {[notice.code, notice.text].filter(Boolean).join(' · ')}
+            {[notice.code && STOP_CODES.has(notice.code) ? null : notice.code, notice.text].filter(Boolean).join(' · ')}
           </div>
         ))}
       </div>

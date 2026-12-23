@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/BotComputerPicker.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/BotComputerPicker.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // New bot's Computer field: ready computers first, then the rest with their fix (Reconnect, Update).
@@ -11,7 +11,7 @@ import type { RunTargetHostOption } from '@/components/new-workspace/run-target/
 import { connectRuntimeHostAndReloadProjects } from '@/components/status-bar/host-connections/runtime-environment-explicit-connect'
 import type { Translate } from '@/i18n/use-translate'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { botCreateHostRows, type BotCreateHostAction } from './bot-create-host-rows'
 import type { BotCreateHostChoice } from './bot-create-hosts'
 import { useServerUpdatable } from './bot-create-server-accounts'
@@ -55,7 +55,7 @@ export function BotComputerPicker({
 }): React.JSX.Element {
   const t = useTranslate()
   const { host, hosts } = hostChoice
-  const remoteServerUpdates = useAppStore((s) => s.remoteServerUpdates)
+  const remoteServerUpdates = useAppStoreKey('remoteServerUpdates')
   const setUpdateDialogOpen = appStoreActions.setRemoteServerUpdateDialogOpen
   const updatable = useServerUpdatable()
   const [readyAtOpen, setReadyAtOpen] = useState<ReadonlySet<ExecutionHostId> | null>(null)
@@ -64,7 +64,7 @@ export function BotComputerPicker({
   const listOpen = readyAtOpen !== null
   const [reconnecting, setReconnecting] = useState<ReadonlySet<string>>(new Set())
   const refreshUpdates = appStoreActions.refreshRemoteServerUpdates
-  const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
+  const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
   const { setListing, wslSetup } = hostChoice
   useEffect(() => {
     setListing(listOpen)

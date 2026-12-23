@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-cancelled-waits.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-cancelled-waits.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Waits cancelled before they ended, kept on the bot so a wait's chat card can say so after a reload.

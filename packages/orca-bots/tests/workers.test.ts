@@ -1,4 +1,4 @@
-// A worker's row under its chat as Orca 1.4.310's BotChatTreeWorkerRow draws it (src/workers.ts), on Orca's own code.
+// A worker's row under its chat as Orca 1.4.315's BotChatTreeWorkerRow draws it (src/workers.ts), on Orca's own code.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { workerElapsed, workerLine, workerLook, workerMeta, workerOpen, workerStopProblem } from '../src/settings'

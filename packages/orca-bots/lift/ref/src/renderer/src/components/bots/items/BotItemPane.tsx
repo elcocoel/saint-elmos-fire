@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/items/BotItemPane.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/items/BotItemPane.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // The open item in the list's place: the back row over the item, and its place in the list with ↑ ↓ to the
@@ -14,6 +14,8 @@ import { useLatestHandler } from '@/lib/use-latest-handler'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotItem } from '../../../../../shared/bots/bot-items'
 import { BotItemView } from './BotItemView'
+import { BotItemSnoozeScope } from './BotItemSnooze'
+import { BotItemStatusNoteScope } from './BotItemStatusNoteDialog'
 import type { BotItemCommentBoxHandle } from './use-bot-item-comment-box-handle'
 import { canBotItemPaneTakeFocus, handleBotItemPaneKeyDown } from './bot-item-comment-typing'
 import { registerDictationInputOwner } from '../../dictation/dictation-insertion-target'
@@ -56,18 +58,21 @@ export function BotItemPane({
   return (
     <BotItemPaneFrame walk={walk} offline={offline} onBack={onBack} owner={named ? bot : null}>
       {(slots) => (
-        <BotItemView
-          key={uid}
-          bot={bot}
-          uid={uid}
-          listed={listed}
-          takeFocus={canBotItemPaneTakeFocus}
-          commentRef={slots.comment}
-          nav={slots.nav}
-          onShown={slots.onShown}
-          onLoading={slots.onLoading}
-          onGone={walk.markGone}
-        />
+        <BotItemStatusNoteScope key={`${bot.hostId}\0${uid}`}>
+          <BotItemSnoozeScope>
+            <BotItemView
+              bot={bot}
+              uid={uid}
+              listed={listed}
+              takeFocus={canBotItemPaneTakeFocus}
+              commentRef={slots.comment}
+              nav={slots.nav}
+              onShown={slots.onShown}
+              onLoading={slots.onLoading}
+              onGone={walk.markGone}
+            />
+          </BotItemSnoozeScope>
+        </BotItemStatusNoteScope>
       )}
     </BotItemPaneFrame>
   )

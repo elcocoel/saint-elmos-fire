@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-status/identity/pane-agent-evidence-sources.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-status/identity/pane-agent-evidence-sources.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Evidence classes in canonical strength order, strongest first. */

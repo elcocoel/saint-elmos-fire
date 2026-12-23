@@ -908,7 +908,7 @@ def test_the_shipped_bridges_hold_nothing_of_one_mac():
     assert names == [
         "acp/agents.json", "acp/bridge.py",
         "claude-code/MAPPING.md", "claude-code/bridge.py", "claude-code/claude_cli.py",
-        "claude-code/claude_mcp.py", "claude-code/claude_sections.py", "claude-code/claude_world.py", "claude-code/transcript.py",
+        "claude-code/claude_mcp.py", "claude-code/claude_sections.py", "claude-code/claude_world.py", "claude-code/file_changes.py", "claude-code/transcript.py",
         "codex/MAPPING.md", "codex/background.py", "codex/base.py", "codex/bridge.py", "codex/features.json",
         "codex/files.py", "codex/lifecycle.py", "codex/native.py", "codex/navigation.py", "codex/permissions.py",
         "codex/queue_control.py", "codex/rows.py", "codex/section_settings.py", "codex/world.py",

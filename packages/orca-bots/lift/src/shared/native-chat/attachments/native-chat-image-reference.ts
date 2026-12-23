@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/native-chat/attachments/native-chat-image-reference.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/native-chat/attachments/native-chat-image-reference.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Image chip tokens retain attachment identity; thumbnail order supplies numbers only at send.

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/agent-discovery/agent-session-agent-availability.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/agent-discovery/agent-session-agent-availability.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /**
@@ -8,7 +8,7 @@
  * advertising the availability capability; `agentSession.agents` stays the static list.
  */
 
-import { z } from 'zod'
+import * as z from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { isStructuredAgentId } from '../lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import { openEnum } from '../../validation/zod-salvage'

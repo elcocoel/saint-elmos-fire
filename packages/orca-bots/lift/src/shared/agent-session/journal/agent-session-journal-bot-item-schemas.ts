@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/journal/agent-session-journal-bot-item-schemas.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/journal/agent-session-journal-bot-item-schemas.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Journal items only bots write: a saved automation, an added tool, a wait that ended, a run that

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-usage/rate-limits/claude-reset-grants.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-usage/rate-limits/claude-reset-grants.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 export const CLAUDE_RESET_GRANT_ID_REGEX = /^[a-z0-9_-]{1,40}$/

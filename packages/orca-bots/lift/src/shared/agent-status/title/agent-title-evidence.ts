@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-status/title/agent-title-evidence.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-status/title/agent-title-evidence.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import {
@@ -209,7 +209,7 @@ function collectAnchoredNames(
 }
 
 /** Only neutral headers advance; payload pipes never become candidates. */
-function observerFrameStart(title: string): number {
+export function observerFrameStart(title: string): number {
   let start = 0
   // MCode's leading part is its status label, not a wrapper; its app-name suffix owns the whole frame.
   let boundary = title.indexOf(WRAPPER_SEPARATOR)

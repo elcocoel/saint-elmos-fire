@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/google/google-client-config.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/google/google-client-config.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // The Google OAuth client a team creates once (type "Desktop app") and drops into Orca. Google

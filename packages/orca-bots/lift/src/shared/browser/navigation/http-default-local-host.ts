@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/browser/navigation/http-default-local-host.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/browser/navigation/http-default-local-host.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { isPrivateIpv6Address } from '../../network/private-ipv6-address'

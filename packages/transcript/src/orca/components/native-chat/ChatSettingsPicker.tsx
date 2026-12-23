@@ -167,10 +167,10 @@ export function AppPermissionList({
           data-mode={choice.value}
           onClick={() => onSelect(choice.value)}
         >
-          <span className="fm-menu-radio-indicator" aria-hidden="true" />
           <span className="fm-menu-radio-body">
             <span className="fm-permission-name">{choice.label}</span>
           </span>
+          {setting.value === choice.value ? <Check className="fm-menu-radio-check" aria-hidden="true" /> : null}
         </button>
       ))}
     </div>

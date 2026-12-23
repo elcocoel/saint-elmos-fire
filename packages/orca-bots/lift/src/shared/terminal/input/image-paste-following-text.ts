@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/terminal/input/image-paste-following-text.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/terminal/input/image-paste-following-text.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Separate later text from pasted image paths (pngadd → png add), matching desktop mixed-path drops.

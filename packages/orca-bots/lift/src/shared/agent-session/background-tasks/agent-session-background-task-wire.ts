@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/background-tasks/agent-session-background-task-wire.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/background-tasks/agent-session-background-task-wire.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Background task wire rows and roster; keep task equality consistent across host publication and client reduction.

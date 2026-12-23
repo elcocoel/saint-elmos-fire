@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/network/private-ipv6-address.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/network/private-ipv6-address.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** fc00::/7 (ULA) and fe80::/10 (link-local), matched on the 16-bit first hextet. */

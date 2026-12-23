@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/requests/agent-session-current-work-wire.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/requests/agent-session-current-work-wire.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Current work accompanies latestTurn on history pages and batches.

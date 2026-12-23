@@ -40,6 +40,7 @@ _find_kit()
 
 from saint_elmo_kit import registry  # noqa: E402
 from saint_elmo_kit.host import ROOT, Conn, Host  # noqa: E402
+from saint_elmo_kit.tool_facts import changes_meta, output  # noqa: E402
 
 logger = logging.getLogger("bridge")
 
@@ -232,6 +233,8 @@ class Bridge:
             if not future.done():
                 future.set_result(None)
         live.waiting.clear()
+        for key in [key for key in self.input_waiting if key[0] == live.channel]:  # a question ends with its turn
+            self.input_waiting.pop(key).cancel()
 
     async def _follow(self, live: Live, turn_id: str, message: dict) -> None:
         """Your app's events for one turn, as AHP actions on the chat channel."""
@@ -242,8 +245,9 @@ class Bridge:
         async def ask(tool: dict):
             future = asyncio.get_running_loop().create_future()
             live.waiting[tool["tool"]] = future
+            meta = changes_meta(tool.get("changes") or [])
             emit({"type": "chat/toolCallReady", "toolCallId": tool["tool"], "invocationMessage": tool["input"],
-                  "toolInput": tool["input"], "confirmationTitle": tool.get("title") or f"Run {tool['input']}?",
+                  **({"_meta": meta} if meta else {}), "toolInput": tool["input"], "confirmationTitle": tool.get("title") or f"Run {tool['input']}?",
                   "options": tool.get("options",self.app.approval_choices)})
             self._status(live)
             try:
@@ -258,13 +262,15 @@ class Bridge:
                     for q in p['questions']:
                         question={'id':q['id'],'title':q['header'],'message':q['question'],'kind':'text'}
                         if q.get('options'):
-                            question.update(kind='single-select',options=[{'id':o['label'],'label':o['label'],'description':o['description']}for o in q['options']],allowFreeformInput=True)
+                            question.update(kind='single-select',options=[{'id':o['label'],'label':o['label'],'description':o['description']}for o in q['options']],allowFreeformInput=q.get('isOther') is True)
                         req['questions'].append(question)
                     self.input_waiting[(live.channel,req['id'])]=event['answer']
                     emit({'type':'chat/inputRequested','request':req});self._status(live)
                 elif "usage" in event:
-                    u=event["usage"]
-                    emit({"type":"chat/usage","usage":{"inputTokens":u.get("inputTokens",0),"outputTokens":u.get("outputTokens",0),"cacheReadTokens":u.get("cachedInputTokens",0),"model":self.app.configs[live.chat.id]["model"],"_meta":event.get("usageMeta",{})}})
+                    u=event["usage"];told=event.get("usageMeta",{})
+                    # what fills the window and how large it is, in the shared names (homes/chat.py _context_of)
+                    room={k:v for k,v in {"contextTokens":u.get("totalTokens"),"contextWindow":told.get("modelContextWindow")}.items() if v is not None}
+                    emit({"type":"chat/usage","usage":{"inputTokens":u.get("inputTokens",0),"outputTokens":u.get("outputTokens",0),"cacheReadTokens":u.get("cachedInputTokens",0),"model":self.app.configs[live.chat.id]["model"],"_meta":{**told,**room}}})
                 elif "text" in event:
                     if part is None or (event.get("partId") and part != event["partId"]):
                         part = event.get("partId") or f"{turn_id}-text-{uuid.uuid4().hex[:6]}"
@@ -274,15 +280,18 @@ class Bridge:
                 elif event.get("state") == "running":
                     part = None  # text after a tool call is a new part
                     emit({"type": "chat/toolCallStart", "toolCallId": event["tool"], "toolName": event["name"],
-                          "displayName": event["name"],
+                          "displayName": event.get("label") or event["name"],
                           **({"_meta": {"mcpServer": event["mcpServer"]}} if "mcpServer" in event else {})})
                     if not event.get("approval"):
                         emit({"type": "chat/toolCallReady", "toolCallId": event["tool"], "invocationMessage": event["input"],
                               "toolInput": event["input"], "confirmed": "not-needed"})
                 else:
-                    emit({"type": "chat/toolCallComplete", "toolCallId": event["tool"],
-                          "result": {"success": event["state"] == "done", "pastTenseMessage": event.get("result") or "",
-                                     "content": [{"type": "text", "text": event.get("result") or ""}]}})
+                    done = event["state"] == "done"
+                    content, cut = output(event.get("result") or "")
+                    meta = {**changes_meta(event.get("changes") or [] if done else []), **cut}
+                    emit({"type": "chat/toolCallComplete", "toolCallId": event["tool"], **({"_meta": meta} if meta else {}),
+                          "result": {"success": done, "pastTenseMessage": (event.get("result") or "")[:300],
+                                     "content": content}})
             emit({"type": "chat/turnComplete", "duration": int((time.monotonic() - started) * 1000)})
         except asyncio.CancelledError:
             return  # stopped: the bridge already said so (chat/turnCancelled)

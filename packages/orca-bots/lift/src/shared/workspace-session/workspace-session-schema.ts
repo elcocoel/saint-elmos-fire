@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/workspace-session/workspace-session-schema.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/workspace-session/workspace-session-schema.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Validate persisted sessions at read boundaries so malformed legacy data never reaches React. Ignore unknown fields, validate fields we read, and salvage independent entries via zod-salvage; only non-session payloads reset to defaults.

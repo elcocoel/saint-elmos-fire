@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/requests/structured-agent-session-opening-send.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/requests/structured-agent-session-opening-send.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Hold subsequent sends while one opens a turn; clients draw held sends after live work.

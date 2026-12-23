@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/lifecycle/resume/agent-session-resume-runtime-capabilities.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/lifecycle/resume/agent-session-resume-runtime-capabilities.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Probe before Kimi host-authority resume: older ensureAgentSession enums reject it with invalid_argument, which launch fallback cannot retry.

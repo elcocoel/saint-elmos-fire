@@ -26,8 +26,9 @@ from websockets.exceptions import ConnectionClosed
 
 from fire_engine.homes.client import HomeRpcError
 from fire_engine.homes.supervisor import Homes, chat_id, short_title, split_chat_id, tree_state, _folder, _ms
-from fire_engine.orca_chat import ChatInfo, OptionRefused, OrcaCallError, SendReceipt
+from fire_engine.orca_chat import ChatInfo, OptionRefused, OrcaCallError, SendReceipt, _context_view
 from fire_engine.orca_rpc import OrcaUnavailable
+from saint_elmo_kit.tool_facts import CHANGES, FILES_MAX, OUTPUT_CUT
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +51,11 @@ PERMISSION_KEYS = ("permissions", "permissionMode")
 ASKING_KEYS = (*PERMISSION_KEYS, "mode")
 #: Shown elsewhere in the composer: the model picker's list and its Effort row.
 MODEL_KEYS = ("model", "effort")
+#: How much of one file's patch travels with its row; the rest is read when the user asks for it (home_tool_detail).
+PATCH_HEAD = 16_000
+STALE_QUESTION = "That request has changed. Review the current request."
+#: A yes-or-no question's two answers, as the question card's options.
+YES_NO = ({"id": "true", "label": "Yes"}, {"id": "false", "label": "No"})
 
 
 async def _confirm_write(client, seq: int, operation: str, timeout: float, observed=None):
@@ -108,6 +114,128 @@ def _text(value) -> str:
 
 def _revision(body: dict) -> int:
     return zlib.crc32(json.dumps(body, sort_keys=True, default=str).encode())
+
+
+# ── what a tool call did, and what an app asks, in Orca's item shapes ────────
+
+
+def _call_changes(call: dict) -> list[dict]:
+    """The files a call changes, as its bridge said them (saint_elmo_kit/tool_facts.py)."""
+    changes = (call.get("_meta") or {}).get(CHANGES)
+    return [c for c in changes if isinstance(c, dict) and isinstance(c.get("path"), str) and isinstance(c.get("patch"), str)
+            ] if isinstance(changes, list) else []
+
+
+def _patch(change: dict) -> dict:
+    patch = change["patch"]
+    return {"head": patch[:PATCH_HEAD], "truncated": len(patch) > PATCH_HEAD or change.get("truncated") is True,
+            "byteLength": len(patch)}
+
+
+def _call_output(call: dict) -> str:
+    """What a finished call printed, as far as the chat holds it."""
+    return "\n".join(str(block.get("text") or "") for block in call.get("content") or []
+                     if isinstance(block, dict) and block.get("type") == "text").strip("\n")
+
+
+def _call_items(call: dict, item_id: str, *, tool_details: bool) -> list[dict]:
+    """A call's row; for one that changes files, a row per file, each its diff once the change is made."""
+    status = call.get("status")
+    failed = status == "completed" and call.get("success") is False
+    state = "failed" if failed else TOOL_STATES.get(status, "running")
+    name = call.get("displayName") or call.get("toolName")
+    changes = _call_changes(call)
+    if changes:
+        done = status == "completed" and not failed
+        rows = [{"kind": "diff", "path": change["path"], "patch": _patch(change)} if done else
+                {"kind": "tool-call", "name": name, "state": state, "input": json.dumps({"path": change["path"]}, ensure_ascii=False)}
+                for change in changes]
+    else:
+        rows = [{"kind": "tool-call", "name": name, "state": state,
+                 "input": call.get("toolInput") or _text(call.get("invocationMessage"))}]
+    output = _call_output(call) if status == "completed" else ""
+    if rows[0]["kind"] == "tool-call" and status == "completed" and (output or tool_details):
+        rows[0].update({"detailAvailable": True}, **({"outputChars": len(output)} if output else {}))
+    return [{"itemId": item_id if n == 0 else f"{item_id}:{n}", "body": row} for n, row in enumerate(rows)]
+
+
+def _question_id(turn_id, request: dict) -> str:
+    return f"{turn_id}:{request.get('id')}:question"
+
+
+def _question_body(request: dict, *, pending: bool) -> dict:
+    """An app's question (AHP's input request) as Orca's question item, so the page draws it with the same card."""
+    asked = [q for q in request.get("questions") or [] if isinstance(q, dict) and q.get("id")]
+    questions = []
+    for question in asked:
+        kind = question.get("kind")
+        words = question.get("message") or question.get("title") or request.get("message") or "Question"
+        options = [{"id": o["id"], "label": o.get("label") or o["id"], **({"description": o["description"]} if o.get("description") else {})}
+                   for o in (YES_NO if kind == "boolean" else question.get("options") or []) if isinstance(o, dict) and o.get("id")]
+        typed = kind in ("text", "number", "integer") or question.get("allowFreeformInput") is True or not options
+        given = question.get("defaultValue")
+        questions.append({
+            "id": question["id"], "question": words, "multiSelect": kind == "multi-select", "options": options,
+            **({"header": question["title"]} if question.get("title") else {}),
+            **({"freeTextQuestionId": question["id"],
+                "freeTextInput": {"allowEmpty": question.get("required") is False,
+                                  **({"initialValue": str(given)} if kind in ("text", "number", "integer") and given is not None else {})}}
+               if typed else {})})
+    if not questions:  # only words (a page to visit, say): it can be read and dismissed
+        questions = [{"id": str(request.get("id")), "question": request.get("message") or "Question", "multiSelect": False, "options": []}]
+    return {"kind": "question", "questions": questions, "resolution": {"state": "pending" if pending else "resolved"}}
+
+
+def _given_answers(request: dict, answers: list[dict]) -> dict:
+    """The card's answers ({questionId, optionIds, other?}) as AHP's, checked against what was asked."""
+    asked = {q.get("id"): q for q in request.get("questions") or [] if isinstance(q, dict)}
+    if len({a["questionId"] for a in answers}) != len(answers) or {a["questionId"] for a in answers} != set(asked):
+        raise StaleQuestion(STALE_QUESTION)
+    out = {}
+    for answer in answers:
+        question = asked[answer["questionId"]]
+        kind, picked, other = question.get("kind"), answer.get("optionIds") or [], answer.get("other")
+        offered = {o["id"] for o in (YES_NO if kind == "boolean" else question.get("options") or [])}
+        if any(option not in offered for option in picked) or (len(picked) > 1 and kind != "multi-select"):
+            raise StaleQuestion(STALE_QUESTION)
+        typed = [other] if isinstance(other, str) and other.strip() else []
+        if kind == "boolean" and picked:
+            value = {"kind": "boolean", "value": picked[0] == "true"}
+        elif kind == "multi-select":
+            value = {"kind": "selected-many", "value": picked, **({"freeformValues": typed} if typed else {})}
+        elif picked:
+            value = {"kind": "selected", "value": picked[0]}
+        elif kind in ("number", "integer") and typed:
+            try:
+                value = {"kind": "number", "value": int(other) if kind == "integer" else float(other)}
+            except ValueError:
+                raise OrcaCallError("Type a number.") from None
+        elif typed or kind == "text" and other is not None:
+            value = {"kind": "text", "value": other}
+        else:
+            out[answer["questionId"]] = {"state": "skipped"}
+            continue
+        out[answer["questionId"]] = {"state": "submitted", "value": value}
+    return out
+
+
+def _context_of(usage: dict | None) -> tuple[dict | None, dict | None]:
+    """The context wheel's numbers from a turn's usage, in the two shapes the page reads (as orca_chat.options_view).
+    The app says the window (``_meta.contextWindow``) and, when it isn't the turn's input, what fills it
+    (``_meta.contextTokens``); without a window there is nothing to show."""
+    meta = (usage or {}).get("_meta") or {}
+    window = meta.get("contextWindow")
+    used = meta.get("contextTokens", (usage or {}).get("inputTokens"))
+    if any(isinstance(n, bool) or not isinstance(n, (int, float)) for n in (window, used)) or window <= 0 or used < 0:
+        return None, None
+    counts = {"inputTokens": used, "cacheCreationInputTokens": 0, "cacheReadInputTokens": 0,
+              "outputTokens": (usage or {}).get("outputTokens") or 0}
+    current = {"window": {"tokens": window, "capturedAt": 0}, "used": {"kind": "estimate", "usage": counts, "capturedAt": 0}}
+    return _context_view(current), {"current": current}
+
+
+class StaleQuestion(OrcaCallError):
+    """The question isn't the one the user saw: answered elsewhere, changed, or ended with its turn."""
 
 
 class HomesChat:
@@ -200,28 +328,37 @@ class HomesChat:
         return (home.link.client.profile or {}).get("toolDetails") == 1
 
     async def home_tool_detail(self, session_id: str, item_id: str) -> dict | None:
-        """Resolve a scoped history item to the provider's tool call in that chat only."""
+        """What one row of this chat opens to: a changed file's whole patch, or what the call printed. The app is asked
+        when it keeps its tools' detail (Copilot); otherwise it is what the chat itself holds."""
         _, home, session = self._home(session_id)
-        if home is None or not self._tool_details(home):
-            return None
-        turn_id, separator, call_id = item_id.partition(":")
-        if not separator or not call_id:
+        if home is None:
             return None
         _, state = await self._chat_state(home, session)
-        turn = next((turn for turn in [*(state.get("turns") or []), state.get("activeTurn")]
-                     if turn and turn.get("id") == turn_id), None)
-        if turn is None or not any(part.get("kind") == "toolCall"
-                                   and (part.get("toolCall") or {}).get("toolCallId") == call_id
-                                   for part in turn.get("responseParts") or []):
-            return None
-        client = home.link.client
-        try:
-            detail = await client.request("x-saint-elmo/toolDetail", {"session": session, "toolCallId": call_id})
-        except (HomeRpcError, ConnectionError, TimeoutError) as exc:
-            raise OrcaCallError("The app did not return this tool’s detail.") from exc
-        if not isinstance(detail, dict) or not isinstance(detail.get("text"), str):
-            return None
-        return {"text": detail["text"], "partial": detail.get("partial") is True}
+        for turn in [*(state.get("turns") or []), state.get("activeTurn")]:
+            if not turn or not item_id.startswith(f"{turn.get('id')}:"):
+                continue
+            for part in turn.get("responseParts") or []:
+                call = (part.get("toolCall") or {}) if part.get("kind") == "toolCall" else {}
+                rows = _call_items(call, f"{turn['id']}:{call['toolCallId']}", tool_details=False) if call.get("toolCallId") else []
+                at = next((n for n, row in enumerate(rows) if row["itemId"] == item_id), None)
+                if at is not None:
+                    return await self._call_detail(home, session, call, at if rows[at]["body"]["kind"] == "diff" else None)
+        return None
+
+    async def _call_detail(self, home, session: str, call: dict, file: int | None) -> dict | None:
+        if file is not None:
+            change = _call_changes(call)[file]
+            return {"text": change["patch"], "partial": change.get("truncated") is True}
+        if self._tool_details(home):
+            try:
+                detail = await home.link.client.request("x-saint-elmo/toolDetail", {"session": session, "toolCallId": call["toolCallId"]})
+            except (HomeRpcError, ConnectionError, TimeoutError) as exc:
+                raise OrcaCallError("The app did not return this tool’s detail.") from exc
+            if not isinstance(detail, dict) or not isinstance(detail.get("text"), str):
+                return None
+            return {"text": detail["text"], "partial": detail.get("partial") is True}
+        output = _call_output(call) if call.get("status") == "completed" else ""
+        return {"text": output, "partial": (call.get("_meta") or {}).get(OUTPUT_CUT) is True} if output else None
 
     # ── the chat navigator's reads, from the engine's mirror (the whole chat channel) ──
 
@@ -405,12 +542,13 @@ class HomesChat:
             if turn.get("usage"):
                 usage = turn["usage"]
                 break
+        context, context_usage = _context_of(usage)
         return {"sessionId": session_id, "agent": (home.entry or {}).get("agent") or home_id,
                 "model": values.get("model"), "effort": values.get("effort"), "fastMode": None,
                 **({"modelEditable": False} if not writable else {}),
                 "permissionMode": values.get("permissions") or values.get("permissionMode"),
                 "reportedPermissionMode": None, "permissionModes": [], "interactionMode": None, "planSupported": False,
-                "models": models, "context": None, "acceptsImages": False,
+                "models": models, "context": context, "contextUsage": context_usage, "acceptsImages": False,
                 "permission": permission, "settings": settings,
                 # The model menu's "make default" pins: Fire's own default per app (never the app's settings).
                 **({"pinsDefault": True, "pinned": pinned} if scope and self._homes.allows(home_id, "models") else {}),
@@ -564,6 +702,32 @@ class HomesChat:
         await _confirm_write(client, seq, "the approval answer", SETTING_ECHO_S)
         return {"value": {"ok": True}}
 
+    async def respond_question(self, session_id: str, item_id: str, expected_revision: int, answers: list[dict] | None) -> dict:
+        """The user's answer to a question this home chat's app is waiting on; ``answers`` None cancels the question.
+        One that has changed, was answered elsewhere or ended with its turn is refused, with nothing sent."""
+        home_id, home, session = self._home(session_id)
+        if home is None:
+            raise StaleQuestion(STALE_QUESTION)
+        refusal = self._refuse(home_id, "answer")
+        if refusal:
+            raise OrcaCallError(refusal)
+        channel, state = await self._chat_state(home, session)
+        refusal = self._read_only(home, session, state)
+        if refusal:
+            raise OrcaCallError(refusal)
+        active = state.get("activeTurn") or {}
+        request = next((p["request"] for p in active.get("responseParts") or [] if p.get("kind") == "inputRequest"
+                        and not p.get("response") and _question_id(active.get("id"), p["request"]) == item_id), None)
+        if request is None or _revision(_question_body(request, pending=True)) != expected_revision:
+            raise StaleQuestion(STALE_QUESTION)
+        given = _given_answers(request, answers) if answers is not None else None
+        client = home.link.client
+        seq = await client.dispatch(channel, {"type": "chat/inputCompleted", "requestId": request["id"],
+                                              "response": "cancel" if given is None else "accept",
+                                              **({"answers": given} if given is not None else {})})
+        await _confirm_write(client, seq, "the answer", SETTING_ECHO_S)
+        return {"cancelled": True} if given is None else {"ok": True}
+
     async def queued_message(self, session_id: str, action: str, message_id: str, fields: dict | None = None) -> dict:
         home_id, home, session = self._home(session_id)
         if home is None:
@@ -685,13 +849,10 @@ def page_of(state: dict, limit: int = 30, *, tool_details: bool = False) -> dict
             elif kind == "toolCall":
                 call = part.get("toolCall") or {}
                 status = call.get("status")
-                tool_state = TOOL_STATES.get(status, "running")
-                if status == "completed" and call.get("success") is False:
-                    tool_state = "failed"
-                items.append({"itemId": f"{turn_id}:{call.get('toolCallId')}", "turnScope": scope, "observedAt": started,
-                              "body": {"kind": "tool-call", "name": call.get("displayName") or call.get("toolName"),
-                                       "state": tool_state, "input": call.get("toolInput") or _text(call.get("invocationMessage")),
-                                       **({"detailAvailable": True} if tool_details and status == "completed" else {})}})
+                rows = _call_items(call, f"{turn_id}:{call.get('toolCallId')}", tool_details=tool_details)
+                # A call's further files sit between its first row and the next one, so later rows keep their place.
+                items.extend({**row, "turnScope": scope, "observedAt": started, **({"between": n / (FILES_MAX + 1)} if n else {})}
+                             for n, row in enumerate(rows))
                 if call.get("options") and (status == "pending-confirmation" or call.get("confirmed") == "user-action"):
                     approval_id = f"{turn_id}:{call.get('toolCallId')}:approval"
                     pending = status == "pending-confirmation" and running
@@ -700,13 +861,27 @@ def page_of(state: dict, limit: int = 30, *, tool_details: bool = False) -> dict
                         "kind": "approval", "title": _text(call.get("confirmationTitle")) or _text(call.get("invocationMessage")),
                         "detail": call.get("toolInput"),
                         "options": [{"id": o.get("id"), "label": o.get("label"), "kind": o.get("kind")} for o in call.get("options") or []],
-                        "resolution": {"state": "pending"} if pending else {"state": "resolved", "selectedOptionId": chosen}},
+                        "resolution": {"state": "pending"} if pending else {"state": "resolved", "selectedOptionId": chosen},
+                        # what it would write, shown before the user says yes
+                        **({"changes": [{"path": c["path"], "patch": _patch(c)} for c in _call_changes(call)]}
+                           if pending and _call_changes(call) else {})},
                         **({"nativeItemId": call["_meta"]["saint-elmo/nativeItemId"]}
                            if "saint-elmo/nativeItemId" in (call.get("_meta") or {}) else {})})
                     if pending:
                         actionable.append(approval_id)
-    for sequence, item in enumerate(items):
-        item["sequence"] = sequence
+            elif kind == "inputRequest" and isinstance(part.get("request"), dict):
+                pending = running and not part.get("response")
+                items.append({"itemId": _question_id(turn_id, part["request"]), "turnScope": scope, "observedAt": started,
+                              "body": _question_body(part["request"], pending=pending)})
+                if pending:
+                    actionable.append(items[-1]["itemId"])
+    sequence = -1
+    for item in items:
+        between = item.pop("between", 0)
+        sequence += 0 if between else 1
+        item["sequence"] = sequence + between
+    items = items[-limit:] if limit else items
+    for item in items:  # only what is handed over: a long chat's older diffs cost nothing here
         item["revision"] = _revision(item["body"])
     waiting = [m for m in state.get("queuedMessages") or [] if m.get("kind", "queued") == "queued"]
     queue = (state.get("_meta") or {}).get("saint-elmo/queue") or {}
@@ -714,7 +889,7 @@ def page_of(state: dict, limit: int = 30, *, tool_details: bool = False) -> dict
     queued = [{"messageId": m.get("id"), "position": i, "state": "waiting",
                "body": {"blocks": [{"type": "text", "text": str((m.get("message") or {}).get("text") or "")}]}}
               for i, m in enumerate(waiting)]
-    return {"items": items[-limit:] if limit else items, "latestTurn": latest or {}, "working": bool(active),
+    return {"items": items, "latestTurn": latest or {}, "working": bool(active),
             "actionablePromptIds": actionable, "queuedMessages": queued, "queuePause": pause,
             "nextQueuedMessageId": queue.get("nextQueuedMessageId") if queue else (queued[0]["messageId"] if queued else None), "epoch": "home", "fence": None}
 

@@ -1,5 +1,5 @@
 {
-  "why": "The 51 rows of Orca 1.4.310's bot settings and operations, each with Orca's words (keys in src/generated/labels.json) and the Orca methods its changes send. state: todo (not in Fire yet), model (src/settings.ts offers it on Orca's own code: its words and its writes), page (Fire draws it: packages/side-pane/src/bot-page/settings), done (and the scratch Orca round trip in apps/fire/tests/e2e/test_bot_settings.py proves it both ways). tools/check_rows.mjs checks every state's claim; done when all 51 are done.",
+  "why": "The 51 rows of Orca 1.4.315's bot settings and operations, each with Orca's words (keys in src/generated/labels.json) and the Orca methods its changes send. state: todo (not in Fire yet), model (src/settings.ts offers it on Orca's own code: its words and its writes), page (Fire draws it: packages/side-pane/src/bot-page/settings), done (and the scratch Orca round trip in apps/fire/tests/e2e/test_bot_settings.py proves it both ways). tools/check_rows.mjs checks every state's claim; done when all 51 are done.",
   "rows": [
     {
       "n": 1,

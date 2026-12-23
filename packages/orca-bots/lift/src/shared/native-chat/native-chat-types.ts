@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/native-chat/native-chat-types.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/native-chat/native-chat-types.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { BotTidyUpNote } from '../bots/bot-tidy-up'
@@ -282,8 +282,6 @@ export type NativeChatMessage = NativeChatJournalRowFields & {
   parentId?: string
   /** How a user message was delivered when it was not an ordinary prompt. */
   sentAs?: AgentJournalMessageSendMode
-  /** On a person's message: how many automation result notes went to the agent with it. */
-  automationResultsCarried?: number
   /** Its text was shortened to fit the copy sent to this client; the host keeps it whole. */
   shortened?: true
   /** The journal row's own lifecycle; absent means unknown, never live. */
@@ -308,6 +306,7 @@ export type NativeChatMessage = NativeChatJournalRowFields & {
    *  owner's card answer: nothing, since the card shows its receipt. On Orca's turn handing the bot a
    *  workspace: a divider, and the owner's goal as their words. */
   orcaNotice?: 'bot-created' | 'card-answer' | 'took-over'
+  restartContinuation?: true
   /** Beside `took-over`: what its divider and goal show. */
   tookOver?: TookOverNotice
   /** On a bot automation run's message: the run, drawn as the automation's row, never the person's. */

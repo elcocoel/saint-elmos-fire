@@ -108,6 +108,7 @@ SUITES: dict[str, Suite] = {
     "plan-prompt": Suite("apps/fire/tests/e2e/test_plan_prompt.py", "`/plan <prompt>` typed in Fire's composer on a scratch Orca's Codex chat: Orca sets the chat's mode to Plan, then the prompt alone is sent (never the /plan word); /plan and /default alone set the mode and send nothing"),
     "command-dot": Suite("apps/fire/tests/e2e/test_command_dot.py", "a scratch Orca's Codex chat with two background commands running: each command row holds Orca's still dot in the working colour, never a spinner"),
     "context-usage": Suite("apps/fire/tests/e2e/test_context_usage.py", "a scratch Orca's Codex chat after a reply: the composer's wheel and its card say what Orca's own selector and words say on the facts Orca sent"),
+    "same-as-orca": Suite("apps/fire/tests/e2e/test_same_as_orca.py", "the same script (a question, a file change, an approval, a command's output, the context numbers, a stop) in a scratch Orca's Codex chat and in one of Codex connected directly: the page shows the same in both, so a feature that reaches Orca's chats only fails"),
     "chat-history": Suite("apps/fire/tests/e2e/test_chat_history.py", "a scratch Orca: Settings › Orca › Agents' chat history row and its writes, the large-history notice, a real Free up space answered by Orca, every agent press refused"),
     "account-switch": Suite("apps/fire/tests/e2e/test_account_switch.py", "Orca's switching line on a scratch Orca's Codex chat whose turn hits Codex's usage limit: its bar and limit row as before; while Orca's status holds the turn for another saved account (stood in on the page's stream socket: a scratch Orca has no saved accounts), Orca's line in its place, no bar, no limit row, no continue row; a hold on another turn changes nothing; the turn as before once the hold ends"),
     "worker-chip": Suite("apps/fire/tests/e2e/test_worker_chip.py", "the worker chip and the workers' prompts on a scratch Orca's coordinator: workers in every state, two background commands, the chip, its rows and the approval card equal to Orca 1.4.309's own code; an agent's press of Allow, Clear or Stop refused with nothing sent; the user's Deny, Clear and Stop reach Orca (its own new scratch Orca chat each run)"),
@@ -544,6 +545,17 @@ CONTEXT_USAGE_CODE = ("apps/fire/tests/e2e/*context_usage*", "packages/orca-chat
                       "packages/orca-client/src/live-usage.ts", "engine/fire_engine/orca_live.py")
 
 
+#: The same-as-orca suite runs for a change to what a chat's cards and rows are drawn from, in Orca's chats or another app's.
+SAME_AS_ORCA_CODE = ("apps/fire/tests/e2e/*same_as_orca*", "engine/connections/*", "engine/saint_elmo_kit/*",
+                     "engine/fire_engine/homes/*", "engine/fire_engine/world_home.py", "engine/fire_engine/acp_home.py",
+                     "engine/fire_engine/orca_requests.py", "engine/fire_engine/orca_chat.py", "engine/fire_engine/lane.py",
+                     "engine/tests/fake_apps/scratch_codex.py", "packages/orca-client/src/*",
+                     "packages/composer-voice/src/ChatFloor.tsx", "packages/composer-voice/src/WatchedPaneState.tsx",
+                     "packages/transcript/src/OrcaConversationTranscript.tsx",
+                     "packages/transcript/src/orca/components/native-chat/*",
+                     "packages/transcript/src/orca/shared/native-chat-*")
+
+
 #: The chat-history suite runs for a change to Orca's chat history row, its notice, or the reads and writes behind them.
 CHAT_HISTORY_CODE = ("apps/fire/tests/e2e/*chat_history*", "packages/orca-chat/src/chat-history.ts",
                      "packages/orca-chat/lift/src/shared/workspace-cleanup/*", "packages/orca-chat/lift/src/shared/text/format-bytes.ts",
@@ -570,6 +582,11 @@ def _command_dots(path: str) -> bool:
 
 def _context_usages(path: str) -> bool:
     return any(fnmatch.fnmatchcase(path, glob) for glob in CONTEXT_USAGE_CODE)
+
+
+def _same_as_orcas(path: str) -> bool:
+    return any(fnmatch.fnmatchcase(path, glob) for glob in SAME_AS_ORCA_CODE)
+
 
 def _account_switches(path: str) -> bool:
     return any(fnmatch.fnmatchcase(path, glob) for glob in ACCOUNT_SWITCH_CODE)
@@ -757,6 +774,9 @@ def plan(files: list[str], *, everything: bool = False) -> Plan:
         if _context_usages(path) and "context-usage" not in picked.suites:
             take({"context-usage": ()})
             picked.reasons.append(f"{path}: the composer's context readout (Orca's selector, its words, its card)")
+        if _same_as_orcas(path) and "same-as-orca" not in picked.suites:
+            take({"same-as-orca": ()})
+            picked.reasons.append(f"{path}: an app connected on its own shows what it shows through Orca")
         if _chat_histories(path) and "chat-history" not in picked.suites:
             take({"chat-history": ()})
             picked.reasons.append(f"{path}: Orca's chat history row and notice (its reads, its writes, Free up space)")

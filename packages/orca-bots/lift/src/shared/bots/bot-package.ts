@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-package.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-package.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // A shared bot, as its link carries it: the bot.json schema, the parts its archive may hold, and the
@@ -201,6 +201,9 @@ export function botPackageRole(part: BotPackagePart): string {
 export function botPackageResults(
   resultsTo: AutomationBotResultsTo
 ): (typeof BOT_PACKAGE_EVENT_RESULTS)[number] {
+  if (resultsTo === 'owner') {
+    return 'chat'
+  }
   if (typeof resultsTo === 'string') {
     return resultsTo
   }

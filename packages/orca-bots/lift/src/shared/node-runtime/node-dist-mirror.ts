@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/node-runtime/node-dist-mirror.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/node-runtime/node-dist-mirror.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Pinned Node download mirror changes byte source only; SHA-256 pins still decide acceptance. */

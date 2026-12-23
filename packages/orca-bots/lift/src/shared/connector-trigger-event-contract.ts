@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/connector-trigger-event-contract.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/connector-trigger-event-contract.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Mirror of the trigger event in cloud/packages/connector-contract/src/{trigger,delivery}-messages.ts.

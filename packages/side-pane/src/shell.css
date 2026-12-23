@@ -25,7 +25,7 @@
 @property --fm-panel-width-held { syntax: '*'; inherits: false; }
 @property --fm-panel-height-held { syntax: '*'; inherits: false; }
 @property --fm-tools-width-held { syntax: '*'; inherits: false; }
-/* The phone sheet's offset under the finger, on the rail and the panel only (CompanionShell.tsx, sheetDrag). */
+/* The phone sheet's offset under the finger, on the rail and the panel only (phone-sheet.tsx, sheetDrag). */
 @property --fm-sheet-drag { syntax: '*'; inherits: false; }
 
 /* What the user selects is the theme's: the band the voice lights as it speaks, one step stronger (--text-selection,
@@ -808,7 +808,8 @@
   --fm-panel-height-track: 0px;
   /* the sheet leaves one rail's width of the chat beside it: where a tap puts it away */
   --fm-sheet-width: calc(100vw - var(--size-rail)); /* ui-gate-ok: the screen's own width, which the sheet covers */
-  --fm-panel: calc(var(--fm-sheet-width) - var(--size-rail) - var(--fm-safe-left));
+  --fm-sheet-rail: calc(var(--size-rail) + var(--fm-safe-left));
+  --fm-panel: calc(var(--fm-sheet-width) - var(--fm-sheet-rail));
   padding: var(--fm-safe-top) var(--fm-safe-right) 0 var(--fm-safe-left);
   background: var(--orca-tab-bar, var(--surface-card));
 }
@@ -818,7 +819,12 @@
 /* the rail and the panel leave the row for the sheet, so the conversation keeps its own column (the panes' track) */
 :root[data-phone] .fm-shell .fm-main { grid-column: -2 / -1; }
 
-/* 3. the sheet: the rail, then the panel, sliding in from the left edge and following a finger that swipes it back */
+/* 3. The sheet slides from the left by default. A standalone panel has no rail inside the sheet. */
+:root[data-phone] .fm-shell[data-sheet-side='right'] {
+  --fm-sheet-rail: calc(var(--size-rail) + var(--fm-safe-right));
+  --fm-sheet-away: calc(var(--fm-sheet-width) + var(--fm-safe-right));
+}
+:root[data-phone] .fm-shell[data-standalone-panel] { --fm-sheet-rail: 0px; } /* ui-gate-ok: no rail inside this sheet */
 :root[data-phone] .fm-shell .fm-rail,
 :root[data-phone] .fm-shell .fm-sidebar {
   position: fixed;
@@ -826,22 +832,41 @@
   bottom: 0;
   z-index: calc(var(--layer-window) + 1);
   visibility: hidden;
-  transform: translateX(calc(-1 * var(--fm-sheet-width) - var(--fm-safe-left)));
+  transform: translateX(var(--fm-sheet-away, calc(-1 * var(--fm-sheet-width) - var(--fm-safe-left))));
   transition: transform var(--fm-settle-duration) var(--fm-settle-ease), visibility 0s var(--fm-settle-duration);
 }
 :root[data-phone] .fm-shell .fm-rail {
   left: 0;
-  width: calc(var(--size-rail) + var(--fm-safe-left));
+  width: var(--fm-sheet-rail);
   /* one above the panel: the rail's own menus and cards (Appearance, Pair a phone, the + card) open over the panel */
   z-index: calc(var(--layer-window) + 2);
   padding: calc(var(--fm-safe-top) + var(--space-2)) var(--space-2) calc(var(--fm-safe-bottom) + var(--space-2)) calc(var(--fm-safe-left) + var(--space-2));
 }
 :root[data-phone] .fm-shell .fm-sidebar {
-  left: calc(var(--size-rail) + var(--fm-safe-left));
+  left: var(--fm-sheet-rail);
   width: var(--fm-panel);
   padding: var(--fm-safe-top) 0 var(--fm-safe-bottom);
   box-shadow: var(--overlay-shadow);
 }
+:root[data-phone] .fm-shell[data-sheet-side='right'] .fm-rail {
+  left: auto;
+  right: 0;
+  padding-left: var(--space-2);
+  padding-right: calc(var(--fm-safe-right) + var(--space-2));
+}
+:root[data-phone] .fm-shell[data-sheet-side='right'] .fm-sidebar {
+  left: auto;
+  right: var(--fm-sheet-rail);
+}
+:root[data-phone] .fm-shell[data-standalone-panel] .fm-sidebar {
+  box-sizing: border-box;
+  padding-left: var(--fm-safe-left);
+}
+:root[data-phone] .fm-shell[data-standalone-panel][data-sheet-side='right'] .fm-sidebar {
+  padding-left: 0;
+  padding-right: var(--fm-safe-right);
+}
+:root[data-phone] .fm-shell[data-standalone-panel] .fm-sidebar > * { width: 100%; }
 :root[data-phone] .fm-shell[data-sheet='open'] .fm-rail,
 :root[data-phone] .fm-shell[data-sheet='open'] .fm-sidebar {
   visibility: visible;
@@ -1156,8 +1181,11 @@ button.fm-world-row, summary.fm-world-row { cursor: pointer; }
 .fm-world-confirm > span { min-width: 0; overflow-wrap: anywhere; }
 .fm-world-confirm > button { flex: none; }
 
-/* Orca projects and workspace tools use separate edges of the frame. */
-.fm-main > .fm-context-frame {
+/* A standalone shell supplies the same sizes and motion without imposing Fire's window grid on the host. */
+.fm-shell[data-standalone-panel] { display: contents; }
+.fm-shell[data-standalone-panel] > .fm-context-frame { min-width: 0; }
+.fm-main > .fm-context-frame,
+.fm-shell[data-standalone-panel] > .fm-context-frame {
   position: relative;
   display: flex;
   flex: 0 0 clamp(var(--fm-orca-sidebar-min), var(--fm-tools-width-held, var(--fm-tools-width, var(--size-sidebar))),

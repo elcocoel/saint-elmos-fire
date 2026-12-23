@@ -1,8 +1,9 @@
-// Lifted from: orca src/shared/json-stream/node-bounded-json-stringify.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/json-stream/node-bounded-json-stringify.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 export class JsonStringifyByteLimitError extends Error {
   constructor(
+    /** Proven lower bound when serialization stopped. */
     readonly observedBytes: number,
     readonly maxBytes: number
   ) {
@@ -11,7 +12,12 @@ export class JsonStringifyByteLimitError extends Error {
   }
 }
 
-function jsonStringBytes(value: string): number {
+function jsonStringBytes(value: string, remaining: number): number {
+  // Each UTF-16 code unit needs at least one output byte, plus the two quotes.
+  const minimum = value.length + 2
+  if (minimum > remaining) {
+    return minimum
+  }
   let bytes = 2
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index)
@@ -60,12 +66,12 @@ function normalizedJsonValue(value: unknown, container: unknown): unknown {
   return value
 }
 
-function primitiveJsonBytes(value: unknown): number | null {
+function primitiveJsonBytes(value: unknown, remaining: number): number | null {
   if (value === null) {
     return 4
   }
   if (typeof value === 'string') {
-    return jsonStringBytes(value)
+    return jsonStringBytes(value, remaining)
   }
   if (typeof value === 'boolean') {
     return value ? 4 : 5
@@ -138,12 +144,14 @@ export function stringifyJsonWithinByteLimit(
           addBytes(1)
         }
         if (!Array.isArray(this)) {
-          addBytes(jsonStringBytes(key) + 1 + (indentBytes > 0 ? 1 : 0))
+          const separatorBytes = indentBytes > 0 ? 2 : 1
+          addBytes(jsonStringBytes(key, maxBytes - bytes - separatorBytes) + separatorBytes)
         }
         emittedProperties.set(this, emitted + 1)
       }
 
-      const encodedBytes = rawJsonBytes(normalized) ?? primitiveJsonBytes(normalized)
+      const encodedBytes =
+        rawJsonBytes(normalized) ?? primitiveJsonBytes(normalized, maxBytes - bytes)
       if (encodedBytes !== null) {
         addBytes(encodedBytes)
       } else if (normalized !== null && typeof normalized === 'object') {

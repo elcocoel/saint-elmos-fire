@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/source-control/hosted-review/hosted-review-contracts.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/source-control/hosted-review/hosted-review-contracts.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { GitLabProjectRef } from '../../gitlab/gitlab-types'
@@ -60,6 +60,7 @@ export type HostedReviewInfo = {
 }
 
 export type HostedReviewForBranchArgs = {
+  taskFolderWorktreeId?: string
   force?: boolean
   /** Only a manual click invalidates pre-click work; force also serves automatic polling. */
   userRefresh?: boolean

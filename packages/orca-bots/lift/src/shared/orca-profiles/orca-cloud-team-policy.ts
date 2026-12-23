@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/orca-profiles/orca-cloud-team-policy.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/orca-profiles/orca-cloud-team-policy.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { compareAppVersions, isValidAppVersion } from '../app-lifecycle/identity/app-version'
@@ -17,6 +17,9 @@ export const ORCA_CLOUD_TEAM_POLICY_FLAGS = {
   bots: 'desktop.bots',
   computerUse: 'desktop.computerUse',
   browserUse: 'desktop.browserUse',
+  browserCookieImport: 'browser.cookieImport',
+  browserPasswordImport: 'browser.passwordImport',
+  browserAgentCookieAccess: 'browser.agentCookieAccess',
   keepAwake: 'desktop.keepAwake',
   artifactSharing: 'artifacts.share',
   plugins: 'desktop.plugins',

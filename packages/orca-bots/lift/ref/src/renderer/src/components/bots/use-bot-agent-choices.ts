@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/use-bot-agent-choices.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/use-bot-agent-choices.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { useMemo } from 'react'
@@ -42,7 +42,8 @@ export function useBotAgentMenu(
       : target
   }, [hostId])
   const { model, preferences } = useAgentMenuObservation(home, open, detection, {
-    offerAgentSetup: true
+    offerAgentSetup: true,
+    includeChatOnlyInstalled: true
   })
   const hostDefault = preferences.defaultTuiAgent
   return {

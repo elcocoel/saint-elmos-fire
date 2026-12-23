@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/remote-runtime/relay/client/relay-e2ee-link.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/remote-runtime/relay/client/relay-e2ee-link.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { createPairedE2EEClientHandshake } from '../../e2ee/paired-e2ee-client-handshake'

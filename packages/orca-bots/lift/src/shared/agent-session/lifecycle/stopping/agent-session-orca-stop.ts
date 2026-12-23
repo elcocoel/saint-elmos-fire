@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/lifecycle/stopping/agent-session-orca-stop.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/lifecycle/stopping/agent-session-orca-stop.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // The host records quit/update/crash/reboot on the cut-turn row for Continue. Unknown wire causes retain the row's words without a named cause.

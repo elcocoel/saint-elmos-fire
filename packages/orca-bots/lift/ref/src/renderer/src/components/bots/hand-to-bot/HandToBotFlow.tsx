@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/hand-to-bot/HandToBotFlow.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/hand-to-bot/HandToBotFlow.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
@@ -8,6 +8,7 @@ import { botRefKey, isSameBot } from '@/lib/bot-hosts'
 import React, { useMemo, useRef, useState } from 'react'
 import { ChevronRight, Plus } from 'lucide-react'
 import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   Dialog,
   DialogContent,
@@ -357,14 +358,15 @@ export function HandToBotFlow({
 
 /** What Orca tells the bot about the workspace: where it is and who works there. */
 function useTakeOver(worktree: Worktree, agentTypes: readonly string[]): BotTakeOver {
-  const project = useAppStore(
-    (s) => s.repos.find((repo) => repo.id === worktree.repoId)?.displayName
+  const project = useAppStoreKey(
+    'repos',
+    (repos) => repos.find((repo) => repo.id === worktree.repoId)?.displayName
   )
   const parsed = parseExecutionHostId(worktree.hostId)
   const environment = parsed?.kind === 'runtime' ? parsed.environmentId : undefined
   // A paired computer, by the name the owner gave it.
-  const computer = useAppStore((s) =>
-    environment ? s.runtimeEnvironments.find((entry) => entry.id === environment)?.name : undefined
+  const computer = useAppStoreKey('runtimeEnvironments', (runtimeEnvironments) =>
+    environment ? runtimeEnvironments.find((entry) => entry.id === environment)?.name : undefined
   )
   const agents = agentTypes.join('\n')
   return useMemo(

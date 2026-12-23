@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/settings/bots/BotSoulAndMemoryBodies.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/settings/bots/BotSoulAndMemoryBodies.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // A bot's SOUL.md editor and MEMORY.md panel, read from its home on the computer that runs it.

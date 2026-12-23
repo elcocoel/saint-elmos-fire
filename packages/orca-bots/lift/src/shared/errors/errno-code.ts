@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/errors/errno-code.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/errors/errno-code.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Node/libuv errno codes (`EACCES`, `E2BIG`); anchored and capped so a code can't carry a path.

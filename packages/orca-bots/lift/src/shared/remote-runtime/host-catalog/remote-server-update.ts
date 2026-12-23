@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/remote-runtime/host-catalog/remote-server-update.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/remote-runtime/host-catalog/remote-server-update.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { UpdateStatus } from '../../updater/update-status-types'
@@ -25,6 +25,8 @@ export type RemoteServerUpdateSupport = {
     | 'pinned-update-unsupported'
     | 'updates-disabled-by-policy'
     | 'disabled-by-host-policy'
+  /** Set by current orcad builds that cannot update remotely (arm64, Bun, AppImage, unwritable store). */
+  manualOnly?: true
 }
 
 export type RemoteServerUpdateInstallOptions = {

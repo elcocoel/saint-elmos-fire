@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/connectors/connector-failure-contract.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/connectors/connector-failure-contract.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import * as z from 'zod'
@@ -22,9 +22,14 @@ export const ConnectorFailure = lazyZodSchema(() =>
     category: z.enum(CONNECTOR_FAILURE_CATEGORIES),
     /** The agent's display name, e.g. "Codex". */
     agentName: z.string().optional(),
-    /** Only what the agent said: which limit, and when it resets (epoch ms). */
+    /** Only what the agent said: which limit, and when it resets (epoch ms). `model` names the
+     *  model family a `weeklyModel` limit counts against, e.g. "Fable". */
     usageLimit: z
-      .object({ window: z.string().optional(), resetsAt: z.number().optional() })
+      .object({
+        window: z.string().optional(),
+        resetsAt: z.number().optional(),
+        model: z.string().optional()
+      })
       .optional(),
     /** This machine's IANA time zone, for sources that can't show a time in each reader's clock. */
     timeZone: z.string().optional()

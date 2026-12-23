@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/workspace-session/workspace-session-pane-ownership.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/workspace-session/workspace-session-pane-ownership.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Share persisted-pane/editor ownership across source export, destination validation and profile transfer. */

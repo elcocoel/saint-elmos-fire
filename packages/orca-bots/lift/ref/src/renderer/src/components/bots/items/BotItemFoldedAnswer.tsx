@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/items/BotItemFoldedAnswer.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/items/BotItemFoldedAnswer.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // A line's answer folded to one row on the waiting ask's card ("✓ Label: answer"), and what a

@@ -1,4 +1,4 @@
-// One of a bot's items as Orca 1.4.310's item view shows it, on Orca's own code (MIT, Copyright (c) 2026 Lovecast Inc.;
+// One of a bot's items as Orca 1.4.315's item view shows it, on Orca's own code (MIT, Copyright (c) 2026 Lovecast Inc.;
 // THIRD-PARTY-NOTICES.md): the header's words (BotItemHeader: "#2", the status's name, "Item 2 · Home Chat"), each
 // Activity line (BotItemEventCard: who, then "added this item", "moved this to In progress", …; a comment's words),
 // the open question with its quick replies, the recommended one first (BotItemCommentCard, BotItemQuickReplyRows), and

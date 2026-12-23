@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-hook-listener/transport/agent-hook-relay.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-hook-listener/transport/agent-hook-relay.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { AgentProcessPresence } from '../../agent-status/process/agent-process-presence'
@@ -116,6 +116,8 @@ export type AgentHookRelayEnvelope = {
   version?: string
   /** Pre-normalized by the relay; ingestRemote validates again at the SSH trust boundary. */
   evidenceAgeMs?: number
+  /** Guest-clock age of a spooled event handed over on attach; absent on live and cached-row envelopes. */
+  spooledAgeMs?: number
   payload: ParsedAgentStatusPayload
 }
 

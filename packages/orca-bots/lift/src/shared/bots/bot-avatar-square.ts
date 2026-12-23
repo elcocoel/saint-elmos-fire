@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-avatar-square.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-avatar-square.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // An uploaded picture, cropped square from its center and scaled to Slack's 512 px. DOM only: the desktop's

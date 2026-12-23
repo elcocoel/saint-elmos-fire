@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-made-for-workspaces.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-made-for-workspaces.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // A new bot its owner made for workspaces they already have: which ones, and Orca's first turn to it.
@@ -24,6 +24,6 @@ export function botMadeForWorkspacesKickoff(workspaces: readonly HandedWorkspace
   const list = workspaces.map((entry) => `${entry.name} (id:${entry.id})`).join(', ')
   return [
     `${BOT_CREATED_KICKOFF} Your owner made you for these workspaces: ${list}.`,
-    'After your owner answers, offer to take them over. For each one they agree to, follow "Take over a workspace" in `orca skills get orca-cli --reference bots`.'
+    'After your owner answers, offer to take them over. For each one they agree to, follow "Take over a workspace" in `orca skills get orca-cli --reference takeover`.'
   ].join('\n\n')
 }

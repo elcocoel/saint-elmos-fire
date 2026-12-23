@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/project/task-folder/task-folder-types.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/project/task-folder/task-folder-types.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 export type TaskFolderMemberKind = 'git' | 'folder'
@@ -46,7 +46,7 @@ export type TaskFolderMemberCheckout = {
   branch?: string
   /** Canonical Git administrative directory (`git rev-parse --git-dir`) captured when created; verified before teardown. */
   gitdirPath?: string
-  /** Device+inode stamp (`dev:ino`) of the checkout's `.git` marker file captured at creation; distinguishes reused gitdirs. */
+  /** Device+inode stamp (`dev:ino`) of the checkout's `.git` marker file captured at creation; only the inode is compared because st_dev changes across reboots/remounts. */
   gitMarkerInode?: string
   /** Proves `gitMarkerInode` was captured at worktree creation rather than inferred during teardown. */
   gitMarkerIdentityOrigin?: 'creation'
@@ -62,7 +62,7 @@ export type TaskFolderRecord = {
   branchName: string
   members: TaskFolderMemberCheckout[]
   extraRoots: string[]
-  /** Loose top-level entries symlinked from a plain-folder anchor into taskRootPath. */
+  /** Slash-separated relative paths linked from a plain-folder anchor into taskRootPath. */
   linkedRootEntries?: string[]
   createdAt: number
   updatedAt: number

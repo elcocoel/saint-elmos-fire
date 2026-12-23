@@ -22,8 +22,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
+from file_changes import done_changes
+from saint_elmo_kit.tool_facts import changes_meta, output
+
 INTERRUPTED = "[Request interrupted by user"
-MAX_TOOL_TEXT = 4000
 MAX_PROMPT_TEXT = 20000
 SETTLE_AFTER_END_S = 3.0  # an end_turn with nothing after it for this long is the turn's end
 
@@ -64,7 +66,9 @@ OWN_ENTRYPOINT = "sdk-py"
 
 
 class TranscriptReader:
-    def __init__(self, path: Path, describe_tool: Callable[[str, dict], tuple[str, str, str]]) -> None:
+    def __init__(self, path: Path, describe_tool: Callable[[str, dict], tuple[str, str, str]],
+                 context_window: Callable[[str | None], int | None] = lambda _model: None) -> None:
+        self.context_window = context_window
         self.path = path
         self.describe = describe_tool
         self.offset = 0
@@ -185,7 +189,7 @@ class TranscriptReader:
         if isinstance(content, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
             for block in content:
                 if isinstance(block, dict) and block.get("type") == "tool_result":
-                    actions += self._tool_result(block)
+                    actions += self._tool_result(block, entry.get("toolUseResult"))
             return actions
         text = text_of(content)
         if text.lstrip().startswith(INTERRUPTED):
@@ -254,7 +258,7 @@ class TranscriptReader:
                 name = block.get("name") or "tool"
                 tool_input = block.get("input") if isinstance(block.get("input"), dict) else {}
                 display, invocation, past = self.describe(name, tool_input)
-                turn["tools"][block["id"]] = past
+                turn["tools"][block["id"]] = (past, name, tool_input)
                 turn["open"].add(block["id"])
                 actions.append({"type": "chat/toolCallStart", "turnId": turn["id"], "toolCallId": block["id"],
                                 "toolName": name, "displayName": display})
@@ -264,7 +268,7 @@ class TranscriptReader:
             turn["pendingEnd"] = True
         return actions
 
-    def _tool_result(self, block: dict) -> list[dict]:
+    def _tool_result(self, block: dict, detail=None) -> list[dict]:
         turn = self.turn
         call = block.get("tool_use_id")
         if turn is None or call not in turn["open"]:
@@ -272,12 +276,14 @@ class TranscriptReader:
         turn["open"].discard(call)
         text = text_of(block.get("content"))
         ok = not block.get("is_error")
-        past = turn["tools"].get(call) or "Used a tool"
-        result: dict = {"success": ok, "pastTenseMessage": past if ok else f"Failed: {past}",
-                        "content": [{"type": "text", "text": text[:MAX_TOOL_TEXT]}]}
+        past, name, tool_input = turn["tools"].get(call) or ("Used a tool", "", {})
+        content, cut = output(text)
+        result: dict = {"success": ok, "pastTenseMessage": past if ok else f"Failed: {past}", "content": content}
+        meta = {**(changes_meta(done_changes(name, tool_input, detail)) if ok else {}), **cut}
         if not ok:
             result["error"] = {"message": text[:2000] or "The tool failed."}
-        return [{"type": "chat/toolCallComplete", "turnId": turn["id"], "toolCallId": call, "result": result}]
+        return [{"type": "chat/toolCallComplete", "turnId": turn["id"], "toolCallId": call, "result": result,
+                 **({"_meta": meta} if meta else {})}]
 
     def _end(self, how: str) -> list[dict]:
         turn = self.turn
@@ -291,8 +297,9 @@ class TranscriptReader:
         if usage and how == "complete":
             context = (usage.get("input_tokens") or 0) + (usage.get("cache_creation_input_tokens") or 0) + (
                 usage.get("cache_read_input_tokens") or 0)
+            window = self.context_window(usage.get("model") or self.model)
             actions.append({"type": "chat/usage", "turnId": turn["id"], "usage": {
-                "inputTokens": context, "outputTokens": usage.get("output_tokens") or 0,
+                **({"_meta": {"contextWindow": window}} if window else {}), "inputTokens": context, "outputTokens": usage.get("output_tokens") or 0,
                 "model": usage.get("model") or self.model, "cacheReadTokens": usage.get("cache_read_input_tokens") or 0}})
         kind = "chat/turnComplete" if how == "complete" else "chat/turnCancelled"
         actions.append({"type": kind, "turnId": turn["id"], "duration": duration})

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/secure-storage/secret-at-rest-protection.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/secure-storage/secret-at-rest-protection.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Report stored bytes, not current sealing capability: installing a keyring does not rewrite a previously plaintext key. */

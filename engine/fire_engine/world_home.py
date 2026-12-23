@@ -274,13 +274,13 @@ def chat_entities(home: str, chat: str, summary: dict, state: dict, at: int, ses
             rows.append(_row(home, "turn", ident, source, chat=chat, turnId=item_id,
                              state=state_name, outcome=body["outcome"], startedAt=body["startedAt"],
                              endedAt=body.get("completedAt")))
-        elif item_id in actionable:
+        elif item_id in actionable and body["kind"] == "approval":
             options = [{k: v for k, v in choice.items() if isinstance(v, str)} for choice in body.get("options") or []]
             rows.append(_row(home, "request", ident, source, chat=chat, kind="approval", item=item_id,
                              title=body.get("title") or "Approval", detail=body.get("detail") or "",
                              revision=item["revision"], options=options))
     for part in (state.get("activeTurn") or {}).get("responseParts") or []:
-        if part.get("kind") == "inputRequest" and not part["request"].get("response"):
+        if part.get("kind") == "inputRequest" and not part.get("response"):
             request = part["request"]
             ident = f"{chat}:{request['id']}" if home == "claude-code" else request["id"]
             rows.append(_row(home, "request", ident, source, chat=chat, kind="question", item=request["id"],

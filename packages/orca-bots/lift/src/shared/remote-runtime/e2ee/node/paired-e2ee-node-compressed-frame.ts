@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/remote-runtime/e2ee/node/paired-e2ee-node-compressed-frame.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/remote-runtime/e2ee/node/paired-e2ee-node-compressed-frame.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { gunzipSync } from 'node:zlib'

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/workspace-session/workspace-session-sleeping-agents.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/workspace-session/workspace-session-sleeping-agents.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { z } from 'zod'
@@ -73,6 +73,17 @@ const sleepingAgentLaunchEnvSchema = lazyZodSchema(() =>
   )
 )
 
+/** Shared by the persisted record and terminal.create so both accept the same ids. */
+export const forkParentSessionIdSchema = lazyZodSchema(() =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(512)
+    // An id is a value, never an option of the resume line.
+    .refine((value) => !value.startsWith('-') && !hasUnsafeLaunchEnvChars(value))
+)
+
 export const sleepingAgentLaunchConfigBaseSchema = lazyZodSchema(() =>
   z.object({
     agentCommand: z.string().optional(),
@@ -85,7 +96,8 @@ export const sleepingAgentLaunchConfigBaseSchema = lazyZodSchema(() =>
       .min(1)
       .max(32 * 1024)
       .refine((value) => !hasUnsafeLaunchEnvChars(value))
-      .optional()
+      .optional(),
+    forkParentSessionId: forkParentSessionIdSchema.optional()
   })
 )
 

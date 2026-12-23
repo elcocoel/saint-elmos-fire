@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/lifecycle/stopping/agent-session-stop-row-identity.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/lifecycle/stopping/agent-session-stop-row-identity.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // New stop-explanation rows need providerExited or these prefixes; otherwise native-chat-cut-turn-notice derives a duplicate notice.
@@ -9,3 +9,5 @@ export const PROVIDER_EXIT_ROW_PREFIX = 'provider-exit:'
 export const STALE_SESSION_ROW_PREFIX = 'stale-session:'
 /** The note the restart continuation leaves about its outcome. */
 export const RESTART_CONTINUATION_ROW_PREFIX = 'restart-continuation:'
+/** The note a Home Chat keeps when its own turn replaced it (`orca bot new-chat`), cutting that turn. */
+export const CONTINUED_IN_NEW_HOME_ROW_PREFIX = 'continued-in-new-home:'

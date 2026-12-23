@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/new-bot-draft.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/new-bot-draft.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // New bot's typed fields and what the bot is made from: a proposal as edited, or a purpose alone.

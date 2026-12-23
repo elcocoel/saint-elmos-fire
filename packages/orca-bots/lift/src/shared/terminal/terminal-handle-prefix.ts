@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/terminal/terminal-handle-prefix.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/terminal/terminal-handle-prefix.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { STRUCTURED_WORKER_HANDLE_PREFIX } from '../orchestration/workers/structured-worker-handle'

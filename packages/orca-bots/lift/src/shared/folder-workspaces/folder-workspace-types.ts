@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/folder-workspaces/folder-workspace-types.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/folder-workspaces/folder-workspace-types.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { ExecutionHostId } from '../execution-host/execution-host'
@@ -10,6 +10,7 @@ import type { OrcadRetainedMarker } from '../remote-runtime/orcad-lifecycle/orca
 import type { ExternalConversationLink } from '../connectors/external-conversation-link'
 import type { TaskFolderMemberCheckout } from '../project/task-folder/task-folder-types'
 import type {
+  OrchestrationWorkspaceProvenance,
   WorkspaceBotOwner,
   WorkspaceCreatorProvenance,
   WorkspaceLinkedItem,
@@ -34,6 +35,8 @@ export type FolderWorkspace = {
   executionHostId?: ExecutionHostId | null
   /** Authenticated client that created this workspace. Missing means unknown legacy origin. */
   creatorProvenance?: WorkspaceCreatorProvenance
+  /** System-owned provenance for workspaces created by an orchestration worker dispatch. */
+  orchestrationProvenance?: OrchestrationWorkspaceProvenance
   /** System-owned bot ownership stamped at create or Hand to bot. */
   botOwner?: WorkspaceBotOwner
   linkedTask: WorkspaceLinkedItem | null

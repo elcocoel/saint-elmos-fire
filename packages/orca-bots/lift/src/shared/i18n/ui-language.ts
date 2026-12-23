@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/i18n/ui-language.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/i18n/ui-language.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 export const UI_LANGUAGE_SYSTEM = 'system'

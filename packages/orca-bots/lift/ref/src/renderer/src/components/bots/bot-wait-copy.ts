@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/bot-wait-copy.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/bot-wait-copy.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // How a bot's waits read: their time and deadline.

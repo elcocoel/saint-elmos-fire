@@ -1,4 +1,4 @@
-// Fire's model of a bot's settings view, on Orca 1.4.310's own code (src/settings.ts).
+// Fire's model of a bot's settings view, on Orca 1.4.315's own code (src/settings.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { choices, label, rowMenu, SETTINGS_PAGES, pageTitle, settingsRoot, update, writes, type BotSettingsRead } from '../src/settings'

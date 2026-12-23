@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/file-write/staged-file-save.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/file-write/staged-file-save.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** A remote text save larger than one request, sent in chunks to a temp in the host's staging folder. */

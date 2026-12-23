@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/program-status/protocol.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/program-status/protocol.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Program Status Protocol (OSC 7501) wire grammar: a program reports idle/working/blocked/done/error

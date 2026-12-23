@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/list-overflow.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/list-overflow.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // One rule for every "Show N more" list on desktop and phone: a collapse never hides exactly one row.

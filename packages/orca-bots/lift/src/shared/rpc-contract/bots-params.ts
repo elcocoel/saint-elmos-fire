@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/rpc-contract/bots-params.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/rpc-contract/bots-params.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { botTidyUp, patchTidyUp } from '../bots/bot-tidy-up'
@@ -168,7 +168,7 @@ export type BotCreateParams = z.infer<typeof BotCreate>
 export type BotUpdateParams = z.infer<typeof BotUpdate>
 /** What the host itself may change: an update, the Google toggle, which only google.bot.set sets,
  *  or the host MCP list, which only bots.tools.setHostMcpServers sets. */
-export type BotHostUpdates = BotUpdateParams['updates'] &
+export type BotHostUpdates = Omit<BotUpdateParams['updates'], 'setupEdit'> &
   Pick<Bot, 'google' | 'googleAccounts' | 'hostMcpServers'> &
   Pick<
     Bot,

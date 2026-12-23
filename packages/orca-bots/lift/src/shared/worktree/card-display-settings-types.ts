@@ -1,9 +1,13 @@
-// Lifted from: orca src/shared/worktree/card-display-settings-types.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/worktree/card-display-settings-types.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 export type WorktreeCardDisplaySettings = {
   /** Experimental card: draw the details row (Card display items) under each name unless explicitly disabled. */
   worktreeCardDetailsRow?: boolean
+  /** Minimal and PR focused cards: show the project icon mark on cards unless explicitly disabled. */
+  worktreeCardProjectBadge?: boolean
+  /** Minimal and PR focused cards: show the project name badge on line 2 when not grouped by project unless explicitly disabled. */
+  worktreeCardProjectName?: boolean
   /** Minimal (v2) worktree card layout (when experimentalNewWorktreeCardStyle is on). */
   experimentalWorktreeCardV2?: boolean
   /** Main-owned cohort flag: existing profiles keep the Card style switcher; new profiles stay on Minimal (v2). */

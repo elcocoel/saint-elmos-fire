@@ -51,6 +51,7 @@ def _client(items, home=False):
     app.state.lane = lane
     app.state.chat_voices = SimpleNamespace(state_root=__import__("pathlib").Path("/nonexistent"))
     orca_composer.mount(app)
+    orca_composer.mount_item(app, lane)
     return TestClient(app)
 
 

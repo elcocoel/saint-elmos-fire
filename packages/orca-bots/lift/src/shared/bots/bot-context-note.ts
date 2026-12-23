@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-context-note.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-context-note.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // The row a bot chat shows for a turn that carried an edited SOUL.md or MEMORY.md; never their text.

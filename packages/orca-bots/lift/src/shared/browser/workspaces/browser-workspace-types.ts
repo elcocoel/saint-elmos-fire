@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/browser/workspaces/browser-workspace-types.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/browser/workspaces/browser-workspace-types.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { BrowserTabClientHost } from '../client-hosting/browser-tab-client-host'
@@ -168,6 +168,12 @@ export type BrowserSessionProfile = {
   source: BrowserSessionProfileSource | null
   /** Set when Orca manages this profile for one repo or workspace; it goes when its owner is removed. */
   owner?: ManagedBrowserProfileOwner
+}
+
+export type BrowserProfileSetDefaultResult = {
+  defaultProfileId: string | null
+  profileId: string
+  profileLabel: string
 }
 
 export type LinuxCookieKeyFailure = 'secret-tool-missing' | 'keyring-locked' | 'key-unavailable'

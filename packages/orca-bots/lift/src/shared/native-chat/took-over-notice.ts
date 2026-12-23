@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/native-chat/took-over-notice.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/native-chat/took-over-notice.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Orca's turn handing an agent a workspace: the chat draws it as a divider naming the workspace, and the

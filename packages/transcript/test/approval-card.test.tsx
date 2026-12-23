@@ -2,12 +2,20 @@
 // card's behaviour: the request's own choices in its order, one answer at a time, "Answering…" on the primary while it
 // goes, a failed answer leaves the card to answer again, and a request with no choices says so.
 import assert from 'node:assert/strict';
+import { register } from 'node:module';
 import test from 'node:test';
 
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 
-import { OrcaApprovalCard, approvalCardText } from '../src/orca/components/native-chat/prompts/OrcaApprovalCard.tsx';
+register(
+  'data:text/javascript,' +
+    encodeURIComponent(
+      "export async function load(url, context, next) { return url.endsWith('.css') ? { format: 'module', source: 'export default {};', shortCircuit: true } : next(url, context); }",
+    ),
+);
+const { OrcaApprovalCard, approvalCardText } = await import('../src/orca/components/native-chat/prompts/OrcaApprovalCard.tsx');
+(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** Orca's Codex approval as Fire's engine hands it over (engine/fire_engine/app.py _consent_card). */
 const CODEX = {
@@ -79,5 +87,18 @@ test('a request with no choices says so and draws no buttons', () => {
   act(() => { r = TestRenderer.create(<OrcaApprovalCard consent={{ ...CODEX, options: [] }} onAnswer={() => {}} />); });
   assert.equal(buttons(r).length, 0);
   assert.match(textOf(r.root.find((n) => n.props.className === 'fm-approval-note')), /declared no decisions/);
+  act(() => r.unmount());
+});
+
+test('a request that says what it would write shows each file as a diff before the answer', () => {
+  const patch = (path: string) => ({ path, patch: { head: '@@ -1 +1,2 @@\n # Notes\n+A new line.\n', truncated: false } });
+  const consent = { ...CODEX, command: 'Edit notes.md?', description: 'notes.md' };
+  let r!: TestRenderer.ReactTestRenderer;
+  act(() => { r = TestRenderer.create(<OrcaApprovalCard consent={consent} changes={[patch('notes.md'), patch('more.md')]} onAnswer={() => {}} />); });
+  const diffs = r.root.findAll((n) => n.type === 'div' && n.props['data-diff-view'] !== undefined);
+  assert.equal(diffs.length, 2);
+  assert.match(textOf(diffs[0]!), /A new line\./);
+  assert.equal(r.root.findAll((n) => n.props.className === 'fm-approval-detail').length, 0, 'the path alone is not said twice');
+  assert.ok(buttons(r).some((b) => b.props['data-consent-choice'] === 'accept'));
   act(() => r.unmount());
 });

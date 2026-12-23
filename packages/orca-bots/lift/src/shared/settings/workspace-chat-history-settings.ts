@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/settings/workspace-chat-history-settings.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/settings/workspace-chat-history-settings.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** What workspace cleanup deletes once a workspace's folder is gone. Absent means off for each. */

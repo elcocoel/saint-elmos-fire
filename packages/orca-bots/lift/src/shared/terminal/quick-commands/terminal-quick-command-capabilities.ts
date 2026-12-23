@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/terminal/quick-commands/terminal-quick-command-capabilities.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/terminal/quick-commands/terminal-quick-command-capabilities.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Why: older hosts lack the targeted settings RPCs and strip agentPrompt from

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/remote-runtime/wsl-hosts/wsl-host-failure-copy.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/remote-runtime/wsl-hosts/wsl-host-failure-copy.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // One English table for WSL host refusals and status details: main builds the English wire text, the renderer translates by code.

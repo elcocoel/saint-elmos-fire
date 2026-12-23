@@ -1,16 +1,36 @@
-// Lifted from: orca src/shared/agent-session/journal/agent-session-status-row-schemas.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/journal/agent-session-status-row-schemas.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import * as z from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
-export const AgentJournalHarnessSwitchSchema = lazyZodSchema(() =>
-  z.object({
+export const AgentSessionChangeOriginSchema = lazyZodSchema(() => {
+  const id = z.string().min(1).max(256)
+  return z.object({
+    at: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    via: z.enum(['composer', 'settings', 'cli']).optional(),
+    by: z
+      .discriminatedUnion('kind', [
+        z.object({ kind: z.literal('bot'), botId: id, sessionId: id.optional() }),
+        z.object({ kind: z.literal('session'), sessionId: id }),
+        z.object({ kind: z.literal('device'), deviceId: id })
+      ])
+      .optional()
+  })
+})
+
+export const AgentJournalHarnessSwitchSchema = lazyZodSchema(() => {
+  const model = z.string().min(1).max(512).optional()
+  return z.object({
     fromAgent: z.string().min(1),
     toAgent: z.string().min(1),
-    toModel: z.string().min(1).optional()
+    fromModel: model,
+    toModel: model,
+    fromModelLabel: model,
+    toModelLabel: model,
+    changedBy: AgentSessionChangeOriginSchema.optional()
   })
-)
+})
 
 /** The context sizes a compaction row reports, when its provider reported them. */
 export const AgentJournalCompactionTokensSchema = lazyZodSchema(() =>

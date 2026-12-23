@@ -1,9 +1,20 @@
+import type { ItemView } from './companion-api';
+
 /** The revisioned request snapshot is separate from the transcript's paged journal. */
 export type LiveRequest = Readonly<{
   itemId: string;
   revision: number;
   body: Readonly<Record<string, unknown>>;
 }>;
+
+/** The questions waiting in a chat that has no Orca journal: another app's, held on the chat's own items. */
+export function questionsOfItems(items: readonly ItemView[]): readonly LiveRequest[] {
+  return items.flatMap((item) => {
+    const body = item.orca?.body;
+    return body?.kind === 'question' && record(body.resolution).state === 'pending' && typeof item.revision === 'number'
+      ? [{ itemId: item.itemId, revision: item.revision, body }] : [];
+  });
+}
 
 type Option = Readonly<{ id: string; label: string; description?: string }>;
 type FreeText = Readonly<{ allowEmpty?: boolean; multiline?: boolean; initialValue?: string; placeholder?: string }>;

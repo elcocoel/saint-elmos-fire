@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/view/messages/structured-agent-session-tool-call-block.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/view/messages/structured-agent-session-tool-call-block.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Share tool-action projection between chat and sidebar so status names exactly the tool block the transcript draws.

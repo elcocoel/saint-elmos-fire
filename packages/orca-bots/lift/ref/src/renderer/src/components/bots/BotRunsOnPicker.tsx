@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/BotRunsOnPicker.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/BotRunsOnPicker.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Where a new bot runs: Computer and Agent side by side, in New bot and Import from another app.
@@ -43,6 +43,7 @@ function computerErrorLabel(blocked: BotCreateHostBlock, updatable: boolean, t: 
 
 export function BotRunsOnPicker({
   hostChoice,
+  stackWhenNarrow = false,
   setup,
   model,
   choices,
@@ -57,6 +58,7 @@ export function BotRunsOnPicker({
 }: {
   /** The computer it runs on (`useBotCreateHost`). */
   hostChoice: BotCreateHostChoice
+  stackWhenNarrow?: boolean
   /** The agent, already the first one that computer has, with its model and permissions. */
   setup: BotAgentSetup
   /** The chosen computer's agent menu (`useBotAgentMenu`). */
@@ -219,8 +221,15 @@ export function BotRunsOnPicker({
     </>
   )
   return (
-    <div className="space-y-2">
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">{controls}</div>
+    <div className={cn('space-y-2', stackWhenNarrow && '@container/import-host')}>
+      <div
+        className={cn(
+          'grid grid-cols-2 gap-2',
+          stackWhenNarrow && '@max-[22rem]/import-host:grid-cols-1'
+        )}
+      >
+        {controls}
+      </div>
       <BotWslSetupCard
         state={setupState}
         onCancel={wslSetup.cancel}

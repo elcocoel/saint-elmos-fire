@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/orchestration/workers/dispatch-brief-pointer.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/orchestration/workers/dispatch-brief-pointer.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Bounded scan covers the single-line pointer plus an optional same-line sandbox hint and pasted_content wrappers.

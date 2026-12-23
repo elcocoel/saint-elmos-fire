@@ -9,6 +9,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from fire_engine import agent_pick, orca_live
+from fire_engine.homes.chat import StaleQuestion
+from fire_engine.homes.supervisor import split_chat_id
 from fire_engine.lane import ChatLane, ChatNotAllowed
 from fire_engine.orca_chat import OrcaCallError, _frame_result
 from fire_engine.orca_rpc import OrcaUnavailable
@@ -130,7 +132,8 @@ def refusal(code: int, message: str, reason: str | None = None) -> JSONResponse:
     return JSONResponse({"ok": False, "error": message, **({"code": reason} if reason else {})}, status_code=code)
 
 
-def mount(app: FastAPI, lane: ChatLane) -> None:
+def mount(app: FastAPI, lane: ChatLane, *, orca: bool = True) -> None:
+    """Answering a question, in any app's chat; the rest is Orca's own and comes only with Orca (``orca``)."""
     async def read(method: str, fields: dict, *, timeout_s: float = 8.0):
         if orca_live.hub() is None:
             return refusal(404, "Live chat controls are unavailable.")
@@ -139,8 +142,8 @@ def mount(app: FastAPI, lane: ChatLane) -> None:
         except (OrcaUnavailable, OrcaCallError):
             return refusal(502, "Orca did not complete the action.")
 
-    def access(request: Request, chat: str | None = None):
-        if orca_live.hub() is None:
+    def access(request: Request, chat: str | None = None, *, home: bool = False):
+        if orca_live.hub() is None and not home:
             return refusal(404, "Live chat controls are unavailable.")
         if request.method != "GET" and "authorization" in request.headers:
             return refusal(403, "This action is available from Fire's window.")
@@ -171,11 +174,25 @@ def mount(app: FastAPI, lane: ChatLane) -> None:
         return any(item.get("itemId") == item_id and item.get("revision") == revision
                    and (kind is None or (item.get("body") or {}).get("kind") == kind) for item in pending)
 
+    async def home_question(chat: str, item_id: str, revision: int, answers: list[dict] | None):
+        """The same card on a chat of any other app: its question is answered through the app's bridge."""
+        try:
+            return {"ok": True, "value": await lane._chat.respond_question(chat, item_id, revision, answers)}
+        except StaleQuestion as exc:
+            return refusal(409, str(exc), "stale_request")
+        except OrcaCallError as exc:
+            return refusal(409, str(exc))
+        except OrcaUnavailable:
+            return refusal(502, "The app did not answer.")
+
     @app.post("/api/chats/{chat}/requests/{item_id}/answer")
     async def answer(chat: str, item_id: str, body: Answer, request: Request):
-        denied = access(request, chat)
+        home = split_chat_id(chat) is not None
+        denied = access(request, chat, home=home)
         if denied is not None:
             return denied
+        if home:
+            return await home_question(chat, item_id, body.expectedRevision, [a.model_dump() for a in body.answers])
         if not seen_request(chat, item_id, body.expectedRevision, "question"):
             return refusal(409, STALE_REQUEST, "stale_request")
         return await write(chat, "agentSession.respondToQuestion",
@@ -184,12 +201,18 @@ def mount(app: FastAPI, lane: ChatLane) -> None:
 
     @app.post("/api/chats/{chat}/requests/{item_id}/cancel")
     async def cancel(chat: str, item_id: str, body: Revision, request: Request):
-        denied = access(request, chat)
+        home = split_chat_id(chat) is not None
+        denied = access(request, chat, home=home)
         if denied is not None:
             return denied
+        if home:
+            return await home_question(chat, item_id, body.expectedRevision, None)
         if not seen_request(chat, item_id, body.expectedRevision):
             return refusal(409, STALE_REQUEST, "stale_request")
         return await write(chat, "agentSession.cancel", {"prompt": {"itemId": item_id, **body.model_dump()}})
+
+    if not orca:
+        return
 
     @app.post("/api/chats/{chat}/tasks/stop")
     async def stop_task(chat: str, body: Task, request: Request):

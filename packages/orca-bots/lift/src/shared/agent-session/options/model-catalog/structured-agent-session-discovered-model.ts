@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/options/model-catalog/structured-agent-session-discovered-model.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/options/model-catalog/structured-agent-session-discovered-model.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type {
@@ -59,7 +59,11 @@ export function isFastServiceTier(
 }
 
 /** Standard plus the tiers the model lists, valued by tier id; one choice in place of Fast. */
-export function serviceTierOption(tiers: readonly AgentSessionOptionChoice[]): CatalogOption {
+export function serviceTierOption(
+  tiers: readonly AgentSessionOptionChoice[],
+  defaultFastMode?: boolean
+): CatalogOption {
+  const fast = defaultFastMode ? tiers.find(isFastServiceTier) : undefined
   return {
     id: 'serviceTier',
     label: 'Speed',
@@ -67,7 +71,8 @@ export function serviceTierOption(tiers: readonly AgentSessionOptionChoice[]): C
     kind: {
       type: 'select',
       choices: [{ value: 'default', label: 'Standard' }, ...tiers],
-      defaultValue: 'default'
+      defaultValue: fast?.value ?? 'default',
+      ...(fast ? { defaultIsCliDefault: true as const } : {})
     },
     apply: {}
   }
@@ -79,7 +84,9 @@ export function discoveredModel(
   agent: AgentType
 ): CatalogModel {
   const effort = effortOption(model, agent)
-  const serviceTier = model.serviceTiers?.length ? serviceTierOption(model.serviceTiers) : null
+  const serviceTier = model.serviceTiers?.length
+    ? serviceTierOption(model.serviceTiers, model.defaultFastMode)
+    : null
   return {
     ...(usesModelSpecificAcpEfforts(agent) && model.effortsKnown === false
       ? { effortsKnown: false as const }

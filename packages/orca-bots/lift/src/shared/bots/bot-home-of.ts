@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-home-of.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-home-of.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Whose Home Chat an agent's chat is: each person the agent works with has one. The owner's pointer is

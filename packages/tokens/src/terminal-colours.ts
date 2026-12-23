@@ -4,6 +4,11 @@
 
 import { cssRoleName } from './fire/css-role-projection.ts';
 
+/** Roster cursors stay separate from the colours inherited by themes the user makes. */
+export const ROSTER_TERMINAL_CURSORS = new Map([
+  ['pitch', { light: '#c2582a', dark: '#cbbc9d' }],
+]);
+
 /** Named as xterm names them. */
 export const TERMINAL_COLOURS = [
   'background', 'foreground', 'cursor',

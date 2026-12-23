@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/settings-view/bot-settings-place.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/settings-view/bot-settings-place.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Where a bot's settings view stands in each of its two hosts: the bot's right panel and Settings › Bots.

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/remote-runtime/pairing/shared-host-keys.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/remote-runtime/pairing/shared-host-keys.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // A shared agent's host has no pairing on disk: main knows it by its share, and reaches it as a paired

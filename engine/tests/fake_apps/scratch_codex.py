@@ -555,6 +555,25 @@ def main() -> None:
                 turn.notify("item/started", item={**change, "status": "inProgress"})
                 turn.notify("item/completed", item=change)
                 threading.Thread(target=reply, args=(turn, "reply with exactly: Added a line to notes.md."), daemon=True).start()
+            elif "WAVE2_A_FILE_APPROVAL" in prompt:
+                # An edit Codex asks about first: the item carries its diff before the request, as the app server sends
+                # it. Nothing is written to disk.
+                item = {"type": "fileChange", "id": uuid.uuid4().hex, "status": "inProgress", "changes": [{
+                    "path": "notes.md", "kind": {"type": "update"},
+                    "diff": "@@ -1 +1,2 @@\n # Notes\n+A line the agent asked about.\n"}]}
+                turn.notify("item/started", item=item)
+                approval_id = next(request_ids)
+                pending[approval_id] = turn, item
+                send({"id": approval_id, "method": "item/fileChange/requestApproval", "params": {
+                    "threadId": turn.thread, "turnId": turn.id, "itemId": item["id"],
+                }})
+            elif "WAVE2_A_COMMAND_OUTPUT" in prompt:
+                item = {"type": "commandExecution", "id": uuid.uuid4().hex, "command": "ls notes", "cwd": ".",
+                        "status": "inProgress", "commandActions": []}
+                turn.notify("item/started", item=item)
+                turn.notify("item/completed", item={**item, "status": "completed", "exitCode": 0, "durationMs": 40,
+                                                    "aggregatedOutput": "first.md\nsecond.md\nthird.md\n"})
+                threading.Thread(target=reply, args=(turn, "reply with exactly: Three notes."), daemon=True).start()
             elif "WAVE2_A_PAGED" in prompt:
                 for i in range(52):
                     item = {"type": "agentMessage", "id": f"answer-{turn.id}-{i}", "phase": "final_answer",

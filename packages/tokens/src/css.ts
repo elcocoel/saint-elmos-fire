@@ -12,6 +12,7 @@
 import { cssRoleName } from './fire/css-role-projection.ts';
 import type { Layer, ThemeBlock } from './layer.ts';
 import type { Roles } from './presentation.ts';
+import { ROSTER_TERMINAL_CURSORS } from './terminal-colours.ts';
 
 const HEX = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i;
 const RGB = /^rgb\(\s*(\d+)\s+(\d+)\s+(\d+)/;
@@ -75,7 +76,14 @@ export function emitCss(layer: Layer, defaultThemeId: string): string {
     `@media (prefers-reduced-motion: reduce) {\n${block(ANY, declarations(layer.reduced), '  ')}\n}`,
   ];
 
-  for (const t of layer.themes) parts.push(...themeCss(t, t.id === defaultThemeId));
+  for (const t of layer.themes) {
+    const cursor = ROSTER_TERMINAL_CURSORS.get(t.id);
+    const modes = cursor ? {
+      light: { ...t.modes.light, terminalCursor: cursor.light },
+      dark: { ...t.modes.dark, terminalCursor: cursor.dark },
+    } : t.modes;
+    parts.push(...themeCss({ ...t, modes }, t.id === defaultThemeId));
+  }
 
   parts.push('');
   return parts.join('\n\n');

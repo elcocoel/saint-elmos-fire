@@ -9,6 +9,8 @@ from pathlib import Path
 import re
 from uuid import UUID
 
+from saint_elmo_kit.tool_facts import output
+
 
 def read_object(path):
     try:
@@ -111,10 +113,12 @@ class Session:
                         continue
                     success = tool.get("status") == "success"
                     display = tool.get("resultDisplay")
+                    printed, cut = output(display if isinstance(display, str) else "")
                     parts.append({"kind": "toolCall", "toolCall": {
                         "toolCallId": tool["id"], "toolName": str(tool.get("name") or name),
                         "displayName": name, "status": "completed" if success else "failed",
                         "invocationMessage": name, "confirmed": "not-needed",
+                        **({"content": printed} if printed else {}), **({"_meta": cut} if cut else {}),
                         "result": {"success": success, "pastTenseMessage": display if isinstance(display, str) else name},
                     }})
             elif row.get("type") in ("info", "warning", "error") and content.strip() and turns:

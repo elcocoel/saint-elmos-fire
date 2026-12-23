@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/gitlab/gitlab-types.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/gitlab/gitlab-types.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** GitLab-specific types re-export through ./types for import compatibility. */
@@ -92,6 +92,9 @@ export type MRComment = {
 
 export type GitLabCommentResult = { ok: true; comment: MRComment } | { ok: false; error: string }
 export type GitLabDiscussionResolveResult = { ok: true } | { ok: false; error: string }
+
+/** `autoMerge`: GitLab will merge once the pipeline passes; the merge request is still open. */
+export type GitLabMergeMRResult = { ok: true; autoMerge?: true } | { ok: false; error: string }
 
 export type GitLabJobTraceResult = { ok: true; trace: string } | { ok: false; error: string }
 

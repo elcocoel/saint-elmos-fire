@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-team-shares.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-team-shares.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // The Orca accounts and invited emails a bot is shared with (Bot.shares). The host owns the list and

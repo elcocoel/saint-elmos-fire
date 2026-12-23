@@ -2,16 +2,23 @@
 // permission list, ACP's Mode). Each sits under data-surface-human-only, so an agent's window controls see it and
 // never press it (@elmo/surface/controls.ts); apps/fire/tests/e2e/approvals_are_yours_e2e.mjs drives the real tool.
 import assert from 'node:assert/strict';
+import { register } from 'node:module';
 import test from 'node:test';
 
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 
-import { OrcaApprovalCard } from '../src/orca/components/native-chat/prompts/OrcaApprovalCard.tsx';
-import { OrcaQuestionCard } from '../src/orca/components/native-chat/prompts/OrcaQuestionCard.tsx';
-import { OrcaQueuedMessageCard } from '../src/orca/components/native-chat/queue/OrcaQueuedMessageCard.tsx';
-import { OrcaQueuedMessageList } from '../src/orca/components/native-chat/queue/OrcaQueuedMessageList.tsx';
-import { AppPermissionList, ModelPanel, PermissionModeList } from '../src/orca/components/native-chat/ChatSettingsPicker.tsx';
+register(
+  'data:text/javascript,' +
+    encodeURIComponent(
+      "export async function load(url, context, next) { return url.endsWith('.css') ? { format: 'module', source: 'export default {};', shortCircuit: true } : next(url, context); }",
+    ),
+);
+const { OrcaApprovalCard } = await import('../src/orca/components/native-chat/prompts/OrcaApprovalCard.tsx');
+const { OrcaQuestionCard } = await import('../src/orca/components/native-chat/prompts/OrcaQuestionCard.tsx');
+const { OrcaQueuedMessageCard } = await import('../src/orca/components/native-chat/queue/OrcaQueuedMessageCard.tsx');
+const { OrcaQueuedMessageList } = await import('../src/orca/components/native-chat/queue/OrcaQueuedMessageList.tsx');
+const { AppPermissionList, ModelPanel, PermissionModeList } = await import('../src/orca/components/native-chat/ChatSettingsPicker.tsx');
 
 /** The labels of the drawn buttons an agent could still press, and the choices of the selects it could still set. */
 function openToAgents(element: React.ReactElement): string[] {

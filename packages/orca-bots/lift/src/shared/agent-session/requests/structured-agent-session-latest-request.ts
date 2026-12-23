@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/requests/structured-agent-session-latest-request.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/requests/structured-agent-session-latest-request.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Sidebar request/verdict/preview share this read: a turn or refused send is a request; steers belong to their turn, and commands are not requests.

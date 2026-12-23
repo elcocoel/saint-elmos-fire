@@ -41,6 +41,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { ToolOutput, ToolOutputText } from './MessageActions';
 import { NativeChatToolFileTarget } from './links/NativeChatToolFileTarget';
 import { OrcaDiffCounts, OrcaEditDiffView } from './OrcaEditDiff';
+import { homeOfId } from '@elmo/orca-client/offers';
 import { editDiffOfCall } from '../../shared/native-chat-edit-diff';
 import {
   Brain,
@@ -201,7 +202,7 @@ export function OrcaToolLine({ call, composerChat, hostedChat }: {
       </button>
       {edit && expanded ? (
         <div className="fm-tool-line-detail" data-fm-tool-detail>
-          <OrcaEditDiffView call={call} edit={edit} chat={composerChat} />
+          <OrcaEditDiffView call={call} edit={edit} chat={composerChat ?? (homeOfId(hostedChat) ? hostedChat : null)} />
         </div>
       ) : hasDetail && expanded ? (
         <div className="fm-tool-line-detail" data-fm-tool-detail>

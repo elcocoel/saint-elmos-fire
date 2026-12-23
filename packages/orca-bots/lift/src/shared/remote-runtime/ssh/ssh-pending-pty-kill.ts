@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/remote-runtime/ssh/ssh-pending-pty-kill.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/remote-runtime/ssh/ssh-pending-pty-kill.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Unconfirmed client-local shutdown, replayed only through the legacy relay bridge for a closed tab’s surviving shell; downgrades replay it too. */

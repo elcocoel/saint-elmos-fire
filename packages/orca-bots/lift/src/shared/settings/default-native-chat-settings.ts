@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/settings/default-native-chat-settings.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/settings/default-native-chat-settings.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { GlobalSettings } from './global-settings-types'
@@ -12,6 +12,7 @@ export function getDefaultNativeChatSettings() {
     nativeChatAutoContinueAfterUsageLimitDefaultedOn: true,
     nativeChatIdleStopMinutes: DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES,
     nativeChatIdleCompaction: true,
+    nativeChatBackgroundCompaction: false,
     nativeChatClaudeArtifactTool: false,
     nativeChatInlineVisuals: true,
     nativeChatLinkPreviews: true,

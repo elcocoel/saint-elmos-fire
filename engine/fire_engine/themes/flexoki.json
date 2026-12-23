@@ -66,7 +66,8 @@
         "chart4": "#879a39",
         "chart5": "#8b7ec8",
         "codeBlockBg": "#100f0f",
-        "codeBlockText": "#cecdc3"
+        "codeBlockText": "#cecdc3",
+        "terminalCursor": "#da702c"
       },
       "material": {
         "textureGrain": 0.04,
@@ -136,7 +137,8 @@
         "chart4": "#66800b",
         "chart5": "#5e409d",
         "codeBlockBg": "#e6e4d9",
-        "codeBlockText": "#100f0f"
+        "codeBlockText": "#100f0f",
+        "terminalCursor": "#bc5215"
       },
       "material": {
         "textureGrain": 0.06,

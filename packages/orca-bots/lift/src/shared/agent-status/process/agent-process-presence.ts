@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-status/process/agent-process-presence.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-status/process/agent-process-presence.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { AGENT_TYPE_MAX_LENGTH } from '../contracts/agent-status-field-normalization'

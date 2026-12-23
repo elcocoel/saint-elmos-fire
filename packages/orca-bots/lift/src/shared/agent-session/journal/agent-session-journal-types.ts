@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/journal/agent-session-journal-types.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/journal/agent-session-journal-types.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { AgentJournalMcpApp } from '../../native-chat/mcp-apps/native-chat-mcp-app'
@@ -191,6 +191,9 @@ export type AgentJournalPromptOption = {
   preview?: string
   /** Approvals only; absent when the option neither grants nor refuses this one call (a stop). */
   intent?: AgentJournalPromptIntent
+  /** Set by the provider adapter when an `allow_always` option persists for this session only,
+   *  never as a standing rule. */
+  sessionOnly?: true
 }
 
 export type AgentJournalFreeTextInput = {

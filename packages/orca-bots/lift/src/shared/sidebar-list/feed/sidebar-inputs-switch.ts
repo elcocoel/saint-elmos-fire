@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/sidebar-list/feed/sidebar-inputs-switch.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/sidebar-list/feed/sidebar-inputs-switch.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Gate main-owned sidebar producers and feed domains on ORCA_SIDEBAR_INPUTS_IS_MAIN; off in shipped builds.

@@ -1,4 +1,4 @@
-// A bot's settings view, as Orca 1.4.310 lays it out (lift/ref/…/settings-view/BotSettingsRoot.tsx and its pages), built
+// A bot's settings view, as Orca 1.4.315 lays it out (lift/ref/…/settings-view/BotSettingsRoot.tsx and its pages), built
 // on Orca's own code in lift/: the choices, defaults, row values, page titles and words are Orca's, run here; Fire's
 // pages (packages/side-pane/src/bot-page/settings) draw this model in Fire's look. Every change is one of Orca's own
 // methods with Orca's own params, checked with Orca's own schema (BotUpdate, strict) before it is sent.
@@ -68,17 +68,19 @@ import {
 } from '@/components/bots/bot-settings-row-states'
 import { botSettingsPageTitle, type BotSettingsPage } from '@/components/bots/settings-view/bot-settings-place'
 import LABELS from './generated/labels.json'
+import KEPT from './kept-words.json'
 
 export type { BotSettingsPage }
 
-/** Orca's English for one of its words (src/generated/labels.json, from the references), values filled in. */
+/** Orca's English for one of its words (src/generated/labels.json, from the references), values filled in. A word Orca
+ *  has since dropped or reworded stays as Fire shows it (src/kept-words.json). */
 export function label(key: keyof typeof LABELS | string, values?: Record<string, unknown>): string {
-  const en = (LABELS as Record<string, string>)[key]
+  const en = (KEPT.words as Record<string, string>)[key] ?? (LABELS as Record<string, string>)[key]
   if (en === undefined) throw new Error(`Orca ${ORCA_VERSION} has no word ${key}`)
   return translate(key, en, values)
 }
 
-export const ORCA_VERSION = '1.4.310'
+export const ORCA_VERSION = '1.4.315'
 
 /** The record bots.list answers for a bot (Orca's Bot), as much as the pages read. */
 export type BotRecord = {

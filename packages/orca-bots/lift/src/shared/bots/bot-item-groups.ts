@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-item-groups.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-item-groups.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // How a bot's Items tab groups its items: Needs you, In progress, Waiting, Planned, Snoozed, Stale and
@@ -163,16 +163,16 @@ export function groupBotsItems(
     stale: [],
     closed: []
   }
-  const unseenUids = new Set<string>()
+  const unseenItems = new Set<BotItem>()
   for (const { items, staleDays, seenEventId } of bots) {
     for (const item of items) {
       groups[botItemGroupOf(item, staleDays, now)].push(item)
       if (isBotItemUnseen(item, seenEventId)) {
-        unseenUids.add(item.uid)
+        unseenItems.add(item)
       }
     }
   }
-  const unseen = (item: BotItem) => Number(unseenUids.has(item.uid))
+  const unseen = (item: BotItem) => Number(unseenItems.has(item))
   const activity = (item: BotItem) => botItemActivityAt(item, now)
   for (const [id, rows] of Object.entries(groups)) {
     rows.sort(

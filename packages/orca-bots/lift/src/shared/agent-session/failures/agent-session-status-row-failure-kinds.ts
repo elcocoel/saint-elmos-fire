@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/failures/agent-session-status-row-failure-kinds.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/failures/agent-session-status-row-failure-kinds.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { AgentSessionFailureKind } from './agent-session-failure'
@@ -21,5 +21,6 @@ export const STATUS_ROW_ONLY_FAILURE_KINDS = [
   'previousExitUnverifiable',
   'sessionNotRestored',
   'sessionRestoredWithHistory',
-  'sessionBackendChanged'
+  'sessionBackendChanged',
+  'sessionReplacedForMcpServers'
 ] as const satisfies readonly AgentSessionFailureKind[]

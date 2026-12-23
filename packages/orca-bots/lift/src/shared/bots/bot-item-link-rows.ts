@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-item-link-rows.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-item-link-rows.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // An item's links as the rows its Links section draws, in order: workers, PRs and issues, other links,
@@ -303,6 +303,11 @@ function markOtherRepos(rows: BotItemLinkRow[]): void {
   for (const row of github) {
     row.showRepo = row.repo.toLowerCase() !== home
   }
+}
+
+/** The link's `#N`, named `owner/repo#N` when it is in another repo than the item's. */
+export function botItemGitHubRef(row: BotItemGitHubRow): string {
+  return `${row.showRepo ? row.repo : ''}#${row.number}`
 }
 
 const WORKER_STATES = {

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/workspace-session/client-hosted-browser-page-record.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/workspace-session/client-hosted-browser-page-record.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { redactBrowserMetadata } from '../browser/browser-metadata-redaction'
@@ -14,7 +14,7 @@ export type PersistedClientHostedBrowserPage = {
   browserProfileId: string
   url: string
   title: string
-  /** Use durable paired-device identity; browserHostClientId is re-minted per desktop process and cannot place pages after relaunch. */
+  /** Durable paired-device identity; scopes restored rows to the pairing/share that hosted them. */
   pairedDeviceId: string
   /** When the row was last written; the only input to never-returning-host expiry. */
   savedAt: number

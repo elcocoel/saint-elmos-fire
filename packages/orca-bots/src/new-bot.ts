@@ -1,4 +1,4 @@
-// New bot, as Orca 1.4.310 makes one: the dialog's fields, defaults, checks and the one bots.create it sends, from Orca's
+// New bot, as Orca 1.4.315 makes one: the dialog's fields, defaults, checks and the one bots.create it sends, from Orca's
 // own code (lift/ref/…/components/bots/NewBotDialog.tsx and the parts it opens: NewBotPictureButton, NewBotPurposeField,
 // BotRunsOnPicker, BotAgentLaunchPicker, BotProjectPicker, use-new-bot-picture, use-bot-agent-setup, new-bot-draft;
 // the shared code they run is lifted in lift/src and runs here). Fire's dialog (packages/side-pane/src/bot-page/

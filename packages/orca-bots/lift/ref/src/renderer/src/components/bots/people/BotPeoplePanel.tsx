@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/people/BotPeoplePanel.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/people/BotPeoplePanel.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // A shared agent's People tab, built like Connectors: who has access, each opening their own workspace
@@ -7,7 +7,7 @@
 // removing people is the owner's alone.
 import { useMemo, useState } from 'react'
 import { ArrowRight, Search, Share2, Trash2 } from 'lucide-react'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -54,7 +54,7 @@ type Teammate = {
 }
 
 export default function BotPeoplePanel(): React.JSX.Element | null {
-  const workspaceId = useAppStore((s) => s.activeWorktreeId)
+  const workspaceId = useAppStoreKey('activeWorktreeId')
   const bot = useBotForWorkspace(workspaceId)
   const canView = useCanViewTeammates(bot)
   if (!bot || !canView) {
@@ -215,7 +215,7 @@ function PeopleList({
 }): React.JSX.Element {
   const t = useTranslate()
   const [query, setQuery] = useState('')
-  const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
+  const activeWorktreeId = useAppStoreKey('activeWorktreeId')
   const ownerKey = owner
     ? personWorkspaceKey({
         folderWorkspaceId: bot.folderWorkspaceId,

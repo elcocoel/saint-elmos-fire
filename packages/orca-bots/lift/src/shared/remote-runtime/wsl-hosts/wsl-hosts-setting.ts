@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/remote-runtime/wsl-hosts/wsl-hosts-setting.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/remote-runtime/wsl-hosts/wsl-hosts-setting.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** The WSL hosts switch. The key keeps its Experimental-era name so older peers and rollbacks read it. */

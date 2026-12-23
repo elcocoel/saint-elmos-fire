@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/settings-view/BotSharingPage.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/settings-view/BotSharingPage.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // An agent's sharing, in two groups. Teammates use this agent: the same people list as the Share
@@ -280,13 +280,7 @@ function BotShareLinkView({
         <span className="min-w-0 flex-1 truncate font-mono text-xs">
           {link.url.replace(/^https:\/\//, '')}
         </span>
-        <ShareLinkCopyButton
-          onCopy={() =>
-            void window.api.ui
-              .writeClipboardText(link.url)
-              .then(() => toast.success(t('bots.share.linkCopied', 'Link copied')))
-          }
-        />
+        <ShareLinkCopyButton url={link.url} />
         <DropdownMenu>
           <Tooltip>
             <TooltipTrigger asChild>

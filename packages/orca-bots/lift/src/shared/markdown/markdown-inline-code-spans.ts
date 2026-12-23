@@ -1,10 +1,21 @@
-// Lifted from: orca src/shared/markdown/markdown-inline-code-spans.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/markdown/markdown-inline-code-spans.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { skipMarkdownBacktickRun } from './markdown-code-span-scanner'
 
+function isEscaped(raw: string, index: number): boolean {
+  let slashes = 0
+  for (let i = index - 1; i >= 0 && raw.charCodeAt(i) === 92; i -= 1) {
+    slashes += 1
+  }
+  return slashes % 2 === 1
+}
+
 /** Replaces code spans delimited by equal-length backtick runs; unmatched runs stay literal. */
-export function replaceInlineCodeSpans(raw: string, onCodeSpan: (code: string) => string): string {
+export function replaceInlineCodeSpans(
+  raw: string,
+  onCodeSpan: (code: string, rawSpan: string) => string
+): string {
   if (!raw.includes('`')) {
     return raw
   }
@@ -27,7 +38,7 @@ export function replaceInlineCodeSpans(raw: string, onCodeSpan: (code: string) =
   let textPos = 0
   for (let run = 0; run < runStarts.length;) {
     const closer = nextRunOfSameLength[run]
-    if (closer === -1) {
+    if (closer === -1 || isEscaped(raw, runStarts[run])) {
       run += 1
       continue
     }
@@ -36,7 +47,10 @@ export function replaceInlineCodeSpans(raw: string, onCodeSpan: (code: string) =
     if (code.startsWith(' ') && code.endsWith(' ') && /[^ ]/.test(code)) {
       code = code.slice(1, -1)
     }
-    parts.push(raw.slice(textPos, runStarts[run]), onCodeSpan(code))
+    parts.push(
+      raw.slice(textPos, runStarts[run]),
+      onCodeSpan(code, raw.slice(runStarts[run], runEnds[closer]))
+    )
     textPos = runEnds[closer]
     run = closer + 1
   }

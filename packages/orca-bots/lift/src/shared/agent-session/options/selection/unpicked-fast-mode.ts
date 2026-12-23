@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/options/selection/unpicked-fast-mode.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/options/selection/unpicked-fast-mode.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { unpickedFastModeIsOff } from '../model-catalog/agent-model-catalog-ownership'

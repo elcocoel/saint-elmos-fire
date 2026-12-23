@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/collections/structural-value-equality.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/collections/structural-value-equality.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // IPC/hydration rebuilds catalog objects; reference checks would mark every row changed.
@@ -86,4 +86,31 @@ export function structuralValuesEqual(a: unknown, b: unknown): boolean {
 /** Use Object.is leaves and ignore absent-vs-undefined keys for catalog rows that omit undefined over the wire. */
 export function structuralValuesEqualIgnoringUndefined(a: unknown, b: unknown): boolean {
   return valuesEqual(a, b, UNION_OF_KEYS)
+}
+
+/** Preserve insertion order for settings such as environment variables displayed as rows. */
+export function structuralValuesEqualInOrder(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) {
+    return true
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+      return false
+    }
+  } else if (
+    !isPlainRecord(a) ||
+    !isPlainRecord(b) ||
+    Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)
+  ) {
+    return false
+  }
+  const keys = Object.keys(a)
+  const other = Object.keys(b)
+  return (
+    keys.length === other.length &&
+    keys.every(
+      (key, i) =>
+        key === other[i] && structuralValuesEqualInOrder(Reflect.get(a, key), Reflect.get(b, key))
+    )
+  )
 }

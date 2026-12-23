@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/settings/default-experimental-settings.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/settings/default-experimental-settings.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { GlobalSettings } from './global-settings-types'
@@ -22,5 +22,6 @@ export const DEFAULT_EXPERIMENTAL_SETTINGS = {
   // Fresh profiles start past both one-shot WSL rollouts, so nothing in them reads as pre-rollout.
   experimentalWslHostsDefaultedOn: true,
   wslDriveLegacyGitRepoIds: [],
-  experimentalOrchestrationPanel: false
+  experimentalOrchestrationPanel: false,
+  experimentalSlackQuestionCards: false
 } satisfies Partial<GlobalSettings>

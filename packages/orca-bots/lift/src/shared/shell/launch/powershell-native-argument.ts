@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/shell/launch/powershell-native-argument.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/shell/launch/powershell-native-argument.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Why: PowerShell also opens and ends single-quoted strings at typographic single quotes.

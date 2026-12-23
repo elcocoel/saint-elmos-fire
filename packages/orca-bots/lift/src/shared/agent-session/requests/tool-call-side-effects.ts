@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/requests/tool-call-side-effects.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/requests/tool-call-side-effects.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Whether a tool call may have changed something outside the chat: a write, edit, send, spawn or a
@@ -115,15 +115,16 @@ const GIT_REFUSED = [
   '--receive-pack'
 ]
 
-function gitReads(given: readonly string[]): boolean {
+function gitReads(args: readonly string[]): boolean {
   // `git -C <dir>` and `--no-pager` come before the subcommand and change nothing it does.
-  let args = given
-  while (args[0] === '--no-pager' || (args[0] === '-C' && args[1] !== undefined)) {
-    args = args.slice(args[0] === '-C' ? 2 : 1)
+  let start = 0
+  while (args[start] === '--no-pager' || (args[start] === '-C' && args[start + 1] !== undefined)) {
+    start += args[start] === '-C' ? 2 : 1
   }
-  const [sub, ...rest] = args
+  const sub = args[start]
+  const rest = args.slice(start + 1)
   if (
-    args.some(
+    rest.some(
       (word) => word.startsWith('-c') || /^-[^-]*[oO]/.test(word) || namesOption(word, GIT_REFUSED)
     )
   ) {

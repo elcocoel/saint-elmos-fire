@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/onboarding/onboarding-state-types.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/onboarding/onboarding-state-types.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Subset of onboarding Ghostty DiscoveryState statuses that emit telemetry; UI-only 'idle'/'detecting' don't.

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/journal/agent-journal-bot-message-fields.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/journal/agent-journal-bot-message-fields.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { AutomationTriggeredBy } from '../../bots/bot-acts-for'
@@ -30,6 +30,7 @@ export type AgentJournalConnectorClaim = {
   origin: AgentJournalConnectorDelivery[]
   /** Connector thread whose report turn this continuation picks up when no outbox row is owed. */
   reportConversation?: { source: string; externalId: string }
+  reportAnswerDeliveryId?: string
 }
 
 /** What Orca writes on a message it delivers to a bot. */
@@ -40,7 +41,13 @@ export type AgentJournalBotMessageFields = {
    *  visible part. `took-over` is Orca's turn handing the bot a workspace, drawn from `tookOver`.
    *  `automation-run` is a bot automation's run, drawn from `automationRun` as the automation's row.
    *  Host-written, like `from`. */
-  origin?: 'connector' | 'bot-created' | 'card-answer' | 'took-over' | 'automation-run'
+  origin?:
+    | 'connector'
+    | 'bot-created'
+    | 'card-answer'
+    | 'took-over'
+    | 'automation-run'
+    | 'restart-continuation'
   /** Beside `automation-run`: the run as delivered. Host-written, never sent to the agent. */
   automationRun?: AutomationRunMessage
   /** Beside `took-over`: the workspace and the owner's goal, for the chat's divider. Host-written. */

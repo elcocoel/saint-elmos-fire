@@ -16,6 +16,7 @@ from world import PROJECT_SCHEME, SECTIONS, World, approval_choices
 import permissions
 from base import AppChat,Bridge,Host,registry,now_iso,file_uri
 from saint_elmo_kit.kit_platform import lock_exclusive,unix_sockets
+from saint_elmo_kit.tool_facts import output,patch_change
 
 #: The Codex chat the user pasted Fire's setup message into, when there was one (the entry's setup.chat): listed
 #: read-only and always followed. None for a connection Fire made itself.
@@ -236,18 +237,19 @@ class CodexApp:
             **({} if chat.id in self.shared else permissions.turn_args(cfg.get('permissions'))),
             'serviceTier':'priority' if cfg.get('speed')=='fast' else 'default',
             'collaborationMode':{'mode':cfg.get('mode','default'),'settings':{'model':cfg['model'],'reasoning_effort':cfg['effort']}}}))
-        tools=set();native_turn=None;completed=False
+        tools=set();edits={};native_turn=None;completed=False
         try:
             r=await asyncio.shield(start);native_turn=r['turn']['id'];self.turn_ids[chat.id]=native_turn;self.own_turns.add(native_turn)
             while True:
                 d=await q.get();m=d.get('method','');p=d.get('params',{});item=p.get('item',{});it=item.get('type')
+                if it=='fileChange' and item.get('changes'):edits[item['id']]=file_changes(item)
                 if 'id' in d:
                     if m=='item/tool/requestUserInput':
                         future=asyncio.get_running_loop().create_future();yield {'question':p,'answer':future}
                         answers=await future;await self.rpc.send({'id':d['id'],'result':{'answers':answers}})
                     elif m=='item/permissions/requestApproval':
                         call=p['itemId']+'-permissions';detail=(p.get('reason') or 'Additional permissions')+'\n'+json.dumps(p['permissions'],indent=2)
-                        tools.add(call);yield {'tool':call,'name':'permissions','input':detail,'state':'running','approval':True}
+                        tools.add(call);yield {'tool':call,'name':'permissions','label':'Permissions','input':detail,'state':'running','approval':True}
                         options=[{'id':'turn','label':'Grant for this turn','kind':'approve','group':0},{'id':'session','label':'Grant for this session','kind':'approve','group':1},{'id':'decline','label':'Decline','kind':'deny','group':0}]
                         decision=await ask({'tool':call,'input':detail,'options':options})
                         approved=decision in ('turn','session')
@@ -256,13 +258,15 @@ class CodexApp:
                     elif m in ('item/commandExecution/requestApproval','item/fileChange/requestApproval'):
                         call=p['itemId']
                         if call not in tools:
-                            tools.add(call);yield {'tool':call,'name':'shell' if 'command' in m else 'fileChange','input':p.get('command') or p.get('reason') or 'File change','state':'running','approval':True}
+                            tools.add(call);yield {'tool':call,'name':'shell' if 'command' in m else 'fileChange','label':'Shell' if 'command' in m else 'Edit','input':p.get('command') or p.get('reason') or 'File change','state':'running','approval':True}
                         options = approval_choices(self.approval_choices, p.get("availableDecisions"))
                         if not options:
                             await self.rpc.send({"id": d["id"], "error": {"code": -32601, "message": "No supported approval decision"}})
                             continue
-                        decision = await ask({"tool": call, "input": p.get("command") or p.get("reason") or "File change",
-                                              "options": options})
+                        decision = await ask({"tool": call, "input": p.get("command") or p.get("reason") or ("" if edits.get(call) else "File change"),
+                                              "options": options, "changes": edits.get(call),
+                                              **({"title": "Edit " + ", ".join(Path(c["path"]).name for c in edits[call][:3])
+                                                  + ("…" if len(edits[call]) > 3 else "") + "?"} if edits.get(call) else {})})
                         if not any(option["id"] == decision for option in options):
                             decision = next((option["id"] for option in options if option["kind"] == "deny"), None)
                         if decision is None:
@@ -276,11 +280,12 @@ class CodexApp:
                 elif m=='item/started' and it in ('commandExecution','fileChange','mcpToolCall','dynamicToolCall','webSearch'):
                     if item['id'] not in tools:
                         tools.add(item['id'])
-                        yield {'tool':item['id'],'name':it,'input':item.get('command') or item.get('tool') or it,
-                               'state':'running','approval':True,
+                        # Running until Codex asks about it: one it never asks about would else have no state to finish from.
+                        yield {'tool':item['id'],'name':it,'label':tool_label(item),'input':tool_words(item),
+                               'state':'running',
                                **({'mcpServer':item['server']} if it == 'mcpToolCall' and isinstance(item.get('server'), str) else {})}
                 elif m=='item/completed' and item.get('id') in tools:
-                    yield {'tool':item['id'],'state':'done' if item.get('status') not in ('failed','declined') else 'denied','result':item.get('aggregatedOutput') or str(item.get('result') or item.get('status') or 'Completed')}
+                    yield {'tool':item['id'],'state':'done' if item.get('status') not in ('failed','declined') else 'denied','result':tool_output(item),'changes':edits.get(item['id'])}
                 elif m=='thread/tokenUsage/updated':
                     usage=p.get('tokenUsage',{});u=usage.get('last',{});yield {'usage':u,'usageMeta':usage}
                 elif m=='turn/completed' and p['turn']['id']==native_turn:
@@ -297,6 +302,38 @@ class CodexApp:
                         try:await self.rpc.call('turn/interrupt',{'threadId':tid,'turnId':native_turn});break
                         except Exception:await asyncio.sleep(.05)
             self.turn_ids.pop(chat.id,None)
+
+
+#: Codex's item types in plain words: the names Fire's rows know (a command reads "Ran …", an edit "Edited …").
+TOOL_LABELS={'commandexecution':'Shell','filechange':'Edit','websearch':'Web search'}
+
+
+def tool_label(item):
+    return TOOL_LABELS.get(str(item.get('type')).lower()) or str(item.get('tool') or 'Tool')
+
+
+def tool_words(item):
+    """What a row says beside the name: the command, the search, a tool's own arguments."""
+    command=item.get('command')
+    if isinstance(command,list):command=' '.join(str(word) for word in command)
+    given=item.get('arguments')
+    return command or item.get('query') or (json.dumps(given,ensure_ascii=False)[:2000] if given else '') or \
+        ', '.join(str(c.get('path')) for c in (item.get('changes') if isinstance(item.get('changes'),list) else [])) or str(item.get('server') or '')
+
+
+def tool_output(item):
+    """What a finished item printed: a command's output, a tool's text; '' when it only finished."""
+    if item.get('aggregatedOutput'):return item['aggregatedOutput']
+    result=item.get('result') if isinstance(item.get('result'),dict) else {}
+    blocks=result.get('content') or item.get('contentItems') or []
+    text='\n'.join(str(b['text']) for b in blocks if isinstance(b,dict) and b.get('text'))
+    failure=item.get('error') if isinstance(item.get('error'),dict) else {}
+    return text or str(failure.get('message') or '')
+
+
+def file_changes(item):
+    return [c for c in (patch_change(str(x.get('path') or ''),str((x.get('kind') or {}).get('type') or 'update'),str(x.get('diff') or ''))
+                        for x in item['changes'] if isinstance(x,dict)) if c]
 
 
 class CodexBridge(Bridge):
@@ -530,7 +567,9 @@ class CodexBridge(Bridge):
                 answers={}
                 if action.get('response')=='accept':
                     for qid,a in (part['request'].get('answers') or {}).items():
-                        value=a.get('value',{}).get('value','');answers[qid]={'answers':[str(x) for x in value] if isinstance(value,list) else [str(value)]}
+                        held=a.get('value') or {};value=held.get('value','')
+                        given=[str(x) for x in value] if isinstance(value,list) else [str(value)] if held else []
+                        answers[qid]={'answers':given+[str(x) for x in held.get('freeformValues') or a.get('freeformValues') or []]}
                 future.set_result(answers);self.input_waiting.pop(key,None)
             self._status(live);return
         if live and not live.chat.read_only and action.get('type')=='chat/configChanged':
@@ -597,8 +636,10 @@ class CodexBridge(Bridge):
                         text='\n'.join(x.get('text','') for x in item.get('content',[]))
                         if text:self.host.emit(live.channel,{'type':'chat/responsePart','turnId':s['activeTurn']['id'],'part':{'kind':'markdown','id':item['id'],'content':text}})
                     elif s.get('activeTurn') and it in ('CommandExecution','McpToolCall'):
-                        call=item['id'];self.host.emit(live.channel,{'type':'chat/toolCallStart','turnId':s['activeTurn']['id'],'toolCallId':call,'toolName':it,'displayName':it})
-                        self.host.emit(live.channel,{'type':'chat/toolCallComplete','turnId':s['activeTurn']['id'],'toolCallId':call,'result':{'success':True,'pastTenseMessage':'Completed','content':[{'type':'text','text':str(item.get('aggregated_output',''))[:10000]}]}})
+                        call=item['id'];self.host.emit(live.channel,{'type':'chat/toolCallStart','turnId':s['activeTurn']['id'],'toolCallId':call,'toolName':it,'displayName':tool_label(item)})
+                        words=tool_words(item);self.host.emit(live.channel,{'type':'chat/toolCallReady','turnId':s['activeTurn']['id'],'toolCallId':call,'invocationMessage':words,'toolInput':words,'confirmed':'not-needed'})
+                        content,cut=output(str(item.get('aggregated_output') or ''))
+                        self.host.emit(live.channel,{'type':'chat/toolCallComplete','turnId':s['activeTurn']['id'],'toolCallId':call,**({'_meta':cut} if cut else {}),'result':{'success':True,'pastTenseMessage':'Completed','content':content}})
                 elif typ in ('task_complete','task_completed') and s.get('activeTurn'):
                     self.host.emit(live.channel,{'type':'chat/turnComplete','turnId':s['activeTurn']['id'],'duration':0})
             self.offsets[live.chat.id]=f.tell()

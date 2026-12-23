@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-item-actor-name.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-item-actor-name.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Who made an item event, as Activity names them: You, the owner or a teammate by name, Orca, the bot,

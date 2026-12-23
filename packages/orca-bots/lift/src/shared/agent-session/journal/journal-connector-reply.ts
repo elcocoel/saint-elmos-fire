@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/journal/journal-connector-reply.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/journal/journal-connector-reply.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { ConnectorFailure } from '../../connectors/connector-cloud-contract'
@@ -75,6 +75,17 @@ export type JournalConnectorReplyFill = JournalConnectorReplyKey & {
   toolsRan?: true
   /** Quiet only because of a saved acknowledgement: one refused since the read owes the notice. */
   acknowledged?: true
+}
+
+/** A filled reply written directly into the outbox (e.g. a local connector's worker-report turn end). */
+export type JournalConnectorFilledReply = {
+  account: string
+  deliveryId: string
+  conversation: { source: string; externalId: string }
+  sessionId: string
+  prose: string
+  filledAt: number
+  turnStartedAt?: number
 }
 
 /** An outbox row not yet accepted by the cloud. */

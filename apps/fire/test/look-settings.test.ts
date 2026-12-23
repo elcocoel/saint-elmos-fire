@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { normalizeTerminalAppearance, terminalFont } from '@elmo/side-pane/terminal-appearance';
-import { terminalColors, terminalThemeColors } from '@elmo/side-pane/terminal-palette';
+import { drawsWindowTheme, terminalColors, terminalThemeColors } from '@elmo/side-pane/terminal-palette';
 import { parseTerminalImport } from '@elmo/fire-floor/appearance/terminal-theme-import';
 import { normalizeAppearance } from '@elmo/fire-floor/appearance/preferences';
 
@@ -83,6 +83,23 @@ test('effective terminal colors merge a one-color override or import with the se
   const dark = terminalColors(css, look, 'dark');
   assert.equal(dark.background, '#f9fafb');
   assert.equal(dark.foreground, '#ededed');
+});
+
+test('a window theme that sets only the cursor keeps automatic terminal text contrast', (t) => {
+  const tokens: Record<string, string> = { '--terminal-cursor': '#cbbc9d' };
+  const css = { getPropertyValue: (key: string) => tokens[key] ?? '' } as CSSStyleDeclaration;
+  const before = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = () => css;
+  t.after(() => { globalThis.getComputedStyle = before; });
+  const node = {} as HTMLElement;
+  const plain = normalizeTerminalAppearance({});
+
+  assert.equal(terminalColors(css, plain, 'dark').cursor, '#cbbc9d');
+  assert.equal(drawsWindowTheme(node, plain, 'dark'), false);
+  tokens['--terminal-blue'] = '#458588';
+  assert.equal(drawsWindowTheme(node, plain, 'dark'), true);
+  const picked = normalizeTerminalAppearance({ darkColors: { blue: '#0000ff' } });
+  assert.equal(drawsWindowTheme(node, picked, 'dark'), false);
 });
 
 test("a theme's own terminal colours show over the defaults, and the user's choice in Settings over them", () => {

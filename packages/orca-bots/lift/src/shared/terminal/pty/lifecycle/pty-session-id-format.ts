@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/terminal/pty/lifecycle/pty-session-id-format.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/terminal/pty/lifecycle/pty-session-id-format.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Share minted-session parsing across main/renderer hydration and memory attribution; divergent copies caused REMOTE mislabels. */

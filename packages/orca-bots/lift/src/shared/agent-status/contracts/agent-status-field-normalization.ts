@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-status/contracts/agent-status-field-normalization.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-status/contracts/agent-status-field-normalization.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Share single-line previews and multiline bodies with surrogate-safe cuts; agent-status-types.ts owns payload shapes and caps.

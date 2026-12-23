@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/failures/agent-session-failure-fact-schema.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/failures/agent-session-failure-fact-schema.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import * as z from 'zod'
@@ -18,6 +18,7 @@ export const AgentSessionFailureFactSchema = lazyZodSchema(() =>
     requestTimeout: z.looseObject({}).optional(),
     failedMcpServer: z.string().optional(),
     agentUpdate: z.string().max(64).optional(),
-    agentSwitch: z.object({ toAgent: z.string(), cause: z.string() }).optional()
+    agentSwitch: z.object({ toAgent: z.string(), cause: z.string() }).optional(),
+    predictionPermissionDenied: z.literal(true).optional()
   })
 )

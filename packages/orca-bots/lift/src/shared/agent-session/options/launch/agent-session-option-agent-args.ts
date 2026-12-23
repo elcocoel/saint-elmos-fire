@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/options/launch/agent-session-option-agent-args.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/options/launch/agent-session-option-agent-args.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { findOptionOccurrence } from '../../../cli/command-option-occurrence'
@@ -38,6 +38,7 @@ const AGENT_REQUIRED_VALUE_OPTIONS: Partial<Record<AgentType, readonly string[]>
     '--permission-prompt-tool',
     '--plugin-dir',
     '--plugin-url',
+    '--prefill',
     '--remote-control-session-name-prefix',
     '--session-id',
     '--setting-sources',
@@ -133,10 +134,14 @@ const AGENT_REQUIRED_VALUE_OPTIONS: Partial<Record<AgentType, readonly string[]>
   ]
 }
 
-export function agentArgTerminatorIndex(agent: AgentType, tokens: readonly string[]): number {
+export function agentArgTerminatorIndex(
+  agent: AgentType,
+  tokens: readonly string[],
+  startIndex = 0
+): number {
   return (
-    findOptionOccurrence(tokens, ['--'], false, agentRequiredValueOptions(agent))?.index ??
-    tokens.length
+    findOptionOccurrence(tokens, ['--'], false, agentRequiredValueOptions(agent), startIndex)
+      ?.index ?? tokens.length
   )
 }
 

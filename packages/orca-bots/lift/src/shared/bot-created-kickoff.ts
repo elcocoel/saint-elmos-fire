@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bot-created-kickoff.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bot-created-kickoff.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Orca's turn to a bot it just created; the chat shows a notice row in its place. */

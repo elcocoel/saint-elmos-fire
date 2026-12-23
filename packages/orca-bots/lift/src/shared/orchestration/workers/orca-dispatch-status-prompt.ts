@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/orchestration/workers/orca-dispatch-status-prompt.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/orchestration/workers/orca-dispatch-status-prompt.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Compact multi-KB dispatch boilerplate so preamble identity, task id and task-body fallback all fit AGENT_STATUS_MAX_FIELD_LENGTH.

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/github/attachments/image-attachment.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/github/attachments/image-attachment.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 export const GITHUB_IMAGE_ATTACHMENT_CAPABILITY = 'github.image-attachments.v1' as const

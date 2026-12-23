@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/orcad-migration/orcad-migration-blob-transfer.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/orcad-migration/orcad-migration-blob-transfer.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Opaque migration blobs travel beside the signed catalog. Gate each kind by its destination capability:

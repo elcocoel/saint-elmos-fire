@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/shell/launch/windows-terminal-shell.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/shell/launch/windows-terminal-shell.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { AgentStartupShell } from '../../agent-launch/startup/tui-agent-startup-shell'

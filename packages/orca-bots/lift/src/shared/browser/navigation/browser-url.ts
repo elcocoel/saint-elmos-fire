@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/browser/navigation/browser-url.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/browser/navigation/browser-url.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { ORCA_BROWSER_BLANK_URL } from '../browser-blank-page'

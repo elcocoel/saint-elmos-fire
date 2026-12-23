@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-launch/contracts/agent-launch-intent.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-launch/contracts/agent-launch-intent.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** One launch intent for desktop/mobile/CLI/orchestration; the host resolves settings and per-launch feasibility once and reports the created surface. */

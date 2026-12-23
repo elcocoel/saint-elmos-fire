@@ -1,7 +1,9 @@
-// Lifted from: orca src/renderer/src/components/settings/workspace-cleanup/workspace-cleanup-settings-search.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/settings/workspace-cleanup/workspace-cleanup-settings-search.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // @protected-copy: rule names here are reused in delete confirmations and must not be reworded by a language pack.
+import { useSyncExternalStore } from 'react'
+import { subscribeTranslationResourceVersion } from '@/i18n/translation-resource-version'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { translate } from '@/i18n/i18n'
 import { WORKSPACE_ARCHIVE_SUPPORTED } from '../../../../../shared/workspace-cleanup/workspace-cleanup-policy'
@@ -39,7 +41,7 @@ export const getWorkspaceCleanupSettingsSearchParts = createLocalizedCatalog(
         ),
         description: translate(
           'components.settings.workspaceCleanup.search.automaticDescription',
-          'Whether automatic cleanup is on, when it runs next, and running the rules now.'
+          'Check cleanup status, see the next run or run the rules now.'
         ),
         keywords: [
           ...translateSearchKeyword(
@@ -67,7 +69,7 @@ export const getWorkspaceCleanupSettingsSearchParts = createLocalizedCatalog(
         ),
         description: translate(
           'components.settings.workspaceCleanup.rules.botWorkspacesDescription',
-          'Removed once a bot finishes and its work is landed, or after 7 idle days. Uncommitted changes keep the workspace, and unmerged branches are kept.'
+          'Delete after the bot’s work lands or after 7 idle days. Keep workspaces with uncommitted changes and retain unmerged branches.'
         ),
         keywords: [
           ...cleanupKeywords(),
@@ -81,7 +83,7 @@ export const getWorkspaceCleanupSettingsSearchParts = createLocalizedCatalog(
         ),
         description: translate(
           'components.settings.workspaceCleanup.rules.mergedDescription',
-          'The pull request is merged and everything in the workspace is in it.'
+          'All changes are in a merged pull request or reached the base branch via squash or rebase.'
         ),
         keywords: [
           ...cleanupKeywords(),
@@ -95,9 +97,15 @@ export const getWorkspaceCleanupSettingsSearchParts = createLocalizedCatalog(
         ),
         description: translate(
           'components.settings.workspaceCleanup.rules.unchangedDescription',
-          'No commits beyond the default branch and no edits.'
+          'No edits or commits ahead of the base branch. Includes fast-forwards without a PR.'
         ),
-        keywords: cleanupKeywords()
+        keywords: [
+          ...cleanupKeywords(),
+          ...translateSearchKeyword(
+            'components.settings.workspaceCleanup.search.defaultBranch',
+            'default branch'
+          )
+        ]
       },
       inactive: {
         // Until archiving exists the rule deletes, so it says so.
@@ -127,7 +135,7 @@ export const getWorkspaceCleanupSettingsSearchParts = createLocalizedCatalog(
         ),
         description: translate(
           'components.settings.workspaceCleanup.rules.automationRunsDescription',
-          'Workspaces an automation run created, once the run has finished.'
+          'Delete once the automation finishes.'
         ),
         keywords: [
           ...translateSearchKeyword(
@@ -139,11 +147,11 @@ export const getWorkspaceCleanupSettingsSearchParts = createLocalizedCatalog(
       orchestrationWorkers: {
         title: translate(
           'components.settings.workspaceCleanup.rules.orchestrationWorkers',
-          'Delete released orchestration worker workspaces'
+          'Delete released worker workspaces'
         ),
         description: translate(
           'components.settings.workspaceCleanup.rules.orchestrationWorkersDescription',
-          'Workspaces an orchestration worker used, once the coordinator has released it.'
+          'Delete once the orchestration coordinator releases the worker.'
         ),
         keywords: [
           ...translateSearchKeyword(
@@ -159,7 +167,7 @@ export const getWorkspaceCleanupSettingsSearchParts = createLocalizedCatalog(
         ),
         description: translate(
           'components.settings.workspaceCleanup.protection.keepIgnoredFilesDescription',
-          "Doesn't apply to the Delete finished bot workspaces rule. Files like .env and local config can't be recovered. node_modules and build output don't count."
+          'Doesn’t protect finished bot workspaces, node_modules or build output. Deleted .env and local config files can’t be recovered.'
         ),
         keywords: [
           ...translateSearchKeyword(
@@ -192,6 +200,17 @@ export const getWorkspaceCleanupSettingsSearchParts = createLocalizedCatalog(
       }
     }) satisfies Record<string, SettingsSearchEntry>
 )
+
+// The catalog's cached result changes with the language, even for rows React memoizes.
+export function useWorkspaceCleanupSettingsSearchParts(): ReturnType<
+  typeof getWorkspaceCleanupSettingsSearchParts
+> {
+  return useSyncExternalStore(
+    subscribeTranslationResourceVersion,
+    getWorkspaceCleanupSettingsSearchParts,
+    getWorkspaceCleanupSettingsSearchParts
+  )
+}
 
 export function getWorkspaceCleanupSettingsSearchEntries(): SettingsSearchEntry[] {
   const { botWorkspaces: _botWorkspaces, ...cleanupPage } = getWorkspaceCleanupSettingsSearchParts()

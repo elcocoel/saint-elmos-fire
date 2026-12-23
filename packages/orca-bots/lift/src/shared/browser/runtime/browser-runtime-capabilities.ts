@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/browser/runtime/browser-runtime-capabilities.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/browser/runtime/browser-runtime-capabilities.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 export const BROWSER_GOOGLE_COOKIE_CLEAR_CAPABILITY = 'browser.google-cookie-clear.v1' as const

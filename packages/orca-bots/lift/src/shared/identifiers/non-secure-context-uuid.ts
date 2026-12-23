@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/identifiers/non-secure-context-uuid.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/identifiers/non-secure-context-uuid.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Use getRandomValues when HTTP LAN/Tailscale browsers hide randomUUID; direct module-scope calls would white-screen Remote Web.

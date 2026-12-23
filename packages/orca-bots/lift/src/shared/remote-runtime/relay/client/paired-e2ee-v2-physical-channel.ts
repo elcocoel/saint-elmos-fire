@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/remote-runtime/relay/client/paired-e2ee-v2-physical-channel.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/remote-runtime/relay/client/paired-e2ee-v2-physical-channel.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import {
@@ -6,10 +6,11 @@ import {
   type WsOutboundBackpressureQueue
 } from '../../../network/websocket/ws-outbound-backpressure-queue'
 import { WsInboundMessageQueue } from '../../../network/websocket/ws-inbound-message-queue'
-import type {
-  PairedE2EEAuthCredential,
-  PairedE2EEClientHandshake,
-  PairedE2EEDeviceKeyCredential
+import {
+  PAIRED_E2EE_HOST_KEY_MISMATCH_MESSAGE,
+  type PairedE2EEAuthCredential,
+  type PairedE2EEClientHandshake,
+  type PairedE2EEDeviceKeyCredential
 } from '../../e2ee/paired-e2ee-client-handshake'
 import type { InflatedFrame } from '../../e2ee/paired-e2ee-compressed-frame'
 import type { RelayClientSocket } from './relay-client-platform'
@@ -39,6 +40,13 @@ type OutboundItem = { kind: 'text'; plaintext: string } | { kind: 'binary'; plai
 const MAX_CONSECUTIVE_DECRYPT_FAILURES = 5
 
 export type PairedE2EEClientCredential = PairedE2EEAuthCredential | PairedE2EEDeviceKeyCredential
+
+export class PairedE2EEHostKeyMismatchError extends Error {
+  constructor() {
+    super(PAIRED_E2EE_HOST_KEY_MISMATCH_MESSAGE)
+    this.name = 'PairedE2EEHostKeyMismatchError'
+  }
+}
 
 export class PairedE2EEAuthenticationError extends Error {
   constructor(
@@ -210,7 +218,11 @@ export class PairedE2EEV2PhysicalChannel {
     if (typeof raw !== 'string') {
       throw new Error('Expected plaintext E2EE v2 ready')
     }
-    if (this.args.handshake.acceptReadyText(raw) !== 'accepted') {
+    const verdict = this.args.handshake.acceptReadyText(raw)
+    if (verdict !== 'accepted') {
+      if (verdict === 'host_key_mismatch') {
+        throw new PairedE2EEHostKeyMismatchError()
+      }
       throw new Error('Invalid E2EE v2 ready')
     }
     this.state = 'awaiting-authenticated'

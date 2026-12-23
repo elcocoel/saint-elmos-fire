@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/app-lifecycle/app-environment.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/app-lifecycle/app-environment.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Install Electron/Node host facilities before core modules resolve paths, keeping core Electron-free. A singleton supports module-scope/deep reads; existing injected ports stay injected. No node imports: shared enters the web build graph; Node callers install explicit defaults. */

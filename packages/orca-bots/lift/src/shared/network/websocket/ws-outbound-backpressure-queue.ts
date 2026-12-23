@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/network/websocket/ws-outbound-backpressure-queue.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/network/websocket/ws-outbound-backpressure-queue.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Bounded backpressure queue with a high-priority lane for text and binary frames; overflow closes to resync.

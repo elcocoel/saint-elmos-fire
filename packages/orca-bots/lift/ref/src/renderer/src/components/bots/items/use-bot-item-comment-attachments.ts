@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/items/use-bot-item-comment-attachments.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/items/use-bot-item-comment-attachments.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Stage the files on the item's host. The host claims them for the chat receiving the comment.

@@ -42,7 +42,7 @@ import { useChatWatch } from '@elmo/orca-client/useChatWatch';
 import { appNameOf, useAppOfChat } from '@elmo/orca-client/homes';
 import { ChatRailHost, useChatNavigator, type ChatNavigator } from '@elmo/side-pane/ChatNavigator';
 import { OrcaLiveContext, useOrcaComposer } from '@elmo/orca-client/orca-live';
-import { chatAction, type RecoveryOptions } from '@elmo/orca-client/chat-requests';
+import { chatAction, questionsOfItems, type RecoveryOptions } from '@elmo/orca-client/chat-requests';
 import type { ItemView } from '@elmo/orca-client/companion-api';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { ChatConfirmation, LiveComposer, LiveGoal, LiveQuestions, LiveRecovery, cancelRequest } from './LiveChatControls';
@@ -59,6 +59,8 @@ import { useSelectedDraft, useWithSelectedDraft } from './draft-store';
 import type { DraftCompositionTarget } from './draft-composition-target';
 import { QueuedMessages } from './QueuedMessages';
 import { OrcaApprovalCard } from '@elmo/transcript/orca/components/native-chat/prompts/OrcaApprovalCard';
+import { plannedChanges } from '@elmo/transcript/orca/shared/native-chat-edit-diff';
+import { homeOfId } from '@elmo/orca-client/offers';
 import { PaneAttentionRow, WatchedPaneFoot } from './WatchedPaneState';
 import { useWorkerDock, WorkerChip, WorkerChipRoom } from './WorkerChip';
 import { WorkerApprovals } from './WorkerApprovals';
@@ -367,7 +369,12 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
   const queueVM = useMemo(() => vm, [selectedQueue, steerTarget, sendQueued, deleteQueued, resumeQueue, markAlternateSend, stoppingTurn,
     readSelectedDraft, selectedOrcaChatId, setSelectedDraft]);
   const { pendingConsent, answerConsent } = vm;
-  const requestItems = journal?.requestItems;
+  // Orca's requests come with its journal; another app's questions are on the chat's own items.
+  const otherApps = homeOfId(sessionId) !== null;
+  const watchItems = watch.items;
+  const requestItems = useMemo(() => (journal || !otherApps ? journal?.requestItems : questionsOfItems(watchItems)),
+    [journal, otherApps, watchItems]);
+  const consentChanges = useMemo(() => plannedChanges(navigator.items, pendingConsent?.requestId), [navigator.items, pendingConsent?.requestId]);
   const notify = lifecycle?.notify;
   const onPaneError = useCallback((error: string | null) => setPaneError(error ? { sessionId, error } : null), [sessionId]);
   // Orca 1.4.309's worker chip, over the transcript's end while the chat has work (WorkerChip.tsx); the transcript keeps
@@ -380,7 +387,7 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
       {sessionId && usage ? <LiveRecovery key={JSON.stringify([sessionId, usage.turnItemId, usage.resetsAt])}
         chat={sessionId} usage={usage} /> : null}
       {pendingConsent ? (
-        <OrcaApprovalCard key={pendingConsent.requestId} consent={pendingConsent} onAnswer={answerConsent}
+        <OrcaApprovalCard key={pendingConsent.requestId} consent={pendingConsent} changes={consentChanges} onAnswer={answerConsent}
           onCancel={sessionId && pendingApproval ? async () => {
             try { await cancelRequest(sessionId, pendingApproval)(); }
             catch (error) { notify?.(error instanceof Error ? error.message : 'Orca did not cancel this request.'); throw error; }
@@ -389,7 +396,7 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
       <QueuedMessages vm={queueVM} />
       {chipShown ? <WorkerChipRoom /> : null}
     </>
-  ) : null), [live, sessionId, journal, navigator.items, options, usage, pendingConsent, answerConsent, pendingApproval, notify, queueVM, chipShown]);
+  ) : null), [live, sessionId, journal, navigator.items, options, usage, pendingConsent, consentChanges, answerConsent, pendingApproval, notify, queueVM, chipShown]);
   const watchedFoot = useMemo(() => (!live && sessionId ? (
     <>
       <LiveQuestions chat={sessionId} requests={requestItems} />
@@ -470,6 +477,9 @@ export function ActiveFoot({ vm, live, options, composerPrompts }: {
   const lifecycle = useChatLifecycle();
   const chat = vm.selectedOrcaChatId;
   const journal = chat ? stream.journals?.[chat] : undefined;
+  const laneItems = vm.selectedOrcaItems;
+  const requests = useMemo(() => journal?.requestItems ?? (homeOfId(chat) ? questionsOfItems(laneItems) : undefined),
+    [journal?.requestItems, chat, laneItems]);
   const attachments = useSelectedDraft(vm, (draft) => draft.attachments);
   const promptHome = composerPrompts && import.meta.env?.VITE_FIRE_COMPOSER_PROMPTS !== 'off' ? chat?.split('~')[0] : undefined;
   // The orb, its wave and its words show the voice only while it is this pane's chat's: an utterance that began in
@@ -494,7 +504,7 @@ export function ActiveFoot({ vm, live, options, composerPrompts }: {
           often re-stated — can grow between the transcript and the
           composer and push the controls off the floor. */}
       <AttentionRow vm={vm} />
-      {live && chat && journal && <LiveQuestions chat={chat} requests={journal.requestItems} atComposer />}
+      {live && chat && requests && <LiveQuestions chat={chat} requests={requests} atComposer />}
       {/* Orca 1.4.309: the chat's workers' open prompts, above the composer, not in it (WorkerApprovals.tsx). */}
       {live && chat ? <WorkerApprovals key={chat} sessionId={chat} /> : null}
       {/* Only once the lane has this pane's chat: until then a typed turn would reach the previous one. */}

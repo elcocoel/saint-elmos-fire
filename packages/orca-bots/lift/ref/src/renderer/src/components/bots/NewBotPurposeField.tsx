@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/NewBotPurposeField.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/NewBotPurposeField.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // New bot's optional identity box: who the bot is and what it does. A typed one seeds SOUL.md the way a

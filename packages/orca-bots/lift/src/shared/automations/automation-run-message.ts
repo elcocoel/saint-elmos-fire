@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/automations/automation-run-message.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/automations/automation-run-message.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // What Orca records about a bot automation run on the message it sends, so a chat draws the run as

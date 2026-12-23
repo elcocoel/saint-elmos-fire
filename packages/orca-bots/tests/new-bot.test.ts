@@ -1,4 +1,4 @@
-// New bot as Orca 1.4.310 makes one (src/new-bot.ts), on Orca's own code.
+// New bot as Orca 1.4.315 makes one (src/new-bot.ts), on Orca's own code.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {

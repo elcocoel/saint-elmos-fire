@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/automations/ownership/automation-owner-ref.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/automations/ownership/automation-owner-ref.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Automation IDs are authority-local: qualify records/actions with authority plus Self/SSH selector. Stable refs key persisted filters/display; owner refs also pin pairingRevision/targetGeneration so stale captures cannot commit to new incarnations. */

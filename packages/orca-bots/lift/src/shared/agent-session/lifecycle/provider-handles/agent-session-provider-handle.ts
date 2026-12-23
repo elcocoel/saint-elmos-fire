@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Handles expose transport, agent and conversation ID; adapters alone read resumeCursor (encoding lives separately). Resumes extend a chain; forks change its root. Supersede unsaved creations in place; replace lost saved conversations with a following creation so forgotten history remains attributable. */
@@ -63,6 +63,7 @@ export type AgentSessionProviderHandleLink = {
   /** Runtime fence in force when this link was minted; never decreases along the chain. */
   mintedAtFence: number
   observedAt: number
+  codexRolloutSuffix?: string
   /** Key of the link a fork was seeded from. Only set when `origin` is `forked`. */
   forkedFromKey?: string
   /** Key of the unsaved creation this creation replaced. Only set when `origin` is `created`. */

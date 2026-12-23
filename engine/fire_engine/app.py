@@ -450,9 +450,10 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
     # A queued card's Steer/Send and Delete (fire_engine/queue_routes.py).
     from fire_engine import queue_routes
     queue_routes.mount(app, lane)
-    if orca_live.offer_path() is not None:
-        from fire_engine import orca_requests
-        orca_requests.mount(app, lane)
+    # A question's answer and an item's whole text, in any app's chat; the rest of orca_requests comes only with Orca.
+    from fire_engine import orca_composer, orca_requests
+    orca_requests.mount(app, lane, orca=orca_live.offer_path() is not None)
+    orca_composer.mount_item(app, lane)
     __import__("fire_engine.world_routes").world_routes.mount(app)  # GET /api/world, /api/commands (world_routes.py)
     # Attachments: Orca's store through the engine, and images and text read back
     # (fire_engine/attachment_routes.py); a local path outside the store only if this chat's history names it.

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/rpc-contract/automation-bot-params.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/rpc-contract/automation-bot-params.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // A bot automation's target and event rules, as automation.create and automation.update take them.
@@ -29,6 +29,7 @@ export const AutomationBotTarget = lazyZodSchema(() => {
       z.literal('chat'),
       z.literal('none'),
       z.literal('thread'),
+      z.literal('owner'),
       // An id or key, or a link or #name the host looks up; ref and label as the host saved them.
       z.object({ channel: requiredString('Missing channel'), ...ResultPlaceRef }),
       z.object({ linearIssue: requiredString('Missing Linear issue'), ...ResultPlaceRef })

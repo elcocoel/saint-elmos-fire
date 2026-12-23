@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/native-chat/attachments/native-chat-image-label.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/native-chat/attachments/native-chat-image-label.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { AGENT_SESSION_PASTED_IMAGE_SUFFIX_SOURCE } from '../../agent-session/agent-session-attachments'

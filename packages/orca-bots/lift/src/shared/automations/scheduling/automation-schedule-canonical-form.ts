@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/automations/scheduling/automation-schedule-canonical-form.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/automations/scheduling/automation-schedule-canonical-form.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** The form parsed, sent and stored: RRULE keywords are case-insensitive ASCII (RFC 5545 §3.3.10), and older parsers match only uppercase. */

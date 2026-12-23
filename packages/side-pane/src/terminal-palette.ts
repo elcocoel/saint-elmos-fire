@@ -37,7 +37,7 @@ export function terminalTokenColor(value: string): string {
   return '#' + [r!, g!, b!, Math.round(a * 255)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/** The terminal colours the window's theme sets itself (@elmo/tokens/terminal-colours.ts); most themes set none. */
+/** The terminal colours the window's theme sets itself (@elmo/tokens/terminal-colours.ts). */
 function windowThemeColors(css: CSSStyleDeclaration): ITheme {
   const own: ITheme = {};
   for (const colour of TERMINAL_COLOURS) {
@@ -48,10 +48,11 @@ function windowThemeColors(css: CSSStyleDeclaration): ITheme {
   return own.background ? { ...own, cursorAccent: own.background, overviewRulerBorder: own.background } : own;
 }
 
-/** True when the terminal shows the window theme's own colours and the user picked none over them: they are drawn as
- *  written, without the automatic contrast correction. */
+/** Draw the window theme's palette as written when the user picked no overrides.
+ *  Cursor colours alone leave automatic text contrast in place. */
 export function drawsWindowTheme(element: HTMLElement, prefs: TerminalAppearance, mode: ThemeSlot): boolean {
-  return Object.keys(windowThemeColors(getComputedStyle(element))).length > 0
+  const colours = Object.keys(windowThemeColors(getComputedStyle(element)));
+  return colours.some(key => key !== 'cursor' && key !== 'cursorAccent')
     && Object.keys(terminalThemeColors(prefs, mode)).length === 0;
 }
 

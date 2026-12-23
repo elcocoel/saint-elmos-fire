@@ -19,6 +19,8 @@ const read = (rel) => (fs.existsSync(path.join(REPO, rel)) ? fs.readFileSync(pat
 const pin = JSON.parse(fs.readFileSync(path.join(PKG, 'lift/ORCA-PIN.json'), 'utf8'))
 const { rows } = JSON.parse(fs.readFileSync(path.join(PKG, 'rows.json'), 'utf8'))
 const labels = JSON.parse(fs.readFileSync(path.join(PKG, 'src/generated/labels.json'), 'utf8'))
+// Words Orca dropped or reworded that Fire's pages keep as they were.
+const kept = JSON.parse(fs.readFileSync(path.join(PKG, 'src/kept-words.json'), 'utf8')).words
 const failures = []
 const fail = (m) => failures.push(m)
 
@@ -56,7 +58,7 @@ for (const row of rows) {
   const at = `row ${row.n} (${row.name})`
   const level = STATES.indexOf(row.state)
   if (level < 0) { fail(`${at}: unknown state ${row.state}`); continue }
-  for (const key of row.words) if (!(key in labels)) fail(`${at}: Orca ${pin.orca.version}'s pages don't say ${key}`)
+  for (const key of row.words) if (!(key in labels) && !(key in kept)) fail(`${at}: Orca ${pin.orca.version}'s pages don't say ${key}`)
   for (const method of row.writes) {
     if (level >= 1 && !owner.has(method)) fail(`${at}: the engine doesn't send ${method}`)
     if (level >= 1 && !sidecar.includes(`'${method}'`)) fail(`${at}: the pairing doesn't carry ${method}`)

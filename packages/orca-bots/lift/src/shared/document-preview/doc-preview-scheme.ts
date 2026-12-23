@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/document-preview/doc-preview-scheme.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/document-preview/doc-preview-scheme.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Read workspace-owned local/remote disk over editor channels for orca-preview://grant/path; render remote HTML in local webviews without remote-browsing routing. */

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Keep Claude/Codex typed stored/wire forms for older builds; other transports use a neutral form older readers refuse. Each identity has exactly one encoding and immutable persisted key/root strings. Handle fields are closed and rewrites drop extras: put future per-link data on the preserved chain link. */

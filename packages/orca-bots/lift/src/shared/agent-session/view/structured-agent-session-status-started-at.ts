@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/view/structured-agent-session-status-started-at.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/view/structured-agent-session-status-started-at.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Date status from own turn/send/prompt edges, never newest-row time: child output would keep redating an idle lead.

@@ -312,6 +312,15 @@ export function allChats(tree: OrcaTree | null): PlacedChat[] {
   return out;
 }
 
+/** Whether an app that isn't Orca lists this chat as closed: opening it opens it again, so it can be written in.
+ * (Orca's closed chats keep their own preview.) */
+export function closedInItsApp(tree: OrcaTree | null, sessionId: string): boolean {
+  if (!sessionId.includes('~')) return false;
+  const within = (workspace: TreeWorkspace): boolean => !!workspace.closed?.some((chat) => chat.sessionId === sessionId)
+    || !!workspace.children?.some(within);
+  return !!tree?.projects.some((project) => project.workspaces.some(within));
+}
+
 /** The chats this door hides, placed as allChats places them (they keep running in Orca). */
 export function allHiddenChats(tree: OrcaTree | null): PlacedChat[] {
   const out: PlacedChat[] = [];

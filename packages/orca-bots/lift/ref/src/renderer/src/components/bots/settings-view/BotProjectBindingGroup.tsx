@@ -1,10 +1,10 @@
-// Lifted from: orca src/renderer/src/components/bots/settings-view/BotProjectBindingGroup.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/settings-view/BotProjectBindingGroup.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { FolderKanban, KeyRound } from 'lucide-react'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   Select,
@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { BotProjectMark } from '../BotProjectPicker'
-import { SettingsInsetGroup, SettingsInsetRow } from './BotSettingsRows'
+import { SettingsInsetRow } from './BotSettingsRows'
 
 type BotProjectBindingGroupProps = {
   bot: Bot
@@ -29,7 +29,7 @@ export function BotProjectBindingGroup({
   update
 }: BotProjectBindingGroupProps): React.JSX.Element {
   const t = useTranslate()
-  const projects = useAppStore((state) => state.projects)
+  const projects = useAppStoreKey('projects')
   const boundProject = projects.find((entry) => entry.id === bot.projectId) ?? null
   const declaredSecrets = boundProject?.config?.secretDeclarations ?? []
   const grantedSet = new Set(bot.projectSecretGrants ?? [])
@@ -51,22 +51,21 @@ export function BotProjectBindingGroup({
   }
 
   return (
-    <SettingsInsetGroup title={t('bots.settingsView.project', 'Project')}>
+    <>
       <SettingsInsetRow
-        icon={boundProject ? <BotProjectMark project={boundProject} /> : <FolderKanban />}
-        title={t('bots.settingsView.boundProject', 'Bound project')}
-        detail={t(
-          'bots.settingsView.boundProjectDetail',
-          'Optional. Leave unset to keep this bot as a standalone folder bot.'
-        )}
-        wrapDetail
+        icon={<FolderKanban />}
+        title={t('bots.settingsView.project', 'Project')}
         wrapEnd="select"
         end={
           <Select
             value={boundProject ? boundProject.id : STANDALONE_VALUE}
             onValueChange={handleProjectChange}
           >
-            <SelectTrigger size="xs" className="max-w-40">
+            <SelectTrigger
+              aria-label={t('bots.settingsView.project', 'Project')}
+              size="xs"
+              className="max-w-40"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -109,6 +108,6 @@ export function BotProjectBindingGroup({
             />
           ))
         : null}
-    </SettingsInsetGroup>
+    </>
   )
 }

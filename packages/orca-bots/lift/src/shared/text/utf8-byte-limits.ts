@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/text/utf8-byte-limits.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/text/utf8-byte-limits.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 export type Utf8ByteLengthMeasurement = {
@@ -156,4 +156,25 @@ function getPreviousUtf8CodePoint(
     start,
     bytes: getUtf8ByteLengthForCodePoint(readUtf8CodePointAt(text, start))
   }
+}
+
+export function countTrailingIncompleteUtf8Bytes(buf: Uint8Array): number {
+  const len = buf.length
+  const maxCheck = Math.min(len, 3)
+  for (let back = 1; back <= maxCheck; back += 1) {
+    const byte = buf[len - back]
+    if ((byte & 0xc0) === 0x80) {
+      continue
+    }
+    let expected = 1
+    if ((byte & 0xe0) === 0xc0) {
+      expected = 2
+    } else if ((byte & 0xf0) === 0xe0) {
+      expected = 3
+    } else if ((byte & 0xf8) === 0xf0) {
+      expected = 4
+    }
+    return back < expected ? back : 0
+  }
+  return 0
 }

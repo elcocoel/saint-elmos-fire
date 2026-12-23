@@ -461,10 +461,10 @@ class Layers:
         return self._filled(home_id, tree, await self.closed(home_id, max_age=max_age))
 
     def fill_so_far(self, home_id: str, tree: dict) -> dict:
-        """``fill_tree`` at once, with the closed chats as last read. Before the app has listed them, a chat its own
-        row says is archived stays out of the open ones, so no row shown goes again when the list comes."""
+        """``fill_tree`` at once, with the closed chats as last read. A chat its own row says is archived is out of the
+        open ones already, before the app has listed it: it leaves as it is closed, and no row shown goes again later."""
         closed = self.closed_so_far(home_id)
-        if closed is None and self.homes.allows(home_id, "closeReopen"):
+        if self.homes.allows(home_id, "closeReopen"):
             home = self.homes.connected(home_id)
             for project in tree.get("projects") or []:
                 for workspace in project.get("workspaces") or []:

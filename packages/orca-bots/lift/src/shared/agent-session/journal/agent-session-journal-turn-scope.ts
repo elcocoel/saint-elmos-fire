@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/journal/agent-session-journal-turn-scope.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/journal/agent-session-journal-turn-scope.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // turn names its owning journal turn key; thread has no owning turn and includes turn records themselves.

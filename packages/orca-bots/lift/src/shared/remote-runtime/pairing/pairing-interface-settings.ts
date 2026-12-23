@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/remote-runtime/pairing/pairing-interface-settings.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/remote-runtime/pairing/pairing-interface-settings.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** A discovered network adapter picked by the user, followed by name if its address changes. */

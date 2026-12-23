@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/bot-settings-row-states.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/bot-settings-row-states.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Row states for a bot's settings: the short value at a Settings row's end, and the longer lines its pages show.

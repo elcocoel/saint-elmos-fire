@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/text/sentence-joining.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/text/sentence-joining.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Japanese and Chinese run on after a full-width terminator; any other sentence takes a space.

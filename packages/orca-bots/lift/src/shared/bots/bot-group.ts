@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-group.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-group.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { AgentJournalRenderItem } from '../agent-session/journal/agent-session-journal-types'
@@ -17,6 +17,7 @@ export {
   botGroupTurnItems,
   botGroupTurnOperation,
   createBotGroupJournalIndexer,
+  type BotGroupLiveReader,
   indexBotGroupJournal,
   type BotGroupJournalLookup
 } from './bot-group-journal'
@@ -35,6 +36,7 @@ export {
 } from './bot-group-command-schemas'
 
 export {
+  readBotGroupDisplayTurn,
   botGroupSavedTurnNoReplyKind,
   botGroupSavedTurnStatus,
   botGroupTurnEndFields,
@@ -132,6 +134,11 @@ export function isBotGroupMemberSession(sessionId: string | null | undefined): s
   return sessionId?.startsWith('bot-group-member-') === true
 }
 
+/** A group thread room's id, as opposed to the group's original room id. */
+export function isBotGroupThreadId(roomId: string | null | undefined): roomId is string {
+  return roomId?.startsWith('bot-group-thread-') === true
+}
+
 /** The group room seat an automation's bot target runs in, if it runs in one. */
 export function botGroupRoomSeatOfTarget(
   target: { runsIn: string; chat?: { sessionId: string } } | undefined
@@ -169,14 +176,19 @@ export function botGroupCompletedReply(
 export function botGroupContext(
   messages: readonly BotGroupMessage[],
   completed: ReadonlyMap<string, string>,
-  member: Pick<BotGroupMember, 'botId' | 'sessionId'> | { remoteKey: string }
+  member: Pick<BotGroupMember, 'botId' | 'sessionId'> | { remoteKey: string },
+  neverReached?: ReadonlySet<string>
 ): string {
   const local = 'sessionId' in member ? member : null
   const remoteKey = 'remoteKey' in member ? member.remoteKey : null
   const seen = messages.findLastIndex((message) =>
     local
       ? message.turns.some(
-          (turn) => turn.sessionId === local.sessionId && !turn.mailbox && !turn.error
+          (turn) =>
+            turn.sessionId === local.sessionId &&
+            !turn.mailbox &&
+            !turn.error &&
+            !neverReached?.has(turn.operationId)
         )
       : remoteMemberAsked(message, remoteKey)
   )

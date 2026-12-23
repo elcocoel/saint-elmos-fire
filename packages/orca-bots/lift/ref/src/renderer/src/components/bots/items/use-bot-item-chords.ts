@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/items/use-bot-item-chords.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/items/use-bot-item-chords.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // The open item's chords, through the app keyboard router (ahead of the comment editor): Back, and the

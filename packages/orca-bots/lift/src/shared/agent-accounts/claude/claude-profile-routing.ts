@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-accounts/claude/claude-profile-routing.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-accounts/claude/claude-profile-routing.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** The pane's path to the which-account file the `claude` shell function re-reads on every launch. */

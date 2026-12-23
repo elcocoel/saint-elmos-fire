@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/source-control/diff/large-diff-render-limit.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/source-control/diff/large-diff-render-limit.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 export const MAX_RENDERED_DIFF_LINES_PER_SIDE = 120_000

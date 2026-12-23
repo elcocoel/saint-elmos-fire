@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-take-over.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-take-over.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // The owner hands a workspace to a bot (Hand to bot…): what Orca tells the bot, and what its chat shows.
@@ -71,7 +71,7 @@ export function botTakeOverKickoff(takeOver: BotTakeOver): string {
   lines.push(
     agents.length === 0
       ? 'With no agent to ask, read its pull request and commits to see where things stand.'
-      : 'Ask each of its agents where things stand, as step 2 of "Take over a workspace" in `orca skills get orca-cli --reference bots` says.',
+      : 'Ask each of its agents where things stand, as step 2 of "Take over a workspace" in `orca skills get orca-cli --reference takeover` says.',
     'Then tell your owner in a few lines where things stand, and start on what they asked.',
     `${TOOK_OVER_GOAL_HEADING}${goal}`
   )

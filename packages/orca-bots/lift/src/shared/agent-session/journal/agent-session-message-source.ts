@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/journal/agent-session-message-source.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/journal/agent-session-message-source.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Agent-origin messages carry from outside fingerprints; absence identifies the person at the composer.
@@ -29,6 +29,8 @@ export type AgentMessageSender = Readonly<{
   /** Mail finishing a connector conversation's ask (a report from a worker its turn started, or another
    *  bot's answer to a request it sent); it answers there. */
   toConversation?: true
+  /** Connector delivery id of the request whose worker produced this report, when unanimous. */
+  answerDeliveryId?: string
   /** `name` is the bot whose home the sender's chat is in; it outranks the chat's own live name. */
   bot?: true
   /** The paired computer the mail came from, by the name it gave; absent for this Orca's own senders. */
@@ -56,6 +58,9 @@ export type OrchestrationMailMessage = Readonly<{
   from: string
   /** Exact field ranges in the canonical text; avoids duplicating large messages in bounded frames. */
   content?: OrchestrationMailContent
+  /** Orca-authored item mail whose changes were all made by the owner; clears the outside-source
+   *  bot memory tag only when every message on the notice carries it. Host-written. */
+  ownerSourced?: true
 }>
 
 /** "You have N orchestration messages": the pointer a terminal agent is typed, for a mailbox's
@@ -135,7 +140,8 @@ const mailNoticeSchema = lazyZodSchema(() =>
         messageId: z.string(),
         runId: z.string(),
         from: z.string(),
-        content: salvagedOptional('content', mailContentSchema)
+        content: salvagedOptional('content', mailContentSchema),
+        ownerSourced: salvagedOptional('ownerSourced', z.literal(true))
       })
     ),
     itemOwner: salvagedOptional('itemOwner', botItemOwnerSchema)
@@ -162,6 +168,7 @@ const senderSchema = lazyZodSchema(() =>
     agent: salvagedOptional('agent', z.string().min(1).max(AGENT_TYPE_MAX_LENGTH)),
     relation: salvagedOptional('relation', z.enum(['worker', 'coordinator', 'none'])),
     toConversation: salvagedOptional('toConversation', z.literal(true)),
+    answerDeliveryId: salvagedOptional('answerDeliveryId', z.string().min(1)),
     bot: salvagedOptional('bot', z.literal(true)),
     host: salvagedOptional('host', z.string().transform(agentMessageSenderName).pipe(z.string())),
     botAvatar: salvagedOptional('botAvatar', z.string().min(1).max(200)),

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/browser/profiles/browser-profile-scope.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/browser/profiles/browser-profile-scope.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../workspace/identity/floating-workspace-id'

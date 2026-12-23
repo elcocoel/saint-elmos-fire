@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/connectors/slack-message-markup.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/connectors/slack-message-markup.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** A piece of a Slack message as the chat shows it. `text` is the message's own words, markdown as

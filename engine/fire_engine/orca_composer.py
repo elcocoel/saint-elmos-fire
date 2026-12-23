@@ -31,6 +31,10 @@ def session_option_pick(models: list[dict], key: str, model: str, value: str) ->
     return {"modelId": model, "optionId": key, "value": value}
 
 
+def unavailable() -> JSONResponse:
+    return JSONResponse({"error": "Orca’s composer settings are unavailable."}, status_code=503)
+
+
 def mount(app) -> None:
     lane = app.state.lane
     path = app.state.chat_voices.state_root / "orca-follow-ups.json"
@@ -43,9 +47,6 @@ def mount(app) -> None:
         return value if isinstance(value, bool) else None
 
     lane.orca_follow_up_override = follow_ups
-
-    def unavailable():
-        return JSONResponse({"error": "Orca’s composer settings are unavailable."}, status_code=503)
 
     def denied(request: Request) -> bool:
         return "authorization" in request.headers
@@ -137,6 +138,10 @@ def mount(app) -> None:
             return JSONResponse({"error": str(exc)}, status_code=400)
         except (OrcaCallError, OrcaUnavailable, OSError):
             return unavailable()
+
+
+def mount_item(app, lane) -> None:
+    """One item's whole text: what a command printed, a file's full diff. For every app's chats, with Orca or without."""
 
     @app.get("/api/orca/composer/{session_id}/item")
     async def read_item(session_id: str, itemId: str, part: str | None = None):

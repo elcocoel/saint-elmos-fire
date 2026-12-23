@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/project/project-types.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/project/project-types.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { ExecutionHostId } from '../execution-host/execution-host'
@@ -176,7 +176,10 @@ export type ProjectHostSetupUpdateArgs = ProjectHostSetupTarget & {
       | 'gitUsername'
       | 'kind'
     >
-  >
+  > & {
+    /** Bind the existing source setup only if it still belongs to this folder project. */
+    pinFolderProjectId?: string
+  }
 }
 
 export type ProjectHostSetupDeleteArgs = ProjectHostSetupTarget & {

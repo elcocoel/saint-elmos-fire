@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/view/agent-session-surface-tab-id.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/view/agent-session-surface-tab-id.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { isValidHostTerminalTabId } from '../../workspace-layout/terminal-surfaces/terminal-tab-id'

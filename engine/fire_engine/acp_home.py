@@ -28,10 +28,33 @@ from fire_engine.cli_launch import launch
 from fire_engine.fire_folder import fire_folder
 from saint_elmo_kit import registry
 from saint_elmo_kit.host import Host, ROOT, RpcError, INVALID_PARAMS, NOT_FOUND, PERMISSION_DENIED, SESSION_EXISTS
+from saint_elmo_kit.tool_facts import changes_meta, output, text_change
 
 
 def now():
     return datetime.datetime.now(datetime.UTC).isoformat(timespec="milliseconds")
+
+
+def _tool_blocks(facts):
+    content = facts.get("content")
+    return [block for block in content if isinstance(block, dict)] if isinstance(content, list) else []
+
+
+def _tool_changes(facts):
+    """The files an ACP tool call says it changes (its ``diff`` content)."""
+    return [text_change(str(block.get("path") or ""), block.get("oldText"), block.get("newText")) for block in _tool_blocks(facts)
+            if block.get("type") == "diff" and isinstance(block.get("newText"), str)
+            and isinstance(block.get("oldText"), (str, type(None)))]
+
+
+def _tool_text(facts):
+    """What an ACP tool call says it printed: its text content, else its raw output's own text."""
+    texts = [block["content"]["text"] for block in _tool_blocks(facts) if block.get("type") == "content"
+             and isinstance(block.get("content"), dict) and isinstance(block["content"].get("text"), str)]
+    raw = facts.get("rawOutput")
+    if isinstance(raw, dict):
+        raw = next((raw[key] for key in ("output", "stdout", "content") if isinstance(raw.get(key), str)), None)
+    return "\n".join(texts) or (raw if isinstance(raw, str) else "")
 
 
 def _flat_options(options, id_key="value", *, metadata=()):
@@ -135,6 +158,7 @@ class Chat:
     history: list | None = None
     permissions: dict = field(default_factory=dict)
     tools: set = field(default_factory=set)
+    tool_facts: dict = field(default_factory=dict)  # a running call's content and output, as its updates bring them
     #: The model chosen for this chat in Fire (None: the agent's own default). Never written to the agent's config.
     model: str | None = None
     #: The chat's other settings chosen in Fire (mode, …): key -> value; the agent's default for the rest.
@@ -679,6 +703,10 @@ class AcpHome:
                 self.emit(chat, "responsePart", active["id"], part={"kind": "reasoning", "id": part_id, "content": text})
         elif kind in ("tool_call", "tool_call_update"):
             self.tool_update(chat, active["id"], update)
+        elif kind == "usage_update" and isinstance(update.get("size"), int) and isinstance(update.get("used"), int):
+            # how full the app's context is, in the shared names (homes/chat.py _context_of)
+            self.emit(chat, "usage", active["id"],
+                      usage={"inputTokens": update["used"], "_meta": {"contextWindow": update["size"]}})
 
     def emit(self, chat, kind, turn, **data):
         self.host.emit(chat.channel, {"type": f"chat/{kind}", "turnId": turn, **data})
@@ -695,11 +723,18 @@ class AcpHome:
         if tool not in chat.tools:
             chat.tools.add(tool)
             self.emit(chat, "toolCallStart", turn, toolCallId=tool, toolName=update.get("kind") or "tool", displayName=title)
+        facts = chat.tool_facts.setdefault(tool, {})  # an update carries only what is new
+        facts.update({k: update[k] for k in ("title", "content", "rawOutput") if update.get(k) is not None})
         status = update.get("status")
         if status in ("completed", "failed"):
+            chat.tool_facts.pop(tool, None)
+            title = facts.get("title") or title
+            content, cut = output(_tool_text(facts))
+            meta = {**(changes_meta(_tool_changes(facts)) if status == "completed" else {}), **cut}
             self.emit(chat, "toolCallReady", turn, toolCallId=tool, invocationMessage=title, confirmed="not-needed")
-            self.emit(chat, "toolCallComplete", turn, toolCallId=tool,
-                      result={"success": status == "completed", "pastTenseMessage": title})
+            self.emit(chat, "toolCallComplete", turn, toolCallId=tool, **({"_meta": meta} if meta else {}),
+                      result={"success": status == "completed", "pastTenseMessage": title,
+                              **({"content": content} if content else {})})
 
     async def permission(self, lane, params):
         cancelled = {"outcome": {"outcome": "cancelled"}}
@@ -717,7 +752,8 @@ class AcpHome:
         future = asyncio.get_running_loop().create_future()
         by_id = {choice["id"]: choice for choice in choices}
         chat.permissions[tool_id] = (future, by_id)
-        self.emit(chat, "toolCallReady", active["id"], toolCallId=tool_id,
+        meta = changes_meta(_tool_changes(chat.tool_facts.get(tool_id) or {}))
+        self.emit(chat, "toolCallReady", active["id"], toolCallId=tool_id, **({"_meta": meta} if meta else {}),
                   invocationMessage=tool.get("title") or "Agent tool", options=choices)
         try:
             option = await future
@@ -909,6 +945,7 @@ class AcpHome:
                 if not future.done():
                     future.set_result(None)
             chat.tools.clear()
+            chat.tool_facts.clear()
             chat.task = None
         fields = {"duration": int((time.monotonic() - started) * 1000)}
         if error:

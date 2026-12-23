@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/plugins/frames/plugin-frame-source-modules.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/plugins/frames/plugin-frame-source-modules.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Source files Orca transpiles to JavaScript when a plugin frame loads them, so plugins ship

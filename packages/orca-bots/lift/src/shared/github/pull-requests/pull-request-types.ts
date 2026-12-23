@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/github/pull-requests/pull-request-types.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/github/pull-requests/pull-request-types.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { GitHubRepositoryIdentity } from '../repositories/repository-identity'
@@ -143,7 +143,7 @@ export type GitHubPRFile = {
   status: 'added' | 'modified' | 'removed' | 'renamed' | 'copied' | 'changed' | 'unchanged'
   additions: number
   deletions: number
-  /** GitHub marks files above its diff size limit as binary-like; we skip content fetches for these. */
+  /** Skips the contents read. Older Orca runtimes also send true for large text files; current ones send false. */
   isBinary: boolean
   /** Modified-side line numbers that GitHub accepts for inline review comments. */
   reviewCommentLineNumbers?: number[]

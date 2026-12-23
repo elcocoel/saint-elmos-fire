@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/plugins/frames/plugin-tab-key.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/plugins/frames/plugin-tab-key.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { isPluginManifestId, isSafePluginId } from '../installation/plugin-id-format'

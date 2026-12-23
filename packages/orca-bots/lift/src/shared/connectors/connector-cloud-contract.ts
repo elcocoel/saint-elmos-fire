@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/connectors/connector-cloud-contract.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/connectors/connector-cloud-contract.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { ConnectorTurnActivity } from './connector-turn-activity-contract'
@@ -6,6 +6,7 @@ import type { ConnectorTurnActivity } from './connector-turn-activity-contract'
 // Copies, not imports: the CLI compiles src/shared with rootDir src, so it can't reach cloud files.
 import type { ConnectorPrompt } from '../connector-prompt-contract'
 export * from '../connector-prompt-contract'
+export * from '../connector-item-ask-contract'
 export * from './connector-failure-contract'
 import type { ConnectorFailure } from './connector-failure-contract'
 import type { AgentCard } from '../bots/agent-card-contract'
@@ -72,6 +73,7 @@ export {
   CONNECTOR_CLOUD_WORKERS_STATUS_FEATURE,
   CONNECTOR_REPLIES_OUTBOX_FEATURE,
   CONNECTOR_RESUME_FEATURE,
+  CONNECTOR_ITEM_ASK_CARD_FEATURE,
   type ConnectorCloudFeature
 } from '../connector-cloud-features'
 
@@ -185,6 +187,8 @@ export type ConnectorEvent =
       mirror?: true
       /** Whom the turn acts for when no delivery started it; an older cloud ignores it. */
       turnFor?: ConnectorTurnFor
+      /** The delivery a follow-up report turn finishes; an older cloud ignores it. */
+      answerDeliveryId?: string
       /** The thread's turn state only; its answer goes through the reply outbox. */
       stateOnly?: true
       /** With a usage-limit reset this machine resumes at; only to a cloud listing `replies.paused`. */

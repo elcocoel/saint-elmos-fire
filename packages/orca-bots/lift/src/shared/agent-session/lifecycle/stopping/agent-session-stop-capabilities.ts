@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/lifecycle/stopping/agent-session-stop-capabilities.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/lifecycle/stopping/agent-session-stop-capabilities.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Cancel is strict and older hosts require turnId; advertised conversation-level Stop also works before a provider opens its turn.

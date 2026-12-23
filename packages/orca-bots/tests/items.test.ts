@@ -1,4 +1,4 @@
-// One of a bot's items as Orca 1.4.310's item view shows it (src/items.ts), on Orca's own code.
+// One of a bot's items as Orca 1.4.315's item view shows it (src/items.ts), on Orca's own code.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {

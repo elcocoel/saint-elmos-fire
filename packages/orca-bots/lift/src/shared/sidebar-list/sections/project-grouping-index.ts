@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/sidebar-list/sections/project-grouping-index.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/sidebar-list/sections/project-grouping-index.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { ExecutionHostId } from '../../execution-host/execution-host'
@@ -9,7 +9,7 @@ import {
   isWindowsAbsolutePathLike,
   normalizeRuntimePathForComparison
 } from '../../file-access/cross-platform-path'
-import { isHostLocalProjectId } from '../../project/host-setup/project-host-setup-projection'
+import { isRepoKeyedProjectId } from '../../project/host-setup/project-host-setup-projection'
 import {
   getProjectSetupExecutionSurface,
   isProjectGroupingMode,
@@ -163,8 +163,8 @@ export function isCheckoutScopedProjectSetup(
   setup: ProjectSectionSetup,
   projectIndex: ProjectGroupingIndex
 ): boolean {
-  // Folder projects are already one group per checkout.
-  if (setup.kind === 'folder' || isHostLocalProjectId(setup.projectId)) {
+  // Explicit folder links stay together regardless of Git checkout grouping.
+  if (setup.kind === 'folder' || isRepoKeyedProjectId(setup.projectId)) {
     return false
   }
   const mode = resolveProjectGroupingMode(setup, projectIndex.groupingSettings)

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/options/permissions/agent-session-permission-modes-capability.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/options/permissions/agent-session-permission-modes-capability.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Probe per-chat modes before start/send: older hosts ignore them and use Agent Permissions. Versions 1.4.225–1.4.226 apply unadvertised modes; recognize nativeChatPermissionMode in their settings.

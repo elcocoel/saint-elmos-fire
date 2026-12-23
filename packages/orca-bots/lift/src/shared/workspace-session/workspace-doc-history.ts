@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/workspace-session/workspace-doc-history.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/workspace-session/workspace-doc-history.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { BrowserPageDocLocation } from '../browser/workspaces/browser-workspace-types'

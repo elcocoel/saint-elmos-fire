@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-launch/startup/parent-agent-session-env.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-launch/startup/parent-agent-session-env.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { CLAUDE_ENTRYPOINT_ENV } from './claude-chat-entrypoint'
@@ -32,7 +32,20 @@ export const PARENT_AGENT_SESSION_STAMP_ENV_KEYS = [
   'CODEX_WINDOWS_REGISTERED_CORE'
 ] as const
 
-const stampKeys = new Set<string>(PARENT_AGENT_SESSION_STAMP_ENV_KEYS)
+// Host-owned integration tokens read by Orca itself; child agents, chats, and terminals should not inherit them.
+export const ORCA_HOST_CREDENTIAL_ENV_KEYS = [
+  'ORCA_AZURE_DEVOPS_TOKEN',
+  'ORCA_AZURE_DEVOPS_PAT',
+  'ORCA_AZURE_DEVOPS_ACCESS_TOKEN',
+  'ORCA_GITEA_TOKEN',
+  'ORCA_BITBUCKET_ACCESS_TOKEN',
+  'ORCA_BITBUCKET_API_TOKEN'
+] as const
+
+const stampKeys = new Set<string>([
+  ...PARENT_AGENT_SESSION_STAMP_ENV_KEYS,
+  ...ORCA_HOST_CREDENTIAL_ENV_KEYS
+])
 
 export function canonicalAgentSessionStampEnvKey(key: string, platform: NodeJS.Platform): string {
   const normalized = platform === 'win32' ? key.toUpperCase() : key

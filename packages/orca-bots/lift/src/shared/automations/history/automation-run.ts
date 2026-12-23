@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/automations/history/automation-run.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/automations/history/automation-run.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { SetupTrustMismatch } from '../../worktree/create-types'
@@ -156,6 +156,8 @@ export type AutomationRun = {
   /** Localizes `error`; old records omit it and clients show `error` as stored. */
   errorCode?: string
   errorParams?: Record<string, string | number>
+  /** Redacted one-line provider error behind a failure's Details; older hosts omit it. */
+  providerDetail?: string
   startedAt: number | null
   dispatchedAt: number | null
   /**
@@ -235,6 +237,7 @@ export type AutomationDispatchResult = Pick<
   error?: string | null
   errorCode?: string | null
   errorParams?: Record<string, string | number> | null
+  providerDetail?: string | null
   /** With `dispatched`: when the agent was handed the run, if not now. */
   dispatchedAt?: number
   /** Dispatch-start time, set once the launch produced a terminal or session; kept once recorded. */

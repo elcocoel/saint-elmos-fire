@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/options/model-catalog/structured-agent-session-listed-model.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/options/model-catalog/structured-agent-session-listed-model.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** A listing row that describes a model id: its own row, else the row the listing says resolves to it.

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/composio/composio-setup-card.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/composio/composio-setup-card.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // A Composio setup card in a bot's chat. Orca writes it; the card draws from the host's Composio

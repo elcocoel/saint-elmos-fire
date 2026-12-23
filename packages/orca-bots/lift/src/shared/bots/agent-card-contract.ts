@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/agent-card-contract.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/agent-card-contract.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // What a teammate's invite shows of a shared agent besides its name and purpose: its mascot as its owner

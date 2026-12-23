@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/worktree/creation/launch-types.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/worktree/creation/launch-types.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { StartupCommandDelivery } from '../../agent-launch/startup/codex-startup-delivery'
@@ -11,6 +11,7 @@ import type { SleepingAgentLaunchConfig } from '../../agent-session/lifecycle/ag
 import type { SetupRunnerShell } from '../../agent-launch/startup/setup-runner-command'
 import type { OrcaDefaultTabTemplate } from '../../workspace-setup/orca-yaml-hook-types'
 import type { TuiAgent } from '../../agent-launch/catalog/tui-agent'
+import type { SessionOptionValue } from '../../native-chat/input/native-chat-session-options'
 
 export type WorktreeSetupLaunch = {
   cwd?: string
@@ -29,6 +30,8 @@ export type WorktreeStartupLaunch = {
   launchAgent?: TuiAgent
   viewMode?: 'terminal' | 'chat'
   startupCommandDelivery?: StartupCommandDelivery
+  /** Options `command` applies, shown on paired phones until the agent is typed into. */
+  sessionOptions?: Record<string, SessionOptionValue>
   telemetry?: { agent_kind: AgentKind; launch_source: LaunchSource; request_kind: RequestKind }
 }
 

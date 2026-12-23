@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/plugins/installation/plugin-path-safety.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/plugins/installation/plugin-path-safety.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Windows normalizes these names even when the host doing validation does not. */

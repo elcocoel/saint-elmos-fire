@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/failures/agent-session-setup-refusal-words.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/failures/agent-session-setup-refusal-words.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // What a chat says when its agent can't start on this host until the person changes something there.

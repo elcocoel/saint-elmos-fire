@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-agents.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-agents.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // The agents a bot can run on; its own module so the record and share schemas both read it.

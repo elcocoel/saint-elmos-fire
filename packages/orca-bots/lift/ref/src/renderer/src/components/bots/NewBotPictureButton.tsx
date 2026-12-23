@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/NewBotPictureButton.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/NewBotPictureButton.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // New bot's picture: one tile with a pencil, the name beside it; a click opens the picker in a popover. An image pasted
@@ -134,11 +134,11 @@ export function NewBotPictureButton({
             className="flex w-[min(20rem,var(--new-bot-picture-width),var(--radix-popover-content-available-width))] flex-col"
           >
             {/* The whole popover takes a dropped picture, so all of it is outlined while one is dragged. */}
-            {/* 16 px to what shows: the carousel adds 4 px above the picture, the action row 6 px below its text. */}
+            {/* 16 px above what shows (the carousel adds 4 px over the picture); 12 px under the action row. */}
             <div
               className={cn(
                 BOT_PICTURE_DROP_OUTLINE,
-                'scrollbar-sleek min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pt-3 pb-2.5'
+                'scrollbar-sleek min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-3'
               )}
             >
               <BotPicturePicker
@@ -153,6 +153,7 @@ export function NewBotPictureButton({
                 descriptionDraft={picture.descriptionDraft}
                 intake={intake}
                 generate={generate}
+                onDone={() => setOpen(false)}
                 onOpenSignIn={(openSettings) => {
                   setOpen(false)
                   if (onLeaveForSettings) {

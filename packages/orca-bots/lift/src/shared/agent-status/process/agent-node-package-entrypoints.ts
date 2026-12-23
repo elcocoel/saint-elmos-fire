@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-status/process/agent-node-package-entrypoints.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-status/process/agent-node-package-entrypoints.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Require resolved package paths: even agent-named scripts can belong to unrelated Node apps. Keep entrypoint data separate from recognition logic.

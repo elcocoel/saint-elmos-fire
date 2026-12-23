@@ -30,7 +30,7 @@ const CLAUDE_CODE: ChatSettingsOptions = {
     effortOptions: [{ value: 'low', label: 'Low' }, { value: 'high', label: 'High' }] }],
   context: null,
   permission: { key: 'permissions', title: 'Permissions', value: 'acceptEdits', editable: true, choices: [
-    { value: 'ask', label: 'Ask before every command' }, { value: 'default', label: 'Ask permissions (default)' },
+    { value: 'ask', label: 'Ask before every command' }, { value: 'default', label: 'Ask permissions' },
     { value: 'acceptEdits', label: 'Accept edits' }, { value: 'plan', label: 'Plan mode' }] },
   settings: [],
 };
@@ -72,7 +72,9 @@ test("the chip's list is the app's choices, the current marked; a pick reports t
   const rows = renderer.root.findAll((n) => n.type === 'button' && n.props.role === 'radio');
   assert.deepEqual(rows.map((r) => r.props['data-mode']), ['ask', 'default', 'acceptEdits', 'plan']);
   assert.deepEqual(rows.map((r) => r.props['aria-checked']), [false, false, true, false]);
-  assert.match(texts(renderer.root), /Ask before every command.*Ask permissions \(default\).*Accept edits.*Plan mode/);
+  assert.match(texts(renderer.root), /Ask before every command.*Ask permissions.*Accept edits.*Plan mode/);
+  assert.deepEqual(rows.map((r) => r.findAll((n) => n.type === 'svg').length), [0, 0, 1, 0], 'the mark is on the current row');
+  assert.equal(renderer.root.findAll((n) => n.props.className === 'fm-menu-radio-indicator').length, 0, 'and never over its first letters');
   act(() => rows[3]!.props.onClick());
   assert.deepEqual(picked, ['plan']);
 });

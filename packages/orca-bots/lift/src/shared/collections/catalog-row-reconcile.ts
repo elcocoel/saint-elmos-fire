@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/collections/catalog-row-reconcile.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/collections/catalog-row-reconcile.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { structuralValuesEqual } from './structural-value-equality'

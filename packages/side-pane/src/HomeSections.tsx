@@ -5,7 +5,7 @@ import { Archive, Bell, BookOpen, Brain, CalendarDots, ChartPieSlice, ChatCircle
   Lightning, Link, List, ListChecks, MagnifyingGlass, PaperPlaneTilt, Plugs, PuzzlePiece, Shapes, ShieldCheck,
   SquaresFour, TerminalWindow, TreeStructure, Vault, Wrench, type Icon } from '@phosphor-icons/react';
 import sectionIconPaths from './section-icon-paths.json';
-import { SurfaceHead } from '@elmo/ui/SurfaceHead';
+import { PanelBody, PanelSurface } from './panel-parts';
 import { Tooltip, type TooltipSide } from '@elmo/ui/Tooltip';
 import type { TreeChat, TreeWorkspace } from '@elmo/orca-client/orca-tree';
 import type { Home, HomeSection } from '@elmo/orca-client/homes';
@@ -172,16 +172,15 @@ export const UnavailableHomeSection: SectionView = ({ section }) => {
 type SectionHostProps = HomeSectionViewProps & { view: SectionView };
 
 export function HomeSectionBody({ view: View, ...props }: SectionHostProps) {
-  return <div className="fm-home-section-body" data-owns-header={View.ownsHeader}><View {...props} /></div>;
+  return <PanelBody ownsHeader={View.ownsHeader}><View {...props} /></PanelBody>;
 }
 
 export function HomeSectionHost({ contextual, ...props }: SectionHostProps & { contextual?: boolean }) {
   const { home, section } = props;
   return (
-    <aside className={contextual ? 'fm-context-panel fm-home-section' : 'fm-sidebar fm-home-section'} aria-label={`${home.name} · ${section.label}`}
-      data-home={home.id} data-home-section-view={section.id}>
-      {!props.view.ownsHeader && <SurfaceHead icon={<SectionGlyph icon={section.headerIcon ?? section.icon} />} title={section.label} />}
+    <PanelSurface contextual={contextual} label={`${home.name} · ${section.label}`} home={home.id} section={section.id}
+      title={props.view.ownsHeader ? undefined : section.label} icon={<SectionGlyph icon={section.headerIcon ?? section.icon} />}>
       <HomeSectionBody {...props} />
-    </aside>
+    </PanelSurface>
   );
 }

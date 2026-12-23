@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-acts-for.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-acts-for.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Who a bot's conversation acts for, as Orca recorded it when the conversation started: the owner, or

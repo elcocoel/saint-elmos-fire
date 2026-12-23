@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-launch/contracts/workspace-launch-kind.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-launch/contracts/workspace-launch-kind.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Derive launch kind from the resolved workspace ID on renderer and host. Floating has no backing row, uses its own directory setting and stays local; never trust caller-supplied kind. */

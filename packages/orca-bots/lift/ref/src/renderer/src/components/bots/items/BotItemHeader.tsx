@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/items/BotItemHeader.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/items/BotItemHeader.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // The open item's top: number and title, when and where it was made, its status (and snooze) and its links. It

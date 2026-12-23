@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/plugins/workers/plugin-host-api-1-8.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/plugins/workers/plugin-host-api-1-8.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Provisional release floor for host API 1.8 (workspace creation, agent resume, automations), for

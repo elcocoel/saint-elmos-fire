@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/worktree/removal/at-risk-local-files.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/worktree/removal/at-risk-local-files.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Git-ignored files `git worktree remove` would delete that exist nowhere else (.env, local config). */

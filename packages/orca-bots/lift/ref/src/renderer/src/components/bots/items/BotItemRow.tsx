@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/items/BotItemRow.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/items/BotItemRow.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Hover or keyboard focus swaps the age for Done, Snooze, and Cancel on open items.

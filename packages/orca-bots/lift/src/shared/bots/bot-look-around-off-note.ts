@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-look-around-off-note.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-look-around-off-note.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // The Home Chat lines left when failed looks or tidy-ups turn themselves off; older clients paint their `text`.

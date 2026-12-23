@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/native-chat/input/questions/native-chat-question-option-label.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/native-chat/input/questions/native-chat-question-option-label.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Agents mark their suggestion inline ("Tabs (Recommended)"); the card shows it as a pill instead.

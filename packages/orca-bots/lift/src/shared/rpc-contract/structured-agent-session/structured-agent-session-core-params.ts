@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/rpc-contract/structured-agent-session/structured-agent-session-core-params.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/rpc-contract/structured-agent-session/structured-agent-session-core-params.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import * as z from 'zod'
@@ -211,6 +211,7 @@ export const QueuedMessagesSendAllParams = lazyZodSchema(() =>
       envelope: MutationEnvelope,
       batch: z
         .object({
+          liveTurnId: Identifier('Invalid turn id').optional(),
           revision: z.string().min(1).max(1024),
           messageIds: z.array(Identifier('Invalid queued message id')).min(2).max(16384)
         })

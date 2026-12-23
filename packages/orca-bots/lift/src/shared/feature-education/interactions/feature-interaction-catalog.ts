@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/feature-education/interactions/feature-interaction-catalog.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/feature-education/interactions/feature-interaction-catalog.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 export type FeatureInteractionId =
@@ -29,6 +29,7 @@ export type FeatureInteractionId =
   | 'markdown-file-created'
   | 'workspace-creation'
   | 'projects-collapse-all'
+  | 'app-rail'
   | 'agent-browser-setup'
   | 'agent-browser-use'
   | 'agent-orchestration-setup'
@@ -106,6 +107,7 @@ export const FEATURE_INTERACTIONS = [
     id: 'projects-collapse-all',
     interaction: 'all sidebar projects collapsed or expanded at once'
   },
+  { id: 'app-rail', interaction: 'App rail turned on' },
   { id: 'agent-browser-setup', interaction: 'Agent Browser Use setup enabled or opened' },
   { id: 'agent-browser-use', interaction: 'agent browser runtime method used' },
   { id: 'ephemeral-vm-setup', interaction: 'Ephemeral VMs setup opened or scaffold prompt copied' },

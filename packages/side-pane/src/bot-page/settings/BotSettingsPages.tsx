@@ -354,8 +354,11 @@ function ConnectorsPage({ read, settings }: PageProps) {
       ) : null}
       {present(bot.telegramBots) ? (
         <SettingsGroup id="telegram-mirror">
-          <SettingsRowView title="Mirror Telegram chats" end={<SettingSwitch on={bot.telegramMirror === true} title="Mirror Telegram chats"
-            write={update(bot.id, { telegramMirror: bot.telegramMirror !== true })} settings={settings} />} />
+          {/* Orca 1.4.315 has no Telegram mirroring and refuses the change: the switch shows the bot's value and can't be pressed. */}
+          <SettingsRowView title="Mirror Telegram chats" end={<button type="button" role="switch" className="fm-view-switch"
+            aria-label="Mirror Telegram chats" aria-checked={bot.telegramMirror === true} disabled
+            style={{ opacity: 'var(--opacity-disabled)', cursor: 'default' }}
+            data-setting-switch="Mirror Telegram chats"><span aria-hidden /></button>} />
         </SettingsGroup>
       ) : null}
       <Note>{label('settings.bots.addConnector')}: each service's sign-in opens in the browser.</Note>

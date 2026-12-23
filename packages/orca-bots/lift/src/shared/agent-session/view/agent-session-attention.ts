@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/view/agent-session-attention.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/view/agent-session-attention.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Share attention identity/wording across desktop banners/unread and execution-host mobile pushes.

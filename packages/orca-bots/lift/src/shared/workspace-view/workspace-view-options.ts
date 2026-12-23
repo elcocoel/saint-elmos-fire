@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/workspace-view/workspace-view-options.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/workspace-view/workspace-view-options.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { PersistedUIState } from '../orca-profiles/persisted-ui-state-types'

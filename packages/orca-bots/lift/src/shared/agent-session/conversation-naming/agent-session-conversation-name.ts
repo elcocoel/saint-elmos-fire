@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/conversation-naming/agent-session-conversation-name.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/conversation-naming/agent-session-conversation-name.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Normalize provider names at the write boundary so newlines, bidi overrides and unbounded text never enter the record.

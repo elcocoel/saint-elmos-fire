@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-launch.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-launch.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import * as z from 'zod'
@@ -84,7 +84,7 @@ type BotLaunchPick = {
 }
 
 /** The `options` the static launch catalog offers `modelId`, by its row or `unknownModelOptions`. */
-function optionsModelOffers(
+export function optionsModelOffers(
   agent: AgentType,
   modelId: string,
   options: Readonly<Record<string, string>>

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/remote-runtime/protocol/preflight-runtime-capabilities.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/remote-runtime/protocol/preflight-runtime-capabilities.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Older hosts ignore workspace params and probe their own PATH; never treat that as workspace evidence (e.g. WSL on Windows).

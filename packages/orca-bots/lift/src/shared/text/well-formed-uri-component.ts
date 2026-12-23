@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/text/well-formed-uri-component.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/text/well-formed-uri-component.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Lone surrogates make encodeURIComponent/encodeURI throw. Not toWellFormed() (Android WebView <111) and no lookbehind (WebKit <16.4).

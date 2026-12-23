@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/connector-cloud-features.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/connector-cloud-features.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // What an Orca Cloud takes beyond the contract version, from its hello answer; this Orca sends those
@@ -121,3 +121,7 @@ export const CONNECTOR_REPLIES_STOP_COVERED_FEATURE = 'replies.stopCovered'
 /** This Orca takes a send's `resume` (Resume on a failed turn's status). Its own constant, as the
  *  cloud's contract keeps it. */
 export const CONNECTOR_RESUME_FEATURE = 'resume'
+
+/** Both peers list this once host-only item-ask sync and typed item_answer delivery are active.
+ *  Kept unadvertised until activation. */
+export const CONNECTOR_ITEM_ASK_CARD_FEATURE = 'item.ask.card'

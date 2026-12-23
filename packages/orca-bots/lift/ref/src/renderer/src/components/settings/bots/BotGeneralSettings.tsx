@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/settings/bots/BotGeneralSettings.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/settings/bots/BotGeneralSettings.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // A bot's general settings, one subpage each: its agent and model, and its permissions.
@@ -83,7 +83,7 @@ export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }):
           <p className="text-xs leading-4 text-muted-foreground">
             {t(
               'settings.bots.agentModelDescription',
-              'Used for bot conversations and automations. Model and option changes apply to existing Home Chats on their next message.'
+              'Applies to bot chats and automations. Existing Home Chats update on the next message.'
             )}
           </p>
         </div>

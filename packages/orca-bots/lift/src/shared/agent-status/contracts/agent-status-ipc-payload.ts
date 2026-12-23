@@ -1,7 +1,9 @@
-// Lifted from: orca src/shared/agent-status/contracts/agent-status-ipc-payload.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-status/contracts/agent-status-ipc-payload.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Keep transport envelopes separate from status vocabulary; re-export through agent-status-types for existing consumers.
+
+export const AGENT_STATUS_BACKEND_READY = 'agentStatus:backendReady'
 
 import type { StructuredHostStatus } from '../../agent-hook-listener/listener-event'
 import type { ProgramStatusFacet } from '../../program-status/facet'

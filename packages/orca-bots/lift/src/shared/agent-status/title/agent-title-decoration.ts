@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-status/title/agent-title-decoration.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-status/title/agent-title-decoration.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Strip redundant leading status glyphs/prefixes only from known agent titles; the tab already shows the provider icon.

@@ -80,6 +80,17 @@ export function editDiffFromPatch(path: string, patch: string, truncated: boolea
   return { path, diff: { ...diff, files }, partial: truncated, full: truncated ? 'patch' : null };
 }
 
+/** A file a pending request would change, as the engine sends it on the request (`orca.body.changes`). */
+export type PlannedChange = Readonly<{ path: string; patch: Readonly<{ head: string; truncated: boolean }> }>;
+
+/** What a pending request would change; empty when its app didn't say. */
+export function plannedChanges(items: readonly ItemView[], requestId: string | undefined): readonly PlannedChange[] {
+  const item = requestId === undefined ? undefined : items.findLast((entry) => entry.itemId === requestId);
+  const changes = item?.orca?.body.changes;
+  return Array.isArray(changes) ? (changes as PlannedChange[]) : NO_CHANGES;
+}
+const NO_CHANGES: readonly PlannedChange[] = [];
+
 /** The diff a finished edit call shows, or null for any other call. */
 export function editDiffOfCall(call: OrcaToolCall): OrcaEditDiff | null {
   if (call.state === 'running' || call.state === 'failed') return null;

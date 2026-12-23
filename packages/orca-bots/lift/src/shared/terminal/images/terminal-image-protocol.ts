@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/terminal/images/terminal-image-protocol.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/terminal/images/terminal-image-protocol.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // External image-capable agents read this encoder hint; the addon also renders DA1-advertised Sixel and iTerm2 IIP.

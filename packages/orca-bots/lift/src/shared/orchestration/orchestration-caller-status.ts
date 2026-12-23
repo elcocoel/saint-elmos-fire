@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/orchestration/orchestration-caller-status.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/orchestration/orchestration-caller-status.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Host-resolved Orca session identity comes from the injected environment, never flags. Terminal agents lack it;
@@ -31,7 +31,7 @@ export type OrchestrationSessionAddressResult = { orcaSessionId: string }
 export type OrchestrationPartyLocation =
   | { kind: 'chat'; sessionId: string; worktreeId: string }
   /** `environmentId`: the paired server whose handle it is, as the answering host names that server. */
-  | { kind: 'terminal'; handle: string; environmentId?: string }
+  | { kind: 'terminal'; handle: string; environmentId?: string; peerFingerprint?: string }
 
 /** `orchestration.partyLocation`: a null location is a party this host does not find. `lost` says
  *  it proved that party gone, and what it was; absent, the host cannot tell (one it does not run). */
@@ -41,4 +41,6 @@ export type OrchestrationPartyLocationResult = {
   /** With a null location: the paired server (environment ID) this host started the party on,
    *  which alone knows where it runs now. */
   pairedServer?: string
+  /** Host-independent peer key fingerprint for `pairedServer`, so another client can resolve it. */
+  pairedServerFingerprint?: string
 }

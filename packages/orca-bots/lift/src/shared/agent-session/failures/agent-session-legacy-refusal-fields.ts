@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/failures/agent-session-legacy-refusal-fields.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/failures/agent-session-legacy-refusal-fields.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // The facts released clients read as loose top-level refusal fields, and how they are read back.

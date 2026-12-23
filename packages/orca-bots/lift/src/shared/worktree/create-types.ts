@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/worktree/create-types.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/worktree/create-types.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { WorktreeCatalogVersion } from './catalog/catalog-version'
@@ -108,6 +108,7 @@ export type CreateWorktreeArgs = {
   baseBranch?: string
   /** Optional per-member base branch overrides for multi-repo TaskFolders, keyed by ProjectMember.id. */
   memberBaseBranches?: Record<string, string>
+  selectedGitMemberIds?: string[]
   /** Source Control compare target when it differs from the checkout start point. */
   compareBaseRef?: string
   /** Existing local branches may contain slashes that the filesystem-safe worktree name cannot. */

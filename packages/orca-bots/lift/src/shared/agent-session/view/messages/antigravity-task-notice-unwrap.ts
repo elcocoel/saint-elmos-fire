@@ -1,11 +1,10 @@
-// Lifted from: orca src/shared/agent-session/view/messages/antigravity-task-notice-unwrap.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/view/messages/antigravity-task-notice-unwrap.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Pure linear-time unwrapper for echoed Antigravity `<SYSTEM_MESSAGE>` background-task notices.
 import { isQuietBotResult, stripQuietBotMarker } from '../../../bot-quiet-result'
 import { createParagraphInlineCodeChecker } from './antigravity-task-notice-inline-code'
 import * as P from './antigravity-task-notice-parser'
-const USER_ROLE_LINE = /^ {0,3}user[ \t]*$/
 const FENCE_CLOSE_LINE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/
 const REQUIRED_TOKENS = [P.SYSTEM_MESSAGE_OPEN, '[Message] ', 'sender=', 'content=']
 function buildMaxClosingFence(lines: string[]) {
@@ -96,7 +95,7 @@ function computeSearchLimitSkippingFencedOpeners(
     const checkInner =
       (closeFlags & STRONG_CLOSE) !== 0 ||
       (prevLine !== -1 &&
-        (USER_ROLE_LINE.test(lines[prevLine]!) ||
+        (P.USER_ROLE_LINE.test(lines[prevLine]!) ||
           P.matchesMarkerLine(lines[prevLine]!, P.SYSTEM_MESSAGE_PREAMBLE, false)))
     let closePos = scanPos
     let state: string | undefined = fence
@@ -185,7 +184,7 @@ export function unwrapAntigravityTaskNoticeEcho(text: string): string | null | u
     }
     const prev = P.findNonBlank(lines, i - 1, prevSpanEnd, -1)
     const isUserAt = (idx: number) =>
-      idx !== -1 && USER_ROLE_LINE.test(lines[idx]!) && !inInlineCode(idx, inlineFloor)
+      idx !== -1 && P.USER_ROLE_LINE.test(lines[idx]!) && !inInlineCode(idx, inlineFloor)
     const quietBeforePrev = !afterModelTurn && isQuietBefore(prev === -1 ? i : prev)
     let spanStart = i
     let hasEchoWrapper = spans.length > 0 && prev === -1 && !afterModelTurn
@@ -251,5 +250,8 @@ export function unwrapAntigravityTaskNoticeEcho(text: string): string | null | u
   }
   return pushProseChunk(lines, pos, lines.length, kept) || hasRealProse
     ? kept.join('\n\n')
-    : spans.map((s) => s.summary).join('\n') || null
+    : spans
+        .map((s) => s.summary)
+        .filter(Boolean)
+        .join('\n') || null
 }

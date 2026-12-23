@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/automations/scheduling/automation-cron-occurrence.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/automations/scheduling/automation-cron-occurrence.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { ParsedCron } from './automation-schedule-parsing'
@@ -38,7 +38,7 @@ export function cronDateMatches(
   return cronWallDateMatches(rule, calendar.fields(timestamp))
 }
 
-function cronWallDateMatches(
+export function cronWallDateMatches(
   rule: ParsedCron,
   wall: { month: number; day: number; weekday: number }
 ): boolean {

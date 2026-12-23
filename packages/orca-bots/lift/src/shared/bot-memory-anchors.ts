@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bot-memory-anchors.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bot-memory-anchors.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Where a fact put back into MEMORY.md goes: after the line it followed, never inside a code fence.

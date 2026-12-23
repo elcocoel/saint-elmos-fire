@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-status/process/minimax-code-non-interactive-command.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-status/process/minimax-code-non-interactive-command.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // mcode 0.8.3 grammar. `init` and bare `provider`/`plugin`/`mcp` open the TUI; their child commands do not.

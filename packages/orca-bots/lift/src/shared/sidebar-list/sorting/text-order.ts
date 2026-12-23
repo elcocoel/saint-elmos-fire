@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/sidebar-list/sorting/text-order.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/sidebar-list/sorting/text-order.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Avoid ICU collators: Electron/phone/Node versions differ. Shared sidebar order uses Unicode arithmetic.

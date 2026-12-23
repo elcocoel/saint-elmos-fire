@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/native-chat/visuals/native-chat-visual-directive.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/native-chat/visuals/native-chat-visual-directive.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Shared desktop/web/mobile visual grammar: ::orca-visual{file="chart.html" title="Usage"}. Must occupy a whole case-sensitive line,

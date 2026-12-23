@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/keybindings/definitions-core-1.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/keybindings/definitions-core-1.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // definitions.ts concatenates core-1..4 in palette order; slices follow line limits, so thematic regrouping would reorder commands.

@@ -162,10 +162,10 @@ def test_discover_lists_every_available_family_command_and_each_route_exists(ser
     assert set(listed) == expected
     assert set(families) - expected == {
         "chats.acknowledge", "files.read", "files.stat", "chats.accountUsage",
-        "agents.launchSettings", "agents.setLaunchSettings", "chats.item",
+        "agents.launchSettings", "agents.setLaunchSettings",
         "workspaces.activate", "workspaces.set", "workspaces.markRead", "workspaces.reorder",
         "projects.rename", "view.sidebar.configure",
-        "chats.answer", "chats.cancelRequest", "chats.stopTask", "chats.rewind", "chats.command",
+        "chats.stopTask", "chats.rewind", "chats.command",
         "chats.commands", "chats.goal", "chats.restart", "chats.restartOffers", "chats.dismissRestartOffers",
         "chats.continueInterrupted", "chats.cancelUsageContinuation",
         "chats.autoName", "chats.fork", "chats.handoffStatus", "crew.address", "history.preview",
@@ -173,7 +173,9 @@ def test_discover_lists_every_available_family_command_and_each_route_exists(ser
         "workers.dockRead", "workers.dockStop", "workers.dockClear", "workers.answerApproval", "chats.stopAllTasks",
         "agentCliUpdate.check", "agentCliUpdate.run",
     }
-    assert {"chats.send", "chats.history", "view.read", "homes.list"} <= set(listed)
+    # A question's answer and cancel, and an item's whole text, are every app's: there without Orca too. That an agent is
+    # refused the first two is tests/test_agent_cards.py's.
+    assert {"chats.send", "chats.history", "chats.answer", "chats.cancelRequest", "chats.item", "view.read", "homes.list"} <= set(listed)
     routes = _routes(app)
     for name, c in listed.items():
         assert c["status"] in ("done", "partial") and c["support"] == {"state": "supported"}

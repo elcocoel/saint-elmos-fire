@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/rpc-contract/bots-lifecycle-params.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/rpc-contract/bots-lifecycle-params.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { TIDY_UP_EVERY_CHOICES, TidyUpTimeSchema } from '../bots/bot-tidy-up'
@@ -32,7 +32,7 @@ import { BotProposalSchema, BotProposalSeedSchema } from '../bots/bot-proposal'
 import { BotLookAroundSchema } from '../bots/bot-look-around'
 import { BotLaunchSchema } from '../bots/bot-launch'
 import { BOT_OFFER_ALREADY_ANSWERED, BotOfferAnswerUpdateSchema } from '../bots/bot-offer-answers'
-import { OptionalBoolean, requiredString } from './rpc-param-primitives'
+import { OptionalBoolean, OptionalString, requiredString } from './rpc-param-primitives'
 import { ACCESS_REQUEST_TOKEN_PATTERN } from '../connector-bot-access-contract'
 
 /** Why a bots.* call refused. */
@@ -146,13 +146,41 @@ const BotMemberKeySchema = lazyZodSchema(() =>
   })
 )
 
+const BotSetupEditChoice = lazyZodSchema(() =>
+  z
+    .string()
+    .min(1)
+    .max(512)
+    .refine((v) => v.trim().length > 0 && !v.includes('\0'), 'Invalid launch choice')
+)
+
+/** Transient partial agent/launch edit resolved atomically on the host; never persisted. */
+export const BotSetupEditSchema = lazyZodSchema(() =>
+  z
+    .object({
+      agent: z.enum(BOT_AGENTS).optional(),
+      model: BotSetupEditChoice.nullable().optional(),
+      effort: BotSetupEditChoice.nullable().optional()
+    })
+    .strict()
+    .refine(
+      (e) => e.agent !== undefined || e.model !== undefined || e.effort !== undefined,
+      'Pass --agent, --model, --effort, or a combination.'
+    )
+)
+export type BotSetupEdit = z.infer<typeof BotSetupEditSchema>
+
 export const BotUpdate = lazyZodSchema(() =>
   z.object({
     botId: requiredString('Missing bot id'),
+    /** Local CLI bot tool token for host-verified provenance only; ignored across paired hosts. */
+    botToken: OptionalString,
     updates: z
       .object({
         name: BotNameSchema.optional(),
         agent: z.enum(BOT_AGENTS).optional(),
+        /** Transient partial agent/launch edit resolved atomically on the host; never persisted. */
+        setupEdit: BotSetupEditSchema.optional(),
         avatar: SettableBotAvatar.optional(),
         /** The mascot revision visible when its color or outfit was picked. */
         lookAtEpoch: z.uuid().optional(),
@@ -202,11 +230,16 @@ export const BotUpdate = lazyZodSchema(() =>
          *  Applied inside the host's update queue, so a claim is a compare-and-set. */
         offerAnswer: BotOfferAnswerUpdateSchema.optional(),
         itemsStale: BotItemsStaleSchema.optional(),
-        slackMirror: z.boolean().optional(),
-        telegramMirror: z.boolean().optional()
+        slackMirror: z.boolean().optional()
       })
       // Strict so a phone's unknown key fails the phone gate instead of being dropped.
       .strict()
+      .refine(
+        (updates) =>
+          updates.setupEdit === undefined ||
+          (updates.agent === undefined && updates.launch === undefined),
+        'Cannot combine setupEdit with agent or launch.'
+      )
   })
 )
 

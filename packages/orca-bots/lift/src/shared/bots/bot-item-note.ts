@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-item-note.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-item-note.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // An item note: the quiet line a chat shows for item changes, the bot's own ("Added …", "Updated …")
@@ -56,6 +56,31 @@ export type BotItemNoteView = Omit<AgentJournalBotItemNoteItem, 'kind'> & {
   run?: Omit<AgentJournalBotItemNoteItem, 'kind'>[]
   at?: number
   position?: AgentJournalPosition
+}
+
+/** True only for the agent's own item creation or status change (never owner/teammate writes). */
+export function isAgentOwnItemStatusNote(note: BotItemNoteView): boolean {
+  return (
+    note.by === 'bot' &&
+    note.entries.some((entry) => entry.event === 'made' || entry.event === 'status')
+  )
+}
+
+/** Each item whose status or creation a note recorded, as of its last entry in the note. */
+export function botItemNoteStatusItems(note: BotItemNoteView): BotItemNoteItem[] {
+  const statusUids = new Set<string>()
+  const latest = new Map<string, BotItemNoteItem>()
+  for (const entry of note.entries) {
+    if (entry.event === 'made' || entry.event === 'status') {
+      statusUids.add(entry.uid)
+    }
+    const { uid, number, title, status } = entry
+    latest.set(uid, { uid, number, title, status })
+  }
+  return [...statusUids].flatMap((uid) => {
+    const item = latest.get(uid)
+    return item ? [item] : []
+  })
 }
 
 function statusOf(value: unknown, fallback: BotItemStatus): BotItemStatus {

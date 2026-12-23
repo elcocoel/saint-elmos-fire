@@ -45,6 +45,7 @@ from typing import Callable
 from urllib.parse import unquote, urlparse
 
 from saint_elmo_kit import old_name, registry
+from saint_elmo_kit.ahp_reducers import IS_ARCHIVED
 
 from fire_engine import acp_agents, desktop_platform, window_mcp, worker_process
 from fire_engine.fire_folder import fire_folder
@@ -251,6 +252,7 @@ class HomeLink:
     def _heard(self, message: dict) -> None:
         method = message.get("method")
         params = message.get("params") or {}
+        closed_or_back = False  # a chat its app closed or opened again: the closed list is another one now
         if method == "root/sessionAdded" and isinstance(params.get("summary"), dict):
             self.sessions[params["summary"]["resource"]] = params["summary"]
         elif method == "root/sessionSummaryChanged" and params.get("session") in self.sessions:
@@ -260,6 +262,7 @@ class HomeLink:
             for key, value in (params.get("changes") or {}).items():
                 summary[key] = {**(summary.get("_meta") or {}), **value} if key == "_meta" and isinstance(value, dict) else value
             self.sessions[session] = summary
+            closed_or_back = bool((int(before.get("status") or 0) ^ int(summary.get("status") or 0)) & IS_ARCHIVED)
             if self.on_summary and before != summary:
                 self.summary_revision += 1
                 self.on_summary(self.home_id, session, before, summary, f"{self.summary_epoch}:{self.summary_revision}")
@@ -274,7 +277,7 @@ class HomeLink:
                 error = (action.get("part") or {}).get("error") or {}
                 if isinstance(error, dict) and error.get("message"):
                     self.on_error(" ".join(str(error.get(k) or "") for k in ("errorType", "message")).strip())
-        membership = method in ("root/sessionAdded", "root/sessionRemoved")
+        membership = closed_or_back or method in ("root/sessionAdded", "root/sessionRemoved")
         root_action = method == "action" and params.get("channel") == "ahp-root://"
         config = method == "action" and (params.get("action") or {}).get("type") in (
             "chat/configChanged", "session/configChanged", "session/metaChanged", "chat/moved",

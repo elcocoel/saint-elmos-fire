@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/editor/saving/editor-auto-save-delay.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/editor/saving/editor-auto-save-delay.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 export const DEFAULT_EDITOR_AUTO_SAVE_DELAY_MS = 1000

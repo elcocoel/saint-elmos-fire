@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-replacement.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-replacement.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Record a fresh conversation taking over when the provider cannot restore the saved one. */

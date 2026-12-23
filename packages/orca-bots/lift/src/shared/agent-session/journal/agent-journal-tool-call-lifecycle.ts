@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/journal/agent-journal-tool-call-lifecycle.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/journal/agent-journal-tool-call-lifecycle.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Persist interrupted calls as failed plus endedAs; older readers would misread a new state as success.

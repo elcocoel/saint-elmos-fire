@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/avatar-generation/avatar-generation-contract.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/avatar-generation/avatar-generation-contract.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Generating an avatar with an image-capable agent the user already has installed and signed in.

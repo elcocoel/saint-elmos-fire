@@ -2,7 +2,9 @@
 stream-json protocol over stdio, as ``claude --input-format stream-json --output-format stream-json`` does: control
 requests (initialize, interrupt, set_model, set_permission_mode) answered, and a user message answered "ok: <words>",
 streamed as partial-message events, then the whole assistant message and a result. A message "ask" first asks
-permission for a Bash call (can_use_tool) and the PreToolUse hook (hook_callback), and says what came back.
+permission for a Bash call (can_use_tool) and the PreToolUse hook (hook_callback), and says what came back. "question"
+asks the user two questions (AskUserQuestion) and says the answers; "write" asks before it writes notes.md, then says it
+did (nothing is written); "run" runs a command that printed two lines.
 
 Its command line, its environment's SDK markers and every message it reads go to ``$FAKE_LOG``, one JSON line each."""
 
@@ -71,6 +73,30 @@ def reply(text: str, uuids: list[str]) -> None:
           "user_message_uuids": uuids})
 
 
+def call(name: str, given: dict, *, ask: bool) -> tuple[str, dict]:
+    """The model's call of a tool; with ``ask``, the user's answer to it."""
+    tool = "tu-" + uuid.uuid4().hex[:8]
+    send({"type": "assistant", "uuid": str(uuid.uuid4()), "session_id": SESSION, "parent_tool_use_id": None, "message": {
+        "id": "msg_" + uuid.uuid4().hex[:8], "model": "fake-opus", "role": "assistant", "stop_reason": "tool_use",
+        "content": [{"type": "tool_use", "id": tool, "name": name, "input": given}]}})
+    if not ask:
+        return tool, {}
+    return tool, ask_cli({"subtype": "can_use_tool", "tool_name": name, "input": given, "tool_use_id": tool,
+                          "permission_suggestions": []}).get("response") or {}
+
+
+def called(tool: str, words: str, detail: dict | None = None) -> None:
+    send({"type": "user", "uuid": str(uuid.uuid4()), "session_id": SESSION, "parent_tool_use_id": None, "message": {
+        "role": "user", "content": [{"type": "tool_result", "tool_use_id": tool, "content": words}]},
+        **({"tool_use_result": detail} if detail else {})})
+
+
+QUESTIONS = [{"question": "Tea or coffee?", "header": "Drink", "multiSelect": False,
+              "options": [{"label": "Tea", "description": "Hot leaves"}, {"label": "Coffee", "description": "Hot beans"}]},
+             {"question": "Which extras?", "header": "Extras", "multiSelect": True,
+              "options": [{"label": "Milk"}, {"label": "Sugar"}]}]
+
+
 def main() -> None:
     if sys.argv[1:2] == ["--version"]:
         print("2.1.999 (Claude Code)")
@@ -110,6 +136,19 @@ def main() -> None:
                                     "behavior": "allow", "destination": "session"}]})
                 said.append("permission " + json.dumps(out.get("response") or out.get("error")))
                 reply("; ".join(said), uuids)
+            elif text.strip() == "question":
+                tool, out = call("AskUserQuestion", {"questions": QUESTIONS}, ask=True)
+                called(tool, "answered")
+                reply("answers " + json.dumps((out.get("updatedInput") or {}).get("answers")), uuids)
+            elif text.strip() == "write":
+                given = {"file_path": os.path.join(os.getcwd(), "notes.md"), "content": "one\ntwo\n"}
+                tool, out = call("Write", given, ask=True)
+                called(tool, "File written" if out.get("behavior") == "allow" else "refused")
+                reply("wrote" if out.get("behavior") == "allow" else "not written", uuids)
+            elif text.strip() == "run":
+                tool, _ = call("Bash", {"command": "ls notes"}, ask=False)
+                called(tool, "first.md\nsecond.md")
+                reply("two notes", uuids)
             else:
                 reply("ok: " + text.strip(), uuids)
 

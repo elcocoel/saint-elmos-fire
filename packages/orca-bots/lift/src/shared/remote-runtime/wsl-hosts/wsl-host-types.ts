@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/remote-runtime/wsl-hosts/wsl-host-types.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/remote-runtime/wsl-hosts/wsl-host-types.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Desktop-only WSL host IPC; never part of the wire protocol (C7). */
@@ -103,9 +103,9 @@ export type WslHostCapability = {
   serverFiles: boolean
   /** False in serve-only or after a live policy block: saved hosts work, but nothing is added or moved. Absent from older mains. */
   acceptsNewWork?: boolean
-  /** Stage 2 (remote policy): bridge projects move on their own. Absent from older mains, so off. */
+  /** Stage 2 (the code's rollout, or a cached policy): bridge projects move on their own. Absent from older mains, so off. */
   autoMovesBridgeProjects?: boolean
-  /** The bridge's end state (remote policy): local `\\wsl.localhost` projects are offline. Absent from older mains, so off. */
+  /** The bridge's end state (the code's rollout, or a cached policy): local `\\wsl.localhost` projects are offline. Absent from older mains, so off. */
   bridgeOffline?: boolean
 }
 

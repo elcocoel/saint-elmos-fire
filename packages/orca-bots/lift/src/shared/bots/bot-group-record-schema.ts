@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-group-record-schema.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-group-record-schema.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import * as z from 'zod'
@@ -151,7 +151,10 @@ export const LegacyBotGroupSchema = lazyZodSchema(() =>
     folderWorkspaceId: true,
     sidebarOrder: true,
     latest: true
-  }).extend({ anchorSessionId: z.string().min(1) })
+  }).extend({
+    anchorSessionId: z.string().min(1),
+    reservedHome: BotGroupSchema.pick({ folder: true, folderWorkspaceId: true }).optional()
+  })
 )
 
 export type BotGroupReplyMode = z.infer<typeof BotGroupReplyMode>

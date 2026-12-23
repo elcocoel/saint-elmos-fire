@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/native-chat/settings/native-chat-appearance-settings.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/native-chat/settings/native-chat-appearance-settings.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { NativeChatProviderChoices } from './native-chat-providers'
@@ -48,6 +48,8 @@ export type NativeChatGlobalSettings = {
   nativeChatPromptSuggestions?: boolean
   /** The computer, folder, branch and sign-in row under the composer; off for new profiles, on for older ones. */
   nativeChatComposerDetails?: boolean
+  /** The chat header's Continue in terminal button; off for new profiles, on for older ones. */
+  nativeChatContinueInTerminalButton?: boolean
 }
 
 /** Not written into default settings, so flipping this reaches everyone who never chose. */

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/rpc-contract/bots-items-params.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/rpc-contract/bots-items-params.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import * as z from 'zod'
@@ -180,6 +180,8 @@ export const BotItemsOwnerList = lazyZodSchema(() =>
     summary: OptionalBoolean,
     /** With `closedCursor`: only that Closed page, not the open items again. */
     closedOnly: OptionalBoolean,
+    /** Only Needs you items, without counts, closed items, or linked-work joins. */
+    needsYouOnly: OptionalBoolean,
     /** How many Closed items this read returns (default one page): a list's loaded depth in one read. */
     closedLimit: z.number().int().min(1).max(BOT_ITEM_LIMITS.listPage).optional(),
     /** Only these items (those still in scope), with the counts: what a notice named as changed. */
@@ -308,3 +310,4 @@ export const BotItemsOwnerMark = lazyZodSchema(() =>
 
 export type BotItemsAddParams = z.infer<typeof BotItemsAdd>
 export type BotItemsListParams = z.infer<typeof BotItemsList>
+export type BotItemsOwnerListParams = z.infer<typeof BotItemsOwnerList>

@@ -19,13 +19,13 @@ import { usePopoverPlace } from '@elmo/ui/orca/components/native-chat/NativeChat
 import { useDismiss } from '@elmo/ui/dismiss';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
 import { EffortSegments } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
-import { useCallback, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject, type ReactNode, type TouchEvent as ReactTouchEvent, memo } from 'react';
+import { useCallback, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject, type ReactNode, memo } from 'react';
 import { CircleHalf, Gear, Plus, Sidebar } from '@phosphor-icons/react';
 import { Tooltip } from '@elmo/ui/Tooltip';
 import settingsManifest from '@/settings/manifest/constellation-settings.manifest.json';
 import type { SettingsManifest } from '@/settings/manifest';
 import { useAppearanceController } from '@/lib/appearance/useAppearanceMode';
-import { allChats, hiddenNeedingYou, needsYou, type OrcaTree, type SidebarPreferences } from '@elmo/orca-client/orca-tree';
+import { allChats, closedInItsApp, hiddenNeedingYou, needsYou, type OrcaTree, type SidebarPreferences } from '@elmo/orca-client/orca-tree';
 import { OrcaPanel } from './OrcaPanel';
 import { BotPageFrameBody, BotPageRail, leaveBotPage, useBotPageFrame } from './bot-page/BotPageFrame';
 import { BotSurfaceContext, type BotSurfaceHost } from './bot-page/BotGroupSurface';
@@ -42,6 +42,9 @@ import { workspaceCommand } from '@elmo/orca-client/workspace-api';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { readLastChat, readPanelState, writeLastChat, writePanelOpen } from './last-chat';
 import { usePanelSize } from './panel-width';
+import { PanelSash } from './panel-parts';
+import { SidePanel } from './SidePanel';
+import { usePhoneSheet } from './phone-sheet';
 import { OrcaMenu } from '@elmo/chat-lifecycle/OrcaMenu';
 import { UpdateLink } from './UpdateLink';
 import { useModelLine } from '@elmo/orca-client/chat-facts';
@@ -56,7 +59,7 @@ import { useScopedCommands } from '@elmo/surface/keys';
 import { frameCommands, frameView, type FrameHost, type QuickAction } from './frame-commands';
 import { ConnectCard, HomeMenu, HomeProgressCard } from './ConnectCard';
 import { PhonePairRailButton, PhonePairRow, PhonePairWindow } from './PhonePair';
-import { LayoutView, placeOf, type Parts, type Side } from '@elmo/layout/render';
+import { LayoutView, placeOf, type Parts } from '@elmo/layout/render';
 import { findBlock, freeFloatsAllowed, type Layout } from '@elmo/layout/schema';
 import { shippedLayout } from '@elmo/layout/store';
 import { pageArranger } from '@elmo/layout/arranger';
@@ -67,6 +70,8 @@ import type { TerminalPaneTarget } from './TerminalPane';
 import { ORCA_TERMINAL_BINDING } from './terminal-tabs';
 
 import { shortcutsEnabled } from '@elmo/ui/shortcuts';
+
+export { sheetDrag } from './phone-sheet';
 
 const RIGHT_SIDEBAR_STORAGE = 'fire.sidebar.right-section';
 
@@ -283,13 +288,8 @@ export const CompanionShell = memo(function CompanionShell({
     setPanel(open ? 'open' : 'closed'); writePanelOpen(open);
   };
   useEffect(() => { if (!phone) setSheet(false); }, [phone]);
-  useEffect(() => {
-    if (!sheet) return;
-    const away = (event: KeyboardEvent) => { if (event.key === 'Escape') setSheet(false); };
-    window.addEventListener('keydown', away);
-    return () => window.removeEventListener('keydown', away);
-  }, [sheet]);
-  const swipe = useSwipeAway(sheet, () => setSheet(false));
+  const closeSheet = useCallback(() => setSheet(false), []);
+  const phoneSheet = usePhoneSheet(sheet, closeSheet);
 
   // Come back to the last chat this browser chose, once, when the tree first lists it.
   const restored = useRef(false);
@@ -567,7 +567,11 @@ export const CompanionShell = memo(function CompanionShell({
       home: featureHome, section, view, windowRows, workspace: at, chatId: selectedId,
       homeChats: treeHome === undefined || treeHome === home ? allChats(tree) : [],
       projectName: workspaceEntries.find(({ workspace }) => workspace.id === at?.id)?.project.name,
-      onOpenChat: (id: string) => { setTerminal(undefined); onSelect(id); }, onOpenSettings, onActivateWorkspace: activateWorkspace,
+      onOpenChat: (id: string) => {
+        setTerminal(undefined);
+        if (lifecycle && closedInItsApp(tree, id)) lifecycle.reopen(id);
+        else onSelect(id);
+      }, onOpenSettings, onActivateWorkspace: activateWorkspace,
       onOpenTerminal: liveTerminals && findBlock(frame.layout, 'panes') ? openTerminal : undefined,
       keyboardAction: section.id === 'search' ? keyboardAction : undefined,
       onCloseSection: () => {
@@ -881,7 +885,7 @@ export const CompanionShell = memo(function CompanionShell({
               </Suspense>
             </div>}
             {desktopTools && pageBot ? <>
-              {botFrame.open ? <div className="fm-context-frame" data-bot-page="">
+              {botFrame.open ? <SidePanel open sash={panelSize.sash} data-bot-page="">
                 <BotFolderContext.Provider value={railWorkspace ? { workspace: railWorkspace.id,
                   path: railWorkspace.path ?? railWorkspace.location?.path ?? null, openTerminal: openAgentTerminal } : null}>
                   <BotPageFrameBody key={pageBot.id} bot={pageBot} revision={railWorkspace} tab={botFrame.tab} onTab={botFrame.pick}
@@ -890,18 +894,16 @@ export const CompanionShell = memo(function CompanionShell({
                     listed={(id) => allChats(tree).some((chat) => chat.sessionId === id)}
                     files={filesView ? <HomeSectionBody {...filesView} /> : <p className="fm-world-note">Files aren't available here.</p>} />
                 </BotFolderContext.Provider>
-                <PanelSash axis="row" side="end" size="tools-width" {...panelSize.sash('tools-width', 'row', 'end')} />
-              </div> : null}
+              </SidePanel> : null}
               <nav className="fm-context-rail" aria-label="Workspace sidebar">
                 <BotPageRail bot={pageBot} open={botFrame.open} tab={botFrame.tab} onToggle={botFrame.toggle} />
                 {contextRailFoot}
               </nav>
             </> : desktopTools ? <>
-              {rightView ? <div className="fm-context-frame">
+              {rightView ? <SidePanel open sash={panelSize.sash}>
                 <HomeSectionHost key={`${rightView.section.id}:${railWorkspace?.id ?? ''}`} contextual {...rightView}
                   centerDetail={rightView.view.centerDetail ? centerDetail : undefined} />
-                <PanelSash axis="row" side="end" size="tools-width" {...panelSize.sash('tools-width', 'row', 'end')} />
-              </div> : null}
+              </SidePanel> : null}
               <nav className="fm-context-rail" aria-label="Workspace sidebar">
                 <HomeSectionRail label={rightLabel} sections={rightSections} active={rightSection} tooltipSide="left"
                   onSelect={runSection} />
@@ -909,7 +911,7 @@ export const CompanionShell = memo(function CompanionShell({
               </nav>
             </> : null}
           </main>
-          {phone ? <span className="fm-phone-scrim" aria-hidden="true" onClick={() => setSheet(false)} /> : null}
+          {phone ? phoneSheet.scrim : null}
         </>
       ),
     },
@@ -1035,8 +1037,7 @@ export const CompanionShell = memo(function CompanionShell({
         'data-panel-axis': panelAt?.axis ?? 'row',
         'data-tools-open': (pageBot ? botFrame.open : rightView) ? '' : undefined,
         'data-own-panel': panelOverride == null ? undefined : '',
-        'data-sheet': phone ? (sheet ? 'open' : 'closed') : undefined,
-        ...(phone ? swipe : {}),
+        ...(phone ? phoneSheet.root : {}),
         style: sizingStyle,
       }} />
     {renderSettings?.(settings, { workspacePreferences, homes: [...connectedHomes(homes), ...allHomes.filter((h) => h.settingsOnly)], refresh: refreshHomes })}
@@ -1048,73 +1049,3 @@ export type RailSettings = {
   refresh: () => Promise<void>;
   workspacePreferences?: Pick<WorkspaceSettings, 'duplicatePins' | 'setDuplicatePins' | 'organizer' | 'setOrganizer'>;
 };
-
-function PanelSash({ axis, side, size, style, ...handlers }: ReturnType<ReturnType<typeof usePanelSize>['sash']> & {
-  axis: 'row' | 'column';
-  side: Side;
-  size: 'panel-width' | 'panel-height' | 'tools-width';
-  style?: CSSProperties;
-}) {
-  return (
-    <span className="fm-sash" aria-hidden="true" title="Drag to resize"
-      data-sash-axis={axis} data-sash-side={side} data-sash-size={size} style={style} {...handlers}>
-      <span className="fm-sash-line" />
-    </span>
-  );
-}
-
-/** The sheet's offset under the finger, written on the two elements that move (the rail and the panel): not
- *  inherited (@property in shell.css), so a move restyles them alone, not the whole window as a variable on the shell
- *  did (the divider-drag pattern). The shell is marked once while the finger is down. */
-export function sheetDrag(shell: HTMLElement, px: number | null): void {
-  const movers = shell.querySelectorAll<HTMLElement>(':scope .fm-rail, :scope .fm-sidebar');
-  if (px === null) {
-    for (const el of movers) el.style.removeProperty('--fm-sheet-drag');
-    shell.removeAttribute('data-sheet-dragging');
-    return;
-  }
-  for (const el of movers) el.style.setProperty('--fm-sheet-drag', `${px}px`);
-  if (!shell.hasAttribute('data-sheet-dragging')) shell.setAttribute('data-sheet-dragging', '');
-}
-
-/** A swipe back toward the left edge puts the sheet away: the sheet follows the finger (--fm-sheet-drag, sheetDrag) and
- *  goes when let go past a third of its width or flicked; else it settles back. Touch only; a vertical scroll is left
- *  alone. Returns the handlers for the shell (the sheet and the scrim both start it). */
-function useSwipeAway(open: boolean, away: () => void) {
-  const start = useRef<{ x: number; y: number; t: number; on: boolean | null } | null>(null);
-  const setDrag = (target: EventTarget | null, px: number | null) => {
-    const shell = (target as HTMLElement | null)?.closest?.('.fm-shell') as HTMLElement | null;
-    if (!shell) return;
-    sheetDrag(shell, px);
-  };
-  return {
-    onTouchStart: (event: ReactTouchEvent) => {
-      if (!open || event.touches.length !== 1) { start.current = null; return; }
-      const touch = event.touches[0]!;
-      start.current = { x: touch.clientX, y: touch.clientY, t: event.timeStamp, on: null };
-    },
-    onTouchMove: (event: ReactTouchEvent) => {
-      const from = start.current;
-      if (!from) return;
-      const touch = event.touches[0]!;
-      const dx = touch.clientX - from.x;
-      const dy = touch.clientY - from.y;
-      // the first clear move decides: sideways is the sheet's, up and down is the list's scroll
-      if (from.on === null && Math.hypot(dx, dy) > 8) from.on = Math.abs(dx) > Math.abs(dy);
-      if (from.on) setDrag(event.currentTarget, Math.min(0, dx));
-    },
-    onTouchEnd: (event: ReactTouchEvent) => {
-      const from = start.current;
-      start.current = null;
-      if (!from?.on) return;
-      const touch = event.changedTouches[0]!;
-      const dx = touch.clientX - from.x;
-      const sheet = (event.currentTarget as HTMLElement).closest?.('.fm-shell')?.querySelector('.fm-sidebar') as HTMLElement | null;
-      const width = (sheet?.getBoundingClientRect().right ?? window.innerWidth);
-      const flick = dx / Math.max(1, event.timeStamp - from.t) < -0.5;
-      setDrag(event.currentTarget, null);
-      if (dx < -width / 3 || (flick && dx < -24)) away();
-    },
-    onTouchCancel: (event: ReactTouchEvent) => { start.current = null; setDrag(event.currentTarget, null); },
-  };
-}

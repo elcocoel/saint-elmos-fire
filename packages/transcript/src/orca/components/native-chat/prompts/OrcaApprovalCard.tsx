@@ -18,6 +18,7 @@
 //   - Not ported: the cancel and collapse controls, Escape and the focus hand-off (Fire's card has none; behaviour
 //     stays Fire's), the plan subject, the reason and needed-path lines (Fire's request does not carry them), the
 //     detail's preview fold (the detail block scrolls instead, as the tool run's command does), i18n.
+//   - A request that says which files it would change draws them as diffs over the detail (OrcaPlannedChanges).
 //   - Keeps Fire's `data-widget-body="consent-approval"` and `data-consent-choice` marks, so what finds Fire's card
 //     (the e2e) finds this one.
 'use client';
@@ -31,6 +32,8 @@ import {
   type ConsentApprovalChoice,
   type ConsentApprovalRequest,
 } from '@/shared/conversation-widgets/ConsentApprovalWidget';
+import { OrcaPlannedChanges } from '../OrcaEditDiff';
+import type { PlannedChange } from '../../../shared/native-chat-edit-diff';
 import { InteractionSubmissionGate } from '@/shared/conversation-widgets/interaction-submission';
 
 const NO_CHOICES =
@@ -45,10 +48,13 @@ export function approvalCardText(consent: ConsentApprovalRequest): { title: stri
 
 export function OrcaApprovalCard({
   consent,
+  changes = [],
   onAnswer,
   onCancel,
 }: {
   consent: ConsentApprovalRequest;
+  /** The files this would change, when its app says so: drawn open, so the user sees them before the answer. */
+  changes?: readonly PlannedChange[];
   onAnswer: (choice: ConsentApprovalChoice) => Promise<void> | void;
   onCancel?: () => Promise<void>;
 }) {
@@ -83,7 +89,8 @@ export function OrcaApprovalCard({
             disabled={submitting} onClick={() => void submit(onCancel)}><X aria-hidden /></button>}
         </div>
         <div className="fm-agent-card-body fm-approval-body">
-          {detail ? <pre className="fm-approval-detail">{detail}</pre> : null}
+          {changes.length ? <OrcaPlannedChanges changes={changes} /> : null}
+          {detail && !changes.some((change) => change.path === detail) ? <pre className="fm-approval-detail">{detail}</pre> : null}
           {options.length > 0 ? (
             <div className="fm-approval-actions" data-surface-human-only="">
               {options.map((option) => {

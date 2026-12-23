@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/items/BotItemView.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/items/BotItemView.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // One item, in the list's place: a frozen header (title, status, links), then the description
@@ -39,7 +39,10 @@ import { useBotItemStatusNotes } from './BotItemStatusNoteDialog'
 import { BotItemClampedText } from './BotItemClampedText'
 import { BotItemCommentBox, type BotItemCommentBoxHandle } from './BotItemCommentBox'
 import { NativeChatSelectionQuote } from '../../native-chat/selection-quotes/NativeChatSelectionQuote'
-import { revealBotItemComment, useScrollToInitialBotItemQuestion } from './bot-item-comment-reveal'
+import {
+  useBotItemQuestionReveal,
+  useScrollToInitialBotItemQuestion
+} from './bot-item-comment-reveal'
 import { BotItemHeader } from './BotItemHeader'
 import { setBotItemsStatus } from './use-bot-items'
 import { useBotItemSnoozing } from './BotItemSnooze'
@@ -287,6 +290,7 @@ export function BotItemBody({
     activityMounted,
     follow.scrollMessageToTop
   )
+  const questionReveal = useBotItemQuestionReveal(scrollRef, follow.scrollMessageToTop)
   const waitingOn = waitingLine ? { ...waitingLine, asker: item.owner.name ?? bot.name } : null
   const links = useBotItemLinkHost(fileContext?.fileLinkContext ?? null, pane, resolveWebLinkSource)
   return (
@@ -411,9 +415,8 @@ export function BotItemBody({
                 nav={nav}
                 question={waitingOn}
                 replyMark={replyMark}
-                onShowQuestion={(eventId) =>
-                  revealBotItemComment(scrollRef.current, eventId, 'flash')
-                }
+                onShowQuestion={questionReveal.show}
+                onHeld={questionReveal.held}
                 onSend={fromBox}
               />
             )}

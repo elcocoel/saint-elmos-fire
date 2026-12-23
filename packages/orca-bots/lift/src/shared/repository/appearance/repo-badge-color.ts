@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/repository/appearance/repo-badge-color.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/repository/appearance/repo-badge-color.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 export const REPO_COLORS = [
@@ -13,6 +13,14 @@ export const REPO_COLORS = [
 ] as const
 
 export const DEFAULT_REPO_BADGE_COLOR = REPO_COLORS[0]
+
+const FIRST_AUTO_REPO_COLOR = '#8b5cf6'
+const firstAutoIndex = REPO_COLORS.indexOf(FIRST_AUTO_REPO_COLOR)
+/** Order Auto hands out colors in: purple first (Orca's accent), then around the wheel; never neutral. */
+export const AUTO_REPO_COLORS: readonly string[] = [
+  ...REPO_COLORS.slice(firstAutoIndex),
+  ...REPO_COLORS.slice(1, firstAutoIndex)
+]
 
 const HEX_COLOR_PATTERN = /^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
 

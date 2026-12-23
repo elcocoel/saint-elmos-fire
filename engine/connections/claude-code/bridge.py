@@ -68,6 +68,8 @@ from claude_sections import (  # noqa: E402
 from saint_elmo_kit import registry  # noqa: E402
 from saint_elmo_kit.kit_platform import unix_sockets  # noqa: E402
 from saint_elmo_kit.extension import reduce_any  # noqa: E402
+from saint_elmo_kit.tool_facts import changes_meta, output  # noqa: E402
+from file_changes import done_changes, planned_changes  # noqa: E402
 from transcript import TranscriptReader, epoch, iso, text_of  # noqa: E402
 from saint_elmo_kit.host import (  # noqa: E402
     ALREADY_EXISTS, CONFLICT, INVALID_PARAMS, NOT_FOUND, PERMISSION_DENIED, ROOT, SESSION_EXISTS, Conn, Host, RpcError,
@@ -90,6 +92,8 @@ HERE = Path(__file__).resolve().parent
 FIRE = Path(os.environ["SAINT_ELMO_HOMES"]).parent if os.environ.get("SAINT_ELMO_HOMES") \
     else Path.home() / ".fire"
 STATE_FILE = FIRE / "state" / "claude-code" / "hosted.json"
+#: Each model's context window, as Claude Code last said it: its transcripts don't, so a chat read back needs it here.
+WINDOWS_FILE = STATE_FILE.with_name("context-windows.json")
 ATTACHMENTS = FIRE / "attachments" / "claude-code"
 # Fire's guides (the agency and themes guides: engine/fire_engine/homes/connect.py installs them here). Every
 # chat the user starts may read them without a prompt (Claude Code's --add-dir), so the first chat isn't a row of
@@ -181,7 +185,7 @@ EFFORTS = ["default", "low", "medium", "high", "xhigh", "max"]
 EFFORT_LABELS = ["Default", "Low", "Medium", "High", "Extra high", "Max"]
 # Claude Code's permission modes (its own names), and "ask": its default mode with every shell command asked first.
 PERMISSIONS = ["ask", "default", "acceptEdits", "plan", "auto"]
-PERMISSION_LABELS = ["Ask before every command", "Ask permissions (default)", "Accept edits", "Plan mode", "Auto mode"]
+PERMISSION_LABELS = ["Ask before every command", "Ask permissions", "Accept edits", "Plan mode", "Auto mode"]
 #: Where Claude Code's settings set a permission default, highest precedence first (its managed policy, the project's
 #: local and shared settings, the user's own), as Claude Code itself resolves it.
 MANAGED_SETTINGS = claude_managed_folder() / "managed-settings.json"
@@ -258,6 +262,7 @@ class ToolCall:
     ready: bool = False
     done: bool = False
     denied: bool = False
+    changes: list = field(default_factory=list)  # the files it writes, as shown for the user's yes
     hidden: bool = False  # AskUserQuestion: shown as a question, not a tool call
 
 
@@ -272,6 +277,7 @@ class Turn:
     streamed: str = ""  # all text streamed in the turn, to tell a message's text was already shown
     api_message: str = ""
     context_tokens: int | None = None
+    model: str | None = None  # the main agent's, as its last response named it
     cost_usd: float | None = None
     unsolicited: bool = False
     watchdog: asyncio.TimerHandle | None = None
@@ -391,6 +397,7 @@ class ClaudeCodeHome:
         self.cli = cli
         self.version = version
         self.models: list[dict] = FALLBACK_MODELS
+        self.windows: dict | None = None  # model -> its context window (WINDOWS_FILE), read once
         self.chats: dict[str, Chat] = {}  # chat URI -> Chat (the chats this bridge hosts and writes)
         self.window: dict[str, WindowChat] = {}  # chat URI -> the Claude app's and terminals' own chats, followed
         self._terminal_cache: dict[Path, tuple[float, dict | None]] = {}
@@ -695,6 +702,17 @@ class ClaudeCodeHome:
                             closed=bool(row.get("closed")), shared=bool(row.get("shared"))))
         return out
 
+    def context_window(self, model: str | None) -> int | None:
+        if self.windows is None:
+            self.windows = registry.read_json(WINDOWS_FILE) or {}
+        return self.windows.get(model)
+
+    def _learn_window(self, model: str | None, size) -> None:
+        if model and isinstance(size, int) and size > 0 and self.context_window(model) != size:
+            self.windows[model] = size
+            WINDOWS_FILE.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            registry.write_private_json(WINDOWS_FILE, self.windows)
+
     def save_hosted(self) -> None:
         rows = [{"sid": c.sid, "title": c.title, "folder": str(c.folder), "cliSession": c.cli_session,
                  "settings": c.settings, "createdAt": c.created_at, "hasHistory": c.has_history, "closed": c.closed,
@@ -740,7 +758,7 @@ class ClaudeCodeHome:
                  "_meta": {"saint-elmo/queue": self._queue_meta(chat, [])}}
         if chat.has_history and not chat.check:
             # its history after a restart: from Claude Code's own transcript, through AHP's reducers
-            reader = TranscriptReader(transcript_path(chat.folder, chat.cli_session), describe_tool)
+            reader = TranscriptReader(transcript_path(chat.folder, chat.cli_session), describe_tool, self.context_window)
             actions = reader.read_new()
             if reader.turn is not None:  # a turn cut off by the bridge's own stop
                 actions += reader._end("cancelled")
@@ -957,7 +975,7 @@ class ClaudeCodeHome:
         folder = Path(meta.get("cwd") or meta.get("originCwd") or str(Path.home()))
         created = (meta.get("createdAt") or now_ms()) / 1000
         w = WindowChat(sid, meta.get("title") or "Claude chat", folder, cli, self._window_settings(meta), path,
-                       TranscriptReader(transcript_path(folder, cli), describe_tool), iso(created),
+                       TranscriptReader(transcript_path(folder, cli), describe_tool, self.context_window), iso(created),
                        archived=bool(meta.get("isArchived")), app_idle=self._app_idle(meta),
                        last_active=int(meta.get("lastActivityAt") or now_ms()))
         project = self._project(folder)
@@ -1638,6 +1656,7 @@ class ClaudeCodeHome:
             turn = self._active(chat)
             if msg.usage:
                 u = msg.usage
+                turn.model = msg.model or turn.model
                 turn.context_tokens = (u.get("input_tokens") or 0) + (u.get("cache_creation_input_tokens") or 0) + (
                     u.get("cache_read_input_tokens") or 0)
             for block in msg.content:
@@ -1655,7 +1674,7 @@ class ClaudeCodeHome:
                     turn = chat.turn
                     tc = turn.tools.get(block.tool_use_id) if turn else None
                     if tc is not None:
-                        self._tool_done(chat, turn, tc, block)
+                        self._tool_done(chat, turn, tc, block, msg.tool_use_result)
 
     def _on_stream(self, chat: Chat, turn: Turn, ev: dict) -> None:
         kind = ev.get("type")
@@ -1715,7 +1734,7 @@ class ClaudeCodeHome:
         self._emit(chat, {"type": "chat/toolCallReady", "turnId": turn.id, "toolCallId": tc.id,
                           "invocationMessage": invocation, "toolInput": invocation, "confirmed": "not-needed"})
 
-    def _tool_done(self, chat: Chat, turn: Turn, tc: ToolCall, block: ToolResultBlock) -> None:
+    def _tool_done(self, chat: Chat, turn: Turn, tc: ToolCall, block: ToolResultBlock, detail=None) -> None:
         if tc.done or tc.hidden:
             tc.done = True
             return
@@ -1726,11 +1745,15 @@ class ClaudeCodeHome:
         text = result_text(block.content)
         _, _, past = describe_tool(tc.name, tc.input)
         ok = not block.is_error
-        result = {"success": ok, "pastTenseMessage": past if ok else f"Failed: {past}",
-                  "content": [{"type": "text", "text": text[:8000]}]}
+        content, cut = output(text)
+        result = {"success": ok, "pastTenseMessage": past if ok else f"Failed: {past}", "content": content}
         if not ok:
             result["error"] = {"message": text[:2000] or "The tool failed."}
-        self._emit(chat, {"type": "chat/toolCallComplete", "turnId": turn.id, "toolCallId": tc.id, "result": result})
+        # Claude Code's own record of the edit, else what the user was shown for their yes, else the call's own words.
+        changes = (done_changes(tc.name, tc.input, detail) or tc.changes) if ok else []
+        meta = {**changes_meta(changes), **cut}
+        self._emit(chat, {"type": "chat/toolCallComplete", "turnId": turn.id, "toolCallId": tc.id, "result": result,
+                          **({"_meta": meta} if meta else {})})
 
     def _on_result(self, chat: Chat, msg: ResultMessage) -> None:
         taken = set(msg.user_message_uuids or ([msg.user_message_uuid] if msg.user_message_uuid else []))
@@ -1766,14 +1789,17 @@ class ClaudeCodeHome:
                 self._tool_ready(chat, turn, tc)
         duration = int((time.monotonic() - turn.started) * 1000)
         if msg is not None:
-            model = next(iter(msg.model_usage or {}), None) or chat.settings.get("model")
+            used = msg.model_usage or {}  # the turn's own model; the others are its helpers'
+            model = next((m for m in used if turn.model and m.startswith(turn.model)), None) or next(iter(used), None) or \
+                chat.settings.get("model")
             usage = msg.usage or {}
             info = {"inputTokens": turn.context_tokens if turn.context_tokens is not None else (
                         (usage.get("input_tokens") or 0) + (usage.get("cache_read_input_tokens") or 0)
                         + (usage.get("cache_creation_input_tokens") or 0)),
                     "outputTokens": usage.get("output_tokens") or 0, "model": model,
                     "cacheReadTokens": usage.get("cache_read_input_tokens") or 0}
-            window = ((msg.model_usage or {}).get(model) or {}).get("contextWindow") if model else None
+            window = (used.get(model) or {}).get("contextWindow") if model else None
+            self._learn_window(turn.model or model, window)
             cost = turn.cost_usd if turn.cost_usd is not None else msg.total_cost_usd
             meta = {k: v for k, v in {"contextWindow": window, "costUSD": cost,
                                       "turnInputTokens": usage.get("input_tokens")}.items() if v is not None}
@@ -1859,9 +1885,13 @@ class ClaudeCodeHome:
                    {"id": "allowSession", "label": self._always_label(name, rules), "kind": "approve", "group": 1},
                    {"id": "deny", "label": "No, and tell Claude what to do differently", "kind": "deny", "group": 0},
                    {"id": "denyStop", "label": "No, and stop", "kind": "deny", "group": 1}]
+        tc.changes = await asyncio.to_thread(planned_changes, name, tc.input, chat.folder)
+        if chat.turn is not turn or chat.draining:  # stopped while the file was read
+            return PermissionResultDeny(message="The turn was stopped.", interrupt=True)
         tc.ready = True
+        meta = changes_meta(tc.changes)
         self._emit(chat, {"type": "chat/toolCallReady", "turnId": turn.id, "toolCallId": call_id,
-                          "invocationMessage": invocation, "toolInput": invocation,
+                          "invocationMessage": invocation, "toolInput": invocation, **({"_meta": meta} if meta else {}),
                           "confirmationTitle": ctx.title or f"{display}: {invocation}?", "options": options})
         self._sync_status(chat)
         answer = await self._wait(chat, call_id)
@@ -2256,6 +2286,7 @@ class ClaudeCodeHome:
         chat = self._chat(params)
         chat.closed = False
         self._emit(chat, {"type": "chat/isArchivedChanged", "isArchived": False})
+        self._sync_status(chat)
         self.save_hosted()
         return {"ok": True, "sessionId": chat.sid}
 

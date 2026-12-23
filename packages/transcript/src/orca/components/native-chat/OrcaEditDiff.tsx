@@ -19,10 +19,12 @@ import { readComposerItem } from '@elmo/orca-client/orca-composer';
 import type { OrcaToolCall } from '../../shared/native-chat-tool-run';
 import {
   completedEditDiff,
+  editDiffFromPatch,
   ORCA_TURN_DIFF_FILE_LIMIT,
   type OrcaEditDiff,
   type OrcaTurnDiff,
   type OrcaTurnDiffFile,
+  type PlannedChange,
 } from '../../shared/native-chat-edit-diff';
 
 /** "+2 −2": Source Control's counts. */
@@ -65,6 +67,20 @@ export function OrcaEditDiffView({ call, edit, chat }: { call: OrcaToolCall; edi
       {failed ? <span role="status">Couldn’t load the full diff.</span> : null}
     </div>
   );
+}
+
+/** The files a request would change, before the user answers: each as the chat draws it once it is written. */
+export function OrcaPlannedChanges({ changes }: { changes: readonly PlannedChange[] }) {
+  const edits = useMemo(() => changes.flatMap((change) => {
+    const edit = editDiffFromPatch(change.path, change.patch.head, change.patch.truncated);
+    return edit ? [edit] : [];
+  }), [changes]);
+  return edits.map((edit) => (
+    <div key={edit.path} className="fm-edit-diff">
+      <DiffView path={edit.path} diff={edit.diff} />
+      {edit.partial ? <span className="fm-edit-partial" role="status">Partial diff</span> : null}
+    </div>
+  ));
 }
 
 function baseName(path: string): string {

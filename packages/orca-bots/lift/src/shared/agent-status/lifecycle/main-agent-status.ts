@@ -1,6 +1,8 @@
-// Lifted from: orca src/shared/agent-status/lifecycle/main-agent-status.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-status/lifecycle/main-agent-status.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
+import type { AgentSessionUsageLimit } from '../../agent-session/failures/agent-session-usage-limit'
+import { structuralValuesEqualIgnoringUndefined } from '../../collections/structural-value-equality'
 import type { AgentStatusState } from '../contracts/agent-status-types'
 import type { AgentTurnOutcome } from './agent-turn-outcome'
 
@@ -25,7 +27,12 @@ export function failedMainAgentStatus(): AgentMainAgentStatus {
 }
 
 /** A failed turn in the provider's own words: its error type (Claude's `rate_limit`) and message. */
-export type AgentTurnFailure = { error: string; message?: string; resetsAt?: number }
+export type AgentTurnFailure = {
+  error: string
+  message?: string
+  resetsAt?: number
+  usageLimit?: AgentSessionUsageLimit
+}
 
 /** The main agent's own state where the row carries one; older rows only have the combined state. */
 export function mainAgentState(row: {
@@ -61,6 +68,7 @@ export function mainAgentStatusEqual(
     a.failure?.error === b.failure?.error &&
     a.failure?.message === b.failure?.message &&
     a.failure?.resetsAt === b.failure?.resetsAt &&
+    structuralValuesEqualIgnoringUndefined(a.failure?.usageLimit, b.failure?.usageLimit) &&
     a.stopping === b.stopping &&
     a.stateStartedAt === b.stateStartedAt
   )

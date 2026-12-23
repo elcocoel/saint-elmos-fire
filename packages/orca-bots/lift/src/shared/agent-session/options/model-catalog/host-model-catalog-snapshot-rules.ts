@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/options/model-catalog/host-model-catalog-snapshot-rules.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/options/model-catalog/host-model-catalog-snapshot-rules.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { GlobalSettings } from '../../../settings/global-settings-types'
@@ -24,7 +24,11 @@ export type HostModelCatalogLaunch = { newLaunch: boolean; worktree?: string; se
 function withoutNamedDefault(catalog: ListedHostModelCatalog): ListedHostModelCatalog {
   return {
     ...catalog,
-    models: catalog.models.map((model) => ({ ...model, isDefault: false })),
+    models: catalog.models.map(({ defaultFastMode, ...model }) => ({
+      ...model,
+      ...(defaultFastMode !== undefined && !model.serviceTiers?.length ? { defaultFastMode } : {}),
+      isDefault: false
+    })),
     listingNamesConfiguredModel: false
   }
 }

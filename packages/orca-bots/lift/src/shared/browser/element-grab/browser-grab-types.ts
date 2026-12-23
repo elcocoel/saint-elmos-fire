@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/browser/element-grab/browser-grab-types.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/browser/element-grab/browser-grab-types.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Share grab extraction contracts across main/preload/renderer, including redaction and budgets.
@@ -306,6 +306,7 @@ export const GRAB_BUDGET = {
   nearbyElementsMaxEntries: 6,
   nearbyElementMaxLength: 160,
   selectorMaxLength: 700,
+  capturedAtMaxLength: 100,
   pathMaxLength: 900,
   cssClassesMaxLength: 500,
   selectedTextMaxLength: 500,

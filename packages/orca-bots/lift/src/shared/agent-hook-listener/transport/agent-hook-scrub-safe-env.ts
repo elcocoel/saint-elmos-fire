@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-hook-listener/transport/agent-hook-scrub-safe-env.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-hook-listener/transport/agent-hook-scrub-safe-env.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** DSH0.1.5-rc.1 and Claude2.1.310 (CLAUDE_CODE_SUBPROCESS_ENV_SCRUB) scrub KEY/TOKEN/SECRET/PASSWORD names, including pane identity. Use scrub-safe aliases without replacing canonical names. */

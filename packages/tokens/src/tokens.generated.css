@@ -496,6 +496,8 @@ html[data-constellation-theme='pitch'][data-constellation-mode='light'],
   --shadow-well-lift: 0 2px 6px rgb(35 31 32 / 0.05), 0 26px 64px rgb(35 31 32 / 0.12);
   --shadow-ring: 0 0 0 1px rgb(35 31 32 / 0.55), 0 0 0 5px rgb(203 188 157 / 0.42);
   --shadow-well-ring: 0 0 0 4px rgb(203 188 157 / 0.32), 0 0 42px 2px rgb(203 188 157 / 0.46);
+  --terminal-cursor: #c2582a;
+  --terminal-cursor-rgb: 194 88 42;
 }
 
 html[data-constellation-theme='pitch'][data-constellation-mode='dark'],
@@ -687,6 +689,8 @@ html[data-constellation-theme='pitch'][data-constellation-mode='dark'],
   --shadow-well-lift: 0 2px 6px rgb(14 12 16 / 0.4), 0 26px 64px rgb(14 12 16 / 0.3);
   --shadow-ring: 0 0 0 1px rgb(245 240 246 / 0.8), 0 0 0 5px rgb(203 188 157 / 0.42);
   --shadow-well-ring: 0 0 0 4px rgb(203 188 157 / 0.32), 0 0 42px 2px rgb(203 188 157 / 0.46);
+  --terminal-cursor: #cbbc9d;
+  --terminal-cursor-rgb: 203 188 157;
 }
 
 @media (prefers-color-scheme: light) {
@@ -879,6 +883,8 @@ html[data-constellation-theme='pitch'][data-constellation-mode='dark'],
     --shadow-well-lift: 0 2px 6px rgb(35 31 32 / 0.05), 0 26px 64px rgb(35 31 32 / 0.12);
     --shadow-ring: 0 0 0 1px rgb(35 31 32 / 0.55), 0 0 0 5px rgb(203 188 157 / 0.42);
     --shadow-well-ring: 0 0 0 4px rgb(203 188 157 / 0.32), 0 0 42px 2px rgb(203 188 157 / 0.46);
+    --terminal-cursor: #c2582a;
+    --terminal-cursor-rgb: 194 88 42;
   }
 }
 
@@ -1072,6 +1078,8 @@ html[data-constellation-theme='pitch'][data-constellation-mode='dark'],
     --shadow-well-lift: 0 2px 6px rgb(14 12 16 / 0.4), 0 26px 64px rgb(14 12 16 / 0.3);
     --shadow-ring: 0 0 0 1px rgb(245 240 246 / 0.8), 0 0 0 5px rgb(203 188 157 / 0.42);
     --shadow-well-ring: 0 0 0 4px rgb(203 188 157 / 0.32), 0 0 42px 2px rgb(203 188 157 / 0.46);
+    --terminal-cursor: #cbbc9d;
+    --terminal-cursor-rgb: 203 188 157;
   }
 }
 

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/native-chat/input/native-chat-session-options.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/native-chat/input/native-chat-session-options.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { AgentType } from '../../agent-status/contracts/agent-status-types'
@@ -108,14 +108,14 @@ export type SessionOptionSetResult = {
   snapshot: SessionOptionDescriptor[]
 }
 
+type SavedSessionOptions = {
+  model?: string
+  valuesByModel?: Record<string, Record<string, SessionOptionValue>>
+}
+
+// Keep interactive picks separate from dormant model and effort records left by older releases.
 export type PersistedNativeChatSessionOptions = Partial<
-  Record<
-    string,
-    {
-      model?: string
-      valuesByModel?: Record<string, Record<string, SessionOptionValue>>
-    }
-  >
+  Record<string, SavedSessionOptions & { interactive?: SavedSessionOptions }>
 >
 
 export type NativeChatSessionOptionSettingsMutation =

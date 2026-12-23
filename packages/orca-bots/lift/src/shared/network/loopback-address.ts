@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/network/loopback-address.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/network/loopback-address.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Canonical dotted-quad IPv4 loopback (127.0.0.0/8), rejecting leading zeros. */

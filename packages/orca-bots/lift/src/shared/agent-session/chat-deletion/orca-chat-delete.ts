@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/chat-deletion/orca-chat-delete.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/chat-deletion/orca-chat-delete.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** The host deletes an Orca chat for good (agentSession.delete); an older host keeps every chat. */

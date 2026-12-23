@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bot-avatar.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bot-avatar.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // A bot's picture: one of Orca's mascots, an uploaded image kept in its home, or (from before mascots) an emoji.

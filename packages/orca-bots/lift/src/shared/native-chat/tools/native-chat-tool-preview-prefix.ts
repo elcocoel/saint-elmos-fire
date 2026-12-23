@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/native-chat/tools/native-chat-tool-preview-prefix.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/native-chat/tools/native-chat-tool-preview-prefix.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 export const MAX_TOOL_PREVIEW_LENGTH = 80

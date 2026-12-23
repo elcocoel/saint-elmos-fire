@@ -1,8 +1,20 @@
-// Lifted from: orca src/shared/agent-session/options/catalog-providers/agent-session-option-catalog-opencode.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/options/catalog-providers/agent-session-option-catalog-opencode.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { agentChoiceCliApply } from '../../../agent-launch/choices/agent-choice-cli-apply'
 import type { AgentSessionOptionCatalog } from './agent-session-option-catalog-types'
+
+// OpenCode's model variants; `default` keeps the model's own default.
+export const OPENCODE_LAUNCH_EFFORTS = [
+  'none',
+  'minimal',
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'max',
+  'default'
+] as const
 
 // Why: worker-start needs launch serialization without exposing a new Native Chat option surface.
 export const OPENCODE_LAUNCH_OPTION_CATALOG: AgentSessionOptionCatalog = {
@@ -20,5 +32,7 @@ export const OPENCODE_LAUNCH_OPTION_CATALOG: AgentSessionOptionCatalog = {
       ],
       '--model'
     )
-  }
+  },
+  // Launch-only effort vocabulary; OpenCode resolves per-model variant support at runtime.
+  unknownModelLaunchOnlyEfforts: OPENCODE_LAUNCH_EFFORTS
 }

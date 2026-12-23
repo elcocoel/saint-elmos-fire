@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/worktree/catalog/catalog-version.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/worktree/catalog/catalog-version.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Order each host/repo catalog’s listings and mutation replies by scan generation, regardless of arrival order. Listings name their start generation; mutations name the one they produced.

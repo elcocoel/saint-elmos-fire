@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/background-tasks/agent-session-command-details.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/background-tasks/agent-session-command-details.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Which listed command children the host can return an exact command for. Chat-only roster metadata:

@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/options/view/structured-agent-session-option-view.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/options/view/structured-agent-session-option-view.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { structuredLaunchRequestedOptions } from '../../../native-chat/input/session-options/native-chat-session-option-defaults'
@@ -192,7 +192,12 @@ function modelOptionView(
     record: cloneStructuredAgentSessionOptionRecord(state.record)
   }
   if (unconfirmedSeed) {
-    view = commitStructuredAgentSessionOptionValues(view, seed, 'seeded')
+    let initial = seed
+    if (state.record.agent === 'codex' && seed.model && held.model && held.model !== seed.model) {
+      const { effort: _effort, ...rest } = seed
+      initial = rest
+    }
+    view = commitStructuredAgentSessionOptionValues(view, initial, 'seeded')
   }
   return commitStructuredAgentSessionOptionValues(view, held)
 }

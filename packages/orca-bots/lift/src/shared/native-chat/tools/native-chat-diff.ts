@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/native-chat/tools/native-chat-diff.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/native-chat/tools/native-chat-diff.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { countLinesLikeSplit } from '../../source-control/diff/large-diff-render-limit'

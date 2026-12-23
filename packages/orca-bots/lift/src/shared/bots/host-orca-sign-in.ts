@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/host-orca-sign-in.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/host-orca-sign-in.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // How a bot's host that isn't signed in to Orca Cloud reads, and how it signs in. A headless Orca server has

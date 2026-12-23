@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/remote-runtime/remote-runtime-socket-liveness.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/remote-runtime/remote-runtime-socket-liveness.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Half-open tunnels never emit close, preventing reconnect (#7718/#7489). Ping periodically and require any inbound activity

@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/items/BotItemActivityList.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/items/BotItemActivityList.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { useCallback } from 'react'
@@ -19,6 +19,8 @@ import {
 } from '../../../../../shared/bots/bot-item-activity'
 import { showsBotItemSenderHeader } from '../../../../../shared/bots/bot-item-actor-name'
 import { BotItemCommentCard } from './BotItemCommentCard'
+import { WorkerStateIcon } from '../BotChatTreeWorkerRow'
+import { botItemWorkerState } from '../../../../../shared/bots/bot-item-link-rows'
 import { BotItemWaitCard } from './BotItemWaitCard'
 import { revealBotItemComment } from './bot-item-comment-reveal'
 import {
@@ -124,14 +126,21 @@ function WorkerFinishBody({ entry }: { entry: WorkerEntry }): React.JSX.Element 
   const failed = entry.link.state === 'failed' || entry.link.state === 'stopped'
   const reason = botItemWorkerStopReason(entry.link)
   return (
-    <>
-      {failed
-        ? t('bots.items.activity.workerFailed', 'Worker stopped:')
-        : t('bots.items.activity.workerFinished', 'Worker finished:')}{' '}
-      {title}
-      {reason ? ` - ${reason}` : null}
-      {entry.link.report ? <span className="block">{entry.link.report.subject}</span> : null}
-    </>
+    <div className="flex items-start gap-1.5">
+      <span aria-hidden className="flex h-5 w-3.5 shrink-0 items-center justify-center">
+        <WorkerStateIcon state={botItemWorkerState(entry.link.state)} />
+      </span>
+      <div className="min-w-0 space-y-0.5">
+        <p className="text-pretty">
+          {failed
+            ? t('bots.items.activity.workerFailed', 'Worker stopped:')
+            : t('bots.items.activity.workerFinished', 'Worker finished:')}{' '}
+          {title}
+        </p>
+        {reason ? <p className="text-pretty">{reason}</p> : null}
+        {entry.link.report ? <p>{entry.link.report.subject}</p> : null}
+      </div>
+    </div>
   )
 }
 

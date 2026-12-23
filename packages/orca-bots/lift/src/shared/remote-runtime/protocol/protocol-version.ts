@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/remote-runtime/protocol/protocol-version.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/remote-runtime/protocol/protocol-version.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { AGENT_ACTIVITY_MARKS_RUNTIME_CAPABILITY } from './activity-marks-runtime-capabilities'

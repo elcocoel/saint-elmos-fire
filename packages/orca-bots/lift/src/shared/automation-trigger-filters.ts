@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/automation-trigger-filters.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/automation-trigger-filters.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // A Slack, GitHub or Linear rule's filters: their caps, and the names saved beside them.

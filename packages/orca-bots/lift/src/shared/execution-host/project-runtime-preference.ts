@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/execution-host/project-runtime-preference.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/execution-host/project-runtime-preference.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { parseWslUncPath } from '../file-access/wsl-paths'

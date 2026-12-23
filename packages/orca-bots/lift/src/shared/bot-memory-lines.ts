@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bot-memory-lines.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bot-memory-lines.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // MEMORY.md as the owner sees it: one fact per list line, optionally dated, everything else kept byte for byte.
@@ -41,6 +41,20 @@ export function loadedBotMemoryLines(
 ): { lines: string[]; omitted: number } {
   const lines = text.trimEnd().split(/\r?\n/)
   return { lines: lines.slice(0, cap), omitted: Math.max(0, lines.length - cap) }
+}
+
+/** How a notice says the lines past the cap it did not load. */
+export function botMemoryOmittedNote(omitted: number): string {
+  return `(${omitted} more ${omitted === 1 ? 'line' : 'lines'} in MEMORY.md not loaded)`
+}
+
+/** Lines of `text` past the cap that `known` does not state: what an agent knowing `known` has not
+ *  been given. A fact it knows is known wherever it sits now. */
+export function unknownBotMemoryLineCount(text: string, known: string): number {
+  const knownFacts = botMemoryFactKeys(known)
+  return lineKeys(text.trimEnd().split(/\r?\n/))
+    .slice(BOT_MEMORY_INDEX_LINE_CAP)
+    .filter((key) => key === null || !knownFacts.has(key)).length
 }
 
 /** Counted as the session loader counts them, so the gauge matches what the bot sees. */

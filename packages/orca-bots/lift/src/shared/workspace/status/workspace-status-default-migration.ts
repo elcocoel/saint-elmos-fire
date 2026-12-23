@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/workspace/status/workspace-status-default-migration.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/workspace/status/workspace-status-default-migration.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 const DEFAULT_STATUS_LABELS: Record<string, readonly string[]> = {

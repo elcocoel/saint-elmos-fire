@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/items/BotItemGitHubChip.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/items/BotItemGitHubChip.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { useContext } from 'react'
@@ -46,13 +46,24 @@ export function BotItemGitHubChip({
       : t('bots.items.link.issue', 'Issue #{{number}}', {
           number: row.number
         }))
+  const repo = row.showRepo ? row.repo : null
+  // The title gives way first, then a long other repo; the number always shows.
+  const number = row.title ? `#${row.number}` : null
+  const suffix = repo ? (
+    <span className="grid max-w-32 grid-cols-[minmax(0,1fr)_auto]">
+      <span className="truncate">{repo}</span>
+      {number}
+    </span>
+  ) : (
+    number
+  )
   // Until the lookup answers, and if it fails, the card says what the tooltip would have.
   const fallback = useGitHubLinkPeekFallback(label, tip)
   const chip = (
     <BotItemChipButton
       icon={gitHubIcon(row)}
       label={label}
-      suffix={row.title ? `#${row.number}` : null}
+      suffix={suffix}
       tip={tip}
       tooltip={!card}
       onClick={(event) => openWeb(row.url, event)}

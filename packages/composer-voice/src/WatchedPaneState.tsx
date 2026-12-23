@@ -28,6 +28,7 @@ import { useMemo, useRef } from 'react';
 import { queueAction, type ChatQueue, type ItemView } from '@elmo/orca-client/companion-api';
 import type { ConsentApprovalRequest } from '@/shared/conversation-widgets/ConsentApprovalWidget';
 import { OrcaApprovalCard } from '@elmo/transcript/orca/components/native-chat/prompts/OrcaApprovalCard';
+import { plannedChanges } from '@elmo/transcript/orca/shared/native-chat-edit-diff';
 import { OrcaQueuedMessageList } from '@elmo/transcript/orca/components/native-chat/queue/OrcaQueuedMessageList';
 import { useOrcaQueuedMessages } from '@elmo/transcript/orca/components/native-chat/queue/use-orca-queued-messages';
 
@@ -140,6 +141,7 @@ export function WatchedPaneFoot({ sessionId, queue, working, items, actionable, 
         <OrcaApprovalCard
           key={approval.requestId}
           consent={approval}
+          changes={plannedChanges(items, approval.requestId)}
           onCancel={pending ? async () => {
             try { await cancelRequest(sessionId, pending)(); }
             catch (error) { onError(error instanceof Error ? error.message : APPROVAL_FAILED); throw error; }

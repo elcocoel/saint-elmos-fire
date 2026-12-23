@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-item-owner.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-item-owner.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Owning-bot attribution for Orca-authored item mail and passive item notes, distinct from transport senders.
@@ -46,6 +46,15 @@ export function isBotItemMailSource(from: AgentMessageSource | undefined): boole
   )
 }
 
+/** True when every entry on an Orca item-mail notice carries the host's owner-only stamp. */
+export function isOwnerSourcedBotItemMail(from: AgentMessageSource | undefined): boolean {
+  return (
+    isBotItemMailSource(from) &&
+    from?.orchestration?.message === 'mail-notice' &&
+    from.orchestration.messages.every((entry) => entry.ownerSourced === true)
+  )
+}
+
 /** The single owning bot recorded on an Orca-authored item-mail notice, if known. */
 export function botItemMailOwner(from: AgentMessageSource | undefined): BotItemOwner | null {
   if (!isBotItemMailSource(from) || from?.orchestration?.message !== 'mail-notice') {
@@ -76,9 +85,9 @@ export function readBotItemOwner(value: unknown): BotItemOwner | null {
     : null
 }
 
-/** Read the optional Orca-authored owning-bot descriptor persisted in an item-mail JSON payload. */
-export function parseBotItemMailOwner(payload: string | null | undefined): BotItemOwner | null {
-  if (!payload || !payload.includes('"itemOwner"')) {
+/** An item-mail JSON payload object, parsed only when it names `field`. */
+function botItemMailPayload(payload: string | null | undefined, field: string): object | null {
+  if (!payload || !payload.includes(`"${field}"`)) {
     return null
   }
   let parsed: unknown
@@ -87,8 +96,17 @@ export function parseBotItemMailOwner(payload: string | null | undefined): BotIt
   } catch {
     return null
   }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !('itemOwner' in parsed)) {
-    return null
-  }
-  return readBotItemOwner(parsed.itemOwner)
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null
+}
+
+/** Read the optional Orca-authored owning-bot descriptor persisted in an item-mail JSON payload. */
+export function parseBotItemMailOwner(payload: string | null | undefined): BotItemOwner | null {
+  const parsed = botItemMailPayload(payload, 'itemOwner')
+  return parsed && 'itemOwner' in parsed ? readBotItemOwner(parsed.itemOwner) : null
+}
+
+/** Whether an item-mail JSON payload carries Orca's owner-only stamp. */
+export function parseBotItemMailOwnerSourced(payload: string | null | undefined): boolean {
+  const parsed = botItemMailPayload(payload, 'ownerSourced')
+  return parsed !== null && 'ownerSourced' in parsed && parsed.ownerSourced === true
 }

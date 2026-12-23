@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/requests/prompts/agent-session-approval-subject.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/requests/prompts/agent-session-approval-subject.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Preserve unknown newer-host subjects and show detail, but permit only Cancel because this build cannot display what approval means. Claude denies and continues; Codex ends the turn.

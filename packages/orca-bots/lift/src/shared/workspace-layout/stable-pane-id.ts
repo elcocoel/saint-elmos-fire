@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/workspace-layout/stable-pane-id.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/workspace-layout/stable-pane-id.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Use durable layout-leaf UUIDs across reloads, PTY env, hook IPC and retained rows; renderer numeric pane IDs are transient.

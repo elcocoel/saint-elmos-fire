@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/markdown/markdown-code-span-scanner.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/markdown/markdown-code-span-scanner.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import {
@@ -18,7 +18,7 @@ const INDENTED_CODE = /^(?: {4}| {0,3}\t)/
 const LEADING_WHITESPACE = /^[ \t]*/
 
 // Match marked’s block tags: div interrupts a paragraph, while br stays inline.
-const HTML_BLOCK_TAG =
+export const HTML_BLOCK_TAG =
   'address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul'
 
 const HEADING_OR_BREAK = '#{1,6}(?:\\s|$)|(?:-[\\t ]*){3,}$|(?:_[ \\t]*){3,}$|(?:\\*[ \\t]*){3,}$'

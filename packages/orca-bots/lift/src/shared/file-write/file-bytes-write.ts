@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/file-write/file-bytes-write.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/file-write/file-bytes-write.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Why a new method: older hosts only create binary files (`files.writeBase64` refuses to clobber).

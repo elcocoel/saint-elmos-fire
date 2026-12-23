@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/failures/agent-session-refusal-details.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/failures/agent-session-refusal-details.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Codes span situations with different next steps (cleared chat versus busy command). Name only a listed reason; otherwise omit it for the code fallback, as older hosts do.
@@ -81,6 +81,8 @@ export const AGENT_SESSION_REFUSAL_REASONS = {
     'savedConversationMissing',
     'claudeBackgroundSessionOwned',
     'notSignedIn',
+    /** agy hit a network error reaching Google while refreshing its saved OAuth login. */
+    'antigravityAuthUnreachable',
     /** The agent's CLI is not installed on the host that would run it. */
     'cliMissing',
     'historyTooLarge',

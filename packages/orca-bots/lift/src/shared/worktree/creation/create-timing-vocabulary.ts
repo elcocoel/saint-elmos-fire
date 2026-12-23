@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/worktree/creation/create-timing-vocabulary.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/worktree/creation/create-timing-vocabulary.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 /** Closed telemetry phases; never derive these from branch names, refs or paths. */
@@ -37,6 +37,8 @@ export const PREPARED_CHECKOUT_MISS_REASONS = [
   'wsl_distro_mismatch',
   'prepare_failed',
   'finalize_failed',
+  /** Git config has `includeIf.onbranch`, so a detached checkout may not match the target branch. */
+  'branch_config',
   'checkout_existing_branch',
   'sparse_checkout'
 ] as const

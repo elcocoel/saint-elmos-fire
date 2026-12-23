@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/file-search/mobile-file-content-search.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/file-search/mobile-file-content-search.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Why: earlier hosts refuse `files.search` from phones, so a phone searches file contents only with this.

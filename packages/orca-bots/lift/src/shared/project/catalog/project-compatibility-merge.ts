@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/project/catalog/project-compatibility-merge.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/project/catalog/project-compatibility-merge.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { Project, ProjectHostSetup, ProjectUpdateArgs } from '../project-types'
@@ -203,9 +203,8 @@ export function upsertProjectKeepingLocalName(
   repos: readonly Repo[]
 ): Project[] {
   const existing = projects.find((entry) => entry.id === project.id)
-  const sourceRepoIds = [...new Set([...(existing?.sourceRepoIds ?? []), ...project.sourceRepoIds])]
   const next = projectWithLocalHostRepoDisplayName(
-    { ...project, sourceRepoIds },
+    existing ? mergeProjectCompatibilityProject(existing, project) : project,
     getReposById(repos)
   )
   return existing

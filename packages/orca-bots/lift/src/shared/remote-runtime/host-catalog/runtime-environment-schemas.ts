@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/remote-runtime/host-catalog/runtime-environment-schemas.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/remote-runtime/host-catalog/runtime-environment-schemas.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { z } from 'zod'
@@ -93,6 +93,7 @@ export const PersistedRuntimeEnvironmentSchema = lazyZodSchema(() =>
     updatedAt: z.number().finite(),
     pairingRevision: z.number().finite().optional(),
     pairedDeviceId: z.string().min(1).optional(),
+    installationId: z.string().min(1).optional(),
     lastUsedAt: z.number().finite().nullable(),
     runtimeId: z.string().min(1).nullable(),
     source: RuntimeEnvironmentSourceSchema.optional(),

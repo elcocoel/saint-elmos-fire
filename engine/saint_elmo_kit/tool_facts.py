@@ -1,0 +1,97 @@
+"""What a tool call did, in the one form every bridge sends and Fire's chat draws.
+
+Two facts of a call go beside AHP's own fields:
+
+- the files it changes: ``_meta["saint-elmo/changes"]`` on the call (``chat/toolCallReady`` for an approval that shows
+  the change before the person answers, ``chat/toolCallComplete`` for what was changed), a list of
+  ``{path, kind: add|update|delete, patch, truncated?}`` with ``patch`` a unified diff;
+- what it printed: ``result.content`` text, bounded here. A cut one says so with ``_meta["saint-elmo/outputCut"]``.
+
+An app that hands over a ready patch uses ``patch_change``; one that hands over old and new text, ``text_change``.
+"""
+
+from __future__ import annotations
+
+import difflib
+
+CHANGES = "saint-elmo/changes"
+OUTPUT_CUT = "saint-elmo/outputCut"
+#: One file's patch, one call's files, and one call's patches together, in characters: a chat's state holds them.
+PATCH_MAX = 64_000
+FILES_MAX = 50
+CALL_MAX = 200_000
+#: What a call printed, as the chat keeps it. The rest stays with the app.
+OUTPUT_MAX = 8_000
+#: Past this many changed lines the lines in between are shown as replaced, not compared one by one.
+COMPARE_MAX = 3_000
+KINDS = ("add", "update", "delete")
+
+
+def _cut(patch: str, limit: int) -> tuple[str, bool]:
+    """The patch up to ``limit``, ended at a whole line."""
+    if len(patch) <= limit:
+        return patch, False
+    return patch[: patch.rfind("\n", 0, limit) + 1], True
+
+
+def _entry(path: str, kind: str, patch: str) -> dict:
+    head, cut = _cut(patch, PATCH_MAX)
+    return {"path": path, "kind": kind if kind in KINDS else "update", "patch": head, **({"truncated": True} if cut else {})}
+
+
+def _unified(before: str, after: str) -> str:
+    old, new = before.splitlines(), after.splitlines()
+    start = 0
+    while start < len(old) and start < len(new) and old[start] == new[start]:
+        start += 1
+    end = 0
+    while end < len(old) - start and end < len(new) - start and old[-1 - end] == new[-1 - end]:
+        end += 1
+    if len(old) - start - end + len(new) - start - end <= COMPARE_MAX:
+        return "\n".join(list(difflib.unified_diff(old, new, lineterm="", n=3))[2:]) + "\n" if old != new else ""
+    lead = max(0, start - 3)
+    tail = min(3, end)
+    gone, come = old[start:len(old) - end], new[start:len(new) - end]
+    lines = [*(" " + line for line in old[lead:start]), *("-" + line for line in gone), *("+" + line for line in come),
+             *(" " + line for line in old[len(old) - end:len(old) - end + tail])]
+    count = start - lead + tail
+    return "\n".join([f"@@ -{lead + 1},{len(gone) + count} +{lead + 1},{len(come) + count} @@", *lines]) + "\n"
+
+
+def text_change(path: str, before: str | None, after: str | None) -> dict | None:
+    """A change known by its old and new text (None: no such file); None when nothing changed."""
+    if not path or before == after:
+        return None
+    kind = "add" if before is None else "delete" if after is None else "update"
+    return _entry(path, kind, _unified(before or "", after or ""))
+
+
+def patch_change(path: str, kind: str, patch: str) -> dict | None:
+    """A change the app hands over as a patch. Codex sends an added or deleted file's bare text there instead."""
+    if not path:
+        return None
+    if kind in ("add", "delete") and not patch.lstrip().startswith(("@@", "--- ", "diff ")):
+        return text_change(path, None, patch) if kind == "add" else text_change(path, patch, None)
+    return _entry(path, kind, patch if patch.endswith("\n") or not patch else patch + "\n")
+
+
+def changes_meta(changes: list[dict | None]) -> dict:
+    """The call's ``_meta`` entry for its changes, bounded; {} when there are none."""
+    kept, room = [], CALL_MAX
+    for change in changes:
+        if change is None or len(kept) == FILES_MAX:
+            continue
+        patch, cut = _cut(change["patch"], room)
+        room -= len(patch)
+        kept.append({**change, "patch": patch, "truncated": True} if cut else change)
+    return {CHANGES: kept} if kept else {}
+
+
+def output(text: str) -> tuple[list[dict], dict]:
+    """What a call printed as its ``result.content``, and the call's ``_meta`` entry when it had to be cut."""
+    if not text:
+        return [], {}
+    return [{"type": "text", "text": text[:OUTPUT_MAX]}], {OUTPUT_CUT: True} if len(text) > OUTPUT_MAX else {}
+
+
+__all__ = ["CHANGES", "OUTPUT_CUT", "OUTPUT_MAX", "changes_meta", "output", "patch_change", "text_change"]

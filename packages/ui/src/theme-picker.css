@@ -17,7 +17,6 @@
 /* The chosen one: a soft fill and the name in semibold. */
 .fm-themes .fm-themes-choice[aria-checked='true'] { background: color-mix(in srgb, var(--text-primary) 8%, transparent); font-weight: var(--font-weight-semibold); }
 /* Fire's DM Sans comes in one weight, so semibold alone draws nothing: a hairline of the text's own colour gives it. */
-.fm-themes-choice[aria-checked='true'] .fm-theme-face-name { -webkit-text-stroke: 0.03em currentColor; } /* ui-gate-ok: a share of the letter, no length of the layout */
 /* The keys are here: a ring of its own, as an overlay takes a button's outline and shadow away (overlay.css, Focus). */
 .fm-themes-choice:focus-visible::after { position: absolute; inset: 0; border: var(--stroke) solid var(--text-secondary); border-radius: inherit; content: ""; pointer-events: none; }
 

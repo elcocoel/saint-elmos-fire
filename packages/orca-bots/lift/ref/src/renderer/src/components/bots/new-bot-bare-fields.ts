@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/new-bot-bare-fields.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/new-bot-bare-fields.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // New bot's borderless fields. The caret is their focus sign; while Tab moves focus the dialog is

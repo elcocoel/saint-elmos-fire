@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/ai-vault/scanning/ai-vault-scan-issue-copy.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/ai-vault/scanning/ai-vault-scan-issue-copy.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // One English table for Orca-authored Agent Session History scan copy: main builds the wire `message`, the renderer translates by code.

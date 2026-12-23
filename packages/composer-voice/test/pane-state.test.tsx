@@ -4,19 +4,26 @@
 // The watched pane (ChatFloor.tsx WatchedPane) now draws, from its own watch feed, Orca's queued cards and the approval
 // card as the live pane does, each acting on its own chat through the engine's card routes, and says its own errors.
 import assert from 'node:assert/strict';
+import { register } from 'node:module';
 import test from 'node:test';
 
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 
 import type { ChatQueue, ItemView, QueuedMessage } from '@elmo/orca-client/companion-api.ts';
-import {
+register(
+  'data:text/javascript,' +
+    encodeURIComponent(
+      "export async function load(url, context, next) { return url.endsWith('.css') ? { format: 'module', source: 'export default {};', shortCircuit: true } : next(url, context); }",
+    ),
+);
+const {
   answerWatchedApproval,
   PaneAttentionRow,
   WatchedPaneFoot,
   watchedApproval,
   WATCHED_QUEUE_FAILED,
-} from '../src/WatchedPaneState.tsx';
+} = await import('../src/WatchedPaneState.tsx');
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 (globalThis as Record<string, unknown>).document ??= { activeElement: null, body: null };

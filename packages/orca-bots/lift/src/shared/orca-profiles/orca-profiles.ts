@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/orca-profiles/orca-profiles.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/orca-profiles/orca-profiles.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import './constants'
@@ -39,6 +39,8 @@ export type OrcaProfileCloudSummary = {
     cloudProfileId: string
     mode: 'not_governed' | 'member' | 'off' | 'remind' | 'auto' | 'unknown'
   }
+  /** Persisted when a revoked/rejected session is cleared; cleared on sign-in or explicit sign-out. */
+  unexpectedSignoutEventId?: string
 }
 
 export type OrcaCloudOrgSummary = {

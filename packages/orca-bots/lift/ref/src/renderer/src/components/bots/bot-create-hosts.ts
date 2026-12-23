@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/bot-create-hosts.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/bot-create-hosts.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // The computers New bot can make a bot on, why the others can't yet, and whose Orca account each runs under.
@@ -9,7 +9,7 @@ import { translateHostDisplayLabel } from '@/runtime/hosts/display/execution-hos
 import { runtimeHostConnectionStateForEntry } from '@/runtime/hosts/connections/runtime-host-connection-state'
 import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { AppState } from '@/store/types'
 import type { RuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { BOTS_CREATE_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
@@ -188,15 +188,13 @@ export function useBotCreateHost(
   initialHostId?: ExecutionHostId,
   offerHost?: BotCreateHost
 ): BotCreateHostChoice {
-  const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
+  const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
   const runtimeStatusByEnvironmentId = useRuntimeStatusByEnvironmentId()
-  const sshTargetLabels = useAppStore((s) => s.sshTargetLabels)
-  const wslHostStatuses = useAppStore((s) => s.wslHostStatuses)
-  const settings = useAppStore((s) => s.settings?.hostSettingOverrides)
-  const ownEmail = useAppStore((s) =>
-    s.orcaProfileAuthStatus?.state === 'connected'
-      ? s.orcaProfileAuthStatus.cloud?.email
-      : undefined
+  const sshTargetLabels = useAppStoreKey('sshTargetLabels')
+  const wslHostStatuses = useAppStoreKey('wslHostStatuses')
+  const settings = useAppStoreKey('settings', (settings) => settings?.hostSettingOverrides)
+  const ownEmail = useAppStoreKey('orcaProfileAuthStatus', (orcaProfileAuthStatus) =>
+    orcaProfileAuthStatus?.state === 'connected' ? orcaProfileAuthStatus.cloud?.email : undefined
   )
   const onlyKey = only?.join('\n')
   const t = useTranslate()

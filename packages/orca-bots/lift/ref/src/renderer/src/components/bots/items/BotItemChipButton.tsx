@@ -1,4 +1,4 @@
-// Lifted from: orca src/renderer/src/components/bots/items/BotItemChipButton.tsx @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/renderer/src/components/bots/items/BotItemChipButton.tsx @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { useId, type ComponentProps, type ReactNode } from 'react'
@@ -17,7 +17,7 @@ export function BotItemChipButton({
 }: Omit<ComponentProps<'button'>, 'children'> & {
   icon: ReactNode
   label: string
-  suffix?: string | null
+  suffix?: ReactNode
   tip?: string
   /** False when a hover card on the chip already shows what the tooltip would; screen readers still
    *  hear the tip as the chip's description. */
@@ -36,9 +36,11 @@ export function BotItemChipButton({
       )}
     >
       <span className="flex size-3.5 shrink-0 items-center justify-center">{icon}</span>
-      <span className="min-w-0 truncate">{label}</span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
       {suffix ? (
-        <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">{suffix}</span>
+        <span className="whitespace-nowrap text-2xs tabular-nums text-muted-foreground">
+          {suffix}
+        </span>
       ) : null}
     </button>
   )

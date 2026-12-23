@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/agent-session/view/structured-agent-session-status-block.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/agent-session/view/structured-agent-session-status-block.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import {
@@ -117,7 +117,15 @@ export function structuredAgentSessionStatusBlock(
           harnessSwitch: {
             fromAgent: body.harnessSwitch.fromAgent,
             toAgent: body.harnessSwitch.toAgent,
-            ...(body.harnessSwitch.toModel ? { toModel: body.harnessSwitch.toModel } : {})
+            ...(body.harnessSwitch.fromModel ? { fromModel: body.harnessSwitch.fromModel } : {}),
+            ...(body.harnessSwitch.toModel ? { toModel: body.harnessSwitch.toModel } : {}),
+            ...(body.harnessSwitch.fromModelLabel
+              ? { fromModelLabel: body.harnessSwitch.fromModelLabel }
+              : {}),
+            ...(body.harnessSwitch.toModelLabel
+              ? { toModelLabel: body.harnessSwitch.toModelLabel }
+              : {}),
+            ...(body.harnessSwitch.changedBy ? { changedBy: body.harnessSwitch.changedBy } : {})
           }
         }
       : {}),

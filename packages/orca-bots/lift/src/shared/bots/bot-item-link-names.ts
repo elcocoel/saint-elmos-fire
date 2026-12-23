@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-item-link-names.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-item-link-names.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // A linked thing's short name, as an item's Links rows and chat lines show it: a GitHub PR or issue as

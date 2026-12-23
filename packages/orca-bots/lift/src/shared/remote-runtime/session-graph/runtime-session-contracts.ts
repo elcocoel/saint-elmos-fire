@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/remote-runtime/session-graph/runtime-session-contracts.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/remote-runtime/session-graph/runtime-session-contracts.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import type { BrowserPageInventoryEntry } from '../../browser/runtime/browser-page-inventory'
@@ -99,6 +99,10 @@ export type RuntimeStatus = {
   hostPlatform?: NodeJS.Platform
   /** Optional display name reported by the answering runtime. */
   machineName?: string
+  /** Set by headless Orca servers, fixed at startup; absent on desktops and older hosts. */
+  headlessServer?: true
+  /** Orchestration peer fingerprint of this runtime's persistent E2EE key, when available. */
+  peerFingerprint?: string
   /** Absent from older hosts and from hosts whose profile could not persist an installation id. */
   hostDescriptor?: RuntimeHostDescriptor
   terminalWindowsShell?: string | null

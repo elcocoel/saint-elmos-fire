@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/connector-webhook-contract.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/connector-webhook-contract.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // Mirror of cloud/packages/connector-contract/src/webhook-{names,matcher,messages}.ts for the machine

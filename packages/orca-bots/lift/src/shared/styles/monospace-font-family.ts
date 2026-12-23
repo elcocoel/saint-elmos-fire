@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/styles/monospace-font-family.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/styles/monospace-font-family.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 import { isPluginFontFamilyName } from '../plugins/contributions/plugin-font-contribution'

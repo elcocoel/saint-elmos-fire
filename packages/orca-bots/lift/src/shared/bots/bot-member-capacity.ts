@@ -1,4 +1,4 @@
-// Lifted from: orca src/shared/bots/bot-member-capacity.ts @ v1.4.310 (7c936cc5dd3f)
+// Lifted from: orca src/shared/bots/bot-member-capacity.ts @ v1.4.315 (6aa3a2aeef65)
 // Mode: verbatim
 // Modifications: none
 // How many people a bot takes: BOT_MAX_MEMBERS in all, and the cloud's limit per Linear workspace or
