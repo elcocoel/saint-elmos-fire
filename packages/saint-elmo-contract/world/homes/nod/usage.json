@@ -8,7 +8,7 @@
     "mode": "metrics", "metricPlacement": "center", "items": "metrics",
     "headline": {"primary": "spent", "supporting": ["limit", "forecast", "preparation-spent", "preparation-limit"]},
     "fields": {"title": "title", "state": "state", "category": "category", "note": "note", "expandable": "expandable"},
-    "row": {"id": ["id"], "title": "name", "value": {"field": "value", "unit": ""},
+    "row": {"id": ["id"], "title": "name", "value": {"field": "value", "unit": "", "unitField": "unit"},
       "display": "display", "machineValue": "machineValue"}
   }],
   "vocabulary": {"statuses": {}, "totals": []},

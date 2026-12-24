@@ -59,14 +59,20 @@ from claude_cli import (  # noqa: E402
     UserMessage,
 )
 from claude_cli import __version__ as SDK_VERSION  # noqa: E402
+import claude_usage  # noqa: E402
 from claude_world import SECTIONS, observe_catalog, observe_task, task_source_closed  # noqa: E402
+from claude_settings import ClaudeSettings  # noqa: E402
 from claude_sections import (  # noqa: E402
     agent_definitions, background_agent_groups, changes, checkpoints, cli_json, file_diff, journal, memory_files,
-    hook_scope, mcp_servers, plugin_rows, read_text, scheduled_tasks, settings_scopes, skill_definitions, task_view, usage_rows,
+    hook_scope, mcp_servers, plugin_rows, read_text, scheduled_tasks, skill_definitions, task_view,
 )
 
-from saint_elmo_kit import registry  # noqa: E402
+from saint_elmo_kit import find_text, helper_chats, registry  # noqa: E402
+from saint_elmo_kit import usage as usage_shape  # noqa: E402
+from saint_elmo_kit.chat_files import Disk, NewestFiles, listing  # noqa: E402
+from saint_elmo_kit.chat_list import BATCH, ROOM, ChatList, Lists, Row, first_words  # noqa: E402
 from saint_elmo_kit.kit_platform import unix_sockets  # noqa: E402
+from saint_elmo_kit.plain_error import app_reason  # noqa: E402
 from saint_elmo_kit.extension import reduce_any  # noqa: E402
 from saint_elmo_kit.retry import retry_part  # noqa: E402
 from saint_elmo_kit.tool_facts import changes_meta, output  # noqa: E402
@@ -109,12 +115,13 @@ BLOCKED = [CONFIG_DIR, Path.home() / ".claude", Path.home() / "Library" / "Keych
 # settings, archived). The bridge only reads them; the app is their only writer.
 from fire_engine import desktop_platform  # noqa: E402
 from fire_engine.desktop_platform import app_data
-from fire_engine import image_shrink, mcp_registration, window_mcp
+from fire_engine import acp_dialect, connection_features, image_shrink, mcp_registration, window_mcp
 from fire_engine.attachments import IMAGE_LIMITS
 from fire_engine.mcp_inventory import claude_managed_folder
 from fire_engine.store_watch import store_changes
 DESKTOP_SESSIONS = app_data("Claude") / "claude-code-sessions"
 IMAGE_TYPES = ("image/png", "image/jpeg", "image/gif", "image/webp")  # what Claude takes as an image
+LIMITS_EVERY_S = 15 * 60  # the plan's limits, asked again after a turn at most this often
 APP_CHECK_S = 15.0  # how often the Claude app's presence is looked at (a process check; its chats' files are watched)
 READ_ONLY_TURNS = 60  # turns kept from a window chat's transcript (newer ones keep arriving live)
 #: The chat earlier versions made by themselves when they connected: kept only where the person used it.
@@ -328,6 +335,7 @@ class Chat:
     outcome: str | None = None
     last_active: int = field(default_factory=now_ms)
     idle_timer: asyncio.TimerHandle | None = None
+    read_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     @property
     def session(self) -> str:
@@ -367,14 +375,23 @@ class WindowChat:
         return f"ahp-chat:/{self.sid}"
 
 
-def transcript_path(folder: Path, session: str) -> Path:
-    """Where Claude Code keeps a session's transcript (its own record; the bridge only reads it)."""
+#: The transcripts that aren't in the folder named after their chat's: session -> where one was found.
+ELSEWHERE: dict[str, Path] = {}
+
+
+def transcript_path(folder: Path, session: str, look: bool = True) -> Path:
+    """Where Claude Code keeps a session's transcript (its own record; the bridge only reads it). ``look``: in every project
+    folder there is, which takes a disk's time: never on the bridge's loop, where what was found before does."""
     path = CONFIG_DIR / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(folder)) / f"{session}.jsonl"
-    if not path.exists():
-        found = next(iter((CONFIG_DIR / "projects").glob(f"*/{session}.jsonl")), None)
-        if found is not None:
-            return found
-    return path
+    if path.exists():
+        return path
+    if look and session not in ELSEWHERE:
+        with contextlib.suppress(OSError), os.scandir(CONFIG_DIR / "projects") as folders:
+            for entry in folders:  # asked for by name in each: a folder can have any number of others
+                if (found := Path(entry.path) / f"{session}.jsonl").is_file():
+                    ELSEWHERE[session] = found
+                    break
+    return ELSEWHERE.get(session, path)
 
 
 def git_root(folder: Path) -> Path | None:
@@ -408,19 +425,24 @@ class ClaudeCodeHome:
         self.cli = cli
         self.version = version
         self.models: list[dict] = FALLBACK_MODELS
+        self.output_styles: list[str] = []
+        self.settings_lock = asyncio.Lock()
+        self.commands: list[dict] = []  # its "/" commands as Claude Code listed them when it started
+        self.kept_queues: dict[str, list] = {}  # chat -> what waited in its queue when Fire closed, until it is added
         self.windows: dict | None = None  # model -> its context window (WINDOWS_FILE), read once
         self.chats: dict[str, Chat] = {}  # chat URI -> Chat (the chats this bridge hosts and writes)
         self.window: dict[str, WindowChat] = {}  # chat URI -> the Claude app's and terminals' own chats, followed
-        self._terminal_cache: dict[Path, tuple[float, dict | None]] = {}
-        self._desktop_cache: dict[Path, dict] = {}
         self._quiet_deadlines: dict[str, asyncio.TimerHandle] = {}
-        self._pending_windows: set[str] = set()
         self.uploads: dict[str, tuple[str, bytearray]] = {}
         self._external: asyncio.Task | None = None
         self.plugin_lock = asyncio.Lock()
         self.rate_limits: dict[str, dict] = {}  # Claude Code's rate-limit windows, as its stream last reported them
         self.rate_read_at: int | None = None
+        self.plan: str | None = None
+        self.limits_asked: float | None = None
         self.app_reachable: bool | None = None  # whether the Claude app (the window's chats' writer) is running
+        self.lists, self.disk = Lists(host, self._list_of), Disk()
+        self.terminals, self.desktop, self.archived = self._read_lists()
         host.on_dispatch = self.on_dispatch
         host.on_connected = self._on_connected
         host.snapshot_view = self.snapshot_view
@@ -441,21 +463,13 @@ class ClaudeCodeHome:
             "x-saint-elmo/attachmentUploadAbort": self.x_upload_abort,
             "x-saint-elmo/accountUsage": self.x_account_usage, "x-saint-elmo/crew": self.x_crew,
             "x-saint-elmo/reveal": self.x_reveal, "x-saint-elmo/world": self.x_world,
+            "x-saint-elmo/composerPrompts": self.x_composer_prompts,
             "x-saint-elmo/diff": self.x_section_diff, "x-saint-elmo/memory": self.x_section_memory,
-            "x-saint-elmo/plugin": self.x_section_plugin, mcp_registration.NATIVE_METHOD: self.register_mcp,
+            "x-saint-elmo/plugin": self.x_section_plugin, "x-saint-elmo/settings": self.x_section_settings, mcp_registration.NATIVE_METHOD: self.register_mcp,
         }.items():
             host.requests[name] = fn
 
     # ── the profile ──────────────────────────────────────────────────────────
-
-    CAPABILITIES = ["models", "steer", "queueEdit", "queuePause", "questions", "start", "closeReopen", "handoff", "olderHistory",
-                    "outline", "attachments", "attachmentUpload", "files", "search", "git", "backgroundWork", "usage",
-                    "workspaces", "statusWords", "agentRef", "where", "rename", "accountUsage", "homeState", "pace",
-                    "crew", "reveal"]
-    NOT_OFFERED = {
-        "items": "The chats are shown from AHP's own parts (text, tool calls, approvals, questions); Claude Code has "
-                 "no rows of Orca's kind to pass on beside them.",
-    }
 
     async def register_mcp(self, _conn, params):
         folders = {chat.folder for chat in self._listed()}
@@ -470,7 +484,7 @@ class ClaudeCodeHome:
     def profile(self) -> dict:
         return {"profile": "saint-elmo/1.0",
                 "home": {"id": self.home_id, "name": "Claude Code", "agent": AGENT, "version": self.version},
-                "capabilities": list(self.CAPABILITIES), "notOffered": dict(self.NOT_OFFERED),
+                **connection_features.offers(connection_features.load(Path(__file__).with_name("features.json"))),
                 # every chat it starts or resumes gets --mcp-config with Fire's window (window_mcp.claude_args)
                 "windowTools": True,
                 "sections": SECTIONS, "world": 1, "userWritesOnly": True,
@@ -503,10 +517,9 @@ class ClaudeCodeHome:
                 current = getattr(chat, "client", None)
                 if current:
                     with contextlib.suppress(CLIError, TimeoutError):
-                        live = await current.session_usage()
-                windows = live.get("rate_limits") or self.rate_limits
-                records = journal(transcript_path(chat.folder, chat.cli_session))
-                found = await asyncio.to_thread(lambda: list(usage_rows(chat_id, records, live.get("session") or {}, windows)))
+                        live = await self._ask_limits(current)
+                found = await asyncio.to_thread(lambda: list(claude_usage.usage_rows(
+                    chat_id, journal(transcript_path(chat.folder, chat.cli_session)), live.get("session") or {})))
                 rows.extend({"kind": "sessionUsage", "id": f"{chat_id}:{key}", "fields": fields} for key, fields in found)
         workspace = params.get("workspace")
         folder = self.section_folder(workspace) if workspace else None
@@ -524,10 +537,10 @@ class ClaudeCodeHome:
                 with contextlib.suppress(CLIError, TimeoutError):
                     runtime = await (current.hooks_listing() if hooks else current.effective_settings())
             if hooks:
-                found = [("hooks", await asyncio.to_thread(hook_scope, CONFIG_DIR, folder, runtime))]
+                rows.append({"kind": kind, "id": f"{self.home_id}~hooks",
+                             "fields": await asyncio.to_thread(hook_scope, CONFIG_DIR, folder, runtime)})
             else:
-                found = await asyncio.to_thread(lambda: list(settings_scopes(CONFIG_DIR, folder, runtime)))
-            rows.extend({"kind": kind, "id": f"{self.home_id}~{key}", "fields": fields} for key, fields in found)
+                rows.extend(await asyncio.to_thread(lambda: [row for row, _ in self.section_settings(folder, runtime).rows()]))
         if "mcpServer" in kinds:
             observed = self.section_catalog(folder).get("mcp_servers", [])
             current = self.section_client(folder)
@@ -585,6 +598,31 @@ class ClaudeCodeHome:
         latest = max(candidates, key=lambda chat: chat.last_active, default=None)
         return latest.client if latest else None
 
+    def section_settings(self, folder: Path | None, runtime: dict | None = None) -> ClaudeSettings:
+        # "Default" isn't a model to keep: a setting taken back to its default says the same.
+        options = {"model": [{"value": model["value"], "label": model.get("displayName") or model["value"]}
+                             for model in self.models if model["value"] != "default"],
+                   "outputStyle": [{"value": style, "label": style[:1].upper() + style[1:]} for style in self.output_styles]}
+        return ClaudeSettings(CONFIG_DIR, folder, MANAGED_SETTINGS, runtime=runtime, options=options)
+
+    async def x_section_settings(self, conn: Conn, params: dict) -> dict:
+        """The user's own change to a setting. An agent never reaches this (settings.claude.update is `userOnly`)."""
+        place = (params.get("target") or "").removeprefix(f"{self.home_id}~").partition(":")[2]
+        folder = self.section_folder(f"{self.home_id}~{place}") if place else None
+        if place and folder is None:
+            raise RpcError(INVALID_PARAMS, "Choose settings of a workspace that is open here.")
+        runtime = {}
+        current = self.section_client(folder)
+        if current:
+            with contextlib.suppress(CLIError, TimeoutError):
+                runtime = await current.effective_settings()
+        async with self.settings_lock:
+            try:
+                settings = await asyncio.to_thread(self.section_settings, folder, runtime)
+                return await settings.update(params, self.cli, self.check_folder)
+            except (ValueError, OSError, TimeoutError) as exc:
+                raise RpcError(CONFLICT, app_reason(getattr(exc, "said", None), "Claude Code did not confirm the change."), {"status": 409}) from exc
+
     async def x_section_plugin(self, conn: Conn, params: dict) -> dict:
         args = params.get("arguments") or {}
         ident = (params.get("target") or "").removeprefix(f"{self.home_id}~installed:user:")
@@ -593,6 +631,7 @@ class ClaudeCodeHome:
                 or type(enabled) is not bool or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9._-]*", ident)
                 or params.get("target") != f"{self.home_id}~installed:user:{ident}"):
             raise RpcError(INVALID_PARAMS, "Choose an installed user plugin.")
+        said = None
         try:
             async with self.plugin_lock:
                 async def installed():
@@ -608,9 +647,9 @@ class ClaudeCodeHome:
                 after = await installed()
                 if after is not None and after.get("enabled") is enabled:
                     return {"saved": True, "enabled": enabled}
-        except (ValueError, OSError, TimeoutError):
-            pass
-        raise RpcError(CONFLICT, "Claude Code did not confirm the plugin state.")
+        except (ValueError, OSError, TimeoutError) as exc:
+            said = getattr(exc, "said", None)
+        raise RpcError(CONFLICT, app_reason(said, "Claude Code did not confirm the plugin state."))
 
     async def x_section_memory(self, conn: Conn, params: dict) -> dict:
         args = params.get("arguments") or {}
@@ -669,6 +708,8 @@ class ClaudeCodeHome:
             models = [m for m in info.get("models") or [] if m.get("value")]
             if models:
                 self.models = models
+            self.commands = info.get("commands") or []
+            self.output_styles = [style for style in info.get("available_output_styles") or [] if isinstance(style, str) and style]
             self.version = info.get("claude_code_version") or self.version
         except Exception as exc:
             raise RuntimeError("Claude Code could not initialize its local connection.") from exc
@@ -676,16 +717,31 @@ class ClaudeCodeHome:
             self._stop_client(probe)
         self.host.add_channel(ROOT, self.root_state())
         for chat in self.load_hosted():
-            if not self._made_unused(chat):
-                self.add_chat(chat)
+            if not await self._made_unused(chat):
+                self.add_chat(chat, later=True)
         self.save_hosted()
+        self.host.spawn(self._read_own())
         self._external = self.host.spawn(self._follow_external())
 
-    @staticmethod
-    def _made_unused(chat: Chat) -> bool:
+    async def _read_own(self) -> None:
+        """What was said in the chats Fire has here, from Claude Code's own transcripts: the last written first."""
+        def written(chat):
+            with contextlib.suppress(OSError):
+                return transcript_path(chat.folder, chat.cli_session).stat().st_mtime
+            return 0
+        chats = [chat for chat in self.chats.values() if chat.chat in self.lists.unread]
+        for _, chat in sorted(await asyncio.to_thread(lambda: [(-written(chat), chat) for chat in chats]), key=lambda one: one[0]):
+            with contextlib.suppress(Exception):  # it is read again when it is opened
+                await self._read_words(chat)
+
+    async def _made_unused(self, chat: Chat) -> bool:
         """The chat an earlier version of Fire made by itself, and nobody used: no message, no name, not closed."""
-        return (chat.sid == TALK_CHAT and chat.title == TALK_TITLE and not chat.has_history and not chat.closed
-                and not chat.shared and not transcript_path(chat.folder, chat.cli_session).exists())
+        if chat.sid != TALK_CHAT or chat.title != TALK_TITLE or chat.has_history or chat.closed or chat.shared:
+            return False
+        looked = self.disk.run("transcript", lambda: transcript_path(chat.folder, chat.cli_session).exists())
+        with contextlib.suppress(TimeoutError):
+            return not await asyncio.wait_for(looked, 5)
+        return False  # it can't tell: the chat stays
 
     # ── persistence of hosted chats (the bridge's own record; the transcripts are Claude Code's) ──────────────────
 
@@ -705,12 +761,19 @@ class ClaudeCodeHome:
             folder = Path(row.get("folder") or "")
             if not row.get("sid") or not folder.is_dir():
                 continue
+            if row.get("queue"):
+                self.kept_queues[row["sid"]] = row["queue"]
             settings = {**{"model": "default", "effort": "default", "permissions": "default"}, **(row.get("settings") or {})}
             if migrate and settings["permissions"] == "default":
                 settings["permissions"] = users_permission_default(folder)
-            out.append(Chat(row["sid"], row.get("title") or "Claude Code chat", folder, row.get("cliSession") or row["sid"],
-                            settings, created_at=row.get("createdAt") or now_iso(), has_history=bool(row.get("hasHistory")),
-                            closed=bool(row.get("closed")), shared=bool(row.get("shared"))))
+            session = row.get("cliSession") or row["sid"]
+            # its first answer may have been cut off as Fire closed: Claude Code's own file has the message
+            said = transcript_path(folder, session, look=False)
+            told = bool(row.get("hasHistory")) or said.exists()
+            used = row.get("lastActive") or (told and said.exists() and int(said.stat().st_mtime * 1000))
+            out.append(Chat(row["sid"], row.get("title") or "Claude Code chat", folder, session,
+                            settings, created_at=row.get("createdAt") or now_iso(), has_history=told,
+                            closed=bool(row.get("closed")), shared=bool(row.get("shared")), last_active=used or now_ms()))
         return out
 
     def context_window(self, model: str | None) -> int | None:
@@ -724,10 +787,15 @@ class ClaudeCodeHome:
             WINDOWS_FILE.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             registry.write_private_json(WINDOWS_FILE, self.windows)
 
-    def save_hosted(self) -> None:
+    def save_hosted(self, *, closing: bool = False) -> None:
+        """``closing``: Fire closes, so what still waits in each chat's queue is kept too."""
+        def waiting(chat):
+            items = self.state(chat).get("queuedMessages") if closing and chat.chat in self.host.states else None
+            return {"queue": [{**item, "kind": "queued"} for item in items]} if items else {}
+
         rows = [{"sid": c.sid, "title": c.title, "folder": str(c.folder), "cliSession": c.cli_session,
-                 "settings": c.settings, "createdAt": c.created_at, "hasHistory": c.has_history, "closed": c.closed,
-                 **({"shared": True} if c.shared else {})}
+                 "settings": c.settings, "createdAt": c.created_at, "lastActive": c.last_active, "hasHistory": c.has_history, "closed": c.closed,
+                 **({"shared": True} if c.shared else {}), **waiting(c)}
                 for c in self.chats.values() if not c.check]
         STATE_FILE.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         registry.write_private_json(STATE_FILE, rows)  # type: ignore[arg-type]
@@ -741,47 +809,52 @@ class ClaudeCodeHome:
         fields = {}
         if branch := git_branch(git_root(chat.folder)):
             fields["sessionBranch"] = branch
-        path = chat.reader.path if isinstance(chat, WindowChat) else transcript_path(chat.folder, chat.cli_session)
+        path = chat.reader.path if isinstance(chat, WindowChat) else transcript_path(chat.folder, chat.cli_session, look=False)
         with contextlib.suppress(OSError):
             size = path.stat().st_size
             fields["transcriptSize"] = (f"{size / (1024 ** 2):.1f}MB" if size >= 1024 ** 2
                                         else f"{size / 1024:.1f}KB" if size >= 1024 else f"{size}B")
         return fields
 
+    def _commands(self, chat: Chat | WindowChat) -> list[dict]:
+        """Claude Code's "/" commands in this chat: its own list once it ran here, before that the one Claude Code started with."""
+        meta = (self.host.states.get(chat.session) or {}).get("_meta") or {}
+        return (meta.get("saint-elmo/catalog") or {}).get("commands") or self.commands
+
+    def _has_commands(self, chat: Chat | WindowChat) -> dict:
+        return {"composerPrompts": True} if self._commands(chat) else {}
+
+    def _observe_catalog(self, chat: Chat, payload: dict) -> None:
+        observe_catalog(self.host, chat.session, payload)
+        if chat.session in self.host.sessions:
+            self.host.update_session(chat.session, {"_meta": {"saint-elmo/tree": self._summary(chat)["_meta"]["saint-elmo/tree"]}})
+
     def _summary(self, chat: Chat) -> dict:
         project = self._project(chat.folder)
         meta = {"saint-elmo/tree": {"workspace": str(chat.folder), "workspaceKind": "cwd", "background": False, "outcome": chat.outcome,
-                                   "lastActiveAt": chat.last_active, "selectable": True},
+                                   "lastActiveAt": chat.last_active, "selectable": True, **self._has_commands(chat)},
                 "saint-elmo/status": chat.status_word,
                 "saint-elmo/resume": self._resume_meta(chat),
                 "saint-elmo/agentRef": {"agent": AGENT, "id": chat.cli_session, "key": "session_id", "transport": "stream-json"}}
         return {"resource": chat.session, "provider": AGENT, "title": chat.title, "status": chat.status_bits,
-                "createdAt": chat.created_at, "modifiedAt": now_iso(), "workingDirectories": [file_uri(chat.folder)],
+                "createdAt": chat.created_at, "modifiedAt": iso(chat.last_active / 1000), "workingDirectories": [file_uri(chat.folder)],
                 "project": {"uri": file_uri(project), "displayName": project.name}, "_meta": meta}
 
-    def add_chat(self, chat: Chat, *, lifecycle: str = "ready") -> None:
+    def add_chat(self, chat: Chat, *, lifecycle: str = "ready", later: bool = False) -> None:
+        """``later``: what was said in it is still to be read (``_read_words``)."""
         self.chats[chat.chat] = chat
-        stamp = now_iso()
+        stamp = iso(chat.last_active / 1000)
         project = self._project(chat.folder)
         summary = {"resource": chat.chat, "title": chat.title, "status": chat.status_bits, "modifiedAt": stamp,
                    "interactivity": "full", "workingDirectories": [file_uri(chat.folder)]}
         state = {**summary, "turns": [], "config": {"schema": self.config_schema(), "values": dict(chat.settings)},
                  "_meta": {"saint-elmo/queue": self._queue_meta(chat, [])}}
-        if chat.has_history and not chat.check:
-            # its history after a restart: from Claude Code's own transcript, through AHP's reducers
-            reader = TranscriptReader(transcript_path(chat.folder, chat.cli_session), describe_tool, self.context_window)
-            actions = reader.read_new()
-            if reader.turn is not None:  # a turn cut off by the bridge's own stop
-                actions += reader._end("cancelled")
-            if chat.shared:
-                reader.skip_own, chat.follower = True, reader
-            state = self._built(chat.chat, state, actions)
-            if state["turns"]:
-                last = state["turns"][-1].get("state")
-                chat.outcome = {"complete": "success", "cancelled": "cancelled", "error": "failure"}.get(last)
-            chat.status_bits = state["status"]
-            chat.status_word = "done" if state["turns"] else "idle"
-            summary["status"] = chat.status_bits
+        if waiting := self.kept_queues.pop(chat.sid, None):  # Fire closed before they went: the user sends them on
+            chat.paused = "cancelled"
+            state.update(queuedMessages=waiting, _meta={"saint-elmo/queue": self._queue_meta(chat, waiting)})
+        if later and chat.has_history and not chat.check:
+            for channel in (chat.chat, chat.session):
+                self.lists.unread[channel] = lambda: self._read_words(chat)
         self.host.add_channel(chat.chat, state)
         self.host.add_channel(chat.session, {
             "provider": AGENT, "title": chat.title, "status": chat.status_bits, "lifecycle": lifecycle,
@@ -791,6 +864,34 @@ class ClaudeCodeHome:
         self.host.add_session(self._summary(chat))
         if chat.closed:
             self.host.emit(chat.chat, {"type": "chat/isArchivedChanged", "isArchived": True})
+
+    async def _read_words(self, chat: Chat) -> None:
+        """A chat's history after a restart: from Claude Code's own transcript, through AHP's reducers."""
+        async with chat.read_lock:
+            if chat.chat not in self.lists.unread:
+                return
+            state = self.state(chat)
+
+            def read():
+                reader = TranscriptReader(transcript_path(chat.folder, chat.cli_session), describe_tool, self.context_window)
+                actions = reader.read_new()
+                if reader.turn is not None:  # the last turn: Claude Code ended it, or the bridge's own stop cut it off
+                    actions += reader._end("complete" if reader.turn["pendingEnd"] else "cancelled")
+                return reader, self._built(chat.chat, state, actions)
+            reader, built = await asyncio.to_thread(read)
+            if self.chats.get(chat.chat) is not chat:
+                return
+            if chat.shared:
+                reader.skip_own, chat.follower = True, reader
+            shown = self.state(chat)
+            self.host.states[chat.chat] = {**{key: value for key, value in built.items() if key != "queuedMessages"}, **{
+                key: shown[key] for key in ("title", "config", "_meta", "queuedMessages") if key in shown}}
+            if built["turns"]:
+                chat.outcome = {"complete": "success", "cancelled": "cancelled", "error": "failure"}.get(built["turns"][-1].get("state"))
+            for channel in (chat.chat, chat.session):
+                self.lists.unread.pop(channel, None)
+            self._sync_status(chat, used=False)
+            self.host.update_session(chat.session, {"_meta": self._summary(chat)["_meta"]})
 
     @staticmethod
     def _built(channel: str, state: dict, actions: list[dict], keep: int | None = None) -> dict:
@@ -811,26 +912,76 @@ class ClaudeCodeHome:
 
     # ── the Claude app's own chats (its window), read-only ──────────────────
 
-    def _terminal_meta(self, paths: set[Path] | None = None) -> list[tuple[Path, dict]]:
+    def _read_lists(self) -> tuple[ChatList, ChatList, ChatList]:
+        """The Claude app's and the terminals' own chats, from their plain files, the last written first and the archived ones
+        after the others: neither has a list of them to ask for."""
+        def journals():
+            with contextlib.suppress(OSError), os.scandir(CONFIG_DIR / "projects") as folders:
+                for folder in [entry.path for entry in folders if entry.is_dir()]:
+                    yield from listing(folder, lambda name: name.endswith(".jsonl"))
+
+        def metas():
+            for folder in DESKTOP_SESSIONS.glob("*/*"):
+                yield from listing(folder, lambda name: name.startswith("local_") and name.endswith(".json"))
+
+        def pages(files, read):
+            async def page(before):
+                rows: list[Row] = []
+                for _ in range(400):  # most files can be other programs' sessions: theirs to show
+                    found, before = await files.page(before)
+                    rows += await files.disk.run("read", lambda: [row for one in found if (row := read(*one)) is not None])
+                    if before is None or len(rows) >= BATCH:
+                        break
+                return rows, before
+            return page
+
+        def chats(name, files, read, ending, **which) -> ChatList:
+            async def one(key):
+                found = await files.named(lambda name: name == key + ending)
+                return await files.disk.run("one", read, *found) if found else None
+
+            async def search(words, limit):
+                return await files.having(words, read, lambda row: row.text, limit)
+
+            return self.lists.add(ChatList(name, pages(files, read), self._show_windows, drop=self._drop_window, stays=self._stays,
+                                           search=search, one=one, told=True, answer=120, **which))
+
+        records = NewestFiles(metas)
+        terminals = chats("Claude Code", NewestFiles(journals), self._terminal_row, ".jsonl")
+        desktop = chats("the Claude app", records, lambda when, path: self._desktop_row(when, path, False), ".json")
+        return terminals, desktop, chats("the Claude app's archive", records, lambda when, path: self._desktop_row(when, path, True),
+                                         ".json", after=desktop)
+
+    def _list_of(self, channel: str):
+        key = channel.partition(":/")[2]
+        return (self.desktop if key.startswith("local_") else self.terminals), key
+
+    def _stays(self, key: str) -> bool:
+        window = self.window.get(f"ahp-chat:/{key}")
+        return window is None or window.status_word in ("working", "blocked") or self.host.in_use(window.chat, window.session)
+
+    def _terminal_row(self, when: int, path: Path) -> Row | None:
         """Claude Code's terminal sessions (``claude`` run in a terminal: entrypoint ``cli`` in its transcript), shaped
         as the Claude app's records are. Other programs' SDK sessions (Orca's, scripts') are theirs to show."""
-        if paths is None:
-            paths = set((CONFIG_DIR / "projects").glob("*/*.jsonl"))
-            for outdated in self._terminal_cache.keys() - paths:
-                del self._terminal_cache[outdated]
-        for path in paths:
-            try:
-                stat = path.stat()
-            except OSError:
-                self._terminal_cache.pop(path, None)
-                continue
-            mtime = stat.st_mtime
-            cached = self._terminal_cache.get(path)
-            if cached is None or cached[0] != mtime:
-                cached = (mtime, self._terminal_record(path, mtime))
-                self._terminal_cache[path] = cached
-        return [(path, {**row, "lastActivityAt": int(mtime * 1000)})
-                for path, (mtime, row) in self._terminal_cache.items() if row is not None]
+        meta = self._terminal_record(path, when / 1e9)
+        if meta is None:
+            return None
+        first, spoken = meta.pop("first"), meta.pop("spoken")
+        return self._window_row(when, path, {**meta, "lastActivityAt": when // 1_000_000})._replace(first=first, spoken=spoken)
+
+    def _desktop_row(self, when: int, path: Path, archived: bool) -> Row | None:
+        try:
+            meta = json.loads(path.read_text())
+        except (OSError, ValueError):
+            return None
+        if not isinstance(meta, dict) or bool(meta.get("isArchived")) != archived or not meta.get("sessionId") or not (
+                meta.get("cliSessionId") or meta.get("lastAssistantCliSessionId")):
+            return None
+        return self._window_row(when, path, meta)
+
+    @staticmethod
+    def _window_row(when: int, path: Path, meta: dict) -> Row:
+        return Row(meta["sessionId"], when, (path, meta), said=bool(meta.get("isArchived")), text=str(meta.get("title") or ""))
 
     @staticmethod
     def _terminal_record(path: Path, mtime: float) -> dict | None:
@@ -848,42 +999,30 @@ class ClaudeCodeHome:
                     session = entry.get("sessionId") or path.stem
                     if not re.fullmatch(r"[A-Za-z0-9_.-]{1,160}", session):
                         return None
+                    text = text_of((entry.get("message") or {}).get("content"))
+                    while re.match(r"\s*<([\w-]+)[^>]*>.*?</\1>", text, flags=re.S):
+                        text = re.sub(r"^\s*<([\w-]+)[^>]*>.*?</\1>", "", text, count=1, flags=re.S)
                     # its title: Claude Code's own (the last ai-title or custom-title line), else the first prompt
-                    title = None
+                    title, may_be_a_run, said = None, helper_chats.may_be_a_run(text), ["user"]
                     for line in fh:
+                        if may_be_a_run and len(said) <= helper_chats.RUN_MESSAGES:
+                            with contextlib.suppress(ValueError, AttributeError):
+                                row = json.loads(line)
+                                if row.get("type") in ("user", "assistant") and not row.get("isMeta") and text_of(
+                                        (row.get("message") or {}).get("content")).strip():
+                                    said.append(row["type"])
                         if '"ai-title"' in line or '"custom-title"' in line:
                             with contextlib.suppress(ValueError, AttributeError):
                                 row = json.loads(line)
                                 title = row.get("customTitle") or row.get("aiTitle") or title
-                    text = text_of((entry.get("message") or {}).get("content"))
-                    while re.match(r"\s*<([\w-]+)[^>]*>.*?</\1>", text, flags=re.S):
-                        text = re.sub(r"^\s*<([\w-]+)[^>]*>.*?</\1>", "", text, count=1, flags=re.S)
                     first = next((ln.strip() for ln in text.splitlines() if ln.strip()), "")
                     return {"sessionId": session, "cliSessionId": session, "cwd": entry["cwd"], "terminal": True,
                             "title": (title or first or "Claude Code in a terminal")[:80],
-                            "createdAt": int(epoch(entry.get("timestamp")) * 1000)}
+                            "createdAt": int(epoch(entry.get("timestamp")) * 1000), "first": text.strip()[:60],
+                            "spoken": (said.count("user"), len(said))}
         except OSError:
             return None
         return None
-
-    def _window_meta(self, terminal: set[Path] | None = None,
-                     desktop: set[Path] | None = None) -> list[tuple[Path, dict]]:
-        out = self._terminal_meta(terminal)
-        if desktop is None:
-            desktop = set(DESKTOP_SESSIONS.glob("*/*/local_*.json"))
-            for outdated in self._desktop_cache.keys() - desktop:
-                del self._desktop_cache[outdated]
-        for path in desktop:
-            try:
-                meta = json.loads(path.read_text())
-            except (OSError, ValueError):
-                if not path.exists():
-                    self._desktop_cache.pop(path, None)
-                continue
-            if isinstance(meta, dict) and meta.get("sessionId") and (meta.get("cliSessionId") or
-                                                                     meta.get("lastAssistantCliSessionId")):
-                self._desktop_cache[path] = meta
-        return out + list(self._desktop_cache.items())
 
     @staticmethod
     def _app_idle(meta: dict) -> bool | None:
@@ -920,65 +1059,52 @@ class ClaudeCodeHome:
             "effort": {"type": "string", "title": "Effort", "chatMutable": False},
             "permissions": {"type": "string", "title": "Permissions", "chatMutable": False}}}
 
-    def scan_window(self, terminal: set[Path] | None = None, desktop: set[Path] | None = None) -> None:
-        """The Claude app's list of chats: add new ones, follow renames and archiving, drop deleted ones."""
+    async def _show_windows(self, found: list[tuple[Path, dict]]) -> None:
+        """Some of the Claude app's or the terminals' chats: new ones shown, renames and archiving followed. A long session's
+        history takes seconds to read: off the bridge's loop, each shown as it is ready."""
         hosted = {c.cli_session for c in self.chats.values()}
-        seen = set()
-        for path, meta in self._window_meta(terminal, desktop):
-            sid = meta["sessionId"]
-            uri = f"ahp-chat:/{sid}"
-            cli = meta.get("cliSessionId") or meta.get("lastAssistantCliSessionId")
+        for path, meta in found:
+            sid, cli = meta["sessionId"], meta.get("cliSessionId") or meta.get("lastAssistantCliSessionId")
+            window = self.window.get(f"ahp-chat:/{sid}")
             if cli in hosted:
+                self._drop_window(sid)  # it goes on here now: that is its row
                 continue
-            seen.add(uri)
-            w = self.window.get(uri)
-            if w is None and meta.get("terminal"):  # built off the loop, so the bridge keeps answering
-                if sid not in self._pending_windows:
-                    self._pending_windows.add(sid)
-                    self.host.spawn(self._add_window_later(path, meta))
+            if window is not None:
+                self._update_window(window, meta)
                 continue
-            if w is None:
-                try:
-                    self._add_window(path, meta)
-                except Exception:  # noqa: BLE001
-                    logger.exception("could not show the Claude app's chat %s", sid)
-                continue
-            w.app_idle = self._app_idle(meta)
-            title = meta.get("title") or w.title
-            if title != w.title:
-                w.title = title
-                self.host.emit(w.session, {"type": "session/titleChanged", "title": title})
-                self.host.emit(w.session, {"type": "session/chatUpdated", "chat": w.chat, "changes": {"title": title}})
-                self.host.update_session(w.session, {"title": title})
-            archived = bool(meta.get("isArchived"))
-            if archived != w.archived:
-                w.archived = archived
-                self.host.emit(w.chat, {"type": "chat/isArchivedChanged", "isArchived": archived})
-                self._sync_window(w, force=True)
-            settings = self._window_settings(meta)
-            if settings and settings != w.settings:
-                w.settings = settings
-                self.host.emit(w.chat, {"type": "chat/configChanged", "config": self._adopted_settings(w)})
-        for uri in [u for u in self.window if u not in seen]:
-            w = self.window.pop(uri)
-            self._arm_quiet(w.chat)
-            self.host.remove_channel(w.chat)
-            self.host.remove_channel(w.session)
-            self.host.remove_session(w.session)
+            try:
+                built = await asyncio.to_thread(self._prepare_window, path, meta)
+                if built[0].chat not in self.window and built[0].chat not in self.chats:
+                    self._install_window(*built)
+            except Exception:  # noqa: BLE001
+                logger.exception("could not show the session %s", sid)
 
-    def _add_window(self, path: Path, meta: dict) -> None:
-        self._install_window(*self._prepare_window(path, meta))
+    def _update_window(self, w: WindowChat, meta: dict) -> None:
+        w.app_idle = self._app_idle(meta)
+        title = meta.get("title") or w.title
+        if title != w.title:
+            w.title = title
+            self.host.emit(w.session, {"type": "session/titleChanged", "title": title})
+            self.host.emit(w.session, {"type": "session/chatUpdated", "chat": w.chat, "changes": {"title": title}})
+            self.host.update_session(w.session, {"title": title})
+        archived = bool(meta.get("isArchived"))
+        if archived != w.archived:
+            w.archived = archived
+            self.host.emit(w.chat, {"type": "chat/isArchivedChanged", "isArchived": archived})
+            self._sync_window(w, force=True)
+        settings = self._window_settings(meta)
+        if settings and settings != w.settings:
+            w.settings = settings
+            self.host.emit(w.chat, {"type": "chat/configChanged", "config": self._adopted_settings(w)})
 
-    async def _add_window_later(self, path: Path, meta: dict) -> None:
-        """A terminal session, built off the bridge's loop (a long session's history takes seconds to read)."""
-        try:
-            built = await asyncio.to_thread(self._prepare_window, path, meta)
-            if built[0].chat not in self.window and built[0].chat not in self.chats:
-                self._install_window(*built)
-        except Exception:  # noqa: BLE001
-            logger.exception("could not show the terminal session %s", meta.get("sessionId"))
-        finally:
-            self._pending_windows.discard(meta.get("sessionId"))
+    def _drop_window(self, sid: str) -> None:
+        w = self.window.pop(f"ahp-chat:/{sid}", None)
+        if w is None:
+            return
+        self._arm_quiet(w.chat)
+        self.host.remove_channel(w.chat)
+        self.host.remove_channel(w.session)
+        self.host.remove_session(w.session)
 
     def _prepare_window(self, path: Path, meta: dict):
         sid = meta["sessionId"]
@@ -986,7 +1112,8 @@ class ClaudeCodeHome:
         folder = Path(meta.get("cwd") or meta.get("originCwd") or str(Path.home()))
         created = (meta.get("createdAt") or now_ms()) / 1000
         w = WindowChat(sid, meta.get("title") or "Claude chat", folder, cli, self._window_settings(meta), path,
-                       TranscriptReader(transcript_path(folder, cli), describe_tool, self.context_window), iso(created),
+                       TranscriptReader(path if path.suffix == ".jsonl" else transcript_path(folder, cli), describe_tool, self.context_window),
+                       iso(created),
                        archived=bool(meta.get("isArchived")), app_idle=self._app_idle(meta),
                        last_active=int(meta.get("lastActivityAt") or now_ms()))
         project = self._project(folder)
@@ -1083,7 +1210,7 @@ class ClaudeCodeHome:
                 "modifiedAt": iso(w.last_active / 1000), "workingDirectories": [file_uri(w.folder)],
                 "project": {"uri": file_uri(project), "displayName": project.name},
                 "_meta": {"saint-elmo/tree": {"workspace": str(w.folder), "workspaceKind": "cwd", "background": False, "outcome": outcome,
-                                             "lastActiveAt": w.last_active, "selectable": True},
+                                             "lastActiveAt": w.last_active, "selectable": True, **self._has_commands(w)},
                           "saint-elmo/status": w.status_word,
                           "saint-elmo/resume": self._resume_meta(w),
                           "saint-elmo/agentRef": {"agent": AGENT, "id": w.cli_session, "key": "session_id", "transport": "stream-json"}}}
@@ -1157,6 +1284,8 @@ class ClaudeCodeHome:
             tasks.create_task(self._follow_app())
             tasks.create_task(self._follow_files(terminal=True))
             tasks.create_task(self._follow_files(terminal=False))
+            for chats in (self.terminals, self.desktop, self.archived):
+                tasks.create_task(chats.follow())
 
     async def _follow_files(self, *, terminal: bool) -> None:
         root = CONFIG_DIR / "projects" if terminal else DESKTOP_SESSIONS
@@ -1170,21 +1299,40 @@ class ClaudeCodeHome:
         async with contextlib.aclosing(store_changes(root, accept=relevant)) as changes:
             async for paths in changes:
                 try:
-                    self._refresh_external(root, paths, terminal)
+                    await self._refresh_external(root, paths, terminal)
                 except Exception:  # noqa: BLE001 - the next changed file or a new snapshot can repair it
                     logger.exception("following the Claude app's chats failed once")
 
-    def _refresh_external(self, root, paths, terminal):
+    async def _refresh_external(self, root, paths, terminal):
         # A group folder can be renamed atomically, without individual file events.
         if paths is not None and any(len(path.relative_to(root).parts) <= (1 if terminal else 2)
                                      and path.suffix not in (".json", ".jsonl") for path in paths):
             paths = None
-        if terminal:
-            self.scan_window(terminal=paths, desktop=set())
+        if paths is not None and len(paths) > ROOM:
+            paths = None  # so many at once: the newest are read again, not each of them
+        if paths is None:
+            for chats in (self.terminals,) if terminal else (self.desktop, self.archived):
+                chats.changed()
         else:
-            metadata = {path for path in paths if path.match("local_*.json")} if paths is not None else None
-            self.scan_window(terminal=set(), desktop=metadata)
-        for window in self.window.values():
+            written = [path for path in sorted(paths) if terminal or path.match("local_*.json")]
+
+            def read(row):
+                found = []
+                for path in written:
+                    with contextlib.suppress(OSError):
+                        found.append(row(path.stat().st_mtime_ns, path))
+                return [one for one in found if one is not None]
+            if terminal:
+                await self.terminals.came(await self.disk.run("changed", read, self._terminal_row))
+            else:
+                await self.desktop.came(await self.disk.run("changed", read, lambda when, path: self._desktop_row(when, path, False)))
+                await self.archived.came(await self.disk.run("changed", read, lambda when, path: self._desktop_row(when, path, True)))
+        shown = [w for w in self.window.values() if (w.meta_file.suffix == ".jsonl") == terminal and (paths is None or w.meta_file in paths)]
+        for window in await self.disk.run("gone", lambda: [w for w in shown if not w.meta_file.is_file()]):
+            for chats in (self.terminals, self.desktop, self.archived):
+                chats.forget(window.sid)
+            self._drop_window(window.sid)
+        for window in list(self.window.values()):
             if paths is None or window.reader.path in paths or window.meta_file in paths or any(
                     path.is_relative_to(window.meta_file.parent / "waiting-input") for path in paths):
                 self._follow_window(window)
@@ -1213,7 +1361,8 @@ class ClaudeCodeHome:
     def state(self, chat: Chat) -> dict:
         return self.host.states[chat.chat]
 
-    def _sync_status(self, chat: Chat) -> None:
+    def _sync_status(self, chat: Chat, *, used: bool = True) -> None:
+        """``used``: something happened in the chat; not when an old one is only read again."""
         state = self.state(chat)
         bits = state["status"]
         word = {INPUT_NEEDED: "blocked", IN_PROGRESS: "working", ERROR: "failed"}.get(bits & ACTIVITY)
@@ -1222,14 +1371,15 @@ class ClaudeCodeHome:
         if bits == chat.status_bits and word == chat.status_word:
             return
         chat.status_bits, chat.status_word = bits, word
-        chat.last_active = now_ms()
+        if used:
+            chat.last_active = now_ms()
         self.host.emit(chat.session, {"type": "session/chatUpdated", "chat": chat.chat, "changes": {"status": bits}})
         self.host.update_session(chat.session, {
             "status": bits, "modifiedAt": state["modifiedAt"],
             "_meta": {"saint-elmo/status": word, "saint-elmo/tree": self._summary(chat)["_meta"]["saint-elmo/tree"]}})
 
     def _retitle(self, chat: Chat, text: str) -> None:
-        title = " ".join(text.split())[:80] or "Claude Code chat"
+        title = first_words(text) or "Claude Code chat"
         chat.title = title
         self.host.emit(chat.session, {"type": "session/titleChanged", "title": title})
         self.host.emit(chat.session, {"type": "session/chatUpdated", "chat": chat.chat, "changes": {"title": title}})
@@ -1376,7 +1526,7 @@ class ClaudeCodeHome:
 
         effort = settings.get("effort")
         model = settings.get("model")
-        resume = chat.has_history or transcript_path(chat.folder, chat.cli_session).exists()
+        resume = chat.has_history or transcript_path(chat.folder, chat.cli_session, look=False).exists()
         options = ClaudeAgentOptions(
             cwd=str(chat.folder), cli_path=self.cli, model=None if model in (None, "default") else model,
             permission_mode=self._sdk_mode(settings.get("permissions") or "default"),
@@ -1430,7 +1580,7 @@ class ClaudeCodeHome:
         try:
             await client.connect()
             chat.client = client
-            observe_catalog(self.host, chat.session, await client.get_server_info() or {})
+            self._observe_catalog(chat, await client.get_server_info() or {})
             ready.set_result(client)
             logger.info("Claude Code started for chat %s", chat.sid)
 
@@ -1653,7 +1803,7 @@ class ClaudeCodeHome:
             return self._on_rate_limit(msg)
         if isinstance(msg, SystemMessage):
             if msg.subtype in ("init", "commands_changed"):
-                observe_catalog(self.host, chat.session, msg.data)
+                self._observe_catalog(chat, msg.data)
             elif (msg.subtype == "api_retry" and not msg.data.get("parent_tool_use_id") and chat.turn is not None
                   and self.state(chat).get("activeTurn")):
                 self._emit(chat, {"type": "chat/responsePart", "turnId": chat.turn.id, "part": retry_of(msg.data)})
@@ -1842,6 +1992,8 @@ class ClaudeCodeHome:
         self._arm_idle(chat)
         self._follow_shared(chat)
         self._consume_queue(chat)
+        if msg is not None and chat.client is not None and not chat.check:
+            self.host.spawn(self._after_turn(chat, turn.id))
 
     def _fail_turn(self, chat: Chat, text: str) -> None:
         turn = chat.turn
@@ -2243,6 +2395,13 @@ class ClaudeCodeHome:
                             "reply": reply[:200], "turnKey": turn["id"]})
         return {"sessionId": chat.sid, "entries": entries, "omittedEntries": 0}
 
+    async def x_composer_prompts(self, conn: Conn, params: dict) -> dict:
+        target, prefix = str(params.get("target") or ""), f"{self.home_id}~"
+        if params.get("operation") != "list" or params.get("arguments") != {} or not target.startswith(prefix):
+            raise RpcError(INVALID_PARAMS, "Choose a chat to list its commands.", {"status": 404})
+        chat = self._chat({"channel": f"ahp-chat:/{target.removeprefix(prefix)}"}, read=True)
+        return {"commands": acp_dialect.commands(self._commands(chat), {})}
+
     async def x_handoff(self, conn: Conn, params: dict) -> dict:
         chat = self._chat(params, read=True)
         lines = []
@@ -2254,7 +2413,7 @@ class ClaudeCodeHome:
         text = "\n".join(lines)
         if len(text) > 60000:
             text = "…" + text[-60000:]
-        transcript = transcript_path(chat.folder, chat.cli_session)
+        transcript = await asyncio.to_thread(transcript_path, chat.folder, chat.cli_session)
         return {"sessionId": chat.sid, "agent": AGENT, "agents": [AGENT], "title": chat.title,
                 "status": "current", "capturedText": text or "(an empty chat)",
                 "transcriptPath": str(transcript) if transcript.exists() else None,
@@ -2317,6 +2476,13 @@ class ClaudeCodeHome:
                     return
                 yield Path(root) / name
 
+    def _files(self, folder: Path):
+        """A chat's own files: those in its folder whose real place is there too, never a held one (``BLOCKED``)."""
+        for path in self._walk(folder):
+            with contextlib.suppress(RpcError):
+                if find_text.inside(folder, self._inside(path)):
+                    yield path
+
     async def x_find_paths(self, conn: Conn, params: dict) -> dict:
         chat = self._chat(params, read=True)
         query = str(params.get("query") or "").lower()
@@ -2324,7 +2490,7 @@ class ClaudeCodeHome:
 
         def find():
             found = []
-            for p in self._walk(chat.folder):
+            for p in self._files(chat.folder):
                 rel = str(p.relative_to(chat.folder))
                 if query in rel.lower():
                     found.append({"uri": file_uri(p), "relativePath": rel})
@@ -2336,32 +2502,13 @@ class ClaudeCodeHome:
 
     async def x_search(self, conn: Conn, params: dict) -> dict:
         chat = self._chat(params, read=True)
-        query = str(params.get("query") or "")
-        include = params.get("include")
-        limit = int(params.get("limit") or 200)
-        if not query:
+        if not params.get("query"):
             raise RpcError(INVALID_PARAMS, "Say what to search for.")
-
-        def search():
-            matches = []
-            for path in self._walk(chat.folder, 10000):
-                if include and not fnmatch.fnmatch(path.name, include):
-                    continue
-                try:
-                    if path.stat().st_size > 2_000_000:
-                        continue
-                    lines = path.read_text().splitlines()
-                except (UnicodeDecodeError, OSError):
-                    continue
-                for n, line in enumerate(lines, 1):
-                    if query in line:
-                        matches.append({"uri": file_uri(path), "line": n, "column": line.index(query) + 1,
-                                        "preview": line[:200]})
-                        if len(matches) > limit:
-                            return matches
-            return matches
-        matches = await asyncio.to_thread(search)
-        return {"matches": matches[:limit], "truncated": len(matches) > limit}
+        files = await asyncio.to_thread(lambda: list(self._files(chat.folder)))
+        try:
+            return await find_text.search(chat.folder, files, params, lambda path: file_uri(Path(path)))
+        except find_text.SearchFailed as exc:
+            raise RpcError(INVALID_PARAMS, str(exc)) from None
 
     async def _git(self, folder: Path, *args: str) -> str:
         proc = await asyncio.create_subprocess_exec("git", "-C", str(folder), *args, stdout=asyncio.subprocess.PIPE,
@@ -2401,39 +2548,51 @@ class ClaudeCodeHome:
         diff = await self._git(chat.folder, *args)
         return {"diff": diff[:500000], "truncated": len(diff) > 500000}
 
-    # ── the usage meter: Claude Code's own rate-limit events ─────────────────
-
-    WINDOWS = {"five_hour": ("session", 300), "seven_day": ("weekly", 10080)}
+    # ── its plan's limits, and what fills a chat's context ───────────────────
 
     def _on_rate_limit(self, msg) -> None:
         info = msg.rate_limit_info
         kind = info.rate_limit_type or "five_hour"
-        if kind == "overage":
-            return
-        if info.utilization is not None:
-            used = round(float(info.utilization) * 100, 1)
-        elif info.status == "rejected":
-            used = 100.0  # the limit is hit: the window is full
-        else:
-            return  # Claude Code said only that the chat is within its limits
-        resets = int(info.resets_at * 1000) if info.resets_at else None
-        window = {"usedPercent": used, "windowMinutes": self.WINDOWS.get(kind, ("", 10080))[1], "resetsAt": resets,
-                  "resetDescription": time.strftime("%a %H:%M", time.localtime(resets / 1000)) if resets else None}
-        self.rate_limits[kind] = window
-        self.rate_read_at = now_ms()
+        used = info.utilization * 100 if info.utilization is not None else 100 if info.status == "rejected" else None
+        # Without a number Claude Code said only that the chat is within its limits.
+        found = claude_usage.told({kind: {"utilization": used, "resets_at": info.resets_at}})
+        if found:
+            self._limits_read({**self.rate_limits, **found})
+
+    def _limits_read(self, windows: dict, plan: str | None = None) -> None:
+        self.plan, self.rate_read_at = plan or self.plan, now_ms()
+        if windows != self.rate_limits:
+            self.rate_limits = windows
+            self.host.notify("x-saint-elmo/usageChanged", {"channel": "ahp-root://", "usage": self._account()})
+
+    def _account(self) -> dict:
+        return usage_shape.account(claude_usage.limits(self.rate_limits, self.plan, self.rate_read_at))
 
     async def x_account_usage(self, conn: Conn, params: dict) -> dict:
-        claude = None
-        if self.rate_limits:
-            buckets = [{**w, "name": {"seven_day_opus": "Opus weekly", "seven_day_sonnet": "Sonnet weekly"}.get(k, k)}
-                       for k, w in self.rate_limits.items() if k not in self.WINDOWS]
-            claude = {"provider": "claude", "session": self.rate_limits.get("five_hour"),
-                      "weekly": self.rate_limits.get("seven_day"), "updatedAt": self.rate_read_at, "error": None,
-                      "status": "ok", "usageMetadata": {"source": "live-session"}}
-            if buckets:
-                claude["buckets"] = buckets
-        return {"rateLimits": {"claude": claude}, "configured": {"claudeConfigured": self.cli is not None},
-                "readAt": self.rate_read_at or now_ms()}
+        """Asked through a chat that Claude Code runs now; none is started for it. Its last word stands meanwhile."""
+        chat = next((c for c in self.chats.values() if c.client is not None and not c.check), None)
+        if chat is not None and params.get("refresh") != "none":
+            with contextlib.suppress(CLIError, TimeoutError):
+                await self._ask_limits(chat.client)
+        return self._account()
+
+    async def _ask_limits(self, client) -> dict:
+        self.limits_asked = time.monotonic()
+        said = await client.session_usage()
+        found = claude_usage.told(said.get("rate_limits"))
+        if found or said.get("rate_limits_available") is False:  # none at all with an API key; no answer changes nothing
+            self._limits_read(found, said.get("subscription_type"))
+        return said
+
+    async def _after_turn(self, chat: Chat, turn_id: str) -> None:
+        """What the turn left: the context part by part, for the ring; the limits, once in a while. The turn is over."""
+        client = chat.client
+        with contextlib.suppress(CLIError, TimeoutError):
+            if (report := claude_usage.context(await client.context_usage())) and chat.turn is None:
+                self.host.update_session(chat.session, {"_meta": {"saint-elmo/context": {"turn": turn_id, **report}}})
+        if self.limits_asked is None or time.monotonic() - self.limits_asked > LIMITS_EVERY_S:
+            with contextlib.suppress(CLIError, TimeoutError):
+                await self._ask_limits(client)
 
     # ── the crew: the subagents a chat runs, and the sessions that message it ─
 
@@ -2553,6 +2712,7 @@ class ClaudeCodeHome:
         return {"aborted": True}
 
     async def close(self) -> None:
+        self.save_hosted(closing=True)
         for timer in self._quiet_deadlines.values():
             timer.cancel()
         self._quiet_deadlines.clear()

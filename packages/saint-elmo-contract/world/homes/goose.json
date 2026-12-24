@@ -1,0 +1,94 @@
+{
+  "home": "goose",
+  "provider": "goose",
+  "version": "1.64.0",
+  "nativeContract": "Goose over ACP, and its own _goose/unstable methods",
+  "offers": {
+    "startedByName": false
+  },
+  "families": {
+    "homes": {
+      "entities": [
+        "Home"
+      ],
+      "source": [
+        "Shipped connection profile"
+      ]
+    },
+    "workspaces": {
+      "entities": [
+        "Project",
+        "Workspace"
+      ],
+      "source": [
+        "Goose session cwd"
+      ]
+    },
+    "chats": {
+      "entities": [
+        "Chat",
+        "Turn",
+        "Item",
+        "SessionContext",
+        "AgentSkill"
+      ],
+      "commands": [
+        "chats.start",
+        "chats.send",
+        "chats.stop",
+        "chats.approve",
+        "chats.history",
+        "chats.options",
+        "chats.setOption",
+        "chats.commands",
+        "chats.rename",
+        "chats.close",
+        "chats.reopen",
+        "queue.remove",
+        "queue.resume",
+        "attachments.start",
+        "attachments.append",
+        "attachments.commit",
+        "attachments.abort",
+        "attachments.readImage"
+      ],
+      "source": [
+        "ACP",
+        "_goose/unstable/context/report",
+        "_goose/unstable/sources/list"
+      ]
+    },
+    "plugins": {
+      "entities": [
+        "Plugin"
+      ],
+      "commands": [
+        "plugins.goose.setEnabled"
+      ],
+      "source": [
+        "_goose/unstable/config/extensions/list"
+      ]
+    },
+    "automations": {
+      "entities": [
+        "Automation",
+        "AutomationBlueprint"
+      ],
+      "source": [
+        "Goose schedule.json",
+        "_goose/unstable/recipes/list"
+      ]
+    },
+    "settings": {
+      "entities": [
+        "SettingsScope"
+      ],
+      "commands": [
+        "settings.goose.update"
+      ],
+      "source": [
+        "_goose/unstable/config/read-all"
+      ]
+    }
+  }
+}

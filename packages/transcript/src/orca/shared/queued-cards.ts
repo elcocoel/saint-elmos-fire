@@ -15,6 +15,7 @@
 //     as the sentence it is, as Orca does.
 //   - An image-only card's line counts its images in Orca's words ("1 image" / "N images"); image names come
 //     with the attachments track.
+//   - `appSteers`: another app's chat that can't take words into a running turn keeps Orca's Steer off its cards.
 //   - A queued automation run (Orca 1.4.309, the same file :172-186, :193, :211) reads its run and its editable
 //     text through Orca's lifted readers in @elmo/orca-chat (automation-run-card.ts).
 import { queuedAutomationRunName, queuedMessageNotEditable } from '@elmo/orca-chat/generated/chat.js';
@@ -50,7 +51,7 @@ export type QueuedMessageCard = {
   command?: true;
   /** The host refuses an edit (a command, an automation's run), so no Edit is offered. */
   notEditable?: true;
-  /** A command card while the agent works: it offers no send until the agent is idle. */
+  /** A card nothing takes into a running turn (a command; any card of an app that can't steer): it offers no send until the agent is idle. */
   waitsForAgent?: true;
   pausedReason?: string;
   returnedReason?: string | null;
@@ -76,7 +77,7 @@ function imageCount(blocks: Blocks): number {
 /** Orca's cards in queue order: each message's hold, its words, and who sent it when another agent did. */
 export function projectQueuedMessageCards(
   queuedMessages: readonly QueuedMessage[] | null | undefined,
-  session: { queuePaused?: boolean; agentWorking?: boolean },
+  session: { queuePaused?: boolean; agentWorking?: boolean; appSteers?: boolean },
 ): QueuedMessageCard[] {
   const ordered = [...(queuedMessages ?? [])].sort((left, right) => left.position - right.position);
   return ordered.map((message) => {
@@ -108,9 +109,8 @@ export function projectQueuedMessageCards(
       hold,
       ...(resumeEligible ? { resumeEligible: true as const } : {}),
       ...(queuedMessageNotEditable(message.body) ? { notEditable: true as const } : {}),
-      ...(message.body.command !== undefined
-        ? { command: true as const, ...(session.agentWorking ? { waitsForAgent: true as const } : {}) }
-        : {}),
+      ...(message.body.command !== undefined ? { command: true as const } : {}),
+      ...(session.agentWorking && (message.body.command !== undefined || session.appSteers === false) ? { waitsForAgent: true as const } : {}),
       ...(message.pausedReason !== undefined ? { pausedReason: message.pausedReason } : {}),
       ...(message.returnedReason !== undefined ? { returnedReason: message.returnedReason } : {}),
       ...(message.returnedRejection !== undefined ? { returnedRejection: message.returnedRejection } : {}),
@@ -121,8 +121,8 @@ export function projectQueuedMessageCards(
 }
 
 /** The cards of one `chat_queue` frame. */
-export function queuedCardsOf(queue: ChatQueue, agentWorking: boolean): QueuedMessageCard[] {
-  return projectQueuedMessageCards(queue.queuedMessages, { agentWorking, queuePaused: queue.queuePause !== null });
+export function queuedCardsOf(queue: ChatQueue, agentWorking: boolean, appSteers = true): QueuedMessageCard[] {
+  return projectQueuedMessageCards(queue.queuedMessages, { agentWorking, appSteers, queuePaused: queue.queuePause !== null });
 }
 
 /** A send's alternate (Cmd/Ctrl+Enter) does the other thing, only while the agent works and no Stop is ending its turn. */
@@ -154,7 +154,7 @@ export function queuedMessageCardSteers(card: QueuedMessageCard): boolean {
 /** The card Cmd/Ctrl+Shift+Enter steers: the head only, never one behind it. */
 export function headSteerableQueuedMessageCard(cards: readonly QueuedMessageCard[]): QueuedMessageCard | null {
   const head = cards[0];
-  return head && head.hold !== 'sending' && queuedMessageCardSteers(head) ? head : null;
+  return head && head.hold !== 'sending' && !head.waitsForAgent && queuedMessageCardSteers(head) ? head : null;
 }
 
 /** The card's line: its text, or for a card of images alone, their count. */

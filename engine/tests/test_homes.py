@@ -502,7 +502,7 @@ def _fake_connected(homes, home_id: str, sessions: dict, *, profile: dict | None
     client = SimpleNamespace(states=states or {}, profile=profile, dispatch=dispatch, subscribe=subscribe,
                              echo_of=echo_of, wait_for=wait_for)
     home = Home(home_id, entry={"id": home_id, "name": home_id.title(), "agent": home_id}, state="connected")
-    home.link = SimpleNamespace(sessions=sessions, client=client)
+    home.link = SimpleNamespace(sessions=sessions, client=client, room=200, sought={})
     homes.homes[home_id] = home
     return sent
 
@@ -528,6 +528,11 @@ def test_a_big_homes_tree_shows_its_newest_chats_with_short_titles(root):
     assert all(len(r["title"]) <= TITLE_MAX and "\n" not in r["title"] and "  " not in r["title"] for r in rows)
     assert rows[0]["title"].startswith("System instructions: you are worker") and rows[0]["title"].endswith("…")
     assert not any(r["sessionId"] == "big~check" for r in rows), "a chat its bridge marks as its test chat"
+    for i in range(300, 550):  # closed ones, all newer: they have a place of their own
+        sessions[f"ahp-session:/t{i}"] = {**sessions["ahp-session:/t0"], "resource": f"ahp-session:/t{i}", "status": 1 | 64,
+                                          "modifiedAt": 1_795_000_000_000 + i * 1000}
+    rows = [c for p in homes.tree("big")["projects"] for w in p["workspaces"] for c in w["chats"]]
+    assert {int(r["sessionId"].split("~t")[1]) for r in rows} == {*range(100, 300), *range(350, 550)}
     small = Homes(root, root / "state2")
     _fake_connected(small, "few", {"ahp-session:/a": {"resource": "ahp-session:/a", "provider": "few", "status": 1,
                                                       "title": "Fix the login form", "workingDirectories": ["file:///x"]}})
@@ -653,22 +658,11 @@ def test_connected_bridge_declares_its_own_rail_sections(tmp_path, monkeypatch):
     _fake_connected(homes, "other", {}, profile={"sections": [search, {"id": "missing"}, search, scripts]})
     other = homes.homes["other"]
 
-    monkeypatch.setattr(orca_live, "hub", lambda: None)
-    assert "sections" not in other.as_json()
-    monkeypatch.setattr(orca_live, "hub", lambda: object())
-    assert other.as_json()["sections"] == [search, scripts]
+    for live in (None, object()):  # an app's pages are its own: Orca's live connection has no say in them
+        monkeypatch.setattr(orca_live, "hub", lambda live=live: live)
+        assert other.as_json()["sections"] == [search, scripts]
     other.state = "unreachable"
     assert "sections" not in other.as_json()
-
-
-def test_gemini_declares_its_rail_when_orca_is_off(tmp_path, monkeypatch):
-    from fire_engine import orca_live
-
-    homes = Homes(tmp_path)
-    section = {"id": "sessions", "label": "Sessions", "icon": "folders", "view": "workspace-tree"}
-    _fake_connected(homes, "gemini", {}, profile={"sections": [section], "world": 1})
-    monkeypatch.setattr(orca_live, "hub", lambda: None)
-    assert homes.homes["gemini"].as_json()["sections"] == [section]
 
 
 def test_each_chat_row_names_the_folder_it_runs_in(root):

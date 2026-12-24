@@ -1,6 +1,6 @@
 // Ported from stablyai/orca @ ccd4592: src/shared/rate-limit-types.ts
 // MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
-// Changes: none
+// Changes: `provider` is open and `name` is new: a connected app names its own account (saint_elmo_kit/usage.py).
 export type RateLimitWindow = {
   /** Percentage of the window consumed (0–100). */
   usedPercent: number
@@ -103,6 +103,9 @@ export type ProviderRateLimits = {
     | 'cursor'
     | 'zcode'
     | 'muse'
+    | (string & {})
+  /** The provider's name, from an app that says it; Orca's eleven have theirs (usage-provider-windows.ts). */
+  name?: string
   /** 5-hour session window, null if not available. */
   session: RateLimitWindow | null
   /** 7-day weekly window, null if not available. */

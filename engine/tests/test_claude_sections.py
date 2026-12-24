@@ -65,6 +65,7 @@ def test_checkpoints_omit_tool_results_and_label_prompts_without_a_backup(monkey
         {"type": "user", "uuid": "tool", "message": {"content": [{"type": "tool_result", "content": "Omit this."}]}},
         {"type": "file-history-snapshot", "snapshot": {"messageId": "first",
          "trackedFileBackups": {"map.md": {"backupFileName": "abc", "version": 1}}}},
+        {"type": "user", "uuid": "stop", "message": {"content": [{"type": "text", "text": "[Request interrupted by user]"}]}},
         {"type": "user", "uuid": "next", "message": {"content": "Check the tide table."}},
     ]))
     assert list(rows) == ["first", "next"]
@@ -112,7 +113,7 @@ def test_memory_sources_include_rules_and_do_not_follow_symlinks(tmp_path, monke
 
 def test_hooks_show_native_count_order_and_labels_without_unrelated_config(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(CONNECTION))
-    from claude_sections import hook_scope, settings_scopes
+    from claude_sections import hook_scope
 
     config = tmp_path / "claude"
     config.mkdir()
@@ -122,15 +123,13 @@ def test_hooks_show_native_count_order_and_labels_without_unrelated_config(tmp_p
         '"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"/usr/bin/true"}]}]}}')
     (project / ".claude/settings.json").write_text(
         '{"hooks":{"PreToolUse":[{"matcher":"Grep","hooks":[{"type":"command","command":"printf example"}]}]}}')
-    settings = dict(settings_scopes(config, project))["user"]["values"]
     hooks = hook_scope(config, project)
-    assert settings["showTurnDuration"]["value"] is False
     assert hooks["label"] == "2 hooks on 1 event"
     assert hooks["values"]["hooks.PreToolUse"]["records"] == [
         {"source": "User", "mark": "/usr/bin/true", "matcher": "Read", "type": "command"},
         {"source": "Project", "mark": "printf example", "matcher": "Grep", "type": "command"},
     ]
-    assert "secret" not in str((settings, hooks))
+    assert "secret" not in str(hooks)
 
 
 def test_running_hook_inventory_preserves_native_order_and_display_text(tmp_path, monkeypatch):
@@ -184,17 +183,51 @@ def test_plugins_keep_native_ids_scopes_and_group_order(monkeypatch):
     assert rows["installed:user:maps@sample"]["description"] == "Read maps."
 
 
-def test_native_usage_deduplicates_streamed_messages_and_shows_rate_window_separately(monkeypatch):
+def test_a_chat_s_usage_is_in_fire_s_own_metrics_live_and_from_its_transcript(monkeypatch):
     monkeypatch.syspath_prepend(str(CONNECTION))
-    from claude_sections import usage_rows
+    from claude_usage import usage_rows
 
     assistant = {"type": "assistant", "message": {"id": "message-1", "model": "haiku",
                  "usage": {"input_tokens": 100, "output_tokens": 3}}}
-    rows = dict(usage_rows("claude-code~talk", [assistant, assistant], {},
-                           {"five_hour": {"usedPercent": 25, "resetDescription": "13:00"}}))
-    assert rows["session"]["metrics"] == [{"id": "inputTokens", "name": "Input tokens", "value": 100},
-                                          {"id": "outputTokens", "name": "Output tokens", "value": 3}]
-    assert rows["five_hour"]["metrics"][0]["value"] == 25
+    rows = dict(usage_rows("claude-code~talk", [assistant, assistant], {}))
+    assert [(m["id"], m["value"]) for m in rows["session"]["metrics"]] == [("tokens", 103), ("inputTokens", 100), ("outputTokens", 3)]
+    assert list(rows) == ["session", "model:haiku"] and rows["model:haiku"]["machineTitle"] is True
+
+    live = {"total_cost_usd": 0.0128, "total_api_duration_ms": 114, "total_duration_ms": 410, "total_lines_added": 0,
+            "model_usage": {"opus": {"inputTokens": 900, "outputTokens": 360, "cacheReadInputTokens": 2400,
+                                     "cacheCreationInputTokens": 300, "costUSD": 0.0128}}}
+    chat = {m["id"]: (m["value"], m.get("unit")) for m in dict(usage_rows("claude-code~talk", [assistant], live))["session"]["metrics"]}
+    assert chat == {"cost": (0.0128, "USD"), "modelTime": (114, "ms"), "openTime": (410, "ms"), "linesAdded": (0, None),
+                    "tokens": (3960, None), "inputTokens": (900, None), "outputTokens": (360, None),
+                    "cacheReadTokens": (2400, None), "cacheWriteTokens": (300, None)}
+    assert not list(usage_rows("claude-code~new", [], {"model_usage": {}}))  # nothing given, nothing shown
+
+
+def test_the_plan_s_windows_are_the_strip_s_and_a_model_s_own_week_stands_beside_them(monkeypatch):
+    monkeypatch.syspath_prepend(str(CONNECTION))
+    from claude_usage import limits, told
+
+    said = {"five_hour": {"utilization": 25, "resets_at": "2026-11-18T10:00:00Z"}, "seven_day": {"utilization": 60, "resets_at": None},
+            "seven_day_oauth_apps": {"utilization": 1, "resets_at": None}, "seven_day_opus": None}
+    plan = limits(told(said), "max", 7)
+    assert (plan["provider"], plan["planType"], plan["updatedAt"]) == ("claude", "max", 7) and "buckets" not in plan
+    assert plan["session"] == {"usedPercent": 25.0, "windowMinutes": 300, "resetsAt": 1794996000000, "resetDescription": None}
+    assert plan["weekly"]["usedPercent"] == 60 and plan["weekly"]["resetsAt"] is None
+    capped = limits(told({**said, "seven_day_opus": {"utilization": 80, "resets_at": None}}))
+    assert [row["name"] for row in capped["buckets"]] == ["Session", "Opus weekly"]
+    assert limits(told(None)) is None  # an API key has no plan
+
+
+def test_what_fills_the_context_is_named_part_by_part_without_what_is_free(monkeypatch):
+    monkeypatch.syspath_prepend(str(CONNECTION))
+    from claude_usage import context
+
+    found = context({"model": "opus", "totalTokens": 15347, "rawMaxTokens": 400000, "percentage": 4, "categories": [
+        {"name": "System prompt", "tokens": 12000, "kind": "used"}, {"name": "Tools", "tokens": 7700, "kind": "deferred", "isDeferred": True},
+        {"name": "Autocompact buffer", "tokens": 33000, "kind": "buffer"}, {"name": "Free space", "tokens": 351653, "kind": "free"}]})
+    assert found == {"model": "opus", "usedTokens": 15347, "windowTokens": 400000, "percentage": 4, "categories": [
+        {"name": "System prompt", "tokens": 12000}, {"name": "Tools", "tokens": 7700, "deferred": True}]}
+    assert context({"categories": []}) is None
 
 
 def test_schedules_only_report_the_project_store_and_do_not_guess_next_run(tmp_path, monkeypatch):
@@ -210,23 +243,6 @@ def test_schedules_only_report_the_project_store_and_do_not_guess_next_run(tmp_p
     assert row["scheduleDescription"] == "Every day at 9:00 AM"
     assert row["providerId"] == "deadbeef"
     assert "nextRunAt" not in row
-
-
-def test_local_settings_show_defaults_and_the_winning_saved_source(tmp_path, monkeypatch):
-    monkeypatch.syspath_prepend(str(CONNECTION))
-    from claude_sections import settings_scopes
-
-    config = tmp_path / "user"
-    folder = tmp_path / "project"
-    config.mkdir()
-    (folder / ".claude").mkdir(parents=True)
-    (config / "settings.json").write_text('{"showTurnDuration":true}')
-    (folder / ".claude/settings.local.json").write_text('{"showTurnDuration":false}')
-    scopes = dict(settings_scopes(config, folder))
-    observed = scopes["local-settings"]["values"]
-    assert observed["idleCompaction"]["value"] is True
-    assert observed["showTurnDuration"] == {"state": "set", "value": False, "source": "Project local settings"}
-    assert "idleCompaction" not in scopes["user"]["values"]
 
 
 def test_diff_includes_untracked_text_as_an_addition(tmp_path, monkeypatch):

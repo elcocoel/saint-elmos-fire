@@ -1,15 +1,14 @@
-import { SettingsFoldLabel, SettingsPage, SettingsRow, SettingsSwitchRow } from '@elmo/ui/SettingsPage';
-import { DisclosureSummary } from '@elmo/ui/DisclosureSummary';
-import { RangeSlider } from '@elmo/ui/RangeSlider';
+import {
+  SettingsButton, SettingsChoice, SettingsControls, SettingsNote, SettingsNumber, SettingsSlider, SettingsText,
+} from '@elmo/ui/settings/parts';
+import { SettingsGroups, type SettingRow } from '@elmo/ui/settings/described';
 // Group and control order from Orca ccd4592, MIT, Copyright (c) 2026 Lovecast Inc.
 import { useEffect, useState, type ReactNode } from 'react';
-import { EffortSegments } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
 import { shortcutPlatform } from '@elmo/ui/shortcuts';
 import {
   DEFAULT_TERMINAL_PREFERENCES, loadTerminalPreferences, setTerminalPreferences, watchTerminalPreferences,
   TERMINAL_SCROLLBACK_LIMITS, TERMINAL_SCROLLBACK_PRESETS, TERMINAL_SPEED_LIMITS, type TerminalPreferences,
 } from '@elmo/side-pane/terminal-preferences';
-import '@elmo/side-pane/settings-form.css';
 import { settleOrcaTerminalSettings } from '@elmo/side-pane/orca-terminal-settings';
 import { WorkspaceTerminal } from './WorkspaceTerminal';
 import TerminalAppearanceSettings from './TerminalAppearanceSettings';
@@ -28,98 +27,36 @@ const linkClicks = [{ value: 'actions', label: 'Show actions' }, { value: 'open'
   { value: 'none', label: 'Use default behavior' }];
 const contrastTargets = [{ value: 'auto', label: 'Automatic' }, { value: 'off', label: 'Off' }, { value: 'custom', label: 'Custom' }];
 
-function Contrast({ value, update }: { value: number | null; update: Update }) {
+function Contrast({ labelId, value, update }: { labelId: string; value: number | null; update: Update }) {
   const choice = value === null ? 'auto' : value === 1 ? 'off' : 'custom';
   const [draft, setDraft] = useState(value ?? 4.5);
   useEffect(() => { if (value !== null) setDraft(value); }, [value]);
-  return <SettingsRow label="Color contrast" description="Raise text contrast, or keep the colors terminal programs choose." labelId="fm-terminal-contrast">
-    <div className="fm-terminal-inline-field">
-      <EffortSegments labelledBy="fm-terminal-contrast" efforts={contrastTargets} current={choice}
-        onChoose={next => update({ minimumContrast: next === 'auto' ? null : next === 'off' ? 1 : 4.5 })} />
-      {choice === 'custom' && <RangeSlider label="Contrast target" valueText={`${draft}:1`} min={1} max={21} step={0.5}
-        value={draft} change={setDraft} commit={() => update({ minimumContrast: draft })} />}
-    </div>
-  </SettingsRow>;
+  return <SettingsControls>
+    <SettingsChoice labelledBy={labelId} options={contrastTargets} value={choice}
+      onChange={next => update({ minimumContrast: next === 'auto' ? null : next === 'off' ? 1 : 4.5 })} />
+    {choice === 'custom' && <SettingsSlider label="Contrast target" text={`${draft}:1`} min={1} max={21} step={0.5}
+      value={draft} onChange={setDraft} onCommit={() => update({ minimumContrast: draft })} />}
+  </SettingsControls>;
 }
 
-function Switch({ title, description, active, toggle }: { title: string; description?: string; active: boolean; toggle: () => void }) {
-  return <SettingsSwitchRow label={title} description={description} checked={active} onToggle={toggle} />;
-}
+const speeds = [
+  { key: 'scrollSpeed', label: 'Normal' }, { key: 'fastScrollSpeed', label: 'Fast' }, { key: 'tuiScrollSpeed', label: 'TUI' },
+] as const;
 
-function ScrollSpeed({ prefs, update }: { prefs: TerminalPreferences; update: Update }) {
-  const fields = [
-    { key: 'scrollSpeed', label: 'Normal' }, { key: 'fastScrollSpeed', label: 'Fast' },
-    { key: 'tuiScrollSpeed', label: 'TUI' },
-  ] as const;
-  return <div className="fm-setting-row fm-terminal-speed fr-row fr-row--stack">
-    <div className="fm-option-row">
-      <span className="fr-row-text"><span className="fr-row-name">Scroll speed</span>
-        <span className="fr-row-detail">How far the wheel moves: normally, with the fast key held, and in full-screen apps.</span></span>
-      <button type="button" className="fm-overlay-control" aria-label="Reset scroll speed" onClick={() => update({
-        scrollSpeed: DEFAULT_TERMINAL_PREFERENCES.scrollSpeed,
-        fastScrollSpeed: DEFAULT_TERMINAL_PREFERENCES.fastScrollSpeed,
-        tuiScrollSpeed: DEFAULT_TERMINAL_PREFERENCES.tuiScrollSpeed,
-      })}>Reset</button>
-    </div>
-    <div className="fm-terminal-speed-options">
-      {fields.map(({ key, label }) => <label key={key}>
-        <span>{label}<output>{prefs[key]}×</output></span>
-        <RangeSlider label={`${label} scroll speed`} valueText={`${prefs[key]}×`}
-          {...TERMINAL_SPEED_LIMITS[key]} value={prefs[key]} change={value => update({ [key]: value })} />
-      </label>)}
-    </div>
-  </div>;
-}
-
-function Scrollback({ value, update }: { value: number; update: Update }) {
+function Scrollback({ labelId, value, update }: { labelId: string; value: number; update: Update }) {
   const preset = scrollbackOptions.some(option => option.value === String(value));
   const [custom, setCustom] = useState(false);
-  const [draft, setDraft] = useState(String(value));
-  useEffect(() => { setDraft(String(value)); }, [value]);
-  return <SettingsRow label="Scrollback rows" description="Lines each terminal keeps to scroll back through." labelId="fm-scrollback-label">
-    <div className="fm-terminal-row-controls">
-      <EffortSegments labelledBy="fm-scrollback-label" efforts={scrollbackOptions}
-        current={custom || !preset ? 'custom' : String(value)} onChoose={choice => {
-          setCustom(choice === 'custom');
-          if (choice !== 'custom') update({ scrollback: Number(choice) });
-        }} />
-      {(custom || !preset) && <label className="fm-terminal-inline-field">
-        <input type="number" className="fm-setting-number" aria-label="Custom scrollback rows"
-          {...TERMINAL_SCROLLBACK_LIMITS} value={draft} onChange={event => setDraft(event.target.value)}
-          onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-          onBlur={event => {
-            const number = event.currentTarget.valueAsNumber;
-            if (!Number.isFinite(number)) { setDraft(String(value)); return; }
-            const bounded = Math.min(TERMINAL_SCROLLBACK_LIMITS.max, Math.max(TERMINAL_SCROLLBACK_LIMITS.min, Math.round(number)));
-            setDraft(String(bounded));
-            update({ scrollback: bounded });
-          }} />
-        rows
-      </label>}
-    </div>
-  </SettingsRow>;
+  return <SettingsControls>
+    <SettingsChoice labelledBy={labelId} options={scrollbackOptions} value={custom || !preset ? 'custom' : String(value)} onChange={choice => {
+      setCustom(choice === 'custom');
+      if (choice !== 'custom') update({ scrollback: Number(choice) });
+    }} />
+    {(custom || !preset) && <SettingsNumber label="Custom scrollback rows" {...TERMINAL_SCROLLBACK_LIMITS} unit="rows" value={value}
+      save={rows => { if (rows !== null) update({ scrollback: rows }); }} />}
+  </SettingsControls>;
 }
 
-function WordSeparators({ value, update }: { value: string; update: Update }) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => { setDraft(value); }, [value]);
-  const reset = () => {
-    setDraft(DEFAULT_TERMINAL_PREFERENCES.wordSeparator);
-    update({ wordSeparator: DEFAULT_TERMINAL_PREFERENCES.wordSeparator });
-  };
-  return <SettingsRow label="Word separators" description="Characters that end a word when you double-click." htmlFor="fm-terminal-word-separators">
-    <div className="fm-terminal-inline-field">
-      <input id="fm-terminal-word-separators" className="fm-setting-field" value={draft} spellCheck={false} maxLength={256}
-        onChange={event => setDraft(event.target.value)}
-        onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur(); }}
-        onBlur={() => { if (draft) update({ wordSeparator: draft }); else reset(); }} />
-      {draft !== DEFAULT_TERMINAL_PREFERENCES.wordSeparator &&
-        <button type="button" className="fm-overlay-control" aria-label="Reset word separators" onClick={reset}>Reset</button>}
-    </div>
-  </SettingsRow>;
-}
-
-export default function TerminalSettings({ navigation, workspace, area, closeSettings }: { workspace?: string; navigation?: ReactNode; area: 'daily' | 'appearance'; closeSettings?: () => void }) {
+export default function TerminalSettings({ workspace, area, closeSettings }: { workspace?: string; navigation?: ReactNode; area: 'daily' | 'appearance'; closeSettings?: () => void }) {
   const platform = shortcutPlatform();
   const [prefs, setPrefs] = useState(() => loadTerminalPreferences(platform));
   const [failed, setFailed] = useState(false);
@@ -131,49 +68,56 @@ export default function TerminalSettings({ navigation, workspace, area, closeSet
     catch { setFailed(true); }
   };
   const gpu = typeof WebGL2RenderingContext !== 'undefined';
-  const embedded = workspace && import.meta.env.VITE_FIRE_TERMINAL !== 'off' && <WorkspaceTerminal key={workspace} workspace={workspace} />;
-  const alert = failed && <p role="alert">Terminal settings couldn’t be saved.</p>;
-  // Daily use: how the terminal behaves, in one card; its rarer keys and scrolling fold away as the card's last row.
-  if (area === 'daily') return <SettingsPage title="Terminal" navigation={navigation} titleId="fm-terminal-settings" card>
-    {embedded}{alert}
-    {gpu && <Switch title="GPU acceleration" description="Draw the terminal with WebGL when the graphics allow it."
-      active={prefs.gpu !== 'off'} toggle={() => update({ gpu: prefs.gpu === 'off' ? 'auto' : 'off' })} />}
-    <Switch title="Right-click to paste" description="A right-click pastes the clipboard into the terminal."
-      active={prefs.rightClickPaste} toggle={() => update({ rightClickPaste: !prefs.rightClickPaste })} />
-    <Switch title="Focus follows mouse" description="Pointing at a terminal pane focuses it, without a click."
-      active={prefs.focusFollowsMouse} toggle={() => update({ focusFollowsMouse: !prefs.focusFollowsMouse })} />
-    <Switch title="Copy on select" description="Text you select in the terminal is copied right away."
-      active={prefs.copyOnSelect} toggle={() => update({ copyOnSelect: !prefs.copyOnSelect })} />
-    <Switch title="Trim gutter on copy" description="Copied agent output loses the indent every line shares."
-      active={prefs.copyTrimsGutter} toggle={() => update({ copyTrimsGutter: !prefs.copyTrimsGutter })} />
-    <Switch title="Let terminal apps copy to the clipboard" description="Programs in the terminal can set the clipboard (OSC 52)."
-      active={prefs.osc52} toggle={() => update({ osc52: !prefs.osc52 })} />
-    <Switch title="Scroll to bottom on input" description="Typing while scrolled up jumps to the latest output."
-      active={prefs.scrollOnUserInput} toggle={() => update({ scrollOnUserInput: !prefs.scrollOnUserInput })} />
-    <SettingsRow label="Plain click on a link" description="Cmd/Ctrl-click always opens it." labelId="fm-terminal-link-click">
-      <EffortSegments labelledBy="fm-terminal-link-click" efforts={linkClicks} current={prefs.linkClickBehavior}
-        onChoose={value => update({ linkClickBehavior: value as TerminalPreferences['linkClickBehavior'] })} />
-    </SettingsRow>
-    <SettingsRow label="Middle click on a URL" labelId="fm-terminal-middle-click">
-      <EffortSegments labelledBy="fm-terminal-middle-click" efforts={linkClicks} current={prefs.urlMiddleClickBehavior}
-        onChoose={value => update({ urlMiddleClickBehavior: value as TerminalPreferences['urlMiddleClickBehavior'] })} />
-    </SettingsRow>
-    <Contrast value={prefs.minimumContrast} update={update} />
-    <details className="fm-terminal-more"><DisclosureSummary><SettingsFoldLabel label="Scrolling and keys"
-      description={platform === 'darwin' ? 'Scroll speed, scrollback, word separators and the Option key.' : 'Scroll speed, scrollback and word separators.'} /></DisclosureSummary>
-      <ScrollSpeed prefs={prefs} update={update} />
-      <Scrollback value={prefs.scrollback} update={update} />
-      <WordSeparators value={prefs.wordSeparator} update={update} />
-      {platform === 'darwin' && <SettingsRow label="Option as Alt" description="Which Option keys send Alt to the terminal." labelId="fm-terminal-option-alt">
-        <EffortSegments labelledBy="fm-terminal-option-alt" efforts={optionAsAlt} current={prefs.optionAsAlt}
-          onChoose={option => update({ optionAsAlt: option as TerminalPreferences['optionAsAlt'] })} />
-      </SettingsRow>}
-      {platform === 'darwin' && <Switch title="JIS Yen (¥) to Backslash (\\)" description="The JIS Yen key sends a backslash."
-        active={prefs.jisYenToBackslash} toggle={() => update({ jisYenToBackslash: !prefs.jisYenToBackslash })} />}
-    </details>
-    <ManageSessions closeSettings={closeSettings} />
-  </SettingsPage>;
+  const mac = platform === 'darwin';
+  const defaults = DEFAULT_TERMINAL_PREFERENCES;
+  const top: (SettingRow | false | '' | undefined)[] = [
+    workspace && import.meta.env.VITE_FIRE_TERMINAL !== 'off' && { kind: 'own', id: 'workspace-terminal', piece: <WorkspaceTerminal key={workspace} workspace={workspace} /> },
+    failed && { kind: 'own', id: 'failed', piece: <SettingsNote tone="error">Terminal settings couldn’t be saved.</SettingsNote> },
+  ];
   // Appearance: the terminal's look, as its own two sections (text, theme); Inline images is one of its rows.
-  return <TerminalAppearanceSettings before={<>{embedded}{alert}</>} rows={<Switch title="Inline images"
-    description="Show images that terminal programs print." active={prefs.inlineImages} toggle={() => update({ inlineImages: !prefs.inlineImages })} />} />;
+  if (area === 'appearance') return <TerminalAppearanceSettings before={top} rows={[{ kind: 'switch', name: 'Inline images',
+    help: 'Show images that terminal programs print.', on: prefs.inlineImages, set: inlineImages => update({ inlineImages }) }]} />;
+  // Daily use: how the terminal behaves, in one card; its rarer keys and scrolling fold away as the card's last row.
+  return <SettingsGroups groups={[{ title: 'Terminal', rows: [
+    ...top,
+    gpu && { kind: 'switch', name: 'GPU acceleration', help: 'Draw the terminal with WebGL when the graphics allow it.',
+      on: prefs.gpu !== 'off', set: on => update({ gpu: on ? 'auto' : 'off' }) },
+    { kind: 'switch', name: 'Right-click to paste', help: 'A right-click pastes the clipboard into the terminal.',
+      on: prefs.rightClickPaste, set: rightClickPaste => update({ rightClickPaste }) },
+    { kind: 'switch', name: 'Focus follows mouse', help: 'Pointing at a terminal pane focuses it, without a click.',
+      on: prefs.focusFollowsMouse, set: focusFollowsMouse => update({ focusFollowsMouse }) },
+    { kind: 'switch', name: 'Copy on select', help: 'Text you select in the terminal is copied right away.',
+      on: prefs.copyOnSelect, set: copyOnSelect => update({ copyOnSelect }) },
+    { kind: 'switch', name: 'Trim gutter on copy', help: 'Copied agent output loses the indent every line shares.',
+      on: prefs.copyTrimsGutter, set: copyTrimsGutter => update({ copyTrimsGutter }) },
+    { kind: 'switch', name: 'Let terminal apps copy to the clipboard', help: 'Programs in the terminal can set the clipboard (OSC 52).',
+      on: prefs.osc52, set: osc52 => update({ osc52 }) },
+    { kind: 'switch', name: 'Scroll to bottom on input', help: 'Typing while scrolled up jumps to the latest output.',
+      on: prefs.scrollOnUserInput, set: scrollOnUserInput => update({ scrollOnUserInput }) },
+    { kind: 'choice', name: 'Plain click on a link', help: 'Cmd/Ctrl-click always opens it.', options: linkClicks, value: prefs.linkClickBehavior,
+      set: value => update({ linkClickBehavior: value as TerminalPreferences['linkClickBehavior'] }) },
+    { kind: 'choice', name: 'Middle click on a URL', options: linkClicks, value: prefs.urlMiddleClickBehavior,
+      set: value => update({ urlMiddleClickBehavior: value as TerminalPreferences['urlMiddleClickBehavior'] }) },
+    { kind: 'control', name: 'Color contrast', help: 'Raise text contrast, or keep the colors terminal programs choose.',
+      control: ({ labelId }) => <Contrast labelId={labelId} value={prefs.minimumContrast} update={update} /> },
+    { kind: 'fold', name: 'Scrolling and keys', help: mac ? 'Scroll speed, scrollback, word separators and the Option key.' : 'Scroll speed, scrollback and word separators.', rows: [
+      { kind: 'action', name: 'Scroll speed', help: 'How far the wheel moves: normally, with the fast key held, and in full-screen apps.', verb: 'Reset', called: 'Reset scroll speed',
+        run: () => update({ scrollSpeed: defaults.scrollSpeed, fastScrollSpeed: defaults.fastScrollSpeed, tuiScrollSpeed: defaults.tuiScrollSpeed }) },
+      ...speeds.map(({ key, label }): SettingRow => ({ kind: 'range', name: label, called: `${label} scroll speed`, ...TERMINAL_SPEED_LIMITS[key],
+        value: prefs[key], text: `${prefs[key]}×`, set: value => update({ [key]: value }) })),
+      { kind: 'control', name: 'Scrollback rows', help: 'Lines each terminal keeps to scroll back through.',
+        control: ({ labelId }) => <Scrollback labelId={labelId} value={prefs.scrollback} update={update} /> },
+      { kind: 'control', name: 'Word separators', help: 'Characters that end a word when you double-click.', control: ({ labelId, helpId }) => <SettingsControls>
+        <SettingsText labelledBy={labelId} describedBy={helpId} value={prefs.wordSeparator} spellCheck={false} maxLength={256}
+          parse={text => text || defaults.wordSeparator} save={wordSeparator => update({ wordSeparator })} />
+        {prefs.wordSeparator !== defaults.wordSeparator && <SettingsButton label="Reset word separators"
+          onClick={() => update({ wordSeparator: defaults.wordSeparator })}>Reset</SettingsButton>}
+      </SettingsControls> },
+      mac && { kind: 'choice', name: 'Option as Alt', help: 'Which Option keys send Alt to the terminal.', options: optionAsAlt, value: prefs.optionAsAlt,
+        set: option => update({ optionAsAlt: option as TerminalPreferences['optionAsAlt'] }) },
+      mac && { kind: 'switch', name: 'JIS Yen (¥) to Backslash (\\)', help: 'The JIS Yen key sends a backslash.',
+        on: prefs.jisYenToBackslash, set: jisYenToBackslash => update({ jisYenToBackslash }) },
+    ] },
+    { kind: 'own', id: 'sessions', piece: <ManageSessions closeSettings={closeSettings} /> },
+  ] }]} />;
 }

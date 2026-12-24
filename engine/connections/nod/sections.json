@@ -1,9 +1,9 @@
 [
   {"id":"chat","label":"Chat","icon":"chat","view":"workspace-tree"},
   {"id":"scheduled","label":"Scheduled","icon":"calendar","view":"nod.scheduled"},
-  {"id":"apps","label":"Apps","icon":"apps","view":"nod.unavailable","unavailable":"Manage apps in Nod."},
-  {"id":"channels","label":"Channels","icon":"channels","view":"nod.unavailable","unavailable":"Manage channels in Nod."},
   {"id":"usage","label":"Usage","icon":"usage","view":"nod.usage"},
-  {"id":"vault","label":"Vault","icon":"vault","view":"nod.unavailable","unavailable":"Manage vault in Nod."},
-  {"id":"settings","label":"Settings","icon":"settings","view":"nod.settings"}
+  {"id":"settings","label":"Settings","icon":"settings","view":"nod.settings","placement":"settings"},
+  {"id":"apps","label":"Apps","icon":"apps","view":"nod.unavailable","unavailable":"Manage apps in Nod.","placement":"settings"},
+  {"id":"channels","label":"Channels","icon":"channels","view":"nod.unavailable","unavailable":"Manage channels in Nod.","placement":"settings"},
+  {"id":"vault","label":"Vault","icon":"vault","view":"nod.unavailable","unavailable":"Manage vault in Nod.","placement":"settings"}
 ]

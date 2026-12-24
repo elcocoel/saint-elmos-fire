@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowClockwise, CheckCircle, WarningCircle } from '@phosphor-icons/react';
+import { CheckCircle, WarningCircle } from '@phosphor-icons/react';
+import { SettingsBadge, SettingsLine, SettingsNote, SettingsRefresh, SettingsRow } from '@elmo/ui/settings/parts';
+import { SettingsRows, type SettingRow } from '@elmo/ui/settings/described';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
 
 type ConfigFile = {
@@ -61,33 +63,22 @@ export function McpProjectConfigs({ workspace, apps, revision }: { workspace: st
     }
   }
 
-  return <section className="fm-mcp-configs" aria-labelledby="fm-mcp-configs">
-    <header className="fm-mcp-config-header">
-      <h3 id="fm-mcp-configs">MCP Configs</h3>
-      <button type="button" className="fm-overlay-control" disabled={loading} aria-label="Refresh MCP configs"
-        onClick={() => setRefresh(value => value + 1)}><ArrowClockwise aria-hidden /></button>
-    </header>
-    {problem && <p role="alert">{problem}</p>}
-    {configs ? configs.length ? configs.map(file => <article key={file.path} aria-label={file.label}>
-      <div className="fm-mcp-config-heading">
-        {file.status === 'valid' ? <CheckCircle aria-hidden /> : <WarningCircle aria-hidden />}
-        <strong>{file.label}</strong>
-        <code>{file.path}</code>
-        <span className="fm-mcp-config-status">{countLabel(file)}</span>
-        {file.canReveal && <button type="button" className="fm-overlay-control" disabled={revealing} data-surface-human-only=""
-          aria-label={`Reveal ${file.path}`} onClick={event => setPending({path:file.path,trigger:event.currentTarget})}>Reveal</button>}
-      </div>
-      {file.line && file.column ? <p className="fm-mcp-config-error">Line {file.line} · column {file.column}</p>
-        : file.error && !file.error.startsWith('Invalid ') && <p className="fm-mcp-config-error">{file.error}</p>}
-      {!!file.servers.length && <ul>
-        {file.servers.map(server => <li key={server.name}>
-          <strong>{server.name}</strong><span className="fm-mcp-config-status">{server.transport}</span>
-          {server.issue && <span className="fm-mcp-config-error">{server.issue}</span>}
-          <span className="fm-mcp-config-state">{server.status}</span>
-        </li>)}
-      </ul>}
-    </article>) : <p role="status">No MCP configs</p>
-    : !problem && <p role="status">Checking MCP configs…</p>}
+  const files = (configs ?? []).flatMap((file): SettingRow[] => [
+    { kind: 'actions', id: file.path, name: file.label, lead: file.status === 'valid' ? <CheckCircle aria-hidden /> : <WarningCircle aria-hidden />,
+      mark: <SettingsBadge muted>{countLabel(file)}</SettingsBadge>,
+      help: <><code>{file.path}</code>{file.line && file.column ? <SettingsLine>Line {file.line} · column {file.column}</SettingsLine>
+        : file.error && !file.error.startsWith('Invalid ') && <SettingsLine>{file.error}</SettingsLine>}</>, actions: [
+        file.canReveal && { verb: 'Reveal', called: `Reveal ${file.path}`, off: revealing, userOnly: true,
+          run: event => setPending({ path: file.path, trigger: event.currentTarget }) },
+      ] },
+    ...file.servers.map((server): SettingRow => ({ kind: 'status', id: file.path + server.name, name: server.name,
+      mark: <SettingsBadge muted>{server.transport}</SettingsBadge>, help: server.issue, value: server.status })),
+  ]);
+  return <section aria-label="MCP Configs">
+    <SettingsRow label="MCP Configs"><SettingsRefresh label="Refresh MCP configs" disabled={loading} onRefresh={() => setRefresh(value => value + 1)} /></SettingsRow>
+    {problem && <SettingsNote tone="error">{problem}</SettingsNote>}
+    <SettingsRows rows={files} />
+    {configs ? !configs.length && <SettingsNote live>No MCP configs</SettingsNote> : !problem && <SettingsNote live>Checking MCP configs…</SettingsNote>}
     {pending && <ActionConfirm pending={{ action: { label: 'Reveal' }, title: pending.path, trigger: pending.trigger, cancelLabel: 'Cancel' }}
       portal={pending.trigger.closest('dialog') ?? undefined} destructive={false} onClose={() => setPending(undefined)} onConfirm={() => {
         pending.trigger.focus({preventScroll:true});

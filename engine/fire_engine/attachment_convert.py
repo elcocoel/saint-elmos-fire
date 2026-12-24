@@ -9,6 +9,8 @@ the agent never sees the picture. On the user's yes, the engine converts the sto
 * The copy keeps the original's name with the new extension (``IMG_4512.HEIC`` → ``IMG_4512.jpg``).
 * The original is read in place from Orca's store (a committed store path only, its real path still inside the
   store); nothing is written there except through Orca. The conversion runs in its own temporary folder, bounded.
+* In another app's chat the original is one this chat's upload put into that app's store, read and written through the
+  app (``homes/layers.py``: ``read_stored``, ``store``).
 """
 
 from __future__ import annotations
@@ -104,3 +106,11 @@ async def convert_file(source: Path, name: str, *, timeout_s: float = CONVERT_TI
         return data
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+
+
+async def convert_bytes(data: bytes, name: str, **options) -> bytes:
+    """``convert_file`` for a file that is in another app's store: its bytes, read through the app, in a folder of their own."""
+    with tempfile.TemporaryDirectory(prefix="fire-convert-") as folder:
+        source = Path(folder) / f"original{_extension(name)}"
+        await asyncio.to_thread(source.write_bytes, data)
+        return await convert_file(source, name, **options)

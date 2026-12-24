@@ -6,7 +6,6 @@ from datetime import datetime, timedelta
 from functools import lru_cache
 import json
 import re
-import time
 from uuid import UUID
 
 MAX_EVENT_BYTES = 8 * 1024 * 1024
@@ -77,6 +76,24 @@ def timeline_tool_detail(journal, call):
     return {"text": text[:MAX_TEXT], "partial": len(text) > MAX_TEXT} if text else None
 
 
+def message_times(journal):
+    """When the user sent each message, in their order."""
+    return [event["timestamp"] for _, event in _events(journal)
+            if event.get("type") == "user.message" and _time(event.get("timestamp"))
+            and not (event.get("agentId") or event["data"].get("agentId") or event["data"].get("source"))]
+
+
+def last_error(journal):
+    """Copilot's own sentence for a turn that failed (``session.error``), when it is the newest turn's; else None."""
+    said = None
+    for _, event in _events(journal):
+        if event.get("type") == "user.message":
+            said = None
+        elif event.get("type") == "session.error" and isinstance(event["data"].get("message"), str):
+            said = event["data"]["message"]
+    return said
+
+
 def task_groups(journal):
     agents, shells = {}, {}
     for _, event in _events(journal):
@@ -122,17 +139,18 @@ def task_groups(journal):
     return list(agents.values()), list(shells.values())
 
 
-USAGE_COUNTERS = ("inputTokens", "outputTokens")
+USAGE_COUNTERS = ("inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens", "reasoningTokens", "duration")
 
 
-def read_session_metrics(journal, *, now_ms=None):
+def read_session_metrics(journal):
     models, limits, seen = {}, {}, set()
     context = {}
     summary = {}
-    started = None
+    started = ended = None
     for _, event in _events(journal):
         data = event["data"]
         kind = event.get("type")
+        ended = _time(event.get("timestamp")) or ended
         if kind == "session.start":
             started = _time(data.get("startTime")) or _time(event.get("timestamp"))
         elif kind == "session.usage_record":
@@ -168,9 +186,8 @@ def read_session_metrics(journal, *, now_ms=None):
                 limit = context.get("tokenLimit") or (limits.get(model) if isinstance(model, str) else None)
                 if type(limit) is int and limit > 0:
                     context["maxPromptTokens"] = limit
-    if started is not None:
-        end = time.time_ns() // 1_000_000 if now_ms is None else now_ms
-        summary["durationSeconds"] = max(0, (end - started) // 1000)
+    if started is not None and ended is not None:
+        summary["openTime"] = max(0, ended - started)
     return models, context, summary
 
 

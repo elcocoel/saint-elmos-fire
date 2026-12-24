@@ -68,6 +68,17 @@ def test_removed_items_and_errors_are_reported_once():
     assert watch.error is None
 
 
+def test_an_apps_chat_told_again_under_other_ids_stands_there_once():
+    history = Pages({"items": [_msg("a1", 1, "x"), _msg("a2", 2, "y")], "telling": 0},
+                    {"items": [_msg("b2", 2, "y")], "telling": 1}, {"items": [_msg("b1", 1, "x"), _msg("b2", 2, "y")], "telling": 1})
+    watch = ChatWatch("c", history)
+    run(watch.poll_once())
+    frames = run(watch.poll_once())
+    assert [(f["event"], sorted(f["itemIds"])) for f in frames if f["event"] == "watch_removed"] == [("watch_removed", ["a1", "a2"])]
+    assert [i["itemId"] for i in watch.snapshot()["items"]] == ["b1", "b2"], "the older one is read as well"
+    assert run(watch.poll_once()) == []
+
+
 def test_orca_that_cannot_be_reached_is_said_plainly_and_logged(caplog):
     caplog.set_level("INFO")
     history = Pages(OrcaUnavailable("Orca did not answer agentSession.history within 8s"), OrcaOff(NOT_OPEN))

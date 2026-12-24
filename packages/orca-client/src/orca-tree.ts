@@ -37,6 +37,8 @@ export type TreeChat = Readonly<{
   }>;
   /** Where another app's chat runs (its working folder), when the app names one; Orca's run in their workspace's. */
   folder?: string;
+  /** The git branch it is on, when its app tells it: the filter finds it by this. */
+  branch?: string;
   /** Read-only chats carry on here: a live copy names the chat it continues (another app's, the panel's id). */
   continues?: string;
   /** One of the app's helpers: the chat it works for, by the panel's id. It shows under that chat and never by itself. */
@@ -379,7 +381,7 @@ export function placeOf(chat: PlacedChat): string {
 export function matchesFilter(chat: PlacedChat, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return `${chat.title} ${placeOf(chat)} ${chat.agent}`.toLowerCase().includes(q);
+  return `${chat.title} ${placeOf(chat)} ${chat.branch ?? ''} ${chat.agent}`.toLowerCase().includes(q);
 }
 
 /** Now: every blocked, waiting or working chat; those that need you first, then newest. */

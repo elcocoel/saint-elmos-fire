@@ -45,6 +45,13 @@ test('cards: in Orca\'s position order, each with its hold; only the head steers
   assert.equal(queuedMessageCardCaption(cards[0]), null, 'plainly queued: no caption');
 });
 
+test('cards: an app that takes no words into its running turn has no Steer; its cards send once it is idle', () => {
+  const working = queuedCardsOf(queue([message('a', 'first', 1), message('b', 'second', 2)]), true, false);
+  assert.deepEqual(working.map((c) => c.waitsForAgent), [true, true]);
+  assert.equal(headSteerableQueuedMessageCard(working), null, 'the shortcut steers nothing either');
+  assert.deepEqual(queuedCardsOf(queue([message('a', 'first', 1)]), false, false).map((c) => c.waitsForAgent), [undefined]);
+});
+
 test('cards: a paused queue, a held card, a returned card and a command, in Orca\'s words', () => {
   const cards = queuedCardsOf(queue([
     message('p', 'paused one', 1, { paused: true, pausedReason: 'send_failed' }),

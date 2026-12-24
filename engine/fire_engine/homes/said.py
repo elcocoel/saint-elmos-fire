@@ -36,6 +36,12 @@ BUTTON = {
 AWAY = "{name} is not connected to Fire right now. Click its icon on the rail to see why."
 
 
+def because(sentence: str, own: str) -> str:
+    """``sentence`` with the app's own reason in it, when it gave one: "Codex didn’t start: <reason>. <what to do>"."""
+    first, stop, rest = sentence.partition(". ")
+    return f"{first}: {own.rstrip('.')}{stop}{rest}" if own else sentence
+
+
 def trying(why: str) -> str:
     """The sentence while Fire tries again by itself after ``why``: what is wrong stays in view. Where the person has
     something to do first, that stays too."""

@@ -1,0 +1,72 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1,
+  "home": "goose",
+  "section": "recipes",
+  "kind": "list-with-details",
+  "families": [
+    "automations"
+  ],
+  "source": "https://github.com/aaif-goose/goose/blob/v1.64.0/ui/desktop/src/components/recipes/RecipesView.tsx",
+  "header": {
+    "title": "Recipes",
+    "search": {
+      "label": "Find a recipe",
+      "fields": [
+        "name",
+        "description"
+      ]
+    }
+  },
+  "collections": [
+    {
+      "id": "recipes",
+      "family": "automations",
+      "entity": "automationBlueprint",
+      "row": {
+        "title": "name",
+        "fallback": "Recipe",
+        "excerpt": "description"
+      }
+    }
+  ],
+  "detail": {
+    "placement": "center",
+    "fields": [
+      {
+        "field": "path",
+        "format": "mark",
+        "label": "File"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "description",
+        "label": "Description",
+        "kind": "text",
+        "field": "description"
+      },
+      {
+        "id": "prompt",
+        "label": "Prompt",
+        "kind": "text",
+        "field": "prompt"
+      },
+      {
+        "id": "instructions",
+        "label": "Instructions",
+        "kind": "text",
+        "field": "instructions"
+      }
+    ]
+  },
+  "actions": [],
+  "states": {
+    "empty": "No recipes saved.",
+    "noMatches": "No matching recipes.",
+    "loading": "Loading recipes…",
+    "unavailable": "Goose could not load its recipes.",
+    "previewEmpty": "No recipe details.",
+    "actionFailed": "Goose could not load this recipe."
+  }
+}

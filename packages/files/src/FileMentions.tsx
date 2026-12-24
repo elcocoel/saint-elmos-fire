@@ -13,27 +13,28 @@ export function fileReference(path: string) {
 }
 
 type Trigger = { field: HTMLTextAreaElement; from: number; to: number; query: string; skill: boolean };
-function trigger(field: HTMLTextAreaElement, agent: string): Trigger | null {
+function trigger(field: HTMLTextAreaElement, agent: string, skills = true): Trigger | null {
   if (field.selectionStart !== field.selectionEnd) return null;
   const before = field.value.slice(0, field.selectionStart);
   const match = /(?:^|\s)(@|\$|\/skill:)([^\s]*)$/.exec(before);
-  if (!match || (match[1] === '$' && (agent !== 'codex' || /^(?:[A-Z_]+|[^a-zA-Z_])/.test(match[2])))) return null;
+  if (!match || (!skills && match[1] !== '@') || (match[1] === '$' && (agent !== 'codex' || /^(?:[A-Z_]+|[^a-zA-Z_])/.test(match[2])))) return null;
   return {field, query: match[2], from: before.length - match[1].length - match[2].length, to: before.length, skill: match[1] !== '@'};
 }
 
-type Props = { chat: string; agent: string; value: string; replace: (expected: string, value: string) => void; onOpen: (hit: FileMatch) => void };
+/** `skills`: whether there is a list of the workspace's skills to pick from (`$`, `/skill:`); files (`@`) always. */
+type Props = { chat: string; agent: string; skills?: boolean; value: string; replace: (expected: string, value: string) => void; onOpen: (hit: FileMatch) => void };
 export function FileMentions(props: Props) {
   const [current, setCurrent] = useState<Trigger | null>(null);
   useEffect(() => {
     const sync = (e: Event) => {
       const field = e.target instanceof HTMLTextAreaElement ? e.target : document.activeElement;
       if (field instanceof HTMLTextAreaElement && field.matches('.se-text-composer-widget textarea') && (document.activeElement === field || document.documentElement.hasAttribute('data-app-box'))) {
-        setCurrent(trigger(field, props.agent));
+        setCurrent(trigger(field, props.agent, props.skills));
       } else setCurrent(null);
     };
     for (const event of ['input','click','select','focusin','compositionend']) document.addEventListener(event, sync);
     return () => { for (const event of ['input','click','select','focusin','compositionend']) document.removeEventListener(event, sync); };
-  }, [props.chat, props.agent]);
+  }, [props.chat, props.agent, props.skills]);
   return current && current.field.isConnected && current.field.value === props.value
     ? <Suggestions key={current.from + String(current.skill)} {...props} current={current} close={() => setCurrent(null)}/> : null;
 }

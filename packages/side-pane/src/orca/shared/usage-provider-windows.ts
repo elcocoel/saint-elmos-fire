@@ -1,6 +1,6 @@
 // Ported from stablyai/orca @ ccd4592: src/shared/usage-provider-windows.ts
 // MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
-// Changes: none
+// Changes: a provider that isn't one of Orca's goes by the name its app gives it.
 import type { ProviderRateLimits, RateLimitWindow } from './rate-limit-types'
 
 // Structural so mobile's decoded snapshot, whose provider id is any string, fits too.
@@ -20,7 +20,6 @@ export type UsageWindowSection =
       window: RateLimitWindow | null
     }
 
-// `satisfies` makes a provider added to ProviderRateLimits fail the typecheck until it has a name.
 const PROVIDER_DISPLAY_NAMES: Readonly<Record<string, string>> = {
   claude: 'Claude',
   codex: 'Codex',
@@ -33,13 +32,13 @@ const PROVIDER_DISPLAY_NAMES: Readonly<Record<string, string>> = {
   zcode: 'ZCode',
   cursor: 'Cursor',
   muse: 'Muse'
-} satisfies Record<ProviderRateLimits['provider'], string>
+}
 
 // A provider id from a newer host falls back to the id itself.
-export function getProviderDisplayName(provider: string): string {
+export function getProviderDisplayName({ provider, name }: { provider: string; name?: string }): string {
   return Object.hasOwn(PROVIDER_DISPLAY_NAMES, provider)
     ? PROVIDER_DISPLAY_NAMES[provider]
-    : provider
+    : (name ?? provider)
 }
 
 export function hasUsageData(provider: ProviderUsageWindows): boolean {

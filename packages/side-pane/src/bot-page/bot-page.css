@@ -778,11 +778,9 @@
     & .fm-ws-menu-item { min-height: var(--size-touch); }
 
     /* Rows */
-    & :is(.fm-bot-row, .fm-bot-group-head, .fm-bot-chat, .fm-bot-search, .fm-bot-comment, .fm-bot-item-reply,
-      .fm-bot-settings-head, .fm-bot-settings-row, .fm-bot-settings-choice, .fm-bot-settings-name, .fm-bot-settings-field,
-      .fm-bot-settings-tabs > button) { min-height: var(--size-touch); }
-    & :is(.fm-bot-row, .fm-bot-settings-row) { padding-block: 0; }
-    & :is(.fm-bot-row-open, .fm-bot-settings-row-open) { min-height: var(--size-touch); }
+    & :is(.fm-bot-row, .fm-bot-group-head, .fm-bot-chat, .fm-bot-search, .fm-bot-comment, .fm-bot-item-reply) { min-height: var(--size-touch); }
+    & .fm-bot-row { padding-block: 0; }
+    & .fm-bot-row-open { min-height: var(--size-touch); }
     & .fm-bot-search input { align-self: stretch; }
     & .fm-bot-link { min-width: var(--size-touch); min-height: var(--size-touch); }
 

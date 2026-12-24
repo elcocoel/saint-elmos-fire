@@ -1,3 +1,5 @@
+import { postCommand } from '@elmo/side-pane/view-command';
+
 const marks = {
   deleted: 'D', modified: 'M', added: 'A', untracked: 'U', renamed: 'R', copied: 'C',
 } as const;
@@ -61,12 +63,7 @@ export async function explorerWorld(workspace: string, git: boolean, signal: Abo
 
 export async function fileCommand<T>(workspace: string | null, action: string, args: object = {}, signal?: AbortSignal): Promise<T> {
   const target = workspace ? { home: 'orca', kind: 'workspace', id: workspace } : undefined;
-  const reply = await fetch('/api/commands', { method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ operation: 'invoke', action, arguments: args, target }) });
-  if (!reply.ok) throw new Error('Unavailable');
-  const answer: { ok: boolean; result?: { view: T } } = await reply.json();
-  if (!answer.ok) throw new Error('Refused');
-  return answer.result!.view;
+  return (await postCommand<T>({ operation: 'invoke', action, arguments: args, target }, signal))!;
 }
 
 export async function readDirectory(workspace: string, relativePath: string, signal?: AbortSignal, command = 'files.readDir') {

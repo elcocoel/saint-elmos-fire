@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from fire_engine.acp_home import AcpHome
 from fire_engine.homes.chat import HomesChat, page_of
 from fire_engine.homes.supervisor import Homes
 from saint_elmo_kit.retry import RETRY, retry_part
@@ -139,6 +140,49 @@ def test_claude_codes_api_retry(monkeypatch, tmp_path, said, facts):
     adapter._on_message(chat, parse_message(message))
     [notice] = _notices(page_of(host.states[chat.chat]))
     assert notice["body"]["failure"] == {"kind": "providerRetrying", "retry": facts}
+
+
+def _acp_retries(home, *said) -> list[dict]:
+    """What that bridge puts in the running turn for these updates, as the shared bridge reads them."""
+    chat = SimpleNamespace(run=None, history=None, channel="c")
+    this, told = object.__new__(home), []
+    this.__dict__.update(by_vendor={("", "s"): chat}, dialect={}, host=SimpleNamespace(states={"c": {"activeTurn": {"id": "t"}}}))
+    this.app_title = lambda *_: None
+    this.emit = lambda _chat, _kind, _turn, part: told.append(part["_meta"][RETRY])
+    for update in said:
+        AcpHome.update(this, SimpleNamespace(key=""), update)
+    return told
+
+
+def test_opencodes_own_server_says_it_as_its_acp_does(monkeypatch):
+    """What its server sends (session.retry.scheduled), the form its own ACP is made from."""
+    monkeypatch.syspath_prepend(str(CONNECTIONS / "opencode"))
+    import server_client
+
+    async def run():
+        client, said = server_client.ServerClient("opencode"), []
+        client.on_update = said.append
+        thread = server_client.Thread(client, "s", "/")
+        for name, data in (("step.started", {"assistantMessageID": "m"}),
+                           ("retry.scheduled", {"assistantMessageID": "m", "attempt": 2, "at": 1, "error": {"type": "provider.transport", "message": REFUSED}})):
+            await thread._hear(name, data, {})
+        return said
+    assert _acp_retries(AcpHome, *asyncio.run(run())) == [{"attempt": 2, "words": REFUSED}]
+
+
+def test_hermes_says_it_in_its_status_line(monkeypatch):
+    bridge = _bridge(monkeypatch, "hermes")
+    import gateway_client
+    import live_chats
+    client, said = gateway_client.HermesClient(), []
+    client.on_update = said.append
+    chat = gateway_client.Attached("s", epoch="e", followed=True)
+    for text in ("(ᵔᴥᵔ) pondering...", "⏳ waiting on provider — retrying in 5s (attempt 1/3)",
+                 "⏳ rate limited — resets in ~13m, retrying in 60s (attempt 2/3)", "", None):
+        client.take(chat, {"type": "thinking.delta", "payload": {"text": text}})
+    assert issubclass(bridge.HermesHome, live_chats.GatewayChats)
+    assert _acp_retries(live_chats.GatewayChats, *said) == [{"attempt": 1, "maxRetries": 3, "words": "Waiting on provider"},
+                                                           {"attempt": 2, "maxRetries": 3, "words": "Rate limited — resets in ~13m"}]
 
 
 def test_pis_auto_retry(monkeypatch):

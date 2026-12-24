@@ -32,16 +32,18 @@ const tree = (app: string) => (app === 'orca'
     sidebar: { activeWorkspace: 'repo-1::/work/site' } }
   : { projects: [], start: { worktreeId: place(app), name: 'Fire', path: '/home/Fire' } });
 
+/** The page's one feed of changes: it outlives a world. */
+const views: { onmessage?: (event: { data: string }) => void }[] = [];
 function world(home: Record<string, unknown>, trees: Record<string, unknown>, answers: Record<string, () => Response> = {}) {
   const scope = globalThis as unknown as Record<string, unknown>;
   const before = Object.fromEntries(['fetch', 'WebSocket', 'window', 'localStorage'].map((key) => [key, Object.getOwnPropertyDescriptor(scope, key)]));
   const asked: string[] = [];
   const kept = new Map<string, string>();
   const set = (key: string, value: unknown) => Object.defineProperty(scope, key, { value, configurable: true, writable: true });
-  set('window', { location: { href: 'http://127.0.0.1:1/' }, addEventListener() {}, removeEventListener() {} });
+  set('window', { location: { href: 'http://127.0.0.1:1/' }, get WebSocket() { return scope.WebSocket; }, addEventListener() {}, removeEventListener() {} });
   set('localStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) });
   let socket: { onmessage?: (event: { data: string }) => void } | undefined;
-  set('WebSocket', class { constructor() { socket = this as never; } close() {} });
+  set('WebSocket', class { constructor(address: string | URL) { if (String(address).includes('/ws/view-changes')) views.push(this as never); else socket = this as never; } close() {} });
   set('fetch', async (path: string, init?: RequestInit) => {
     asked.push(`${init?.method ?? 'GET'} ${path}`);
     const own = Object.entries(answers).find(([start]) => path.startsWith(start));
@@ -64,6 +66,7 @@ function world(home: Record<string, unknown>, trees: Record<string, unknown>, an
     asked, started, dialogs, kept,
     async open() { await act(async () => { view = TestRenderer.create(<Window />); }); await settle(); },
     push: (next: object) => act(() => socket!.onmessage!({ data: JSON.stringify({ type: 'delta', from: 1, revision: 2, trees: next }) })),
+    async homeIs(next: object) { Object.assign(home, next); await act(async () => { for (const one of views) one.onmessage?.({ data: '{"topic":"homes"}' }); }); await settle(); },
     title: () => view.root.findAllByType('h2').map(text).join(''),
     sentence: () => view.root.findAllByType('p').map(text).join(' / '),
     card: () => text(view.root),
@@ -145,6 +148,9 @@ test('a chat that cannot start says the one reason, with the button that solves 
     assert.equal(refused.started.length, 2);
     await refused.fail('RuntimeError: unknown variant `thread/start`, expected one of …');
     assert.match(refused.card(), /The chat didn’t start\./, 'never the raw text');
+    await refused.homeIs({ state: 'available', reason: 'Use this agent in Fire.', action: 'connect' });
+    await refused.homeIs({ state: 'connected', reason: '', action: undefined });
+    assert.doesNotMatch(refused.card(), /didn’t start/, 'connected again: what the earlier connection answered is gone');
   } finally { await refused.close(); }
 
   const folderless = world(connected(MADE_UP), { [MADE_UP.id]: { projects: [] } });

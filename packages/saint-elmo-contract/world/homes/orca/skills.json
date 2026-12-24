@@ -3,6 +3,7 @@
   "home": "orca",
   "section": "skills",
   "kind": "list-with-details",
+  "placement": "page",
   "source": "https://github.com/stablyai/orca/blob/ccd4592634f5aeca03c58b80a36c619432211fa7/src/renderer/src/components/skills/SkillRow.tsx",
   "families": ["chats"],
   "header": {
@@ -10,34 +11,46 @@
     "count": {"one": "skill", "other": "skills"},
     "refresh": "Refresh",
     "search": {"label": "Search skills", "fields": ["name", "description", "sourceLabel"]},
-    "filter": {"label": "Source", "all": "All", "field": "sourceKind", "options": [
+    "filter": {"label": "Source", "tabs": true, "all": "All", "field": "sourceKind", "options": [
       {"label": "Home", "value": "home"}, {"label": "Workspace", "value": "repo"},
       {"label": "Bundled", "value": "bundled"}, {"label": "Plugin", "value": "plugin"}
     ]},
+    "facets": [{"id": "agent", "label": "Agent", "all": "All agents", "field": "providers", "values": {"codex": "Codex", "claude": "Claude", "agent-skills": "Agent Skills"}}],
     "sort": [{"id": "name", "label": "Name", "field": "name", "format": "text", "direction": "asc"}]
   },
   "collections": [{
     "id": "skills", "family": "chats", "entity": "skill", "scope": "workspace",
     "row": {"title": "name", "fallback": "Skill", "excerpt": "description",
-      "meta": [{"label": "Source", "field": "sourceLabel", "format": "text"},
+      "metaSeparator": "dot", "meta": [{"label": "Source", "field": "sourceLabel", "format": "text"},
         {"label": "Agents", "field": "providers", "format": "text-list", "values": {"codex": "Codex", "claude": "Claude", "agent-skills": "Agent Skills"}},
         {"label": "Updated", "field": "updatedAt", "format": "date"}]}
   }],
   "detail": {
-    "placement": "center",
-    "initial": "first",
-    "fields": [{"label": "Source", "field": "sourceLabel", "format": "text"},
-        {"label": "Agents", "field": "providers", "format": "text-list", "values": {"codex": "Codex", "claude": "Claude", "agent-skills": "Agent Skills"}},
-        {"label": "Updated", "field": "updatedAt", "format": "date"}],
-    "blocks": [{"id": "description", "kind": "text", "label": "Description", "field": "description"}]
+    "fields": [
+      {"label": "Source", "field": "sourceLabel", "format": "text"},
+      {"label": "Agents", "field": "providers", "format": "text-list", "values": {"codex": "Codex", "claude": "Claude", "agent-skills": "Agent Skills"}},
+      {"label": "Updated", "field": "updatedAt", "format": "date"}
+    ],
+    "blocks": [
+      {"id": "description", "kind": "text", "label": "Description", "field": "description"},
+      {"id": "path", "kind": "text", "label": "Folder", "field": "path", "mark": true,
+        "copy": {"label": "Copy", "success": "Copied", "failure": "Could not copy"}}
+    ]
   },
-  "actions": [],
+  "actions": [
+    {"id": "delete", "label": "Delete", "command": "skills.remove", "slot": "row-menu", "icon": "delete",
+      "target": {"kind": "row"}, "onResult": "refresh", "when": [{"field": "workspace", "absent": true}],
+      "needs": {"field": "sourceKind", "in": ["home", "repo"]}},
+    {"id": "delete-here", "label": "Delete", "command": "skills.remove", "slot": "row-menu", "icon": "delete",
+      "target": {"kind": "row"}, "arguments": {"workspace": {"field": "workspace"}}, "onResult": "refresh", "when": [{"field": "workspace", "present": true}],
+      "needs": {"field": "sourceKind", "in": ["home", "repo"]}}
+  ],
   "states": {
     "loading": "Scanning skills…",
     "empty": "No skills found.",
     "noMatches": "No skills match this search.",
     "unavailable": "Skills are unavailable.",
     "previewEmpty": "No skill details.",
-    "actionFailed": "The skill is unavailable."
+    "actionFailed": "Orca could not delete this skill."
   }
 }

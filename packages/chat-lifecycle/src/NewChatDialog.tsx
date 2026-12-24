@@ -331,8 +331,9 @@ export function NewChatDialog({
             </div>
           </div>
 
-          {/* The overlay's model list and effort segments, as the composer's model popover draws them. */}
-          {pickModel ? <div className="fm-handoff-field">
+          {/* The overlay's model list and effort segments, as the composer's model popover draws them. An app that has named
+              no model yet (some do in their first chat) has nothing to choose from: it starts on its own default. */}
+          {pickModel && models?.length !== 0 ? <div className="fm-handoff-field">
             <span className="fm-handoff-label" id={`${titleId}-model`}>Model</span>
             {models === null ? (
               <p className="fm-handoff-note">Loading models…</p>

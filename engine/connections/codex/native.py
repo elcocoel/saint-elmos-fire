@@ -4,6 +4,7 @@ import asyncio,contextlib,json,logging,os,shutil
 from pathlib import Path
 
 from fire_engine.cli_launch import launch
+from saint_elmo_kit.start_reason import say_start_failed
 from fire_engine import mcp_connectors, mcp_inventory, window_mcp
 #: Fire's folder: the engine names its homes/ folder when it starts the bridge. State lives there, never here.
 HOME=Path(os.environ['SAINT_ELMO_HOMES']).parent if os.environ.get('SAINT_ELMO_HOMES') else Path.home()/'.fire'
@@ -44,6 +45,10 @@ def find_rg():
 BACKGROUND="""Background shell work must stay managed by Codex. For a requested background command, call exec_command on the command itself with yield_time_ms=1. Do not add shell ampersands, nohup, setsid, or output redirections to detach it: macOS can reject detached jobs and they disappear from the native inventory. Return after exec_command yields a process ID; let the native terminal manager retain the running command."""
 
 
+#: Every call still open when Codex's app-server ends.
+GONE='Codex app-server disconnected'
+
+
 class RPC:
  def __init__(self):self.seq=0;self.pending={};self.queues={};self.proc=None;self.observe=None
  async def start(self, program=None, *, quiet=False, env=None, wait=90):
@@ -53,11 +58,14 @@ class RPC:
   self.login_events=asyncio.Queue()
   if not quiet:
    STATE.mkdir(parents=True,exist_ok=True,mode=0o700)
-   self.err=(STATE/'native.log').open('a')
+   self.err=(STATE/'native.log').open('a');before=os.fstat(self.err.fileno()).st_size
   argv,env=launch([codex,'app-server','--listen','stdio://'],env,app='codex')
   self.proc=await asyncio.create_subprocess_exec(*argv,stdin=-1,stdout=-1,stderr=self.err or asyncio.subprocess.DEVNULL,env=env,limit=32*1024*1024)
   self.reader=asyncio.create_task(self.read())
-  self.info=await self.call('initialize',{'clientInfo':{'name':'fire','title':'Fire','version':'0.1.0'},'capabilities':{'experimentalApi':True}},wait)
+  try:self.info=await self.call('initialize',{'clientInfo':{'name':'fire','title':'Fire','version':'0.1.0'},'capabilities':{'experimentalApi':True}},wait)
+  except Exception:
+   if not quiet:say_start_failed((STATE/'native.log').read_bytes()[before:].decode('utf-8','replace'))
+   raise
   await self.send({'method':'initialized','params':{}})
  async def send(self,d):
   self.proc.stdin.write((json.dumps(d)+'\n').encode());await self.proc.stdin.drain()
@@ -84,7 +92,7 @@ class RPC:
      elif 'id'in d:await self.send({'id':d['id'],'error':{'code':-32601,'message':'No handler for this request'}})
   finally:
    for f in self.pending.values():
-    if not f.done():f.set_exception(RuntimeError('Codex app-server disconnected'))
+    if not f.done():f.set_exception(RuntimeError(GONE))
  async def close(self):
   if self.proc and self.proc.returncode is None:
    self.proc.terminate()

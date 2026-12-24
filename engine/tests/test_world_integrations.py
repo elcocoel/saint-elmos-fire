@@ -111,7 +111,9 @@ def test_world_projects_automation_and_run_fields():
         assert entities["automation"]["owner"] == {"kind": "self"}
         assert entities["automationRun"]["automation"] == "a1"
         assert entities["automationRun"]["state"] == "completed"
-        assert rpc.calls == [("automation.list", {}), ("automation.runs", {"limit": 100, "preview": True})]
+        assert entities["automationRun"]["stateLabel"] == "Done" and entities["automationRun"]["automationName"] == "Daily"
+        assert {method for method, _ in rpc.calls} == {"automation.list", "automation.runs", "repo.list"}
+        assert ("automation.runs", {"limit": 100, "preview": True}) in rpc.calls
         empty = client.get("/api/world", params={"kind": "automation", "home": "fire"}).json()
         assert empty["entities"] == empty["unavailable"] == []
 
@@ -220,11 +222,11 @@ def test_tasks_scope_reads_selected_repo_and_current_standalone_provider():
     assert ("github.listWorkItems", {"repo": "id:scratch-repo", "limit": 50}) in rpc.calls
     assert ("jira.listIssues", {"siteId": "scratch", "limit": 50}) in rpc.calls
     assert [(row["entity"]["displayKey"], row["entity"]["title"], row["entity"]["stateLabel"]) for row in data["entities"]] == [
-        ("#42", "Fix path", "OPEN"), ("WEB-17", "Update docs", "In progress"),
+        ("#42", "Fix path", "Open"), ("WEB-17", "Update docs", "In progress"),
     ]
 
 
-def test_create_draft_and_pause_are_owner_only_and_preserve_the_native_schedule():
+def test_an_automation_is_made_and_paused_by_the_user_only():
     client, rpc = door()
 
     async def reply(method, params, *, timeout_s):
@@ -232,18 +234,21 @@ def test_create_draft_and_pause_are_owner_only_and_preserve_the_native_schedule(
         return {"ok": True, "result": {"automation": {"id": "a1", "enabled": False}}}
 
     rpc.call = reply
-    args = {"name": "Daily", "prompt": "Review notes", "agentId": "codex", "rrule": "0 9 * * *", "workspace": "r::/scratch"}
+    form = {"name": "Daily", "prompt": "Review notes", "agentId": "codex", "frequency": "daily", "clock": "09:00",
+            "workspaceMode": "existing", "workspace": "r::/scratch", "timezone": "Europe/Berlin", "graceMinutes": "720"}
     target = {"home": "orca", "kind": "automation", "id": "a1"}
     with client:
-        assert not invoke(client, "automations.createDraft", args, headers=AGENT)["ok"]
+        assert not invoke(client, "automations.add", form, headers=AGENT)["ok"]
+        assert not invoke(client, "automations.edit", form, headers=AGENT, target=target)["ok"]
         assert not invoke(client, "automations.setAvailability", {"enabled": True}, headers=AGENT, target=target)["ok"]
         assert not rpc.calls
-        assert invoke(client, "automations.createDraft", args)["ok"]
+        assert invoke(client, "automations.add", form)["ok"]
         assert invoke(client, "automations.setAvailability", {"enabled": False}, target=target)["ok"]
     method, created = rpc.calls[0]
-    assert method == "automation.create"
-    assert created["dtstart"] > 0
-    assert {k: v for k, v in created.items() if k != "dtstart"} == {**args, "workspace": "id:r::/scratch", "enabled": False}
+    assert method == "automation.create" and created.pop("dtstart") > 0
+    assert created == {"name": "Daily", "prompt": "Review notes", "agentId": "codex", "rrule": "0 9 * * *",
+                       "workspaceMode": "existing", "workspace": "id:r::/scratch", "reuseSession": False,
+                       "missedRunGraceMinutes": 720, "precheck": None, "timezone": "Europe/Berlin", "enabled": True}
     assert rpc.calls[1] == ("automation.update", {"id": "a1", "updates": {"enabled": False}, "expectedOwner": {"selector": {"kind": "self"}}})
 
 

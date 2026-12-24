@@ -15,7 +15,6 @@ working folder inside the preview's folder. Off unless the read-only preview is 
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -80,20 +79,6 @@ def gemini_rows(kinds: set[str]) -> list[dict]:
 
 # ── Hermes ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-#: Hermes's schema types and the values Fire passes on for them (connections/hermes/world.py, SCHEMA_VALUE_TYPES).
-VALUE_TYPES = {"string": (str,), "number": (int, float), "boolean": (bool,), "select": (str, int, float, bool),
-               "list": (list,)}
-TOGGLE = "display.show_reasoning"
-
-
-def _lookup(config, key):
-    for part in key.split("."):
-        if not isinstance(config, dict) or part not in config:
-            return None
-        config = config[part]
-    return config
-
-
 def for_web(config: dict) -> dict:
     """Hermes's own ``_normalize_config_for_web`` (hermes_cli/web_server_config.py): a dict-form ``model`` shows as its
     name, and its context length as ``model_context_length`` (0 = auto-detect)."""
@@ -109,17 +94,10 @@ def for_web(config: dict) -> dict:
 
 
 def hermes_values(fields: dict, config: dict) -> dict:
-    values = {}
-    for key, field in fields.items():
-        value = _lookup(config, key)
-        kinds = VALUE_TYPES.get(field.get("type") if isinstance(field, dict) else None, ())
-        if value is not None and type(value) in kinds and not (type(value) is bool and bool not in kinds):
-            try:
-                json.dumps(value)
-            except (TypeError, ValueError):
-                continue
-            values[key] = value
-    return values
+    _connection("hermes")
+    from hermes_settings import schema_values
+
+    return schema_values(fields, config)
 
 
 async def hermes_schema() -> dict:
@@ -184,6 +162,7 @@ async def hermes_rows(kinds: set[str]) -> list[dict]:
         facts = kept[1]
     _connection("hermes")
     from hermes_schema import hermes_form
+    from hermes_settings import settings_rows
     import yaml
 
     rows = []
@@ -198,12 +177,9 @@ async def hermes_rows(kinds: set[str]) -> list[dict]:
                 continue
             # As Hermes's own GET /api/config: its defaults, then the profile's file over them (load_config), flattened
             # for its screen. Not applied here: Hermes's managed scope and ${VAR} expansion (those need Hermes's code).
-            values = {**(facts.get("defaults") or {}), **hermes_values(fields, for_web(config if isinstance(config, dict) else {}))}
-            readings = {key: {"state": "set" if key == TOGGLE else "read-only", "value": value} for key, value in values.items()}
-            readings.update({key: {"state": "read-only"} for key in fields if key not in readings})
-            revision = hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
-            rows.append(_row("settingsScope", f"hermes~settings/{profile}", label=profile.title() if profile == "default" else profile,
-                             access="editable", revision=revision, values=readings))
+            stored = hermes_values(fields, for_web(config if isinstance(config, dict) else {}))
+            rows.extend(settings_rows(profile, profile.title() if profile == "default" else profile, {
+                **facts, "values": {**(facts.get("defaults") or {}), **stored}, "stored": list(stored), "modelName": None}))
     return rows
 
 

@@ -1,9 +1,9 @@
 // Orca General → Orca CLI, ccd4592. MIT, Copyright (c) 2026 Lovecast Inc.
 import { useEffect, useState, type MouseEvent } from 'react';
-import { ArrowsClockwise } from '@phosphor-icons/react';
+import { ArrowClockwise } from '@phosphor-icons/react';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
-import { SettingsPage, SettingsRow } from '@elmo/ui/SettingsPage';
-import './support-settings.css';
+import { SettingsNote, SettingsPage } from '@elmo/ui/settings/parts';
+import { SettingsRows } from '@elmo/ui/settings/described';
 
 const route = '/api/settings/command-line';
 const skillRequest = { names: ['orca-cli'] };
@@ -136,34 +136,25 @@ export default function CommandLineTools({ app, setup }: { app: string; setup: (
     setNotice('Copied');
   }
 
-  return <SettingsPage title={command ? `${command.name.replace(/ CLI$/, '')} CLI` : 'Shell command'} titleId="fm-command-line-heading"
-    contentClass="fm-command-line-tools" card>
-    {command && <>
-      <SettingsRow label="Shell command" description={<>{commandStatus[command.state]}{command.commandPath && <> · <code>{command.commandPath}</code></>}
-        {command.state === 'registered' && command.managed && !command.pathConfigured && ' · Outside PATH.'}</>}>
-        <span className="fm-support-buttons">
-          {command.state === 'uninstalled' && <button type="button" className="fm-overlay-control" onClick={setup}>Setup</button>}
-          <button type="button" className="fm-overlay-control fm-settings-icon-button" disabled={busy} aria-label="Refresh CLI status"
-            onClick={() => void run(() => refreshCommands())}><ArrowsClockwise aria-hidden /></button>
-          {(command.canRegister || command.managed) && <button type="button" className="fm-overlay-control"
-            disabled={busy} onClick={event => register(event, command, removeCommand)}>{commandAction}</button>}
-        </span>
-      </SettingsRow>
-      {command.id === 'orca' && <>
-        <SettingsRow label="Agent skills" description={`The CLI skill agents read · ${ops.length ? attention ? 'Needs attention' : changes.length ? 'Changes available' : 'Installed' : 'Unavailable'}`}>
-          <span className="fm-support-buttons">
-            {skillCommand && <button type="button" className="fm-overlay-control" disabled={busy}
-              onClick={() => void run(() => copy(skillCommand))}>Copy command</button>}
-            <button type="button" className="fm-overlay-control" disabled={busy} onClick={() => void run(() => refreshSkill())}>Re-check</button>
-            {label && <button type="button" className="fm-overlay-control" disabled={busy}
-              onClick={event => void install(event)}>{label}</button>}
-          </span>
-        </SettingsRow>
-        {!!distros?.length && <SettingsRow label="WSL CLI registration" description={`${distros.join(', ')} · Desktop Orca`} />}
-      </>}
-    </>}
-    {error && <p role="alert">{error}</p>}
-    {notice && <p role="status">{notice}</p>}
+  const missing = command?.state === 'uninstalled';
+  return <SettingsPage title={command ? `${command.name.replace(/ CLI$/, '')} CLI` : 'Shell command'} titleId="fm-command-line-heading" card>
+    {command && <SettingsRows rows={[
+      { kind: 'actions', name: 'Shell command', help: <>{commandStatus[command.state]}{command.commandPath && <> · <code>{command.commandPath}</code></>}
+        {command.state === 'registered' && command.managed && !command.pathConfigured && ' · Outside PATH.'}</>, actions: [
+        missing && { verb: 'Setup', run: setup },
+        { verb: null, icon: <ArrowClockwise aria-hidden />, called: 'Refresh CLI status', off: busy, run: () => void run(() => refreshCommands()) },
+        (command.canRegister || command.managed) && { verb: commandAction, off: busy, run: event => register(event, command, removeCommand) },
+      ] },
+      command.id === 'orca' && { kind: 'actions', name: 'Agent skills',
+        help: `The CLI skill agents read · ${ops.length ? attention ? 'Needs attention' : changes.length ? 'Changes available' : 'Installed' : 'Unavailable'}`, actions: [
+          !!skillCommand && { verb: 'Copy command', off: busy, run: () => void run(() => copy(skillCommand)) },
+          { verb: 'Re-check', off: busy, run: () => void run(() => refreshSkill()) },
+          !!label && { verb: label, off: busy, run: event => void install(event) },
+        ] },
+      command.id === 'orca' && !!distros?.length && { kind: 'status', name: 'WSL CLI registration', help: `${distros.join(', ')} · Desktop Orca` },
+    ]} />}
+    {error && <SettingsNote tone="error">{error}</SettingsNote>}
+    {notice && <SettingsNote live>{notice}</SettingsNote>}
     {confirm && <ActionConfirm pending={confirm} destructive={confirm.destructive}
       portal={confirm.trigger.closest('dialog') ?? undefined} onClose={() => setConfirm(undefined)} onConfirm={() => {
         setConfirm(undefined);

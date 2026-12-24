@@ -1,0 +1,29 @@
+{
+  "version":1,"home":"opencode","section":"sessions","kind":"list-with-details","families":["history","workspaces","chats"],
+  "source":"https://github.com/anomalyco/opencode/blob/c0ad18b402eb2827fc1ee71c171b1177b3fc02d1/packages/tui/src/component/dialog-session-list.tsx",
+  "header":{"title":"Sessions",
+    "scope":{"field":"cwd","exact":true,"useStartWorkspace":true,"workspaceTitle":"Sessions for {workspace}",
+      "options":[{"id":"workspace","label":"Current directory"},{"id":"all","label":"All projects"}]},
+    "search":{"label":"Search sessions","fields":["title"],"focus":true,"server":true},
+    "fixedGroup":{"field":"lastActiveAt","format":"calendar-day"}},
+  "collections":[{"id":"sessions","family":"history","entity":"vaultRecord","open":"resume",
+    "where":[{"field":"sessionType","in":["session"]}],
+    "row":{"title":"title","fallback":"New session",
+      "titleSuffix":{"field":"createdAt","label":"Created","format":"time","when":{"field":"titleKind","in":["fallback"]}},
+      "currentChat":"Current session","currentChatField":"chat"}}],
+  "detail":{"blocks":[]},
+  "actions":[
+    {"id":"start","label":"New session","icon":"add","slot":"header","command":"chats.start","target":{"kind":"workspace"},
+      "arguments":{"agent":{"literal":"opencode"}},"resultChat":"sessionId","onResult":"open-chat"},
+    {"id":"resume","label":"Open session","slot":"row","collection":"sessions","command":"chats.history",
+      "target":{"kind":"reference","entity":"chat","field":"chat"},"arguments":{"limit":{"literal":1}},"onResult":"open-chat"},
+    {"id":"rename","label":"Rename","slot":"row-menu","collection":"sessions","command":"chats.opencode.rename",
+      "target":{"kind":"reference","entity":"chat","field":"chat"},
+      "form":{"submitLabel":"Rename","fields":[{"id":"title","label":"Session title","kind":"text","defaultField":"title","required":true}]},
+      "onResult":"refresh"},
+    {"id":"delete","label":"Delete","slot":"row-menu","collection":"sessions","command":"chats.opencode.delete",
+      "target":{"kind":"reference","entity":"chat","field":"chat"},"onResult":"refresh"}
+  ],
+  "states":{"empty":"No sessions available","noMatches":"No sessions found","unavailable":"Could not load sessions.",
+    "loading":"Loading sessions…","previewEmpty":"No session selected.","actionFailed":"OpenCode could not complete the session action."}
+}

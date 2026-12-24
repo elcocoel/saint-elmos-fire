@@ -1,0 +1,36 @@
+{
+  "capabilities": {
+    "yes": ["models", "steer", "queueEdit", "queuePause", "questions", "start", "closeReopen", "handoff",
+            "olderHistory", "outline", "attachments", "attachmentUpload", "files", "search", "git",
+            "backgroundWork", "usage", "workspaces", "statusWords", "agentRef", "where", "rename", "accountUsage",
+            "homeState", "pace", "crew", "reveal"],
+    "app-cant": {},
+    "not-built": {
+      "items": "The chats are shown from AHP's own parts (text, tool calls, approvals, questions); Claude Code has no rows of Orca's kind to pass on beside them.",
+      "continue": "No connection carries a read-only chat on yet."
+    }
+  },
+  "behaviours": {
+    "yes": ["reply", "order", "reasoning", "toolOutput", "changes", "approvals", "stop", "queue", "effort",
+            "modes", "titles", "resume", "toolsInOldChats", "subagents", "live", "errors", "find", "convertFiles", "commands",
+            "messageTools", "unheardReplies", "spokenAnswers"],
+    "app-cant": {},
+    "not-built": {
+      "subagentChats": "The rows show; their own chat doesn't open.",
+      "rewind": "Not known.",
+      "goal": "Not known."
+    }
+  },
+  "helperChats": {
+    "orca": "ai-vault/scanners/claude/session-scanner-subagent-transcripts.ts",
+    "never": "A subagent's transcript is in its session's own folder (<session>/subagents), and Fire reads the sessions' own files only. Runs of other programs are left out by their entrypoint."
+  },
+  "metrics": {
+    "yes": ["limits", "context", "chatTokens", "chatCost", "chatTime"],
+    "app-cant": {},
+    "not-built": {
+      "history": "Claude Code counts its days only once the user opened /stats, in a file of its own that Fire doesn't read."
+    }
+  },
+  "told": ["items"]
+}

@@ -1,0 +1,431 @@
+/* The settings standard (parts.tsx). Every settings and options screen is drawn
+ * here and nowhere else: Fire's Settings window as approved on 20 December, an app's settings beside its list, a bot's
+ * settings in its panel. Each wears .fm-settings-root.
+ *
+ *   page     its title (type-heading), one line on what the page is for, 32px to the first section;
+ *   section  one heading level (type-section, primary), 12px to its card, 24px between sections;
+ *   card     a section's rows in one bordered card, a hairline between rows; no filled rows, no rows outside a card;
+ *   row      its name (14/500, sentence case), a short line 4px under it, the control at the right, 12px above and below;
+ *   control  one height (32) and one fill for fields, pickers and buttons; one segmented style; a switch whose off
+ *            track shows;
+ *   fold     the last row of its card ("Advanced", "Scrolling and keys"); what it opens continues in the same card. */
+@import '../view-switch.css';
+
+.fm-settings-root { flex: 1; min-block-size: 0; outline: 0; font: var(--type-item); }
+
+/* ── Layout: the pages at the left, the page in view, what waits to be applied at its foot ─────────────────────── */
+.fm-settings-page-layout {
+  display: grid;
+  grid-template-columns: minmax(var(--composition-rail-min), var(--composition-rail-ideal)) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  block-size: 100%;
+  color: var(--text-primary);
+}
+.fm-settings-page-sidebar, .fm-settings-page-scroll { min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
+.fm-settings-page-sidebar { grid-row: 1 / -1; }
+.fm-settings-page-scroll { min-inline-size: 0; scrollbar-gutter: stable; }
+.fm-settings-page-fill { display: flex; min-inline-size: 0; min-block-size: 0; }
+.fm-settings-page-fill > * { flex: 1; min-inline-size: 0; }
+.fm-settings-page-links { display: grid; gap: var(--space-1); }
+.fm-settings-page-links h2 { margin: var(--space-1) var(--space-2); color: var(--text-secondary); font: var(--overlay-label); }
+.fm-settings-page-links + .fm-settings-page-links { margin-block-start: var(--space-3); }
+.fm-settings-owner .fm-picker-trigger { min-block-size: var(--size-row); padding: 0 var(--space-2); }
+.fm-settings-owner:has([aria-expanded="true"]) { position: relative; z-index: var(--layer-menu); }
+/* The page in view reads in both modes: the light panel's selected fill is the panel's own white. */
+.fm-settings-page-links > .fm-overlay-item[aria-current='page'] { background: var(--tint); font-weight: var(--font-weight-medium); }
+.fm-settings-pending {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border-block-start: var(--stroke) solid var(--settings-border);
+}
+.fm-settings-pending > span { margin-inline-end: auto; color: var(--text-secondary); font: var(--type-item-secondary); }
+
+.fm-settings-crumbs > span { color: var(--text-primary); }
+
+/* The page in a panel of its own: a bot's settings, an app's settings beside its list. */
+.fm-settings-panel { display: flex; flex-direction: column; }
+.fm-settings-panel > .fm-settings-page-scroll { flex: 1; }
+.fm-settings-panel-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--size-row);
+  padding: var(--space-1) var(--space-2);
+  border-block-end: var(--stroke) solid var(--hairline);
+}
+.fm-settings-panel-head > h2 { flex: 1; min-inline-size: 0; margin: 0; overflow: hidden; color: var(--text-primary); font: var(--type-item); font-weight: var(--font-weight-semibold); white-space: nowrap; text-overflow: ellipsis; }
+.fm-settings-panel-head > svg { flex: none; inline-size: var(--icon-menu); block-size: var(--icon-menu); margin-inline-start: var(--space-1); }
+.fm-settings-panel-head > .fm-settings-note { flex: none; }
+.fm-settings-panel > .fm-settings-note { padding: var(--space-1) var(--space-3); }
+
+/* A setting's own window: a host's fields, a report to read before it is sent. */
+.fm-settings-window { box-sizing: border-box; inline-size: min(36rem, calc(100% - var(--space-8))); overflow: visible; margin: auto; padding: 0; } /* ui-gate-ok: a dialog's measure */
+.fm-settings-window:not([open]) { display: none; }
+.fm-settings-window::backdrop { background: var(--overlay-backdrop); }
+.fm-settings-window > .fm-settings-root { display: flex; flex-direction: column; min-block-size: 0; overflow: hidden; border-radius: inherit; }
+.fm-settings-window .fm-settings-page-content { overflow: auto; inline-size: 100%; padding: var(--overlay-panel-padding); }
+
+/* One question before something happens: its line, what it is about, its answers. */
+:is(.fm-settings-root, .fm-settings-window) .fm-world-confirm:has(.fm-status-confirm-preview) { flex-wrap: wrap; max-inline-size: min(22rem, calc(100vw - 4 * var(--space-4))); } /* ui-gate-ok: a control's widest measure */
+:is(.fm-settings-root, .fm-settings-window) .fm-world-confirm:has(.fm-status-confirm-preview) > span { flex-basis: 100%; }
+:is(.fm-settings-root, .fm-settings-window) .fm-status-confirm-preview { color: var(--text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ── Page and section ────────────────────────────────────────────────────────────────────────────────────────────
+   The page's rhythm, set once on its containers (packages/tokens rhythm roles): the page head and what follows it are
+   --rhythm-page apart, sections --rhythm-section; in a section its head (or title) and its content --rhythm-group, a
+   note under anything --rhythm-label. No section, head, card or note carries an outer margin of its own, so a new
+   kind of child lands on the rhythm (tools/check-spacing.mjs, apps/fire/tests/e2e/spacing_rhythm_e2e.mjs). Something
+   unseen between two sections (a file input, a confirm) adds nothing: the gap belongs to the next one. */
+.fm-settings-page-content {
+  position: relative;
+  box-sizing: border-box;
+  max-inline-size: var(--composition-settings-content);
+  margin-inline: auto;
+  padding: var(--space-4) var(--overlay-panel-padding) var(--space-10);
+  container: settings-page / inline-size;
+}
+.fm-settings-root .fm-settings-page-content > *, .fm-settings-root .fm-settings-page-group > * { margin-block: 0; }
+.fm-settings-root .fm-settings-page-content > * + * { margin-block-start: var(--rhythm-section); }
+.fm-settings-root .fm-settings-page-content > .fm-settings-page-head + * { margin-block-start: var(--rhythm-page); }
+.fm-settings-root .fm-settings-page-group > * + * { margin-block-start: var(--rhythm-group); }
+.fm-settings-root .fm-settings-page-group > * + p { margin-block-start: var(--rhythm-label); }
+/* a head that draws nothing (hidden, or only actions level with the page title) spaces nothing */
+.fm-settings-root .fm-settings-page-group > .fm-settings-page-head:not([data-copy]) + * { margin-block-start: 0; }
+
+.fm-settings-page-head { position: relative; }
+.fm-settings-page-head:has(> .fm-settings-page-actions) { padding-inline-end: calc(2 * var(--size-control)); }
+.fm-settings-page-head h1 { margin: 0; color: var(--text-primary); font: var(--type-heading); }
+.fm-settings-root :is(.fm-settings-page-head h2, .fm-settings-page-group > h2) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-primary);
+  font: var(--type-section);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.fm-settings-page-group > h2 > :is(svg, img) { inline-size: var(--icon-menu); block-size: var(--icon-menu); }
+.fm-settings-page-head > p { margin: var(--space-2) 0 0; }
+.fm-settings-page-group > .fm-settings-page-head > p { margin: var(--rhythm-label) 0 0; }
+.fm-settings-root :is(.fm-settings-page-head, .fm-settings-page-group) > p, .fm-settings-note {
+  color: var(--text-secondary);
+  font: var(--type-item-secondary);
+  overflow-wrap: anywhere;
+}
+.fm-settings-note { margin: 0; white-space: pre-wrap; }
+.fm-settings-root .fm-settings-note[role='alert'], .fm-settings-error { color: var(--status-error); }
+.fm-settings-page-actions {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font: var(--type-item-secondary);
+}
+/* a section the page heads already (an app's page, a section without a title) adds no space of its own; its refresh and
+   save state sit level with the page title, not in a band of their own */
+.fm-settings-page-group > .fm-settings-page-head:not([data-copy]) { display: contents; }
+.fm-settings-page-group > .fm-settings-page-head:not([data-copy]) > .fm-settings-page-actions {
+  inset-block-start: var(--space-3);
+  inset-inline-end: var(--overlay-panel-padding);
+}
+/* a section with a line but no heading of its own (a project's folder): the line, then its refresh at the right */
+.fm-settings-page-group > .fm-settings-page-head[data-copy='line'] { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 0; }
+.fm-settings-page-group > .fm-settings-page-head[data-copy='line'] > p { margin: 0; }
+.fm-settings-page-group > .fm-settings-page-head[data-copy='line'] > .fm-settings-page-actions { position: static; }
+/* the way back from a setting's own page */
+.fm-settings-crumbs > button { color: var(--text-secondary); font: inherit; text-decoration: none; }
+
+/* ── Card ──────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.fm-settings-page-card {
+  padding: 0 var(--space-5);
+  border: var(--stroke) solid var(--settings-border);
+  border-radius: var(--radius-row);
+  background: var(--settings-card);
+  color: var(--text-primary);
+}
+.fm-settings-root .fm-settings-page-card > * { margin-block: 0; }
+.fm-settings-page-card > * + *, .fm-settings-page-card .fr-row + .fr-row,
+.fm-settings-page-card details[open] > summary ~ * { border-block-start: var(--overlay-divider); }
+.fm-settings-page-card :is(details, section, div) > .fm-settings-note, .fm-settings-page-card > .fm-settings-note { padding-block: var(--space-3); }
+
+/* ── Row ───────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.fm-settings-root .fm-settings-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-block-size: 0;
+  padding-block: var(--space-3);
+  color: var(--text-primary);
+  font: var(--type-ui);
+}
+.fm-settings-root .fr-row--stack { flex-direction: column; align-items: stretch; }
+.fm-settings-root .fr-row-text { display: flex; flex: 1; min-inline-size: 0; flex-direction: column; gap: var(--space-1); }
+.fm-settings-root .fr-row--stack > .fr-row-text { flex: none; }
+.fm-settings-root .fr-row-name { color: var(--text-primary); font: var(--type-ui); font-weight: var(--font-weight-medium); overflow-wrap: anywhere; }
+.fm-settings-root .fr-row-detail { margin: 0; color: var(--text-secondary); font: var(--type-item-secondary); overflow-wrap: anywhere; }
+.fm-settings-root .fm-settings-row > :not(.fr-row-text):last-child { flex: none; }
+.fm-settings-root .fm-settings-row > .fm-settings-control { flex: 0 1 auto; }
+.fm-settings-lead { display: inline-flex; flex: none; align-items: center; }
+.fm-settings-lead > svg { inline-size: var(--icon-menu); block-size: var(--icon-menu); }
+.fm-settings-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-inline-size: 0; }
+.fm-settings-mark { display: inline-flex; color: var(--text-tertiary); }
+.fm-settings-mark > svg { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
+.fm-settings-source { color: var(--text-secondary); font: var(--type-item-secondary); }
+.fm-settings-badge {
+  padding-inline: var(--space-1);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-pill);
+  color: var(--text-primary);
+  font: var(--type-badge);
+  overflow-wrap: anywhere;
+}
+.fm-settings-badge[data-tone="muted"] { background: var(--surface-muted); color: var(--text-secondary); }
+.fm-settings-line { display: block; }
+
+/* a row that is itself a choice: the check on the chosen one */
+.fm-settings-choice-row { inline-size: 100%; border: 0; background: transparent; text-align: start; cursor: pointer; }
+.fm-settings-choice-row > svg { visibility: hidden; inline-size: var(--icon-menu); block-size: var(--icon-menu); color: var(--accent); }
+.fm-settings-choice-row[aria-checked='true'] > svg { visibility: visible; }
+.fm-settings-choice-row:focus-visible { outline: 0; background: var(--tint); }
+.fm-settings-choice-row:disabled { cursor: default; }
+
+/* ── Controls: one height, one family, Fire's fill (rule 7, overlay.css): a control reads by its fill, never an outline */
+.fm-settings-root .fm-settings-page-content :is(.fm-picker-trigger, .fm-settings-field, .fm-settings-button, .fm-settings-fold-value),
+.fm-settings-pending .fm-settings-button {
+  box-sizing: border-box;
+  block-size: var(--size-button-small);
+  min-block-size: var(--size-button-small);
+  padding: 0 var(--space-3);
+  border: var(--stroke) solid transparent;
+  border-radius: var(--overlay-item-radius);
+  font: var(--type-ui);
+}
+.fm-settings-root .fm-settings-page-content :is(.fm-picker-trigger, .fm-settings-field, .fm-settings-fold-value) { background: var(--overlay-item-hover); color: var(--type-item-tone); }
+.fm-settings-root .fm-settings-button:not(.fm-overlay-control--primary, .fm-overlay-control--danger) { background: var(--overlay-item-hover); color: var(--type-item-tone); }
+.fm-settings-root :is(.fm-settings-page-content .fm-picker-trigger, .fm-settings-button:not(.fm-overlay-control--primary, .fm-overlay-control--danger)):is(:hover, :focus-visible):not(:disabled, [aria-disabled='true']),
+.fm-settings-root .fm-settings-field:focus-visible,
+.fm-settings-root .fm-settings-page-content summary:is(:hover, :focus-visible) > .fm-settings-fold-value { background: var(--overlay-item-selected); }
+.fm-settings-root .fm-settings-field:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-settings-root .fm-settings-button.fm-settings-button { font: var(--type-button); white-space: nowrap; text-decoration: none; }
+.fm-settings-button > svg { flex: none; inline-size: var(--icon-menu); block-size: var(--icon-menu); }
+.fm-settings-root .fm-settings-page-content .fm-settings-icon-button { inline-size: var(--size-button-small); padding: 0; }
+/* in a head an icon stands bare until the pointer is on it */
+.fm-settings-root :is(.fm-settings-page-actions, .fm-settings-panel-head) .fm-settings-icon-button:not(:hover, :focus-visible) { background: transparent; }
+/* a picker, and a fold's value drawn as one: the value, then its chevron */
+.fm-settings-root .fm-settings-page-content :is(.fm-picker-trigger, .fm-settings-fold-value) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-inline-size: calc(4 * var(--size-row));
+  max-inline-size: 100%;
+}
+.fm-settings-root :is(.fm-picker-trigger, .fm-settings-fold-value) > .fm-picker-chevron { flex: none; inline-size: var(--icon-md); block-size: var(--icon-md); color: var(--text-secondary); }
+.fm-settings-root :is(.fm-picker-trigger, .fm-settings-fold-value) > .fm-picker-trigger-label { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-settings-picker { min-inline-size: 0; }
+.fm-settings-picker > .fm-picker-trigger { inline-size: 100%; justify-content: space-between; }
+/* the way into a setting's own page: the whole row opens it, a switch beside it keeps its own press */
+.fm-settings-row .fm-settings-open::after { content: ''; position: absolute; inset: 0; }
+.fm-settings-row:has(.fm-settings-open) :is(.fm-view-switch, .fm-settings-button) { position: relative; z-index: 1; }
+.fm-settings-root .fm-settings-page-content .fm-settings-open:not(:has(.fm-picker-trigger-label)) { min-inline-size: var(--size-button-small); padding: 0; justify-content: center; }
+/* a field: text, a number, a longer text */
+.fm-settings-field { inline-size: calc(4 * var(--size-control)); max-inline-size: 100%; min-inline-size: 0; }
+.fm-settings-field[data-width='short'] { inline-size: calc(2 * var(--size-control)); }
+.fm-settings-field[data-width='wide'] { flex: 1; inline-size: 100%; }
+.fm-settings-root .fm-settings-page-content .fm-settings-textarea { block-size: auto; min-block-size: calc(2 * var(--size-row)); max-block-size: min(50dvh, calc(8 * var(--size-row))); padding-block: var(--space-2); field-sizing: content; resize: vertical; }
+.fm-settings-field-line { display: inline-flex; align-items: center; justify-content: end; gap: var(--space-2); min-inline-size: calc(4 * var(--size-row)); }
+.fm-settings-field-line > .fm-settings-field { flex: 1; inline-size: 0; }
+.fm-settings-unit { flex: none; color: var(--text-secondary); font: var(--type-item-secondary); }
+/* one segmented style: one filled box, the choice in view in the highlight */
+.fm-settings-root .fm-settings-page-content .fm-segmented {
+  box-sizing: border-box;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
+  block-size: var(--size-button-small);
+  padding: calc(var(--space-1) / 2);
+  border: var(--stroke) solid transparent;
+  border-radius: var(--overlay-item-radius);
+  background: var(--overlay-item-hover);
+}
+.fm-settings-root .fm-settings-page-content .fm-segmented button {
+  block-size: auto;
+  padding: 0 var(--space-3);
+  border-radius: calc(var(--overlay-item-radius) - var(--space-1) / 2);
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-item);
+}
+.fm-settings-root .fm-settings-page-content .fm-segmented button[aria-checked='true'] { font-weight: var(--font-weight-medium); }
+/* a switch's off track shows in light mode too */
+.fm-settings-root .fm-view-switch { flex: none; }
+.fm-settings-root .fm-view-switch[aria-checked='false'] { background: var(--border); }
+.fm-settings-root .fm-view-switch:disabled { opacity: var(--opacity-disabled); cursor: default; }
+.fm-settings-root [aria-disabled='true'] { cursor: default; }
+/* a slider and its number */
+.fm-settings-slider { display: inline-flex; align-items: center; gap: var(--space-3); }
+.fm-settings-slider > output { min-inline-size: var(--space-8); color: var(--text-secondary); font: var(--type-item); font-variant-numeric: tabular-nums; text-align: end; }
+/* several controls, or a control with a line under it */
+.fm-settings-controls { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: var(--space-2); min-inline-size: 0; }
+.fm-settings-controls > output { color: var(--text-secondary); font: var(--type-item); }
+.fm-settings-control { display: grid; justify-items: end; gap: var(--space-1); min-inline-size: 0; max-inline-size: min(60%, 22rem); } /* ui-gate-ok: a control's widest measure */
+.fr-row--stack > .fm-settings-control { justify-items: stretch; max-inline-size: none; }
+.fr-row--stack > :is(.fm-segmented, .fm-settings-button) { align-self: start; }
+.fr-row--stack > .fm-settings-control > :is(.fm-segmented, .fm-settings-button) { justify-self: start; }
+.fm-settings-meta, .fm-settings-meta > [role='group'] { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: var(--space-1) var(--space-2); color: var(--text-secondary); font: var(--type-meta); }
+.fm-settings-link { padding: 0; border: 0; background: transparent; color: var(--text-secondary); font: var(--type-meta); text-decoration: underline; text-underline-offset: 0.17em; cursor: pointer; } /* ui-gate-ok: the underline follows its text */
+.fm-settings-link:hover { color: var(--text-primary); }
+.fm-settings-error { margin: 0; font: var(--type-item-secondary); overflow-wrap: anywhere; }
+/* words to put into a text: at its start, on a line of their own */
+.fm-settings-meta > [role='group'] { flex: 1 0 100%; justify-content: start; }
+/* a value Fire shows but doesn't change reads as text, and never pushes its row's name aside */
+.fm-settings-value { min-inline-size: 0; color: var(--text-secondary); font: var(--type-ui); text-align: end; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fm-settings-root .fm-settings-row > .fm-settings-value { flex: 0 1 auto; max-inline-size: 50%; }
+.fr-row--stack .fm-settings-value { text-align: start; }
+/* a list the user adds to and removes from */
+.fm-settings-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); inline-size: 100%; }
+.fm-settings-list-item { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.fm-settings-list-item > code {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--overlay-item-radius);
+  background: var(--tint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the themes: the whole row's width, and a space of their own that scrolls once there are many */
+.fm-settings-row .fm-themes { inline-size: 100%; max-block-size: calc(var(--space-12) * 8); }
+/* a search field and what it searches, in one row */
+.fm-settings-root .fr-row--stack > .fm-settings-controls { justify-content: start; }
+.fm-settings-controls > .fr-search { flex: 1; }
+/* a file's text */
+.fm-settings-code {
+  max-block-size: 18rem; /* ui-gate-ok: a file's text shows about fourteen lines */
+  margin: 0;
+  overflow: auto;
+  padding: var(--space-2);
+  background: var(--settings-card-soft);
+  color: var(--text-primary);
+  font: var(--type-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fm-settings-page-card > .fm-settings-code { padding: var(--space-3) 0; background: transparent; }
+/* an app's icon and its name in a table's cell */
+.fm-settings-cell { display: flex; align-items: center; gap: var(--space-2); }
+.fm-settings-cell > :is(svg, img) { flex: none; }
+
+/* ── Fold: the last rows of a card ─────────────────────────────────────────────────────────────────────────────── */
+.fm-settings-root .fm-settings-fold > summary.fm-disclosure-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: auto;
+  min-block-size: 0;
+  padding: var(--space-3) 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: var(--type-ui);
+  text-align: start;
+}
+.fm-settings-root .fm-settings-fold > summary.fm-disclosure-summary:hover { background: transparent; }
+.fm-settings-root .fm-settings-fold > summary.fm-disclosure-summary:focus-visible { background: var(--tint); }
+.fm-settings-fold > summary > .fm-settings-fold-value { flex: none; margin-inline-start: auto; }
+.fm-settings-root .fm-settings-fold > summary:has(> .fm-settings-fold-value) > svg { display: none; }
+.fm-settings-root .fm-settings-fold > summary > svg { margin-inline-start: auto; color: var(--text-secondary); }
+.fm-settings-root .fm-settings-fold[open] > summary > :is(svg, .fm-settings-fold-value > .fm-picker-chevron),
+.fm-settings-root .fm-settings-fold[open] > summary .fm-picker-chevron { transform: rotate(180deg); }
+
+/* ── Fields sent together, and records in columns ──────────────────────────────────────────────────────────────── */
+.fm-settings-form { display: grid; gap: var(--rhythm-group); padding-block: var(--space-3); }
+.fm-settings-form-fields { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-3); }
+.fm-settings-form-fields[data-columns] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fm-settings-form-fields > [data-wide] { grid-column: 1 / -1; }
+.fm-settings-form-field { display: grid; gap: var(--space-1); min-inline-size: 0; }
+.fm-settings-form-field .fm-settings-field { inline-size: 100%; }
+/* a text to write or edit keeps the lines it asks for */
+.fm-settings-root .fm-settings-page-content .fm-settings-form .fm-settings-textarea { max-block-size: none; field-sizing: fixed; }
+.fm-settings-form-actions { display: flex; justify-content: end; gap: var(--space-2); }
+.fm-settings-table { inline-size: 100%; border-collapse: collapse; font: var(--type-item); }
+.fm-settings-table :is(th, td) { padding: var(--space-2) var(--space-3) var(--space-2) 0; text-align: start; vertical-align: top; overflow-wrap: break-word; }
+.fm-settings-table thead th { color: var(--text-secondary); font: var(--type-item-secondary); }
+.fm-settings-table tbody :is(th, td) { border-block-start: var(--overlay-divider); }
+.fm-settings-table tbody th { font-weight: inherit; }
+
+/* ── Little room: a phone held upright, a bot's panel ──────────────────────────────────────────────────────────────
+   A row's name and line keep a readable width; a control that doesn't fit beside them goes under them. Nothing scrolls
+   sideways. */
+@container settings-page (max-width: 26rem) {
+  .fm-settings-page-card { padding-inline: var(--space-3); }
+  .fm-settings-root :is(.fm-settings-row:not(.fr-row--stack, .fm-settings-choice-row), .fm-settings-fold > summary.fm-disclosure-summary) { flex-wrap: wrap; row-gap: var(--space-2); }
+  /* a short name keeps its control beside it while both fit; a name with a line on it has its control below */
+  .fm-settings-root :is(.fm-settings-row:not(.fr-row--stack, .fm-settings-choice-row), .fm-settings-fold > summary) > .fr-row-text { flex-basis: auto; }
+  .fm-settings-root :is(.fm-settings-row:not(.fr-row--stack, .fm-settings-choice-row), .fm-settings-fold > summary) > .fr-row-text:has(> .fr-row-detail) { flex-basis: calc(5 * var(--size-row)); }
+  .fm-settings-root .fm-settings-row > :is(*, .fm-settings-value) { max-inline-size: 100%; }
+  /* a switch, an icon and the way into a page stay beside the name; the page's value is plain text there */
+  .fm-settings-root .fm-settings-row:has(> :is(.fm-view-switch, .fm-settings-icon-button, .fm-settings-open), > .fm-settings-controls > :is(.fm-settings-icon-button:first-child, .fm-settings-open)) { flex-wrap: nowrap; }
+  .fm-settings-root .fm-settings-row:has(.fm-settings-open) > .fr-row-text { flex: 1 1 0; min-inline-size: min-content; } /* a word stays whole; the value gives way */
+  .fm-settings-row:has(.fm-settings-open) .fr-row-name.fr-row-name { overflow-wrap: normal; }
+  .fm-settings-root .fm-settings-row > :is(.fm-settings-open, .fm-settings-controls:has(> .fm-settings-open)):last-child { flex: 0 1 auto; flex-wrap: nowrap; max-inline-size: 60%; }
+  .fm-settings-root .fm-settings-page-content .fm-settings-open.fm-settings-open.fm-settings-open { min-inline-size: 0; padding: 0; background: transparent; color: var(--text-secondary); font: var(--type-item-secondary); }
+  .fm-settings-root .fm-settings-fold > summary.fm-disclosure-summary { justify-content: flex-start; }
+  .fm-settings-fold > summary > .fm-settings-fold-value { margin-inline-start: 0; }
+  /* choices too wide for one line grow instead of squeezing two lines into one line's height */
+  .fm-settings-root .fm-settings-page-content .fm-segmented { flex-wrap: wrap; justify-content: start; block-size: auto; min-block-size: var(--size-button-small); }
+  .fm-settings-root .fm-settings-page-content .fm-segmented button { min-block-size: calc(var(--size-button-small) - var(--space-2)); }
+  .fm-settings-controls > .fr-search { flex-basis: 100%; }
+  .fm-settings-row > .fm-settings-control { justify-items: start; }
+  .fm-settings-controls, .fm-settings-meta, .fm-settings-meta > [role='group'] { justify-content: start; }
+  .fm-settings-row .fm-settings-value { text-align: start; }
+  .fm-settings-form-fields[data-columns] { grid-template-columns: minmax(0, 1fr); }
+}
+/* a panel or a window of its own is its fields' whole frame */
+.fm-settings-window .fm-settings-form { padding-block: 0; }
+.fm-settings-window .fm-settings-page-content > * + *.fm-settings-form { margin-block-start: var(--rhythm-group); }
+.fm-settings-panel .fm-settings-page-content { padding-inline: var(--space-3); }
+
+/* The window's pages stand above the page once there is one column (html[data-phone], @elmo/side-pane/phone.ts). */
+@media (max-width: 45rem) {
+  .fm-settings-page-layout { grid-template-columns: minmax(8rem, 30%) minmax(0, 1fr); } /* ui-gate-ok: the narrowest a page's name fits */
+}
+@media (max-width: 40rem) {
+  :root[data-phone] .fm-settings-page-layout { grid-template: fit-content(70%) minmax(0, 1fr) auto / minmax(0, 1fr); }
+  :root[data-phone] .fm-settings-page-sidebar { grid-row: auto; }
+  :root[data-phone] .fm-settings-pending { grid-column: auto; }
+  :root[data-phone] .fm-settings-owner { grid-template-columns: auto minmax(0, 1fr); }
+  :root[data-phone] .fm-settings-page-layout .fm-settings-page-content { padding-inline: 0; }
+  :root[data-phone] .fm-settings-page-layout .fm-settings-page-group > .fm-settings-page-head > .fm-settings-page-actions { inset-inline-end: 0; }
+}
+
+/* A finger on a panel (a bot's page on an iPad): every control answers across Apple's 44 points; what it looks like stays. */
+@media (pointer: coarse) {
+  .fm-settings-panel :is(.fm-settings-panel-head, .fm-settings-row) { min-block-size: var(--size-touch); }
+  .fm-settings-panel :is(.fm-settings-button, .fm-picker-trigger:not(.fm-settings-open)) { position: relative; }
+  .fm-settings-panel :is(.fm-settings-button, .fm-picker-trigger:not(.fm-settings-open))::after {
+    content: '';
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    inline-size: max(100%, var(--size-touch));
+    block-size: var(--size-touch);
+    transform: translate(-50%, -50%);
+  }
+}

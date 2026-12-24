@@ -10,13 +10,15 @@ import { useLaneFollowsPane } from '../src/lane-follows-pane.ts';
 const CHAT = 'claude-code~me-1';
 
 /** The window around the hook: an engine that knows the chats in `knows`, and a lane that moves when it says yes. */
-async function floor(knows: Set<string>, first: { connected: string | null; listed: boolean; ready?: boolean }) {
+async function floor(knows: Set<string>, first: { connected: string | null; listed: boolean; ready?: boolean; app?: boolean; startedAgain?: number }) {
   const asked: string[] = [];
   let lane: string | null = null;
-  function Window({ connected, listed, ready = true }: typeof first) {
+  let letGo = () => {};
+  function Window({ connected, listed, ready = true, app = true, startedAgain = 0 }: typeof first) {
     const [on, setOn] = React.useState<string | null>(null);
     lane = on;
-    useLaneFollowsPane({ connected, lane: on, listed, ready, select: async (id) => {
+    letGo = () => setOn(null);
+    useLaneFollowsPane({ connected, lane: on, listed, ready, app, startedAgain, select: async (id) => {
       asked.push(id);
       await Promise.resolve();
       if (knows.has(id)) setOn(id);
@@ -27,6 +29,10 @@ async function floor(knows: Set<string>, first: { connected: string | null; list
   await act(async () => { renderer = TestRenderer.create(<Window {...first} />); });
   return {
     asked, lane: () => lane,
+    /** The engine is gone and back: it has no chat picked, and the page hears so. */
+    engineBack: (next: typeof first) => act(async () => { renderer.update(<Window {...next} />); await Promise.resolve(); letGo(); }),
+    /** The page let the chat go itself (a hidden chat). */
+    letGo: () => act(async () => letGo()),
     show: (next: typeof first) => act(async () => { renderer.update(<Window {...next} />); }),
     close: () => act(() => renderer.unmount()),
   };
@@ -64,5 +70,31 @@ test('nothing is asked before the engine can answer, and another pane\'s chat is
   await window.show({ connected: CHAT, listed: true });
   await window.show({ connected: 'b', listed: false });
   assert.deepEqual([window.asked, window.lane()], [[CHAT, 'b'], 'b']);
+  window.close();
+});
+
+test('an engine that starts again is asked for the chat on screen, once each time', async () => {
+  const window = await floor(new Set([CHAT]), { connected: CHAT, listed: true });
+  for (let start = 1; start <= 3; start += 1) {
+    await window.engineBack({ connected: CHAT, listed: true, startedAgain: start });
+    assert.deepEqual([window.asked.length, window.lane()], [1 + start, CHAT]);
+  }
+  window.close();
+});
+
+test('after such a start a chat waits for its app, and a line that comes back with it asks once', async () => {
+  const window = await floor(new Set([CHAT]), { connected: CHAT, listed: true });
+  await window.engineBack({ connected: CHAT, listed: true, ready: false, app: false, startedAgain: 1 });
+  await window.show({ connected: CHAT, listed: true, ready: false, app: false, startedAgain: 1 });
+  assert.equal(window.asked.length, 1);
+  await window.show({ connected: CHAT, listed: true, ready: true, app: true, startedAgain: 1 });
+  assert.deepEqual([window.asked.length, window.lane()], [2, CHAT]);
+  window.close();
+});
+
+test('a chat the page let go of stays let go', async () => {
+  const window = await floor(new Set([CHAT]), { connected: CHAT, listed: true });
+  await window.letGo();
+  assert.deepEqual([window.asked, window.lane()], [[CHAT], null]);
   window.close();
 });

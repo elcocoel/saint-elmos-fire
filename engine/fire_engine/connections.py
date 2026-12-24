@@ -544,6 +544,13 @@ class Library:
         logger.info("library: connected %s (%s)", app.name, program)
         return 200, {"ok": True, "id": home_id, "name": app.name}
 
+    def program_gone(self, home_id: str, entry: dict) -> bool:
+        """The app itself is no longer where its connection looks for it (``refresh_recipe`` found it nowhere else)."""
+        if entry.get("library") != home_id or home_id not in self.shipped:
+            return False
+        program = ((entry.get("recipe") or {}).get("env") or {}).get(self.shipped[home_id].program_env)
+        return isinstance(program, str) and not os.access(program, os.X_OK)
+
     def refresh_recipe(self, home_id: str, entry: dict, *, failed: bool = False, save: bool = True) -> dict:
         """Repair a shipped recipe in place, preserving the home and the vendor profile."""
         if entry.get("library") != home_id or home_id not in self.shipped:

@@ -14,13 +14,17 @@ def test_search_is_opt_in_scoped_and_clears_only_the_index(tmp_path):
         session_search.Record("orca", "host:remote", "c", "Remote conversation", "The spare umbrella is upstairs."),
     ]
 
-    async def collect(_app):
-        return rows
+    async def batches():
+        for row in rows:
+            yield [row]
+
+    async def read(_app, row):
+        return row
 
     def client():
         app = FastAPI()
         app.state.lane = SimpleNamespace(allowed=None)
-        session_search.mount(app, tmp_path, collect=collect)
+        session_search.mount(app, tmp_path, sources=lambda _app: [batches()], read=read)
         return TestClient(app)
 
     route = "/api/settings/session-search"
@@ -62,7 +66,7 @@ def test_stale_index_cannot_return_after_clear(tmp_path):
     enabled = index.update(index.status()["revision"], "enable")
     cleared = index.update(enabled["revision"], "clear")
     stale = [session_search.Record("orca", "local", "old", "Stale", "This must not be reinserted.")]
-    assert index.replace(enabled["revision"], stale) == cleared
+    assert index.put(enabled["revision"], stale) == cleared
 
 
 def test_search_reads_older_normalized_conversation_and_skips_tool_text():

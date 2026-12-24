@@ -89,3 +89,11 @@ test('a wider dock at Full tries nothing; a narrower one at Full tries Full alon
   assert.equal(fit.squeezeLevel(() => { tried++; return true; }, t2.from, t2.knownFit), 0);
   assert.equal(tried, 1);
 });
+
+test("a trimmed label's box is never wider than its words, a name that fits is whole, and only a longer one is cut", () => {
+  const ten = (text: string) => [...text].length * 10; // every letter ten wide
+  assert.deepEqual(fit.trimmedLabel([...'Auto'], 40, 120, ten), { width: 40, text: null }, 'its own width, not the shared one');
+  assert.deepEqual(fit.trimmedLabel([...'fake-1'], 60, 60, ten), { width: 60, text: null }, 'no last letter lost');
+  assert.deepEqual(fit.trimmedLabel([...'Custom endpoint'], 150, 80, ten), { width: 80, text: 'Custom …' });
+  assert.deepEqual(fit.trimmedLabel([...'Sonnet'], 60, 50, ten), { width: 50, text: 'Sonn…' }, 'four letters stay');
+});

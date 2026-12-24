@@ -11,11 +11,14 @@ export type SettingField = {
   platform?: 'windows'; unsetLabel?: string; unit?: string;
   visibleWhen?: { field: string } & ({ equals: string | boolean | number } | { present: true });
   unified?: 'mcp' | 'notifications' | 'terminal';
+  /** Read by the app's connection: a list each file adds to, and the name the app itself sets this one by. */
+  merged?: true; appKey?: string;
 } & (
   | { kind: 'toggle' | 'multiline' | 'records' | 'file' | 'namedList' | 'color' | 'agentPicker' }
   // A value the form has no control for (a map, a list of objects, a union of types), shown as written and read-only.
   | { kind: 'json' }
-  | { kind: 'list'; presentation?: 'shell-arguments' | 'development-folders' | 'host-locations' }
+  // A list's items are the user's own words, or picked from the app's options where it offers them (`optionsFromReading`).
+  | { kind: 'list'; presentation?: 'shell-arguments' | 'development-folders' | 'host-locations'; optionsFromReading?: true; optionSearch?: string }
   | { kind: 'text' | 'path'; pattern?: string }
   | { kind: 'number'; minimum?: number; maximum?: number; integer?: boolean; /** A fraction shown as a percent. */ percent?: true }
   | ({ kind: 'choice'; allowCustom?: true; optionSearch?: string; presentation?: 'segments' | 'picker' } & (
@@ -34,7 +37,7 @@ export type SettingsDescription = {
   version: 1; home: string; section: string; kind: 'settings-form'; families: string[]; title: string; source: string;
   scopeLabel?: string; scope?: 'workspace'; categoryLabel?: string; searchLabel?: string; resetLabel?: string;
   fieldNavigation?: { label: string; mark?: boolean };
-  pages?: SettingsPage[]; navigationLabel?: string; defaultPage?: string; titleFromScope?: true;
+  pages?: SettingsPage[]; navigationLabel?: string; defaultPage?: string;
   commit?: { command: string; mode: 'immediate' | 'scope'; label: string };
   batch?: { command: string; label: string; confirm: string };
   inventory?: string;
@@ -70,9 +73,14 @@ export function settingOptions(field: Extract<SettingField, { kind: 'choice' }>,
   return (field.optionsFromReading ? reading.options : field.options) ?? [];
 }
 
+/** Whether this row takes a change here: the page may write, and the app says this one is the user's to set. */
+export const canChange = (field: SettingField, reading: SettingReading, writable: boolean) =>
+  writable && field.access !== 'read-only' && field.kind !== 'handoff' && field.kind !== 'records' && field.kind !== 'json'
+  && (reading.state === 'set' || reading.state === 'unset');
+
 export function commandFor(spec: SettingsDescription, catalogue: readonly ListCommand[]) {
   return catalogue.find(command => command.name === spec.commit?.command && spec.families.includes(command.family)
-    && command.target === 'settingsScope' && command.effect === 'write'
+    && command.target === (spec.inventory ?? 'settingsScope') && command.effect === 'write'
     && command.support.state === 'supported' && !command.subscribe
     && (command.confirm === 'none' || command.confirm === 'human'));
 }

@@ -1,6 +1,6 @@
 {
   "version":1,"home":"claude-code","section":"checkpoints","kind":"list-with-details","families":["history"],
-  "header":{"title":"Rewind","search":{"label":"Find a checkpoint","fields":["name","prompt"]}},
+  "header":{"title":"Checkpoints","search":{"label":"Find a checkpoint","fields":["name","prompt"]}},
   "collections":[{"id":"checkpoints","family":"history","entity":"sessionCheckpoint","scope":"chat","row":{
     "title":"name","fallback":"Prompt","meta":[{"field":"timestamp","format":"relative-time","label":"Sent"},
       {"field":"group","format":"text","label":"Restore options"}]}}],

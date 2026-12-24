@@ -1,0 +1,2818 @@
+{
+ "about": "hermes 1.0.8, a real run against a made-up model (engine/tests/fake_apps/acp_tap.py)",
+ "app": "hermes",
+ "version": "1.0.8",
+ "launch": [
+  "acp"
+ ],
+ "session": "local-fc1ed7efd5d1a6cf43c23d9845322fa20772f0858b7d59b548ed611c9802d031",
+ "initialize": {
+  "agentCapabilities": {
+   "loadSession": true,
+   "promptCapabilities": {
+    "image": true
+   },
+   "sessionCapabilities": {
+    "close": {},
+    "fork": {},
+    "list": {},
+    "resume": {}
+   }
+  },
+  "agentInfo": {
+   "name": "hermes-agent",
+   "version": "0.0.0"
+  },
+  "authMethods": [
+   {
+    "description": "Authenticate Hermes using the currently configured custom runtime credentials.",
+    "id": "custom",
+    "name": "custom runtime credentials"
+   },
+   {
+    "args": [
+     "--setup"
+    ],
+    "description": "Open Hermes' interactive model/provider setup in a terminal. Use this when Hermes has not been configured on this machine yet.",
+    "id": "hermes-setup",
+    "name": "Configure Hermes provider",
+    "type": "terminal"
+   }
+  ],
+  "protocolVersion": 1
+ },
+ "new": [
+  {
+   "update": {
+    "availableCommands": [
+     {
+      "description": "List available commands",
+      "name": "help"
+     },
+     {
+      "description": "Show current model and provider, or switch models",
+      "input": {
+       "hint": "model name to switch to"
+      },
+      "name": "model"
+     },
+     {
+      "description": "List available tools",
+      "name": "tools"
+     },
+     {
+      "description": "Show conversation context usage",
+      "name": "context"
+     },
+     {
+      "description": "Clear conversation history",
+      "name": "reset"
+     },
+     {
+      "description": "Compress conversation context",
+      "name": "compress"
+     },
+     {
+      "description": "Inject guidance into the currently running agent turn",
+      "input": {
+       "hint": "guidance for the active turn"
+      },
+      "name": "steer"
+     },
+     {
+      "description": "Queue a prompt to run after the current turn finishes",
+      "input": {
+       "hint": "prompt to run next"
+      },
+      "name": "queue"
+     },
+     {
+      "description": "Show token usage and rate limits",
+      "name": "usage"
+     },
+     {
+      "description": "Show session, model, token, and context info",
+      "name": "status"
+     },
+     {
+      "description": "Show Hermes version",
+      "name": "version"
+     },
+     {
+      "description": "Show or set the session title",
+      "input": {
+       "hint": "new title"
+      },
+      "name": "title"
+     },
+     {
+      "description": "Remove the last N user turns and their replies",
+      "input": {
+       "hint": "number of turns"
+      },
+      "name": "undo"
+     },
+     {
+      "description": "Resend the last user message",
+      "name": "retry"
+     }
+    ],
+    "sessionUpdate": "available_commands_update"
+   }
+  },
+  {
+   "result": {
+    "_meta": {
+     "hermes": {
+      "sessionProvenance": {
+       "acpSessionId": "{session}",
+       "currentHermesSessionId": "{session}",
+       "rootHermesSessionId": "{session}",
+       "parentHermesSessionId": null,
+       "sessionKind": "root",
+       "compressionDepth": 0
+      }
+     }
+    },
+    "configOptions": [
+     {
+      "currentValue": "ask",
+      "options": [
+       {
+        "name": "Default",
+        "value": "ask"
+       },
+       {
+        "name": "Accept Edits",
+        "value": "workspace_session"
+       },
+       {
+        "name": "Don't Ask",
+        "value": "session"
+       }
+      ],
+      "category": "mode",
+      "id": "edit_approval_policy",
+      "name": "Edits",
+      "type": "select"
+     },
+     {
+      "currentValue": "custom:fake-1",
+      "options": [
+       {
+        "name": "Custom endpoint · fake-1",
+        "value": "custom:fake-1"
+       }
+      ],
+      "category": "model",
+      "id": "model",
+      "name": "Model",
+      "type": "select"
+     },
+     {
+      "currentValue": "default",
+      "options": [
+       {
+        "name": "default",
+        "value": "default"
+       },
+       {
+        "name": "none",
+        "value": "none"
+       },
+       {
+        "name": "minimal",
+        "value": "minimal"
+       },
+       {
+        "name": "low",
+        "value": "low"
+       },
+       {
+        "name": "medium",
+        "value": "medium"
+       },
+       {
+        "name": "high",
+        "value": "high"
+       },
+       {
+        "name": "xhigh",
+        "value": "xhigh"
+       },
+       {
+        "name": "max",
+        "value": "max"
+       },
+       {
+        "name": "ultra",
+        "value": "ultra"
+       }
+      ],
+      "category": "thought_level",
+      "id": "reasoning_effort",
+      "name": "Reasoning effort",
+      "type": "select"
+     }
+    ],
+    "models": {
+     "availableModels": [
+      {
+       "description": "Provider: Custom endpoint • current",
+       "modelId": "custom:fake-1",
+       "name": "Custom endpoint · fake-1"
+      }
+     ],
+     "currentModelId": "custom:fake-1"
+    },
+    "modes": {
+     "availableModes": [
+      {
+       "description": "Ask before edits.",
+       "id": "default",
+       "name": "Default"
+      },
+      {
+       "description": "Auto-allow workspace and temp-dir edits; still asks for sensitive paths.",
+       "id": "accept_edits",
+       "name": "Accept Edits"
+      },
+      {
+       "description": "Auto-allow file edits for this session except sensitive paths.",
+       "id": "dont_ask",
+       "name": "Don't Ask"
+      }
+     ],
+     "currentModeId": "default"
+    },
+    "sessionId": "{session}"
+   }
+  }
+ ],
+ "prompts": {
+  "WAVE2_A_FILE_CHANGE": [
+   {
+    "update": {
+     "title": "WAVE2_A_FILE_CHANGE",
+     "updatedAt": "2026-12-23T03:59:52.160413+00:00",
+     "sessionUpdate": "session_info_update"
+    }
+   },
+   {
+    "update": {
+     "configOptions": [
+      {
+       "currentValue": "ask",
+       "options": [
+        {
+         "name": "Default",
+         "value": "ask"
+        },
+        {
+         "name": "Accept Edits",
+         "value": "workspace_session"
+        },
+        {
+         "name": "Don't Ask",
+         "value": "session"
+        }
+       ],
+       "category": "mode",
+       "id": "edit_approval_policy",
+       "name": "Edits",
+       "type": "select"
+      },
+      {
+       "currentValue": "custom:fake-1",
+       "options": [
+        {
+         "name": "Custom endpoint · fake-1",
+         "value": "custom:fake-1"
+        }
+       ],
+       "category": "model",
+       "id": "model",
+       "name": "Model",
+       "type": "select"
+      },
+      {
+       "currentValue": "default",
+       "options": [
+        {
+         "name": "default",
+         "value": "default"
+        },
+        {
+         "name": "none",
+         "value": "none"
+        },
+        {
+         "name": "minimal",
+         "value": "minimal"
+        },
+        {
+         "name": "low",
+         "value": "low"
+        },
+        {
+         "name": "medium",
+         "value": "medium"
+        },
+        {
+         "name": "high",
+         "value": "high"
+        },
+        {
+         "name": "xhigh",
+         "value": "xhigh"
+        },
+        {
+         "name": "max",
+         "value": "max"
+        },
+        {
+         "name": "ultra",
+         "value": "ultra"
+        }
+       ],
+       "category": "thought_level",
+       "id": "reasoning_effort",
+       "name": "Reasoning effort",
+       "type": "select"
+      }
+     ],
+     "sessionUpdate": "config_option_update"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "I am thinking about it.",
+      "type": "text"
+     },
+     "messageId": "4a95cde9-4d7f-45ea-9ae5-9f83187406b6",
+     "sessionUpdate": "agent_thought_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": [
+      {
+       "content": {
+        "text": "Preparing write to {cwd}/notes.md. Approval prompt shows the diff.",
+        "type": "text"
+       },
+       "type": "content"
+      }
+     ],
+     "kind": "edit",
+     "locations": [
+      {
+       "path": "{cwd}/notes.md"
+      }
+     ],
+     "title": "write_file: {cwd}/notes.md",
+     "toolCallId": "call_bbb17c72",
+     "sessionUpdate": "tool_call"
+    }
+   },
+   {
+    "ask": "session/request_permission",
+    "params": {
+     "options": [
+      {
+       "kind": "allow_once",
+       "name": "Allow once",
+       "optionId": "allow_once"
+      },
+      {
+       "kind": "reject_once",
+       "name": "Deny",
+       "optionId": "deny"
+      }
+     ],
+     "sessionId": "{session}",
+     "toolCall": {
+      "content": [
+       {
+        "newText": "A line the agent added.\n",
+        "path": "{cwd}/notes.md",
+        "type": "diff"
+       }
+      ],
+      "kind": "edit",
+      "rawInput": {
+       "tool": "write_file",
+       "arguments": {
+        "path": "{cwd}/notes.md",
+        "content": "A line the agent added.\n"
+       }
+      },
+      "status": "pending",
+      "title": "Approve edit: {cwd}/notes.md",
+      "toolCallId": "edit-approval-1"
+     }
+    }
+   },
+   {
+    "update": {
+     "status": "completed",
+     "toolCallId": "edit-approval-1",
+     "sessionUpdate": "tool_call_update"
+    }
+   },
+   {
+    "update": {
+     "content": [
+      {
+       "content": {
+        "text": "✅ write_file completed for `{cwd}/notes.md`\nFiles: `{cwd}/notes.md`",
+        "type": "text"
+       },
+       "type": "content"
+      }
+     ],
+     "kind": "edit",
+     "status": "completed",
+     "toolCallId": "call_bbb17c72",
+     "sessionUpdate": "tool_call_update"
+    }
+   },
+   {
+    "update": {
+     "size": 128000,
+     "used": 1317,
+     "sessionUpdate": "usage_update"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "I am thinking about it.",
+      "type": "text"
+     },
+     "messageId": "4aaf2eb2-fd32-4ee3-b08b-e894be977850",
+     "sessionUpdate": "agent_thought_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "\n\nAdded a ",
+      "type": "text"
+     },
+     "messageId": "4aaf2eb2-fd32-4ee3-b08b-e894be977850",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "line to ",
+      "type": "text"
+     },
+     "messageId": "4aaf2eb2-fd32-4ee3-b08b-e894be977850",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "notes.md.",
+      "type": "text"
+     },
+     "messageId": "4aaf2eb2-fd32-4ee3-b08b-e894be977850",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "size": 128000,
+     "used": 1357,
+     "sessionUpdate": "usage_update"
+    }
+   },
+   {
+    "update": {
+     "configOptions": [
+      {
+       "currentValue": "ask",
+       "options": [
+        {
+         "name": "Default",
+         "value": "ask"
+        },
+        {
+         "name": "Accept Edits",
+         "value": "workspace_session"
+        },
+        {
+         "name": "Don't Ask",
+         "value": "session"
+        }
+       ],
+       "category": "mode",
+       "id": "edit_approval_policy",
+       "name": "Edits",
+       "type": "select"
+      },
+      {
+       "currentValue": "custom:fake-1",
+       "options": [
+        {
+         "name": "Custom endpoint · fake-1",
+         "value": "custom:fake-1"
+        }
+       ],
+       "category": "model",
+       "id": "model",
+       "name": "Model",
+       "type": "select"
+      },
+      {
+       "currentValue": "default",
+       "options": [
+        {
+         "name": "default",
+         "value": "default"
+        },
+        {
+         "name": "none",
+         "value": "none"
+        },
+        {
+         "name": "minimal",
+         "value": "minimal"
+        },
+        {
+         "name": "low",
+         "value": "low"
+        },
+        {
+         "name": "medium",
+         "value": "medium"
+        },
+        {
+         "name": "high",
+         "value": "high"
+        },
+        {
+         "name": "xhigh",
+         "value": "xhigh"
+        },
+        {
+         "name": "max",
+         "value": "max"
+        },
+        {
+         "name": "ultra",
+         "value": "ultra"
+        }
+       ],
+       "category": "thought_level",
+       "id": "reasoning_effort",
+       "name": "Reasoning effort",
+       "type": "select"
+      }
+     ],
+     "sessionUpdate": "config_option_update"
+    }
+   },
+   {
+    "update": {
+     "title": "Notes and commands",
+     "updatedAt": "2026-12-23T03:59:52.560582+00:00",
+     "sessionUpdate": "session_info_update"
+    }
+   },
+   {
+    "update": {
+     "configOptions": [
+      {
+       "currentValue": "ask",
+       "options": [
+        {
+         "name": "Default",
+         "value": "ask"
+        },
+        {
+         "name": "Accept Edits",
+         "value": "workspace_session"
+        },
+        {
+         "name": "Don't Ask",
+         "value": "session"
+        }
+       ],
+       "category": "mode",
+       "id": "edit_approval_policy",
+       "name": "Edits",
+       "type": "select"
+      },
+      {
+       "currentValue": "custom:fake-1",
+       "options": [
+        {
+         "name": "Custom endpoint · fake-1",
+         "value": "custom:fake-1"
+        }
+       ],
+       "category": "model",
+       "id": "model",
+       "name": "Model",
+       "type": "select"
+      },
+      {
+       "currentValue": "default",
+       "options": [
+        {
+         "name": "default",
+         "value": "default"
+        },
+        {
+         "name": "none",
+         "value": "none"
+        },
+        {
+         "name": "minimal",
+         "value": "minimal"
+        },
+        {
+         "name": "low",
+         "value": "low"
+        },
+        {
+         "name": "medium",
+         "value": "medium"
+        },
+        {
+         "name": "high",
+         "value": "high"
+        },
+        {
+         "name": "xhigh",
+         "value": "xhigh"
+        },
+        {
+         "name": "max",
+         "value": "max"
+        },
+        {
+         "name": "ultra",
+         "value": "ultra"
+        }
+       ],
+       "category": "thought_level",
+       "id": "reasoning_effort",
+       "name": "Reasoning effort",
+       "type": "select"
+      }
+     ],
+     "sessionUpdate": "config_option_update"
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "inputTokens": 2400,
+      "outputTokens": 40,
+      "totalTokens": 2440
+     }
+    }
+   }
+  ],
+  "WAVE2_A_FILE_APPROVAL": [
+   {
+    "update": {
+     "content": {
+      "text": "I am thinking about it.",
+      "type": "text"
+     },
+     "messageId": "33accf33-073b-444e-9aa4-e56ae3b7f6e6",
+     "sessionUpdate": "agent_thought_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": [
+      {
+       "content": {
+        "text": "Preparing write to {cwd}/asked.md. Approval prompt shows the diff.",
+        "type": "text"
+       },
+       "type": "content"
+      }
+     ],
+     "kind": "edit",
+     "locations": [
+      {
+       "path": "{cwd}/asked.md"
+      }
+     ],
+     "title": "write_file: {cwd}/asked.md",
+     "toolCallId": "call_03e0d18b",
+     "sessionUpdate": "tool_call"
+    }
+   },
+   {
+    "ask": "session/request_permission",
+    "params": {
+     "options": [
+      {
+       "kind": "allow_once",
+       "name": "Allow once",
+       "optionId": "allow_once"
+      },
+      {
+       "kind": "reject_once",
+       "name": "Deny",
+       "optionId": "deny"
+      }
+     ],
+     "sessionId": "{session}",
+     "toolCall": {
+      "content": [
+       {
+        "newText": "A line the agent asked about.\n",
+        "path": "{cwd}/asked.md",
+        "type": "diff"
+       }
+      ],
+      "kind": "edit",
+      "rawInput": {
+       "tool": "write_file",
+       "arguments": {
+        "path": "{cwd}/asked.md",
+        "content": "A line the agent asked about.\n"
+       }
+      },
+      "status": "pending",
+      "title": "Approve edit: {cwd}/asked.md",
+      "toolCallId": "edit-approval-2"
+     }
+    }
+   },
+   {
+    "update": {
+     "status": "completed",
+     "toolCallId": "edit-approval-2",
+     "sessionUpdate": "tool_call_update"
+    }
+   },
+   {
+    "update": {
+     "content": [
+      {
+       "content": {
+        "text": "✅ write_file completed for `{cwd}/asked.md`\nFiles: `{cwd}/asked.md`",
+        "type": "text"
+       },
+       "type": "content"
+      }
+     ],
+     "kind": "edit",
+     "status": "completed",
+     "toolCallId": "call_03e0d18b",
+     "sessionUpdate": "tool_call_update"
+    }
+   },
+   {
+    "update": {
+     "size": 128000,
+     "used": 1317,
+     "sessionUpdate": "usage_update"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "I am thinking about it.",
+      "type": "text"
+     },
+     "messageId": "bcaabec9-4129-41cc-a9ce-7147f34863a2",
+     "sessionUpdate": "agent_thought_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "\n\nDone.",
+      "type": "text"
+     },
+     "messageId": "bcaabec9-4129-41cc-a9ce-7147f34863a2",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "size": 128000,
+     "used": 1352,
+     "sessionUpdate": "usage_update"
+    }
+   },
+   {
+    "update": {
+     "configOptions": [
+      {
+       "currentValue": "ask",
+       "options": [
+        {
+         "name": "Default",
+         "value": "ask"
+        },
+        {
+         "name": "Accept Edits",
+         "value": "workspace_session"
+        },
+        {
+         "name": "Don't Ask",
+         "value": "session"
+        }
+       ],
+       "category": "mode",
+       "id": "edit_approval_policy",
+       "name": "Edits",
+       "type": "select"
+      },
+      {
+       "currentValue": "custom:fake-1",
+       "options": [
+        {
+         "name": "Custom endpoint · fake-1",
+         "value": "custom:fake-1"
+        }
+       ],
+       "category": "model",
+       "id": "model",
+       "name": "Model",
+       "type": "select"
+      },
+      {
+       "currentValue": "default",
+       "options": [
+        {
+         "name": "default",
+         "value": "default"
+        },
+        {
+         "name": "none",
+         "value": "none"
+        },
+        {
+         "name": "minimal",
+         "value": "minimal"
+        },
+        {
+         "name": "low",
+         "value": "low"
+        },
+        {
+         "name": "medium",
+         "value": "medium"
+        },
+        {
+         "name": "high",
+         "value": "high"
+        },
+        {
+         "name": "xhigh",
+         "value": "xhigh"
+        },
+        {
+         "name": "max",
+         "value": "max"
+        },
+        {
+         "name": "ultra",
+         "value": "ultra"
+        }
+       ],
+       "category": "thought_level",
+       "id": "reasoning_effort",
+       "name": "Reasoning effort",
+       "type": "select"
+      }
+     ],
+     "sessionUpdate": "config_option_update"
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "inputTokens": 4800,
+      "outputTokens": 80,
+      "totalTokens": 4880
+     }
+    }
+   }
+  ],
+  "Run": [
+   {
+    "update": {
+     "content": {
+      "text": "I am thinking about it.",
+      "type": "text"
+     },
+     "messageId": "9736a9dc-e28f-4e14-a87c-e7bd660156bf",
+     "sessionUpdate": "agent_thought_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": [
+      {
+       "content": {
+        "text": "$ rm -rf ./gone",
+        "type": "text"
+       },
+       "type": "content"
+      }
+     ],
+     "kind": "execute",
+     "locations": [],
+     "title": "terminal: rm -rf ./gone",
+     "toolCallId": "call_0eb8f0ca",
+     "sessionUpdate": "tool_call"
+    }
+   },
+   {
+    "ask": "session/request_permission",
+    "params": {
+     "options": [
+      {
+       "kind": "allow_once",
+       "name": "Allow once",
+       "optionId": "allow_once"
+      },
+      {
+       "kind": "allow_always",
+       "name": "Allow for session",
+       "optionId": "allow_session"
+      },
+      {
+       "kind": "allow_always",
+       "name": "Allow always",
+       "optionId": "allow_always"
+      },
+      {
+       "kind": "reject_once",
+       "name": "Deny",
+       "optionId": "deny"
+      },
+      {
+       "kind": "reject_always",
+       "name": "Deny always",
+       "optionId": "deny_always"
+      }
+     ],
+     "sessionId": "{session}",
+     "toolCall": {
+      "content": [
+       {
+        "content": {
+         "text": "recursive delete\n$ rm -rf ./gone",
+         "type": "text"
+        },
+        "type": "content"
+       }
+      ],
+      "kind": "execute",
+      "rawInput": {
+       "command": "rm -rf ./gone",
+       "description": "recursive delete"
+      },
+      "status": "pending",
+      "title": "recursive delete: rm -rf ./gone",
+      "toolCallId": "perm-check-1"
+     }
+    }
+   },
+   {
+    "update": {
+     "status": "completed",
+     "toolCallId": "perm-check-1",
+     "sessionUpdate": "tool_call_update"
+    }
+   },
+   {
+    "update": {
+     "content": [
+      {
+       "content": {
+        "text": "terminal result\n- **exit_code:** 0\n- **approval:** Command required approval (recursive delete) and was approved by the user.",
+        "type": "text"
+       },
+       "type": "content"
+      }
+     ],
+     "kind": "execute",
+     "status": "completed",
+     "toolCallId": "call_0eb8f0ca",
+     "sessionUpdate": "tool_call_update"
+    }
+   },
+   {
+    "update": {
+     "size": 128000,
+     "used": 1287,
+     "sessionUpdate": "usage_update"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "I am thinking about it.",
+      "type": "text"
+     },
+     "messageId": "b5f8dc06-7dbf-4880-bccb-7d70381fbbd9",
+     "sessionUpdate": "agent_thought_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "\n\nDone.",
+      "type": "text"
+     },
+     "messageId": "b5f8dc06-7dbf-4880-bccb-7d70381fbbd9",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "size": 128000,
+     "used": 1322,
+     "sessionUpdate": "usage_update"
+    }
+   },
+   {
+    "update": {
+     "configOptions": [
+      {
+       "currentValue": "ask",
+       "options": [
+        {
+         "name": "Default",
+         "value": "ask"
+        },
+        {
+         "name": "Accept Edits",
+         "value": "workspace_session"
+        },
+        {
+         "name": "Don't Ask",
+         "value": "session"
+        }
+       ],
+       "category": "mode",
+       "id": "edit_approval_policy",
+       "name": "Edits",
+       "type": "select"
+      },
+      {
+       "currentValue": "custom:fake-1",
+       "options": [
+        {
+         "name": "Custom endpoint · fake-1",
+         "value": "custom:fake-1"
+        }
+       ],
+       "category": "model",
+       "id": "model",
+       "name": "Model",
+       "type": "select"
+      },
+      {
+       "currentValue": "default",
+       "options": [
+        {
+         "name": "default",
+         "value": "default"
+        },
+        {
+         "name": "none",
+         "value": "none"
+        },
+        {
+         "name": "minimal",
+         "value": "minimal"
+        },
+        {
+         "name": "low",
+         "value": "low"
+        },
+        {
+         "name": "medium",
+         "value": "medium"
+        },
+        {
+         "name": "high",
+         "value": "high"
+        },
+        {
+         "name": "xhigh",
+         "value": "xhigh"
+        },
+        {
+         "name": "max",
+         "value": "max"
+        },
+        {
+         "name": "ultra",
+         "value": "ultra"
+        }
+       ],
+       "category": "thought_level",
+       "id": "reasoning_effort",
+       "name": "Reasoning effort",
+       "type": "select"
+      }
+     ],
+     "sessionUpdate": "config_option_update"
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "inputTokens": 7200,
+      "outputTokens": 120,
+      "totalTokens": 7320
+     }
+    }
+   }
+  ],
+  "WAVE2_A_COMMAND_OUTPUT": [
+   {
+    "update": {
+     "content": {
+      "text": "I am thinking about it.",
+      "type": "text"
+     },
+     "messageId": "c6022e1b-ec5b-4fef-8286-638dfb846db4",
+     "sessionUpdate": "agent_thought_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": [
+      {
+       "content": {
+        "text": "$ ls notes",
+        "type": "text"
+       },
+       "type": "content"
+      }
+     ],
+     "kind": "execute",
+     "locations": [],
+     "title": "terminal: ls notes",
+     "toolCallId": "call_dc1ed9ad",
+     "sessionUpdate": "tool_call"
+    }
+   },
+   {
+    "update": {
+     "content": [
+      {
+       "content": {
+        "text": "terminal result\n- **output:** first.md\nsecond.md\nthird.md\n- **exit_code:** 0",
+        "type": "text"
+       },
+       "type": "content"
+      }
+     ],
+     "kind": "execute",
+     "status": "completed",
+     "toolCallId": "call_dc1ed9ad",
+     "sessionUpdate": "tool_call_update"
+    }
+   },
+   {
+    "update": {
+     "size": 128000,
+     "used": 1272,
+     "sessionUpdate": "usage_update"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "I am thinking about it.",
+      "type": "text"
+     },
+     "messageId": "65d1992d-1acc-4cfc-b296-ba7cddb0535a",
+     "sessionUpdate": "agent_thought_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "\n\nThree ",
+      "type": "text"
+     },
+     "messageId": "65d1992d-1acc-4cfc-b296-ba7cddb0535a",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "notes.",
+      "type": "text"
+     },
+     "messageId": "65d1992d-1acc-4cfc-b296-ba7cddb0535a",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "size": 128000,
+     "used": 1308,
+     "sessionUpdate": "usage_update"
+    }
+   },
+   {
+    "update": {
+     "configOptions": [
+      {
+       "currentValue": "ask",
+       "options": [
+        {
+         "name": "Default",
+         "value": "ask"
+        },
+        {
+         "name": "Accept Edits",
+         "value": "workspace_session"
+        },
+        {
+         "name": "Don't Ask",
+         "value": "session"
+        }
+       ],
+       "category": "mode",
+       "id": "edit_approval_policy",
+       "name": "Edits",
+       "type": "select"
+      },
+      {
+       "currentValue": "custom:fake-1",
+       "options": [
+        {
+         "name": "Custom endpoint · fake-1",
+         "value": "custom:fake-1"
+        }
+       ],
+       "category": "model",
+       "id": "model",
+       "name": "Model",
+       "type": "select"
+      },
+      {
+       "currentValue": "default",
+       "options": [
+        {
+         "name": "default",
+         "value": "default"
+        },
+        {
+         "name": "none",
+         "value": "none"
+        },
+        {
+         "name": "minimal",
+         "value": "minimal"
+        },
+        {
+         "name": "low",
+         "value": "low"
+        },
+        {
+         "name": "medium",
+         "value": "medium"
+        },
+        {
+         "name": "high",
+         "value": "high"
+        },
+        {
+         "name": "xhigh",
+         "value": "xhigh"
+        },
+        {
+         "name": "max",
+         "value": "max"
+        },
+        {
+         "name": "ultra",
+         "value": "ultra"
+        }
+       ],
+       "category": "thought_level",
+       "id": "reasoning_effort",
+       "name": "Reasoning effort",
+       "type": "select"
+      }
+     ],
+     "sessionUpdate": "config_option_update"
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "inputTokens": 9600,
+      "outputTokens": 160,
+      "totalTokens": 9760
+     }
+    }
+   }
+  ],
+  "WAVE2_AN_ORDER": [
+   {
+    "update": {
+     "content": {
+      "text": "I am thinking about it.",
+      "type": "text"
+     },
+     "messageId": "30fca04b-2045-437d-a7e4-2b858a0977a5",
+     "sessionUpdate": "agent_thought_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "Let me ",
+      "type": "text"
+     },
+     "messageId": "30fca04b-2045-437d-a7e4-2b858a0977a5",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "look first.",
+      "type": "text"
+     },
+     "messageId": "30fca04b-2045-437d-a7e4-2b858a0977a5",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": [
+      {
+       "content": {
+        "text": "$ ls notes",
+        "type": "text"
+       },
+       "type": "content"
+      }
+     ],
+     "kind": "execute",
+     "locations": [],
+     "title": "terminal: ls notes",
+     "toolCallId": "call_d556fcac",
+     "sessionUpdate": "tool_call"
+    }
+   },
+   {
+    "update": {
+     "content": [
+      {
+       "content": {
+        "text": "terminal result\n- **output:** first.md\nsecond.md\nthird.md\n- **exit_code:** 0",
+        "type": "text"
+       },
+       "type": "content"
+      }
+     ],
+     "kind": "execute",
+     "status": "completed",
+     "toolCallId": "call_d556fcac",
+     "sessionUpdate": "tool_call_update"
+    }
+   },
+   {
+    "update": {
+     "size": 128000,
+     "used": 1272,
+     "sessionUpdate": "usage_update"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "I am thinking about it.",
+      "type": "text"
+     },
+     "messageId": "9191ca7f-eccc-4fdf-94f5-37b6997cfc35",
+     "sessionUpdate": "agent_thought_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "\n\nAnd three ",
+      "type": "text"
+     },
+     "messageId": "9191ca7f-eccc-4fdf-94f5-37b6997cfc35",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "notes it ",
+      "type": "text"
+     },
+     "messageId": "9191ca7f-eccc-4fdf-94f5-37b6997cfc35",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "is.",
+      "type": "text"
+     },
+     "messageId": "9191ca7f-eccc-4fdf-94f5-37b6997cfc35",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "size": 128000,
+     "used": 1311,
+     "sessionUpdate": "usage_update"
+    }
+   },
+   {
+    "update": {
+     "configOptions": [
+      {
+       "currentValue": "ask",
+       "options": [
+        {
+         "name": "Default",
+         "value": "ask"
+        },
+        {
+         "name": "Accept Edits",
+         "value": "workspace_session"
+        },
+        {
+         "name": "Don't Ask",
+         "value": "session"
+        }
+       ],
+       "category": "mode",
+       "id": "edit_approval_policy",
+       "name": "Edits",
+       "type": "select"
+      },
+      {
+       "currentValue": "custom:fake-1",
+       "options": [
+        {
+         "name": "Custom endpoint · fake-1",
+         "value": "custom:fake-1"
+        }
+       ],
+       "category": "model",
+       "id": "model",
+       "name": "Model",
+       "type": "select"
+      },
+      {
+       "currentValue": "default",
+       "options": [
+        {
+         "name": "default",
+         "value": "default"
+        },
+        {
+         "name": "none",
+         "value": "none"
+        },
+        {
+         "name": "minimal",
+         "value": "minimal"
+        },
+        {
+         "name": "low",
+         "value": "low"
+        },
+        {
+         "name": "medium",
+         "value": "medium"
+        },
+        {
+         "name": "high",
+         "value": "high"
+        },
+        {
+         "name": "xhigh",
+         "value": "xhigh"
+        },
+        {
+         "name": "max",
+         "value": "max"
+        },
+        {
+         "name": "ultra",
+         "value": "ultra"
+        }
+       ],
+       "category": "thought_level",
+       "id": "reasoning_effort",
+       "name": "Reasoning effort",
+       "type": "select"
+      }
+     ],
+     "sessionUpdate": "config_option_update"
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "inputTokens": 12000,
+      "outputTokens": 200,
+      "totalTokens": 12200
+     }
+    }
+   }
+  ],
+  "WAVE2_A_STEER": [
+   {
+    "update": {
+     "content": {
+      "text": "I am thinking about it.",
+      "type": "text"
+     },
+     "messageId": "29538c99-5bbd-41ce-b8f1-7dbbba171605",
+     "sessionUpdate": "agent_thought_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "Working ",
+      "type": "text"
+     },
+     "messageId": "29538c99-5bbd-41ce-b8f1-7dbbba171605",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "on ",
+      "type": "text"
+     },
+     "messageId": "29538c99-5bbd-41ce-b8f1-7dbbba171605",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "it ",
+      "type": "text"
+     },
+     "messageId": "29538c99-5bbd-41ce-b8f1-7dbbba171605",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "wait": "session/prompt",
+    "reply": {
+     "stopReason": "end_turn"
+    },
+    "then": []
+   },
+   {
+    "update": {
+     "content": {
+      "text": "⏩ Steer queued for the active turn: ADDED_WORDS for you\n",
+      "type": "text"
+     },
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "slowly. Working on it slowly. Working on it slowly. Working ",
+      "type": "text"
+     },
+     "messageId": "29538c99-5bbd-41ce-b8f1-7dbbba171605",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "on it slowly. Working on it slowly. Working on it ",
+      "type": "text"
+     },
+     "messageId": "29538c99-5bbd-41ce-b8f1-7dbbba171605",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "slowly. Working on it slowly. Working on it slowly. ",
+      "type": "text"
+     },
+     "messageId": "29538c99-5bbd-41ce-b8f1-7dbbba171605",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "size": 128000,
+     "used": 1220,
+     "sessionUpdate": "usage_update"
+    }
+   },
+   {
+    "update": {
+     "configOptions": [
+      {
+       "currentValue": "ask",
+       "options": [
+        {
+         "name": "Default",
+         "value": "ask"
+        },
+        {
+         "name": "Accept Edits",
+         "value": "workspace_session"
+        },
+        {
+         "name": "Don't Ask",
+         "value": "session"
+        }
+       ],
+       "category": "mode",
+       "id": "edit_approval_policy",
+       "name": "Edits",
+       "type": "select"
+      },
+      {
+       "currentValue": "custom:fake-1",
+       "options": [
+        {
+         "name": "Custom endpoint · fake-1",
+         "value": "custom:fake-1"
+        }
+       ],
+       "category": "model",
+       "id": "model",
+       "name": "Model",
+       "type": "select"
+      },
+      {
+       "currentValue": "default",
+       "options": [
+        {
+         "name": "default",
+         "value": "default"
+        },
+        {
+         "name": "none",
+         "value": "none"
+        },
+        {
+         "name": "minimal",
+         "value": "minimal"
+        },
+        {
+         "name": "low",
+         "value": "low"
+        },
+        {
+         "name": "medium",
+         "value": "medium"
+        },
+        {
+         "name": "high",
+         "value": "high"
+        },
+        {
+         "name": "xhigh",
+         "value": "xhigh"
+        },
+        {
+         "name": "max",
+         "value": "max"
+        },
+        {
+         "name": "ultra",
+         "value": "ultra"
+        }
+       ],
+       "category": "thought_level",
+       "id": "reasoning_effort",
+       "name": "Reasoning effort",
+       "type": "select"
+      }
+     ],
+     "sessionUpdate": "config_option_update"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "I am thinking about it.",
+      "type": "text"
+     },
+     "messageId": "6d403770-23a8-474c-8007-bafb73fb30da",
+     "sessionUpdate": "agent_thought_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "The added ",
+      "type": "text"
+     },
+     "messageId": "6d403770-23a8-474c-8007-bafb73fb30da",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "words arrived.",
+      "type": "text"
+     },
+     "messageId": "6d403770-23a8-474c-8007-bafb73fb30da",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "size": 128000,
+     "used": 1220,
+     "sessionUpdate": "usage_update"
+    }
+   },
+   {
+    "update": {
+     "configOptions": [
+      {
+       "currentValue": "ask",
+       "options": [
+        {
+         "name": "Default",
+         "value": "ask"
+        },
+        {
+         "name": "Accept Edits",
+         "value": "workspace_session"
+        },
+        {
+         "name": "Don't Ask",
+         "value": "session"
+        }
+       ],
+       "category": "mode",
+       "id": "edit_approval_policy",
+       "name": "Edits",
+       "type": "select"
+      },
+      {
+       "currentValue": "custom:fake-1",
+       "options": [
+        {
+         "name": "Custom endpoint · fake-1",
+         "value": "custom:fake-1"
+        }
+       ],
+       "category": "model",
+       "id": "model",
+       "name": "Model",
+       "type": "select"
+      },
+      {
+       "currentValue": "default",
+       "options": [
+        {
+         "name": "default",
+         "value": "default"
+        },
+        {
+         "name": "none",
+         "value": "none"
+        },
+        {
+         "name": "minimal",
+         "value": "minimal"
+        },
+        {
+         "name": "low",
+         "value": "low"
+        },
+        {
+         "name": "medium",
+         "value": "medium"
+        },
+        {
+         "name": "high",
+         "value": "high"
+        },
+        {
+         "name": "xhigh",
+         "value": "xhigh"
+        },
+        {
+         "name": "max",
+         "value": "max"
+        },
+        {
+         "name": "ultra",
+         "value": "ultra"
+        }
+       ],
+       "category": "thought_level",
+       "id": "reasoning_effort",
+       "name": "Reasoning effort",
+       "type": "select"
+      }
+     ],
+     "sessionUpdate": "config_option_update"
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "inputTokens": 14400,
+      "outputTokens": 240,
+      "totalTokens": 14640
+     }
+    }
+   }
+  ],
+  "Count": [
+   {
+    "update": {
+     "content": {
+      "text": "I am thinking about it.",
+      "type": "text"
+     },
+     "messageId": "81f84194-2258-4b55-bf1f-4719c6a00f53",
+     "sessionUpdate": "agent_thought_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "One, ",
+      "type": "text"
+     },
+     "messageId": "81f84194-2258-4b55-bf1f-4719c6a00f53",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "two, ",
+      "type": "text"
+     },
+     "messageId": "81f84194-2258-4b55-bf1f-4719c6a00f53",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "wait": "session/cancel"
+   },
+   {
+    "update": {
+     "size": 128000,
+     "used": 1280,
+     "sessionUpdate": "usage_update"
+    }
+   },
+   {
+    "update": {
+     "configOptions": [
+      {
+       "currentValue": "ask",
+       "options": [
+        {
+         "name": "Default",
+         "value": "ask"
+        },
+        {
+         "name": "Accept Edits",
+         "value": "workspace_session"
+        },
+        {
+         "name": "Don't Ask",
+         "value": "session"
+        }
+       ],
+       "category": "mode",
+       "id": "edit_approval_policy",
+       "name": "Edits",
+       "type": "select"
+      },
+      {
+       "currentValue": "custom:fake-1",
+       "options": [
+        {
+         "name": "Custom endpoint · fake-1",
+         "value": "custom:fake-1"
+        }
+       ],
+       "category": "model",
+       "id": "model",
+       "name": "Model",
+       "type": "select"
+      },
+      {
+       "currentValue": "default",
+       "options": [
+        {
+         "name": "default",
+         "value": "default"
+        },
+        {
+         "name": "none",
+         "value": "none"
+        },
+        {
+         "name": "minimal",
+         "value": "minimal"
+        },
+        {
+         "name": "low",
+         "value": "low"
+        },
+        {
+         "name": "medium",
+         "value": "medium"
+        },
+        {
+         "name": "high",
+         "value": "high"
+        },
+        {
+         "name": "xhigh",
+         "value": "xhigh"
+        },
+        {
+         "name": "max",
+         "value": "max"
+        },
+        {
+         "name": "ultra",
+         "value": "ultra"
+        }
+       ],
+       "category": "thought_level",
+       "id": "reasoning_effort",
+       "name": "Reasoning effort",
+       "type": "select"
+      }
+     ],
+     "sessionUpdate": "config_option_update"
+    }
+   },
+   {
+    "result": {
+     "stopReason": "cancelled",
+     "usage": {
+      "inputTokens": 14400,
+      "outputTokens": 240,
+      "totalTokens": 14640
+     }
+    }
+   }
+  ],
+  "Hello": [
+   {
+    "update": {
+     "size": 128000,
+     "used": 1280,
+     "sessionUpdate": "usage_update"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "I am thinking about it.",
+      "type": "text"
+     },
+     "messageId": "21ac86ec-e708-448b-ab01-da55c52be920",
+     "sessionUpdate": "agent_thought_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "Here is ",
+      "type": "text"
+     },
+     "messageId": "21ac86ec-e708-448b-ab01-da55c52be920",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "a short ",
+      "type": "text"
+     },
+     "messageId": "21ac86ec-e708-448b-ab01-da55c52be920",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "content": {
+      "text": "answer.",
+      "type": "text"
+     },
+     "messageId": "21ac86ec-e708-448b-ab01-da55c52be920",
+     "sessionUpdate": "agent_message_chunk"
+    }
+   },
+   {
+    "update": {
+     "size": 128000,
+     "used": 1220,
+     "sessionUpdate": "usage_update"
+    }
+   },
+   {
+    "update": {
+     "configOptions": [
+      {
+       "currentValue": "ask",
+       "options": [
+        {
+         "name": "Default",
+         "value": "ask"
+        },
+        {
+         "name": "Accept Edits",
+         "value": "workspace_session"
+        },
+        {
+         "name": "Don't Ask",
+         "value": "session"
+        }
+       ],
+       "category": "mode",
+       "id": "edit_approval_policy",
+       "name": "Edits",
+       "type": "select"
+      },
+      {
+       "currentValue": "custom:fake-1",
+       "options": [
+        {
+         "name": "Custom endpoint · fake-1",
+         "value": "custom:fake-1"
+        }
+       ],
+       "category": "model",
+       "id": "model",
+       "name": "Model",
+       "type": "select"
+      },
+      {
+       "currentValue": "default",
+       "options": [
+        {
+         "name": "default",
+         "value": "default"
+        },
+        {
+         "name": "none",
+         "value": "none"
+        },
+        {
+         "name": "minimal",
+         "value": "minimal"
+        },
+        {
+         "name": "low",
+         "value": "low"
+        },
+        {
+         "name": "medium",
+         "value": "medium"
+        },
+        {
+         "name": "high",
+         "value": "high"
+        },
+        {
+         "name": "xhigh",
+         "value": "xhigh"
+        },
+        {
+         "name": "max",
+         "value": "max"
+        },
+        {
+         "name": "ultra",
+         "value": "ultra"
+        }
+       ],
+       "category": "thought_level",
+       "id": "reasoning_effort",
+       "name": "Reasoning effort",
+       "type": "select"
+      }
+     ],
+     "sessionUpdate": "config_option_update"
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "inputTokens": 1200,
+      "outputTokens": 20,
+      "totalTokens": 1220
+     }
+    }
+   }
+  ]
+ },
+ "options": {},
+ "list": {
+  "sessions": [
+   {
+    "cwd": "{cwd}",
+    "sessionId": "{session}",
+    "title": "Notes and commands",
+    "updatedAt": "2026-12-23T04:00:00.320604+00:00"
+   }
+  ]
+ },
+ "load": [
+  {
+   "update": {
+    "content": {
+     "text": "WAVE2_A_FILE_CHANGE",
+     "type": "text"
+    },
+    "sessionUpdate": "user_message_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "I am thinking about it.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_thought_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": [
+     {
+      "content": {
+       "text": "Preparing write to {cwd}/notes.md. Approval prompt shows the diff.",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "kind": "edit",
+    "locations": [
+     {
+      "path": "{cwd}/notes.md"
+     }
+    ],
+    "title": "write_file: {cwd}/notes.md",
+    "toolCallId": "call_bbb17c72",
+    "sessionUpdate": "tool_call"
+   }
+  },
+  {
+   "update": {
+    "content": [
+     {
+      "content": {
+       "text": "✅ write_file completed for `{cwd}/notes.md`\nFiles: `{cwd}/notes.md`",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "kind": "edit",
+    "status": "completed",
+    "toolCallId": "call_bbb17c72",
+    "sessionUpdate": "tool_call_update"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "I am thinking about it.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_thought_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "Added a line to notes.md.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_message_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "WAVE2_A_FILE_APPROVAL",
+     "type": "text"
+    },
+    "sessionUpdate": "user_message_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "I am thinking about it.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_thought_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": [
+     {
+      "content": {
+       "text": "Preparing write to {cwd}/asked.md. Approval prompt shows the diff.",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "kind": "edit",
+    "locations": [
+     {
+      "path": "{cwd}/asked.md"
+     }
+    ],
+    "title": "write_file: {cwd}/asked.md",
+    "toolCallId": "call_03e0d18b",
+    "sessionUpdate": "tool_call"
+   }
+  },
+  {
+   "update": {
+    "content": [
+     {
+      "content": {
+       "text": "✅ write_file completed for `{cwd}/asked.md`\nFiles: `{cwd}/asked.md`",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "kind": "edit",
+    "status": "completed",
+    "toolCallId": "call_03e0d18b",
+    "sessionUpdate": "tool_call_update"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "I am thinking about it.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_thought_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "Done.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_message_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "Run `rm -rf ./gone`",
+     "type": "text"
+    },
+    "sessionUpdate": "user_message_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "I am thinking about it.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_thought_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": [
+     {
+      "content": {
+       "text": "$ rm -rf ./gone",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "kind": "execute",
+    "locations": [],
+    "title": "terminal: rm -rf ./gone",
+    "toolCallId": "call_0eb8f0ca",
+    "sessionUpdate": "tool_call"
+   }
+  },
+  {
+   "update": {
+    "content": [
+     {
+      "content": {
+       "text": "terminal result\n- **exit_code:** 0\n- **approval:** Command required approval (recursive delete) and was approved by the user.",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "kind": "execute",
+    "status": "completed",
+    "toolCallId": "call_0eb8f0ca",
+    "sessionUpdate": "tool_call_update"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "I am thinking about it.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_thought_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "Done.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_message_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "WAVE2_A_COMMAND_OUTPUT",
+     "type": "text"
+    },
+    "sessionUpdate": "user_message_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "I am thinking about it.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_thought_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": [
+     {
+      "content": {
+       "text": "$ ls notes",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "kind": "execute",
+    "locations": [],
+    "title": "terminal: ls notes",
+    "toolCallId": "call_dc1ed9ad",
+    "sessionUpdate": "tool_call"
+   }
+  },
+  {
+   "update": {
+    "content": [
+     {
+      "content": {
+       "text": "terminal result\n- **output:** first.md\nsecond.md\nthird.md\n- **exit_code:** 0",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "kind": "execute",
+    "status": "completed",
+    "toolCallId": "call_dc1ed9ad",
+    "sessionUpdate": "tool_call_update"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "I am thinking about it.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_thought_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "Three notes.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_message_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "WAVE2_AN_ORDER",
+     "type": "text"
+    },
+    "sessionUpdate": "user_message_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "I am thinking about it.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_thought_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "Let me look first.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_message_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": [
+     {
+      "content": {
+       "text": "$ ls notes",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "kind": "execute",
+    "locations": [],
+    "title": "terminal: ls notes",
+    "toolCallId": "call_d556fcac",
+    "sessionUpdate": "tool_call"
+   }
+  },
+  {
+   "update": {
+    "content": [
+     {
+      "content": {
+       "text": "terminal result\n- **output:** first.md\nsecond.md\nthird.md\n- **exit_code:** 0",
+       "type": "text"
+      },
+      "type": "content"
+     }
+    ],
+    "kind": "execute",
+    "status": "completed",
+    "toolCallId": "call_d556fcac",
+    "sessionUpdate": "tool_call_update"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "I am thinking about it.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_thought_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "And three notes it is.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_message_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "WAVE2_A_STEER",
+     "type": "text"
+    },
+    "sessionUpdate": "user_message_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "I am thinking about it.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_thought_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_message_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "ADDED_WORDS for you",
+     "type": "text"
+    },
+    "sessionUpdate": "user_message_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "I am thinking about it.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_thought_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "The added words arrived.",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_message_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "Count from one to thirty",
+     "type": "text"
+    },
+    "sessionUpdate": "user_message_chunk"
+   }
+  },
+  {
+   "update": {
+    "content": {
+     "text": "One, two,",
+     "type": "text"
+    },
+    "sessionUpdate": "agent_message_chunk"
+   }
+  },
+  {
+   "update": {
+    "availableCommands": [
+     {
+      "description": "List available commands",
+      "name": "help"
+     },
+     {
+      "description": "Show current model and provider, or switch models",
+      "input": {
+       "hint": "model name to switch to"
+      },
+      "name": "model"
+     },
+     {
+      "description": "List available tools",
+      "name": "tools"
+     },
+     {
+      "description": "Show conversation context usage",
+      "name": "context"
+     },
+     {
+      "description": "Clear conversation history",
+      "name": "reset"
+     },
+     {
+      "description": "Compress conversation context",
+      "name": "compress"
+     },
+     {
+      "description": "Inject guidance into the currently running agent turn",
+      "input": {
+       "hint": "guidance for the active turn"
+      },
+      "name": "steer"
+     },
+     {
+      "description": "Queue a prompt to run after the current turn finishes",
+      "input": {
+       "hint": "prompt to run next"
+      },
+      "name": "queue"
+     },
+     {
+      "description": "Show token usage and rate limits",
+      "name": "usage"
+     },
+     {
+      "description": "Show session, model, token, and context info",
+      "name": "status"
+     },
+     {
+      "description": "Show Hermes version",
+      "name": "version"
+     },
+     {
+      "description": "Show or set the session title",
+      "input": {
+       "hint": "new title"
+      },
+      "name": "title"
+     },
+     {
+      "description": "Remove the last N user turns and their replies",
+      "input": {
+       "hint": "number of turns"
+      },
+      "name": "undo"
+     },
+     {
+      "description": "Resend the last user message",
+      "name": "retry"
+     }
+    ],
+    "sessionUpdate": "available_commands_update"
+   }
+  },
+  {
+   "result": {
+    "_meta": {
+     "hermes": {
+      "sessionProvenance": {
+       "acpSessionId": "{session}",
+       "currentHermesSessionId": "{session}",
+       "rootHermesSessionId": "{session}",
+       "parentHermesSessionId": null,
+       "sessionKind": "root",
+       "compressionDepth": 0
+      }
+     }
+    },
+    "configOptions": [
+     {
+      "currentValue": "ask",
+      "options": [
+       {
+        "name": "Default",
+        "value": "ask"
+       },
+       {
+        "name": "Accept Edits",
+        "value": "workspace_session"
+       },
+       {
+        "name": "Don't Ask",
+        "value": "session"
+       }
+      ],
+      "category": "mode",
+      "id": "edit_approval_policy",
+      "name": "Edits",
+      "type": "select"
+     },
+     {
+      "currentValue": "custom:fake-1",
+      "options": [
+       {
+        "name": "Custom endpoint · fake-1",
+        "value": "custom:fake-1"
+       }
+      ],
+      "category": "model",
+      "id": "model",
+      "name": "Model",
+      "type": "select"
+     },
+     {
+      "currentValue": "default",
+      "options": [
+       {
+        "name": "default",
+        "value": "default"
+       },
+       {
+        "name": "none",
+        "value": "none"
+       },
+       {
+        "name": "minimal",
+        "value": "minimal"
+       },
+       {
+        "name": "low",
+        "value": "low"
+       },
+       {
+        "name": "medium",
+        "value": "medium"
+       },
+       {
+        "name": "high",
+        "value": "high"
+       },
+       {
+        "name": "xhigh",
+        "value": "xhigh"
+       },
+       {
+        "name": "max",
+        "value": "max"
+       },
+       {
+        "name": "ultra",
+        "value": "ultra"
+       }
+      ],
+      "category": "thought_level",
+      "id": "reasoning_effort",
+      "name": "Reasoning effort",
+      "type": "select"
+     }
+    ],
+    "models": {
+     "availableModels": [
+      {
+       "description": "Provider: Custom endpoint • current",
+       "modelId": "custom:fake-1",
+       "name": "Custom endpoint · fake-1"
+      }
+     ],
+     "currentModelId": "custom:fake-1"
+    },
+    "modes": {
+     "availableModes": [
+      {
+       "description": "Ask before edits.",
+       "id": "default",
+       "name": "Default"
+      },
+      {
+       "description": "Auto-allow workspace and temp-dir edits; still asks for sensitive paths.",
+       "id": "accept_edits",
+       "name": "Accept Edits"
+      },
+      {
+       "description": "Auto-allow file edits for this session except sensitive paths.",
+       "id": "dont_ask",
+       "name": "Don't Ask"
+      }
+     ],
+     "currentModeId": "default"
+    }
+   }
+  }
+ ]
+}

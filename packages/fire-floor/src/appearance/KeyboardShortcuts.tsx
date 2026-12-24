@@ -1,5 +1,5 @@
-import { SettingsFoldLabel, SettingsPage, SettingsRow } from '@elmo/ui/SettingsPage';
-import { DisclosureSummary } from '@elmo/ui/DisclosureSummary';
+import { SettingsButton, SettingsFold, SettingsNote, SettingsPage, SettingsRow } from '@elmo/ui/settings/parts';
+import { SettingsRows } from '@elmo/ui/settings/described';
 import { SearchField } from '@elmo/ui/SearchField';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Plus, ArrowCounterClockwise, X } from '@phosphor-icons/react';
@@ -11,8 +11,6 @@ import {
 } from '@elmo/ui/shortcuts';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
 import ShortcutFileActions from './ShortcutFileActions';
-import { SettingsPicker } from '@elmo/side-pane/SettingsPicker';
-import '@elmo/side-pane/settings-form.css';
 import './keyboard-shortcuts.css';
 
 const terminalPolicies = { 'fire-first': 'Fire first', 'terminal-first': 'Terminal first' } as const;
@@ -24,8 +22,8 @@ const groups = [
   ['settings', 'Settings'], ['viewer', 'Image Viewer'], ['comment', 'Comments'], ['hud', 'HUD'],
 ] as const;
 
-export default function KeyboardShortcuts({ navigation, onPendingChange }: {
-  navigation: ReactNode; onPendingChange?: (dirty: boolean, busy: boolean) => void;
+export default function KeyboardShortcuts({ onPendingChange }: {
+  navigation?: ReactNode; onPendingChange?: (dirty: boolean, busy: boolean) => void;
 }) {
   const state = useSyncExternalStore(subscribeToShortcuts, getShortcutState);
   const platform = shortcutPlatform();
@@ -121,18 +119,13 @@ export default function KeyboardShortcuts({ navigation, onPendingChange }: {
     return () => window.removeEventListener('keydown', keys, true);
   }, [platform, recording, rows, overrides]);
 
-  return <SettingsPage title="Keyboard shortcuts" navigation={navigation} contentClass="fm-shortcut-content" card>
-        <SettingsRow label="Shortcuts in terminal" description="Which one gets a key that Fire and the terminal both use.">{({ helpId }) =>
-          <div data-surface-human-only=""><SettingsPicker label="Shortcuts in terminal" describedBy={helpId} display={terminalPolicies[state.terminalPolicy]} editable={!busy}
-            options={(['fire-first', 'terminal-first'] as const).map(policy => ({
-              label: terminalPolicies[policy], checked: state.terminalPolicy === policy,
-              action: () => void save({ terminalPolicy: policy }),
-            }))} /></div>}
-        </SettingsRow>
+  return <SettingsPage title="Keyboard shortcuts" card>
+        <SettingsRows rows={[{ kind: 'picker', name: 'Shortcuts in terminal', help: 'Which one gets a key that Fire and the terminal both use.', userOnly: true,
+          value: state.terminalPolicy, off: busy, options: Object.entries(terminalPolicies).map(([value, label]) => ({ value, label })),
+          set: policy => void save({ terminalPolicy: policy === 'terminal-first' ? policy : 'fire-first' }) }]} />
         <ShortcutFileActions onPendingChange={onPendingChange} />
-        {error && !error.id && <p role="alert" className="fm-shortcut-warning">{error.text}</p>}
-        <details className="fm-shortcut-customize"><DisclosureSummary><SettingsFoldLabel label="Customize shortcuts"
-          description="Find a command and record its keys." value={`${rows.length} commands`} /></DisclosureSummary>
+        {error && !error.id && <SettingsNote tone="error">{error.text}</SettingsNote>}
+        <SettingsFold label="Customize shortcuts" description="Find a command and record its keys." value={`${rows.length} commands`}>
         <div className="fm-shortcut-columns">
           <div className="fm-shortcut-filters">
             <div className="fm-shortcut-search-heading"><label htmlFor="fm-shortcut-search">Find shortcuts</label>
@@ -156,43 +149,37 @@ export default function KeyboardShortcuts({ navigation, onPendingChange }: {
                   const active = recording?.id === action.id;
                   const recordingAt = active ? recording.index : -1;
                   const disabled = busy || !!recording || action.fixed || action.unavailable;
-                  return <div className="fm-shortcut-row fr-row" key={action.id} data-shortcut-command={action.id} data-unassigned={!bindings.length || undefined} data-modified={changed || undefined}>
-                    <div className="fm-shortcut-action">
-                      <span className="fr-row-name">{action.label}</span>
-                      {action.fixed && <p>Fixed recovery shortcut</p>}
-                      {conflicts.length > 0 && <p className="fm-shortcut-warning">
-                        Conflicts with {conflicts.map(id => shortcutById.get(id)?.label).join(', ')}.
-                      </p>}
-                      {error?.id === action.id && <p role="alert" className="fm-shortcut-warning">{error.text}</p>}
-                    </div>
-                    <div className="fm-shortcut-keys" data-surface-human-only="">
+                  const fixed = action.fixed || action.unavailable;
+                  const note = [action.fixed && 'Fixed recovery shortcut',
+                    conflicts.length > 0 && `Conflicts with ${conflicts.map(id => shortcutById.get(id)?.label).join(', ')}.`].filter(Boolean).join(' ');
+                  const ask = (label: string, bindings: string[] | null) => (event: { currentTarget: HTMLButtonElement }) => setChangePending({ label, title: action.label,
+                    trigger: event.currentTarget, id: action.id, change: { platform, action: action.id, bindings } });
+                  return <SettingsRow key={action.id} label={action.label} humanOnly data-shortcut-command={action.id} data-unassigned={bindings.length ? undefined : ''}
+                    data-modified={changed ? '' : undefined}
+                    description={error?.id === action.id ? <>{note} <span role="alert">{error.text}</span></> : note}>
+                    <div className="fm-shortcut-keys">
                       {!action.unavailable && !bindings.length && recordingAt < 0 && <span className="fm-shortcut-unassigned">Unassigned</span>}
                       {bindings.map((chord, index) => <span key={chord} className="fm-shortcut-binding">
-                        <button type="button" className="fm-overlay-control" aria-label={`Record ${action.label}, binding ${index + 1}`}
-                          aria-disabled={disabled} onClick={event => { if (!disabled) start(action.id, index, event.currentTarget); }}>
+                        <SettingsButton label={`Record ${action.label}, binding ${index + 1}`} unavailable={disabled}
+                          onClick={event => start(action.id, index, event.currentTarget)}>
                           {recordingAt === index ? 'Press keys…' : shortcutKeys(chord, platform).map((key, i) => <kbd key={i}>{key}</kbd>)}
-                        </button>
-                        {!action.fixed && !action.unavailable && <button type="button" className="fm-shortcut-icon" aria-label={`Remove ${action.label}, binding ${index + 1}`}
-                          disabled={disabled} onClick={event => setChangePending({ label: 'Remove Shortcut', title: action.label,
-                            trigger: event.currentTarget, id: action.id, change: { platform, action: action.id,
-                              bindings: bindings.filter((_, slot) => slot !== index) } })}><X size={14} aria-hidden /></button>}
+                        </SettingsButton>
+                        {!fixed && <SettingsButton icon={<X aria-hidden />} label={`Remove ${action.label}, binding ${index + 1}`}
+                          disabled={disabled} onClick={ask('Remove Shortcut', bindings.filter((_, slot) => slot !== index))} />}
                       </span>)}
                       {recordingAt === bindings.length && <span role="status" className="fm-shortcut-unassigned">Press keys…</span>}
-                      {!action.fixed && !action.unavailable && bindings.length < 8 && <button type="button" className="fm-shortcut-icon" disabled={busy || !!recording}
-                        aria-label={`Add shortcut for ${action.label}`} onClick={event => start(action.id, bindings.length, event.currentTarget)}><Plus size={15} aria-hidden /></button>}
-                      {active && <button type="button" className="fm-overlay-control" onClick={finish}>Cancel</button>}
-                      {!action.fixed && !action.unavailable && <button type="button" className="fm-shortcut-icon" disabled={disabled || !changed}
-                        aria-label={`Reset ${action.label}`} onClick={event => setChangePending({ label: 'Reset Shortcut', title: action.label, trigger: event.currentTarget,
-                          id: action.id, change: { platform, action: action.id, bindings: null } })}>
-                        <ArrowCounterClockwise size={15} aria-hidden />
-                      </button>}
+                      {!fixed && bindings.length < 8 && <SettingsButton icon={<Plus aria-hidden />} disabled={busy || !!recording}
+                        label={`Add shortcut for ${action.label}`} onClick={event => start(action.id, bindings.length, event.currentTarget)} />}
+                      {active && <SettingsButton onClick={finish}>Cancel</SettingsButton>}
+                      {!fixed && <SettingsButton icon={<ArrowCounterClockwise aria-hidden />} label={`Reset ${action.label}`}
+                        disabled={disabled || !changed} onClick={ask('Reset Shortcut', null)} />}
                     </div>
-                  </div>;
+                  </SettingsRow>;
                 })}
               </section>;
             })}
           </div>
-        </div></details>
+        </div></SettingsFold>
     {changePending && <ActionConfirm portal={changePending.trigger.closest('dialog') ?? undefined}
       pending={{ action: { label: changePending.label }, title: changePending.title, trigger: changePending.trigger, cancelLabel: 'Cancel' }}
       onClose={() => setChangePending(undefined)} onConfirm={event => {

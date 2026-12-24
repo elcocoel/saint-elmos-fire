@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { openEventStream } from '@elmo/ui/event-streams';
 import { EMPTY_CHAT_QUEUE, type ChatQueue, type ItemView } from './companion-api';
+import { appNameOf } from './homes';
 
 export type WatchedChat = Readonly<{
   items: readonly ItemView[];
@@ -112,7 +113,7 @@ export function useChatWatch(sessionId: string | null): WatchedChat {
           queue = queueOf(frame);
           break;
         case 'watch_error':
-          error = frame.error === undefined ? 'Orca did not answer.' : frame.error;
+          error = frame.error === undefined ? `${appNameOf(sessionId)} did not answer.` : frame.error;
           break;
         default:
           return;

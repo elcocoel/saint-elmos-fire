@@ -315,11 +315,15 @@
   overflow-y: auto;
   scrollbar-width: thin;
   padding-left: calc(var(--space-4) + var(--space-1) * 1.5);
-  white-space: pre-wrap;
   overflow-wrap: break-word;
   font: var(--type-item-secondary);
   color: var(--type-item-secondary-tone);
 }
+/* The markdown takes the row's type and colour, as the reasoning row's does; a line break in a thought stays one. */
+.fm-tool-thought-plain,
+.fm-tool-thought-body p { white-space: pre-wrap; }
+.fm-tool-thought-body p,
+.fm-tool-thought-body li { color: inherit; font: inherit; }
 
 /* ── an ask (NativeChatAwaitingInputRow) ── */
 .fm-tool-ask-row {

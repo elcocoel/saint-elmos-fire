@@ -89,7 +89,7 @@ try {
     'button[aria-label="Refresh network interfaces"]', '[aria-labelledby="fm-show-mobile"]']) {
     assert.equal(await page.locator(selector).count(), 0, selector);
   }
-  await checkWindow(page, '.fm-phone-generate', 'Phone settings');
+  await checkWindow(page, '[data-setting="pair-phone"] button', 'Phone settings');
   await page.close();
 
   const fallback = await browser.newPage();

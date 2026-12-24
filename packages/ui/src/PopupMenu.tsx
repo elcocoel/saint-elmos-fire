@@ -7,7 +7,9 @@ import { useDismiss } from './dismiss';
 
 export type PopupMenuItem = { key?: string; label: string; icon?: ReactNode; action: () => void; checked?: boolean; disabled?: boolean; mark?: boolean;
   /** A rule above the row, between groups (Orca's DropdownMenuSeparator); dropped while a search filters the rows. */
-  separatorBefore?: boolean };
+  separatorBefore?: boolean;
+  /** One line on what the choice means, shown on hover. */
+  title?: string };
 
 export function PopupMenu({ anchor, point, label, items, singleChoice, searchLabel, close, portal }: {
   anchor: HTMLElement;
@@ -53,14 +55,15 @@ export function PopupMenu({ anchor, point, label, items, singleChoice, searchLab
   }, [anchor, point, searchLabel]);
   const terms = query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
   const options = items.filter(item => terms.every(term => item.label.toLocaleLowerCase().includes(term)));
-  const rows = options.map(({ key, label, icon, action, checked, disabled, mark, separatorBefore }, index) => [
+  const rows = options.map(({ key, label, icon, action, checked, disabled, mark, separatorBefore, title }, index) => [
     separatorBefore && index > 0 && !terms.length && <div key={`separator-${key ?? label}`} className="fm-popup-menu-separator" role="separator" />,
-    <button type="button" key={key ?? label} disabled={disabled}
+    <button type="button" key={key ?? label} disabled={disabled} title={title}
     className="fm-overlay-item" role={checked === undefined ? 'menuitem' : singleChoice ? 'menuitemradio' : 'menuitemcheckbox'}
     aria-checked={checked} onClick={() => { close(); action(); }}>
     {icon}<span className="fm-overlay-item-name">{mark ? <code>{label}</code> : label}</span>{checked && <Check aria-hidden />}
   </button>]);
   const menu = <div ref={ref} className="fm-overlay fm-overlay--menu fm-popup-menu" role={searchLabel ? undefined : 'menu'}
+    data-surface-human-only={anchor.closest('[data-surface-human-only]') ? '' : undefined /* a menu is its button's: the user's, where that is */}
     aria-label={searchLabel ? undefined : label} onKeyDown={(event) => {
       if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
       if (event.target instanceof HTMLInputElement && (event.key === 'Home' || event.key === 'End')) return;

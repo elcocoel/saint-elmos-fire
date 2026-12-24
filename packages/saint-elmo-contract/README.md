@@ -48,6 +48,8 @@ agent's own (the entry's `check.chat`):
 - **Driven:** the send echoed once with the self-test's clientSeq; two messages queued mid-turn, one removed, the other
   becoming the next turn; Stop ending that turn as cancelled; every `chatMutable` setting written to its current value.
 - **Each declared capability** on its own (contract.json → capabilities). Not declared with a reason: "not offered".
+
+`contract.json` → `behaviours` names what else a chat can do ("/" commands, order kept, reasoning, tools in old chats, and so on). A bridge doesn't declare these; each of Fire's own connections answers every capability and every behaviour in its `engine/connections/<app>/features.json` (`engine/fire_engine/connection_features.py`).
   Reveal and homeState are "unconfirmed": only the user can see them. `--keep` skips what an earlier run tried.
 
 It writes `<id>.check.json` (schema/report.schema.json, with every failed step's frames) and `<id>.check.txt`, and

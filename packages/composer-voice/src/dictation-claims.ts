@@ -24,6 +24,9 @@ export type DictationClaims = Readonly<{
   /** The composer let go of `shown`, the last words of `utterance` it wrote ('' for none), whose end `tail` was still
    *  tentative. `gone`: the composer itself is going away, so the rest of the utterance is added to its chat's draft. */
   take: (utterance: string, shown: string, tail: string, gone?: boolean) => void;
+  /** What of `utterance` no composer has let go of, asked as its final is written: a key pressed since the final came
+   *  has let go of words the final still names. Null for one that isn't known. */
+  untaken: (utterance: string) => string | null;
 }>;
 export const DictationClaimsContext = createContext<DictationClaims | null>(null);
 
@@ -173,6 +176,11 @@ export function createDictationLedger() {
         of.seen = of.heard.slice(sure, Math.max(end, sure)).trim();
       }
       return shown(of);
+    },
+    /** The part of an utterance no composer has let go of, as it is now. */
+    untaken(utterance: string): string | null {
+      const of = utterances.get(utterance);
+      return of ? shown(of).rest : null;
     },
     /** No composer shows this utterance any more. What its chat's draft still lacks, taken now: settled words only, a
      *  guess is never added to a draft. `left`: the tentative words that its composer leaves at its range's end. */

@@ -33,9 +33,10 @@ const VIEW = {
 const NOW: number = STATE.claude.updatedAt;
 
 const { getStatusBarUsageSections } = await import('../src/orca/components/status-bar/status-bar-usage-sections.ts');
-const { getRosterProviders, isUsageEmptyState, createPendingProviderSnapshot } = await import(
+const { getRosterProviders, createPendingProviderSnapshot } = await import(
   '../src/orca/components/status-bar/status-bar-provider-visibility.ts'
 );
+const { getProviderDisplayName } = await import('../src/orca/shared/usage-provider-windows.ts');
 const { formatStatusBarSectionLabel } = await import('../src/orca/components/status-bar/usage-pool-label.ts');
 const { getDisplayedUsagePercentage } = await import('../src/orca/shared/usage-percentage-display.ts');
 const { formatRateLimitWindowChipLabel, formatWindowLabel } = await import('../src/orca/shared/rate-limit-window-label.ts');
@@ -145,7 +146,6 @@ test("Urgency follows consumption at Orca's 60 and 80, whatever the display", ()
 
 test('The recorded answer shows Claude and Codex, in Orca’s order; the unavailable nine stay out', () => {
   assert.deepEqual(getRosterProviders(VIEW.rateLimits, VIEW.configured).map((p) => p.provider), ['claude', 'codex']);
-  assert.equal(isUsageEmptyState(VIEW.rateLimits, VIEW.configured), false);
 });
 
 test('A provider that is set up but not read yet shows as pending, not as nothing', () => {
@@ -158,7 +158,17 @@ test('A provider that is set up but not read yet shows as pending, not as nothin
 
 test('Nothing set up anywhere is the empty state (the meter offers Orca’s setup)', () => {
   const none = Object.fromEntries(KEYS.map((k) => [k, { ...STATE.cursor, provider: k }]));
-  assert.equal(isUsageEmptyState(none, {}), true);
+  assert.deepEqual(getRosterProviders(none, {}), []);
+});
+
+const nod = { provider: 'nod', name: 'Nod', session: null, weekly: null, updatedAt: NOW, error: null, status: 'ok',
+  monthly: { usedPercent: 25, windowMinutes: 43200, resetsAt: null, resetDescription: null } } as P;
+
+test("An account only a connected app reads comes after Orca's, by the name its app gives", () => {
+  assert.deepEqual(getRosterProviders({ nod, copilot: null, ...VIEW.rateLimits }, VIEW.configured).map((p) => p.provider), ['claude', 'codex', 'nod']);
+  assert.equal(getProviderDisplayName(nod), 'Nod');
+  assert.equal(getProviderDisplayName({ provider: 'codex', name: 'Another name' }), 'Codex'); // one account, one name
+  assert.equal(chipText(nod, 'compact'), '25% 30d');
 });
 
 test("A signed-out provider's row offers sign-in; a failed one names Orca's reason", () => {
@@ -242,6 +252,38 @@ test('The meter draws the recorded chips, and says so when Orca is down', async 
   await act(async () => { r = TestRenderer.create(<UsageMeter />); });
   await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
   assert.match(text(r), /Usage unavailable/);
+  act(() => r.unmount());
+});
+
+test('Without Orca the connected apps fill the strip, and nothing points at Orca', async () => {
+  const { UsageMeter } = await import('../src/UsageMeter.tsx');
+  scope.addEventListener = () => {};
+  scope.removeEventListener = () => {};
+  const show = async (view: object, props = {}) => {
+    scope.fetch = async () => new Response(JSON.stringify({ ok: true, configured: {}, readAt: NOW, ...view }));
+    let r!: TestRenderer.ReactTestRenderer;
+    await act(async () => { r = TestRenderer.create(<UsageMeter {...props} />); });
+    return r;
+  };
+  let r = await show({ rateLimits: { claude, nod }, apps: { claude: 'claude-code', nod: 'nod' }, orcaOff: true });
+  const open = async () => {
+    await act(async () => r.root.findByProps({ 'aria-label': 'Usage' }).props.onClick());
+    await act(async () => r.root.findAll((n) => n.type === 'button' && n.props['data-usage-row'] === 'claude')[0]!.props.onClick());
+    return text(r);
+  };
+  const alone = await open();
+  assert.match(alone, /Nod/);
+  assert.doesNotMatch(alone, /Orca|Manage accounts|history/);
+  act(() => r.unmount());
+
+  r = await show({ rateLimits: { claude, codex, nod }, apps: { nod: 'nod' } });
+  const beside = await open();
+  assert.match(beside, /Switch account in Orca/);
+  assert.match(beside, /Manage accounts/);
+  act(() => r.unmount());
+
+  r = await show({ rateLimits: {}, orcaOff: true });
+  assert.equal(text(r), '');
   act(() => r.unmount());
 });
 

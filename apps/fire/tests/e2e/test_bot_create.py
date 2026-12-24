@@ -129,6 +129,7 @@ def main(shots: Path) -> int:
 
     answers: dict = {}
     try:
+        e2e_chats.close(e2e_chats.launch("codex"))  # a new Orca starts its chat host, and with it its live streams, on its first chat
         until(lambda: engine.poll() is None and http("GET", "/api/tree")[1].get("live") is True
               or (engine.poll() is not None and kit._raise(f"the engine ended; see {state / 'engine.log'}")),
               "the engine's live connection to Orca", 90)

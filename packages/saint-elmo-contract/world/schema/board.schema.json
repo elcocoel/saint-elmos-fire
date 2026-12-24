@@ -10,6 +10,7 @@
     "section": {"$ref": "list-with-details.schema.json#/$defs/id"},
     "kind": {"const": "board"},
     "layout": {"const": "roster"},
+    "placement": {"const": "page", "description": "Opens as a page over the chats."},
     "families": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
     "source": {"type": "string", "pattern": "^https://"},
     "header": {

@@ -46,7 +46,9 @@ working = active turn (8); blocked = approval/question (24); failed = error (2);
 (1), depending on history. waiting = no turn but actual managed background terminals remain. Read and
 archive flags use AHP's 32/64 bits. Desktop runtime state is unavailable until persisted events expose it.
 Native tool starts/results become toolCallStart/Ready/Complete. Visible native text becomes markdown
-parts/deltas. Reasoning internals are not exposed. Transcript rows mirror those actual AHP events.
+parts/deltas. Reasoning becomes reasoning parts/deltas, one per native item: the summary Codex writes, or the
+model's own words where Codex sends those (the kind that comes first), its sections a paragraph apart. An old chat reads
+the same from its recording. A model that sends neither shows none. Transcript rows mirror those actual AHP events.
 
 Command/file approval IDs: accept, acceptForSession, decline, cancel, with approve/deny and group 0/1.
 Native permission grants retain turn/session scope. Unknown native server requests fail closed; auth proof,
@@ -77,7 +79,8 @@ Actual token/cache/context metadata and account/rateLimits/read feed usage; no a
 ## Queue and chat lifecycle
 
 The bridge owns the queue. Cards can be edited, removed, or reordered. Steering calls turn/steer once,
-with expectedTurnId; it does not restart the turn. Stop calls native interrupt and serializes cancellation
+with expectedTurnId; it does not restart the turn. The user's line shows in the turn where Codex takes the words in
+(its own userMessage item, named by clientUserMessageId); words it never took in wait as a card. Stop calls native interrupt and serializes cancellation
 cleanup before a subsequent send. Stop/errors pause queued cards until Resume or an explicit new turn.
 No send is retried. Failed steering retains its card with a reason.
 

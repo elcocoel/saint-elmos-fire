@@ -63,7 +63,9 @@ import { clearCloseAsk, openCloseAsk, readCloseAsk, spokenOutcome } from './clos
 import { ChatMenu, type ChatMenuEntry } from './ChatMenu';
 import { toastPlacement, useToastLine } from './toast-line';
 import { LifecycleContext, launchKey, type ChatLifecycle, type ChatMenuOptions, type LaunchOptions } from './lifecycle-context';
-import { notOfferedReason, offers } from '@elmo/orca-client/offers';
+import { homeOfId, notOfferedReason, offers } from '@elmo/orca-client/offers';
+import { pickHome } from '@elmo/orca-client/homes';
+import { useAppDelete } from './app-delete';
 import { canOpenChatRename, requestChatRename } from './orca/components/tab-bar/use-sortable-tab-rename';
 import { useLiveChatActions, type LiveTabControls } from './LiveChatActions';
 import './lifecycle.css';
@@ -251,11 +253,12 @@ export function ChatLifecycleProvider({
       });
   }, [refreshTree, say]);
 
-  const reopen = useCallback((sessionId: string) => {
+  const bringBack = useCallback((sessionId: string, home: string | null) => {
     recentlyClosed.current = recentlyClosed.current.filter((id) => id !== sessionId);
     mark(sessionId, true);
     void reopenChat(sessionId)
       .then(async () => {
+        if (home) pickHome(home); // each app has its own panes: the chat comes back in its own app's
         await refreshTree();
         const groupId = previousPanes.current.get(sessionId);
         const original = groupId && document.querySelector(`[data-tab-group-id="${CSS.escape(groupId)}"]`);
@@ -265,6 +268,7 @@ export function ChatLifecycleProvider({
       .catch((error: unknown) => say(error instanceof Error ? error.message : String(error)))
       .finally(() => mark(sessionId, false));
   }, [mark, onOpened, refreshTree, say]);
+  const reopen = useCallback((sessionId: string) => bringBack(sessionId, null), [bringBack]);
 
   const launch = useCallback((target: NewChatTarget, agent: string, options?: LaunchOptions) => {
     const key = launchKey(target);
@@ -351,9 +355,9 @@ export function ChatLifecycleProvider({
   }, [askPinned, chatState, confirmActive, confirmPinned, doClose, liveControls]);
   const reopenLast = () => {
     const id = recentlyClosed.current[0];
-    if (!id) return false;
-    reopen(id);
-    return true;
+    if (!id) return null;
+    bringBack(id, liveControls ? null : homeOfId(id));
+    return id;
   };
   const closedAt = () => {
     const id = recentlyClosed.current[0];
@@ -364,11 +368,17 @@ export function ChatLifecycleProvider({
     () => ({ requestClose, hide, show, openChatMenu, rename, reopen, startIn, launch, launching, openInOrca, startBotChat, continueInTerminal, pending, notify: say }),
     [requestClose, hide, show, openChatMenu, rename, reopen, startIn, launch, launching, openInOrca, startBotChat, continueInTerminal, pending, say],
   );
+  // Without the live tabs a chat of an app connected on its own still comes back (its app reopens it); Orca's own doesn't.
+  const lastClosed = recentlyClosed.current[0];
+  // The question before an action is the window's own, with the live tabs or without: a terminal of any app asks it.
+  const always = { ...base, askConfirm: live.askConfirm };
   const value = useSteadyValue(liveControls ? {
-    ...base, liveTabs: live.prefs, setTabPreferences: live.savePreferences, closeSplitPane: live.closeSplitPane,
+    ...always, liveTabs: live.prefs, setTabPreferences: live.savePreferences, closeSplitPane: live.closeSplitPane,
     previewClosed: live.preview, openCrewParty: live.openParty, fork: live.fork, reopenLast, lastClosedAt: closedAt, askPinnedClose: live.askPinned,
-    sessionHistory: live.history, askConfirm: live.askConfirm,
-  } : base);
+    sessionHistory: live.history,
+  } : lastClosed && homeOfId(lastClosed) === null ? always : { ...always, reopenLast, lastClosedAt: closedAt });
+
+  const appDelete = useAppDelete(menu, { title: (id) => titleRef.current?.(id), say, refreshTree });
 
   const menuItems = (open: Menu): ChatMenuEntry[] => {
     const { sessionId, options } = open;
@@ -382,6 +392,7 @@ export function ChatLifecycleProvider({
         ? ['separator' as const, { key: 'stop-and-close', label: 'Stop and close', icon: <StopCircle />, onSelect: () => requestClose(sessionId, options.anchor, options.state) }]
         : []),
       ...renameRow(sessionId, options.anchor),
+      ...appDelete.entries(open),
       ...live.entries(sessionId, options),
     ];
   };
@@ -390,6 +401,7 @@ export function ChatLifecycleProvider({
     <LifecycleContext.Provider value={value}>
       {children}
       {live.dialog}
+      {appDelete.question}
       {menu ? <ChatMenu key={`${menu.sessionId}:${menu.at.x}:${menu.at.y}`} at={menu.at} items={menuItems(menu)} onClose={closeMenu} /> : null}
       {ask ? (
         <CloseConfirm

@@ -24,15 +24,20 @@ from fire_engine.fire_folder import fire_folder
 
 import asyncio
 import base64
+import contextlib
 import logging
 import re
 import time
 import uuid
 from pathlib import Path
 
+from fire_engine.attachments import appends
+from fire_engine.homes.client import HomeRpcError
+from fire_engine.homes.said import name_of
 from fire_engine.homes.supervisor import ID, Homes, _folder, chat_id, split_chat_id
 from fire_engine.orca_chat import OrcaCallError
 from saint_elmo_kit.ahp_reducers import IS_ARCHIVED
+from saint_elmo_kit.find_text import inside as contains
 from saint_elmo_kit.helper_chats import is_helper
 
 logger = logging.getLogger(__name__)
@@ -40,9 +45,13 @@ logger = logging.getLogger(__name__)
 ROOT = "ahp-root://"
 REQUEST_TIMEOUT_S = 15.0
 START_TIMEOUT_S = 60.0
+#: Pi starts a process of its own to list a chat's commands when it has none running.
+COMMANDS_TIMEOUT_S = 35.0
 CLOSED_TTL_S = 3.0
 #: How long a rename waits for the app's echo (its yes, or its no in words) before taking it as a yes.
 RENAME_ECHO_S = 5.0
+#: One read of a stored attachment: its base64 stays well inside a frame (16 MB, homes/client.py).
+STORED_PIECE = 4 * 1024 * 1024
 #: A workspace key for a home's folder that ``named_paths.workspace_folder`` reads the folder from (``a::<folder>``).
 KEY_PREFIX = "home:"
 #: In words, what each capability gives, for a refusal.
@@ -50,7 +59,7 @@ WORDS = {
     "accountUsage": "its usage meter", "files": "file reads", "attachmentUpload": "attachments",
     "attachments": "attachments", "start": "new chats", "closeReopen": "close and reopen", "handoff": "hand-off",
     "outline": "the chat's outline", "rename": "renaming chats", "reveal": "opening it in the app",
-    "olderHistory": "older history",
+    "olderHistory": "older history", "search": "file search",
 }
 OFF = "{name} doesn't offer {what} to Fire (its check didn't pass it, or the user held it back)."
 
@@ -63,8 +72,19 @@ class NeedsConfirm(OrcaCallError):
     """The home refused a close of a working chat without ``stop`` (its ``saint-elmo/needsConfirm``)."""
 
 
+class NotOffered(OrcaCallError):
+    """The home has no such thing, and gives no reason of its own."""
+
+
 def file_uri(path: str) -> str:
     return desktop_platform.file_uri(path)
+
+
+def sent_attachments(state: dict) -> list:
+    """What the user attached to the messages of this chat, those sent into a running turn as well."""
+    turns = [*(state.get("turns") or []), *([state["activeTurn"]] if state.get("activeTurn") else [])]
+    return [one for turn in turns for held in (turn.get("message"), *(part.get("_meta") for part in turn.get("responseParts") or []))
+            for one in (held or {}).get("attachments") or (held or {}).get("saint-elmo/attachments") or []]
 
 
 def uri_path(uri: str) -> str | None:
@@ -134,6 +154,12 @@ class Layers:
     def _name(home_id: str, home) -> str:
         return str((home.entry or {}).get("name") or home_id)
 
+    def app_name(self, any_id: str) -> str:
+        """The name of the app this chat or workspace is of, connected or not."""
+        home_id = any_id.partition("~")[0]
+        home = self.homes.homes.get(home_id)
+        return name_of(home_id, home.entry if home else None)
+
     def offers(self, any_id: str, capability: str) -> bool:
         if not self.names_home(any_id):
             return False
@@ -145,13 +171,13 @@ class Layers:
             raise LayerOff(OFF.format(name=self._name(home_id, home), what=WORDS.get(capability, capability)))
 
     async def _ask(self, home_id: str, home, method: str, params: dict, *, timeout_s: float = REQUEST_TIMEOUT_S):
-        from fire_engine.homes.client import HomeRpcError
-
         try:
-            return await asyncio.wait_for(home.link.client.request(method, params), timeout_s)
+            return await home.link.client.request(method, params, timeout_s=timeout_s)
         except HomeRpcError as exc:
             data = exc.data if isinstance(exc.data, dict) else {}
             text = str(data.get("text") or exc.message or f"{self._name(home_id, home)} refused {method}.")
+            if data.get("kind") == "saint-elmo/notOffered" and not data.get("text"):  # who can't, not the name of a request
+                raise NotOffered(f"{self._name(home_id, home)} doesn't offer this to Fire.") from None
             if data.get("kind") == "saint-elmo/needsConfirm":
                 raise NeedsConfirm(text) from None
             self._noted(home_id, f"{method}: {text}")
@@ -419,10 +445,49 @@ class Layers:
         logger.info("reopen: %s", session_id)
         return {"ok": True, "sessionId": session_id}
 
+    async def look_further(self, home_id: str, words: str | None = None) -> dict:
+        """The user goes looking in an app's old chats (the ones with these words, or a batch further down), and they come
+        into its tree. ``more``: the app has more below; ``found``: the ones with the words, in their titles or, where the app
+        looks there itself, in their messages."""
+        home = self.homes.connected(home_id)
+        if home is None:
+            raise OrcaCallError(self.homes.away(home_id))
+        try:
+            answer = {"more": True, "found": [chat_id(home_id, found) for found in await home.link.find(words)]} if words \
+                else {"more": await home.link.look_further()}
+        except (ConnectionError, TimeoutError, HomeRpcError) as exc:
+            raise OrcaCallError(f"{self._name(home_id, home)}'s older chats didn't read ({exc or 'no answer in time'}).") from None
+        self.invalidate_closed(home_id)
+        return answer
+
+    async def reach(self, session_id: str) -> bool:
+        """A chat that is opened though the app's list isn't read that far: its app is asked for that one."""
+        found = self._home(session_id)
+        if found is None:
+            return False
+        try:
+            return await found[1].link.reach(split_chat_id(session_id)[1])
+        except (ConnectionError, TimeoutError) as exc:
+            raise OrcaCallError(f"{self._name(*found)} didn't answer ({exc or 'no answer in time'}).") from None
+
     def is_helper(self, session_id: str) -> bool:
         """One of its app's own helpers, which no list has."""
         found = self._home(session_id) if self.names_home(session_id) else None
         return found is not None and is_helper(self._summary(found[1], session_id))
+
+    async def gone(self, session_ids: list[str]) -> list[str]:
+        """Which of these chats, open in a pane and not in the tree, are really gone or closed. One whose app doesn't say
+        isn't; one that is there is in the tree from now on."""
+        async def one(session_id: str) -> bool:
+            try:
+                if not await self.reach(session_id):
+                    return True
+                _, home = self._home(session_id)
+                return bool(int((self._summary(home, session_id) or {}).get("status") or 0) & IS_ARCHIVED)
+            except OrcaCallError:
+                return False
+        answers = await asyncio.gather(*(one(session_id) for session_id in session_ids))
+        return [session_id for session_id, is_gone in zip(session_ids, answers) if is_gone]
 
     def closed_so_far(self, home_id: str) -> dict[str, list[dict]] | None:
         """The closed chats as the app last gave them, however old; None: it hasn't yet."""
@@ -524,12 +589,14 @@ class Layers:
         channel = await self._channel(home, session_id)
         ctx = await self._ask(home_id, home, "x-saint-elmo/handoffContext", {"channel": channel}) or {}
         summary = self._summary(home, session_id) or {}
+        # The words are what counts: an app that gave them, whatever it calls its answer, has its chat handed over.
+        said = isinstance(ctx.get("capturedText"), str) and ctx["capturedText"].strip() and ctx.get("status") != "superseded"
         return {
             "sessionId": session_id, "agent": str(ctx.get("agent") or (home.entry or {}).get("agent") or home_id),
             "title": ctx.get("title") or summary.get("title") or None,
             "worktreeId": f"{home_id}~{ctx.get('worktreeId') or self._workspace_key(summary)}",
             "workingDirectory": ctx.get("workingDirectory") or _folder(summary) or None,
-            "status": str(ctx.get("status") or "unavailable"),
+            "status": "current" if said else str(ctx.get("status") or "unavailable"),
             "capturedText": ctx.get("capturedText") if isinstance(ctx.get("capturedText"), str) else None,
             "transcriptPath": ctx.get("transcriptPath") if isinstance(ctx.get("transcriptPath"), str) else None,
             "error": ctx.get("error") if isinstance(ctx.get("error"), str) else None,
@@ -637,6 +704,66 @@ class Layers:
         entries = [e for e in answer.get("entries") or [] if isinstance(e, dict) and isinstance(e.get("sequence"), int)]
         return {"sessionId": session_id, "entries": entries, "omittedEntries": int(answer.get("omittedEntries") or 0)}
 
+    async def commands(self, session_id: str) -> dict:
+        """The app's own "/" commands in this chat, as its bridge lists them for the message box's "/" menu."""
+        home_id, home = self._home(session_id)
+        answer = await self._ask(home_id, home, "x-saint-elmo/composerPrompts",
+                                 {"operation": "list", "target": session_id, "arguments": {}}, timeout_s=COMMANDS_TIMEOUT_S)
+        rows = answer.get("commands") if isinstance(answer, dict) else None
+        return {"commands": [row for row in rows if isinstance(row, dict) and row.get("name") and isinstance(row["name"], str)]
+                if isinstance(rows, list) else []}
+
+    async def find_files(self, session_id: str, query: str, *, limit: int) -> dict:
+        """The files of the chat's own folder with ``query`` in their path (Quick Open, @file), through the app."""
+        answer, inside = await self._searched(session_id, "x-saint-elmo/findPaths", {"query": query, "limit": limit})
+        rows = [row for row in answer.get("paths") or [] if isinstance(row, dict)]
+        return {"paths": await asyncio.to_thread(lambda: [path for row in rows if (path := inside(row.get("uri")))]),
+                "truncated": answer.get("truncated") is True}
+
+    async def find_text(self, session_id: str, query: str, *, limit: int, **options) -> dict:
+        """The lines of those files with ``query`` in them; ``options`` as the contract's ``SearchParams`` has them."""
+        answer, inside = await self._searched(session_id, "x-saint-elmo/search", {"query": query, "limit": limit, **options})
+        rows = [row for row in answer.get("matches") or [] if isinstance(row, dict)]
+        return {"matches": await asyncio.to_thread(lambda: [
+                    {"path": path, "line": int(row.get("line") or 1), "column": int(row.get("column") or 1), "preview": str(row.get("preview") or "")}
+                    for row in rows if (path := inside(row.get("uri")))]),
+                "truncated": answer.get("truncated") is True}
+
+    async def own_files(self, session_id: str, paths: list[str]) -> list[str]:
+        """Those of ``paths`` that are files in the chat's own folder now."""
+        key = self.chat_key(session_id) or ""
+        folder = key.partition("::")[2]
+
+        async def there(path: str) -> bool:
+            whole = os.path.join(folder, path)
+            try:
+                return await asyncio.to_thread(contains, folder, whole) and not (await self.stat(key, whole))["isDirectory"]
+            except OrcaCallError:
+                return False
+
+        found = await asyncio.gather(*map(there, paths))
+        return [path for path, yes in zip(paths, found) if yes]
+
+    async def _searched(self, session_id: str, method: str, params: dict):
+        """The app's answer, and what tells a file's path in this chat's folder from its address: None for one whose real place
+        is outside it, whatever the app found."""
+        home_id, home = self._home(session_id)
+        self._need(home_id, home, "search")
+        folder = _folder(self._summary(home, session_id) or {})
+        if not os.path.isabs(folder):
+            raise OrcaCallError("This chat has no folder to search.")
+        answer = await self._ask(home_id, home, method, {"channel": await self._channel(home, session_id), **params})
+        roots = list(dict.fromkeys([folder, os.path.realpath(folder)]))
+
+        def inside(uri) -> str | None:
+            path = uri_path(uri) if isinstance(uri, str) else None
+            if path is None or not contains(folder, path):
+                return None
+            relative = next((rel for root in roots if not (rel := os.path.relpath(path, root)).startswith("..")), None)
+            return relative.replace(os.sep, "/") if relative else None
+
+        return answer or {}, inside
+
     # ── the workspaces ──────────────────────────────────────────────────────
 
     def workspace_rows(self) -> tuple[list[dict], list[dict]]:
@@ -663,21 +790,20 @@ class Layers:
 
     # ── usage (x-saint-elmo/accountUsage) ───────────────────────────────────
 
-    async def account_usage(self) -> list[dict]:
-        """Each connected home's usage meter that it offers, in the engine's GET /api/usage shape (minus ``ok``)."""
-        out = []
-        for home_id in list(self.homes.homes):
-            home = self.homes.connected(home_id)
-            if home is None or not self.homes.allows(home_id, "accountUsage"):
-                continue
-            try:
-                answer = await self._ask(home_id, home, "x-saint-elmo/accountUsage", {"channel": ROOT}, timeout_s=5.0)
-            except OrcaCallError as exc:
-                logger.info("usage: %s's meter didn't read (%s)", home_id, exc)
-                continue
-            if isinstance(answer, dict) and isinstance(answer.get("rateLimits"), dict):
-                out.append(answer)
-        return out
+    def usage_homes(self) -> dict[str, object]:
+        """The connected homes that offer their usage, each with its connection (a new one is asked anew)."""
+        return {home_id: home.link for home_id in list(self.homes.homes)
+                if (home := self.homes.connected(home_id)) is not None and self.homes.allows(home_id, "accountUsage")}
+
+    async def home_usage(self, home_id: str, refresh: str = "none") -> dict:
+        """One home's usage meter, in the engine's GET /api/usage shape (minus ``ok``); raises when it doesn't answer."""
+        home = self.homes.connected(home_id)
+        if home is None:
+            raise OrcaCallError(self.homes.away(home_id))
+        answer = await self._ask(home_id, home, "x-saint-elmo/accountUsage", {"channel": ROOT, "refresh": refresh}, timeout_s=20.0)
+        if not isinstance(answer, dict) or not isinstance(answer.get("rateLimits"), dict):
+            raise OrcaCallError("Its usage has no shape Fire knows.")
+        return answer
 
     # ── files (resourceResolve / resourceRead inside the chat's folder) ────
 
@@ -743,6 +869,16 @@ class Layers:
     def is_stored(self, session_id: str, path: str) -> bool:
         return isinstance(path, str) and path in self.stored.get(session_id, set())
 
+    async def is_attached(self, session_id: str, path: str) -> bool:
+        """A file the user attached to a message of this chat: still theirs to open when Fire has started again since."""
+        if self.is_stored(session_id, path):
+            return True
+        found = self._home(session_id)
+        if found is None or not isinstance(path, str) or not path:
+            return False
+        state = found[1].link.client.states.get(await self._channel(found[1], session_id)) or {}
+        return any(uri_path(str(one.get("uri") or "")) == path for one in sent_attachments(state) if isinstance(one, dict))
+
     async def read_attachment(self, session_id: str, path: str) -> dict:
         """A whole stored attachment or image, as Orca's agentSessionAttachment.read answers (``mimeType``, ``content``)."""
         found = self._home(session_id)
@@ -766,6 +902,32 @@ class Layers:
         size = answer.get("size") if isinstance(answer.get("size"), int) else offset + len(data)
         return {"size": size, "snapshot": None, "contentBase64": base64.b64encode(data).decode(), "bytesRead": len(data),
                 "eof": offset + len(data) >= size}
+
+    async def read_stored(self, session_id: str, path: str) -> bytes | None:
+        """The bytes of a file this chat's upload put into the app's store, read through the app in pieces (one answer
+        must fit in a frame); None for any other path."""
+        if not self.is_stored(session_id, path):
+            return None
+        data = b""
+        while True:
+            piece = await self.read_text(session_id, path, len(data), STORED_PIECE)
+            data += base64.b64decode(piece["contentBase64"])
+            if piece["eof"] or not piece["bytesRead"]:
+                return data
+
+    async def store(self, session_id: str, name: str, data: bytes) -> dict:
+        """One whole file into the app's store, as the page's own upload puts it there: ``{path, name, byteLength}``."""
+        upload = str((await self.upload("Start", session_id, {"name": name, "byteLength": len(data)}) or {}).get("uploadId") or "")
+        if not upload:
+            raise OrcaCallError(f"{self.app_name(session_id)} gave no upload id.")
+        try:
+            for offset, chunk in appends(base64.b64encode(data).decode("ascii")):
+                await self.upload("Append", session_id, {"uploadId": upload, "offset": offset, "contentBase64": chunk})
+            return await self.upload("Commit", session_id, {"uploadId": upload}) or {}
+        except BaseException:
+            with contextlib.suppress(OrcaCallError):
+                await self.upload("Abort", session_id, {"uploadId": upload})
+            raise
 
     def attachment_blocks(self, session_id: str, attachments: list) -> list[dict]:
         """The page's attachments for a send, as AHP's ``Message.attachments`` (resources): only paths this chat's home

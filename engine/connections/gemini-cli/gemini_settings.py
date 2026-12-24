@@ -107,14 +107,23 @@ def app_form(store, folders, program, cache=None):
     paths = dict.fromkeys(layer.path for scope in scopes for layer in (scope, *overlays.get(scope.id, ())) if layer.path)
     documents = [document.root.value for path in paths if (document := _read(path, jsonc=True)) is not None]
     form = {**present_settings(documents), "origin": "files", **({"version": version} if version else {})}
-    if problem and form["pages"]:
-        form["pages"][0]["description"] = problem
+    if form["pages"]:
+        form["pages"][0]["description"] = problem or "Fire couldn’t find Gemini’s list of settings, so these are the settings in its files."
     return form
 
 
-def settings_files(store, folders, fields):
+def settings_files(store, folders, fields, models=None):
+    """`models`: what Gemini offers now, as the choices of its model setting."""
     scopes, overlays = settings_layers(store, folders)
-    return SettingsFiles("gemini", fields, scopes, jsonc=True, overlays=overlays)
+    return SettingsFiles("gemini", fields, scopes, jsonc=True, overlays=overlays,
+                         options=None if models is None else {"model.name": models})
+
+
+def picked_model(form):
+    """The form with Gemini's model picked from the models Gemini offers. Gemini also takes a name it doesn't list."""
+    def drawn(field):
+        return {**field, "kind": "choice", "optionsFromReading": True, "allowCustom": True, "optionSearch": "Search models"} if field["id"] == "model.name" else field
+    return {**form, "groups": [{**group, "fields": [drawn(field) for field in group["fields"]]} for group in form["groups"]]}
 
 
 def config_value(path, *keys):

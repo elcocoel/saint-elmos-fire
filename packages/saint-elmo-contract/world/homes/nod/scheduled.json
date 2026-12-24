@@ -89,7 +89,7 @@
       "collection": "schedules", "target": {"kind": "row"}, "arguments": {"turnId": {"field": "activeRunId"}},
       "when": [{"field": "activeRunId", "present": true}], "onResult": "refresh"},
     {"id": "edit-recurring", "label": "Edit schedule", "command": "automations.nod.edit", "slot": "detail", "target": {"kind": "row"}, "onResult": "refresh", "collection": "schedules", "icon": "edit", "when": [{"field": "frequency", "in": ["daily", "weekdays", "weekends", "weekly", "monthly"]}], "arguments": {"revision": {"field": "revision"}},
-      "form": {"submitLabel": "Save changes",
+      "form": {"uses": "automation", "submitLabel": "Save changes",
         "preview": {"command": "automations.nod.preview", "arguments": ["frequency", "time", "weekDay", "monthDay", "timeZone"], "required": ["frequency", "time", "timeZone"], "field": "nextRun", "timezoneField": "timeZone", "label": "Next run", "loading": "Checking next run…", "empty": "No upcoming run for this timing.", "unavailable": "Could not preview the next run. Check the timing and time zone."},
         "fields": [
           {"id": "title", "label": "Name", "kind": "text", "required": true, "defaultField": "name"},
@@ -101,7 +101,7 @@
           {"id": "timeZone", "label": "Time zone", "kind": "timezone", "required": true, "placeholder": "Europe/Lisbon", "defaultField": "timezone"}
         ]}},
     {"id": "edit-custom", "label": "Edit schedule", "command": "automations.nod.edit", "slot": "detail", "target": {"kind": "row"}, "onResult": "refresh", "collection": "schedules", "icon": "edit", "when": [{"field": "frequency", "in": ["custom"]}], "arguments": {"revision": {"field": "revision"}},
-      "form": {"submitLabel": "Save changes",
+      "form": {"uses": "automation", "submitLabel": "Save changes",
         "preview": {"command": "automations.nod.preview", "arguments": ["frequency", "time", "weekDay", "monthDay", "timeZone"], "required": ["frequency", "timeZone"], "field": "nextRun", "timezoneField": "timeZone", "label": "Next run", "loading": "Checking next run…", "empty": "No upcoming run for this timing.", "unavailable": "Could not preview the next run. Check the timing and time zone."},
         "fields": [
           {"id": "title", "label": "Name", "kind": "text", "required": true, "defaultField": "name"},
@@ -113,7 +113,7 @@
           {"id": "timeZone", "label": "Time zone", "kind": "timezone", "required": true, "placeholder": "Europe/Lisbon", "defaultField": "timezone"}
         ]}},
     {"id": "edit-once", "label": "Edit schedule", "command": "automations.nod.edit", "slot": "detail", "target": {"kind": "row"}, "onResult": "refresh", "collection": "schedules", "icon": "edit", "when": [{"field": "scheduleKind", "in": ["once"]}], "arguments": {"revision": {"field": "revision"}, "frequency": {"literal": "once"}},
-      "form": {"submitLabel": "Save changes",
+      "form": {"uses": "automation", "submitLabel": "Save changes",
         "preview": {"command": "automations.nod.preview", "arguments": ["frequency", "date", "time", "timeZone"], "required": ["frequency", "time", "timeZone"], "field": "nextRun", "timezoneField": "timeZone", "label": "Next run", "loading": "Checking next run…", "empty": "No upcoming run for this timing.", "unavailable": "Could not preview the next run. Check the timing and time zone."},
         "fields": [
           {"id": "title", "label": "Name", "kind": "text", "required": true, "defaultField": "name"},

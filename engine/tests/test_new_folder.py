@@ -197,6 +197,15 @@ def test_another_app_starts_in_the_folder_and_create_makes_it_first(tmp_path):
     async def scenario():
         async with fixture_door(tmp_path) as (client, _lane, _fixture, _homes, orca):
             folder = tmp_path / "somewhere"
+            for name, why in (("somewhere", f"The folder {folder} doesn't exist."),
+                              ("notes.txt", f"{tmp_path / 'notes.txt'} is a file, not a folder.")):
+                (tmp_path / "notes.txt").write_text("a file")
+                refused = await client.post("/api/projects/add", headers=HOME_ORIGIN,
+                                            json={"folder": str(tmp_path / name), "app": "fx"})
+                assert (refused.status_code, refused.json()["error"]) == (503, why)
+            bare = await client.post("/api/projects/add", headers=HOME_ORIGIN, json={"folder": "no-such-folder-here", "app": "fx"})
+            assert bare.json()["error"] == f"The folder {os.path.expanduser('~/no-such-folder-here')} doesn't exist."
+            folder.mkdir()
             added = await client.post("/api/projects/add", headers=HOME_ORIGIN, json={"folder": f"{folder}/", "app": "fx"})
             assert added.status_code == 200, added.text
             assert added.json() == {"ok": True, "worktreeId": f"fx~{folder}", "name": "somewhere", "path": str(folder),
@@ -232,6 +241,7 @@ def test_an_app_that_keeps_projects_adds_the_folder_with_the_command_it_declares
                 return await client.post(f"/api/projects/{route}", headers=HOME_ORIGIN, json={"app": "fx", **body})
 
             folder = tmp_path / "site"
+            folder.mkdir()
             added = await add(folder=str(folder))
             assert added.json() == {"ok": True, "worktreeId": "fx~/real/site", "name": "site", "path": "/real/site",
                                     "added": "project"}

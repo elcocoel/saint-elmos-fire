@@ -198,6 +198,7 @@ export function ClosedFold({
         data-depth={depth}
         style={depthStyle(depth)}
         aria-expanded={open}
+        data-older-fold=""
         title={lifecycle.previewClosed ? "Chats closed in Orca. Click one to preview its history." : "Chats closed in Orca; their history is kept. Click one to reopen it."}
         onClick={() => toggle()}
       >

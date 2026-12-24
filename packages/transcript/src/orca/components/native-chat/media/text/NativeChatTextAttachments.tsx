@@ -22,6 +22,7 @@
 //      FileOpenContext), as ⌘-click on a file link does; a plain click keeps Orca's preview.
 //      Swapped: a plain click opens Fire's viewer where the door has one, and ⌘-click is
 //      Orca's preview, the job the plain click had.
+//   7. `files`: another app's message carries its files beside its words (`file-ref` blocks), not as `@path` in them.
 'use client';
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
@@ -132,14 +133,19 @@ function AttachmentButton({ path, sessionId, onNotice }: { path: string; session
 /** The buttons for a user message's words; nothing when they name no stored file. */
 export function NativeChatTextAttachments({
   content,
+  files,
   sessionId,
   onNotice,
 }: {
   content: string;
+  files?: readonly string[];
   sessionId: string | null;
   onNotice?: (text: string) => void;
 }) {
-  const paths = useMemo(() => nativeChatTextAttachmentPaths(content, isCommittedChatAttachmentPath), [content]);
+  const paths = useMemo(
+    () => [...new Set([...nativeChatTextAttachmentPaths(content, isCommittedChatAttachmentPath), ...(files ?? [])])],
+    [content, files],
+  );
   if (paths.length === 0) return null;
   return (
     <div className="fm-text-attachments" data-text-attachments>

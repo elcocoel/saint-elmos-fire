@@ -1,7 +1,7 @@
-// Maps and lists of objects (src/SettingsObject.tsx): named rows with a detail page, never a JSON wall; secrets masked.
+// Maps and lists of objects (src/settings-values.ts, SettingsObject.tsx): named rows with a detail page, never a JSON wall; secrets masked.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { at, columns, entries, isNested, MASK, summary } from '../src/SettingsObject.tsx';
+import { at, columns, entries, isNested, MASK, summary } from '../src/settings-values.ts';
 
 const aliases = { base: { modelConfig: { generateContentConfig: { temperature: 0 } } }, 'chat-base': { extends: 'base', modelConfig: {} } };
 const hooks = [{ matcher: 'write_file|replace', hooks: [{ type: 'command', command: './check.sh' }] }, { hooks: [] }];

@@ -1,21 +1,19 @@
-import { SettingsPage, SettingsRow } from '@elmo/ui/SettingsPage';
+import { SettingsNote, SettingsPage, SettingsRefresh } from '@elmo/ui/settings/parts';
+import { SettingsRows, type SettingRow } from '@elmo/ui/settings/described';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowClockwise, Bluetooth, Camera, Desktop, FlowArrow, HardDrive, Microphone, Network, PersonArmsSpread, Usb } from '@phosphor-icons/react';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
-import '@elmo/side-pane/settings-form.css';
 import { LocalNetworkConnectionTest } from './LocalNetworkConnectionTest';
-import './developer-permissions.css';
 
 const permissions = [
-  { id: 'microphone', label: 'Microphone', action: 'Request', icon: Microphone },
-  { id: 'camera', label: 'Camera', action: 'Request', icon: Camera },
-  { id: 'screen', label: 'Screen Recording', action: 'Open Settings', icon: Desktop },
-  { id: 'accessibility', label: 'Accessibility', action: 'Request', icon: PersonArmsSpread },
-  { id: 'full-disk-access', label: 'Full Disk Access', action: 'Open Settings', icon: HardDrive },
-  { id: 'automation', label: 'Automation', action: 'Trigger prompt', icon: FlowArrow },
-  { id: 'local-network', label: 'Local Network', action: 'Request Access', icon: Network },
-  { id: 'usb', label: 'USB Devices', action: 'Open Settings', icon: Usb },
-  { id: 'bluetooth', label: 'Bluetooth', action: 'Open Settings', icon: Bluetooth },
+  { id: 'microphone', label: 'Microphone', action: 'Request' },
+  { id: 'camera', label: 'Camera', action: 'Request' },
+  { id: 'screen', label: 'Screen Recording', action: 'Open Settings' },
+  { id: 'accessibility', label: 'Accessibility', action: 'Request' },
+  { id: 'full-disk-access', label: 'Full Disk Access', action: 'Open Settings' },
+  { id: 'automation', label: 'Automation', action: 'Trigger prompt' },
+  { id: 'local-network', label: 'Local Network', action: 'Request Access' },
+  { id: 'usb', label: 'USB Devices', action: 'Open Settings' },
+  { id: 'bluetooth', label: 'Bluetooth', action: 'Open Settings' },
 ] as const;
 
 const statusLabels = {
@@ -90,34 +88,26 @@ export default function DeveloperPermissions({ navigation, title }: { navigation
     }
   }
 
-  return <SettingsPage title={title} navigation={navigation} titleId="fm-permissions-head" humanOnly card actions={available && <div className="fm-settings-page-actions"><button className="fm-icon" type="button" aria-label="Refresh permissions" disabled={loading}
-            onClick={() => void refresh()}><ArrowClockwise aria-hidden /></button></div>}>
-          {!available && <p>Available in Fire for macOS.</p>}
-          {error && <p role="alert">{error}</p>}
-          {available && permissions.map(permission => {
-              const { id, label, action } = permission;
-              const status = statuses[id];
-              const blocked = !canRequest || requesting !== undefined || status === 'unsupported';
-              const read = status && status !== 'unknown' ? statusLabels[status] : loading ? 'Reading…' : 'Managed by macOS';
-              const scopedRead = id === 'automation' && status && status !== 'unknown' ? `System Events ${read.toLowerCase()}` : read;
-              const inSystemSettings = action === 'Open Settings' || status === 'granted' || status === 'denied' || status === 'restricted';
-              const actionLabel = inSystemSettings ? 'Open System Settings' : action;
-              return <div className="fm-permission-entry" key={id} role="group" aria-label={label}>
-                <SettingsRow label={label} description={<span data-status={status}>{scopedRead}</span>}>
-                  <div className="fm-permission-actions">
-                    <button className="fm-overlay-control"
-                      type="button" disabled={blocked} onClick={event => {
-                      if (event.nativeEvent.isTrusted) setPending({ permission, label: actionLabel, trigger: event.currentTarget, openSettings: inSystemSettings });
-                    }}>{requesting === id ? 'Working…' : actionLabel}</button>
-                    {id === 'local-network' && !inSystemSettings && <button className="fm-overlay-control" type="button" disabled={blocked}
-                      onClick={event => {
-                        if (event.nativeEvent.isTrusted) setPending({ permission, label: 'Open System Settings', trigger: event.currentTarget, openSettings: true });
-                      }}>Open System Settings</button>}
-                  </div>
-                </SettingsRow>
-                {id === 'local-network' && <LocalNetworkConnectionTest />}
-              </div>;
-            })}
+  return <SettingsPage title={title} navigation={navigation} titleId="fm-permissions-head" humanOnly card
+    actions={available && <SettingsRefresh label="Refresh permissions" disabled={loading} onRefresh={() => void refresh()} />}>
+    {!available && <SettingsNote>Available in Fire for macOS.</SettingsNote>}
+    {error && <SettingsNote tone="error">{error}</SettingsNote>}
+    {available && <SettingsRows rows={permissions.flatMap((permission): SettingRow[] => {
+      const { id, label, action } = permission;
+      const status = statuses[id];
+      const blocked = !canRequest || requesting !== undefined || status === 'unsupported';
+      const read = status && status !== 'unknown' ? statusLabels[status] : loading ? 'Reading…' : 'Managed by macOS';
+      const inSystemSettings = action === 'Open Settings' || status === 'granted' || status === 'denied' || status === 'restricted';
+      const actionLabel = inSystemSettings ? 'Open System Settings' : action;
+      const ask = (openSettings: boolean, verb: string, shown = verb) => ({ verb: shown, off: blocked, trusted: true,
+        run: (event: { currentTarget: HTMLButtonElement }) => setPending({ permission, label: verb, trigger: event.currentTarget, openSettings }) });
+      return [
+        { kind: 'actions', id, name: label, help: id === 'automation' && status && status !== 'unknown' ? `System Events ${read.toLowerCase()}` : read,
+          actions: [ask(inSystemSettings, actionLabel, requesting === id ? 'Working…' : actionLabel),
+            id === 'local-network' && !inSystemSettings && ask(true, 'Open System Settings')] },
+        ...(id === 'local-network' ? [{ kind: 'own' as const, id: 'local-network-test', piece: <LocalNetworkConnectionTest /> }] : []),
+      ];
+    })} />}
       {pending && <ActionConfirm pending={{ action: { label: pending.label }, trigger: pending.trigger, cancelLabel: 'Cancel',
         question: pending.openSettings ? `Open settings for ${pending.permission.label}?` : `Request ${pending.permission.id === "automation" ? "System Events" : pending.permission.label} access?` }}
         destructive={false} onClose={() => setPending(undefined)} onConfirm={() => void request(pending)} />}

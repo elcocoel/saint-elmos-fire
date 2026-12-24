@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { FOLLOW_IDLE_MS, followPage, holdPage, pageHeld, reloadNow } from '../src/page-follow.ts';
+import { FOLLOW_IDLE_MS, followPage, holdPage, PART_AGAIN_MS, PART_LOOK_MS, PART_RETRY_MS, pageHeld, recoverLostPart, reloadNow } from '../src/page-follow.ts';
 
 test('another page on the Mac reloads only at a calm moment, never held', () => {
   const base = { own: 'a', served: 'b', held: false, trigger: 'tick' as const, idleMs: FOLLOW_IDLE_MS };
@@ -84,6 +84,47 @@ test('a hidden page never asks', async () => {
     assert.equal(asked, 0);
   } finally {
     stop();
+    page.restore();
+  }
+});
+
+test('a part that could not be loaded loads the page again once Fire answers, and only when the window went down', async (t) => {
+  const page = stubPage();
+  const root = { childElementCount: 3 };
+  page.doc.getElementById = () => root;
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+  const pass = async (ms: number) => { t.mock.timers.tick(ms); for (let i = 0; i < 5; i++) await Promise.resolve(); };
+  let answers: string | null = null;
+  let reloads = 0;
+  const stop = recoverLostPart({ served: async () => answers, reload: () => { reloads++; } });
+  try {
+    page.win.dispatchEvent(new Event('vite:preloadError'));
+    answers = 'page';
+    await pass(PART_LOOK_MS);
+    for (let i = 0; i < 6; i++) await pass(PART_RETRY_MS);
+    assert.equal(reloads, 0, 'the window is still drawn: left alone');
+    page.win.dispatchEvent(new Event('vite:preloadError'));
+    root.childElementCount = 0;
+    answers = null;
+    await pass(PART_LOOK_MS);
+    await pass(PART_RETRY_MS);
+    assert.equal(reloads, 0, 'Fire does not answer yet');
+    answers = 'page';
+    await pass(PART_RETRY_MS);
+    assert.equal(reloads, 1);
+  } finally {
+    stop();
+  }
+  const reopened = recoverLostPart({ served: async () => answers, reload: () => { reloads++; } });
+  try {
+    page.win.dispatchEvent(new Event('vite:preloadError'));
+    await pass(PART_LOOK_MS);
+    await pass(PART_RETRY_MS);
+    assert.equal(reloads, 1, 'missing right after the reload: no circle of reloads');
+    await pass(PART_AGAIN_MS);
+    assert.equal(reloads, 2, 'still white a minute later: it is tried again, not left white');
+  } finally {
+    reopened();
     page.restore();
   }
 });

@@ -8,6 +8,9 @@ import { CloseButton } from '@elmo/ui/CloseButton';
 import { PopupMenu, type PopupMenuItem } from '@elmo/ui/PopupMenu';
 import { ariaShortcut, getShortcutState, shortcutLabel, shortcutPlatform, shortcutsEnabled, subscribeToShortcuts } from '@elmo/ui/shortcuts';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
+import { SearchField } from '@elmo/ui/SearchField';
+import { SectionPageHead } from './SectionPage';
+import { TreePicker } from './TreeView';
 import type { HomeSectionViewProps } from './HomeSections';
 import { ListCommandForm } from './ListCommandForm';
 import { humanText, readField, type FormArguments, type ListCommand, type ListEntity } from './list-with-details';
@@ -16,6 +19,7 @@ import { boardAge, boardArguments, boardCards, boardColor, boardColumns, boardCo
 import './board.css';
 import './list-with-details.css';
 import { commandCatalogue } from './command-catalogue';
+import { invokeViewCommand, refusal } from './view-command';
 
 type Entry = ListEntity['ref'];
 type Menu = { anchor: HTMLButtonElement; label: string; items: PopupMenuItem[]; choice?: boolean; point?: { x: number; y: number } };
@@ -31,12 +35,9 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 async function invoke(command: string, target: Entry, args: FormArguments, signal?: AbortSignal) {
-  const receipt = await json<{ ok: boolean; result?: { view: unknown } }>('/api/commands', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, signal,
-    body: JSON.stringify({ operation: 'invoke', action: command, target, arguments: args }),
-  });
-  if (!receipt.ok || !receipt.result) throw new Error('Unavailable');
-  return receipt.result.view;
+  const view = await invokeViewCommand(command, target, args, signal);
+  if (view === undefined) throw new Error('Unavailable');
+  return view;
 }
 
 function fieldText(value: unknown, slot: BoardField) {
@@ -117,7 +118,7 @@ function CardDisclosure({ card, description, expanded, toggle }: {
 
 function BoardDetail({ spec, title, status, card, payload, close }: {
   spec: Extract<BoardDescription['open'], { destination: 'detail' }>; title: string; status: string; card: ListEntity;
-  payload: { value?: unknown; failed?: true } | undefined; close: () => void;
+  payload: { value?: unknown; failed?: string } | undefined; close: () => void;
 }) {
   const fields = spec.fields.flatMap(slot => {
     const value = fieldText(card.entity, slot);
@@ -130,7 +131,7 @@ function BoardDetail({ spec, title, status, card, payload, close }: {
     <div className="fm-board-detail-body">
       <div className="fm-board-status">{status}</div>
       {!!fields.length && <dl>{fields.map(field => <div key={field.key}><dt>{field.label}</dt><dd>{field.value}</dd></div>)}</dl>}
-      {!payload ? <p role="status">Loading…</p> : payload.failed ? <p role="alert">Details are unavailable.</p>
+      {!payload ? <p role="status">Loading…</p> : payload.failed ? <p role="alert">{payload.failed}</p>
         : spec.sections.map(block => {
           const value = readField(payload.value, block.path);
           if (typeof value === 'string' && value.trim()) return <section key={block.path}>
@@ -146,7 +147,7 @@ function BoardDetail({ spec, title, status, card, payload, close }: {
   </aside>;
 }
 
-export function BoardView({ home, centerDetail, description: spec, onOpenChat, onActivateWorkspace, onCloseSection,
+export function BoardView({ home, page, centerDetail, description: spec, onOpenChat, onActivateWorkspace, onCloseSection,
   refreshSectionTree, windowRows }: HomeSectionViewProps & { description: BoardDescription }) {
   const { header, collection, open, states, move } = spec;
   const [remoteSnapshot, setSnapshot] = useState<Snapshot>();
@@ -166,7 +167,7 @@ export function BoardView({ home, centerDetail, description: spec, onOpenChat, o
   const [feedback, setFeedback] = useState('');
   const [dragged, setDragged] = useState('');
   const [hovered, setHovered] = useState('');
-  const [detail, setDetail] = useState<{ id: string; revision: number; value?: unknown; failed?: true }>();
+  const [detail, setDetail] = useState<{ id: string; revision: number; value?: unknown; failed?: string }>();
   const titleButtons = useRef(new Map<string, HTMLButtonElement>());
   const returnFocus = useRef('');
   const search = useRef<HTMLInputElement>(null);
@@ -243,10 +244,10 @@ export function BoardView({ home, centerDetail, description: spec, onOpenChat, o
   useEffect(() => {
     if (!detailRequest || !selectedRef || !detailArgs) return;
     const request = new AbortController();
-    const store = (value: { value?: unknown; failed?: true }) => {
+    const store = (value: { value?: unknown; failed?: string }) => {
       if (!request.signal.aborted) setDetail({ id: selectedRef.id, revision, ...value });
     };
-    void invoke(detailRequest, selectedRef, detailArgs, request.signal).then(value => store({ value }), () => store({ failed: true }));
+    void invoke(detailRequest, selectedRef, detailArgs, request.signal).then(value => store({ value }), refused => store({ failed: refusal(refused, 'Details are unavailable.') }));
     return () => request.abort();
   }, [detailArgs, detailRequest, revision, selectedRef]);
 
@@ -275,8 +276,8 @@ export function BoardView({ home, centerDetail, description: spec, onOpenChat, o
     try {
       await write(command, card.ref, args);
       void refreshSectionTree?.();
-    } catch {
-      setFeedback(states.failed);
+    } catch (refused) {
+      setFeedback(refusal(refused, states.failed));
     } finally {
       refresh(value => value + 1);
     }
@@ -299,8 +300,8 @@ export function BoardView({ home, centerDetail, description: spec, onOpenChat, o
         if (typeof chat === 'string') onOpenChat(chat);
       }
       onCloseSection?.();
-    } catch {
-      setFeedback(states.failed);
+    } catch (refused) {
+      setFeedback(refusal(refused, states.failed));
     }
   }
 
@@ -379,8 +380,20 @@ export function BoardView({ home, centerDetail, description: spec, onOpenChat, o
     {roster ? `${listedTotal} total` : total}</span>}</>;
   const ControlsContainer = roster ? 'div' : 'header';
   const closeButton = onCloseSection && <CloseButton small onClose={onCloseSection} />;
-  const view = <section className="fm-board" aria-label={header.title} data-board-layout={spec.layout}>
-    {roster && <header className="fm-board-header">{heading}<span className="fm-board-spacer" />{closeButton}</header>}
+  // As a page: Settings' head and pickers, the board's own lanes under them.
+  const pageHeader = page && <>
+    <SectionPageHead title={header.title} count={header.count ? (roster ? `${listedTotal} total` : String(total)) : undefined} onClose={onCloseSection} />
+    <div className="fm-section-page-tools">
+      {filterOptions.map(filter => <TreePicker key={filter.field} label={filter.label} value={filters[filter.field] ?? ''}
+        choices={optionRows(filter.field, filter.all)} onChange={value => setFilters({ ...filters, [filter.field]: value })} />)}
+      {optionalLane && <button type="button" className="fm-overlay-control" aria-pressed={showExtraLane}
+        onClick={() => setShowExtraLane(!showExtraLane)}>{optionalLane.label}</button>}
+      <SearchField label={header.search.label} value={query} change={setQuery} ref={search} data-fire-search-shortcut={ownerShortcut || undefined}
+        aria-keyshortcuts={ownerShortcut ? ariaShortcut('worktree.palette', platform) : undefined} />
+    </div>
+  </>;
+  const view = <section className="fm-board" aria-label={header.title} data-page={page || undefined} data-board-layout={spec.layout}>
+    {pageHeader || <>{roster && <header className="fm-board-header">{heading}<span className="fm-board-spacer" />{closeButton}</header>}
     <ControlsContainer className={roster ? 'fm-board-header fm-board-toolbar' : 'fm-board-header'}>
       {!roster && heading}
       {header.search.first && searchField}
@@ -418,7 +431,7 @@ export function BoardView({ home, centerDetail, description: spec, onOpenChat, o
         onClick={event => setCreate({ trigger: event.currentTarget, key: crypto.randomUUID(),
           spec: openCreate, label: openCreate.label, target: scope.ref })}><Plus aria-hidden />{openCreate.label}</button>}
       {!roster && closeButton}
-    </ControlsContainer>
+    </ControlsContainer></>}
     {feedback && <p className="fm-board-note" role="alert">{feedback}</p>}
     {snapshot?.url !== url ? <p className="fm-board-note" role="status">Loading…</p> : <>
       {snapshot.unavailable && <p className="fm-board-note" role="status">{states.unavailable}</p>}

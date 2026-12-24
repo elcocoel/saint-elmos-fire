@@ -3,6 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, Copy } from '@phosphor-icons/react';
 import { readComposerItem } from '@elmo/orca-client/orca-composer';
+import { homeOfId } from '@elmo/orca-client/offers';
 import './message-actions.css';
 
 export function MessageCopy({ text, chat, item, onNotice }: {
@@ -16,8 +17,8 @@ export function MessageCopy({ text, chat, item, onNotice }: {
   const copy = async () => {
     try {
       // Use the journal item even when its in-pane representation was capped during publication.
-      // Keep the clipboard write in the gesture while the full item arrives.
-      const full = readComposerItem(chat, item).then((detail) => detail.text || text, () => text);
+      // Keep the clipboard write in the gesture while the full item arrives. Another app's words are here whole.
+      const full = homeOfId(chat) ? Promise.resolve(text) : readComposerItem(chat, item).then((detail) => detail.text || text, () => text);
       if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
         const blob = full.then((value) => new Blob([value], { type: 'text/plain' }));
         await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]);

@@ -1,6 +1,7 @@
 """Scoped, allowlisted edits to settings files published by a connected CLI."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
 import json
@@ -10,7 +11,9 @@ from pathlib import Path
 import re
 import stat
 import tempfile
+import time
 
+from fire_engine.desktop_platform import locked_file
 from saint_elmo_kit.host import INVALID_PARAMS, RpcError
 
 DESCRIPTIONS = Path(__file__).resolve().parents[2] / "packages/saint-elmo-contract/world/homes"
@@ -18,7 +21,10 @@ MISSING = object()
 JSON = json.JSONDecoder()
 SPACE = re.compile(r"\s*")
 JSONC_SPACE = re.compile(r"(?:\s+|//[^\r\n]*|/\*[\s\S]*?\*/)*")
-ENV_REFERENCE = re.compile(r"\$(?:[A-Za-z_]|\{)")
+#: A lock folder nobody has touched this long was left by a program that ended: the locking library the apps use
+#: (proper-lockfile) takes it over then, and so does Fire.
+STALE_LOCK_S = 10
+ENV_REFERENCE = re.compile(r"\$(?:[A-Za-z_]|\{)|\{(?:env|file):")
 
 
 @dataclass
@@ -148,10 +154,12 @@ class SettingsScope:
     detail: str | None = None
 
 
-def declared_fields(home, section="settings"):
+def declared_fields(home, section="settings", *, reading_options=False):
+    """The description's fields a file can hold. A choice whose options only the app knows (its models) comes along when
+    the caller names them (`SettingsFiles(options=…)`)."""
     spec = json.loads((DESCRIPTIONS / home / f"{section}.json").read_text(encoding="utf-8"))
     return [field for group in spec["groups"] for field in group["fields"]
-            if field["kind"] not in ("handoff", "records") and not field.get("optionsFromReading")]
+            if field["kind"] not in ("handoff", "records") and (reading_options or not field.get("optionsFromReading"))]
 
 
 def valid(field, value):
@@ -159,7 +167,10 @@ def valid(field, value):
     if kind == "toggle":
         return type(value) is bool
     if kind == "choice":
-        return any(type(value) is type(option["value"]) and value == option["value"] for option in field["options"])
+        if any(type(value) is type(option["value"]) and value == option["value"] for option in field.get("options") or ()):
+            return True
+        if not field.get("allowCustom"):
+            return False
     if kind == "number":
         if type(value) not in (int, float) or abs(value) > 2**53 - 1 or not math.isfinite(value):
             return False
@@ -171,6 +182,15 @@ def valid(field, value):
         return type(value) is list and len(value) <= 100 and all(type(item) is str and item.strip() and len(item) <= 4096 and "\0" not in item for item in value)
     return (type(value) is str and bool(value.strip()) and len(value) <= 4096 and "\0" not in value
             and ("pattern" not in field or re.fullmatch(field["pattern"], value) is not None))
+
+
+def readable(field, value):
+    """A stored value the page can show. A choice the app takes and the list doesn't name (a model of the user's own, a
+    theme of theirs) is shown as it is written, and so is text the app would not take, to be corrected; only what is
+    written from here must be right."""
+    if "pattern" in field:
+        field = {key: part for key, part in field.items() if key != "pattern"}
+    return valid(field, value) or field["kind"] == "choice" and type(value) in (str, int, float, bool)
 
 
 def _fail(message, status=400):
@@ -195,9 +215,17 @@ def _read(path, jsonc, *, trailing_commas=False):
 
 
 class SettingsFiles:
-    def __init__(self, home, fields, scopes, *, jsonc=False, overlays=None, trailing_commas=False):
+    """`options`: what the app itself offers for a choice, by field (its models): on the reading, and all that is
+    written. `overlays`: the files read over a scope's own; a value a "managed" one sets can't change in this scope.
+    `lock_file`: the app locks `<file>.lock` through the operating system and leaves it there, where others make a folder
+    of that name for as long as they write."""
+
+    def __init__(self, home, fields, scopes, *, jsonc=False, overlays=None, trailing_commas=False, options=None, lock_file=False):
         self.home = home
-        self.fields = {field["id"]: field for field in fields}
+        self.lock_file = lock_file
+        self.options = options or {}
+        self.fields = {field["id"]: {**field, "options": self.options[field["id"]]} if field["id"] in self.options else field
+                       for field in fields}
         self.scopes = scopes
         self.jsonc = jsonc
         self.trailing_commas = trailing_commas
@@ -214,26 +242,39 @@ class SettingsFiles:
                                       document.text if document else None]).encode())
         return digest.hexdigest()
 
+    @staticmethod
+    def _path(field):
+        """Where the setting is in the file: its id, or the `key` its file has for it."""
+        return field.get("key", field["id"]).split(".")
+
     def _value(self, field, documents):
         scope, current = documents[0]
-        path = field["id"].split(".")
+        path = self._path(field)
         own = current.lookup(path)[1] if current else MISSING
         if current is None or any(document is None for _, document in documents[1:]):
             return {"state": "unavailable"}
-        candidates = [(layer, document.lookup(path)[1]) for layer, document in documents]
-        candidates = [(layer, value) for layer, value in candidates if value is not MISSING]
+        # A list every file adds to (permission rules) is each file's own; a file the app doesn't read this one from
+        # says nothing about it.
+        layers = documents[:1] if field.get("merged") else documents
+        known = {other.id.split(":", 1)[0] for other in self.scopes}
+        candidates = [(layer, document.lookup(path)[1]) for layer, document in layers
+                      if layer is scope or "scopes" not in field or (name := layer.id.split(":", 1)[0]) not in known
+                      or name in field["scopes"]]
+        # null in a file is a setting left unset; only a value the page shows as written keeps it.
+        candidates = [(layer, value) for layer, value in candidates if value is not MISSING and (value is not None or field["kind"] == "json")]
         managed = next(((layer, value) for layer, value in candidates if layer.access == "managed"), None)
         layer, value = managed or (candidates[0] if candidates else (None, field.get("default", MISSING)))
         if self.jsonc and (isinstance(value, str) and ENV_REFERENCE.search(value)
                            or isinstance(value, list) and any(isinstance(item, str) and ENV_REFERENCE.search(item) for item in value)):
             return {"state": "managed", "source": "Environment"}
-        if value is not MISSING and not valid(field, value):
+        if value is not MISSING and not readable(field, value):
             return {"state": "unavailable"}
         locked = field.get("access") == "read-only" or scope.access != "editable"
         locked = locked or ("scopes" in field and scope.id.split(":", 1)[0] not in field["scopes"])
         state = "managed" if managed else "read-only" if locked else "unset" if own is MISSING else "set"
         return {"state": state, **({"stored": True} if own is not MISSING else {}),
                 **({"value": value} if value is not MISSING else {}),
+                **({"options": field["options"]} if field["id"] in self.options else {}),
                 **({"source": layer.label} if layer is not None and layer != scope else {})}
 
     def rows(self):
@@ -255,39 +296,59 @@ class SettingsFiles:
         if not isinstance(args, dict) or set(args) != {"changes", "revision"} or not isinstance(args["changes"], dict) or not args["changes"]:
             raise _fail("Choose settings to change.")
         path = scope.path.resolve()
-        lock = path.with_name(path.name + ".lock")
         try:
-            lock.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
-            lock.mkdir()
-        except FileExistsError as exc:
+            path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+            with self._locked(path.with_name(path.name + ".lock")):
+                self._save(scope, path, args)
+        except BlockingIOError as exc:
             raise _fail("Settings are being edited. Try again.", 409) from exc
-        except OSError as exc:
-            raise _fail("Settings could not be saved.", 503) from exc
-        try:
-            documents = self._documents(scope)
-            if self._revision(documents) != args["revision"] or scope.path.resolve() != path:
-                raise _fail("Settings changed. Review the current values and try again.", 409)
-            document = documents[0][1]
-            if document is None:
-                raise _fail("Settings could not be read.", 503)
-            text = document.text
-            for key, value in args["changes"].items():
-                field = self.fields.get(key)
-                if field is None or self._value(field, documents)["state"] not in ("set", "unset"):
-                    raise _fail("Choose an editable setting.")
-                if value is not None and not valid(field, value):
-                    raise _fail(f"Enter a valid value for {field.get('label', key)}.")
-                text = Document(text, self.jsonc, trailing_commas=self.trailing_commas).edit(key.split("."), value)
-            Document(text, self.jsonc, trailing_commas=self.trailing_commas)
-            if self._revision(self._documents(scope)) != args["revision"] or scope.path.resolve() != path:
-                raise _fail("Settings changed. Review the current values and try again.", 409)
-            if text != document.text:
-                self._replace(path, text)
         except (OSError, ValueError, RecursionError) as exc:
             raise _fail("Settings could not be saved.", 503) from exc
+        return {"saved": True}
+
+    @contextmanager
+    def _locked(self, lock):
+        if self.lock_file:
+            with locked_file(lock):
+                yield
+            return
+        try:
+            lock.mkdir()
+        except FileExistsError as exc:
+            if not lock.is_dir() or time.time() - lock.stat().st_mtime < STALE_LOCK_S:
+                raise BlockingIOError(str(lock)) from exc
+            lock.rmdir()
+            lock.mkdir()
+        try:
+            yield
         finally:
             lock.rmdir()
-        return {"saved": True}
+
+    def _save(self, scope, path, args):
+        documents = self._documents(scope)
+        if self._revision(documents) != args["revision"] or scope.path.resolve() != path:
+            raise _fail("Settings changed. Review the current values and try again.", 409)
+        document = documents[0][1]
+        if document is None:
+            raise _fail("Settings could not be read.", 503)
+        text = document.text
+        for key, value in args["changes"].items():
+            field = self.fields.get(key)
+            if field is None or self._value(field, documents)["state"] not in ("set", "unset"):
+                raise _fail("Choose an editable setting.")
+            if value is not None and not valid(field, value):
+                raise _fail(f"Enter a valid value for {field.get('label', key)}.")
+            text = Document(text, self.jsonc, trailing_commas=self.trailing_commas).edit(self._path(field), value)
+        Document(text, self.jsonc, trailing_commas=self.trailing_commas)
+        if self._revision(self._documents(scope)) != args["revision"] or scope.path.resolve() != path:
+            raise _fail("Settings changed. Review the current values and try again.", 409)
+        if text != document.text:
+            self._replace(path, text)
+            # "Saved" is said of what the file says now, not of what was sent to it.
+            written = _read(path, self.jsonc, trailing_commas=self.trailing_commas)
+            if written is None or any(written.lookup(self._path(self.fields[key]))[1] != (MISSING if value is None else value)
+                                      for key, value in args["changes"].items()):
+                raise _fail("The setting didn’t stay. Another program changed the file.", 409)
 
     @staticmethod
     def _replace(path, text):

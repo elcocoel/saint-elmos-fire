@@ -8,6 +8,11 @@
       "properties": {"state": {"type": "string", "enum": ["open", "closed"]}}},
     "github.issuePostComment": {"type": "object", "additionalProperties": false, "required": ["body"],
       "properties": {"body": {"type": "string", "minLength": 1, "maxLength": 8000}}},
+    "github.issueCreate": {
+      "type": "object", "additionalProperties": false, "required": ["provider", "project", "title"],
+      "properties": {"provider": {"enum": ["github", "gitlab"]}, "project": {"type": "string", "minLength": 1},
+        "title": {"type": "string", "minLength": 1}, "body": {"type": "string"}}
+    },
     "workspaces.createNamed": {
       "type": "object", "additionalProperties": false, "required": ["repo", "name"],
       "properties": {"repo": {"type": "string", "minLength": 1}, "name": {"type": "string", "minLength": 1, "maxLength": 180},
@@ -15,12 +20,34 @@
     },
     "automation.list": {"type": "object", "properties": {"selector": {"oneOf": [{"type": "object", "properties": {"kind": {"type": "string", "const": "self"}}, "required": ["kind"]}, {"type": "object", "properties": {"kind": {"type": "string", "const": "ssh"}, "targetId": {}, "expectedTargetGeneration": {}}, "required": ["kind", "targetId", "expectedTargetGeneration"]}, {"type": "object", "properties": {"kind": {"type": "string", "const": "orphan"}}, "required": ["kind"]}]}}},
     "automation.show": {"type": "object", "properties": {"id": {}, "expectedOwner": {"type": "object", "properties": {"selector": {"oneOf": [{"type": "object", "properties": {"kind": {"type": "string", "const": "self"}}, "required": ["kind"]}, {"type": "object", "properties": {"kind": {"type": "string", "const": "ssh"}, "targetId": {}, "targetGeneration": {}}, "required": ["kind", "targetId", "targetGeneration"]}, {"type": "object", "properties": {"kind": {"type": "string", "const": "orphan"}}, "required": ["kind"]}]}}, "required": ["selector"]}}, "required": ["id"]},
-    "AutomationDraft": {
+    "AutomationForm": {
       "type": "object", "additionalProperties": false,
-      "required": ["name", "prompt", "agentId", "rrule", "workspace"],
+      "description": "An automation as its form asks it. The engine writes it as Orca's editor does: a new one whole, an existing one with only what changed.",
+      "required": ["name", "prompt", "agentId", "project", "workspaceMode", "frequency"],
       "properties": {
         "name": {"type": "string"}, "prompt": {"type": "string"}, "agentId": {"type": "string"},
-        "rrule": {"type": "string"}, "workspace": {"type": "string"}
+        "model": {"type": "string"}, "effort": {"type": "string"}, "project": {"type": "string"},
+        "workspaceMode": {"enum": ["existing", "new_per_run"], "type": "string"}, "workspace": {"type": "string"},
+        "reuseSession": {"type": "boolean"},
+        "frequency": {"enum": ["hourly", "daily", "weekdays", "weekly", "custom"], "type": "string"},
+        "minute": {"type": "string"}, "clock": {"type": "string"}, "weekDay": {"type": "string"}, "cron": {"type": "string"},
+        "graceMinutes": {"type": "string"}, "precheckCommand": {"type": "string"}, "timezone": {"type": "string"}
+      }
+    },
+    "NoArguments": {"type": "object", "additionalProperties": false},
+    "SkillRemoval": {"type": "object", "additionalProperties": false,
+      "properties": {"workspace": {"type": "string", "x-world-kind": "workspace"}}},
+    "AgentChoicesRequest": {"type": "object", "additionalProperties": false,
+      "properties": {"agent": {"type": "string", "minLength": 1, "description": "This agent's models and efforts; without it, only the agents."}}},
+    "AgentChoices": {
+      "type": "object", "required": ["agents", "models", "efforts"],
+      "properties": {
+        "agents": {"type": "array", "items": {"type": "object", "required": ["id", "label"],
+          "properties": {"id": {"type": "string"}, "label": {"type": "string"}, "preferred": {"type": "boolean"}}}},
+        "models": {"type": "array", "items": {"type": "object", "required": ["agent", "id", "label"],
+          "properties": {"agent": {"type": "string"}, "id": {"type": "string"}, "label": {"type": "string"}}}},
+        "efforts": {"type": "array", "items": {"type": "object", "required": ["agent", "model", "id", "label"],
+          "properties": {"agent": {"type": "string"}, "model": {"type": "string"}, "id": {"type": "string"}, "label": {"type": "string"}}}}
       }
     },
     "AutomationAvailability": {

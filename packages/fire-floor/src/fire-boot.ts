@@ -6,7 +6,7 @@
 import { bootFireWindow } from '@elmo/composer-voice/fire-window';
 import { installSharedSettings, loadSharedSettings } from '@elmo/surface/shared-settings';
 import { installWorldCommands } from '@elmo/surface/world-commands';
-import { followPage } from '@elmo/ui/page-follow';
+import { followPage, recoverLostPart } from '@elmo/ui/page-follow';
 import { holdSplash } from './opening';
 import { carryPanes } from './pane-carry';
 
@@ -19,6 +19,7 @@ export function startFireWindow(render: () => void) {
   bootFireWindow();
   // Fire for iPad and iPhone: the page reloads into the Mac's newer page at a calm moment, keeping its place.
   followPage();
+  recoverLostPart(); // a part of the page that could not be loaded never leaves the window white
   // The Mac's arrangement of panes: an iPad takes the Mac's newer one before the window is drawn (pane-carry.ts).
   const panes = carryPanes().catch(() => {});
   void loadSharedSettings().then((changed) => { if (changed) bootFireWindow(); }, () => {})

@@ -8,6 +8,7 @@ export type ExplorerClipboard = {
 };
 
 export type ExplorerOpen = {
+  /** '' for none: `path` is then a whole path on this machine (a file from an app's page). */
   workspace: string;
   path: string;
   line?: number;

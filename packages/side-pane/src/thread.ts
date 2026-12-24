@@ -1,6 +1,7 @@
 import type { ItemView } from '@elmo/orca-client/companion-api';
 import type { TreeChat } from '@elmo/orca-client/orca-tree';
 import type { ListCommand } from './list-with-details';
+import { postCommand } from './view-command';
 
 export type ThreadItem = ItemView;
 export type ThreadPage = { items: ThreadItem[]; hasOlder: boolean; oldestSequence: number | null };
@@ -32,13 +33,9 @@ export function threadCommand(catalog: readonly ThreadCommand[], families: reado
 export async function runThreadCommand<T>(home: string, command: ThreadCommand, chat?: string,
   args: Record<string, string | number> = {}, signal?: AbortSignal): Promise<T> {
   const target = chat ? { home, kind: 'chat', id: chat } : undefined;
-  const reply = await fetch('/api/commands', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-    body: JSON.stringify({ operation: 'invoke', action: command.name, target, arguments: args }),
-  });
-  const data = await reply.json();
-  if (!reply.ok || !data.ok || !data.result || !Object.hasOwn(data.result, 'view')) throw new Error('Unavailable');
-  return data.result.view;
+  const view = await postCommand<T>({ operation: 'invoke', action: command.name, target, arguments: args }, signal);
+  if (view === undefined) throw new Error('Unavailable');
+  return view;
 }
 
 export function mergeThreadItems(older: readonly ThreadItem[], newer: readonly ThreadItem[]): ThreadItem[] {

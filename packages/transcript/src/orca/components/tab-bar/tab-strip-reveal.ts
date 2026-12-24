@@ -42,21 +42,44 @@ export function itemStarts(scroller: HTMLElement, items: Iterable<Element>): num
   return [...items].map((item) => item.getBoundingClientRect().left - left);
 }
 
+/** The strip's width has come to rest after this. */
+const REST_MS = 80;
+
+/** Scroll the strip just enough to show a tab whole. */
+function revealTab(strip: HTMLElement, tabId: string): void {
+  const tab = strip.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(tabId)}"]`);
+  if (!tab) return;
+  const slots = [...strip.children];
+  const starts = itemStarts(strip, slots);
+  const slot = tab.closest('.terminal-tab-strip > *') ?? tab;
+  const at = starts[slots.indexOf(slot)] ?? itemStarts(strip, [slot])[0];
+  const width = slot.getBoundingClientRect().width;
+  const to = snapReveal(starts, strip.scrollLeft, strip.clientWidth, strip.scrollWidth - strip.clientWidth, at, at + width);
+  if (Math.abs(to - strip.scrollLeft) > 0.5) strip.scrollLeft = to;
+}
+
 /** Keep the strip's active tab in view, and let a vertical wheel scroll the strip (Orca's tab strip). */
 export function useTabStripReveal(stripRef: RefObject<HTMLElement | null>, activeTabId: string | null, tabCount: number): void {
   useEffect(() => {
-    const strip = stripRef.current;
-    if (!strip || !activeTabId) return;
-    const tab = strip.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(activeTabId)}"]`);
-    if (!tab) return;
-    const slots = [...strip.children];
-    const starts = itemStarts(strip, slots);
-    const slot = tab.closest('.terminal-tab-strip > *') ?? tab;
-    const at = starts[slots.indexOf(slot)] ?? itemStarts(strip, [slot])[0];
-    const width = slot.getBoundingClientRect().width;
-    const to = snapReveal(starts, strip.scrollLeft, strip.clientWidth, strip.scrollWidth - strip.clientWidth, at, at + width);
-    if (Math.abs(to - strip.scrollLeft) > 0.5) strip.scrollLeft = to;
+    if (stripRef.current && activeTabId) revealTab(stripRef.current, activeTabId);
   }, [stripRef, activeTabId, tabCount]);
+
+  // A panel opened beside the chat, or a narrower window: the open tab comes back in view once the width rests.
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip || !activeTabId || typeof ResizeObserver !== 'function') return;
+    let width = Infinity;
+    let rest: ReturnType<typeof setTimeout> | undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      const narrower = entry.contentRect.width < width;
+      width = entry.contentRect.width;
+      if (!narrower) return;
+      clearTimeout(rest);
+      rest = setTimeout(() => revealTab(strip, activeTabId), REST_MS);
+    });
+    observer.observe(strip);
+    return () => { clearTimeout(rest); observer.disconnect(); };
+  }, [stripRef, activeTabId]);
 
   useEffect(() => {
     const strip = stripRef.current;

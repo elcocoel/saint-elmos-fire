@@ -27,6 +27,9 @@ that is set up but not read yet (presence only), and when the engine read it (ep
 ids stay out: switching accounts opens Orca. Orca unreachable (or an Orca without ``accounts.list``) is a 503 with
 words, never an empty "all fine".
 
+The connected apps' own limits (``app_usage.py``) are merged into the same ``rateLimits``, with and without Orca, and
+``apps`` says which came from which app. An account that both have shows once.
+
 All of it is socket I/O on the event loop (no thread, no blocking call), bounded by timeouts, and nothing on the
 voice path waits on it.
 """
@@ -44,6 +47,7 @@ from typing import Any, Callable
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from fire_engine.app_usage import AppUsage, has_reading
 from fire_engine.orca_chat import OrcaCallError, _frame_result
 from fire_engine.orca_home import OrcaOff
 from fire_engine.orca_rpc import OrcaUnavailable
@@ -184,97 +188,85 @@ def meter_for(rpc) -> UsageMeter:
     return meter
 
 
-def merge_usage(orca: dict, apps: list[dict]) -> dict:
+def merge_usage(orca: dict, apps: dict[str, dict]) -> dict:
+    """Orca's meter and each app's own (home id -> its view) as one, each provider once. Orca's reading of a provider
+    stands; where Orca has none, the app's does, and ``apps`` names the home it came from."""
     if not apps:
         return orca
     own = orca if orca.get("ok") and not orca.get("off") else {}
-    limits: dict = {}
-    configured: dict = {}
-    for view in apps:
-        for key, value in (view.get("rateLimits") or {}).items():
-            limits.setdefault(key, value)
-        for key, value in (view.get("configured") or {}).items():
-            configured.setdefault(key, value)
-    limits.update(own.get("rateLimits") or {})
-    configured.update(own.get("configured") or {})
-    read_at = max([int(v.get("readAt") or 0) for v in apps] + [int(own.get("readAt") or 0)])
-    return {**own, "ok": True, "rateLimits": limits, "configured": configured, "readAt": read_at,
-            **({} if own else {"orcaOff": True})}
+    limits, sources = dict(own.get("rateLimits") or {}), {}
+    for home_id, view in apps.items():
+        for key, row in view["rateLimits"].items():
+            if not has_reading(limits.get(key)):
+                limits[key], sources[key] = row, home_id
+    if not own and not limits:
+        return orca
+    read_at = max([int(view.get("readAt") or 0) for view in apps.values()] + [int(own.get("readAt") or 0)])
+    return {**own, "ok": True, "rateLimits": limits, "configured": own.get("configured") or {}, "readAt": read_at,
+            "apps": sources, **({} if own else {"orcaOff": True})}
 
 
 class UsageFeed:
-    """Published accounts plus one shared sample for what isn't pushed: Orca's cache every ``READ_S`` while no live
-    account frames arrive (its stale refresh at most once per ``STALE_REFRESH_S``, the meter's own limit), and the
-    homes that only answer requests every ``STALE_REFRESH_S``."""
+    """Published accounts plus what isn't pushed: Orca's cache every ``READ_S`` while no live account frames arrive (its
+    stale refresh at most once per ``STALE_REFRESH_S``, the meter's own limit), and the connected apps' own limits
+    (``app_usage.py``)."""
 
     def __init__(self, orca, layers, changed: Callable[[], None]) -> None:
-        self.orca, self.layers, self.changed = orca, layers, changed
+        self.orca, self.changed = orca, changed
+        self.apps = AppUsage(layers, changed) if layers is not None else None
         self.fallback: dict = {}
-        self.apps: list[dict] = []
-        self._orca_due = self._apps_due = float("-inf")
+        self._orca_due = float("-inf")
         self._task: asyncio.Task | None = None
         self._receipt = 0
 
-    def invalidate_apps(self) -> None:
-        self._apps_due = float("-inf")
-
-    async def _sample(self, backup: bool, apps: bool) -> None:
+    async def _sample(self) -> None:
         receipt = self._receipt
         try:
-            if apps:
-                sample = await self.layers.account_usage()
-                if receipt == self._receipt:
-                    self.apps = sample
-                    self.changed()
-            if backup:
-                meter = meter_for(self.orca.rpc)
-                try:
-                    view = await meter.current()
-                    if receipt != self._receipt:
-                        return
-                    self.fallback = {"ok": True, **view}
-                    self.changed()
-                    view = {"ok": True, **await meter.refresh(stale=True)}
-                except OrcaOff:
-                    view = {"ok": True, "off": True}
-                except OrcaUnavailable:
-                    view = {**self.fallback, "error": UNREACHABLE}
-                except OrcaCallError:
-                    view = {**self.fallback, "error": NOT_SHARED}
-                if receipt == self._receipt:
-                    self.fallback = view
-                    self.changed()
+            meter = meter_for(self.orca.rpc)
+            try:
+                view = await meter.current()
+                if receipt != self._receipt:
+                    return
+                self.fallback = {"ok": True, **view}
+                self.changed()
+                view = {"ok": True, **await meter.refresh(stale=True)}
+            except OrcaOff:
+                view = {"ok": True, "off": True}
+            except OrcaUnavailable:
+                view = {**self.fallback, "error": UNREACHABLE}
+            except OrcaCallError:
+                view = {**self.fallback, "error": NOT_SHARED}
+            if receipt == self._receipt:
+                self.fallback = view
+                self.changed()
         finally:
             self._task = None
 
     def view(self, live_own: dict | None) -> dict:
         now = time.monotonic()
         quiet = self.orca.home.quiet()
-        backup = self._orca_due <= now and live_own is None and not quiet
-        apps = self.layers is not None and self._apps_due <= now
-        if (backup or apps) and self._task is None:
-            if backup:
-                self._orca_due = now + READ_S
-            if apps:
-                self._apps_due = now + STALE_REFRESH_S
-            self._task = asyncio.create_task(self._sample(backup, apps), name="fire-usage-fallback")
+        if self._orca_due <= now and live_own is None and not quiet and self._task is None:
+            self._orca_due = now + READ_S
+            self._task = asyncio.create_task(self._sample(), name="fire-usage-fallback")
+        if self.apps is not None:
+            self.apps.look()
         if quiet:
             orca = {"ok": True, "off": True}
         else:
             orca = {"ok": True, **live_own} if live_own is not None else self.fallback
-        merged = merge_usage(orca, self.apps)
+        merged = merge_usage(orca, self.apps.views() if self.apps is not None else {})
         if merged.get("off"):
             merged = {"rateLimits": {}, "configured": {}, "readAt": 0, **merged}
         return {"view": merged if merged.get("ok") else None, "error": merged.get("error")}
 
-    def refresh_receipt(self, orca: dict, apps: list[dict]) -> None:
+    def refresh_receipt(self, orca: dict) -> None:
         self._receipt += 1
         self.fallback = orca if orca.get("ok") else {**self.fallback, **{k: v for k, v in orca.items() if k == "error"}}
-        self.apps = apps
-        self._apps_due = time.monotonic() + STALE_REFRESH_S
         self.changed()
 
     async def close(self) -> None:
+        if self.apps is not None:
+            await self.apps.close()
         if self._task is not None:
             self._task.cancel()
             await asyncio.gather(self._task, return_exceptions=True)
@@ -310,17 +302,19 @@ def mount(app: FastAPI, lane) -> None:
             return JSONResponse({"ok": False, "error": NOT_SHARED}, status_code=503)
         return JSONResponse({"ok": True, **view})
 
-    async def answer(read, *, refresh: bool = False) -> JSONResponse:
-        """Orca's meter, with every connected app's own (x-saint-elmo/accountUsage, fire_engine/homes/layers.py) merged in
-        by provider: one strip, as Orca shows every provider in one. Where both name a provider, Orca's reading stands."""
-        orca = await orca_answer(read)
-        layers = getattr(lane, "layers", None)
-        apps = await layers.account_usage() if layers is not None else []
-        body = json.loads(orca.body)
+    async def answer(read, *, refresh: bool = False, every: bool = False) -> JSONResponse:
+        """Orca's meter with every connected app's own limits merged in: one strip, as Orca shows every provider in one."""
         feed = getattr(app.state, "usage_feed", None)
-        if refresh and feed is not None:
-            feed.refresh_receipt(body, apps)
-        return JSONResponse(merge_usage(body, apps)) if apps else orca
+        own = feed.apps if feed is not None else None
+        if own is None:
+            return await orca_answer(read)
+        own.look()
+        orca, apps = await asyncio.gather(orca_answer(read), own.refresh() if every else own.settled(READ_TIMEOUT_S))
+        body = json.loads(orca.body)
+        if refresh:
+            feed.refresh_receipt(body)
+        merged = merge_usage(body, apps)
+        return orca if merged is body else JSONResponse(merged)
 
     @app.get("/api/usage")
     async def usage():
@@ -341,7 +335,7 @@ def mount(app: FastAPI, lane) -> None:
         except Exception:
             body = {}
         stale = isinstance(body, dict) and body.get("stale") is True
-        return await answer(lambda m: m.refresh(stale=stale), refresh=True)
+        return await answer(lambda m: m.refresh(stale=stale), refresh=True, every=not stale)
 
     if orca_live.offer_path() is not None:
         @app.get("/api/chats/{session_id}/usage")

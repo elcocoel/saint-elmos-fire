@@ -21,6 +21,8 @@ from fire_engine.homes.layers import Layers
 from fire_engine.homes.supervisor import Home, HomeLink, Homes
 from fire_engine.lane import ChatLane
 from fire_engine.orca_rpc import OrcaUnavailable
+from fire_engine.usage_routes import UsageFeed
+from saint_elmo_kit import usage as shape
 
 PORT = 8873
 BASE = f"http://127.0.0.1:{PORT}"
@@ -75,7 +77,7 @@ async def fixture_door(tmp_path, capabilities=ALL):
     """A door whose lane has the fixture home connected (its check passed ``capabilities``, every line granted)."""
     async with served("full") as (_host, fixture, url, token):
         homes = Homes(tmp_path, tmp_path / "state")
-        link = HomeLink("fx", {"url": url, "token": token})
+        link = HomeLink("fx", {"url": url, "token": token}, on_usage=homes._usage_changed)
         await link.open()
         home = Home("fx", entry={"id": "fx", "name": "Fixture", "agent": "fixture", "grants": GRANTS}, state="connected")
         home.link = link
@@ -89,11 +91,15 @@ async def fixture_door(tmp_path, capabilities=ALL):
         lane = ChatLane(HomesChat(orca, homes), allowed=None)
         lane.layers = Layers(homes)
         lane._chat.layers = lane.layers  # as doors.py wires it: a send's attachments know this engine's uploads
-        guard, _app = create_app(port=PORT, lane=lane, resources=FakeResources(), warm=False)
+        guard, app = create_app(port=PORT, lane=lane, resources=FakeResources(), warm=False)
+        # As companion_projection.py wires the one feed that every door reads.
+        feed = app.state.usage_feed = UsageFeed(orca, lane.layers, lambda: None)
+        homes.usage_listeners.add(feed.apps.heard)
         try:
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=guard), base_url=BASE) as client:
                 yield client, lane, fixture, homes, orca
         finally:
+            await feed.close()
             await lane.close()
             await link.close()
 
@@ -219,11 +225,22 @@ def test_rename_reveal_hide_and_the_apps_own_outline(tmp_path):
 # ── usage ───────────────────────────────────────────────────────────────────
 
 
-def test_the_usage_meter_reads_every_app_that_offers_one(tmp_path):
+def test_the_usage_meter_shows_every_app_with_limits_and_says_when_they_change(tmp_path):
     async def scenario():
-        async with fixture_door(tmp_path) as (client, _lane, _fixture, _homes, _orca):
-            usage = (await client.get("/api/usage")).json()
-            assert usage["ok"] is True and "fixture" in usage["rateLimits"] and usage["configured"]["fixtureConfigured"]
+        async with fixture_door(tmp_path) as (client, _lane, fixture, _homes, _orca):
+            limits = lambda used: shape.account(shape.limits("fixture", name="Fixture", weekly=shape.window(used, shape.WEEK_MINUTES)))
+
+            async def answer(_conn, _params):
+                return limits(20)
+
+            fixture.host.requests["x-saint-elmo/accountUsage"] = answer
+            usage = (await client.post("/api/usage/refresh", headers=ORIGIN, json={})).json()
+            assert usage["ok"] is True and usage["orcaOff"] is True and usage["apps"] == {"fixture": "fx"}
+            assert usage["rateLimits"]["fixture"]["name"] == "Fixture" and usage["rateLimits"]["fixture"]["weekly"]["usedPercent"] == 20
+            fixture.host.notify("x-saint-elmo/usageChanged", {"channel": "ahp-root://", "usage": limits(30)})
+            async with asyncio.timeout(3):
+                while (await client.get("/api/usage")).json()["rateLimits"]["fixture"]["weekly"]["usedPercent"] != 30:
+                    await asyncio.sleep(0.01)
 
     run(scenario())
 
@@ -282,6 +299,36 @@ def test_an_attachment_goes_into_the_apps_store_and_reads_back(tmp_path):
 
 
 # ── Orca's own chats are untouched ──────────────────────────────────────────
+
+
+def test_no_message_names_orca_for_another_apps_chat_or_for_no_chat(tmp_path):
+    async def scenario():
+        async with fixture_door(tmp_path) as (client, lane, _fixture, _homes, orca):
+            none = await client.post("/api/turn", headers=ORIGIN, json={"text": "hi"})
+            assert none.status_code == 409 and none.json()["error"] == "No chat is selected."
+            assert (await lane.submit("hi", origin="typed")).error == "No chat is selected."
+            await lane.select(HISTORY)
+            name = lane.app_name(HISTORY)
+            assert name and "Orca" not in name and lane.app_name("a-chat-of-orcas") == "Orca"
+            other = await client.post("/api/turn", headers=ORIGIN, json={"text": "hi", "sessionId": "elsewhere"})
+            assert other.status_code == 409 and "Orca" not in other.json()["error"]
+
+            async def silent(*_args, **_fields):
+                return {"cancelled": False, "reason": "error"}
+
+            lane.cancel = silent
+            stopped = await client.post("/api/cancel", headers=ORIGIN, json={"conversationId": HISTORY})
+            assert stopped.status_code == 502 and stopped.json()["error"] == f"{name} did not take the cancel"
+
+            async def empty(*_args, **_fields):
+                return {}
+
+            lane.layers.upload = empty
+            started = await client.post(f"/api/chats/{HISTORY}/attachments/start", headers=ORIGIN, json={"name": "a.png", "byteLength": 1})
+            assert started.json()["error"] == f"{name} gave no upload id."
+            _orca_free(orca)
+
+    run(scenario())
 
 
 def test_orca_ids_still_go_to_orca(tmp_path):

@@ -7,15 +7,21 @@ import { Check, Question, X } from '@phosphor-icons/react';
 import { fieldAnswer, questionFields, questionResponse, type LiveRequest, type QuestionAnswer } from '@elmo/orca-client/chat-requests';
 import { TranscriptBox } from '../TranscriptBox';
 
-export function OrcaQuestionCard({ request, onAnswer, onCancel }: {
+/** The user picked or typed something here; a step that may stay empty, or that the app filled in, isn't answered yet. */
+const answered = (choice: { optionIds: readonly string[]; other: string; typed: boolean }) =>
+  choice.optionIds.length > 0 || (choice.typed && choice.other.trim() !== '');
+
+export function OrcaQuestionCard({ request, app = 'Orca', onAnswer, onCancel }: {
   request: LiveRequest;
+  /** The chat's app, by name. */
+  app?: string;
   onAnswer: (answers: readonly QuestionAnswer[]) => Promise<void>;
   onCancel: () => Promise<void>;
 }) {
   const fields = questionFields(request.body);
   const [step, setStep] = useState(0);
   const [choices, setChoices] = useState(() => fields.map((field) => ({
-    optionIds: [] as string[], other: field.freeText?.initialValue ?? '',
+    optionIds: [] as string[], other: field.freeText?.initialValue ?? '', typed: false,
   })));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +48,7 @@ export function OrcaQuestionCard({ request, onAnswer, onCancel }: {
     } catch (error) {
       gate.current = false;
       setBusy(false);
-      setError(error instanceof Error ? error.message : 'Orca did not receive the answer.');
+      setError(error instanceof Error ? error.message : `${app} did not receive the answer.`);
     }
   }
 
@@ -72,7 +78,7 @@ export function OrcaQuestionCard({ request, onAnswer, onCancel }: {
   function changeText(other: string) {
     clearTimeout(timer.current);
     setChoices((previous) => previous.map((value, index) => index === step
-      ? { optionIds: field?.multiSelect ? value.optionIds : [], other } : value));
+      ? { optionIds: field?.multiSelect ? value.optionIds : [], other, typed: true } : value));
   }
 
   return (
@@ -91,7 +97,7 @@ export function OrcaQuestionCard({ request, onAnswer, onCancel }: {
           {fields.map((entry, index) => <button type="button" className="fm-approval-button" key={entry.id}
             aria-current={step === index ? 'step' : undefined} data-primary={step === index ? 'true' : undefined}
             disabled={busy} onClick={() => go(index)}>
-            {entry.header || `Step ${index + 1}`}{fieldAnswer(entry, choices[index]!) ? <Check aria-hidden /> : null}
+            {entry.header || `Step ${index + 1}`}{answered(choices[index]!) ? <Check aria-hidden /> : null}
           </button>)}
         </div>}
         <div className="fm-agent-card-head fm-approval-head">

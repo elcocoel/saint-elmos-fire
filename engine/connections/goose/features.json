@@ -1,0 +1,53 @@
+{
+  "capabilities": {
+    "yes": ["start", "models", "queuePause", "queueEdit", "attachments", "attachmentUpload", "where", "steer", "questions", "usage", "agentRef",
+            "rename", "closeReopen", "crew"],
+    "app-cant": {
+      "accountUsage": {"reason": "Goose runs on the user's own provider and says nothing of a plan or its limits.", "interface": "Goose's ACP (goose acp)", "version": "1.64.0", "checked": "2026-12-23"}
+    },
+    "not-built": {
+      "handoff": "Not built in the shared bridge.",
+      "reveal": "Goose opens a chat in its window by its goose://resume link; not wired up, as trying it needs the app's window on screen.",
+      "olderHistory": "The whole chat comes at once, not in pages.",
+      "outline": "Fire reads the outline from the chat itself.",
+      "files": "Not built in the shared bridge.",
+      "search": "Not built in the shared bridge.",
+      "git": "Not built in the shared bridge.",
+      "backgroundWork": "What Goose runs beside a chat are its sub-agents, and they show as the chat's crew.",
+      "workspaces": "Fire places the chats by their folder.",
+      "statusWords": "Fire reads the word from AHP's own status.",
+      "items": "The chats are shown from AHP's own parts.",
+      "homeState": "Not built in the shared bridge.",
+      "pace": "Not built in the shared bridge.",
+      "continue": "No connection carries a read-only chat on yet."
+    }
+  },
+  "behaviours": {
+    "yes": ["reply", "order", "reasoning", "toolOutput", "changes", "approvals", "stop", "queue", "effort", "modes",
+            "commands", "titles", "resume", "toolsInOldChats", "subagents", "subagentChats", "errors", "find", "convertFiles", "messageTools",
+            "unheardReplies", "spokenAnswers"],
+    "app-cant": {
+      "live": {"reason": "Each running Goose tells only of its own turns; a chat used in another one is read again when it is opened.", "interface": "Goose's ACP (goose acp)", "version": "1.64.0", "checked": "2026-12-23"}
+    },
+    "not-built": {
+      "rewind": "Goose has it; Fire has no shared form for it yet.",
+      "goal": "Goose lists a /goal command; nothing shows the goal."
+    }
+  },
+  "helperChats": {
+    "orca": "ai-vault/scanners has none for Goose",
+    "noRule": "Orca reads no chats of Goose. Goose leaves its sub-agents and hidden sessions out of session/list itself, and that says of none how many messages it has."
+  },
+  "metrics": {
+    "yes": ["context"],
+    "app-cant": {
+      "limits": {"reason": "Goose runs on the user's own provider and says nothing of a plan or its limits.", "interface": "Goose's ACP (goose acp)", "version": "1.64.0", "checked": "2026-12-23"},
+      "history": {"reason": "Its ACP has no count over its chats.", "interface": "Goose's ACP (goose acp)", "version": "1.64.0", "checked": "2026-12-23"}
+    },
+    "not-built": {
+      "chatTokens": "Each answer ends with the tokens of its turn; Goose's count of the whole chat is in its own store and not over ACP.",
+      "chatCost": "In Goose's own store, and empty in 1.64.0.",
+      "chatTime": "Not over ACP."
+    }
+  }
+}

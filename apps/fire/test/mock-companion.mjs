@@ -161,7 +161,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname === '/api/turn' && req.method === 'POST') {
     const { text } = await readBody(req);
-    if (!state.selected) return json(res, 409, { ok: false, error: 'No Orca chat is selected.' });
+    if (!state.selected) return json(res, 409, { ok: false, error: 'No chat is selected.' });
     if (state.working) {
       pushItem(item('message', { role: 'user', text, origin: 'typed' }));
       emit({ event: 'hermes', data: { type: 'notice', level: 'info', code: 'steer', text: `Sent to the running turn: ${text}` } });
@@ -259,7 +259,7 @@ server.on('upgrade', (req, socket) => {
   voiceSockets.add(voice);
   socket.on('close', () => voiceSockets.delete(voice));
   if (!state.selected || conversation !== state.selected.sessionId) {
-    wsSend(socket, { event: 'pipeline_fault', stage: 'speech_provider', detail: 'That chat is not the selected Orca chat.', recoverable: false });
+    wsSend(socket, { event: 'pipeline_fault', stage: 'speech_provider', detail: 'That chat is not the selected chat.', recoverable: false });
   }
   wsSend(socket, { event: 'voice_id', enrolled: state.voiceId.enrolled, active: state.voiceId.active, encoder: true, enrolling: false });
   socket.on('data', (chunk) => {

@@ -56,7 +56,7 @@ test("each logo wears its chat's context: the wheel's proportion, red past its t
   let renderer!: TestRenderer.ReactTestRenderer;
   try {
     await act(async () => {
-      renderer = TestRenderer.create(<OrcaPanel tree={TREE} error={null} selectedId={null} onSelect={() => {}} />, { createNodeMock: () => ({}) });
+      renderer = TestRenderer.create(<OrcaPanel tree={TREE} error={null} selectedId={null} onSelect={() => {}} />, { createNodeMock: () => ({ querySelectorAll: () => [] }) });
     });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
     const row = (id: string) => renderer.root.find((n) => n.type === 'button' && n.props['data-session-id'] === id);

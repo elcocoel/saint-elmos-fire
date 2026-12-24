@@ -79,6 +79,34 @@ def test_a_page_only_release_is_served_once_current(tmp_path, monkeypatch):
     assert update_routes.page_root(tmp_path / "dist", env) == tmp_path / "dist", "a dev page folder is left alone"
 
 
+def test_a_window_still_on_the_earlier_page_gets_that_pages_parts(tmp_path, monkeypatch):
+    """A window or an iPad opened before an update loads a part of its page the first time it is opened. The new release
+    has that part under another name; without the old one the whole window went white."""
+    data = tmp_path / "data"
+    payloads = data / "payload"
+    old, new = "a" * 40, "b" * 40
+    for version in (old, new):
+        assets = payloads / version / "web" / "assets"
+        assets.mkdir(parents=True)
+        (assets.parent / "index.html").write_text(version)
+        (assets / f"Tasks-{version[0]}.js").write_text(f"part of {version[0]}")
+        (assets.parent / "notes.txt").write_text(version) if version == old else None
+    (payloads / old / "secret.txt").write_text("not a page file")
+    os.symlink(new, payloads / "current")
+    monkeypatch.setenv("FIRE_SESSION_SECRET", "test-session")
+    monkeypatch.setenv("FIRE_DIR", str(data))
+    monkeypatch.setenv("FIRE_WEB_DIST", str(payloads / new / "web"))
+    engine = Engine([make_door("fire", PORT)], warm=False, resources=FakeResources(), orca=FakeOrcaChat())
+    with TestClient(engine.by_name["fire"].asgi, base_url=BASE) as client:
+        assert client.get("/assets/Tasks-b.js", headers=AUTH).text == "part of b"
+        part = client.get("/assets/Tasks-a.js", headers=AUTH)
+        assert part.status_code == 200 and part.text == "part of a" and "javascript" in part.headers["content-type"]
+        for gone in ("/assets/Tasks-c.js", "/notes.txt", "/assets/%2e%2e/%2e%2e/secret.txt", "/assets/%2e%2e/notes.txt"):
+            assert client.get(gone, headers=AUTH).status_code == 404, gone
+    env = {"FIRE_DIR": str(data)}
+    assert update_routes.earlier_asset(tmp_path / "dist", "assets/Tasks-a.js", env) is None, "a dev page folder is left alone"
+
+
 def test_the_page_says_its_id_and_the_engine_says_the_one_it_serves(tmp_path, monkeypatch):
     """Fire for iPad and iPhone follows the Mac's page (packages/ui/src/page-follow.ts): index.html carries its own id,
     and GET /api/page answers the id of the page served now, which changes with a page-only release."""

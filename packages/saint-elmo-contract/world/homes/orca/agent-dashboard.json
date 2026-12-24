@@ -4,6 +4,7 @@
   "section": "agent-dashboard",
   "kind": "board",
   "layout": "roster",
+  "placement": "page",
   "families": ["view"],
   "source": "https://github.com/stablyai/orca/blob/ccd4592634f5aeca03c58b80a36c619432211fa7/src/renderer/src/components/dashboard-popout/AgentKanbanBoard.tsx",
   "header": {

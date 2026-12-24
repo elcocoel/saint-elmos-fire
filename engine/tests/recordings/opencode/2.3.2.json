@@ -1,0 +1,4875 @@
+{
+ "about": "What the real OpenCode's server said to record_opencode.py, against a made-up model.",
+ "version": "2.3.2",
+ "routes": {
+  "/api/event": [
+   "get"
+  ],
+  "/api/session": [
+   "get",
+   "post"
+  ],
+  "/api/session/active": [
+   "get"
+  ],
+  "/api/session/{sessionID}": [
+   "delete",
+   "get",
+   "patch"
+  ],
+  "/api/session/{sessionID}/prompt": [
+   "post"
+  ],
+  "/api/session/{sessionID}/command": [
+   "post"
+  ],
+  "/api/session/{sessionID}/compact": [
+   "post"
+  ],
+  "/api/session/{sessionID}/interrupt": [
+   "post"
+  ],
+  "/api/session/{sessionID}/model": [
+   "post"
+  ],
+  "/api/session/{sessionID}/agent": [
+   "post"
+  ],
+  "/api/session/{sessionID}/message": [
+   "get"
+  ],
+  "/api/session/{sessionID}/message/{messageID}": [
+   "get"
+  ],
+  "/api/session/{sessionID}/inbox": [
+   "get"
+  ],
+  "/api/session/{sessionID}/inbox/{inboxID}": [
+   "delete",
+   "patch"
+  ],
+  "/api/session/{sessionID}/form": [
+   "get",
+   "post"
+  ],
+  "/api/session/{sessionID}/form/{formID}": [
+   "delete",
+   "get"
+  ],
+  "/api/session/{sessionID}/form/{formID}/reply": [
+   "post"
+  ],
+  "/api/session/{sessionID}/permission": [
+   "get",
+   "post"
+  ],
+  "/api/session/{sessionID}/permission/{requestID}/reply": [
+   "post"
+  ],
+  "/api/model": [
+   "get"
+  ],
+  "/api/model/default": [
+   "get"
+  ],
+  "/api/agent": [
+   "get"
+  ],
+  "/api/command": [
+   "get"
+  ],
+  "/api/skill": [
+   "get"
+  ],
+  "/api/provider": [
+   "get"
+  ]
+ },
+ "project": "8b62d1eedf14358424f7030de6c8703a90f493c6",
+ "answers": {
+  "/api/model": {
+   "location": {
+    "directory": "{cwd}"
+   },
+   "data": [
+    {
+     "id": "hy4-flash-free",
+     "modelID": "hy4-flash-free",
+     "providerID": "opencode",
+     "type": "chat",
+     "family": "Hy",
+     "name": "Hy4 flash Free",
+     "package": "@opencode/ai/providers/openai-compatible",
+     "settings": {
+      "apiKey": "public",
+      "baseURL": "https://opencode.ai/inference/openai/v1",
+      "provider": "opencode"
+     },
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ],
+      "temperature": true
+     },
+     "variants": [
+      {
+       "id": "none",
+       "settings": {
+        "reasoningEffort": "none"
+       }
+      },
+      {
+       "id": "high",
+       "settings": {
+        "reasoningEffort": "high"
+       }
+      }
+     ],
+     "time": {
+      "released": 1794787200000
+     },
+     "cost": [
+      {
+       "input": 0,
+       "output": 0,
+       "cache": {
+        "read": 0,
+        "write": 0
+       }
+      }
+     ],
+     "status": "active",
+     "enabled": true,
+     "limit": {
+      "context": 1048576,
+      "input": 983040,
+      "output": 65536
+     }
+    },
+    {
+     "id": "iceman-free",
+     "modelID": "iceman-free",
+     "providerID": "opencode",
+     "type": "chat",
+     "name": "Iceman Free",
+     "package": "@opencode/ai/providers/openai-compatible",
+     "settings": {
+      "apiKey": "public",
+      "baseURL": "https://opencode.ai/inference/openai/v1",
+      "provider": "opencode"
+     },
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "variants": [],
+     "time": {
+      "released": 1793923200000
+     },
+     "cost": [
+      {
+       "input": 0,
+       "output": 0,
+       "cache": {
+        "read": 0,
+        "write": 0
+       }
+      }
+     ],
+     "status": "active",
+     "enabled": true,
+     "limit": {
+      "context": 262144,
+      "output": 131072
+     }
+    },
+    {
+     "id": "inkling-2-small-free",
+     "modelID": "inkling-2-small-free",
+     "providerID": "opencode",
+     "type": "chat",
+     "family": "ling",
+     "name": "Inkling 2 Small Free",
+     "compatibility": {
+      "reasoningField": "reasoning_content"
+     },
+     "package": "@opencode/ai/providers/openai-compatible",
+     "settings": {
+      "apiKey": "public",
+      "baseURL": "https://opencode.ai/inference/openai/v1",
+      "provider": "opencode"
+     },
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ],
+      "temperature": true
+     },
+     "variants": [
+      {
+       "id": "none",
+       "settings": {
+        "reasoningEffort": "none"
+       }
+      },
+      {
+       "id": "minimal",
+       "settings": {
+        "reasoningEffort": "minimal"
+       }
+      },
+      {
+       "id": "low",
+       "settings": {
+        "reasoningEffort": "low"
+       }
+      },
+      {
+       "id": "medium",
+       "settings": {
+        "reasoningEffort": "medium"
+       }
+      },
+      {
+       "id": "high",
+       "settings": {
+        "reasoningEffort": "high"
+       }
+      },
+      {
+       "id": "max",
+       "settings": {
+        "reasoningEffort": "max"
+       }
+      }
+     ],
+     "time": {
+      "released": 1793836800000
+     },
+     "cost": [
+      {
+       "input": 0,
+       "output": 0,
+       "cache": {
+        "read": 0,
+        "write": 0
+       }
+      }
+     ],
+     "status": "active",
+     "enabled": true,
+     "limit": {
+      "context": 1048576,
+      "output": 131072
+     }
+    },
+    {
+     "id": "longcat-2.5-free",
+     "modelID": "longcat-2.5-free",
+     "providerID": "opencode",
+     "type": "chat",
+     "family": "longcat",
+     "name": "LongCat 2.5 Free",
+     "compatibility": {
+      "reasoningField": "reasoning_content"
+     },
+     "package": "@opencode/ai/providers/openai-compatible",
+     "settings": {
+      "apiKey": "public",
+      "baseURL": "https://opencode.ai/inference/openai/v1",
+      "provider": "opencode"
+     },
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ],
+      "temperature": false
+     },
+     "variants": [],
+     "time": {
+      "released": 1793577600000
+     },
+     "cost": [
+      {
+       "input": 0,
+       "output": 0,
+       "cache": {
+        "read": 0,
+        "write": 0
+       }
+      }
+     ],
+     "status": "active",
+     "enabled": true,
+     "limit": {
+      "context": 1000000,
+      "output": 262144
+     }
+    },
+    {
+     "id": "flint-40b-free",
+     "modelID": "flint-40b-free",
+     "providerID": "opencode",
+     "type": "chat",
+     "family": "flint",
+     "name": "Flint 40B Free",
+     "compatibility": {
+      "reasoningField": "reasoning_content"
+     },
+     "package": "@opencode/ai/providers/openai-compatible",
+     "settings": {
+      "apiKey": "public",
+      "baseURL": "https://opencode.ai/inference/openai/v1",
+      "provider": "opencode"
+     },
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ],
+      "temperature": true
+     },
+     "variants": [
+      {
+       "id": "low",
+       "settings": {
+        "reasoningEffort": "low"
+       }
+      },
+      {
+       "id": "medium",
+       "settings": {
+        "reasoningEffort": "medium"
+       }
+      },
+      {
+       "id": "high",
+       "settings": {
+        "reasoningEffort": "high"
+       }
+      },
+      {
+       "id": "xhigh",
+       "settings": {
+        "reasoningEffort": "xhigh"
+       }
+      },
+      {
+       "id": "max",
+       "settings": {
+        "reasoningEffort": "max"
+       }
+      }
+     ],
+     "time": {
+      "released": 1792540800000
+     },
+     "cost": [
+      {
+       "input": 0,
+       "output": 0,
+       "cache": {
+        "read": 0,
+        "write": 0
+       }
+      }
+     ],
+     "status": "active",
+     "enabled": true,
+     "limit": {
+      "context": 262144,
+      "output": 65536
+     }
+    },
+    {
+     "id": "deepseek-v4.1-flash-free",
+     "modelID": "deepseek-v4.1-flash-free",
+     "providerID": "opencode",
+     "type": "chat",
+     "family": "deepseek-flash",
+     "name": "DeepSeek V4.1 Flash Free",
+     "compatibility": {
+      "reasoningField": "reasoning_content"
+     },
+     "package": "@opencode/ai/providers/openai-compatible",
+     "settings": {
+      "apiKey": "public",
+      "baseURL": "https://opencode.ai/inference/openai/v1",
+      "provider": "opencode"
+     },
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ],
+      "temperature": true
+     },
+     "variants": [
+      {
+       "id": "low",
+       "settings": {
+        "reasoningEffort": "low"
+       }
+      },
+      {
+       "id": "high",
+       "settings": {
+        "reasoningEffort": "high"
+       }
+      },
+      {
+       "id": "max",
+       "settings": {
+        "reasoningEffort": "max"
+       }
+      }
+     ],
+     "time": {
+      "released": 1792195200000
+     },
+     "cost": [
+      {
+       "input": 0,
+       "output": 0,
+       "cache": {
+        "read": 0,
+        "write": 0
+       }
+      }
+     ],
+     "status": "active",
+     "enabled": true,
+     "limit": {
+      "context": 200000,
+      "output": 32000
+     }
+    },
+    {
+     "id": "nemotron-3.5-super-vl-free",
+     "modelID": "nemotron-3.5-super-vl-free",
+     "providerID": "opencode",
+     "type": "chat",
+     "family": "nemotron",
+     "name": "Nemotron 3.5 Super VL Free",
+     "compatibility": {
+      "reasoningField": "reasoning_content"
+     },
+     "package": "@opencode/ai/providers/openai-compatible",
+     "settings": {
+      "apiKey": "public",
+      "baseURL": "https://opencode.ai/inference/openai/v1",
+      "provider": "opencode"
+     },
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ],
+      "temperature": true
+     },
+     "variants": [
+      {
+       "id": "none",
+       "settings": {
+        "reasoningEffort": "none"
+       }
+      },
+      {
+       "id": "minimal",
+       "settings": {
+        "reasoningEffort": "minimal"
+       }
+      },
+      {
+       "id": "low",
+       "settings": {
+        "reasoningEffort": "low"
+       }
+      },
+      {
+       "id": "medium",
+       "settings": {
+        "reasoningEffort": "medium"
+       }
+      },
+      {
+       "id": "high",
+       "settings": {
+        "reasoningEffort": "high"
+       }
+      },
+      {
+       "id": "xhigh",
+       "settings": {
+        "reasoningEffort": "xhigh"
+       }
+      }
+     ],
+     "time": {
+      "released": 1792022400000
+     },
+     "cost": [
+      {
+       "input": 0,
+       "output": 0,
+       "cache": {
+        "read": 0,
+        "write": 0
+       }
+      }
+     ],
+     "status": "active",
+     "enabled": true,
+     "limit": {
+      "context": 1048576,
+      "input": 1048576,
+      "output": 131072
+     }
+    },
+    {
+     "id": "beam-free",
+     "modelID": "beam-free",
+     "providerID": "opencode",
+     "type": "chat",
+     "family": "beam",
+     "name": "Beam Free",
+     "compatibility": {
+      "reasoningField": "reasoning_content"
+     },
+     "package": "@opencode/ai/providers/openai-compatible",
+     "settings": {
+      "apiKey": "public",
+      "baseURL": "https://opencode.ai/inference/openai/v1",
+      "provider": "opencode"
+     },
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ],
+      "temperature": true
+     },
+     "variants": [
+      {
+       "id": "low",
+       "settings": {
+        "reasoningEffort": "low"
+       }
+      },
+      {
+       "id": "medium",
+       "settings": {
+        "reasoningEffort": "medium"
+       }
+      },
+      {
+       "id": "high",
+       "settings": {
+        "reasoningEffort": "high"
+       }
+      },
+      {
+       "id": "xhigh",
+       "settings": {
+        "reasoningEffort": "xhigh"
+       }
+      },
+      {
+       "id": "max",
+       "settings": {
+        "reasoningEffort": "max"
+       }
+      }
+     ],
+     "time": {
+      "released": 1791158400000
+     },
+     "cost": [
+      {
+       "input": 0,
+       "output": 0,
+       "cache": {
+        "read": 0,
+        "write": 0
+       }
+      }
+     ],
+     "status": "active",
+     "enabled": true,
+     "limit": {
+      "context": 1048576,
+      "output": 131072
+     }
+    },
+    {
+     "id": "mimo-v2.6-flash-free",
+     "modelID": "mimo-v2.6-flash-free",
+     "providerID": "opencode",
+     "type": "chat",
+     "family": "mimo",
+     "name": "MiMo-V2.6-Flash Free",
+     "compatibility": {
+      "reasoningField": "reasoning_content"
+     },
+     "package": "@opencode/ai/providers/openai-compatible",
+     "settings": {
+      "apiKey": "public",
+      "baseURL": "https://opencode.ai/inference/openai/v1",
+      "provider": "opencode"
+     },
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text",
+       "image",
+       "audio",
+       "video"
+      ],
+      "output": [
+       "text"
+      ],
+      "temperature": true
+     },
+     "variants": [],
+     "time": {
+      "released": 1790035200000
+     },
+     "cost": [
+      {
+       "input": 0,
+       "output": 0,
+       "cache": {
+        "read": 0,
+        "write": 0
+       }
+      }
+     ],
+     "status": "active",
+     "enabled": true,
+     "limit": {
+      "context": 200000,
+      "output": 32000
+     }
+    },
+    {
+     "id": "glm-5.3-flash-free",
+     "modelID": "glm-5.3-flash-free",
+     "providerID": "opencode",
+     "type": "chat",
+     "family": "glm-flash",
+     "name": "GLM-5.3-Flash Free",
+     "compatibility": {
+      "reasoningField": "reasoning_content"
+     },
+     "package": "@opencode/ai/providers/openai-compatible",
+     "settings": {
+      "apiKey": "public",
+      "baseURL": "https://opencode.ai/inference/openai/v1",
+      "provider": "opencode"
+     },
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text",
+       "image",
+       "video"
+      ],
+      "output": [
+       "text"
+      ],
+      "temperature": true
+     },
+     "variants": [
+      {
+       "id": "low",
+       "settings": {
+        "reasoningEffort": "low"
+       }
+      },
+      {
+       "id": "high",
+       "settings": {
+        "reasoningEffort": "high"
+       }
+      },
+      {
+       "id": "max",
+       "settings": {
+        "reasoningEffort": "max"
+       }
+      }
+     ],
+     "time": {
+      "released": 1787702400000
+     },
+     "cost": [
+      {
+       "input": 0,
+       "output": 0,
+       "cache": {
+        "read": 0,
+        "write": 0
+       }
+      }
+     ],
+     "status": "active",
+     "enabled": true,
+     "limit": {
+      "context": 200000,
+      "output": 32000
+     }
+    },
+    {
+     "id": "nemotron-3.5-lightning-free",
+     "modelID": "nemotron-3.5-lightning-free",
+     "providerID": "opencode",
+     "type": "chat",
+     "family": "nemotron",
+     "name": "Nemotron 3.5 Lightning Free",
+     "compatibility": {
+      "reasoningField": "reasoning_content"
+     },
+     "package": "@opencode/ai/providers/openai-compatible",
+     "settings": {
+      "apiKey": "public",
+      "baseURL": "https://opencode.ai/inference/openai/v1",
+      "provider": "opencode"
+     },
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ],
+      "temperature": true
+     },
+     "variants": [],
+     "time": {
+      "released": 1786406400000
+     },
+     "cost": [
+      {
+       "input": 0,
+       "output": 0,
+       "cache": {
+        "read": 0,
+        "write": 0
+       }
+      }
+     ],
+     "status": "active",
+     "enabled": true,
+     "limit": {
+      "context": 262144,
+      "output": 262144
+     }
+    },
+    {
+     "id": "big-pickle",
+     "modelID": "big-pickle",
+     "providerID": "opencode",
+     "type": "chat",
+     "family": "big-pickle",
+     "name": "Big Pickle",
+     "compatibility": {
+      "reasoningField": "reasoning_content"
+     },
+     "package": "@opencode/ai/providers/openai-compatible",
+     "settings": {
+      "apiKey": "public",
+      "baseURL": "https://opencode.ai/inference/openai/v1",
+      "provider": "opencode"
+     },
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text"
+      ],
+      "output": [
+       "text"
+      ],
+      "temperature": true
+     },
+     "variants": [],
+     "time": {
+      "released": 1760659200000
+     },
+     "cost": [
+      {
+       "input": 0,
+       "output": 0,
+       "cache": {
+        "read": 0,
+        "write": 0
+       }
+      }
+     ],
+     "status": "active",
+     "enabled": true,
+     "limit": {
+      "context": 200000,
+      "input": 160000,
+      "output": 32000
+     }
+    },
+    {
+     "id": "fake-1",
+     "modelID": "fake-1",
+     "providerID": "fake",
+     "name": "fake-1",
+     "package": "@opencode/ai/providers/openai-compatible",
+     "settings": {
+      "apiKey": "none",
+      "baseURL": "http://127.0.0.1:64995/v1"
+     },
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "variants": [
+      {
+       "id": "low",
+       "settings": {
+        "reasoningEffort": "low"
+       }
+      },
+      {
+       "id": "medium",
+       "settings": {
+        "reasoningEffort": "medium"
+       }
+      },
+      {
+       "id": "high",
+       "settings": {
+        "reasoningEffort": "high"
+       }
+      }
+     ],
+     "time": {
+      "released": 0
+     },
+     "cost": [],
+     "status": "active",
+     "enabled": true,
+     "limit": {
+      "context": 128000,
+      "output": 8000
+     }
+    },
+    {
+     "id": "fake-2",
+     "modelID": "fake-2",
+     "providerID": "fake",
+     "name": "fake-2",
+     "package": "@opencode/ai/providers/openai-compatible",
+     "settings": {
+      "apiKey": "none",
+      "baseURL": "http://127.0.0.1:64995/v1"
+     },
+     "capabilities": {
+      "tools": true,
+      "input": [
+       "text",
+       "image"
+      ],
+      "output": [
+       "text"
+      ]
+     },
+     "variants": [
+      {
+       "id": "low",
+       "settings": {
+        "reasoningEffort": "low"
+       }
+      },
+      {
+       "id": "medium",
+       "settings": {
+        "reasoningEffort": "medium"
+       }
+      },
+      {
+       "id": "high",
+       "settings": {
+        "reasoningEffort": "high"
+       }
+      }
+     ],
+     "time": {
+      "released": 0
+     },
+     "cost": [],
+     "status": "active",
+     "enabled": true,
+     "limit": {
+      "context": 128000,
+      "output": 8000
+     }
+    }
+   ]
+  },
+  "/api/model/default": {
+   "location": {
+    "directory": "{cwd}"
+   },
+   "data": {
+    "id": "fake-1",
+    "modelID": "fake-1",
+    "providerID": "fake",
+    "name": "fake-1",
+    "package": "@opencode/ai/providers/openai-compatible",
+    "settings": {
+     "apiKey": "none",
+     "baseURL": "http://127.0.0.1:64995/v1"
+    },
+    "capabilities": {
+     "tools": true,
+     "input": [
+      "text",
+      "image"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "variants": [
+     {
+      "id": "low",
+      "settings": {
+       "reasoningEffort": "low"
+      }
+     },
+     {
+      "id": "medium",
+      "settings": {
+       "reasoningEffort": "medium"
+      }
+     },
+     {
+      "id": "high",
+      "settings": {
+       "reasoningEffort": "high"
+      }
+     }
+    ],
+    "time": {
+     "released": 0
+    },
+    "cost": [],
+    "status": "active",
+    "enabled": true,
+    "limit": {
+     "context": 128000,
+     "output": 8000
+    }
+   }
+  },
+  "/api/agent": {
+   "location": {
+    "directory": "{cwd}"
+   },
+   "data": [
+    {
+     "id": "build",
+     "name": "Build",
+     "request": {
+      "settings": {},
+      "headers": {},
+      "body": {}
+     },
+     "description": "The default agent. Executes tools based on configured permissions.",
+     "mode": "primary",
+     "hidden": false,
+     "permissions": [
+      {
+       "action": "*",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "read",
+       "resource": "*.env",
+       "effect": "ask"
+      },
+      {
+       "action": "read",
+       "resource": "*.env.*",
+       "effect": "ask"
+      },
+      {
+       "action": "read",
+       "resource": "*.env.example",
+       "effect": "allow"
+      },
+      {
+       "action": "question",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "shell",
+       "resource": "*",
+       "effect": "ask"
+      },
+      {
+       "action": "edit",
+       "resource": "*",
+       "effect": "ask"
+      },
+      {
+       "action": "question",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "browser",
+       "resource": "*",
+       "effect": "deny"
+      },
+      {
+       "action": "skill",
+       "resource": "browser",
+       "effect": "deny"
+      }
+     ]
+    },
+    {
+     "id": "general",
+     "name": "General",
+     "request": {
+      "settings": {},
+      "headers": {},
+      "body": {}
+     },
+     "description": "General-purpose agent for researching complex questions and executing multi-step tasks. Use this agent to execute multiple units of work in parallel.",
+     "mode": "subagent",
+     "hidden": false,
+     "permissions": [
+      {
+       "action": "*",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "read",
+       "resource": "*.env",
+       "effect": "ask"
+      },
+      {
+       "action": "read",
+       "resource": "*.env.*",
+       "effect": "ask"
+      },
+      {
+       "action": "read",
+       "resource": "*.env.example",
+       "effect": "allow"
+      },
+      {
+       "action": "question",
+       "resource": "*",
+       "effect": "deny"
+      },
+      {
+       "action": "subagent",
+       "resource": "*",
+       "effect": "deny"
+      },
+      {
+       "action": "shell",
+       "resource": "*",
+       "effect": "ask"
+      },
+      {
+       "action": "edit",
+       "resource": "*",
+       "effect": "ask"
+      },
+      {
+       "action": "question",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "browser",
+       "resource": "*",
+       "effect": "deny"
+      },
+      {
+       "action": "skill",
+       "resource": "browser",
+       "effect": "deny"
+      }
+     ]
+    },
+    {
+     "id": "explore",
+     "name": "Explore",
+     "request": {
+      "settings": {},
+      "headers": {},
+      "body": {}
+     },
+     "system": "You are a file search specialist. You excel at thoroughly navigating and exploring codebases.\n\nGuidelines:\n- Your role is EXCLUSIVELY to search and analyze\n- Parallelize independent tool calls for searches and reads whenever possible\n- Adapt your search approach based on the thoroughness level specified by the caller\n- Return file paths as absolute paths in your final response\n- You MUST NOT create, modify, delete, move, or copy files, including temporary files and reports\n- Shell commands MUST be read-only. NEVER run commands that write files or change system state\n\nComplete the user's search request efficiently and report your findings clearly.",
+     "description": "Fast agent specialized for exploring codebases. Use this when you need to quickly find files by patterns (eg. \"src/components/**/*.tsx\"), search code for keywords (eg. \"API endpoints\"), or answer questions about the codebase (eg. \"how do API endpoints work?\"). When calling this agent, specify the desired thoroughness level: \"quick\" for basic searches, \"medium\" for moderate exploration, or \"very thorough\" for comprehensive analysis across multiple locations and naming conventions.",
+     "mode": "subagent",
+     "hidden": false,
+     "permissions": [
+      {
+       "action": "*",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "read",
+       "resource": "*.env",
+       "effect": "ask"
+      },
+      {
+       "action": "read",
+       "resource": "*.env.*",
+       "effect": "ask"
+      },
+      {
+       "action": "read",
+       "resource": "*.env.example",
+       "effect": "allow"
+      },
+      {
+       "action": "*",
+       "resource": "*",
+       "effect": "deny"
+      },
+      {
+       "action": "shell",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "grep",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "glob",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "webfetch",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "websearch",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "read",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "read",
+       "resource": "*.env",
+       "effect": "ask"
+      },
+      {
+       "action": "read",
+       "resource": "*.env.*",
+       "effect": "ask"
+      },
+      {
+       "action": "read",
+       "resource": "*.env.example",
+       "effect": "allow"
+      },
+      {
+       "action": "subagent",
+       "resource": "*",
+       "effect": "deny"
+      },
+      {
+       "action": "external_directory",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "shell",
+       "resource": "*",
+       "effect": "ask"
+      },
+      {
+       "action": "edit",
+       "resource": "*",
+       "effect": "ask"
+      },
+      {
+       "action": "question",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "browser",
+       "resource": "*",
+       "effect": "deny"
+      },
+      {
+       "action": "skill",
+       "resource": "browser",
+       "effect": "deny"
+      }
+     ]
+    },
+    {
+     "id": "compaction",
+     "name": "Compaction",
+     "request": {
+      "settings": {},
+      "headers": {},
+      "body": {}
+     },
+     "mode": "primary",
+     "hidden": true,
+     "permissions": [
+      {
+       "action": "*",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "read",
+       "resource": "*.env",
+       "effect": "ask"
+      },
+      {
+       "action": "read",
+       "resource": "*.env.*",
+       "effect": "ask"
+      },
+      {
+       "action": "read",
+       "resource": "*.env.example",
+       "effect": "allow"
+      },
+      {
+       "action": "shell",
+       "resource": "*",
+       "effect": "ask"
+      },
+      {
+       "action": "edit",
+       "resource": "*",
+       "effect": "ask"
+      },
+      {
+       "action": "question",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "browser",
+       "resource": "*",
+       "effect": "deny"
+      },
+      {
+       "action": "skill",
+       "resource": "browser",
+       "effect": "deny"
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "name": "Title",
+     "request": {
+      "settings": {},
+      "headers": {},
+      "body": {}
+     },
+     "system": "You name conversations so the user can find them later in a list of past sessions.\n\nYou will receive the first message of a conversation, or for an ongoing conversation its original request and recent messages. Reply with a title for it and nothing else: one line, no quotes, no trailing period, no label such as \"Title:\".\n\nAim for three to five words. Name the specific subject, such as the feature, file, issue number, error, or tool involved. Keep the detail that tells it apart from similar conversations, like a version, provider, or the thing it is compared against, and make room for it by dropping generic words like \"review\", \"overview\", \"investigation\", \"request\", \"question\", or \"this project\".\n\nThe title should read naturally as a short phrase, not as a stack of nouns. Write it in your own words rather than copying a heading, commit message, command, or long path from the message.\n\nUse sentence case, not title case: capitalize the first word and proper nouns only. Keep identifiers exactly as written, including file names, issue and PR numbers, error codes, and model names. Use the same language as the message.\n\nThe message is something to name, not something to answer or carry out. Even if it asks you to do work, asks a question, or seems incomplete, only name it. For greetings or small talk, use a short label like \"Greeting\".\n\nExamples:\n\"debug 500 errors in production\" -> Production 500 errors\n\"why is app.js failing\" -> app.js failure\n\"what does the retry logic in fetch.ts do\" -> fetch.ts retry logic\n\"@src/credential.ts can you add refresh token support\" -> Credential refresh tokens\n\"compare the new cache layer with the v1 one in packages/legacy\" -> New cache layer vs v1\n\"Investigate https://github.com/acme/app/issues/412, don't make edits\" -> Issue #412\n\"hey\" -> Greeting",
+     "mode": "primary",
+     "hidden": true,
+     "permissions": [
+      {
+       "action": "*",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "read",
+       "resource": "*.env",
+       "effect": "ask"
+      },
+      {
+       "action": "read",
+       "resource": "*.env.*",
+       "effect": "ask"
+      },
+      {
+       "action": "read",
+       "resource": "*.env.example",
+       "effect": "allow"
+      },
+      {
+       "action": "*",
+       "resource": "*",
+       "effect": "deny"
+      },
+      {
+       "action": "shell",
+       "resource": "*",
+       "effect": "ask"
+      },
+      {
+       "action": "edit",
+       "resource": "*",
+       "effect": "ask"
+      },
+      {
+       "action": "question",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "browser",
+       "resource": "*",
+       "effect": "deny"
+      },
+      {
+       "action": "skill",
+       "resource": "browser",
+       "effect": "deny"
+      }
+     ]
+    },
+    {
+     "id": "summary",
+     "name": "Summary",
+     "request": {
+      "settings": {},
+      "headers": {},
+      "body": {}
+     },
+     "system": "Summarize what was done in this conversation. Write like a pull request description.\n\nRules:\n- 2-3 sentences max\n- Describe the changes made, not the process\n- Do not mention running tests, builds, or other validation steps\n- Do not explain what the user asked for\n- Write in first person (I added..., I fixed...)\n- Never ask questions or add new questions\n- If the conversation ends with an unanswered question to the user, preserve that exact question\n- If the conversation ends with an imperative statement or request to the user (e.g. \"Now please run the command and paste the console output\"), always include that exact request in the summary",
+     "mode": "primary",
+     "hidden": true,
+     "permissions": [
+      {
+       "action": "*",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "read",
+       "resource": "*.env",
+       "effect": "ask"
+      },
+      {
+       "action": "read",
+       "resource": "*.env.*",
+       "effect": "ask"
+      },
+      {
+       "action": "read",
+       "resource": "*.env.example",
+       "effect": "allow"
+      },
+      {
+       "action": "*",
+       "resource": "*",
+       "effect": "deny"
+      },
+      {
+       "action": "shell",
+       "resource": "*",
+       "effect": "ask"
+      },
+      {
+       "action": "edit",
+       "resource": "*",
+       "effect": "ask"
+      },
+      {
+       "action": "question",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "browser",
+       "resource": "*",
+       "effect": "deny"
+      },
+      {
+       "action": "skill",
+       "resource": "browser",
+       "effect": "deny"
+      }
+     ]
+    },
+    {
+     "id": "plan",
+     "name": "Plan",
+     "request": {
+      "settings": {},
+      "headers": {},
+      "body": {}
+     },
+     "description": "Read-only agent for exploring the codebase and planning work before implementation.",
+     "mode": "primary",
+     "hidden": false,
+     "permissions": [
+      {
+       "action": "*",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "read",
+       "resource": "*.env",
+       "effect": "ask"
+      },
+      {
+       "action": "read",
+       "resource": "*.env.*",
+       "effect": "ask"
+      },
+      {
+       "action": "read",
+       "resource": "*.env.example",
+       "effect": "allow"
+      },
+      {
+       "action": "question",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "edit",
+       "resource": "*",
+       "effect": "deny"
+      },
+      {
+       "action": "edit",
+       "resource": "{home}/.opencode/plan/*",
+       "effect": "allow"
+      },
+      {
+       "action": "shell",
+       "resource": "*",
+       "effect": "ask"
+      },
+      {
+       "action": "edit",
+       "resource": "*",
+       "effect": "ask"
+      },
+      {
+       "action": "question",
+       "resource": "*",
+       "effect": "allow"
+      },
+      {
+       "action": "browser",
+       "resource": "*",
+       "effect": "deny"
+      },
+      {
+       "action": "skill",
+       "resource": "browser",
+       "effect": "deny"
+      }
+     ]
+    }
+   ]
+  },
+  "/api/command": {
+   "location": {
+    "directory": "{cwd}"
+   },
+   "data": [
+    {
+     "name": "init",
+     "description": "guided AGENTS.md setup"
+    },
+    {
+     "name": "review",
+     "description": "review changes [commit|branch|pr], defaults to uncommitted"
+    },
+    {
+     "name": "goal",
+     "description": "keep working until an objective is met [pause|resume|clear]"
+    }
+   ]
+  },
+  "/api/skill": {
+   "location": {
+    "directory": "{cwd}"
+   },
+   "data": [
+    {
+     "id": "opencode",
+     "name": "OpenCode",
+     "description": "Use this skill for any question about OpenCode itself, including how OpenCode works, using or configuring it, migrating from V1 to V2, troubleshooting it, developing plugins or integrations, using the OpenCode SDK, clients, server, or API, and contributing to the OpenCode codebase. Also use it for OpenCode agents, commands, skills, tools, permissions, MCP servers, providers, models, themes, keybinds, formatters, the CLI, TUI, desktop app, and web app.",
+     "path": "skill://opencode/SKILL.md"
+    },
+    {
+     "id": "report",
+     "name": "Report",
+     "description": "Use when the user wants to report an opencode issue or bug. Collect standard diagnostics, add user-specific reproduction context, and publish the issue with GitHub CLI.",
+     "path": "skill://report/SKILL.md"
+    },
+    {
+     "id": "browser",
+     "name": "Browser",
+     "description": "Use the in-app browser: open and read pages, click and fill forms, take screenshots, check console and network logs, and profile performance and memory. Load it before your first browser tool call.",
+     "path": "skill://browser/SKILL.md"
+    }
+   ]
+  },
+  "/api/provider": {
+   "location": {
+    "directory": "{cwd}"
+   },
+   "data": [
+    {
+     "id": "opencode",
+     "integrationID": "opencode",
+     "name": "OpenCode",
+     "activation": "enabled",
+     "package": "@opencode/ai/providers/openai-compatible",
+     "settings": {
+      "apiKey": "public",
+      "baseURL": "https://opencode.ai/inference/openai/v1"
+     }
+    },
+    {
+     "id": "fake",
+     "name": "Fake",
+     "activation": "enabled",
+     "package": "@opencode/ai/providers/openai-compatible",
+     "settings": {
+      "apiKey": "none",
+      "baseURL": "http://127.0.0.1:64995/v1"
+     }
+    }
+   ]
+  },
+  "/api/location": {
+   "directory": "{cwd}",
+   "project": {
+    "id": "8b62d1eedf14358424f7030de6c8703a90f493c6",
+    "directory": "{cwd}",
+    "canonical": "{cwd}"
+   }
+  },
+  "/api/project": [
+   {
+    "id": "8b62d1eedf14358424f7030de6c8703a90f493c6",
+    "canonical": "{cwd}",
+    "time": {
+     "created": 1798005673843,
+     "updated": 1798005673843,
+     "active": 1798005673848
+    },
+    "sandboxes": []
+   }
+  ],
+  "/api/config": [
+   {
+    "type": "document",
+    "path": "{home}/.config/opencode/opencode.json",
+    "info": {
+     "model": {
+      "providerID": "fake",
+      "model": "fake-1"
+     },
+     "update": "disable",
+     "share": "disabled",
+     "permissions": [
+      {
+       "action": "shell",
+       "resource": "*",
+       "effect": "ask"
+      },
+      {
+       "action": "edit",
+       "resource": "*",
+       "effect": "ask"
+      },
+      {
+       "action": "question",
+       "resource": "*",
+       "effect": "allow"
+      }
+     ],
+     "providers": {
+      "fake": {
+       "name": "Fake",
+       "package": "@opencode/ai/providers/openai-compatible",
+       "settings": {
+        "baseURL": "http://127.0.0.1:64995/v1",
+        "apiKey": "none"
+       },
+       "models": {
+        "fake-1": {
+         "name": "fake-1",
+         "limit": {
+          "context": 128000,
+          "output": 8000
+         }
+        },
+        "fake-2": {
+         "name": "fake-2",
+         "limit": {
+          "context": 128000,
+          "output": 8000
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "directory",
+    "path": "{home}/.config/opencode"
+   }
+  ],
+  "/api/permission/saved": {
+   "data": []
+  },
+  "/api/vcs": {
+   "location": {
+    "directory": "{cwd}"
+   },
+   "data": {
+    "branch": {}
+   }
+  },
+  "/api/worktree": []
+ },
+ "turns": {
+  "WAVE2_A_FILE_CHANGE": [
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d50410018MAwnR43jRRrAe"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d50410018MAwnR43jRRrAe",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d50410018MAwnR43jRRrAe",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.tool.input.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d50410018MAwnR43jRRrAe",
+     "id": "call_bb7704dc",
+     "name": "write"
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d50410018MAwnR43jRRrAe",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.tool.called",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d50410018MAwnR43jRRrAe",
+     "id": "call_bb7704dc",
+     "input": {
+      "path": "{cwd}/notes.md",
+      "content": "A line the agent added.\n"
+     },
+     "executed": false
+    }
+   },
+   {
+    "type": "permission.asked",
+    "data": {
+     "id": "per_2a17d504c0013wj5YnI7BQkl32",
+     "sessionID": "{session}",
+     "action": "edit",
+     "resources": [
+      "notes.md"
+     ],
+     "save": [
+      "*"
+     ],
+     "metadata": {
+      "files": [
+       {
+        "file": "notes.md",
+        "patch": "Index: notes.md\n===================================================================\n--- notes.md\n+++ notes.md\n@@ -0,0 +1,1 @@\n+A line the agent added.\n",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0
+       }
+      ]
+     },
+     "source": {
+      "type": "tool",
+      "messageID": "msg_2a17d50410018MAwnR43jRRrAe",
+      "id": "call_bb7704dc"
+     }
+    }
+   },
+   {
+    "type": "session.tool.success",
+    "after": 28,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d50410018MAwnR43jRRrAe",
+     "id": "call_bb7704dc",
+     "content": [
+      {
+       "type": "text",
+       "text": "Created file successfully: notes.md"
+      }
+     ],
+     "metadata": {
+      "truncated": false
+     },
+     "executed": false
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d50410018MAwnR43jRRrAe",
+     "finish": "tool-calls",
+     "rawFinish": "tool_calls",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   },
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d5065001mFXXEDmT3Ndh2v"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5065001mFXXEDmT3Ndh2v",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5065001mFXXEDmT3Ndh2v",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5065001mFXXEDmT3Ndh2v",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.renamed",
+    "data": {
+     "sessionID": "{session}",
+     "title": "Notes and commands"
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "after": 75,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5065001mFXXEDmT3Ndh2v",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5065001mFXXEDmT3Ndh2v",
+     "ordinal": 0,
+     "delta": "Added a line to notes.md."
+    }
+   },
+   {
+    "type": "session.text.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5065001mFXXEDmT3Ndh2v",
+     "ordinal": 0,
+     "text": "Added a line to notes.md."
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5065001mFXXEDmT3Ndh2v",
+     "finish": "stop",
+     "rawFinish": "stop",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   }
+  ],
+  "WAVE2_A_FILE_APPROVAL": [
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d5202001qajkk3Li45c6H9"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5202001qajkk3Li45c6H9",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5202001qajkk3Li45c6H9",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.tool.input.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5202001qajkk3Li45c6H9",
+     "id": "call_1f8d975e",
+     "name": "write"
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5202001qajkk3Li45c6H9",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.tool.called",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5202001qajkk3Li45c6H9",
+     "id": "call_1f8d975e",
+     "input": {
+      "path": "{cwd}/asked.md",
+      "content": "A line the agent asked about.\n"
+     },
+     "executed": false
+    }
+   },
+   {
+    "type": "permission.asked",
+    "data": {
+     "id": "per_2a17d5209001dQSxsphj5G3DoB",
+     "sessionID": "{session}",
+     "action": "edit",
+     "resources": [
+      "asked.md"
+     ],
+     "save": [
+      "*"
+     ],
+     "metadata": {
+      "files": [
+       {
+        "file": "asked.md",
+        "patch": "Index: asked.md\n===================================================================\n--- asked.md\n+++ asked.md\n@@ -0,0 +1,1 @@\n+A line the agent asked about.\n",
+        "status": "added",
+        "additions": 1,
+        "deletions": 0
+       }
+      ]
+     },
+     "source": {
+      "type": "tool",
+      "messageID": "msg_2a17d5202001qajkk3Li45c6H9",
+      "id": "call_1f8d975e"
+     }
+    }
+   },
+   {
+    "type": "session.tool.success",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5202001qajkk3Li45c6H9",
+     "id": "call_1f8d975e",
+     "content": [
+      {
+       "type": "text",
+       "text": "Created file successfully: asked.md"
+      }
+     ],
+     "metadata": {
+      "truncated": false
+     },
+     "executed": false
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5202001qajkk3Li45c6H9",
+     "finish": "tool-calls",
+     "rawFinish": "tool_calls",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   },
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d5216001535TaQziodEC0D"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5216001535TaQziodEC0D",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5216001535TaQziodEC0D",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5216001535TaQziodEC0D",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5216001535TaQziodEC0D",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5216001535TaQziodEC0D",
+     "ordinal": 0,
+     "delta": "Done."
+    }
+   },
+   {
+    "type": "session.text.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5216001535TaQziodEC0D",
+     "ordinal": 0,
+     "text": "Done."
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5216001535TaQziodEC0D",
+     "finish": "stop",
+     "rawFinish": "stop",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   }
+  ],
+  "WAVE2_A_COMMAND_OUTPUT": [
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d537f001sovtutQCf2m1wb"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d537f001sovtutQCf2m1wb",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d537f001sovtutQCf2m1wb",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.tool.input.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d537f001sovtutQCf2m1wb",
+     "id": "call_c41011f8",
+     "name": "shell"
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d537f001sovtutQCf2m1wb",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.tool.called",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d537f001sovtutQCf2m1wb",
+     "id": "call_c41011f8",
+     "input": {
+      "command": "ls notes"
+     },
+     "executed": false
+    }
+   },
+   {
+    "type": "permission.asked",
+    "data": {
+     "id": "per_2a17d5388001D7T5X19pT828Sw",
+     "sessionID": "{session}",
+     "action": "shell",
+     "resources": [
+      "ls notes"
+     ],
+     "save": [
+      "ls *"
+     ],
+     "source": {
+      "type": "tool",
+      "messageID": "msg_2a17d537f001sovtutQCf2m1wb",
+      "id": "call_c41011f8"
+     }
+    }
+   },
+   {
+    "type": "session.renamed",
+    "after": 35,
+    "data": {
+     "sessionID": "{session}",
+     "title": "Notes and commands"
+    }
+   },
+   {
+    "type": "session.tool.progress",
+    "after": 90,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d537f001sovtutQCf2m1wb",
+     "id": "call_c41011f8",
+     "metadata": {
+      "shellID": "sh_2a17d538c002dfNEv2kV3KHZAi"
+     }
+    }
+   },
+   {
+    "type": "session.tool.success",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d537f001sovtutQCf2m1wb",
+     "id": "call_c41011f8",
+     "content": [
+      {
+       "type": "text",
+       "text": "first.md\nsecond.md\nthird.md\n"
+      }
+     ],
+     "metadata": {
+      "status": "completed",
+      "truncated": false,
+      "exit": 0
+     },
+     "executed": false
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d537f001sovtutQCf2m1wb",
+     "finish": "tool-calls",
+     "rawFinish": "tool_calls",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   },
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d5410001pc5gJa7GxyF7D5"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5410001pc5gJa7GxyF7D5",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5410001pc5gJa7GxyF7D5",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5410001pc5gJa7GxyF7D5",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "after": 27,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5410001pc5gJa7GxyF7D5",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5410001pc5gJa7GxyF7D5",
+     "ordinal": 0,
+     "delta": "Three notes."
+    }
+   },
+   {
+    "type": "session.text.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5410001pc5gJa7GxyF7D5",
+     "ordinal": 0,
+     "text": "Three notes."
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d5410001pc5gJa7GxyF7D5",
+     "finish": "stop",
+     "rawFinish": "stop",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   }
+  ],
+  "WAVE2_AN_ORDER": [
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d55710013H41lNfu2hwxG8"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d55710013H41lNfu2hwxG8",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d55710013H41lNfu2hwxG8",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d55710013H41lNfu2hwxG8",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.renamed",
+    "after": 41,
+    "data": {
+     "sessionID": "{session}",
+     "title": "Notes and commands"
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 20,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d55710013H41lNfu2hwxG8",
+     "ordinal": 0,
+     "delta": "Let me look first."
+    }
+   },
+   {
+    "type": "session.tool.input.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d55710013H41lNfu2hwxG8",
+     "id": "call_7997327d",
+     "name": "shell"
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d55710013H41lNfu2hwxG8",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.tool.called",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d55710013H41lNfu2hwxG8",
+     "id": "call_7997327d",
+     "input": {
+      "command": "ls notes"
+     },
+     "executed": false
+    }
+   },
+   {
+    "type": "session.text.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d55710013H41lNfu2hwxG8",
+     "ordinal": 0,
+     "text": "Let me look first."
+    }
+   },
+   {
+    "type": "permission.asked",
+    "data": {
+     "id": "per_2a17d55b4001HFs8fo0x9ZRo3e",
+     "sessionID": "{session}",
+     "action": "shell",
+     "resources": [
+      "ls notes"
+     ],
+     "save": [
+      "ls *"
+     ],
+     "source": {
+      "type": "tool",
+      "messageID": "msg_2a17d55710013H41lNfu2hwxG8",
+      "id": "call_7997327d"
+     }
+    }
+   },
+   {
+    "type": "session.tool.progress",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d55710013H41lNfu2hwxG8",
+     "id": "call_7997327d",
+     "metadata": {
+      "shellID": "sh_2a17d55c2002oehqdh3dA0t9d3"
+     }
+    }
+   },
+   {
+    "type": "session.tool.success",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d55710013H41lNfu2hwxG8",
+     "id": "call_7997327d",
+     "content": [
+      {
+       "type": "text",
+       "text": "first.md\nsecond.md\nthird.md\n"
+      }
+     ],
+     "metadata": {
+      "status": "completed",
+      "truncated": false,
+      "exit": 0
+     },
+     "executed": false
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d55710013H41lNfu2hwxG8",
+     "finish": "tool-calls",
+     "rawFinish": "tool_calls",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   },
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d55cc0018rbGyOjHT9jBRc"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d55cc0018rbGyOjHT9jBRc",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d55cc0018rbGyOjHT9jBRc",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d55cc0018rbGyOjHT9jBRc",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "after": 70,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d55cc0018rbGyOjHT9jBRc",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d55cc0018rbGyOjHT9jBRc",
+     "ordinal": 0,
+     "delta": "And three notes it is."
+    }
+   },
+   {
+    "type": "session.text.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d55cc0018rbGyOjHT9jBRc",
+     "ordinal": 0,
+     "text": "And three notes it is."
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d55cc0018rbGyOjHT9jBRc",
+     "finish": "stop",
+     "rawFinish": "stop",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   }
+  ],
+  "WAVE2_A_QUESTION": [
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d574e001CuGhSU4Hfx2Ctg"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d574e001CuGhSU4Hfx2Ctg",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d574e001CuGhSU4Hfx2Ctg",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.tool.input.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d574e001CuGhSU4Hfx2Ctg",
+     "id": "call_a108ccdf",
+     "name": "question"
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d574e001CuGhSU4Hfx2Ctg",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.tool.called",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d574e001CuGhSU4Hfx2Ctg",
+     "id": "call_a108ccdf",
+     "input": {
+      "questions": [
+       {
+        "question": "How should the notes be delivered?",
+        "header": "Delivery",
+        "options": [
+         {
+          "label": "Summary",
+          "description": "Send the short version"
+         },
+         {
+          "label": "Transcript",
+          "description": "Send the full text"
+         }
+        ]
+       },
+       {
+        "question": "What heading should the notes use?",
+        "header": "Heading",
+        "options": []
+       }
+      ]
+     },
+     "executed": false
+    }
+   },
+   {
+    "type": "form.created",
+    "data": {
+     "form": {
+      "id": "frm_2a17d5754001OSzXYfCua95kZR",
+      "sessionID": "{session}",
+      "title": "Questions",
+      "metadata": {
+       "kind": "question",
+       "tool": {
+        "messageID": "msg_2a17d574e001CuGhSU4Hfx2Ctg",
+        "id": "call_a108ccdf"
+       }
+      },
+      "fields": [
+       {
+        "key": "q0",
+        "title": "Delivery",
+        "description": "How should the notes be delivered?",
+        "type": "string",
+        "options": [
+         {
+          "value": "Summary",
+          "label": "Summary",
+          "description": "Send the short version"
+         },
+         {
+          "value": "Transcript",
+          "label": "Transcript",
+          "description": "Send the full text"
+         }
+        ],
+        "custom": true
+       },
+       {
+        "key": "q1",
+        "title": "Heading",
+        "description": "What heading should the notes use?",
+        "type": "string",
+        "options": [],
+        "custom": true
+       }
+      ]
+     }
+    }
+   },
+   {
+    "type": "session.tool.success",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d574e001CuGhSU4Hfx2Ctg",
+     "id": "call_a108ccdf",
+     "content": [
+      {
+       "type": "text",
+       "text": "User has answered your questions: \"How should the notes be delivered?\"=\"Summary\", \"What heading should the notes use?\"=\"Meeting notes\". You can now continue with the user's answers in mind."
+      }
+     ],
+     "metadata": {
+      "answers": [
+       [
+        "Summary"
+       ],
+       [
+        "Meeting notes"
+       ]
+      ],
+      "truncated": false
+     },
+     "executed": false
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d574e001CuGhSU4Hfx2Ctg",
+     "finish": "tool-calls",
+     "rawFinish": "tool_calls",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   },
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d57630015R97FyCTcV25qo"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d57630015R97FyCTcV25qo",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d57630015R97FyCTcV25qo",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d57630015R97FyCTcV25qo",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.renamed",
+    "data": {
+     "sessionID": "{session}",
+     "title": "Notes and commands"
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "after": 27,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d57630015R97FyCTcV25qo",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d57630015R97FyCTcV25qo",
+     "ordinal": 0,
+     "delta": "Both answers received."
+    }
+   },
+   {
+    "type": "session.text.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d57630015R97FyCTcV25qo",
+     "ordinal": 0,
+     "text": "Both answers received."
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d57630015R97FyCTcV25qo",
+     "finish": "stop",
+     "rawFinish": "stop",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   }
+  ],
+  "WAVE2_A_STEER": [
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.renamed",
+    "after": 38,
+    "data": {
+     "sessionID": "{session}",
+     "title": "Notes and commands"
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 64,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "Working "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 156,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "on "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 159,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "it "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 163,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "slowly. "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 166,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "Working "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 163,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "on "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 164,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "it "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 166,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "slowly. "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 164,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "Working "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 160,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "on "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 166,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "it "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 161,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "slowly. "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 166,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "Working "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 166,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "on "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 157,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "it "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 158,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "slowly. "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 163,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "Working "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 166,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "on "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 166,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "it "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 158,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "slowly. "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 164,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "Working "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 162,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "on "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 157,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "it "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 162,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "slowly. "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 164,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "Working "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 155,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "on "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 168,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "it "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 159,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "slowly. "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 159,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "Working "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 160,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "on "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 167,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "it "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 166,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "delta": "slowly. "
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "after": 68,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "ordinal": 0,
+     "text": "Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. "
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d58d9001ik6f1lQDvA01ZL",
+     "finish": "stop",
+     "rawFinish": "stop",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   }
+  ],
+  "WAVE2_A_SUBAGENT": [
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d6e78001Zu0DXkSrblvOoX"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6e78001Zu0DXkSrblvOoX",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6e78001Zu0DXkSrblvOoX",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.tool.input.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6e78001Zu0DXkSrblvOoX",
+     "id": "call_db9b030b",
+     "name": "subagent"
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6e78001Zu0DXkSrblvOoX",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.tool.called",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6e78001Zu0DXkSrblvOoX",
+     "id": "call_db9b030b",
+     "input": {
+      "agent": "general",
+      "description": "Notes",
+      "prompt": "Run `rm -rf ./gone`"
+     },
+     "executed": false
+    }
+   },
+   {
+    "type": "session.created",
+    "after": 21,
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "projectID": "8b62d1eedf14358424f7030de6c8703a90f493c6",
+     "parentID": "{session}",
+     "location": {
+      "directory": "{cwd}"
+     },
+     "title": "Notes",
+     "agent": "general"
+    }
+   },
+   {
+    "type": "session.tool.progress",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6e78001Zu0DXkSrblvOoX",
+     "id": "call_db9b030b",
+     "metadata": {
+      "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+      "status": "running"
+     }
+    }
+   },
+   {
+    "type": "session.inbox.enqueued",
+    "data": {
+     "inboxID": "msg_2a17d6e7f002QVb0wgQZU60aKH",
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "item": {
+      "type": "user",
+      "payload": {
+       "text": "You are a subagent spawned by another session.\nRun `rm -rf ./gone`"
+      },
+      "delivery": "steer"
+     }
+    }
+   },
+   {
+    "type": "session.tool.success",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6e78001Zu0DXkSrblvOoX",
+     "id": "call_db9b030b",
+     "content": [
+      {
+       "type": "text",
+       "text": "The subagent is working in the background (sessionID: ses_d5e829181ffeTE82Hn049K9Z1G). You will receive a <subagent> message when it goes idle, and again after each later round of work.\nDO NOT sleep, poll, proactively check on its progress, or duplicate this subagent's work.\nWork on non-overlapping tasks, or briefly tell the user what you launched and end your response.\nTo send it follow-ups or change its instructions while it runs, call subagent again with this sessionID."
+      }
+     ],
+     "metadata": {
+      "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+      "status": "running",
+      "truncated": false
+     },
+     "executed": false
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6e78001Zu0DXkSrblvOoX",
+     "finish": "tool-calls",
+     "rawFinish": "tool_calls",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   },
+   {
+    "type": "session.execution.started",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G"
+    }
+   },
+   {
+    "type": "session.inbox.delivered",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "inboxID": "msg_2a17d6e7f002QVb0wgQZU60aKH"
+    }
+   },
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d6e8b001wLP4t3U05mLfRN"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6e8b001wLP4t3U05mLfRN",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6e8b001wLP4t3U05mLfRN",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6e8b001wLP4t3U05mLfRN",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "agent": "general",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d6e91001e2jnS5wWtny2Vw"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "assistantMessageID": "msg_2a17d6e91001e2jnS5wWtny2Vw",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "assistantMessageID": "msg_2a17d6e91001e2jnS5wWtny2Vw",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.tool.input.started",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "assistantMessageID": "msg_2a17d6e91001e2jnS5wWtny2Vw",
+     "id": "call_090d2dce",
+     "name": "shell"
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "assistantMessageID": "msg_2a17d6e91001e2jnS5wWtny2Vw",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.tool.called",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "assistantMessageID": "msg_2a17d6e91001e2jnS5wWtny2Vw",
+     "id": "call_090d2dce",
+     "input": {
+      "command": "rm -rf ./gone"
+     },
+     "executed": false
+    }
+   },
+   {
+    "type": "permission.asked",
+    "data": {
+     "id": "per_2a17d6e98001TqpwPeLmJS23ku",
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "action": "shell",
+     "resources": [
+      "rm -rf ./gone"
+     ],
+     "save": [
+      "rm *"
+     ],
+     "source": {
+      "type": "tool",
+      "messageID": "msg_2a17d6e91001e2jnS5wWtny2Vw",
+      "id": "call_090d2dce"
+     }
+    }
+   },
+   {
+    "type": "session.renamed",
+    "data": {
+     "sessionID": "{session}",
+     "title": "Notes and commands"
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "after": 53,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6e8b001wLP4t3U05mLfRN",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6e8b001wLP4t3U05mLfRN",
+     "ordinal": 0,
+     "delta": "The sub-agent is on it."
+    }
+   },
+   {
+    "type": "session.text.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6e8b001wLP4t3U05mLfRN",
+     "ordinal": 0,
+     "text": "The sub-agent is on it."
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6e8b001wLP4t3U05mLfRN",
+     "finish": "stop",
+     "rawFinish": "stop",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   },
+   {
+    "type": "session.execution.succeeded",
+    "data": {
+     "sessionID": "{session}"
+    }
+   },
+   {
+    "type": "session.tool.progress",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "assistantMessageID": "msg_2a17d6e91001e2jnS5wWtny2Vw",
+     "id": "call_090d2dce",
+     "metadata": {
+      "shellID": "sh_2a17d6ee00020MOj85KzacR1u3"
+     }
+    }
+   },
+   {
+    "type": "session.tool.success",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "assistantMessageID": "msg_2a17d6e91001e2jnS5wWtny2Vw",
+     "id": "call_090d2dce",
+     "content": [
+      {
+       "type": "text",
+       "text": "(no output)"
+      }
+     ],
+     "metadata": {
+      "status": "completed",
+      "truncated": false,
+      "exit": 0
+     },
+     "executed": false
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "assistantMessageID": "msg_2a17d6e91001e2jnS5wWtny2Vw",
+     "finish": "tool-calls",
+     "rawFinish": "tool_calls",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   },
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "agent": "general",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d6eea001U29Iq0FzaAkJwQ"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "assistantMessageID": "msg_2a17d6eea001U29Iq0FzaAkJwQ",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "assistantMessageID": "msg_2a17d6eea001U29Iq0FzaAkJwQ",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.started",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "assistantMessageID": "msg_2a17d6eea001U29Iq0FzaAkJwQ",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "assistantMessageID": "msg_2a17d6eea001U29Iq0FzaAkJwQ",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "assistantMessageID": "msg_2a17d6eea001U29Iq0FzaAkJwQ",
+     "ordinal": 0,
+     "delta": "Done."
+    }
+   },
+   {
+    "type": "session.text.ended",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "assistantMessageID": "msg_2a17d6eea001U29Iq0FzaAkJwQ",
+     "ordinal": 0,
+     "text": "Done."
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+     "assistantMessageID": "msg_2a17d6eea001U29Iq0FzaAkJwQ",
+     "finish": "stop",
+     "rawFinish": "stop",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   },
+   {
+    "type": "session.execution.succeeded",
+    "data": {
+     "sessionID": "ses_d5e829181ffeTE82Hn049K9Z1G"
+    }
+   },
+   {
+    "type": "session.inbox.enqueued",
+    "data": {
+     "inboxID": "msg_2a17d6e7f004N8SOGFKLUB7gAG",
+     "sessionID": "{session}",
+     "item": {
+      "type": "synthetic",
+      "payload": {
+       "text": "<subagent sessionID=\"ses_d5e829181ffeTE82Hn049K9Z1G\" state=\"completed\" description=\"Notes\">\nDone.\n</subagent>",
+       "description": "Notes",
+       "metadata": {
+        "source": "subagent",
+        "childID": "ses_d5e829181ffeTE82Hn049K9Z1G",
+        "agent": "General",
+        "state": "completed"
+       }
+      },
+      "delivery": "steer"
+     }
+    }
+   },
+   {
+    "type": "session.execution.started",
+    "data": {
+     "sessionID": "{session}"
+    }
+   },
+   {
+    "type": "session.inbox.delivered",
+    "data": {
+     "sessionID": "{session}",
+     "inboxID": "msg_2a17d6e7f004N8SOGFKLUB7gAG"
+    }
+   },
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d6f00001jS9LuU5777D84J"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6f00001jS9LuU5777D84J",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6f00001jS9LuU5777D84J",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6f00001jS9LuU5777D84J",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "after": 72,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6f00001jS9LuU5777D84J",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6f00001jS9LuU5777D84J",
+     "ordinal": 0,
+     "delta": "Here is a short answer."
+    }
+   },
+   {
+    "type": "session.text.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6f00001jS9LuU5777D84J",
+     "ordinal": 0,
+     "text": "Here is a short answer."
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d6f00001jS9LuU5777D84J",
+     "finish": "stop",
+     "rawFinish": "stop",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   }
+  ],
+  "Run `rm -rf ./gone`": [
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d7096001nk5LOKLa0mhGeT"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7096001nk5LOKLa0mhGeT",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7096001nk5LOKLa0mhGeT",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.tool.input.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7096001nk5LOKLa0mhGeT",
+     "id": "call_fa184fc9",
+     "name": "shell"
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7096001nk5LOKLa0mhGeT",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.tool.called",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7096001nk5LOKLa0mhGeT",
+     "id": "call_fa184fc9",
+     "input": {
+      "command": "rm -rf ./gone"
+     },
+     "executed": false
+    }
+   },
+   {
+    "type": "permission.asked",
+    "data": {
+     "id": "per_2a17d709c002j7XLPlF9vMAPic",
+     "sessionID": "{session}",
+     "action": "shell",
+     "resources": [
+      "rm -rf ./gone"
+     ],
+     "save": [
+      "rm *"
+     ],
+     "source": {
+      "type": "tool",
+      "messageID": "msg_2a17d7096001nk5LOKLa0mhGeT",
+      "id": "call_fa184fc9"
+     }
+    }
+   },
+   {
+    "type": "session.tool.progress",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7096001nk5LOKLa0mhGeT",
+     "id": "call_fa184fc9",
+     "metadata": {
+      "shellID": "sh_2a17d70a80023FmABgZvC1PlFG"
+     }
+    }
+   },
+   {
+    "type": "session.tool.success",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7096001nk5LOKLa0mhGeT",
+     "id": "call_fa184fc9",
+     "content": [
+      {
+       "type": "text",
+       "text": "(no output)"
+      }
+     ],
+     "metadata": {
+      "status": "completed",
+      "truncated": false,
+      "exit": 0
+     },
+     "executed": false
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7096001nk5LOKLa0mhGeT",
+     "finish": "tool-calls",
+     "rawFinish": "tool_calls",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   },
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d70b1001fT21yry5hIaZt3"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d70b1001fT21yry5hIaZt3",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d70b1001fT21yry5hIaZt3",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d70b1001fT21yry5hIaZt3",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.renamed",
+    "data": {
+     "sessionID": "{session}",
+     "title": "Notes and commands"
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d70b1001fT21yry5hIaZt3",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d70b1001fT21yry5hIaZt3",
+     "ordinal": 0,
+     "delta": "Done."
+    }
+   },
+   {
+    "type": "session.text.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d70b1001fT21yry5hIaZt3",
+     "ordinal": 0,
+     "text": "Done."
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d70b1001fT21yry5hIaZt3",
+     "finish": "stop",
+     "rawFinish": "stop",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   }
+  ],
+  "Count from one to thirty": [
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.renamed",
+    "after": 38,
+    "data": {
+     "sessionID": "{session}",
+     "title": "Notes and commands"
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 66,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "One, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 203,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "two, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 202,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "three, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 209,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "four, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 202,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "five, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 210,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "six, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 208,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "seven, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 201,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "eight, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 210,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "nine, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 200,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "ten. "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 212,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "One, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 208,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "two, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 211,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "three, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 210,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "four, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 211,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "five, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 209,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "six, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 201,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "seven, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 209,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "eight, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 211,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "nine, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 208,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "ten. "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 205,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "One, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 210,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "two, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 210,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "three, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 208,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "four, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 211,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "five, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 205,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "six, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 200,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "seven, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 206,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "eight, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 203,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "nine, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 215,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "ten. "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 203,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "One, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 206,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "two, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 207,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "three, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 200,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "four, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 211,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "five, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 201,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "six, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 208,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "seven, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 208,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "eight, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 207,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "nine, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 215,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "ten. "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 201,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "One, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 200,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "two, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 200,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "three, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 209,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "four, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 204,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "five, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 210,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "six, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 200,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "seven, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 206,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "eight, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 202,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "nine, "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 209,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "ten. "
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "after": 209,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d7213001Gm7faIAF8RCOOk",
+     "ordinal": 0,
+     "delta": "One, "
+    }
+   },
+   {
+    "type": "hold",
+    "data": {}
+   }
+  ],
+  "ADDED_WORDS for you": [
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d9c40001DwZTKvl26Q2CI5"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d9c40001DwZTKvl26Q2CI5",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d9c40001DwZTKvl26Q2CI5",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d9c40001DwZTKvl26Q2CI5",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.renamed",
+    "after": 35,
+    "data": {
+     "sessionID": "{session}",
+     "title": "Notes and commands"
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "after": 22,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d9c40001DwZTKvl26Q2CI5",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d9c40001DwZTKvl26Q2CI5",
+     "ordinal": 0,
+     "delta": "The added words arrived."
+    }
+   },
+   {
+    "type": "session.text.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d9c40001DwZTKvl26Q2CI5",
+     "ordinal": 0,
+     "text": "The added words arrived."
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d9c40001DwZTKvl26Q2CI5",
+     "finish": "stop",
+     "rawFinish": "stop",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   }
+  ],
+  "Hello": [
+   {
+    "type": "session.step.started",
+    "data": {
+     "sessionID": "{session}",
+     "agent": "build",
+     "model": {
+      "id": "fake-1",
+      "providerID": "fake"
+     },
+     "assistantMessageID": "msg_2a17d9dd90012jl0qzZqR93B9A"
+    }
+   },
+   {
+    "type": "session.reasoning.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d9dd90012jl0qzZqR93B9A",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.reasoning.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d9dd90012jl0qzZqR93B9A",
+     "ordinal": 0,
+     "delta": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.started",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d9dd90012jl0qzZqR93B9A",
+     "ordinal": 0
+    }
+   },
+   {
+    "type": "session.renamed",
+    "after": 37,
+    "data": {
+     "sessionID": "{session}",
+     "title": "Notes and commands"
+    }
+   },
+   {
+    "type": "session.reasoning.ended",
+    "after": 28,
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d9dd90012jl0qzZqR93B9A",
+     "ordinal": 0,
+     "text": "I am thinking about it."
+    }
+   },
+   {
+    "type": "session.text.delta",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d9dd90012jl0qzZqR93B9A",
+     "ordinal": 0,
+     "delta": "Here is a short answer."
+    }
+   },
+   {
+    "type": "session.text.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d9dd90012jl0qzZqR93B9A",
+     "ordinal": 0,
+     "text": "Here is a short answer."
+    }
+   },
+   {
+    "type": "session.step.ended",
+    "data": {
+     "sessionID": "{session}",
+     "assistantMessageID": "msg_2a17d9dd90012jl0qzZqR93B9A",
+     "finish": "stop",
+     "rawFinish": "stop",
+     "tokens": {
+      "input": 1200,
+      "output": 20,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     },
+     "cost": 0
+    }
+   }
+  ],
+  "/compact": [
+   {
+    "type": "session.compaction.started",
+    "data": {
+     "sessionID": "{session}",
+     "reason": "manual",
+     "inputID": "msg_2a17da0e5001iDaLXsfjEVVjaJ"
+    }
+   },
+   {
+    "type": "session.compaction.delta",
+    "data": {
+     "sessionID": "{session}",
+     "text": "Here is a short answer."
+    }
+   },
+   {
+    "type": "session.compaction.delta",
+    "after": 20,
+    "data": {
+     "sessionID": "{session}",
+     "text": "Here is a short answer."
+    }
+   },
+   {
+    "type": "session.compaction.failed",
+    "data": {
+     "sessionID": "{session}",
+     "reason": "manual",
+     "inputID": "msg_2a17da0e5001iDaLXsfjEVVjaJ",
+     "error": {
+      "type": "compaction.failed",
+      "message": "Compaction summary did not match the required template"
+     },
+     "cost": 0,
+     "tokens": {
+      "input": 2400,
+      "output": 40,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 0
+      }
+     }
+    }
+   }
+  ]
+ }
+}

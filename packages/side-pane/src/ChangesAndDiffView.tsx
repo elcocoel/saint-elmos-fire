@@ -12,12 +12,14 @@ import { Tooltip } from '@elmo/ui/Tooltip';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { ChangeHistory } from './ChangeHistory';
 import type { HomeSectionViewProps } from './HomeSections';
+import { PanelHead } from './PanelHead';
 import { WorldCommandConfirm } from './WorldCommandConfirm';
 import { ViewTextArea } from './ViewTextArea';
 import { arrangeChanges, bindChangeAction, changesJson, invokeChange, matchesChangePredicates,
   type BoundChangeAction, type ChangeDisplay, type ChangeSlot, type ChangesDescription } from './changes-and-diff';
 import { humanText, readField, type ListCommand, type ListEntity } from './list-with-details';
 import { commandCatalogue } from './command-catalogue';
+import { refusal } from './view-command';
 import './changes-and-diff.css';
 
 type Pending = {
@@ -63,7 +65,7 @@ export function ChangesAndDiffView({ description, home, workspace, centerDetail,
   const inFlight = useRef(false);
   const awaitingRefresh = useRef(0);
   const statusRequest = useRef<AbortController>();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string>();
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set());
   const [menu, setMenu] = useState<Menu>();
   const menuRoot = useRef<HTMLDivElement>(null);
@@ -165,12 +167,12 @@ export function ChangesAndDiffView({ description, home, workspace, centerDetail,
     inFlight.current = true;
     setBusy(true);
     setPending(undefined);
-    setFailed(false);
+    setFailed(undefined);
     try {
       await invokeChange(binding);
       if (binding.action.id === header.input?.action) setMessage('');
-    } catch {
-      setFailed(true);
+    } catch (refused) {
+      setFailed(refusal(refused, states.actionFailed));
     } finally {
       // Keep a completed write's patch and line actions off screen until the live diff comes back.
       setPatch(undefined);
@@ -264,7 +266,7 @@ ${text}` : text,
 
   return <section className="fm-changes" aria-label={header.title}>
     <header className="fm-changes-head">
-      <h2>{header.title}</h2>
+      <PanelHead home={home} title={header.title} own={<h2>{header.title}</h2>} />
       {snapshot && <>
         <div className="fm-changes-scope">
           <div><GitBranch aria-hidden /><SummaryField item={showRevision || header.scope} entity={entity} /></div>
@@ -288,7 +290,7 @@ ${text}` : text,
       </>}
     </header>
     <div className="fm-changes-scroll" aria-busy={busy || (!!workspaceId && snapshot === undefined)}>
-      {failed && <p className="fm-world-note" role="alert">{states.actionFailed}</p>}
+      {failed && <p className="fm-world-note" role="alert">{failed}</p>}
       {status && <p className="fm-world-note" role="status">{status}</p>}
       {groups.filter(group => group.rows.length).map(group => <section className="fm-changes-group" key={group.id}>
         <header>

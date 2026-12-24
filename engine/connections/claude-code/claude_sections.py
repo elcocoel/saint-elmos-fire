@@ -9,25 +9,38 @@ from datetime import datetime, time, timezone
 
 from fire_engine.cli_launch import launch
 from fire_engine.mcp_inventory import tool_rows
+from saint_elmo_kit.start_reason import start_reason
 
 
-async def cli_json(program: str, folder, *arguments):
-    """Use a documented, noninteractive Claude Code inventory command."""
+class CliRefused(ValueError):
+    """Claude Code's command failed. ``said``: its own words for it."""
+    def __init__(self, printed: bytes):
+        super().__init__("Claude Code could not run this command.")
+        self.said = start_reason(printed.decode("utf-8", "replace"))
+
+
+async def cli_run(program: str, folder, *arguments, timeout=8):
+    """One documented, noninteractive Claude Code command, and what it prints."""
     argv, env = launch([program, *arguments], app="claude-code")
     child = await asyncio.create_subprocess_exec(
         *argv, env=env, cwd=folder, stdin=asyncio.subprocess.DEVNULL,
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
     )
     try:
-        data, _ = await asyncio.wait_for(child.communicate(), 8)
+        data, wrong = await asyncio.wait_for(child.communicate(), timeout)
     finally:
         if child.returncode is None:
             with suppress(ProcessLookupError):
                 child.kill()
             await child.wait()
     if child.returncode != 0:
-        raise ValueError("Claude Code could not read this inventory.")
-    return json.loads(data)
+        raise CliRefused(wrong if wrong.strip() else data)
+    return data
+
+
+async def cli_json(program: str, folder, *arguments):
+    """Use a documented, noninteractive Claude Code inventory command."""
+    return json.loads(await cli_run(program, folder, *arguments))
 
 
 def iso_time(value):
@@ -150,7 +163,7 @@ def journal(path):
 
 
 def checkpoints(records):
-    from transcript import text_of
+    from transcript import INTERRUPTED, text_of
 
     prompts, backups = {}, {}
     for record in records:
@@ -163,7 +176,7 @@ def checkpoints(records):
             continue
         content = (record.get("message") or {}).get("content")
         prompt = text_of(content).strip()
-        if prompt and not prompt.startswith(("<local-command-", "<command-name>", "<task-notification>")):
+        if prompt and not prompt.startswith(("<local-command-", "<command-name>", "<task-notification>", INTERRUPTED)):
             prompts[record["uuid"]] = record.get("timestamp"), prompt
     for ident, (at, prompt) in list(prompts.items())[-200:]:
         fields = {"name": prompt.splitlines()[0][:180], "group": "Code and conversation" if ident in backups else "No code restore"}
@@ -305,20 +318,6 @@ def read_object(path, root=None):
     return data if isinstance(data, dict) else {}
 
 
-SETTINGS_FIELDS = (
-    "autoCompactEnabled", "idleCompaction", "autoContinueAtUsageLimit", "switchModelsOnFlag",
-    "showTips", "prefersReducedMotion", "alwaysThinkingEnabled", "showSessionRecap",
-    "fileCheckpointingEnabled", "dynamicWorkflows", "ultracode", "workflowSize",
-    "verbose", "terminalProgressBarEnabled", "showTurnDuration", "timeFormat",
-    "permissions.defaultMode", "worktree.baseRef", "autoModeInPlan", "respectGitignore",
-    "skipCopyPicker", "copyOnSelect", "autoScrollEnabled", "openAgentsViewByDefault", "leftArrowOpensAgents",
-    "autoUpdatesChannel", "theme", "preferredNotifChannel", "outputStyle", "language", "editorMode",
-    "askUserQuestionTimeout", "showLastResponseInExternalEditor", "showPRStatusFooter", "model", "effortLevel",
-    "autoConnectIde", "chromeEnabled", "dialogExpiry", "crossSessionInbound", "autoMemoryEnabled",
-    "permissions.allow", "permissions.deny", "permissions.ask", "permissions.additionalDirectories",
-)
-
-
 def settings_sources(config, folder):
     yield "user", "User settings", config / "settings.json", config
     if folder:
@@ -369,67 +368,12 @@ def hook_scope(config, folder, runtime=None):
     return {**settings_scope(label, values), "values": values}
 
 
-def settings_values(data):
-    values = {}
-    for key in SETTINGS_FIELDS:
-        value = data
-        for part in key.split("."):
-            value = value.get(part) if isinstance(value, dict) else None
-        if type(value) in (str, bool, int):
-            values[key] = value
-        elif isinstance(value, list):
-            values[key] = [item for item in value if isinstance(item, str)][:100]
-    return values
-
-
 def settings_scope(label, values):
     import hashlib
 
     revision = hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
     return {"label": label, "access": "read-only", "revision": revision,
             "values": {key: {"state": "read-only", "value": value} for key, value in values.items()}}
-
-
-# Defaults observed in the 2.1.319 native Config inventory. Platform-dependent rows come from the
-# saved file or the running Claude process; the file-only snapshot does not claim managed settings.
-LOCAL_DEFAULTS = {
-    "autoCompactEnabled": True, "idleCompaction": True, "autoContinueAtUsageLimit": True,
-    "switchModelsOnFlag": True, "showTips": True, "prefersReducedMotion": False, "showSessionRecap": True,
-    "fileCheckpointingEnabled": True, "verbose": False, "terminalProgressBarEnabled": True,
-    "showTurnDuration": True, "timeFormat": "auto", "respectGitignore": True, "skipCopyPicker": False,
-    "copyOnSelect": True, "autoScrollEnabled": True, "openAgentsViewByDefault": False,
-    "leftArrowOpensAgents": True, "preferredNotifChannel": "auto", "outputStyle": "default",
-    "editorMode": "normal", "askUserQuestionTimeout": "never", "showLastResponseInExternalEditor": False,
-    "showPRStatusFooter": True, "autoConnectIde": False, "chromeEnabled": False, "autoMemoryEnabled": True,
-}
-
-
-def settings_scopes(config, folder, runtime=None):
-    scopes = []
-    local = {key: {"state": "set", "value": value} for key, value in LOCAL_DEFAULTS.items()}
-    for key, label, path, root in settings_sources(config, folder):
-        if not path.is_file() and key != "user":
-            continue
-        data = read_object(path, root)
-        if key == "user":
-            data = {**read_object(config / ".claude.json", config), **data}
-        values = settings_values(data)
-        scopes.append((key, settings_scope(label, {"sourceFile": str(path), **values})))
-        local.update({field: {"state": "set", "value": value, "source": label} for field, value in values.items()})
-
-    runtime = runtime or {}
-    active = settings_values(runtime.get("effective") or {})
-    applied = runtime.get("applied") or {}
-    if isinstance(applied, dict):
-        for setting, key in (("model", "model"), ("effortLevel", "effort")):
-            if isinstance(applied.get(key), str):
-                active[setting] = applied[key]
-    for field, value in active.items():
-        if local.get(field, {}).get("value") != value:
-            local[field] = {"state": "set", "value": value, "source": "Running session"}
-    snapshot = settings_scope("Local settings", {field: row["value"] for field, row in local.items()})
-    yield "local-settings", {**snapshot, "values": local}
-    yield from scopes
 
 
 def mcp_servers(config, folder, observed):
@@ -478,12 +422,16 @@ def mcp_servers(config, folder, observed):
     yield from rows.items()
 
 
+#: Where Claude Code keeps the parts of itself that are built as plugins. They aren't the user's, and it updates them itself.
+OWN_PARTS = "builtin"
+
+
 def plugin_rows(payload, markets):
     available = {row["pluginId"]: row for row in payload.get("available", [])
                  if isinstance(row, dict) and isinstance(row.get("pluginId"), str)}
     for ident, row in available.items():
         name = row.get("name")
-        if isinstance(name, str):
+        if isinstance(name, str) and row.get("marketplaceName") != OWN_PARTS:
             yield f"discover:{ident}", {"name": name, "group": "Discover", "marketplace": str(row.get("marketplaceName") or ""),
                                        **{key: row[key] for key in ("description", "version") if isinstance(row.get(key), str)},
                                        **({"installCount": row["installCount"]}
@@ -493,6 +441,8 @@ def plugin_rows(payload, markets):
             continue
         ident = row["id"]
         name, _, marketplace = ident.partition("@")
+        if marketplace == OWN_PARTS:
+            continue
         scope = row.get("scope")
         description = available.get(ident, {}).get("description")
         enabled = row.get("enabled")
@@ -509,83 +459,11 @@ def plugin_rows(payload, markets):
         values.update({key: row[key] for key in ("version", "installedAt", "lastUpdated") if isinstance(row.get(key), str)})
         yield f"installed:{scope}:{ident}", values
     for row in markets if isinstance(markets, list) else []:
-        if isinstance(row, dict) and isinstance(row.get("name"), str):
+        if isinstance(row, dict) and isinstance(row.get("name"), str) and row["name"] != OWN_PARTS:
             name = row["name"]
             source = row.get("source")
             yield f"marketplace:{name}", {"name": name, "group": "Marketplaces",
                                          **({"marketSource": source} if isinstance(source, str) else {})}
-
-
-TOKEN_FIELDS = (
-    ("inputTokens", "input_tokens", "Input tokens"),
-    ("outputTokens", "output_tokens", "Output tokens"),
-    ("cacheReadInputTokens", "cache_read_input_tokens", "Cache read tokens"),
-    ("cacheCreationInputTokens", "cache_creation_input_tokens", "Cache creation tokens"),
-)
-
-
-def usage_rows(chat, records, live, windows):
-    from math import isfinite
-
-    def metric(key, name, value, **extra):
-        if type(value) in (float, int) and isfinite(value) and value >= 0:
-            return {"id": key, "name": name, "value": value, **extra}
-
-    def group(title, metrics, category, machine=False):
-        return {"chat": chat, "title": title, "state": "ready", "category": category,
-                "machineTitle": machine, "metrics": [item for item in metrics if item is not None]}
-
-    messages = {}
-    for row in records:
-        if row.get("type") != "assistant" or row.get("isSidechain"):
-            continue
-        message = row.get("message")
-        if isinstance(message, dict) and isinstance(message.get("id"), str) and isinstance(message.get("usage"), dict):
-            messages[message["id"]] = message
-    history = {}
-    for message in messages.values():
-        model = message.get("model")
-        if not isinstance(model, str) or model.startswith("<"):
-            continue
-        totals = history.setdefault(model, {})
-        for key, native, _ in TOKEN_FIELDS:
-            value = message["usage"].get(native)
-            if type(value) is int and value >= 0:
-                totals[key] = totals.get(key, 0) + value
-
-    reported = live.get("model_usage") or live.get("modelUsage") or {}
-    models = history if not reported else reported
-    totals = {}
-    for model in models.values():
-        if not isinstance(model, dict):
-            continue
-        for key, _, _ in TOKEN_FIELDS:
-            value = model.get(key)
-            if type(value) is int and value >= 0:
-                totals[key] = totals.get(key, 0) + value
-    cost = live.get("total_cost_usd", live.get("totalCostUsd"))
-    summaries = [metric("cost", "Total cost", cost, unit="USD"),
-                 metric("apiDuration", "Total duration (API)", live.get("total_api_duration_ms"), unit="ms"),
-                 metric("duration", "Total duration (wall)", live.get("total_duration_ms"), unit="ms"),
-                 metric("added", "Lines added", live.get("total_lines_added")),
-                 metric("removed", "Lines removed", live.get("total_lines_removed"))]
-    summaries.extend(metric(key, label, totals.get(key)) for key, _, label in TOKEN_FIELDS)
-    if any(summaries):
-        yield "session", group("Current session", summaries, "Session usage")
-    for name, model in models.items():
-        if isinstance(model, dict):
-            metrics = [metric(key, label, model.get(key)) for key, _, label in TOKEN_FIELDS]
-            if any(metrics):
-                yield f"model:{name}", group(name, metrics, "Model usage", True)
-    for key, label in (("five_hour", "Current session"), ("seven_day", "Current week (all models)"),
-                       ("seven_day_sonnet", "Current week (Sonnet only)"), ("seven_day_opus", "Current week (Opus only)")):
-        window = windows.get(key)
-        if not isinstance(window, dict):
-            continue
-        reset = window.get("resets_at") or iso_time(window.get("resetsAt"))
-        percentage = metric("used", "Used", window.get("utilization", window.get("usedPercent")), unit="%", resets=reset)
-        if percentage:
-            yield key, group(label, [percentage], "Plan usage")
 
 
 def scheduled_tasks(folder):

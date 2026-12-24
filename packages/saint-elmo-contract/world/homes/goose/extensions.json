@@ -1,0 +1,135 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1,
+  "home": "goose",
+  "section": "extensions",
+  "kind": "list-with-details",
+  "families": [
+    "plugins"
+  ],
+  "source": "https://github.com/aaif-goose/goose/blob/v1.64.0/ui/desktop/src/components/extensions/ExtensionsView.tsx",
+  "header": {
+    "title": "Extensions",
+    "search": {
+      "label": "Find an extension",
+      "fields": [
+        "name",
+        "description"
+      ]
+    },
+    "sort": [
+      {
+        "id": "name",
+        "label": "Name",
+        "field": "name",
+        "format": "text",
+        "direction": "asc"
+      }
+    ]
+  },
+  "collections": [
+    {
+      "id": "extensions",
+      "family": "plugins",
+      "entity": "plugin",
+      "row": {
+        "title": "name",
+        "fallback": "Extension",
+        "excerpt": "description",
+        "meta": [
+          {
+            "field": "status",
+            "format": "text",
+            "label": "In new chats"
+          }
+        ],
+        "dot": {
+          "field": "status",
+          "tones": {
+            "Enabled": "positive",
+            "Disabled": "neutral"
+          }
+        }
+      }
+    }
+  ],
+  "detail": {
+    "placement": "center",
+    "fields": [
+      {
+        "field": "status",
+        "format": "text",
+        "label": "In new chats"
+      },
+      {
+        "field": "origin",
+        "format": "text",
+        "label": "Kind"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "description",
+        "label": "Description",
+        "kind": "text",
+        "field": "description"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "enable",
+      "label": "Enable",
+      "command": "plugins.goose.setEnabled",
+      "slot": "detail",
+      "target": {
+        "kind": "row"
+      },
+      "when": [
+        {
+          "field": "enabled",
+          "in": [
+            false
+          ]
+        }
+      ],
+      "arguments": {
+        "enabled": {
+          "literal": true
+        }
+      },
+      "onResult": "refresh"
+    },
+    {
+      "id": "disable",
+      "label": "Disable",
+      "command": "plugins.goose.setEnabled",
+      "slot": "detail",
+      "target": {
+        "kind": "row"
+      },
+      "when": [
+        {
+          "field": "enabled",
+          "in": [
+            true
+          ]
+        }
+      ],
+      "arguments": {
+        "enabled": {
+          "literal": false
+        }
+      },
+      "onResult": "refresh"
+    }
+  ],
+  "states": {
+    "empty": "No extensions.",
+    "noMatches": "No matching extensions.",
+    "loading": "Loading extensions…",
+    "unavailable": "Goose could not load its extensions.",
+    "previewEmpty": "No extension details.",
+    "actionFailed": "Goose could not change the extension."
+  }
+}

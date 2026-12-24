@@ -1,0 +1,9 @@
+[
+  {"id":"sessions","label":"Sessions","icon":"folders","view":"workspace-tree"},
+  {"id":"recipes","label":"Recipes","icon":"files","view":"goose.recipes"},
+  {"id":"scheduler","label":"Scheduler","icon":"calendar","view":"goose.scheduler"},
+  {"id":"context","label":"Context","icon":"context","headerIcon":"dashboard","view":"goose.context","placement":"right"},
+  {"id":"skills","label":"Skills","icon":"book","view":"goose.skills","placement":"settings"},
+  {"id":"extensions","label":"Extensions","icon":"apps","headerIcon":"plug","view":"goose.extensions","placement":"settings"},
+  {"id":"settings","label":"Settings","icon":"dashboard","view":"goose.settings","placement":"settings"}
+]

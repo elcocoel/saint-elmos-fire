@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
-import { DownloadSimple, FolderOpen, Plus, X } from '@phosphor-icons/react';
+import { DownloadSimple, FolderOpen, Plus } from '@phosphor-icons/react';
 import { pickFolder as pickProjectFolder } from '@elmo/orca-client/projects-api';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
-import { SettingsPicker } from './SettingsPicker';
+import {
+  SettingsBadge, SettingsButton, SettingsControls, SettingsField, SettingsForm, SettingsNote, SettingsPicker, SettingsRow,
+} from '@elmo/ui/settings/parts';
 import type { HostLocation, SettingReading } from './settings-form';
 
 type HostAction = 'create' | 'delete' | 'setupExistingFolder' | 'clone';
@@ -57,47 +59,37 @@ export function ProjectHostLocations({ current, locations, paths, enabled, setup
     ...(current ? [{ location: current.location, path: current.path, current: true }] : []),
     ...locations.map((location, index) => ({ location, path: paths[index], current: false })),
   ];
-  return <div className="fm-project-host-locations" ref={card} tabIndex={-1}>
+  return <div ref={card} tabIndex={-1}>
     {rows.map(row => {
       const { location, path } = row;
       const repository = location.repo;
-      return <div className="fm-project-host-location" key={`${location.id}:${location.host}`} data-current={row.current || undefined}>
-        <div className="fm-project-host-label">
-          <span>{location.label}</span>
-          {location.status && <small className="fm-project-host-badge">{location.status}</small>}
-        </div>
-        {row.current ? <small className="fm-project-host-badge">Current</small>
-          : repository && open && repository !== current?.location.repo ? <button type="button" className="fm-overlay-control"
-            onClick={() => open(repository)}>Open</button>
-          : location.editable && supports('delete') ? <button type="button" className="fm-overlay-control"
-            disabled={!enabled} data-surface-human-only="" aria-label={`Remove location on ${location.label}`}
+      return <SettingsRow key={`${location.id}:${location.host}`} label={location.label} description={<code title={path || undefined}>{path || 'Path pending'}</code>}
+        mark={(location.status || row.current) && <>{location.status && <SettingsBadge muted>{location.status}</SettingsBadge>}
+          {row.current && <SettingsBadge muted>Current</SettingsBadge>}</>}>
+        {row.current ? null : repository && open && repository !== current?.location.repo ? <SettingsButton onClick={() => open(repository)}>Open</SettingsButton>
+          : location.editable && supports('delete') ? <SettingsButton disabled={!enabled} humanOnly label={`Remove location on ${location.label}`}
             onClick={event => setPending({ action: 'delete', label: 'Remove', trigger: event.currentTarget, detail: location.label,
-              args: { setupId: location.id, hostId: location.host, force: false } })}>Remove</button> : null}
-        <code title={path || undefined}>{path || 'Path pending'}</code>
-      </div>;
+              args: { setupId: location.id, hostId: location.host, force: false } })}>Remove</SettingsButton> : null}
+      </SettingsRow>;
     })}
-    {setup && host && (canPlan || canBrowse || canClone) && <div className="fm-project-host-add" data-surface-human-only="">
-      {!adding ? <div className="fm-project-host-actions">
-        <span>Host availability</span>
-        <button type="button" className="fm-overlay-control" disabled={!canAdd} onClick={() => setAdding(true)}>
-          <Plus aria-hidden />Add to another host</button>
-      </div> : <>
-        <div className="fm-project-host-actions"><span>Add project to host</span>
-          <button type="button" className="fm-overlay-control" disabled={picking} onClick={finishAdd} aria-label="Close"><X aria-hidden /></button>
-        </div>
+    {setup && host && (canPlan || canBrowse || canClone) && (!adding ? <SettingsRow label="Host availability" humanOnly>
+      <SettingsButton icon={<Plus aria-hidden />} disabled={!canAdd} onClick={() => setAdding(true)}>Add to another host</SettingsButton>
+    </SettingsRow> : <div data-surface-human-only="">
+      <SettingsRow label="Add project to host"><SettingsControls>
         <SettingsPicker label="Host" display={host.label} editable={canAdd} options={options.map(option => ({
           label: option.label, checked: host.value === option.value,
           action: () => { setHostChoice(option.value); resetStep(); },
         }))} />
-        {step === 'planned' ? <div className="fm-project-host-actions">
-          <button type="button" className="fm-overlay-control" onClick={resetStep}>Back</button>
-          <span>Add host placeholder</span>
-          <button type="button" className="fm-overlay-control" disabled={!canAdd} onClick={event => setPending({
-            action: 'create', label: 'Add ' + host.label, detail: host.label, trigger: event.currentTarget,
-            args: { projectId: setup.project, hostId: host.value, setupState: 'not-set-up', setupMethod: 'provisioned' },
-          })}>Add {host.label}</button>
-        </div> : step ? <form key={step} className="fm-project-host-form" onSubmit={event => {
-          event.preventDefault();
+        <SettingsButton disabled={picking} onClick={finishAdd}>Cancel</SettingsButton>
+      </SettingsControls></SettingsRow>
+      {step === 'planned' ? <SettingsRow label="Add host placeholder"><SettingsControls>
+        <SettingsButton onClick={resetStep}>Back</SettingsButton>
+        <SettingsButton tone="primary" disabled={!canAdd} onClick={event => setPending({
+          action: 'create', label: 'Add ' + host.label, detail: host.label, trigger: event.currentTarget,
+          args: { projectId: setup.project, hostId: host.value, setupState: 'not-set-up', setupMethod: 'provisioned' },
+        })}>Add {host.label}</SettingsButton>
+      </SettingsControls></SettingsRow> : step ? <SettingsForm key={step} columns submit={step === 'existing' ? 'Add project' : 'Clone'} disabled={!canAdd || !ready}
+        cancel="Back" busy={picking} onCancel={resetStep} onSubmit={event => {
           if (!canAdd || !ready || !(event.nativeEvent instanceof SubmitEvent) || !(event.nativeEvent.submitter instanceof HTMLElement)) return;
           const args = { projectId: setup.project, hostId: host.value };
           const trigger = event.nativeEvent.submitter;
@@ -106,43 +98,26 @@ export function ProjectHostLocations({ current, locations, paths, enabled, setup
           else setPending({ action: 'clone', label: 'Clone', trigger, detail: destination.trim(),
             args: { ...args, url: cloneUrl.trim(), destination: destination.trim() } });
         }}>
-          {step === 'existing' ? <>
-            <div className="fr-row"><span>Kind</span>
-              <SettingsPicker label="Kind" display={projectKind === 'git' ? 'Git repo' : 'Folder'} editable={canAdd}
-                options={[
-                  { label: 'Git repo', checked: projectKind === 'git', action: () => setProjectKind('git') },
-                  { label: 'Folder', checked: projectKind === 'folder', action: () => setProjectKind('folder') },
-                ]} />
-            </div>
-            <div className="fm-project-host-actions">
-              <code aria-label="Folder">{path}</code>
-              <button type="button" className="fm-overlay-control" disabled={!canAdd} onClick={() => void chooseFolder()}>Browse folder</button>
-            </div>
-          </> : <div className="fm-project-clone-fields">
-            <input className="fm-setting-field" aria-label="Repository URL" placeholder="Repository URL" value={cloneUrl} required
-              onChange={event => setCloneUrl(event.target.value)} />
-            <input className="fm-setting-field" aria-label="Destination" placeholder="/destination/on/host" value={destination} required
-              onChange={event => setDestination(event.target.value)} />
-          </div>}
-          <div className="fm-project-host-actions">
-            <button type="button" className="fm-overlay-control" disabled={picking} onClick={resetStep}>Back</button>
-            <button type="submit" className="fm-overlay-control" disabled={!canAdd || !ready}>
-              {step === 'existing' ? 'Add project' : 'Clone'}</button>
-          </div>
-        </form> : <div className="fm-project-host-form fm-project-host-choices">
-          {supports('setupExistingFolder') && <button type="button" className="fm-overlay-control"
-            disabled={!canAdd || !canBrowse} onClick={() => void chooseFolder()}><FolderOpen aria-hidden />Browse folder</button>}
-          <small>Other ways to add</small>
-          <div>
-            {supports('clone') && <button type="button" className="fm-overlay-control"
-              disabled={!canAdd || !canClone} onClick={() => setStep('clone')}><DownloadSimple aria-hidden />Clone from URL</button>}
-            {canPlan && <button type="button" className="fm-overlay-control" disabled={!canAdd}
-              onClick={() => setStep('planned')}><Plus aria-hidden />Add host placeholder</button>}
-          </div>
-        </div>}
-        {problem && <p role="alert" className="fm-settings-error">{problem}</p>}
-      </>}
-    </div>}
+        {step === 'existing' ? <div data-wide="">
+          <SettingsRow label="Kind"><SettingsPicker label="Kind" display={projectKind === 'git' ? 'Git repo' : 'Folder'} editable={canAdd} options={[
+            { label: 'Git repo', checked: projectKind === 'git', action: () => setProjectKind('git') },
+            { label: 'Folder', checked: projectKind === 'folder', action: () => setProjectKind('folder') },
+          ]} /></SettingsRow>
+          <SettingsRow label="Folder" description={<code>{path}</code>}>
+            <SettingsButton disabled={!canAdd} onClick={() => void chooseFolder()}>Browse folder</SettingsButton></SettingsRow>
+        </div> : <>
+          <SettingsField width="wide" label="Repository URL" placeholder="Repository URL" value={cloneUrl} required onChange={event => setCloneUrl(event.target.value)} />
+          <SettingsField width="wide" label="Destination" placeholder="/destination/on/host" value={destination} required onChange={event => setDestination(event.target.value)} />
+        </>}
+      </SettingsForm> : <SettingsRow label="Where it comes from"><SettingsControls>
+        {supports('setupExistingFolder') && <SettingsButton icon={<FolderOpen aria-hidden />} disabled={!canAdd || !canBrowse}
+          onClick={() => void chooseFolder()}>Browse folder</SettingsButton>}
+        {supports('clone') && <SettingsButton icon={<DownloadSimple aria-hidden />} disabled={!canAdd || !canClone}
+          onClick={() => setStep('clone')}>Clone from URL</SettingsButton>}
+        {canPlan && <SettingsButton icon={<Plus aria-hidden />} disabled={!canAdd} onClick={() => setStep('planned')}>Add host placeholder</SettingsButton>}
+      </SettingsControls></SettingsRow>}
+      {problem && <SettingsNote tone="error">{problem}</SettingsNote>}
+    </div>)}
     {pending && <ActionConfirm pending={{ action: { label: pending.label }, title: pending.detail, trigger: pending.trigger, cancelLabel: 'Cancel' }}
       destructive={pending.action === 'delete'} onClose={() => { setPending(undefined); pending.trigger.focus(); }} onConfirm={() => {
         setPending(undefined);

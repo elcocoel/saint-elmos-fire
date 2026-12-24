@@ -4,7 +4,8 @@ from importlib.util import find_spec
 
 from fire_engine.homes.chat import page_of
 from fire_engine.homes.client import HomeClient
-from fire_engine.world_home import COMMANDS_BY_HOME, chat_entities
+from fire_engine.app_catalogue import APPS
+from fire_engine.world_home import chat_entities
 from saint_elmo_kit.host import Host
 
 THREAD = "0390e8ad-889b-4581-b39c-b8e1383c00b8"
@@ -16,8 +17,8 @@ STAMP = "2026-11-26T14:37:00.000Z"
 
 
 def test_world_offers_nod_commands_without_inventing_session_mutations():
-    assert {"chats.send", "chats.stop", "chats.approve", "chats.history"} <= COMMANDS_BY_HOME.get("nod", set())
-    assert not {"chats.start", "chats.rename", "queue.move"} & COMMANDS_BY_HOME["nod"]
+    assert {"chats.send", "chats.stop", "chats.approve", "chats.history"} <= APPS["nod"].commands
+    assert not {"chats.start", "chats.rename", "queue.move"} & APPS["nod"].commands
 
 
 def test_nod_mirrors_native_ids_streams_and_card_and_binds_answer_to_the_card():
@@ -128,15 +129,12 @@ def test_apps_group_native_variants_and_preserve_catalogue_state_without_credent
     assert "secret" not in repr(groups)
 
 
-def test_nod_chat_uses_the_hosted_thread_kind():
+def test_nods_chat_is_in_the_chat_panel():
     import json
     from pathlib import Path
 
-    root = Path(__file__).resolve().parents[2]
-    with (root / "packages/saint-elmo-contract/world/homes/nod/chat.json").open() as file:
-        description = json.load(file)
-    assert (description["section"], description["kind"]) == ("chat", "thread")
-    assert not {"inbox", "composer"} & description.keys()
+    sections = json.loads((Path(__file__).resolve().parents[1] / "connections/nod/sections.json").read_text())
+    assert [(row["id"], row["view"]) for row in sections if row["id"] == "chat"] == [("chat", "workspace-tree")]
 
 
 def test_nod_schedule_projection_preserves_order_details_and_revision():
@@ -203,11 +201,30 @@ def test_nod_usage_preserves_native_budget_and_statement_order():
                           "models": [{"model": "test-model", "provider": "compatible", "billing": "api"}],
                           "actions": [{"label": "Read the notes"}]}]}
     rows = list(usage_rows(trust, {}, {}, {}))
-    assert [name for name, _ in rows] == ["month", "activity:turn-one"]
+    assert [name for name, _ in rows] == ["overview", "activity:turn-one"]
     assert rows[0][1]["metrics"][1]["display"] == "No monthly limit"
+    assert rows[0][1]["metrics"][0] == {"id": "spent", "name": "API spending in November", "value": 0, "unit": "USD"}
+    assert rows[0][1]["activity"] == [{"date": "2026-11-01", "count": 0}] and rows[0][1]["activityUnit"] == "USD"
     assert rows[1][1]["metrics"][1]["display"] == "test-model"
     assert rows[1][1]["metrics"][1]["machineValue"] is True
     assert rows[1][1]["metrics"][-1]["display"] == "Read the notes"
+
+
+def test_nod_limit_and_work_take_fires_shape():
+    from connections.nod.usage import counted, plan_limits, usage_rows
+
+    month = {"start": "2026-11-01T00:00:00.000Z", "timeZone": "Europe/Lisbon", "days": 30, "spentUsd": 5, "daily": [5]}
+    assert plan_limits({"month": month, "limit": None}) is None
+    found = plan_limits({"month": month, "limit": {"monthlyUsd": 20, "reached": False}})
+    assert (found["provider"], found["name"], found["session"], found["weekly"]) == ("nod", "Nod", None, None)
+    assert found["monthly"] == {"usedPercent": 25.0, "windowMinutes": 43200, "resetsAt": 1796083200000, "resetDescription": None}
+    work = {"input": 2, "output": 1, "agentUsd": 0, "otherUsd": 0, "models": ["local"], "pricingSignatures": [None]}
+    assert counted(work) == {"inputTokens": 2, "outputTokens": 1, "otherUsd": 0}
+    assert counted({**work, "pricingSignatures": ["known"]})["agentUsd"] == 0
+    rows = dict(usage_rows(None, {"lanes": {"chat": work, "schedule": work}}, {}, {}))
+    assert list(rows) == ["totals", "lanes:chat", "lanes:schedule"]
+    assert {item["id"]: item["value"] for item in rows["totals"]["metrics"]} == {
+        "tokens": 6, "inputTokens": 4, "outputTokens": 2, "otherUsd": 0}
 
 
 def test_nod_settings_allowlist_excludes_credentials_and_revision_guards_writes():
@@ -307,7 +324,7 @@ def test_nod_rules_still_project_the_owner_preferences_without_write_commands():
         "Keep replies short.",
     ]
     assert not {"settings.nod.createRule", "settings.nod.editRule", "settings.nod.deleteRule",
-                "automations.nod.create", "automations.nod.forecast"} & COMMANDS_BY_HOME["nod"]
+                "automations.nod.create", "automations.nod.forecast"} & APPS["nod"].commands
 
 
 def test_nod_schedule_timing_translates_calendar_values_and_rejects_clock_changes():

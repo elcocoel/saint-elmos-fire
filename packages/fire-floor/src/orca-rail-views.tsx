@@ -34,7 +34,7 @@ import { asCategories, fieldsFromApp, useAppSettingsDescription } from '@elmo/si
 const SettingsFormView = lazy(() => import('@elmo/side-pane/SettingsFormView').then(m => ({ default: m.SettingsFormView })));
 
 /** A connected app's settings in the rail: its shipped form, or its own list read from the installed app. */
-function AppSettingsFormView({ description, ...props }: HomeSectionViewProps & { description: SettingsDescription }) {
+function AppSettingsFormView({ description, page: _, ...props }: HomeSectionViewProps & { description: SettingsDescription }) {
   const { description: spec } = useAppSettingsDescription(props.home.id, description, props.home.state === 'connected');
   return spec ? <Suspense fallback={null}><SettingsFormView {...props} description={fieldsFromApp(description) ? asCategories(spec) : spec} /></Suspense> : null;
 }
@@ -56,7 +56,8 @@ function describedViews(home: string) {
     if (description.kind === 'list-with-details' && import.meta.env?.VITE_FIRE_LIST_DETAILS !== 'off') {
       return [[description.section, Object.assign(
         (props: HomeSectionViewProps) => <ListWithDetailsView {...props} description={description} actionDialogs={actionDialogs} />,
-        { ownsHeader: true as const, ...(description.detail.placement === 'center' && { centerDetail: true as const }) },
+        { ownsHeader: true as const, ...(description.placement === 'page' ? { page: true as const }
+          : description.detail.placement === 'center' && { centerDetail: true as const }) },
       )] as const];
     }
     if (description.kind === 'gallery') {
@@ -97,13 +98,14 @@ function describedViews(home: string) {
       // Every setting the app lists has a row; what Fire also sets keeps Fire's value inside Fire.
       return [[description.section, Object.assign(
         (props: HomeSectionViewProps) => <AppSettingsFormView {...props} description={description} />,
-        { ownsHeader: true as const, centerDetail: true as const },
+        { ownsHeader: true as const, centerDetail: true as const, form: description },
       )] as const];
     }
     if (description.kind === 'board' && import.meta.env?.VITE_FIRE_BOARD !== 'off') {
       return [[description.section, Object.assign(
         (props: HomeSectionViewProps) => <Suspense fallback={null}><BoardView {...props} description={description} /></Suspense>,
-        { ownsHeader: true as const, centerDetail: true as const, centerSurface: true as const },
+        { ownsHeader: true as const, ...(description.placement === 'page' ? { page: true as const }
+          : { centerDetail: true as const, centerSurface: true as const }) },
       )] as const];
     }
     if (description.kind === 'tree' && isDirectoryTree(description)) {
@@ -279,19 +281,10 @@ const PI_VIEWS: Readonly<Record<string, WorldSectionSpec>> = {
 };
 
 const HERMES_VIEWS: Readonly<Record<string, WorldSectionSpec>> = {
-  'hermes.sessions': {
-    kinds: ['vaultRecord'], groups: { vaultRecord: 'Sessions' }, families: ['history'],
-    empty: 'No saved Hermes sessions.',
-  },
   'hermes.profiles': {
     kinds: ['workspace'], groups: { workspace: 'Profiles' }, families: ['workspaces'],
     selectRows: (items) => items.filter(({ entity }) => entity.kind === 'profile'),
     empty: 'No Hermes profiles are available.',
-  },
-  'hermes.projects': {
-    kinds: ['project'], groups: { project: 'Projects' }, families: ['workspaces'],
-    selectRows: (items) => items.filter(({ entity }) => entity.id !== 'hermes~x-fire-groups:hermes'),
-    empty: 'No Hermes projects are available.',
   },
   'hermes.schedules': {
     kinds: ['automation'], groups: { automation: 'Scheduled jobs' }, families: ['automations'],

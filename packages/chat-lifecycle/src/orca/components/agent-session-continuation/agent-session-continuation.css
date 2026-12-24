@@ -19,8 +19,9 @@
   color: var(--text-tertiary);
   cursor: pointer;
 }
-.fm-handoff-trigger:hover:not(:disabled) { background: var(--tint); color: var(--text-primary); }
+.fm-handoff-trigger:hover:not(:disabled, [aria-disabled='true']) { background: var(--tint); color: var(--text-primary); }
 .fm-handoff-trigger:disabled { cursor: progress; }
+.fm-handoff-trigger[aria-disabled='true'] { opacity: var(--opacity-muted); cursor: default; }
 .fm-handoff-trigger svg { width: var(--icon-menu); height: var(--icon-menu); }
 .fm-handoff-trigger:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
 

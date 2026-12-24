@@ -93,10 +93,12 @@ export function useOrcaQueuedMessages(args: {
   queue: ChatQueue;
   /** A turn is running, whoever started it. */
   isWorking: boolean;
+  /** The chat's app takes words into its running turn. */
+  appSteers?: boolean;
   actions: OrcaQueueActions;
 }): OrcaQueuedMessagesController {
-  const { enabled, queue, isWorking, actions } = args;
-  const projected = useMemo(() => queuedCardsOf(queue, isWorking), [queue, isWorking]);
+  const { enabled, queue, isWorking, appSteers = true, actions } = args;
+  const projected = useMemo(() => queuedCardsOf(queue, isWorking, appSteers), [queue, isWorking, appSteers]);
   const actionsRef = useRef(actions);
   actionsRef.current = actions;
   const notice = useCallback((text: string) => actionsRef.current.notice?.(text), []);

@@ -3,6 +3,14 @@
   "provider": "hermes",
   "version": "0.23.2",
   "nativeContract": "apps/shared/src/gateway-contract.openrpc.json",
+  "offers": {
+    "startedByName": true,
+    "rows": ["artifact", "automation", "automationBlueprint", "capability", "capabilityListing", "kanbanBoard",
+      "kanbanCard", "messagingPlatform", "profile", "project", "projectTreeNode", "sessionNavigationNode",
+      "settingsForm", "settingsScope", "usageReport", "vaultRecord", "workspace"],
+    "chatRows": [],
+    "traits": ["accountIds", "itemIdsByChat", "queuedIdsByChat", "searchesRecords", "searchesCapabilities", "mcpByProfile"]
+  },
   "families": {
     "homes": {
       "entities": ["Home"],
@@ -15,11 +23,11 @@
     },
     "chats": {
       "entities": ["Chat", "ProviderConversation", "ChatOptions", "Turn", "Item", "Request", "QueuedMessage", "ChildWork"],
-      "commands": ["chats.start", "chats.send", "chats.stop", "chats.approve", "chats.setOption", "chats.options",
+      "commands": ["chats.start", "chats.send", "chats.stop", "chats.approve", "chats.setOption", "chats.commands", "chats.options",
         "chats.history", "queue.remove", "queue.resume", "attachments.readImage"],
       "events": ["GET /api/world/events"],
-      "source": ["ACP session/list, session/new, session/load, session/prompt, session/cancel", "ACP session/update and session/request_permission", "Hermes state.db delegate lineage"],
-      "later": ["Canonical admission, replay, guards and queue semantics", "Non-ACP chat adoption and writer eligibility", "Clarification, approve-all, same-session approval, forks and archive", "Native delegate watches and resumable spawn trees"]
+      "source": ["hermes-gateway-v1 session.create, session.resume, session.mutate, session.transcript, session.interrupt, session.steer", "hermes-gateway-v1 prompt.submit, prompt.cancel, prompt.replace_queued, prompt.resume_queue, approval.respond, clarify.respond", "ACP session/list, session/new, session/load, session/prompt, session/cancel, session/update and session/request_permission, for a Hermes without a gateway", "Hermes state.db: every chat and delegate lineage"],
+      "later": ["Approve-all and forks", "Resumable spawn trees"]
     },
     "history": {
       "entities": ["VaultRecord", "SessionNavigationNode"],

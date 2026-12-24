@@ -47,11 +47,13 @@ import { crewLine, liveCrewLine, liveCrewRows, managerOf, useCrew, type CrewRow 
 import { ORCA_HOME, usePickedHome, type Home, type HomeSection } from '@elmo/orca-client/homes';
 import { SectionGlyph } from './HomeSections';
 import { useNotOffered, useOffers } from '@elmo/orca-client/offers';
+import { readOlder, useOlderByWords, useOlderOnScroll } from '@elmo/orca-client/older-chats';
 import { workspaceCommand, type WorkspaceField } from '@elmo/orca-client/workspace-api';
 import { WorkspaceBand, WorkspaceControls, WorkspaceEditor, WorkspaceMenuItems, WorkspacePalette } from './WorkspaceSidebarControls';
 import { WorkspaceNavigatorAction, type WorkspaceNavigatorDescription } from './WorkspaceNavigatorAction';
 import { invokeViewCommand } from './view-command';
 import { readField } from './list-with-details';
+import { LeavePageContext } from './leave-page';
 import { browseWorkspaces, groupWorkspaces, moveVisit, recordVisit, type VisitHistory, type WorkspaceEntry, type WorkspaceShortcut } from './workspace-sidebar';
 import { surfaceActions } from '@elmo/surface/actions';
 import { beginChange, provideView, runCommand } from '@elmo/surface/commands';
@@ -342,12 +344,24 @@ function ChatRowView({
 }) {
   const lifecycle = useChatLifecycle();
   const openBeside = useOpenBeside();
+  const leavePage = useContext(LeavePageContext);
   const state = rowState(chat);
   const where = placeOf(chat);
   // A hidden chat in Now (it needs you) is brought back by a click, never dragged into a pane while hidden.
   const hiddenHere = chat.inHiddenFold === true;
   const rowRef = useRef<HTMLButtonElement | null>(null);
   const rename = useChatRename({ sessionId: chat.sessionId, title: chat.title, owner: rowRef, enabled: chat.selectable && !hiddenHere });
+  // One function for as long as the field is there: a new one at each letter would select what was typed before it.
+  const { setRenameInputElement } = rename;
+  const renameField = useCallback((input: HTMLInputElement | null) => {
+    // A title longer than the row opens showing its start, all of it selected (a forward selection would
+    // scroll the field to the title's end).
+    if (input) input.select = () => {
+      input.setSelectionRange(0, input.value.length, 'backward');
+      input.scrollLeft = 0;
+    };
+    setRenameInputElement(input);
+  }, [setRenameInputElement]);
   const title = useMemo(() => chat.tab ? chatTitleText(rename.shownTitle) : rename.shownTitle, [chat.tab, rename.shownTitle]);
   const { glyph: agentGlyph, contextTitle } = useChatRowGlyph({ sessionId: chat.sessionId, agent: chat.agent, chat }, rowRef);
   // An Orca bot's chat: Orca's house for its Home Chat, a speech bubble for a side chat (BotChatOriginIcon).
@@ -369,15 +383,7 @@ function ChatRowView({
           {lines ? <CrewLinesMark lines={lines} depth={depth} /> : null}
           {glyph}
           <input
-            ref={(input) => {
-              // A title longer than the row opens showing its start, all of it selected (a forward selection would
-              // scroll the field to the title's end).
-              if (input) input.select = () => {
-                input.setSelectionRange(0, input.value.length, 'backward');
-                input.scrollLeft = 0;
-              };
-              rename.setRenameInputElement(input);
-            }}
+            ref={renameField}
             type="text"
             className="fm-rename-input"
             data-row-rename-input="true"
@@ -431,7 +437,8 @@ function ChatRowView({
       onClick={(event) => {
         event.currentTarget.blur(); // a held Space goes to push-to-talk, never to this row
         if (chat.selectable && hiddenHere) lifecycle?.show?.(chat.sessionId);
-        else if (chat.selectable && !current) onSelect(chat.sessionId);
+        else if (current) leavePage(true);
+        else if (chat.selectable) onSelect(chat.sessionId);
       }}
       // The row's menu (Hide, then "Stop and close"), as a pane tab's right-click
       onContextMenu={(event) => {
@@ -733,6 +740,7 @@ export function OrcaPanel({
   onOpenInWorkspace,
   onOpenAgentTerminal,
   orcaOrder = false,
+  filterAsked = 0,
 }: {
   tree: OrcaTree | null;
   error: string | null;
@@ -758,7 +766,11 @@ export function OrcaPanel({
   /** Orca's home panel drawn from Orca's organizer (Settings › Sidebar, "Orca's organization"): Orca's
    *  order, nesting, folds and visibility, workspace cards holding their chats. Off: the panel as it was. */
   orcaOrder?: boolean;
+  /** How often the rail's Search asked for the filter: each time it takes the keys (0: it isn't Search that is open). */
+  filterAsked?: number;
 }) {
+  const filterField = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (filterAsked) filterField.current?.focus(); }, [filterAsked]);
   const [filterQuery, setQuery] = useState('');
   const query = projectNavigation ? '' : filterQuery;
   // Per-app memory: the folds (sections, workspaces opened or closed by hand, "earlier") are kept per app
@@ -808,8 +820,10 @@ export function OrcaPanel({
   const onSelectNow = useRef(onSelect);
   onSelectNow.current = onSelect;
   const selectChat = useCallback((sessionId: string) => onSelectNow.current(sessionId), []);
+  const leavePage = useContext(LeavePageContext);
   const chats = useMemo(() => allChats(tree), [tree]);
-  const shown = useMemo(() => withTheirChat(chats.filter((c) => matchesFilter(c, query))), [chats, query]);
+  const { found, looking } = useOlderByWords(home, query);
+  const shown = useMemo(() => withTheirChat(chats.filter((c) => matchesFilter(c, query) || found.has(c.sessionId))), [chats, query, found]);
   const filtering = query.trim() !== '';
   const sidebar = home === ORCA_HOME && workspacePanel ? tree?.sidebar : undefined;
   // With Orca's organization on, Orca's own code (packages/orca-sidebar) plans the rows from the shipped reads;
@@ -1243,11 +1257,12 @@ export function OrcaPanel({
     click: (workspace, open, selected) => {
       const entry = sidebar && entries.find((row) => row.workspace.id === workspace.id);
       if (entry && !selected) void activate(entry);
-      else foldWorkspace(workspace.id, !open);
+      else if (!leavePage()) foldWorkspace(workspace.id, !open);
     },
     select: (workspace, selected) => {
       const entry = sidebar && entries.find((row) => row.workspace.id === workspace.id);
       if (entry && !selected) void activate(entry);
+      else leavePage();
     },
     toggle: (id, open) => foldWorkspace(id, !open),
     foldChildren: (key, open) => setGroupOpen([key], open),
@@ -1305,11 +1320,17 @@ export function OrcaPanel({
     else openBotHome(bot.id);
   }, [openBot, openBotHome]);
   const [openSubFolds, setOpenSubFolds] = useState<ReadonlySet<string>>(() => new Set());
-  const toggleSubFold = useCallback((key: string) => setOpenSubFolds((was) => {
-    const next = new Set(was);
-    if (!next.delete(key)) next.add(key);
-    return next;
-  }), []);
+  const openSubFoldsNow = useRef(openSubFolds);
+  openSubFoldsNow.current = openSubFolds;
+  const toggleSubFold = useCallback((key: string) => {
+    if (key.startsWith('closed:') && !openSubFoldsNow.current.has(key)) void readOlder(home);
+    setOpenSubFolds((was) => {
+      const next = new Set(was);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }, [home]);
+  useOlderOnScroll(home, bodyRef, useMemo(() => ({ tree, folds, openSubFolds, query }), [tree, folds, openSubFolds, query]));
 
   // The field ends a search as Orca's sidebar search (its palette) does: Escape takes the query away and
   // gives focus back to where it was (use-worktree-jump-palette-selection-lifecycle.ts @ ccd4592); an Escape that ends an
@@ -1403,7 +1424,7 @@ export function OrcaPanel({
     <div key="now" className="fm-section" id="fm-section-now">
       <SectionHead
         title="Now"
-        count={`${need ? `${need} need you · ` : ''}${live.length}`}
+        count={`${need ? `${need} ${need === 1 ? 'needs' : 'need'} you · ` : ''}${live.length}`}
         open={nowOpen}
         onToggle={() => setFolded((f) => toggleIn(f, 'now'))}
       />
@@ -1435,7 +1456,8 @@ export function OrcaPanel({
         data-depth={depth}
         style={depthStyle(depth)}
         aria-expanded={open}
-        onClick={() => setEarlierOpen((s) => toggleIn(s, id))}
+        data-older-fold=""
+        onClick={() => { if (!open) void readOlder(home); setEarlierOpen((s) => toggleIn(s, id)); }}
       >
         <Caret />
         <span className="fm-label">{earlier.length} earlier</span>
@@ -2081,6 +2103,7 @@ export function OrcaPanel({
       ) : null}
       {agentsBody ? null : <div className="fm-filter">
         <input
+          ref={filterField}
           type="search"
           value={query}
           placeholder="Filter chats"
@@ -2114,7 +2137,8 @@ export function OrcaPanel({
           <div className="fm-empty" role="status">
             <p className="fm-empty__title">No app is connected</p>
             {available.map((home) => <BuiltInRow key={home.id} home={home} onDone={() => {}} quiet />)}
-            <p className="fm-empty__hint">{available.length ? 'Another app? Use the + on the rail.' : 'Connect one with the + on the rail.'}</p>
+            {/* The + has the same rows as here; Setup also has the apps that aren't on this machine. */}
+            <p className="fm-empty__hint">{available.length ? 'Another app? Use Setup on the rail.' : 'Connect one with Setup on the rail.'}</p>
           </div>
         ) : error && !tree ? (
           <div className="fm-row fm-row--muted" role="status"><span className="fm-label" title={error}>{error}</span></div>
@@ -2133,6 +2157,8 @@ export function OrcaPanel({
         ) : agentsBody && agentsRow ? (
           <OrcaAgentsBody plan={plan!.agents!} query={agentsQuery} setQuery={setAgentsQuery} row={agentsRow} actions={agentsActions}
             toggleGroup={(key) => setAgentsFolded((previous) => toggleIn(previous, key))} />
+        ) : filtering && shown.length === 0 && looking ? (
+          <div className="fm-row fm-row--muted" role="status"><span className="fm-label">Searching…</span></div>
         ) : filtering && shown.length === 0 ? (
           // Orca's empty state for a search that finds nothing (worktree-jump-palette-empty-state.ts @
           // ccd4592: its title as is; its hint names what this field matches), in place of an empty Now.

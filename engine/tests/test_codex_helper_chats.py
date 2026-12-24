@@ -1,11 +1,17 @@
 """Codex's own helpers (guardian reviews, reviews, memory runs) and Orca's naming and dictation runs are no rows of the list: not at
 first, not a thousand of them ahead of the user's chats, and not as one starts. An agent a chat started has its row under that chat,
-whichever of the two is read first, and none when that chat isn't in the list. The made-up Codex says as little as the real one: who began a thread is only in the thread's own file."""
+whichever of the two is read first, and none when that chat isn't in the list. The made-up
+Codex says as little as the real one: who began a thread is only in the thread's own file, and in Codex's table of threads."""
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
+import sqlite3
 import uuid
+from pathlib import Path
+
+import pytest
 
 from fire_engine.connections import Library
 from fire_engine.homes.layers import Layers
@@ -40,6 +46,15 @@ class Threads:
         self.save()
         path.write_text(json.dumps({"type": "session_meta", "payload": {"id": ident, "cwd": str(path.parents[5]), **(said or {"source": "vscode"})}}) + "\n")
         return ident
+
+    def compress(self, ident, thread_source=None):
+        """As Codex does it a week after a thread's last use. ``thread_source``: what its table of threads keeps of the first line."""
+        path = next(Path(row["path"]) for row in self.rows if row["id"] == ident)
+        path.unlink()
+        Path(f"{path}.zst").write_bytes(b"\x28\xb5\x2f\xfd")
+        with contextlib.closing(sqlite3.connect(self.folder.parents[3] / "state_5.sqlite")) as table, table:
+            table.execute("CREATE TABLE IF NOT EXISTS threads (id TEXT PRIMARY KEY, thread_source TEXT)")
+            table.execute("INSERT INTO threads VALUES (?, ?)", (ident, thread_source))
 
     def save(self):
         self.rows.sort(key=lambda row: -row["updatedAt"])
@@ -155,3 +170,36 @@ def test_a_helper_leaves_the_rows_with_its_chat():
 
     assert left(("chat", None), ("tests", "chat"), ("one test", "tests")) == ["chat", "tests", "one test"]
     assert left(("other", None), ("tests", "chat"), ("one test", "tests")) == ["other"], "closed or gone: and what hangs under it"
+
+
+@pytest.mark.parametrize("table", [True, False])
+def test_threads_codex_has_compressed(root, table):  # noqa: F811
+    threads = Threads(root)
+    threads.begin("Plan the tour")
+    mine = threads.begin("A subagent the user went on with", source=SPAWN)
+    its = threads.begin("Run the tests", source=SPAWN)
+    alone = threads.begin("Of a chat that is gone", source=spawned("gone"))
+    guardian = threads.begin("Guardian review", source={"subAgent": {"other": "guardian"}})
+    renamed = threads.begin("Consolidate", source="vscode")
+    for ident, word in ((mine, "user"), (its, "subagent"), (alone, None), (guardian, "guardian_review"), (renamed, "memory_consolidation")):
+        threads.compress(ident, word)
+    if not table:
+        (threads.folder.parents[3] / "state_5.sqlite").unlink()
+    library = Library(root, shipped=_shipped("codex", _program(root, "codex", "fake_codex.py")))
+    assert library.connect("codex")[0] == 200
+    _with_env(root, "codex", HOME=str(root), FAKE_CODEX_THREADS=str(threads.file))
+    homes = Homes(root, root / "engine-state", tick_s=0.05)
+
+    async def run():
+        await homes.start()
+        try:
+            want = {"Plan the tour", "A subagent the user went on with", "Plan the tour > Run the tests"} if table else {
+                # Nothing says who went on with them: no chat of the user is hidden for that. A guardian's is none.
+                "Plan the tour", "A subagent the user went on with", "Run the tests", "Of a chat that is gone", "Consolidate"}
+            await _until(lambda: homes.connected("codex") and set(_titles(homes)) >= want, 20, "the list")
+            await asyncio.sleep(0.5)
+            assert set(_titles(homes)) == want
+        finally:
+            await homes.close()
+
+    asyncio.run(asyncio.wait_for(run(), 60))

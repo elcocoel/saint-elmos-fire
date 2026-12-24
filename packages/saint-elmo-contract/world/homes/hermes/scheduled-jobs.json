@@ -69,12 +69,16 @@
       "id": "create", "label": "New cron", "command": "automations.schedule", "slot": "header", "icon": "add",
       "target": {"kind": "none"}, "onResult": "refresh",
       "form": {
-        "submitLabel": "Create job",
+        "uses": "automation", "submitLabel": "Create job",
         "fields": [
           {"id": "profile", "kind": "select", "label": "Profile", "required": true,
             "source": {"entity": "workspace", "label": "name", "value": "id", "where": {"field": "kind", "equals": "profile"}}},
           {"id": "name", "kind": "text", "label": "Name", "required": true},
-          {"id": "schedule", "kind": "text", "label": "Schedule", "required": true, "placeholder": "0 9 * * 1-5"},
+          {"id": "frequency", "kind": "select", "label": "Repeats", "required": true, "default": "weekdays", "options": [{"label": "Every hour", "value": "hourly"}, {"label": "Every day", "value": "daily"}, {"label": "Weekdays", "value": "weekdays"}, {"label": "Every week", "value": "weekly"}, {"label": "Cron expression", "value": "custom"}]},
+          {"id": "weekDay", "kind": "select", "label": "Day", "required": true, "default": "1", "when": {"field": "frequency", "in": ["weekly"]}, "options": [{"label": "Monday", "value": "1"}, {"label": "Tuesday", "value": "2"}, {"label": "Wednesday", "value": "3"}, {"label": "Thursday", "value": "4"}, {"label": "Friday", "value": "5"}, {"label": "Saturday", "value": "6"}, {"label": "Sunday", "value": "0"}]},
+          {"id": "clock", "kind": "clock", "label": "Time", "required": true, "default": "09:00", "when": {"field": "frequency", "in": ["daily", "weekdays", "weekly"]}},
+          {"id": "minute", "kind": "select", "label": "Minute", "required": true, "default": "0", "when": {"field": "frequency", "in": ["hourly"]}, "range": {"min": 0, "max": 59}},
+          {"id": "cron", "kind": "text", "label": "Cron expression", "required": true, "placeholder": "0 9 * * 1-5", "when": {"field": "frequency", "in": ["custom"]}, "help": "Or every 2h, every monday 9am, in 30m."},
           {"id": "prompt", "kind": "textarea", "label": "Prompt", "required": true},
           {"id": "paused", "kind": "checkbox", "label": "Create paused"}
         ]
@@ -84,7 +88,7 @@
       "id": "blueprint", "label": "New cron", "command": "automations.instantiate", "slot": "row",
       "target": {"kind": "row"}, "onResult": "refresh",
       "form": {
-        "submitLabel": "Create job",
+        "uses": "automation", "submitLabel": "Create job",
         "rowFields": {"field": "fields", "argument": "values"},
         "fields": [{"id": "paused", "kind": "checkbox", "label": "Create paused"}]
       }

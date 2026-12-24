@@ -218,14 +218,14 @@ def home_event(home: str, resource: str, before: dict | None, summary: dict, seq
     identity = sequence
     if now == "blocked" and was != "blocked":
         kind = "needsInput"
-    elif now == "done" and (was in ("working", "blocked", "waiting") or was != "done" and outcome == "failed"):
+    elif now == "done" and (was in ("working", "blocked", "waiting") or was != "done" and outcome == "failure"):
         if isinstance(ending, dict) and ending != (before.get("_meta") or {}).get("saint-elmo/lastTurn"):
             kind = {"complete": "finished", "error": "error"}.get(ending.get("state"))
             identity = ending.get("id") or sequence
             if not kind:
                 return None
         else:
-            kind = "error" if outcome == "failed" else "finished"
+            kind = "error" if outcome == "failure" else "finished"
     else:
         return None
     tree = meta.get("saint-elmo/tree")

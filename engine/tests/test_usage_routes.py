@@ -111,25 +111,27 @@ def test_a_missing_or_newer_provider_never_breaks_the_view():
 # ── the meter: Orca's cache, read cheaply ───────────────────────────────────
 
 
-def test_published_usage_updates_while_list_only_homes_share_one_sample():
-    calls = 0
+def test_published_usage_and_a_connected_app_s_limits_are_one_strip():
+    """Orca's own reading of a provider stands; an app's shows where Orca has none, and says which app it came from."""
+    week = {"usedPercent": 40.0, "windowMinutes": 10080, "resetsAt": None, "resetDescription": None}
+    asked = []
 
-    async def accounts():
-        nonlocal calls
-        calls += 1
-        return [{"rateLimits": {"fixture": {"status": "ok"}}, "readAt": 5}]
+    async def usage(home_id, refresh):
+        asked.append((home_id, refresh))
+        return {"rateLimits": {key: {"provider": key, "session": None, "weekly": week, "updatedAt": 5, "error": None, "status": "ok"}
+                               for key in ("fixture", "codex")}, "configured": {}, "readAt": 5}
 
     async def show():
-        rpc = UsageRpc()
+        rpc, link = UsageRpc(), object()
         orca = SimpleNamespace(rpc=rpc, home=SimpleNamespace(quiet=lambda: False))
-        feed = usage_routes.UsageFeed(orca, SimpleNamespace(account_usage=accounts), lambda: None)
+        feed = usage_routes.UsageFeed(orca, SimpleNamespace(usage_homes=lambda: {"app": link}, home_usage=usage), lambda: None)
         first = usage_routes.usage_view(RECORDED["result"], read_at_ms=1)
-        second = {**first, "readAt": 25}
-        assert feed.view(first)["view"]["readAt"] == 1
-        await feed._task
-        assert feed.view(second)["view"]["rateLimits"]["fixture"] == {"status": "ok"}
-        assert feed.view(second)["view"]["readAt"] == 25
-        assert calls == 1 and rpc.calls == []
+        assert feed.view(first)["view"]["readAt"] == 1  # nothing waits for the app
+        await feed.apps.settled()
+        view = feed.view({**first, "readAt": 25})["view"]
+        assert view["rateLimits"]["fixture"]["weekly"] == week and view["readAt"] == 25
+        assert view["rateLimits"]["codex"] == first["rateLimits"]["codex"] and view["apps"] == {"fixture": "app"}
+        assert asked == [("app", "none")] and rpc.calls == []
         await feed.close()
 
     run(show())

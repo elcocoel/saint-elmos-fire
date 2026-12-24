@@ -34,14 +34,17 @@ async function phone({ late, version, under, chosen = true, box = true, panes = 
   page.setDefaultTimeout(10000);
   const errors = [], sends = [];
   page.on('pageerror', (error) => { if (!/WebSocket is already in CLOSING/.test(error.message)) errors.push(error.message); });
-  const voice = { socket: null, mode: '', say: null, heard: [], flush: null };
+  const voice = { socket: null, mode: '', say: null, heard: [], flush: null, lines: [] };
   await page.routeWebSocket(/\/api\/ws(?:\?|$)/, (ws) => {
     voice.socket = ws;
+    voice.mode = ''; // until this connection's engine says it is ready
+    const line = { chat: new URL(ws.url()).searchParams.get('conversation_id'), sound: 0 };
+    voice.lines.push(line);
     const server = ws.connectToServer();
-    server.onMessage((message) => { const frame = JSON.parse(message); if (frame.event === 'dispatch_state') voice.mode = frame.mode; ws.send(message); });
+    server.onMessage((message) => { const frame = JSON.parse(message); if (frame.event === 'dispatch_state' && voice.socket === ws) voice.mode = frame.mode; ws.send(message); });
     ws.onMessage((message) => {
       const frame = JSON.parse(message);
-      if (frame.event === 'media') return; // written transcripts take the place of the fake microphone's noise
+      if (frame.event === 'media') { line.sound += 1; return; } // written transcripts take the place of the fake microphone's noise
       voice.heard.push(frame);
       if (frame.event === 'text_input') sends.push(frame.text);
       if (frame.event === 'flush' && voice.flush) { // the last words and the end of the dictation, in one go
@@ -640,11 +643,30 @@ try {
     await app.press({ word: 'mode', mode: 'dictation' });
     await wait(() => app.state?.orb.mode === 'dictation', 'dictation');
     if (app.state.orb.state !== 'listening') await app.press({ word: 'orb' });
-    await wait(() => app.state?.orb.state === 'listening', 'it listens');
+    // the ring is on from the press; words can only come once the connection is there and its engine is ready
+    const heard = async (chat, name) => {
+      await wait(() => app.state?.orb.state === 'listening' && it.voice.mode === 'manual', () => `${name}: it listens (${JSON.stringify([app.state?.orb, it.voice.mode])})`);
+      const line = it.voice.lines.at(-1), from = line.sound;
+      await wait(() => line.sound > from + 5, `${name}: the microphone is heard`);
+      assert.equal(line.chat, chat, `${name}: by the chat in front`);
+      return line;
+    };
+    await heard(two, 'the second pane');
+    await tap(0);
+    await here(it, one);
+    await wait(() => it.voice.lines.at(-1).chat === one, 'the voice goes along to the first pane');
+    await heard(one, 'the first pane');
+    await tap(1);
+    await here(it, two);
+    await wait(() => it.voice.lines.at(-1).chat === two, 'and back');
+    const line = await heard(two, 'the second pane again');
     it.voice.say('turn the hall lamp', false, 'p1');
     await wait(() => app.text.includes('turn the hall lamp'), 'the words are in the second chat');
     await tap(0);
     await here(it, one);
+    const from = line.sound;
+    await wait(() => line.sound > from + 20, 'the second chat hears the rest of its sentence');
+    assert.equal(it.voice.lines.at(-1), line, 'on the same connection');
     it.voice.say('turn the hall lamp off', true, 'p1');
     await app.quiet();
     assert.equal(app.text.includes('hall lamp'), false, 'none in the first');
@@ -673,14 +695,21 @@ try {
     assert.match(it.sends.at(-1), /for the first/);
     await it.done();
   }
-  // a pane narrower than the narrowest iPhone keeps today's box; the wide one beside it has the app's
+  // the narrowest pane Fire makes is as wide as the narrowest iPhone, and has the app's box; one narrower still would
+  // keep today's box, with the app's in the wide one beside it
   {
-    const it = await phone({ panes: { chats: [one, two], ratio: 0.2 } });
-    await it.page.locator('[data-tab-group-id][data-focused] .se-composer-textarea').waitFor();
-    await sleep(600);
-    assert.equal(it.app.shown, false, 'no box of the app’s in a narrow pane');
-    const wide = await it.page.evaluate(() => { const { left, width } = [...document.querySelectorAll('[data-tab-group-id]')][1].getBoundingClientRect(); return left + width / 2; });
-    await it.page.touchscreen.tap(wide, 300);
+    const it = await phone({ panes: { chats: [one, two], ratio: 0.2 } }), { page, app } = it;
+    const pane = (nth) => page.evaluate((n) => { const { left, width } = [...document.querySelectorAll('[data-tab-group-id]')][n].getBoundingClientRect(); return { left, width }; }, nth);
+    await here(it, one);
+    const least = await pane(0);
+    assert.equal(least.width, 320, 'the narrowest pane');
+    assert.ok(app.pane.left >= least.left - 1 && app.pane.left + app.pane.width <= least.left + least.width + 1, `the box is in it: ${JSON.stringify([app.pane, least])}`);
+    await page.addStyleTag({ content: ':root { --size-pane-min: 0px !important; }' });
+    await wait(async () => (await pane(0)).width < 320, 'a pane narrower than Fire makes');
+    await wait(() => !app.shown, 'no box of the app’s in a narrower pane');
+    await page.locator('[data-tab-group-id][data-focused] .se-composer-textarea').waitFor();
+    const wide = await pane(1);
+    await page.touchscreen.tap(wide.left + wide.width / 2, 300);
     await here(it, two);
     await it.done();
   }

@@ -78,10 +78,13 @@ def test_the_bridge_serves_hermes_list_from_its_settings_read(monkeypatch, tmp_p
     home.profiles = lambda: {"default": "Default", "witness": "Witness"}
     home.data_root = tmp_path
     home.chats, home.grouped, home.settings_lock, home.settings_schema = {}, False, Lock(), None
+    home.settings_model_lists = {}
     (tmp_path / "profiles/witness").mkdir(parents=True)
     calls = []
 
     async def native(_api, operation, profile, _name, _args, **_):
+        if operation == "models":
+            return {"models": []}
         calls.append((operation, profile))
         return FACTS
 
@@ -90,12 +93,12 @@ def test_the_bridge_serves_hermes_list_from_its_settings_read(monkeypatch, tmp_p
     form = next(row for row in answer["rows"] if row["kind"] == "settingsForm")
     assert form["id"] == "hermes~settings" and [page["label"] for page in form["fields"]["pages"]][0] == "General"
     assert calls == [("settings", "default")]
-    # Values come with the list: the scope rows carry every setting, only Show Reasoning editable.
+    # Values come with the list: the scope rows carry every setting, a value nobody set as Hermes's own.
     answer = run(home.read_inventory(None, {"kinds": ["settingsScope", "settingsForm"]}))
     scope = next(row for row in answer["rows"] if row["kind"] == "settingsScope")
     values = scope["fields"]["values"]
-    assert values["display.show_reasoning"] == {"state": "set", "value": False}
-    assert values["tts.provider"] == {"state": "read-only"}
+    assert values["display.show_reasoning"] == {"state": "unset", "value": False}
+    assert values["tts.provider"]["state"] == "unset"
     assert json.dumps(answer).count('"settingsForm"') == 1
 
 

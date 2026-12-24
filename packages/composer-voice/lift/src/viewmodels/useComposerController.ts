@@ -725,18 +725,20 @@ export function useComposerController({
     const unseenFinal = dictationFinal && dictationFinal.id !== lastDictationIdRef.current
       ? dictationFinal
       : null;
+    // What the final still brings, now: a key pressed between its coming and here has let go of the words shown.
+    const finalWords = unseenFinal && (dictationClaims?.untaken(unseenFinal.utterance ?? '') ?? unseenFinal.text);
     if (!listening || voiceMode !== 'dictation') {
       // The voice went off in the redraw that brought the final of the sentence shown here: its words first. An edit
       // stands, as while listening: only what was said after it is added.
       if (!listening && unseenFinal && (unseenFinal.utterance ?? '') === shownDictationRef.current.utterance) {
-        writeDictation(unseenFinal.utterance ?? '', unseenFinal.text, '', unseenFinal.id);
+        writeDictation(unseenFinal.utterance ?? '', finalWords!, '', unseenFinal.id);
       }
       letGoOfDictation();
       return;
     }
     if (dictationPreview !== settledPreviewRef.current) settledPreviewRef.current = null;
 
-    const transcript = unseenFinal?.text ?? (settledPreviewRef.current ? null : dictationPreview);
+    const transcript = finalWords ?? (settledPreviewRef.current ? null : dictationPreview);
     if (transcript === null) return;
     const utterance = unseenFinal?.utterance ?? dictationClaims?.utterance ?? '';
     const tail = unseenFinal ? '' : dictationClaims?.tentative ?? '';

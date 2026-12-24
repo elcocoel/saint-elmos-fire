@@ -1,21 +1,11 @@
-import { SettingsFoldLabel, SettingsPage, SettingsRow, SettingsSwitchRow } from '@elmo/ui/SettingsPage';
-import { DisclosureSummary } from '@elmo/ui/DisclosureSummary';
+import { SettingsNote, SettingsPage } from '@elmo/ui/settings/parts';
+import { SettingsGroups, type SettingRow } from '@elmo/ui/settings/described';
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Home } from '@elmo/orca-client/homes';
 import { canRequestNotifications, notificationPermission, type Notifications } from './useNotifications';
 import { lines, notificationMachine, type Notice, type NotificationSettings as Settings, type Preset } from './rules';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
-import { SettingsPicker } from '@elmo/side-pane/SettingsPicker';
-import { VolumeSlider } from './VolumeSlider';
 import { AwaySettings } from './AwaySettings';
-import '@elmo/side-pane/settings-form.css';
-import './notification-settings.css';
-
-function Toggle({ label, description, checked, disabled, change }: {
-  label: string; description?: ReactNode; checked: boolean; disabled?: boolean; change: () => void;
-}) {
-  return <SettingsSwitchRow label={label} description={description} checked={checked} disabled={disabled} onToggle={change} />;
-}
 
 type Machine = { id: string; label: string; aliases?: string[] };
 const localMachine = { id: 'local', label: 'This machine' };
@@ -26,8 +16,8 @@ const presets: [Preset, string][] = [
   ['sonar', 'Sonar'], ['blop', 'Blop'], ['ding', 'Ding'], ['clack', 'Clack'], ['beep', 'Beep'],
 ];
 
-export default function NotificationSettings({ notifications, homes, navigation }: {
-  notifications: Notifications; homes: readonly Home[]; navigation: ReactNode;
+export default function NotificationSettings({ notifications, homes }: {
+  notifications: Notifications; homes: readonly Home[]; navigation?: ReactNode;
 }) {
   const { settings, loadError, update, upload, test, recent, address } = notifications;
   const [feedback, setFeedback] = useState('');
@@ -42,7 +32,6 @@ export default function NotificationSettings({ notifications, homes, navigation 
   });
   const [pending, setPending] = useState<{ trigger: HTMLElement; file?: File }>();
   const file = useRef<HTMLInputElement>(null);
-  const soundControl = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let mounted = true;
     void notificationPermission().then(state => { if (mounted) setPermission(state?.permission); }).catch(() => {});
@@ -98,10 +87,8 @@ export default function NotificationSettings({ notifications, homes, navigation 
   }
 
   type SwitchKey = { [K in keyof Settings]-?: Exclude<Settings[K], undefined> extends boolean ? K : never }[keyof Settings];
-  const toggle = (key: SwitchKey, label: string, description?: string) => settings &&
-    <Toggle label={label} description={description} checked={settings[key] === true}
-      disabled={busy || (key !== 'enabled' && !settings.enabled)}
-      change={() => void run(() => update({ [key]: !settings[key] }))} />;
+  const toggle = (key: SwitchKey, name: string, help?: string): SettingRow => ({ kind: 'switch', name, help, on: settings?.[key] === true,
+    off: busy || (key !== 'enabled' && !settings?.enabled), set: on => void run(() => update({ [key]: on })) });
 
   const feed = [...new Map([...backfill, ...recent].map(notice => [notice.id, notice])).values()].map(address)
     .sort((a, b) => b.at - a.at).filter(notice => !dismissed.has(notice.id) && (settings?.notifyHidden || !notice.hidden)).slice(0, 24);
@@ -127,79 +114,61 @@ export default function NotificationSettings({ notifications, homes, navigation 
   }
 
   const off = busy || !settings?.enabled;
-  if (!settings) return <SettingsPage title="Notifications" titleId="fire-notification-heading" navigation={navigation} contentClass="fm-notification-settings">
-    <p role="status">{loadError ? 'Fire couldn’t load its notification settings.' : 'Loading notifications…'}</p>
+  if (!settings) return <SettingsPage title="Notifications" titleId="fire-notification-heading">
+    <SettingsNote live>{loadError ? 'Fire couldn’t load its notification settings.' : 'Loading notifications…'}</SettingsNote>
   </SettingsPage>;
+  const custom = settings.customSound;
   // Three sections, each one card: what Fire tells you about, how it tells you, and which apps may.
   return <>
-    <SettingsPage title="Notifications" titleId="fire-notification-heading" navigation={navigation} contentClass="fm-notification-settings" humanOnly card>
-      {toggle('enabled', 'Enable notifications')}
-      {toggle('finished', 'Agent task complete', 'An agent finishes a turn.')}
-      {toggle('needsInput', 'Agent needs input', 'An agent asks for approval or has a question.')}
-      {toggle('error', 'Agent error', 'An agent runs into an error.')}
-      {toggle('terminalBell', 'Terminal bell', 'A background terminal rings its bell.')}
-      {toggle('notifyHidden', 'Notify about hidden workspaces', 'Also tell you about workspaces you have hidden.')}
-      {toggle('suppressFocused', 'Suppress while focused', 'No banner, sound or voice while Fire is in front.')}
-      {toggle('suppressInView', 'Suppress for chats in view', 'Nothing for a chat you are looking at.')}
-      <details className="fm-notification-fold">
-        <DisclosureSummary><SettingsFoldLabel label="Machines" description="Which machines’ agents can notify you here."
-          value={`${hostChoices.filter(machine => machine.checked).length} of ${hostChoices.length}`} /></DisclosureSummary>
-        {hostChoices.map(machine => <Toggle key={machine.id} label={machine.label}
-          checked={machine.checked} disabled={off}
-          change={() => void run(() => update({ hosts: Object.fromEntries(machine.ids.map(id => [id, !machine.checked])) }))} />)}
-      </details>
-      <details className="fm-notification-fold">
-        <DisclosureSummary><SettingsFoldLabel label="Recent notifications" value={feed.length ? String(feed.length) : 'None'} /></DisclosureSummary>
-        {!feed.length && <p>No notifications.</p>}
-        {feed.map(notice => <SettingsRow key={notice.id} label={notice.message || notice.title || lines[notice.kind]} description={new Date(notice.at).toLocaleTimeString()}>
-          <button type="button" className="fm-overlay-control" aria-label="Dismiss notification" onClick={() => dismiss(notice.id)}>Dismiss</button>
-        </SettingsRow>)}
-      </details>
-    </SettingsPage>
-    <SettingsPage title="How you’re notified" contentClass="fm-notification-settings" humanOnly card>
-      {canRequestNotifications() && toggle('system', 'macOS notifications', permission === 'denied' ? 'Allow Fire in System Settings → Notifications.'
-        : permission === 'notDetermined' ? 'Allow notifications during Fire Setup.'
-        : 'A banner in the system’s notification center.')}
-      {toggle('voice', 'Fire’s voice', 'Fire says what happened.')}
-      {toggle('marks', 'Rail and tab marks', 'A mark on the chat’s tab and in the rail.')}
-      {toggle('sound', 'Play notification sound')}
-      {settings.enabled && settings.sound && <>
-        <SettingsRow label="Notification sound">{() => <div className="fm-notification-sound" ref={soundControl}>
-          <SettingsPicker label="Notification sound" editable={!busy && settings.enabled && settings.sound}
-            display={presets.find(([value]) => value === settings.preset)?.[1] ?? settings.customSound?.name ?? 'System default'}
-            options={[
-              ...presets.map(([value, label]) => ({ label, checked: settings.preset === value,
-                action: () => void run(() => update({ preset: value })) })),
-              ...(settings.customSound ? [{ label: settings.customSound.name, checked: settings.preset === 'custom',
-                action: () => void run(() => update({ preset: 'custom' })) }] : []),
-              { label: settings.customSound ? 'Change custom file' : 'Choose custom file', checked: false, action: () => file.current?.click() },
-            ]} /></div>}</SettingsRow>
-        <SettingsRow label="Sound volume">
-          <div className="fr-choices fm-notification-volume">
-            <VolumeSlider value={draftVolume ?? settings.volume} disabled={busy || !settings.enabled || !settings.sound}
-              change={setDraftVolume} commit={saveVolume} />
-            <output>{draftVolume ?? settings.volume}%</output>
-          </div>
-        </SettingsRow>
-      </>}
-      <SettingsRow label="Test notification" description={feedback || 'Send one through every channel that is on.'}>
-        <button type="button" className="fm-overlay-control" disabled={off}
-          onClick={event => { if (event.nativeEvent.isTrusted) setPending({ trigger: event.currentTarget }); }}>Send</button>
-      </SettingsRow>
-      <input ref={file} type="file" accept="audio/mpeg,audio/wav,audio/mp4,audio/ogg,audio/aiff,.aif,.aiff,.wav,.m4a,.mp3,.ogg"
+    <SettingsGroups groups={[
+      { title: 'Notifications', userOnly: true, rows: [
+        toggle('enabled', 'Enable notifications'),
+        toggle('finished', 'Agent task complete', 'An agent finishes a turn.'),
+        toggle('needsInput', 'Agent needs input', 'An agent asks for approval or has a question.'),
+        toggle('error', 'Agent error', 'An agent runs into an error.'),
+        toggle('terminalBell', 'Terminal bell', 'A background terminal rings its bell.'),
+        toggle('notifyHidden', 'Notify about hidden workspaces', 'Also tell you about workspaces you have hidden.'),
+        toggle('suppressFocused', 'Suppress while focused', 'No banner, sound or voice while Fire is in front.'),
+        toggle('suppressInView', 'Suppress for chats in view', 'Nothing for a chat you are looking at.'),
+        { kind: 'fold', name: 'Machines', help: 'Which machines’ agents can notify you here.',
+          value: `${hostChoices.filter(machine => machine.checked).length} of ${hostChoices.length}`,
+          rows: hostChoices.map((machine): SettingRow => ({ kind: 'switch', id: machine.id, name: machine.label, on: machine.checked, off,
+            set: on => void run(() => update({ hosts: Object.fromEntries(machine.ids.map(id => [id, on])) })) })) },
+        { kind: 'fold', name: 'Recent notifications', value: feed.length ? String(feed.length) : 'None', rows: feed.length
+          ? feed.map((notice): SettingRow => ({ kind: 'action', id: notice.id, name: notice.message || notice.title || lines[notice.kind],
+            help: new Date(notice.at).toLocaleTimeString(), verb: 'Dismiss', called: 'Dismiss notification', run: () => dismiss(notice.id) }))
+          : [{ kind: 'own', id: 'none', piece: <SettingsNote>No notifications.</SettingsNote> }] },
+      ] },
+      { title: 'How you’re notified', userOnly: true, rows: [
+        canRequestNotifications() && toggle('system', 'macOS notifications', permission === 'denied' ? 'Allow Fire in System Settings → Notifications.'
+          : permission === 'notDetermined' ? 'Allow notifications during Fire Setup.'
+          : 'A banner in the system’s notification center.'),
+        toggle('voice', 'Fire’s voice', 'Fire says what happened.'),
+        toggle('marks', 'Rail and tab marks', 'A mark on the chat’s tab and in the rail.'),
+        toggle('sound', 'Play notification sound'),
+        settings.enabled && settings.sound && { kind: 'picker', id: 'sound-file', name: 'Notification sound', value: settings.preset, off: busy,
+          shown: custom?.name ?? 'System default', options: [
+            ...presets.map(([value, label]) => ({ value: value as string, label })),
+            ...(custom ? [{ value: 'custom', label: custom.name }] : []),
+            { value: 'choose', label: custom ? 'Change custom file' : 'Choose custom file' },
+          ], set: value => { if (value === 'choose') file.current?.click(); else void run(() => update({ preset: value as Settings['preset'] })); } },
+        settings.enabled && settings.sound && { kind: 'range', name: 'Sound volume', value: draftVolume ?? settings.volume, min: 0, max: 100,
+          text: `${draftVolume ?? settings.volume}%`, off: busy, set: setDraftVolume, done: saveVolume },
+        { kind: 'action', name: 'Test notification', help: feedback || 'Send one through every channel that is on.', verb: 'Send', off, trusted: true,
+          run: event => setPending({ trigger: event.currentTarget }) },
+      ] },
+    ]} />
+      <input ref={file} type="file" data-surface-human-only="" accept="audio/mpeg,audio/wav,audio/mp4,audio/ogg,audio/aiff,.aif,.aiff,.wav,.m4a,.mp3,.ogg"
         hidden onChange={event => {
           const selected = event.target.files?.[0];
           event.target.value = '';
-          const trigger = soundControl.current?.querySelector('button');
+          const trigger = document.querySelector<HTMLElement>('[data-setting="sound-file"] button');
           if (selected && trigger) setPending({ file: selected, trigger });
         }} />
-    </SettingsPage>
     <AwaySettings notifications={notifications} />
-    {homes.length > 0 && <SettingsPage title="Connected apps" contentClass="fm-notification-settings" humanOnly card
-      description={<p>Which apps’ agents can notify you.</p>}>
-      {homes.map(home => <Toggle key={home.id} label={home.name} checked={settings.apps[home.id] !== false}
-        disabled={off} change={() => void run(() => update({ apps: { [home.id]: settings.apps[home.id] === false } }))} />)}
-    </SettingsPage>}
+    <SettingsGroups groups={[{ title: 'Connected apps', userOnly: true, help: 'Which apps’ agents can notify you.',
+      rows: homes.map((home): SettingRow => ({ kind: 'switch', id: home.id, name: home.name, on: settings.apps[home.id] !== false, off,
+        set: on => void run(() => update({ apps: { [home.id]: on } })) })) }]} />
       {pending && <ActionConfirm pending={{ action: { label: pending.file ? 'Use sound' : 'Send test notification' },
         title: pending.file?.name, trigger: pending.trigger, cancelLabel: 'Cancel' }} destructive={false}
         onClose={() => setPending(undefined)} onConfirm={(event?: MouseEvent<HTMLButtonElement>) => {

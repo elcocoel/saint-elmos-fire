@@ -87,7 +87,7 @@ def test_opencode_child_session_has_an_independent_id_and_links_only_to_a_listed
 
 def test_opencode_named_command_cannot_write_via_agent_token(served):
     client, *_ = served
-    assert "opencode" in world_home.COMMANDS_BY_HOME
+    assert "opencode" in world_home.APPS
     response = client.post("/api/commands", headers=AGENT, json={
         "operation": "invoke", "action": "chats.stop",
         "arguments": {"conversationId": "opencode~hosted"},
@@ -134,6 +134,31 @@ def test_sessions_keep_native_scope_order_and_link_only_to_hosted_chats():
     assert by_id["ses_named"]["title"] == "Session" and by_id["ses_named"]["titleKind"] == "named"
 
 
+def test_the_sessions_search_asks_opencode_for_the_words(monkeypatch):
+    import asyncio
+    import sys
+    from types import SimpleNamespace
+
+    asked = []
+
+    async def sessions(**filters):
+        asked.append(filters)
+        return [], False
+
+    folder = Path(__file__).resolve().parents[1] / "connections/opencode"
+    monkeypatch.syspath_prepend(str(folder))
+    own = [file.stem for file in folder.glob("*.py")]
+    for name in own:  # another connection's test may hold a module of the same name
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    world = runpy.run_path(str(folder / "bridge.py"))["OpenCodeHome"].world
+    for name in own:
+        sys.modules.pop(name, None)
+    home = SimpleNamespace(native=SimpleNamespace(sessions=sessions), chats={}, workspace_folder=lambda _: None)
+    for params in ({"kinds": ["vaultRecord"], "query": " blue car "}, {"kinds": ["vaultRecord"]}):
+        assert asyncio.run(world(home, None, params)) == {"rows": [], "unavailable": []}
+    assert asked == [{"search": "blue car"}, {}], "a session past the pages read is still found by its words"
+
+
 def test_worktree_projection_keeps_base_branch_and_isolated_checkout_distinct():
     read = runpy.run_path(str(Path(__file__).resolve().parents[1] / "connections/opencode/world.py"))["workspace_rows"]
     projects = [{"id": "project", "canonical": "/tmp/base", "vcs": "git"}]
@@ -159,7 +184,7 @@ def test_agent_picker_keeps_native_identifier_description_and_mode():
     assert rows[0]["fields"]["model"] == "local/ridge"
 
 
-def test_config_and_saved_permissions_publish_only_named_settings_and_keep_rule_order():
+def test_saved_permissions_keep_rule_order_and_config_readings_name_no_secret():
     project = runpy.run_path(str(Path(__file__).resolve().parents[1] / "connections/opencode/world.py"))
     entries = [{"type":"document","path":"/tmp/repo/opencode.json","info":{
         "default_agent":"build","model":{"providerID":"local","model":"coast"},"timezone":"UTC",
@@ -167,10 +192,9 @@ def test_config_and_saved_permissions_publish_only_named_settings_and_keep_rule_
         "permissions":[{"action":"shell","resource":"*","effect":"ask"},
                        {"action":"shell","resource":"git status *","effect":"allow"}],
     }}]
-    settings = list(project["config_scopes"](entries, Path("/tmp/repo")))
-    fields = settings[0]["fields"]["values"]
-    assert fields["model"]["value"] == "local/coast"
-    assert fields["defaultAgent"]["value"] == "build"
+    [(source, fields)] = project["config_readings"](entries)
+    assert str(source) == "/tmp/repo/opencode.json"
+    assert (fields["model"], fields["defaultAgent"]) == ("local/coast", "build")
     assert "omit-me" not in str(fields)
     rows = list(project["permission_scopes"](entries, [{"action":"shell","resource":"git log *"}]))
     assert rows[0]["fields"]["values"]["rules"]["value"] == ["shell * → ask", "shell git status * → allow"]
@@ -204,6 +228,8 @@ def test_service_and_plugin_rows_keep_native_state_and_omit_connection_secrets()
     assert plugin["fields"]["origin"] == "tide-kit"
     assert plugin["fields"]["version"] == "2"
     assert plugin["fields"]["types"] == ["server"]
+    # OpenCode's own parts come in the same list: they are not the user's plugins.
+    assert list(project["plugin_rows"]([{"id":"bash","source":{"type":"builtin"},"state":{"status":"active"}}])) == []
 
 
 def test_file_tree_joins_safe_native_paths_and_ignores_paths_outside_the_workspace():
@@ -228,13 +254,25 @@ def test_stats_count_cache_tokens_as_opencode_does_and_preserve_breakdown_units(
         "tools": {"usage":[{"name":"read","calls":2,"succeeded":1,"failed":1,"unfinished":0,"durationP50":100}]},
     }
     stats, model, totals, tool = project["usage_rows"](native)
-    assert stats["fields"]["metrics"][0] == {"id":"tokens","name":"Tokens","value":18}
+    assert stats["fields"]["metrics"][0] == {"id":"tokens","name":"Total tokens","value":18}
     assert stats["fields"]["activity"][0] == {"date":"2026-11-27","count":7}
     assert (stats["fields"]["startDate"], stats["fields"]["endDate"]) == ("2026-01-01", "2026-11-27")
-    assert stats["fields"]["metrics"][1] == {"id":"streak","name":"Best streak","value":1,"unit":"day"}
+    assert stats["fields"]["metrics"][-1] == {"id":"streak","name":"Best streak","value":1,"unit":"days"}
     assert model["fields"]["title"] == "local/ridge"
-    assert totals["fields"]["metrics"][-1]["display"] == "$0.0800"
-    assert tool["fields"]["metrics"][-1]["display"] == "100 ms"
+    assert totals["fields"]["metrics"][:2] == [{"id":"inputTokens","name":"Input tokens","value":3},
+                                               {"id":"outputTokens","name":"Output tokens","value":3}]  # the reasoning in it
+    assert {"id":"cost","name":"Cost","value":0.08,"unit":"USD"} in totals["fields"]["metrics"]
+    assert {"id":"medianTime","name":"Median time","value":100,"unit":"ms"} in tool["fields"]["metrics"]
+
+
+def test_only_a_go_plan_has_limits_and_they_are_the_account_orca_reads_too():
+    plan = runpy.run_path(str(Path(__file__).resolve().parents[1] / "connections/opencode/world.py"))["plan_limits"]
+    meter = lambda used: {"percent": used, "limited": False, "resetsAt": 1795824000000}
+    found = plan({"workspace": {"id": "w"}, "budgets": [], "go": {"rolling": meter(12), "weekly": meter(30), "monthly": meter(44)}})
+    assert found["provider"] == "opencode-go"
+    assert [(found[key]["usedPercent"], found[key]["windowMinutes"], found[key]["resetsAt"]) for key in ("session", "weekly", "monthly")] == [
+        (12.0, 300, 1795824000000), (30.0, 10080, 1795824000000), (44.0, 43200, 1795824000000)]
+    assert plan(None) is None and plan({"workspace": {"id": "w"}, "budgets": []}) is None
 
 
 def test_open_code_subagent_tasks_use_native_parent_and_distinct_fire_address():
@@ -272,7 +310,7 @@ def test_model_picker_groups_enabled_models_and_keeps_private_provider_options_o
 def test_opencode_worktree_creation_is_discovered_and_refused_for_agents(served):
     client, *_ = served
     action = "workspaces.opencode.create"
-    assert action in world_home.COMMANDS_BY_HOME["opencode"]
+    assert action in world_home.APPS["opencode"].commands
     reply = client.post("/api/commands", headers=AGENT, json={
         "operation": "invoke", "action": action,
         "target": {"home": "opencode", "kind": "workspace", "id": "opencode~/tmp/checkouts"},

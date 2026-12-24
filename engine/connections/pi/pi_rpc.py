@@ -12,6 +12,7 @@ class PiRpc:
         self.process = process
         self.pending = {}
         self.sequence = 0
+        self.takes_images = False  # does the model this runtime is on read images?
         self.events = asyncio.Queue()
         self.reader = asyncio.create_task(self.read())
 

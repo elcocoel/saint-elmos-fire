@@ -1,0 +1,39 @@
+{
+  "rows": {
+    "plugin": {
+      "method": "_goose/unstable/config/extensions/list", "at": ["extensions"], "id": ["configKey"],
+      "fields": {
+        "name": [["extension", "display_name"], ["extension", "name"], ["extension", "server", "name"]],
+        "description": ["extension", "description"],
+        "enabled": ["enabled"],
+        "status": {"at": ["enabled"], "words": {"true": "Enabled", "false": "Disabled"}},
+        "origin": {"at": ["extension", "type"], "words": {"platform": "Built in", "builtin": "Built in", "mcp": "MCP server"}}
+      }
+    },
+    "agentSkill": {
+      "method": "_goose/unstable/sources/list", "params": {"type": "skill"}, "folder": "projectDir",
+      "at": ["sources"], "id": ["path"], "always": {"builtin": false, "description": ""},
+      "fields": {
+        "name": ["name"], "description": ["description"], "path": ["path"], "content": ["content"],
+        "origin": {"at": ["global"], "words": {"true": "User", "false": "Project"}},
+        "group": {"at": ["global"], "words": {"true": "User", "false": "Project"}}
+      }
+    },
+    "automationBlueprint": {
+      "method": "_goose/unstable/recipes/list", "at": ["recipes"], "id": ["id"],
+      "fields": {
+        "name": ["recipe", "title"], "description": ["recipe", "description"], "path": ["file_path"],
+        "prompt": ["recipe", "prompt"], "instructions": ["recipe", "instructions"]
+      }
+    }
+  },
+  "settings": {
+    "id": "user", "label": "Goose", "read": "_goose/unstable/config/read-all", "at": ["config"],
+    "save": "_goose/unstable/config/upsert", "clear": "_goose/unstable/config/remove"
+  },
+  "actions": {
+    "x-saint-elmo/extensions setEnabled": {
+      "kind": "plugin", "method": "_goose/unstable/config/extensions/set-enabled", "target": "configKey", "arguments": ["enabled"]
+    }
+  }
+}

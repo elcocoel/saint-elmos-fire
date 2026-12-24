@@ -10,7 +10,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Copy, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
+import { Copy, PencilSimple, Trash } from '@phosphor-icons/react';
 import type { TreeBot } from '@elmo/orca-client/orca-tree';
 import { readBotHomeFile, type BotSettingsPlace } from '@elmo/orca-client/bot-settings';
 import {
@@ -18,13 +18,20 @@ import {
   shareWrites, toolWrites, update, writes,
   type BotSettingsPage, type BotSettingsRead, type BotWrite,
 } from '@elmo/orca-bots/generated/bot-settings';
-import { agentLabel, ChoiceList, SettingSwitch, SettingsGroup, SettingsRowView, useSend, type Settings } from './BotSettingsView';
+import { SettingsGroups, type Rows, type SettingRow } from '@elmo/ui/settings/described';
+import {
+  SettingsButton, SettingsChoiceRows, SettingsCode, SettingsControls, SettingsField, SettingsForm, SettingsFormField, SettingsNote, SettingsRow,
+  SettingsTextArea,
+} from '@elmo/ui/settings/parts';
+import { agentLabel, switchRow, useSend, type Settings } from './BotSettingsView';
 
 type PageProps = { tree: TreeBot; read: BotSettingsRead; settings: Settings; place: BotSettingsPlace };
 
-function Note({ children }: { children: React.ReactNode }) {
-  return <p className="fm-bot-note">{children}</p>;
-}
+const options = (items: readonly { id: string | number; title: string }[]) => items.map((item) => ({ value: String(item.id), label: item.title }));
+/** Takes one thing off a list: a tool, a person, a connector. */
+const removal = (called: string, data: { [key: `data-${string}`]: string }, run: () => void) =>
+  ({ verb: null, icon: <Trash aria-hidden="true" />, called, data, run });
+const none = (name: string): SettingRow => ({ kind: 'status', id: 'none', name });
 
 // ── Agent (row 6) and its model and options (row 7) ─────────────────────────
 
@@ -50,32 +57,21 @@ function AgentPage({ read, settings }: PageProps) {
     ...(next.model ?? bot.launch?.model ? { model: next.model ?? bot.launch?.model } : {}),
     ...(next.effort ?? bot.launch?.options?.effort ? { options: { ...bot.launch?.options, effort: next.effort ?? bot.launch?.options?.effort } } : {}),
   });
+  const agents = [...offered, ...Object.keys(unavailable)].filter((agent, at, all) => all.indexOf(agent) === at && choices.agents.includes(agent));
   return (
-    <>
-      <Note>{label('settings.bots.agentModelDescription')}</Note>
-      <SettingsGroup id="agent" title={label('settings.bots.agent')}>
-        <ChoiceList label={label('settings.bots.agent')} chosen={bot.agent}
-          items={[...offered, ...Object.keys(unavailable)].filter((agent, at, all) => all.indexOf(agent) === at && choices.agents.includes(agent))
-            .map((agent) => ({ id: agent, title: agentLabel(agent), detail: unavailable[agent] ? 'Not installed' : undefined }))}
-          onChoose={(agent) => { if (!unavailable[agent]) send(writes.agent(bot, agent)); }} />
-      </SettingsGroup>
-      {models === null ? <Note>Loading…</Note> : models.length ? (
-        <>
-          <SettingsGroup id="model" title="Model">
-            <ChoiceList label="Model" chosen={model?.id} items={models.map((entry) => ({ id: entry.id, title: entry.label || entry.id, detail: entry.id }))}
-              onChoose={(id) => send(launch({ model: id }))} />
-          </SettingsGroup>
-          {model && model.efforts.length > 1 ? (
-            <SettingsGroup id="effort" title="Effort">
-              <ChoiceList label="Effort" chosen={effort} items={model.efforts.map((entry) => ({ id: entry.value, title: entry.label }))}
-                onChoose={(value) => send(launch({ effort: value }))} />
-            </SettingsGroup>
-          ) : null}
-          {bot.launch ? <button type="button" className="fm-bot-button fm-bot-button--ghost" data-launch-reset=""
-            onClick={() => send(writes.launch(bot, null))}>{label('settings.bots.permissionReset')}</button> : null}
-        </>
-      ) : null}
-    </>
+    <SettingsGroups groups={[{ id: 'agent', rows: [
+      { kind: 'picker', id: 'agent', name: label('settings.bots.agent'), help: label('settings.bots.agentModelDescription'), value: bot.agent, shown: agentLabel(bot.agent),
+        options: agents.map((agent) => ({ value: agent, label: unavailable[agent] ? `${agentLabel(agent)} · Not installed` : agentLabel(agent), off: !!unavailable[agent] })),
+        set: (agent) => { if (agent !== bot.agent) send(writes.agent(bot, agent)); } },
+      models === null && { kind: 'status', id: 'model', name: 'Model', value: 'Loading…' },
+      !!models?.length && { kind: 'picker', id: 'model', name: 'Model', help: model && model.label && model.label !== model.id ? model.id : undefined,
+        value: model?.id, shown: 'Default', search: models.length > 10 ? 'Search models' : undefined,
+        options: models.map((entry) => ({ value: entry.id, label: entry.label || entry.id })), set: (id) => { if (id !== model?.id) send(launch({ model: id })); } },
+      !!model && model.efforts.length > 1 && { kind: 'choice', id: 'effort', name: 'Effort', value: effort, options: model.efforts,
+        set: (value) => { if (value !== effort) send(launch({ effort: value })); } },
+      !!models?.length && !!bot.launch && { kind: 'action', id: 'launch-reset', name: label('settings.bots.permissionReset'), verb: 'Reset',
+        data: { 'data-launch-reset': '' }, run: () => send(writes.launch(bot, null)) },
+    ] }]} />
   );
 }
 
@@ -87,17 +83,13 @@ function PermissionsPage({ read, settings }: PageProps) {
   const defaultMark = label('settings.bots.permissionDefaultShort');
   return (
     <>
-      <ChoiceList label={label('settings.bots.permissions')} humanOnly disabled={page.asksNoApprovals}
-        chosen={page.choices.find((choice) => choice.on)?.key ?? null}
-        items={page.choices.map((choice) => ({ id: choice.key, title: choice.title, detail: choice.detail, mark: choice.isDefault ? defaultMark : undefined }))}
-        onChoose={(key) => send(page.choices.find((choice) => choice.key === key)?.write)} />
-      {page.pinnedLine ? (
-        <div className="fm-bot-settings-inline">
-          <Note>{page.pinnedLine}</Note>
-          <button type="button" className="fm-bot-link" data-permission-reset="" data-surface-human-only="" onClick={() => send(page.reset)}>{label('settings.bots.permissionReset')}</button>
-        </div>
-      ) : null}
-      <Note>{page.description}</Note>
+      <SettingsChoiceRows label={label('settings.bots.permissions')} humanOnly disabled={page.asksNoApprovals}
+        value={page.choices.find((choice) => choice.on)?.key}
+        options={page.choices.map((choice) => ({ value: choice.key, label: choice.title, description: choice.detail, mark: choice.isDefault ? defaultMark : undefined }))}
+        onChange={(key) => send(page.choices.find((choice) => choice.key === key)?.write)} />
+      <SettingsGroups groups={[{ rows: [!!page.pinnedLine && { kind: 'action', id: 'permission-reset', name: label('settings.bots.permissionReset'), help: page.pinnedLine,
+        verb: 'Reset', userOnly: true, data: { 'data-permission-reset': '' }, run: () => send(page.reset) }] }]} />
+      <SettingsNote>{page.description}</SettingsNote>
     </>
   );
 }
@@ -109,15 +101,12 @@ function ComputerPage({ read }: PageProps) {
   const [copied, setCopied] = useState(false);
   const path = read.homePath ?? page.rows[1]!.value;
   return (
-    <>
-      <SettingsGroup id="computer">
-        {page.rows.map((row) => <SettingsRowView key={row.title} title={row.title} value={row.value} />)}
-      </SettingsGroup>
-      <button type="button" className="fm-bot-button" data-copy-path="" onClick={() => {
-        void navigator.clipboard?.writeText(path).then(() => setCopied(true), () => undefined);
-      }}><Copy aria-hidden="true" />{copied ? label('bots.settingsView.pathCopied') : label('bots.settingsView.copyPath')}</button>
-      <Note>{page.foot}</Note>
-    </>
+    <SettingsGroups groups={[{ id: 'computer', after: <SettingsNote>{page.foot}</SettingsNote>, rows: [
+      ...page.rows.map((row): SettingRow => ({ kind: 'status', name: row.title, value: row.value })),
+      { kind: 'action', id: 'copy-path', name: label('bots.settingsView.copyPath'), icon: <Copy aria-hidden="true" />,
+        verb: copied ? label('bots.settingsView.pathCopied') : 'Copy', data: { 'data-copy-path': '' },
+        run: () => void navigator.clipboard?.writeText(path).then(() => setCopied(true), () => undefined) },
+    ] }]} />
   );
 }
 
@@ -133,41 +122,27 @@ function LookAroundPage({ read, settings }: PageProps) {
   const focusField = useRef<HTMLTextAreaElement>(null);
   // Orca's words on each read (a change and its undo can land in one read), unless the user is typing.
   useEffect(() => { if (document.activeElement !== focusField.current) setFocus(look.focus); }, [bot]); // eslint-disable-line react-hooks/exhaustive-deps -- each read
-  const title = label('settings.bots.lookAround.title');
   return (
-    <>
-      <SettingsGroup id="look-around">
-        <SettingsRowView id="look-around-on" title={title} detail={label('settings.bots.lookAround.onDescription')}
-          end={<SettingSwitch on={look.on} title={title} write={writes.lookAround(bot, { on: !look.on })} settings={settings} />} />
-      </SettingsGroup>
-      {look.on ? (
-        <>
-          <SettingsGroup id="look-around-every" title={label('settings.bots.lookAround.every')}>
-            <ChoiceList label={label('settings.bots.lookAround.every')} chosen={look.every} items={choices.lookAroundEvery}
-              onChoose={(every) => send(writes.lookAround(bot, { every }))} />
-          </SettingsGroup>
-          <Note>{label('settings.bots.lookAround.everyDescription', { agent: agentLabel(bot.agent) })}</Note>
-          <SettingsGroup id="look-around-weekdays">
-            <SettingsRowView title={label('settings.bots.lookAround.weekdaysOnly')}
-              end={<SettingSwitch on={look.weekdaysOnly} title={label('settings.bots.lookAround.weekdaysOnly')}
-                write={writes.lookAround(bot, { weekdaysOnly: !look.weekdaysOnly })} settings={settings} />} />
-          </SettingsGroup>
-          <SettingsGroup id="look-around-focus" title={label('settings.bots.lookAround.focus')}>
-            <textarea ref={focusField} className="fm-bot-settings-text" aria-label={label('settings.bots.lookAround.focus')} data-look-focus=""
-              maxLength={choices.lookAroundFocusMax} rows={3} value={focus}
-              placeholder={label('settings.bots.lookAround.focusPlaceholder')} onChange={(event) => setFocus(event.target.value)}
-              onBlur={() => { if (focus.trim() !== look.focus) send(writes.lookAround(bot, { focus: focus.trim() })); }} />
-          </SettingsGroup>
-          <Note>{label('settings.bots.lookAround.focusDescription')}</Note>
-          <SettingsGroup id="look-around-last">
-            <SettingsRowView title={label('settings.bots.lookAround.lastLooked')} detail={lines.lookAround(bot)}
-              end={<button type="button" className="fm-bot-button" data-look-now="" disabled={settings.busy}
-                onClick={() => send(writes.lookNow())}>{label('bots.upNext.lookNow')}</button>} />
-          </SettingsGroup>
-          <Note>{label('settings.bots.lookAround.whileRunning')}</Note>
-        </>
-      ) : null}
-    </>
+    <SettingsGroups groups={[
+      { id: 'look-around', rows: [
+        switchRow(settings, send, label('settings.bots.lookAround.title'), look.on, writes.lookAround(bot, { on: !look.on }),
+          { id: 'look-around-on', help: label('settings.bots.lookAround.onDescription') }),
+        look.on && { kind: 'picker', id: 'look-around-every', name: label('settings.bots.lookAround.every'),
+          help: label('settings.bots.lookAround.everyDescription', { agent: agentLabel(bot.agent) }), value: look.every, options: options(choices.lookAroundEvery),
+          set: (every) => { if (every !== look.every) send(writes.lookAround(bot, { every })); } },
+        look.on && switchRow(settings, send, label('settings.bots.lookAround.weekdaysOnly'), look.weekdaysOnly,
+          writes.lookAround(bot, { weekdaysOnly: !look.weekdaysOnly })),
+        look.on && { kind: 'control', id: 'look-around-focus', name: label('settings.bots.lookAround.focus'),
+          help: label('settings.bots.lookAround.focusDescription'), stack: true, control: ({ labelId, helpId }) =>
+            <SettingsTextArea ref={focusField} aria-labelledby={labelId} aria-describedby={helpId} data-look-focus="" maxLength={choices.lookAroundFocusMax}
+              rows={3} value={focus} placeholder={label('settings.bots.lookAround.focusPlaceholder')} onChange={(event) => setFocus(event.target.value)}
+              onBlur={() => { if (focus.trim() !== look.focus) send(writes.lookAround(bot, { focus: focus.trim() })); }} /> },
+      ] },
+      look.on && { id: 'look-around-last', after: <SettingsNote>{label('settings.bots.lookAround.whileRunning')}</SettingsNote>, rows: [
+        { kind: 'action', name: label('settings.bots.lookAround.lastLooked'), help: lines.lookAround(bot), verb: label('bots.upNext.lookNow'),
+          off: settings.busy, data: { 'data-look-now': '' }, run: () => send(writes.lookNow()) },
+      ] },
+    ]} />
   );
 }
 
@@ -178,39 +153,25 @@ function TidyUpPage({ read, settings }: PageProps) {
   const send = useSend(settings);
   const tidy = { on: true, every: 'night', at: '03:00', ...(read.tidyUp?.setting as object | undefined), ...bot.tidyUp };
   const last = read.tidyUp?.last ?? null;
-  const title = label('settings.bots.tidyUp.title');
   return (
-    <>
-      <SettingsGroup id="tidy-up">
-        <SettingsRowView id="tidy-up-on" title={title} detail={label('settings.bots.tidyUp.onDescription')}
-          end={<SettingSwitch on={tidy.on} title={title} write={writes.tidyUp(bot, { on: !tidy.on })} settings={settings} />} />
-      </SettingsGroup>
-      {tidy.on ? (
-        <>
-          <SettingsGroup id="tidy-up-every" title={label('settings.bots.tidyUp.repeat')}>
-            <ChoiceList label={label('settings.bots.tidyUp.repeat')} chosen={tidy.every} items={choices.tidyEvery}
-              onChoose={(every) => send(writes.tidyUp(bot, { every }))} />
-          </SettingsGroup>
-          <SettingsGroup id="tidy-up-at" title={label('settings.bots.tidyUp.runAfter')}>
-            <ChoiceList label={label('settings.bots.tidyUp.runAfter')} chosen={tidy.at} items={choices.tidyAt(tidy.at)}
-              onChoose={(at) => send(writes.tidyUp(bot, { at }))} />
-          </SettingsGroup>
-          <Note>{label('settings.bots.tidyUp.usesComputerClock')}</Note>
-        </>
-      ) : null}
-      <SettingsGroup id="tidy-up-last">
-        <SettingsRowView title={label('settings.bots.tidyUp.lastTidied')}
-          detail={last?.at ? lines.tidyUp(bot, last.at) : label('settings.bots.tidyUp.neverAnyTime')}
-          end={<button type="button" className="fm-bot-button" data-tidy-now="" disabled={settings.busy || !!read.tidyUp?.running}
-            onClick={() => send(writes.tidyNow())}>{read.tidyUp?.running ? label('settings.bots.tidyUp.tidying') : label('settings.bots.tidyUp.now')}</button>} />
-        {last?.id ? (
-          <SettingsRowView title={label('settings.bots.tidyUp.review')}
-            detail={typeof last.changes === 'number' ? label('settings.bots.tidyUp.changes', { count: last.changes }) : undefined}
-            end={<button type="button" className="fm-bot-button fm-bot-button--ghost" data-tidy-undo=""
-              onClick={() => send(writes.tidyUndo(last.id!))}>{label('settings.bots.memoryHistory.undoAction')}</button>} />
-        ) : null}
-      </SettingsGroup>
-    </>
+    <SettingsGroups groups={[
+      { id: 'tidy-up', rows: [
+        switchRow(settings, send, label('settings.bots.tidyUp.title'), tidy.on, writes.tidyUp(bot, { on: !tidy.on }),
+          { id: 'tidy-up-on', help: label('settings.bots.tidyUp.onDescription') }),
+        tidy.on && { kind: 'picker', id: 'tidy-up-every', name: label('settings.bots.tidyUp.repeat'), value: tidy.every, options: options(choices.tidyEvery),
+          set: (every) => { if (every !== tidy.every) send(writes.tidyUp(bot, { every })); } },
+        tidy.on && { kind: 'picker', id: 'tidy-up-at', name: label('settings.bots.tidyUp.runAfter'), help: label('settings.bots.tidyUp.usesComputerClock'),
+          value: tidy.at, options: options(choices.tidyAt(tidy.at)), set: (at) => { if (at !== tidy.at) send(writes.tidyUp(bot, { at })); } },
+      ] },
+      { id: 'tidy-up-last', rows: [
+        { kind: 'action', name: label('settings.bots.tidyUp.lastTidied'), help: last?.at ? lines.tidyUp(bot, last.at) : label('settings.bots.tidyUp.neverAnyTime'),
+          verb: read.tidyUp?.running ? label('settings.bots.tidyUp.tidying') : label('settings.bots.tidyUp.now'), off: settings.busy || !!read.tidyUp?.running,
+          data: { 'data-tidy-now': '' }, run: () => send(writes.tidyNow()) },
+        !!last?.id && { kind: 'action', name: label('settings.bots.tidyUp.review'),
+          help: typeof last.changes === 'number' ? label('settings.bots.tidyUp.changes', { count: last.changes }) : undefined,
+          verb: label('settings.bots.memoryHistory.undoAction'), data: { 'data-tidy-undo': '' }, run: () => send(writes.tidyUndo(last.id!)) },
+      ] },
+    ]} />
   );
 }
 
@@ -229,91 +190,65 @@ function useHomeFile(botId: string, path: string, revision: unknown) {
 function SoulPage({ read, settings }: PageProps) {
   const soul = useHomeFile(read.bot.id, 'SOUL.md', read);
   const [draft, setDraft] = useState<string | null>(null);
-  if (soul === undefined) return <Note>{label('bots.settingsView.reading', { file: 'SOUL.md' })}</Note>;
-  if (draft !== null) {
-    return (
-      <>
-        <textarea className="fm-bot-settings-text fm-bot-settings-text--long" aria-label={label('settings.bots.soul')} data-soul-edit=""
-          value={draft} rows={16} onChange={(event) => setDraft(event.target.value)} />
-        <div className="fm-bot-settings-actions">
-          <button type="button" className="fm-bot-button fm-bot-button--ghost" onClick={() => setDraft(null)}>{label('settings.bots.cancel')}</button>
-          <button type="button" className="fm-bot-button" data-soul-save="" onClick={() => {
-            void settings.send(homeFileWrite(read, 'SOUL.md', draft)).then(() => setDraft(null), () => undefined);
-          }}>{label('settings.bots.save')}</button>
-        </div>
-      </>
-    );
-  }
+  const name = label('settings.bots.soul');
+  if (soul === undefined) return <SettingsNote live>{label('bots.settingsView.reading', { file: 'SOUL.md' })}</SettingsNote>;
   return (
-    <>
-      <div className="fm-bot-settings-card fm-bot-settings-prose" data-soul="">{soul ?? ''}</div>
-      <button type="button" className="fm-bot-button" data-soul-edit-start="" onClick={() => setDraft(soul ?? '')}>
-        <PencilSimple aria-hidden="true" />{label('settings.bots.edit')}</button>
-    </>
+    <SettingsGroups groups={[{ id: 'soul', rows: [
+      { kind: 'action', name: 'SOUL.md', verb: label('settings.bots.edit'), called: `${label('settings.bots.edit')} ${name}`, icon: <PencilSimple aria-hidden="true" />,
+        off: draft !== null, data: { 'data-soul-edit-start': '' }, run: () => setDraft(soul ?? '') },
+      draft === null ? !!soul && { kind: 'own', id: 'soul-text', piece: <SettingsCode label={name} data-soul="">{soul}</SettingsCode> }
+        : { kind: 'own', id: 'soul-edit', piece: <SettingsForm label={name} submit={label('settings.bots.save')} cancel={label('settings.bots.cancel')}
+          busy={settings.busy} data-soul-save="" onCancel={() => setDraft(null)}
+          onSubmit={() => void settings.send(homeFileWrite(read, 'SOUL.md', draft)).then(() => setDraft(null), () => undefined)}>
+          <SettingsTextArea aria-label={name} data-soul-edit="" value={draft} rows={16} autoFocus onChange={(event) => setDraft(event.target.value)} />
+        </SettingsForm> },
+    ] }]} />
   );
 }
 
 function MemoryPage({ read, settings, place }: PageProps) {
   const send = useSend(settings);
   const file = useHomeFile(read.bot.id, 'MEMORY.md', read);
-  const [tab, setTab] = useState<'facts' | 'history'>(place.memoryTab ?? 'facts');
+  const [tab, setTab] = useState<string>(place.memoryTab ?? 'facts');
   const [adding, setAdding] = useState('');
   const [editing, setEditing] = useState<{ fact: string; text: string } | null>(null);
   const view = memoryView(file ?? null);
   const history = read.memoryHistory?.rows ?? [];
+  const facts: Rows = view.facts.map((fact): SettingRow => editing?.fact === fact.text
+    ? { kind: 'own', id: `fact-${fact.line}`, piece: <SettingsForm label={label('settings.bots.editMemory')} submit={label('settings.bots.save')}
+      cancel={label('settings.bots.cancel')} busy={settings.busy} onCancel={() => setEditing(null)}
+      onSubmit={() => void settings.send(memoryWrites.edit(fact.text, editing.text)).then(() => setEditing(null), () => undefined)}>
+      <SettingsField width="wide" label={label('settings.bots.editMemory')} value={editing.text} autoFocus data-memory-edit={fact.text}
+        onChange={(event) => setEditing({ fact: fact.text, text: event.target.value })} />
+    </SettingsForm> }
+    : { kind: 'actions', id: `fact-${fact.line}`, name: fact.text,
+      help: fact.source ? label('settings.bots.memorySource', { source: fact.source }) : fact.date ?? undefined, actions: [
+        { verb: null, icon: <PencilSimple aria-hidden="true" />, called: `${label('settings.bots.editMemory')} ${fact.text}`,
+          run: () => setEditing({ fact: fact.text, text: fact.text }) },
+        removal(`${label('settings.bots.forget')} ${fact.text}`, { 'data-memory-forget': fact.text }, () => send(memoryWrites.forget(fact.text))),
+      ] });
   return (
-    <>
-      <div className="fm-bot-settings-tabs" role="tablist" aria-label={label('settings.bots.memory')}>
-        <button type="button" role="tab" aria-selected={tab === 'facts'} onClick={() => setTab('facts')}>{label('settings.bots.memoryFact')}</button>
-        <button type="button" role="tab" aria-selected={tab === 'history'} onClick={() => setTab('history')}>History</button>
-      </div>
-      {tab === 'facts' ? (
-        <>
-          <form className="fm-bot-settings-inline" onSubmit={(event) => {
-            event.preventDefault();
-            if (adding.trim()) void settings.send(memoryWrites.add(adding.trim())).then(() => setAdding(''), () => undefined);
-          }}>
-            <input className="fm-bot-settings-field" aria-label={label('settings.bots.addMemory')} data-memory-add=""
-              placeholder={label('settings.bots.addMemoryPlaceholder')} value={adding} onChange={(event) => setAdding(event.target.value)} />
-            <button type="submit" className="fm-bot-button" aria-label={label('settings.bots.addMemory')}><Plus aria-hidden="true" /></button>
-          </form>
-          {file === undefined ? <Note>{label('bots.settingsView.reading', { file: 'MEMORY.md' })}</Note>
-            : view.empty ? <Note>{label('settings.bots.memoryEmpty')}</Note> : (
-              <SettingsGroup id="memory-facts">
-                {view.facts.map((fact) => editing?.fact === fact.text ? (
-                  <form key={fact.line} className="fm-bot-settings-row" onSubmit={(event) => {
-                    event.preventDefault();
-                    void settings.send(memoryWrites.edit(fact.text, editing?.text ?? fact.text)).then(() => setEditing(null), () => undefined);
-                  }}>
-                    <input className="fm-bot-settings-field" aria-label={label('settings.bots.editMemory')} value={editing?.text ?? ''} autoFocus
-                      data-memory-edit={fact.text} onChange={(event) => setEditing({ fact: fact.text, text: event.target.value })} />
-                    <button type="submit" className="fm-bot-button">{label('settings.bots.save')}</button>
-                  </form>
-                ) : (
-                  <SettingsRowView key={fact.line} id={`fact-${fact.line}`} title={fact.text}
-                    detail={fact.source ? label('settings.bots.memorySource', { source: fact.source }) : fact.date ?? undefined}
-                    end={<span className="fm-bot-settings-row-tools">
-                      <button type="button" className="fm-ws-action" aria-label={`${label('settings.bots.editMemory')} ${fact.text}`}
-                        onClick={() => setEditing({ fact: fact.text, text: fact.text })}><PencilSimple aria-hidden="true" /></button>
-                      <button type="button" className="fm-ws-action" aria-label={`${label('settings.bots.forget')} ${fact.text}`} data-memory-forget={fact.text}
-                        onClick={() => send(memoryWrites.forget(fact.text))}><Trash aria-hidden="true" /></button>
-                    </span>} />
-                ))}
-              </SettingsGroup>
-            )}
-          <Note>{view.lines}</Note>
-        </>
-      ) : history.length ? (
-        <SettingsGroup id="memory-history">
-          {history.map((row) => (
-            <SettingsRowView key={row.id} id={`change-${row.id}`} title={String((row as { summary?: unknown }).summary ?? row.id)}
-              detail={row.at ? new Date(row.at).toLocaleString() : undefined}
-              end={<button type="button" className="fm-bot-button fm-bot-button--ghost" data-memory-undo={row.id}
-                onClick={() => send(memoryWrites.undo(row.id))}>{label('settings.bots.memoryHistory.undoAction')}</button>} />
-          ))}
-        </SettingsGroup>
-      ) : <Note>{label('settings.bots.memoryHistory.empty')}</Note>}
-    </>
+    <SettingsGroups groups={[
+      { id: 'memory', rows: [
+        { kind: 'choice', id: 'memory-tab', name: 'Show', value: tab, set: setTab,
+          options: [{ value: 'facts', label: label('settings.bots.memoryFact') }, { value: 'history', label: 'History' }] },
+        tab === 'facts' && { kind: 'own', id: 'memory-add', piece: <SettingsRow label={label('settings.bots.addMemory')} stack onSubmit={(event) => {
+          event.preventDefault();
+          if (adding.trim()) void settings.send(memoryWrites.add(adding.trim())).then(() => setAdding(''), () => undefined);
+        }}>{({ labelId }) => <SettingsControls>
+          <SettingsField width="wide" labelledBy={labelId} data-memory-add="" placeholder={label('settings.bots.addMemoryPlaceholder')} value={adding}
+            onChange={(event) => setAdding(event.target.value)} />
+          <SettingsButton type="submit" label={label('settings.bots.addMemory')} disabled={!adding.trim()}>Add</SettingsButton>
+        </SettingsControls>}</SettingsRow> },
+      ] },
+      tab === 'facts' ? { id: 'memory-facts', rows: facts,
+        after: file === undefined ? undefined : <SettingsNote>{view.lines}</SettingsNote> }
+        : { id: 'memory-history', rows: history.map((row) => ({ kind: 'action', id: `change-${row.id}`, name: String((row as { summary?: unknown }).summary ?? row.id),
+          help: row.at ? new Date(row.at).toLocaleString() : undefined, verb: label('settings.bots.memoryHistory.undoAction'), data: { 'data-memory-undo': row.id },
+          run: () => send(memoryWrites.undo(row.id)) })) },
+      tab === 'facts' && !facts.length && { rows: [none(file === undefined ? label('bots.settingsView.reading', { file: 'MEMORY.md' }) : label('settings.bots.memoryEmpty'))] },
+      tab === 'history' && !history.length && { rows: [none(label('settings.bots.memoryHistory.empty'))] },
+    ]} />
   );
 }
 
@@ -337,31 +272,20 @@ function ConnectorsPage({ read, settings }: PageProps) {
   const added = CONNECTOR_FIELDS.filter((connector) => connector.fields.some((field) => present(bot[field])));
   return (
     <>
-      {added.length ? (
-        <SettingsGroup id="connectors" title={label('settings.bots.connectors')}>
-          {added.map((connector) => (
-            <SettingsRowView key={connector.id} id={`connector-${connector.id}`} title={connector.title}
-              end={Object.keys(connector.clear).length ? <button type="button" className="fm-ws-action" aria-label={`Remove ${connector.title}`}
-                data-connector-remove={connector.id} onClick={() => send(update(bot.id, connector.clear))}><Trash aria-hidden="true" /></button> : undefined} />
-          ))}
-        </SettingsGroup>
-      ) : <Note>{label('bots.connectors.emptyNote', { name: bot.name })}</Note>}
-      {present(bot.slack) || present(bot.slackApps) ? (
-        <SettingsGroup id="slack-mirror">
-          <SettingsRowView title="Mirror Slack threads" end={<SettingSwitch on={bot.slackMirror !== false} title="Mirror Slack threads"
-            write={update(bot.id, { slackMirror: bot.slackMirror === false })} settings={settings} />} />
-        </SettingsGroup>
-      ) : null}
-      {present(bot.telegramBots) ? (
-        <SettingsGroup id="telegram-mirror">
-          {/* Orca 1.4.315 has no Telegram mirroring and refuses the change: the switch shows the bot's value and can't be pressed. */}
-          <SettingsRowView title="Mirror Telegram chats" end={<button type="button" role="switch" className="fm-view-switch"
-            aria-label="Mirror Telegram chats" aria-checked={bot.telegramMirror === true} disabled
-            style={{ opacity: 'var(--opacity-disabled)', cursor: 'default' }}
-            data-setting-switch="Mirror Telegram chats"><span aria-hidden /></button>} />
-        </SettingsGroup>
-      ) : null}
-      <Note>{label('settings.bots.addConnector')}: each service's sign-in opens in the browser.</Note>
+      <SettingsGroups groups={[
+        { id: 'connectors', rows: added.length ? added.map((connector): SettingRow => Object.keys(connector.clear).length
+          ? { kind: 'action', id: `connector-${connector.id}`, name: connector.title,
+            ...removal(`Remove ${connector.title}`, { 'data-connector-remove': connector.id }, () => send(update(bot.id, connector.clear))) }
+          : { kind: 'status', id: `connector-${connector.id}`, name: connector.title })
+          : [none(label('bots.connectors.emptyNote', { name: bot.name }))] },
+        { id: 'mirror', rows: [
+          (present(bot.slack) || present(bot.slackApps)) && switchRow(settings, send, 'Mirror Slack threads', bot.slackMirror !== false,
+            update(bot.id, { slackMirror: bot.slackMirror === false })),
+          // Orca 1.4.315 has no Telegram mirroring and refuses the change: the switch shows the bot's value and can't be pressed.
+          present(bot.telegramBots) && { kind: 'switch', name: 'Mirror Telegram chats', on: bot.telegramMirror === true, off: true, set: () => undefined },
+        ] },
+      ]} />
+      <SettingsNote>{label('settings.bots.addConnector')}: each service's sign-in opens in the browser.</SettingsNote>
     </>
   );
 }
@@ -373,32 +297,20 @@ function WhoCanAskPage({ read, settings }: PageProps) {
   const { bot } = read;
   const members = bot.members ?? [];
   return (
-    <>
-      <SettingsGroup id="who-can-ask" title={label('bots.settingsView.whoCanAsk')}>
-        <SettingsRowView title="You" value={label('bots.settingsPage.onlyYou')} />
-        {members.map((member) => (
-          <SettingsRowView key={`${member.source}:${member.workspaceId ?? ''}:${member.id}`} id={`member-${member.id}`}
-            title={member.name || member.id} detail={member.source ?? 'slack'}
-            end={<button type="button" className="fm-ws-action" aria-label={`Remove ${member.name || member.id}`} data-member-remove={member.id}
-              onClick={() => send(accessWrites.removeMember(bot, member))}><Trash aria-hidden="true" /></button>} />
-        ))}
-      </SettingsGroup>
-      {members.length ? <button type="button" className="fm-bot-button fm-bot-button--ghost" data-keep-only-me=""
-        onClick={() => send(accessWrites.keepOnlyMe(bot))}>Keep only me</button> : null}
-      {read.access.length ? (
-        <SettingsGroup id="access-requests" title={label('settings.bots.connectorRequests', { count: read.access.length })}>
-          {read.access.map((request) => (
-            <SettingsRowView key={request.id} id={`request-${request.id}`} title={String(request.name ?? request.id)} detail={request.source}
-              end={<span className="fm-bot-settings-row-tools">
-                <button type="button" className="fm-bot-button fm-bot-button--ghost" data-access-decline={request.id}
-                  onClick={() => send(accessWrites.decide(request.id, 'declined'))}>Decline</button>
-                <button type="button" className="fm-bot-button" data-access-allow={request.id}
-                  onClick={() => send(accessWrites.decide(request.id, 'granted'))}>Allow</button>
-              </span>} />
-          ))}
-        </SettingsGroup>
-      ) : null}
-    </>
+    <SettingsGroups groups={[
+      { id: 'who-can-ask', rows: [
+        { kind: 'status', name: 'You', value: label('bots.settingsPage.onlyYou') },
+        ...members.map((member): SettingRow => ({ kind: 'action', id: `member-${member.id}`, name: member.name || member.id, help: member.source ?? 'slack',
+          ...removal(`Remove ${member.name || member.id}`, { 'data-member-remove': member.id }, () => send(accessWrites.removeMember(bot, member))) })),
+        !!members.length && { kind: 'action', id: 'keep-only-me', name: 'Keep only me', help: 'Removes everyone else.', verb: 'Remove all',
+          data: { 'data-keep-only-me': '' }, run: () => send(accessWrites.keepOnlyMe(bot)) },
+      ] },
+      { id: 'access-requests', title: label('settings.bots.connectorRequests', { count: read.access.length }), userOnly: true,
+        rows: read.access.map((request) => ({ kind: 'actions', id: `request-${request.id}`, name: String(request.name ?? request.id), help: request.source, actions: [
+          { verb: 'Decline', data: { 'data-access-decline': request.id }, run: () => send(accessWrites.decide(request.id, 'declined')) },
+          { verb: 'Allow', data: { 'data-access-allow': request.id }, run: () => send(accessWrites.decide(request.id, 'granted')) },
+        ] })) },
+    ]} />
   );
 }
 
@@ -411,46 +323,32 @@ function ToolsPage({ read, settings }: PageProps) {
   const inherited = read.tools?.inherited ?? [];
   const [adding, setAdding] = useState<{ name: string; url: string } | null>(null);
   const hostMcp = read.tools?.hostMcpServers === true;
-  const hostTitle = label('settings.bots.tools.hostMcp');
+  const add = label('settings.bots.tools.add');
   return (
-    <>
-      <SettingsGroup id="tools-own" title={label('settings.bots.tools.title')}>
-        {own.length ? own.map((tool) => (
-          <SettingsRowView key={tool.name} id={`tool-${tool.name}`} title={tool.name}
-            end={<button type="button" className="fm-ws-action" aria-label={`${label('settings.bots.tools.remove')} ${tool.name}`}
-              data-tool-remove={tool.name} onClick={() => send(toolWrites.remove(bot, tool.name))}><Trash aria-hidden="true" /></button>} />
-        )) : <SettingsRowView title={label('bots.settingsPage.none')} />}
-      </SettingsGroup>
-      {adding ? (
-        <form className="fm-bot-settings-card fm-bot-settings-form" onSubmit={(event) => {
-          event.preventDefault();
-          let write: BotWrite;
-          // A URL server as Orca's tool editor saves one (BotToolEditor.tsx): http, no headers.
-          try { write = toolWrites.add(bot, { name: adding.name.trim(), url: adding.url.trim(), transport: 'http', headers: [] }); } catch { return; }
-          void settings.send(write).then(() => setAdding(null), () => undefined);
-        }}>
-          <input className="fm-bot-settings-field" aria-label="Name" placeholder="Name" data-tool-name="" value={adding.name}
-            onChange={(event) => setAdding({ ...adding, name: event.target.value })} />
-          <input className="fm-bot-settings-field" aria-label="URL" placeholder="https://" data-tool-url="" value={adding.url}
-            onChange={(event) => setAdding({ ...adding, url: event.target.value })} />
-          <div className="fm-bot-settings-actions">
-            <button type="button" className="fm-bot-button fm-bot-button--ghost" onClick={() => setAdding(null)}>{label('settings.bots.cancel')}</button>
-            <button type="submit" className="fm-bot-button" data-tool-save="">{label('settings.bots.save')}</button>
-          </div>
-        </form>
-      ) : <button type="button" className="fm-bot-button" data-tool-add="" onClick={() => setAdding({ name: '', url: '' })}>
-        <Plus aria-hidden="true" />{label('settings.bots.tools.add')}</button>}
-      <SettingsGroup id="tools-host">
-        <SettingsRowView id="host-mcp" title={hostTitle}
-          end={<SettingSwitch on={hostMcp} title={hostTitle} write={toolWrites.hostMcpServers(bot, !hostMcp)} settings={settings} />} />
-      </SettingsGroup>
-      {inherited.length ? (
-        <SettingsGroup id="tools-inherited" title={label('settings.bots.tools.fromYoursOpen', { count: inherited.length, agent: agentLabel(bot.agent) })}>
-          {inherited.map((tool) => <SettingsRowView key={tool.name} title={tool.name} />)}
-        </SettingsGroup>
-      ) : null}
-      {inherited.length ? <Note>{label('settings.bots.tools.readOnly', { agent: agentLabel(bot.agent) })}</Note> : null}
-    </>
+    <SettingsGroups groups={[
+      { id: 'tools-own', rows: [
+        ...(own.length ? own.map((tool): SettingRow => ({ kind: 'action', id: `tool-${tool.name}`, name: tool.name,
+          ...removal(`${label('settings.bots.tools.remove')} ${tool.name}`, { 'data-tool-remove': tool.name }, () => send(toolWrites.remove(bot, tool.name))) }))
+          : [none(label('bots.settingsPage.none'))]),
+        { kind: 'action', id: 'tool-add', name: add, verb: 'Add', off: !!adding, data: { 'data-tool-add': '' }, run: () => setAdding({ name: '', url: '' }) },
+        !!adding && { kind: 'own', id: 'tool-form', piece: <SettingsForm label={add} submit={label('settings.bots.save')} cancel={label('settings.bots.cancel')}
+          busy={settings.busy} data-tool-save="" onCancel={() => setAdding(null)} onSubmit={() => {
+            let write: BotWrite;
+            // A URL server as Orca's tool editor saves one (BotToolEditor.tsx): http, no headers.
+            try { write = toolWrites.add(bot, { name: adding.name.trim(), url: adding.url.trim(), transport: 'http', headers: [] }); } catch { return; }
+            void settings.send(write).then(() => setAdding(null), () => undefined);
+          }}>
+          <SettingsFormField label="Name"><SettingsField width="wide" data-tool-name="" autoFocus value={adding.name}
+            onChange={(event) => setAdding({ ...adding, name: event.target.value })} /></SettingsFormField>
+          <SettingsFormField label="URL"><SettingsField width="wide" placeholder="https://" data-tool-url="" value={adding.url}
+            onChange={(event) => setAdding({ ...adding, url: event.target.value })} /></SettingsFormField>
+        </SettingsForm> },
+      ] },
+      { id: 'tools-host', rows: [switchRow(settings, send, label('settings.bots.tools.hostMcp'), hostMcp, toolWrites.hostMcpServers(bot, !hostMcp), { id: 'host-mcp' })] },
+      { id: 'tools-inherited', title: label('settings.bots.tools.fromYoursOpen', { count: inherited.length, agent: agentLabel(bot.agent) }),
+        rows: inherited.map((tool) => ({ kind: 'status', name: tool.name })),
+        after: <SettingsNote>{label('settings.bots.tools.readOnly', { agent: agentLabel(bot.agent) })}</SettingsNote> },
+    ]} />
   );
 }
 
@@ -462,22 +360,16 @@ function SkillsPage({ read, settings }: PageProps) {
   const linked = bot.skillProjects ?? [];
   const projects = read.projects ?? [];
   return (
-    <>
-      <SettingsGroup id="skills" title={label('settings.bots.skills.title')}>
-        {projects.length ? projects.map((project) => {
-          const on = linked.includes(project.id);
-          return <SettingsRowView key={project.id} id={`skill-project-${project.id}`} title={project.name}
-            end={<SettingSwitch on={on} title={project.name} settings={settings}
-              write={writes.skillProjects(bot, on ? linked.filter((id) => id !== project.id) : [...linked, project.id])} />} />;
-        }) : <SettingsRowView title={label('settings.bots.skills.noMatch')} />}
-        {linked.filter((id) => !projects.some((project) => project.id === id)).map((id) => (
-          <SettingsRowView key={id} title={id} detail={label('settings.bots.skills.missing')}
-            end={<button type="button" className="fm-bot-button fm-bot-button--ghost"
-              onClick={() => send(writes.skillProjects(bot, linked.filter((other) => other !== id)))}>{label('settings.bots.skills.remove')}</button>} />
-        ))}
-      </SettingsGroup>
-      <Note>{label('settings.bots.skills.link')}</Note>
-    </>
+    <SettingsGroups groups={[{ id: 'skills', after: <SettingsNote>{label('settings.bots.skills.link')}</SettingsNote>, rows: [
+      ...(projects.length ? projects.map((project) => {
+        const on = linked.includes(project.id);
+        return switchRow(settings, send, project.name, on, writes.skillProjects(bot, on ? linked.filter((id) => id !== project.id) : [...linked, project.id]),
+          { id: `skill-project-${project.id}` });
+      }) : [none(label('settings.bots.skills.noMatch'))]),
+      ...linked.filter((id) => !projects.some((project) => project.id === id)).map((id): SettingRow => ({ kind: 'action', id: `skill-missing-${id}`, name: id,
+        help: label('settings.bots.skills.missing'), verb: label('settings.bots.skills.remove'),
+        run: () => send(writes.skillProjects(bot, linked.filter((other) => other !== id))) })),
+    ] }]} />
   );
 }
 
@@ -487,16 +379,11 @@ function SharingPage({ read, settings }: PageProps) {
   const send = useSend(settings);
   const links = (read.share?.links ?? []).filter((link) => !link.botId || link.botId === read.bot.id);
   return (
-    <>
-      <SettingsGroup id="sharing-links" title={label('bots.sharingPage.copyLink')}>
-        {links.length ? links.map((link) => (
-          <SettingsRowView key={link.shareId} id={`share-${link.shareId}`} title={label('bots.sharingPage.anyoneCanCopy')}
-            end={<button type="button" className="fm-bot-button fm-bot-button--ghost" data-share-stop={link.shareId}
-              onClick={() => send(shareWrites.stop(read.bot, link.shareId))}>{label('bots.sharingPage.stopSharing')}</button>} />
-        )) : <SettingsRowView title={label('bots.settingsPage.none')} />}
-      </SettingsGroup>
-      <Note>{label('bots.teamShare.accessWarning', { host: label('bots.teamShare.thisComputer'), name: read.bot.name })}</Note>
-    </>
+    <SettingsGroups groups={[{ id: 'sharing-links', title: label('bots.sharingPage.copyLink'),
+      after: <SettingsNote>{label('bots.teamShare.accessWarning', { host: label('bots.teamShare.thisComputer'), name: read.bot.name })}</SettingsNote>,
+      rows: links.length ? links.map((link): SettingRow => ({ kind: 'action', id: `share-${link.shareId}`, name: label('bots.sharingPage.anyoneCanCopy'),
+        verb: label('bots.sharingPage.stopSharing'), data: { 'data-share-stop': link.shareId }, run: () => send(shareWrites.stop(read.bot, link.shareId)) }))
+        : [none(label('bots.settingsPage.none'))] }]} />
   );
 }
 

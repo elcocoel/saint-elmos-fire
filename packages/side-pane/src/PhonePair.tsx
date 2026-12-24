@@ -107,7 +107,8 @@ export function PhonePairRailButton({ onOpen, open }: { onOpen: () => void; open
   );
 }
 
-export function PhoneDeviceRows({ devices, onChange }: { devices: Device[]; onChange?: (next: Device[]) => void }) {
+/** Takes a paired device off this machine's list. */
+export function useRemovePhone(onChange?: (next: Device[]) => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function remove(device: Device) {
@@ -121,13 +122,20 @@ export function PhoneDeviceRows({ devices, onChange }: { devices: Device[]; onCh
       window.dispatchEvent(new Event(PHONE_CHANGED));
     } finally { setBusy(false); }
   }
+  return { remove, busy, error };
+}
+/** Beside a paired device's name: that it is on, and which build of the app it runs. */
+export const phoneOnline = (device: Device) => `On${buildLabel(device.build)}`;
+
+export function PhoneDeviceRows({ devices, onChange }: { devices: Device[]; onChange?: (next: Device[]) => void }) {
+  const { remove, busy, error } = useRemovePhone(onChange);
   return <>
     {error && <p role="alert">{error}</p>}
     <div className="fm-phone-devices" aria-label="Paired devices">
       {devices.map(device => <div key={device.id} className="fm-phone-device">
         <DeviceMobile aria-hidden="true" />
         <span className="fm-phone-device-name">{device.name}</span>
-        <span className="fm-phone-device-state">On{buildLabel(device.build)}</span>
+        <span className="fm-phone-device-state">{phoneOnline(device)}</span>
         <button type="button" className="fm-overlay-control" data-surface-human-only=""
           disabled={busy} onClick={() => void remove(device)}>Remove</button>
       </div>)}

@@ -2,6 +2,7 @@
   "version":1,"home":"opencode","section":"permissions","kind":"settings-form","families":["settings"],
   "title":"Permissions","source":"https://opencode.ai/docs/permissions/",
   "inventory":"permissionScope","workspaceScoped":true,"configuredOnly":true,
+  "note":"OpenCode reads these from its configuration file. Change them there, under permissions.",
   "groups":[
     {"id":"rules","label":"Rules","fields":[
       {"id":"rules","kind":"list","label":"Configured permissions","help":"The last matching rule applies.","mark":true}]},

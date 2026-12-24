@@ -158,6 +158,51 @@ async function servedPage(): Promise<string | null> {
   return typeof body?.page === 'string' ? body.page : null;
 }
 
+/** A page that lost a part looks this soon whether the window went down, and asks this often whether Fire answers. */
+export const PART_LOOK_MS = 100;
+export const PART_RETRY_MS = 1_000;
+/** A page reloaded for a lost part waits this long before it reloads for one again: the part may be missing, not out of reach. */
+export const PART_AGAIN_MS = 60_000;
+const PART_KEY = 'fire.page-follow.part.v1';
+const PART_LOOKS = 5;
+
+/** A part of the page (a panel, a viewer) loads when it is first opened. When it can't be (Fire is restarting, the
+ *  Wi-Fi is gone), React takes the whole window down, and it stayed white. The page loads again once Fire answers,
+ *  each transcript at its place. A window still drawn is left alone, so nothing said or typed is lost. */
+export function recoverLostPart(options: Pick<FollowOptions, 'served' | 'reload'> = {}): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const served = options.served ?? servedPage;
+  const reload = options.reload ?? (() => location.reload());
+  const down = () => document.getElementById('root')?.childElementCount === 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let waiting = false;
+  let stopped = false;
+  const look = async (places: KeptPlace[], looks: number) => {
+    if (!down()) {
+      if (looks < PART_LOOKS) timer = setTimeout(() => void look(places, looks + 1), PART_RETRY_MS);
+      else waiting = false;
+      return;
+    }
+    const answers = await served() !== null;
+    if (stopped) return;
+    if (!answers) { timer = setTimeout(() => void look(places, looks), PART_RETRY_MS); return; }
+    try { sessionStorage.setItem(PART_KEY, String(Date.now())); } catch { return; /* a second time could not be told */ }
+    keep(places);
+    reload();
+  };
+  const onLost = () => {
+    if (waiting) return;
+    let last = 0;
+    try { last = Number(sessionStorage.getItem(PART_KEY)) || 0; } catch { /* storage blocked */ }
+    const early = Math.min(PART_AGAIN_MS, last + PART_AGAIN_MS - Date.now());
+    waiting = true;
+    const places = readPlaces();
+    timer = setTimeout(() => void look(places, 1), Math.max(PART_LOOK_MS, early));
+  };
+  window.addEventListener('vite:preloadError', onLost);
+  return () => { stopped = true; clearTimeout(timer); window.removeEventListener('vite:preloadError', onLost); };
+}
+
 /** Start following the Mac's page. Inside Fire for iPad and iPhone only (a Mac's window is reloaded by its app; a
  *  browser tab keeps the page it has). Also puts back the transcripts' places kept by the reload that loaded this page. */
 export function followPage(options: FollowOptions = {}): () => void {

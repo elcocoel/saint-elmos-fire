@@ -57,7 +57,8 @@ const colors = [
 
 const splits = [['right', ArrowRight], ['left', ArrowLeft], ['up', ArrowUp], ['down', ArrowDown]] as const;
 
-type Sheet = { title: string; icon: ReactNode; render: (dismiss: () => void) => ReactNode };
+/** `always`: shown without the live tabs too (the others are theirs, and go with them). */
+type Sheet = { title: string; icon: ReactNode; render: (dismiss: () => void) => ReactNode; always?: boolean };
 type Menu = { sessionId: string; options: ChatMenuOptions } | null;
 
 export function useLiveChatActions({
@@ -132,7 +133,7 @@ export function useLiveChatActions({
   });
   // A question before an action, in the window's own dialog (Orca's confirmation dialog: an Orca bot's New Home Chat).
   const askConfirm = (title: string, text: string, label: string, onConfirm: () => void) => setSheet({
-    title, icon: <Warning aria-hidden />,
+    title, icon: <Warning aria-hidden />, always: true,
     render: (dismiss) => <Confirmation text={text} label={label} tone="primary" onCancel={dismiss} onConfirm={() => { dismiss(); onConfirm(); }} />,
   });
   const askPinned = (onConfirm: () => void) => setSheet({
@@ -259,7 +260,7 @@ export function useLiveChatActions({
 
   return {
     prefs, savePreferences, entries, openParty, preview, history, askPinned, askConfirm, fork, closeSplitPane,
-    dialog: sheet && controls ? <ActionDialog sheet={sheet} onClose={() => setSheet(null)} /> : null,
+    dialog: sheet && (controls || sheet.always) ? <ActionDialog sheet={sheet} onClose={() => setSheet(null)} /> : null,
   };
 }
 

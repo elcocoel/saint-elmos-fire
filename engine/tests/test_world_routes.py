@@ -166,16 +166,16 @@ def test_discover_lists_every_available_family_command_and_each_route_exists(ser
         "workspaces.activate", "workspaces.set", "workspaces.markRead", "workspaces.reorder",
         "projects.rename", "view.sidebar.configure",
         "chats.stopTask", "chats.rewind", "chats.command",
-        "chats.commands", "chats.goal", "chats.restart", "chats.restartOffers", "chats.dismissRestartOffers",
+        "chats.goal", "chats.restart", "chats.restartOffers", "chats.dismissRestartOffers",
         "chats.continueInterrupted", "chats.cancelUsageContinuation",
         "chats.autoName", "chats.fork", "chats.handoffStatus", "crew.address", "history.preview",
         "history.revealSavedLocation", "parties.open", "placement.activate", "placement.move", "placement.setProps", "workers.allowAutoClose",
         "workers.dockRead", "workers.dockStop", "workers.dockClear", "workers.answerApproval", "chats.stopAllTasks",
         "agentCliUpdate.check", "agentCliUpdate.run",
     }
-    # A question's answer and cancel, and an item's whole text, are every app's: there without Orca too. That an agent is
-    # refused the first two is tests/test_agent_cards.py's.
-    assert {"chats.send", "chats.history", "chats.answer", "chats.cancelRequest", "chats.item", "view.read", "homes.list"} <= set(listed)
+    # The "/" list, a question's answer and cancel, and an item's whole text, are every app's: there without Orca too. That an agent is
+    # refused the answer and the cancel is tests/test_agent_cards.py's.
+    assert {"chats.send", "chats.history", "chats.commands", "chats.answer", "chats.cancelRequest", "chats.item", "view.read", "homes.list"} <= set(listed)
     routes = _routes(app)
     for name, c in listed.items():
         assert c["status"] in ("done", "partial") and c["support"] == {"state": "supported"}
@@ -249,7 +249,7 @@ def test_fire_rail_seeds_each_home_and_saves_owner_changes(tmp_path, monkeypatch
         client.cookies.set("fire_session", "scratch-user-session")
         before = sections(client)
         assert before["orca"]["skills"] is True and before["orca"]["tasks"] is False
-        assert before["orca"]["artifacts"] is False
+        assert before["orca"]["artifacts"] is True  # Fire has a screen for it; Orca's own "off" is its default
         assert before["demo"] == {"skills": False, "help": True}
         assert all(value is None for value in before["offline"].values())
         for invalid in ({}, {**args, "visible": "true"}, {**args, "section": "missing"}, {**args, "home": "offline"},
@@ -260,13 +260,13 @@ def test_fire_rail_seeds_each_home_and_saves_owner_changes(tmp_path, monkeypatch
         assert saved["ok"] and saved["result"]["view"] == args
 
         native({"showSkillsButton": False, "showTasksButton": True})
-        artifacts = {"home": "orca", "section": "artifacts", "visible": True}
+        artifacts = {"home": "orca", "section": "artifacts", "visible": False}
         native_after_edit = db.read_bytes()
         saved = client.post("/api/commands", headers=ORIGIN, json={**command, "arguments": artifacts}).json()
         assert saved["ok"] and db.read_bytes() == native_after_edit
         after = sections(client)
         assert after["demo"] == {"skills": True, "help": True}
-        assert after["orca"] == {**before["orca"], "artifacts": True}
+        assert after["orca"] == {**before["orca"], "artifacts": False}
         assert_world(client.get("/api/world", params={"kind": "home"}).json())
 
 
@@ -532,6 +532,11 @@ def test_plain_world_skips_the_window_census(served, monkeypatch):
     assert requests == []
     assert client.get("/api/world?kind=paneAgent").json()["ok"]
     assert requests == [{"operation": "paneCensus"}]
+    # The page's own board also asks for the agents in no pane; an agent never gets them.
+    assert client.get("/api/world?kind=paneAgent&window=fire-window").json()["ok"]
+    assert requests[1:] == [{"operation": "paneCensus", "arguments": {"everywhere": True}}]
+    client.get("/api/world?kind=paneAgent&window=fire-window", headers=AGENT)
+    assert all("arguments" not in request for request in requests[2:])
 
 
 def test_pane_census_returns_review_and_chat_facts_for_its_open_card(served, monkeypatch):

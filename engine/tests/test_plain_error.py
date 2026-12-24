@@ -28,6 +28,9 @@ OFFLINE = "stream disconnected before completion: error sending request"
     (f"Error code: 400 - {{'type': 'error', 'error': {{'message': '{LOW}'}}}}", LOW),
     (f"400 {LOW}", LOW),
     (LOW, LOW),
+    # what a JavaScript app says with no network
+    ("exception TypeError: fetch failed sending request", "Could not connect to the model service."),
+    ("TypeError: fetch failed", "Could not connect to the model service."),
     # nothing a person can read
     ("429", NO_REASON), ("model_not_found", NO_REASON), ("", NO_REASON), (None, NO_REASON), ("{'message': '", NO_REASON),
 ])

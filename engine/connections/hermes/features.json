@@ -1,0 +1,48 @@
+{
+  "capabilities": {
+    "yes": ["start", "models", "queuePause", "attachments", "attachmentUpload", "where", "steer", "usage",
+            "agentRef", "questions", "queueEdit", "rename", "closeReopen", "crew", "accountUsage"],
+    "app-cant": {},
+    "not-built": {
+      "handoff": "Not built in the shared bridge.",
+      "reveal": "Not known.",
+      "olderHistory": "The whole chat comes at once, not in pages.",
+      "outline": "Fire reads the outline from the chat itself.",
+      "files": "Not built in the shared bridge.",
+      "search": "Not built in the shared bridge.",
+      "git": "Not built in the shared bridge.",
+      "backgroundWork": "Not known.",
+      "workspaces": "Fire places the chats by their folder.",
+      "statusWords": "Fire reads the word from AHP's own status.",
+      "items": "The chats are shown from AHP's own parts.",
+      "homeState": "Not built in the shared bridge.",
+      "pace": "Not built in the shared bridge.",
+      "continue": "Hermes runs it elsewhere."
+    }
+  },
+  "behaviours": {
+    "yes": ["reply", "order", "reasoning", "toolOutput", "changes", "approvals", "stop", "queue", "effort",
+            "modes", "commands", "titles", "resume", "toolsInOldChats", "errors", "subagentChats",
+            "live", "subagents", "find", "convertFiles", "messageTools", "unheardReplies", "spokenAnswers"],
+    "app-cant": {},
+    "not-built": {
+      "rewind": "The app has it; Fire has no shared form for it yet.",
+      "goal": "Not known."
+    }
+  },
+  "helperChats": {
+    "orca": "ai-vault/scanners/hermes/hermes-state-db-conversations.ts",
+    "helper": {"child": ["*"], "delegateFrom": ["*"], "source": ["tool"]}
+  },
+  "metrics": {
+    "yes": ["limits", "context", "history"],
+    "app-cant": {
+      "chatCost": {"reason": "Hermes only estimates a cost, and an estimate isn't shown.", "interface": "Hermes' gateway and dashboard", "version": "1.0.8", "checked": "2026-12-23"},
+      "chatTime": {"reason": "Its interface has no time for a chat.", "interface": "Hermes' gateway and dashboard", "version": "1.0.8", "checked": "2026-12-23"}
+    },
+    "not-built": {
+      "chatTokens": "Hermes gives it; Fire shows one chat's count only on an app's own Usage page, and Hermes has none."
+    }
+  },
+  "told": ["continue"]
+}

@@ -1,15 +1,15 @@
 {
   "version":1,"home":"copilot","section":"usage","kind":"checks-and-status","families":["agents"],
-  "header":{"title":"Usage","refresh":"Refresh usage","scopeLabel":"Session","revisionLabel":"Revision"},
+  "header":{"title":"Usage","refresh":"Refresh usage","scopeLabel":"Chat","revisionLabel":"Revision"},
   "collections":[{"family":"agents","entity":"sessionUsage","scope":"chat","scopeKind":"chat","mode":"metrics",
     "items":"metrics","fields":{"title":"title","state":"state","category":"category","machineTitle":"machineTitle","note":"note"},
     "dayGrid":{"field":"activity","date":"date","count":"count","label":"Activity","singular":"message","plural":"messages",
       "less":"Less","more":"More"},
-    "row":{"id":["id"],"title":"name","value":{"field":"value","unit":"","total":"total"},
-      "display":"display","machineTitle":"machineTitle"}}],
+    "row":{"id":["id"],"title":"name","value":{"field":"value","unit":"","unitField":"unit","total":"total"},
+      "display":"display","machineTitle":"machineTitle","machineValue":"machineValue","valueMark":"valueMark"}}],
   "vocabulary":{"statuses":{},"totals":[]},
-  "states":{"noTarget":{"title":"Select a session."},"empty":{"title":"No usage recorded for this session."},
+  "states":{"noTarget":{"title":"No chat open."},"empty":{"title":"No usage recorded for this chat."},
     "refreshing":{"title":"Loading usage…"},"failed":{"title":"Usage could not be refreshed."},
-    "stale":{"title":"These measurements may be out of date."},"unavailable":{"title":"Usage is unavailable."},
+    "stale":{"title":"These numbers may be out of date."},"unavailable":{"title":"Usage is unavailable."},
     "detailLoading":{"title":"Loading details…"},"detailEmpty":{"title":"No details."},"detailFailed":{"title":"Details are unavailable."}}
 }

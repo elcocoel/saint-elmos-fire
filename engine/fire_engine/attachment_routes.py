@@ -58,7 +58,7 @@ from fastapi.responses import JSONResponse, Response
 
 from fire_engine import attachments as att
 from fire_engine import file_links
-from fire_engine.attachment_convert import GONE, NOT_CONVERTIBLE, ConvertFailed, convert_file, converted_name, convertible, stored_original
+from fire_engine.attachment_convert import GONE, NOT_CONVERTIBLE, ConvertFailed, convert_bytes, convert_file, converted_name, convertible, stored_original
 from fire_engine.lane import ChatLane, ChatNotAllowed
 from fire_engine.named_paths import NamedPaths, clean, clean_ref, resolve_ref, workspace_folder
 from fire_engine.orca_chat import OrcaCallError
@@ -162,7 +162,7 @@ def mount(app: FastAPI, lane: ChatLane, history, *, boxes: Boxes | None = None, 
             return result
         upload_id = str(result.get("uploadId") or "")
         if not upload_id:
-            return _error("Orca gave no upload id.", 502)
+            return _error(f"{lane.app_name(chat)} gave no upload id.", 502)
         prune()
         uploads[upload_id] = (chat, time.monotonic())
         return {"ok": True, "uploadId": upload_id}
@@ -206,7 +206,7 @@ def mount(app: FastAPI, lane: ChatLane, history, *, boxes: Boxes | None = None, 
             return result
         path = result.get("path")
         if not isinstance(path, str) or not (app.is_stored(chat, path) if app else att.is_store_path(path)):
-            return _error("Orca stored the attachment somewhere Fire doesn't read.", 502)
+            return _error(f"{lane.app_name(chat)} stored the attachment somewhere Fire doesn't read.", 502)
         return {"ok": True, "path": path, "name": result.get("name"), "byteLength": result.get("byteLength")}
 
     @app.post("/api/chats/{chat}/attachments/abort")
@@ -229,26 +229,28 @@ def mount(app: FastAPI, lane: ChatLane, history, *, boxes: Boxes | None = None, 
             return denied
         body = await _body(request)
         path = body.get("path")
-        if app_of(chat) is not None:
-            return _error(NOT_CONVERTIBLE, 400)  # another app's store: Fire reads it only through the app
-        if not isinstance(path, str) or not att.is_store_path(path):
+        app = app_of(chat)  # another app's chat: a file this chat put into that app's store, read and written through the app
+        if not isinstance(path, str) or not (app.is_stored(chat, path) if app else att.is_store_path(path)):
             return _error("Not a committed chat attachment", 404)
         name = body.get("name") if isinstance(body.get("name"), str) and body.get("name").strip() else path.rsplit("/", 1)[-1]
         if not convertible(name) and not convertible(path):
             return _error(NOT_CONVERTIBLE, 400)
-        source = stored_original(path)
+        kind = name if convertible(name) else path.rsplit("/", 1)[-1]
+        source = await orca(app.read_stored(chat, path)) if app else stored_original(path)
+        if isinstance(source, Response):
+            return source
         if source is None:
             return _error(GONE, 404)
         try:
-            data = await convert_file(source, name if convertible(name) else path.rsplit("/", 1)[-1])
+            data = await (convert_bytes(source, kind) if app else convert_file(source, kind))
         except ConvertFailed as exc:
             return _error(str(exc), 422)
-        result = await orca(lane._chat.upload_bytes(chat, converted_name(name), data))
+        result = await orca(app.store(chat, converted_name(name), data) if app else lane._chat.upload_bytes(chat, converted_name(name), data))
         if isinstance(result, Response):
             return result
         stored = result.get("path")
-        if not isinstance(stored, str) or not att.is_store_path(stored):
-            return _error("Orca's upload reply was unreadable.", 502)
+        if not isinstance(stored, str) or not (app.is_stored(chat, stored) if app else att.is_store_path(stored)):
+            return _error(f"{lane.app_name(chat)}'s upload reply was unreadable.", 502)
         return {"ok": True, "path": stored, "name": result.get("name") or converted_name(name),
                 "byteLength": result.get("byteLength", len(data))}
 
@@ -326,7 +328,7 @@ if (parent !== window) {
         try:
             data = base64.b64decode(result["content"], validate=True)
         except (binascii.Error, ValueError):
-            return _error("Orca's image reply was unreadable.", 502)
+            return _error(f"{lane.app_name(chat)}'s image reply was unreadable.", 502)
         headers = {**IMAGE_HEADERS, "Cache-Control": STORE_CACHE if in_store else "private, no-cache"}
         return Response(data, media_type=mime, headers=headers)
 
@@ -336,7 +338,7 @@ if (parent !== window) {
         if (denied := refused(chat)) is not None:
             return denied
         app = app_of(chat)
-        if not (app.is_stored(chat, path) if app else att.is_store_path(path)):
+        if not (await app.is_attached(chat, path) if app else att.is_store_path(path)):
             return _error("Not a committed chat attachment", 404)
         if offset < 0 or not 0 < length <= att.TEXT_CHUNK_MAX_BYTES:
             return _error("That range can't be read.", 400)

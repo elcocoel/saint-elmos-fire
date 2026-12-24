@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import base64
-from contextlib import asynccontextmanager, suppress
+from contextlib import aclosing, asynccontextmanager, suppress
 from http.client import HTTPConnection, HTTPException
 import json
+import os
+from pathlib import Path
 import secrets
 from urllib.parse import urlencode, urlsplit
 import httpx
@@ -28,9 +30,11 @@ class NativeError(RuntimeError):
 
 
 class NativeHttpError(NativeError):
-    def __init__(self, path, status):
+    """``said``: OpenCode's own words for it. A route this version doesn't have is a 404 without any."""
+    def __init__(self, path, status, said=None):
         super().__init__(f"OpenCode {path} returned HTTP {status}.")
         self.status = status
+        self.said = said
 
 
 class Native:
@@ -44,8 +48,8 @@ class Native:
         self.terminal_lease = secrets.token_hex(16)
         self._headers = {"Authorization": "Basic " + base64.b64encode(f"opencode:{password}".encode()).decode()}
 
-    def _request(self, path, params, *, binary=False, payload=None, method="GET", expected=200, extra_headers=None):
-        conn = HTTPConnection("127.0.0.1", self.port, timeout=4)
+    def _request(self, path, params, *, binary=False, payload=None, method="GET", expected=200, extra_headers=None, timeout=4):
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=timeout)
         try:
             query = "?" + urlencode(params) if params else ""
             headers = {**self._headers, **(extra_headers or {})}
@@ -54,9 +58,9 @@ class Native:
             conn.request(method, path + query,
                          body=json.dumps(payload) if payload is not None else None, headers=headers)
             response = conn.getresponse()
-            if response.status != expected:
-                raise NativeHttpError(path, response.status)
-            if expected == 204:
+            if response.status != expected and not (expected is None and response.status in (200, 204)):
+                raise NativeHttpError(path, response.status, _said(response))
+            if response.status == 204:
                 return None
             body = response.read(MAX_RESPONSE + 1)
             if len(body) > MAX_RESPONSE:
@@ -72,6 +76,16 @@ class Native:
 
     async def get_bytes(self, path, **params):
         return await asyncio.to_thread(self._request, path, params, binary=True)
+
+    async def ask(self, method, path, payload=None, *, timeout=30, **params):
+        """Any request of a chat: its JSON answer, or None for one that answers with nothing."""
+        return await asyncio.to_thread(self._request, path, params, method=method, payload=payload, expected=None, timeout=timeout)
+
+    async def routes(self):
+        """What this server offers, by its own description: {path: its methods}."""
+        described = await self.ask("GET", "/openapi.json", timeout=8)
+        paths = described.get("paths") if isinstance(described, dict) else None
+        return {path: set(methods) for path, methods in paths.items() if isinstance(methods, dict)} if isinstance(paths, dict) else {}
 
     async def post(self, path, payload):
         return await asyncio.to_thread(self._request, path, {}, method="POST", payload=payload)
@@ -110,15 +124,19 @@ class Native:
         except (WebSocketException, ValueError) as exc:
             raise NativeError("OpenCode did not accept terminal input.") from exc
 
+    async def session_page(self, cursor=None, *, limit=100, **filters):
+        """One page of the sessions, last changed first, and the cursor of the next one or None."""
+        page = await self.get("/api/session", **filters, limit=limit, **({"cursor": cursor} if cursor else {"order": "desc"}))
+        edges = page.get("cursor") if isinstance(page, dict) else None
+        upcoming = edges.get("next") if isinstance(edges, dict) else None
+        return records(page, envelope=True), upcoming if isinstance(upcoming, str) and upcoming else None
+
     async def sessions(self, **filters):
         rows, cursor = [], None
         for _ in range(PAGE_LIMIT):
-            query = {**filters, "limit": 100, **({"cursor": cursor} if cursor else {})}
-            page = await self.get("/api/session", **query)
-            rows.extend(records(page, envelope=True))
-            edges = page.get("cursor")
-            upcoming = edges.get("next") if isinstance(edges, dict) else None
-            if not isinstance(upcoming, str) or not upcoming:
+            page, upcoming = await self.session_page(cursor, **filters)
+            rows.extend(page)
+            if upcoming is None:
                 return rows, False
             if cursor == upcoming:
                 break
@@ -127,10 +145,18 @@ class Native:
 
     async def inventory_events(self):
         """The companion's volatile same-server events. Each attach requests a fresh catalogue."""
+        async with aclosing(self.events(INVENTORY_EVENTS)) as stream:
+            async for payload in stream:
+                if payload is None or payload.get("type") in INVENTORY_EVENTS[1:]:
+                    yield payload
+
+    async def events(self, types=()):
+        """The server's events as they happen (all of them, or ``types``); None first, once it is listening. They are
+        live only: what happens while nobody listens is in the lists alone."""
         try:
             async with httpx.AsyncClient(trust_env=False, timeout=httpx.Timeout(4, read=None)) as client:
                 async with client.stream("GET", f"http://127.0.0.1:{self.port}/api/event",
-                                         params=[("types", kind) for kind in INVENTORY_EVENTS],
+                                         params=[("types", kind) for kind in types],
                                          headers={**self._headers, "Accept": "text/event-stream"}) as response:
                     if response.status_code != 200:
                         raise NativeHttpError("/api/event", response.status_code)
@@ -145,10 +171,18 @@ class Native:
                         except ValueError:
                             continue
                         payload = event.get("payload", event) if isinstance(event, dict) else None
-                        if isinstance(payload, dict) and payload.get("type") in INVENTORY_EVENTS[1:]:
+                        if isinstance(payload, dict) and isinstance(payload.get("type"), str):
                             yield payload
         except httpx.HTTPError as exc:
-            raise NativeError("OpenCode's V2 inventory stream disconnected.") from exc
+            raise NativeError("OpenCode's V2 event stream disconnected.") from exc
+
+
+def _said(response):
+    try:
+        body = json.loads(response.read(64 * 1024) or b"null")
+    except (OSError, HTTPException, ValueError):
+        return None
+    return str(body.get("message") or body.get("_tag") or "") or None if isinstance(body, dict) else None
 
 
 def records(value, *, envelope=False):
@@ -159,9 +193,8 @@ def records(value, *, envelope=False):
     return value
 
 
-@asynccontextmanager
-async def companion(program):
-    """Close stdin to release the server, even when the host exits abruptly."""
+async def start_server(program):
+    """A server of Fire's own: ``(client, process)``. It stops when its stdin closes, also when Fire ends abruptly."""
     password = secrets.token_urlsafe(32)
     command, env = launch([program, "serve", "--stdio", "--hostname", "127.0.0.1", "--port", "0"], app="opencode")
     env["OPENCODE_PASSWORD"] = password
@@ -176,17 +209,50 @@ async def companion(program):
         info = await client.get("/api/info")
         if not isinstance(info, dict) or not str(info.get("version", "")).startswith("2."):
             raise NativeError("OpenCode V2 is required for native inventory.")
-        yield client, proc
-    finally:
-        proc.stdin.close()
+        return client, proc
+    except BaseException:
+        await stop_server(proc)
+        raise
+
+
+async def stop_server(proc):
+    """Closing its stdin releases the server; one that stays is ended."""
+    proc.stdin.close()
+    try:
+        await asyncio.wait_for(proc.wait(), 2)
+    except TimeoutError:
+        with suppress(ProcessLookupError):
+            proc.terminate()
         try:
             await asyncio.wait_for(proc.wait(), 2)
         except TimeoutError:
             with suppress(ProcessLookupError):
-                proc.terminate()
-            try:
-                await asyncio.wait_for(proc.wait(), 2)
-            except TimeoutError:
-                with suppress(ProcessLookupError):
-                    proc.kill()
-                await proc.wait()
+                proc.kill()
+            await proc.wait()
+
+
+@asynccontextmanager
+async def companion(program):
+    """Close stdin to release the server, even when the host exits abruptly."""
+    client, proc = await start_server(program)
+    try:
+        yield client, proc
+    finally:
+        await stop_server(proc)
+
+
+def service_file():
+    """Where OpenCode's terminal writes down the background service all its windows share."""
+    root = os.environ.get("XDG_STATE_HOME")
+    return Path(root if root else Path.home() / ".local" / "state") / "opencode" / "service.json"
+
+
+async def shared_service():
+    """The background service the user's own OpenCode uses, when it is running: Fire only ever joins it. None otherwise."""
+    try:
+        written = json.loads(await asyncio.to_thread(service_file().read_text, "utf-8"))
+        client = Native(written["url"], written.get("password") or "")
+        info = await client.get("/api/info")
+        return client if info["pid"] == written["pid"] else None  # an old note, and another program on its port
+    except (NativeError, OSError, ValueError, KeyError, TypeError):
+        return None

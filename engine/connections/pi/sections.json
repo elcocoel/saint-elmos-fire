@@ -1,15 +1,15 @@
 [
   {"id":"sessions","label":"Sessions","icon":"folders","view":"workspace-tree"},
-  {"id":"tree","label":"Session Tree","icon":"branch","view":"pi.tree"},
-  {"id":"usage","label":"Session Statistics","icon":"activity","view":"pi.usage"},
-  {"id":"models","label":"Models and Thinking","icon":"model","headerIcon":"agents","view":"pi.models"},
-  {"id":"context","label":"Context and Compaction","icon":"files","view":"pi.cli"},
-  {"id":"extensions","label":"Extensions and Packages","icon":"apps","headerIcon":"plug","view":"pi.cli"},
-  {"id":"extension-ui","label":"Extension Prompts","icon":"checklist","view":"pi.prompts"},
-  {"id":"subagents","label":"Subagent Extension","icon":"agents","view":"pi.subagents"},
-  {"id":"skills","label":"Skills and Prompt Templates","icon":"book","view":"pi.cli"},
-  {"id":"mcp","label":"MCP Servers","icon":"plug","view":"pi.cli"},
-  {"id":"settings","label":"Settings","icon":"dashboard","view":"pi.settings"},
-  {"id":"auth","label":"Provider Authentication","icon":"key","headerIcon":"agents","view":"pi.cli"},
-  {"id":"help","label":"Help and Hotkeys","icon":"help-keys","headerIcon":"book","view":"pi.cli"}
+  {"id":"tree","label":"Session Tree","icon":"branch","view":"pi.tree","placement":"right"},
+  {"id":"usage","label":"Usage","icon":"usage","view":"pi.usage","placement":"right"},
+  {"id":"context","label":"Context and Compaction","icon":"files","view":"pi.cli","placement":"right"},
+  {"id":"extension-ui","label":"Extension Prompts","icon":"checklist","view":"pi.prompts","placement":"right"},
+  {"id":"subagents","label":"Subagent Extension","icon":"agents","view":"pi.subagents","placement":"right"},
+  {"id":"models","label":"Models and Thinking","icon":"model","headerIcon":"agents","view":"pi.models","placement":"settings"},
+  {"id":"extensions","label":"Extensions and Packages","icon":"apps","headerIcon":"plug","view":"pi.cli","placement":"settings"},
+  {"id":"skills","label":"Skills and Prompt Templates","icon":"book","view":"pi.cli","placement":"settings"},
+  {"id":"mcp","label":"MCP Servers","icon":"plug","view":"pi.cli","placement":"settings"},
+  {"id":"settings","label":"Settings","icon":"dashboard","view":"pi.settings","placement":"settings"},
+  {"id":"auth","label":"Provider Authentication","icon":"key","headerIcon":"agents","view":"pi.cli","placement":"settings"},
+  {"id":"help","label":"Help and Hotkeys","icon":"help-keys","headerIcon":"book","view":"pi.cli","placement":"settings"}
 ]

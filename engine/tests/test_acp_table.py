@@ -15,6 +15,7 @@ from fire_engine import acp_agents, connections
 from fire_engine.acp_client import AGENTS, AcpClient
 from fire_engine.connections import Library, SHIPPED
 from fire_engine.homes.supervisor import Homes
+from saint_elmo_kit.host import Host
 
 from test_connections import _program, _shipped, _until, root  # noqa: F401  (the fixture and helpers)
 
@@ -362,18 +363,12 @@ def test_the_first_start_opens_no_session_and_the_first_new_chat_tells_the_model
     monkeypatch.setenv("FAKE_ACP_CLOSE", "1")
     program = _program(root, "hermes", "fake_acp.py")
 
-    class Host:
-        states = {}
-        requests = {}
-        def add_channel(self, channel, state): self.states[channel] = state
-        def emit(self, channel, action): return action
-        def add_session(self, summary): pass
-
     async def run():
         client = acp_home.AcpClient()
         try:
             await client.start(program, dict(os.environ), agent="hermes")
-            home = AcpHome(Host(), client, "hermes", root / "sessions.json")
+            host = Host(token="scratch", server_info={}, profile={})
+            home = AcpHome(host, client, "hermes", root / "sessions.json")
             await home.start()
             assert home.models == [] and not log.exists()
             await home.create_session(None, {"channel": "ahp-session:/first", "workingDirectories": [root.as_uri()]})
@@ -561,7 +556,7 @@ def test_a_chat_its_app_cannot_open_says_so_in_words(root, monkeypatch):
 
 def test_the_apps_mode_is_a_chat_setting_switched_per_chat_and_kept_across_a_restart(root, monkeypatch):
     """Parity: Cursor (Agent, Plan, Ask) and OpenCode (build, plan) offer a mode; the chat
-    shows it beside the model, as the page shows any app setting, and a switch is that chat's, through the app."""
+    shows it in the permission control, and a switch is that chat's, through the app."""
     from fire_engine.connection_setup import ConnectionSetup
     from fire_engine.homes.chat import HomesChat
 
@@ -585,11 +580,13 @@ def test_the_apps_mode_is_a_chat_setting_switched_per_chat_and_kept_across_a_res
             client, lane = home.link.client, HomesChat(object(), homes)
             for name in ("a", "b"):
                 await client.request("createSession", {"channel": f"ahp-session:/{name}", "workingDirectories": [root.as_uri()]})
-            mode = next(s for s in (await lane.chat_options("opencode~a"))["settings"] if s["key"] == "mode")
+            options = await lane.chat_options("opencode~a")
+            mode = options["permission"]
+            assert mode["key"] == "mode" and options["settings"] == [], "in the control, and not beside the model too"
             assert mode["title"] == "Mode" and mode["value"] == "build" and mode["editable"]
             assert [(c["value"], c["label"]) for c in mode["choices"]] == [("build", "Build"), ("plan", "Plan")]
-            switched = await lane.set_chat_option("opencode~a", "mode", "plan")
-            assert next(s for s in switched["options"]["settings"] if s["key"] == "mode")["value"] == "plan"
+            switched = await lane.set_chat_option("opencode~a", "permissionMode", "plan")
+            assert switched["key"] == "mode" and switched["options"]["permission"]["value"] == "plan"
             assert await reply(client, lane, "opencode~a", "ahp-chat:/a", 1) == "mode:plan"
             assert await reply(client, lane, "opencode~b", "ahp-chat:/b", 1) == "mode:build"  # its sibling: the default
         finally:
@@ -600,7 +597,7 @@ def test_the_apps_mode_is_a_chat_setting_switched_per_chat_and_kept_across_a_res
         try:
             home = await _until(lambda: homes.connected("opencode"), 10, "connected again")
             client, lane = home.link.client, HomesChat(object(), homes)
-            assert next(s for s in (await lane.chat_options("opencode~a"))["settings"] if s["key"] == "mode")["value"] == "plan"
+            assert (await lane.chat_options("opencode~a"))["permission"]["value"] == "plan"
             assert await reply(client, lane, "opencode~a", "ahp-chat:/a", 2) == "mode:plan"  # the app was told again
         finally:
             await homes.close()

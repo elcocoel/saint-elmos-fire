@@ -219,15 +219,16 @@
                 ]}
               },
               "dialog": {"enum": ["add-project"]},
-              "form": {
-                "type": "object", "additionalProperties": false, "required": ["argument", "label", "submit"],
-                "properties": {"argument": {"$ref": "#/$defs/text"}, "label": {"$ref": "#/$defs/text"}, "submit": {"$ref": "#/$defs/text"}}
-              }
+              "form": {"$ref": "list-with-details.schema.json#/$defs/form"}
             }
           }
         },
         "states": {"allOf": [{"$ref": "#/$defs/states"}, {"required": ["actionFailed"]}]},
         "open": {"oneOf": [{
+          "type": "object", "additionalProperties": false, "required": ["placement", "slots", "path"],
+          "properties": {"placement": {"const": "file"}, "slots": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}},
+                         "path": {"$ref": "#/$defs/text"}, "folder": {"$ref": "#/$defs/text"}}
+        }, {
           "type": "object", "additionalProperties": false, "required": ["action", "placement"],
           "properties": {"action": {"$ref": "#/$defs/text"}, "placement": {"const": "workspace"},
                          "resultChat": {"$ref": "#/$defs/text"}}

@@ -18,6 +18,9 @@ import time
 import uuid
 
 import fake_codex
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # it may be run from another file
+import many_chats  # noqa: E402
+import refused  # noqa: E402
 
 
 @dataclass
@@ -25,6 +28,7 @@ class Turn:
     thread: str
     id: str
     interrupted: threading.Event = field(default_factory=threading.Event)
+    steered: threading.Event = field(default_factory=threading.Event)
 
     def notify(self, method: str, **params) -> None:
         send({"method": method, "params": {"threadId": self.thread, "turnId": self.id, **params}})
@@ -34,6 +38,13 @@ class Turn:
         if error is not None:
             turn["error"] = error
         self.notify("turn/completed", turn=turn)
+
+
+def many_thread(n: int) -> dict:
+    first, kind = many_chats.begins(n), {"subAgent": {"other": "guardian"}} if many_chats.helper(n) else "vscode"
+    return {**fake_codex.FOREIGN, "id": many_chats.ident(n), "name": first if first == many_chats.title(n) else None,
+            "preview": "" if first == many_chats.title(n) else first, "cwd": os.environ["HOME"], "source": kind,
+            "createdAt": many_chats.used(n), "updatedAt": many_chats.used(n)}
 
 
 _output = threading.Lock()
@@ -128,6 +139,26 @@ def reply(turn: Turn, prompt: str) -> None:
     rollout_message(turn.thread, "assistant", item["text"])
     turn.notify("thread/tokenUsage/updated", tokenUsage={"last": {"totalTokens": 4160}, "modelContextWindow": 16384})
     turn.finish("completed")
+
+
+def say(turn: Turn, text: str) -> None:
+    """One message of a turn, whole."""
+    item = {"type": "agentMessage", "id": uuid.uuid4().hex, "text": text, "phase": "commentary"}
+    turn.notify("item/started", item={**item, "text": ""})
+    turn.notify("item/agentMessage/delta", itemId=item["id"], delta=text)
+    turn.notify("item/completed", item=item)
+
+
+def work_until_steered(turn: Turn) -> None:
+    """A reply that goes on until the user's words come into the turn, then answers them."""
+    say(turn, "Working on it slowly.")
+    for _ in range(200):
+        if turn.interrupted.wait(0.05):
+            return turn.finish("interrupted")
+        if turn.steered.is_set():
+            break
+    time.sleep(0.2)  # the user's own item comes first
+    reply(turn, "reply with exactly: The added words arrived." if turn.steered.is_set() else "reply with exactly: Nobody added words.")
 
 
 def hit_usage_limit(turn: Turn) -> None:
@@ -387,6 +418,14 @@ def terminal() -> None:
     TerminalCodex(sys.argv[1:]).run()
 
 
+def chats_that_start() -> None:
+    """A helper and a chat of the user begin while Fire looks on (many_chats.started)."""
+    while many_chats.helpers() and not many_chats.started():
+        time.sleep(0.05)
+    for n in many_chats.started():
+        send({"method": "thread/started", "params": {"thread": {**many_thread(n), "turns": []}}})
+
+
 def main() -> None:
     if sys.argv[1:2] == ["--version"]:
         print("codex-cli 0.999.0")
@@ -394,6 +433,7 @@ def main() -> None:
     if sys.stdin.isatty() and "app-server" not in sys.argv[1:]:
         terminal()
         return
+    threading.Thread(target=chats_that_start, daemon=True).start()
     turns: dict[str, Turn] = {}
     pending: dict[int, tuple[Turn, dict]] = {}
     questions: dict[int, Turn] = {}
@@ -432,7 +472,15 @@ def main() -> None:
             ]
             response = {"data": models}
         elif method == "thread/list":
-            response = {"data": [], "nextCursor": None}
+            if many_chats.silent():
+                continue
+            found, below = ([], None) if params.get("archived") else \
+                many_chats.page(params.get("limit"), params.get("cursor"), 100, params.get("searchTerm") or "")
+            response = {"data": [many_thread(n) for n in found], "nextCursor": below}
+        elif method == "thread/read" and str(params.get("threadId")).startswith("many-"):
+            asked = many_thread(int(params["threadId"][5:]))
+            said = [{"type": "userMessage", "id": "u"}, {"type": "agentMessage", "id": "a"}] if asked["preview"] else []
+            response = {"thread": {**asked, "turns": [{"id": "t", "status": "completed", "items": said}] if said else []}}
         elif method == "account/read":
             response = {"account": {"type": "chatgpt", "email": "scratch@example.invalid", "planType": "plus"},
                         "requiresOpenaiAuth": False}
@@ -483,6 +531,7 @@ def main() -> None:
             if turn and turn.id == params.get("expectedTurnId"):
                 # The provider admits the user item after replying to the steer RPC.
                 threading.Timer(0.05, acknowledge_input, args=(turn, params)).start()
+                turn.steered.set()
         elif method == "thread/compact/start":
             compact = Turn(params["threadId"], f"compact-{uuid.uuid4().hex[:8]}")
             compact.notify("turn/started", turn={"id": compact.id, "status": "inProgress", "items": []})
@@ -521,8 +570,10 @@ def main() -> None:
             rollout_message(turn.thread, "user", prompt)
             turn.notify("turn/started", turn={"id": turn.id, "status": "inProgress", "items": []})
             acknowledge_input(turn, params)
-            command = re.search(r"`(touch /tmp/[^\s`]+)`", prompt)
-            if "WAVE2_USAGE_LIMIT" in prompt:
+            command = re.search(r"`(touch /tmp/[^\s`]+|rm -rf \./gone)`", prompt)
+            if refused.ASKED in prompt:
+                turn.finish("failed", error={"message": refused.ENVELOPE, "codexErrorInfo": "other", "additionalDetails": None})
+            elif "WAVE2_USAGE_LIMIT" in prompt:
                 hit_usage_limit(turn)
             elif "WAVE2_A_QUESTION" in prompt:
                 question_id = next(request_ids)
@@ -574,6 +625,20 @@ def main() -> None:
                 turn.notify("item/completed", item={**item, "status": "completed", "exitCode": 0, "durationMs": 40,
                                                     "aggregatedOutput": "first.md\nsecond.md\nthird.md\n"})
                 threading.Thread(target=reply, args=(turn, "reply with exactly: Three notes."), daemon=True).start()
+            elif "WAVE2_AN_ORDER" in prompt:
+                thought = {"type": "reasoning", "id": uuid.uuid4().hex, "summary": ["I am thinking about it."], "content": []}
+                turn.notify("item/started", item={**thought, "summary": []})
+                turn.notify("item/reasoning/summaryTextDelta", itemId=thought["id"], summaryIndex=0, delta=thought["summary"][0])
+                turn.notify("item/completed", item=thought)
+                say(turn, "Let me look first.")
+                item = {"type": "commandExecution", "id": uuid.uuid4().hex, "command": "ls notes", "cwd": ".",
+                        "status": "inProgress", "commandActions": []}
+                turn.notify("item/started", item=item)
+                turn.notify("item/completed", item={**item, "status": "completed", "exitCode": 0, "durationMs": 40,
+                                                    "aggregatedOutput": "first.md\nsecond.md\nthird.md\n"})
+                threading.Thread(target=reply, args=(turn, "reply with exactly: And three notes it is."), daemon=True).start()
+            elif "WAVE2_A_STEER" in prompt:
+                threading.Thread(target=work_until_steered, args=(turn,), daemon=True).start()
             elif "WAVE2_A_PAGED" in prompt:
                 for i in range(52):
                     item = {"type": "agentMessage", "id": f"answer-{turn.id}-{i}", "phase": "final_answer",

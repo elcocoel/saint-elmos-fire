@@ -1,4 +1,4 @@
-"""Read-only discovery for a chat's Orca workspace. Search results share one viewer target."""
+"""Read-only discovery for a chat's workspace: Orca's, or another app's chat folder through its bridge. Search results share one viewer target."""
 import ntpath
 import posixpath
 from typing import Literal
@@ -10,6 +10,8 @@ from fire_engine.orca_chat import OrcaCallError
 from fire_engine.orca_rpc import OrcaUnavailable
 
 LIMIT = 80
+#: How many of an app's paths are looked at for the best ones.
+PATHS = 1000
 
 
 def safe_relative(path):
@@ -46,11 +48,43 @@ def file_items(reply, mode, query, agent=None):
     return {"items": items[:LIMIT], "truncated": len(items) > LIMIT or (not docs and bool(reply.get("truncated")))}
 
 
-def mount(app, chat_worktree, home_chat, refused, host):
+def _near(path, query):
+    """Where the words are in a path: the name's start, the name, the folders; then the shorter path."""
+    name, words = posixpath.basename(path).casefold(), query.casefold()
+    return (not name.startswith(words), words not in name, len(path), path)
+
+
+async def find(layers, chat, mode, query="", recent=(), **options):
+    """The same answers for another app's chat: its bridge searches the chat's own folder (``Layers.find_files``)."""
+    if mode == "content":
+        if not query.strip():
+            return {"items": [], "truncated": False}
+        found = await layers.find_text(chat, query, limit=LIMIT, caseSensitive=options["caseSensitive"], wholeWord=options["wholeWord"],
+                                       regex=options["useRegex"], include=options["includePattern"], exclude=options["excludePattern"])
+        return {"items": [{"name": posixpath.basename(row["path"]), "path": row["path"], "line": row["line"], "column": row["column"],
+                           "snippet": row["preview"]} for row in found["matches"] if safe_relative(row["path"])], "truncated": found["truncated"]}
+    docs, words = mode == "markdown", query.strip()
+    found = await layers.find_files(chat, ".md" if docs else words, limit=PATHS)
+    paths = [path for path in found["paths"] if safe_relative(path)]
+    if docs:
+        paths = [path for path in paths if path.casefold().endswith((".md", ".mdx", ".markdown")) and words.casefold() in path.casefold()]
+    if words:
+        paths.sort(key=lambda path: _near(path, words))
+    elif not docs:  # what was opened last, first, as long as it is there
+        opened = [path for path in recent[:20] if safe_relative(path)]
+        there = {*paths, *(await layers.own_files(chat, [path for path in opened if path not in paths]) if found["truncated"] else ())}
+        paths = list(dict.fromkeys([*(path for path in opened if path in there), *paths]))
+    return {"items": [{"name": posixpath.basename(path), "path": path} for path in paths[:LIMIT]],
+            "truncated": len(paths) > LIMIT or found["truncated"]}
+
+
+def mount(app, chat_worktree, home_chat, refused, host, layers):
     async def discover(chat, mode, query="", recent=(), **options):
         if (denied := refused(chat)) is not None:
             return denied
         try:
+            if home_chat(chat) and mode != "skills":
+                return await find(layers(), chat, mode, query, recent, **options)
             worktree = None if home_chat(chat) else await chat_worktree(chat)
             if not worktree:
                 return JSONResponse({"error": "Select an Orca workspace first."}, status_code=404)

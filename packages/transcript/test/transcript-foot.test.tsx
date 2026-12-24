@@ -91,3 +91,36 @@ test('without a foot nothing is added', () => {
   assert.equal(without.length, withFoot.length - 1, `${without.join(',')} | ${withFoot.join(',')}`);
   assert.ok(!without.includes('foot'));
 });
+
+test('a view made smaller keeps a reader at the newest line, and leaves one who scrolled up', () => {
+  const observers: ((changed: { target: unknown }[]) => void)[] = [];
+  const watched: unknown[] = [];
+  const before = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class { constructor(run: (changed: { target: unknown }[]) => void) { observers.push(run); } observe(node: unknown) { watched.push(node); } unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+  const view = section as typeof section & { parentElement?: { hasAttribute(): boolean } };
+  view.parentElement = { hasAttribute: () => false };
+  try {
+    const renderer = render(null);
+    assert.ok(watched.includes(section), 'the view itself is watched');
+    section.scrollTop = 1200; // at the foot: 2000 - 800
+    section.clientHeight = 620; // the message box came
+    observers.forEach((run) => run([{ target: section }]));
+    assert.equal(section.scrollTop, 2000, 'put at the foot (the browser clamps it)');
+    section.scrollTop = 1360; // at the foot of the smaller view, then pulled up by a finger
+    section.clientHeight = 640;
+    observers.forEach((run) => run([{ target: section }]));
+    section.scrollTop = 1340;
+    section.clientHeight = 700;
+    observers.forEach((run) => run([{ target: section }]));
+    assert.equal(section.scrollTop, 1340, 'pulled up a little while the view changes: the place it was pulled to');
+    section.scrollTop = 400;
+    section.clientHeight = 500;
+    observers.forEach((run) => run([{ target: section }]));
+    assert.equal(section.scrollTop, 400, 'someone reading further up stays there');
+    act(() => renderer.unmount());
+  } finally {
+    globalThis.ResizeObserver = before;
+    delete view.parentElement;
+    Object.assign(section, { scrollTop: 0, clientHeight: 800 });
+  }
+});

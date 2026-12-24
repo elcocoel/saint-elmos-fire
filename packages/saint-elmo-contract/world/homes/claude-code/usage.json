@@ -1,80 +1,15 @@
 {
-  "$schema": "../../schema/section.schema.json",
-  "version": 1,
-  "home": "claude-code",
-  "section": "usage",
-  "kind": "checks-and-status",
-  "families": [
-    "agents"
-  ],
-  "header": {
-    "title": "Usage",
-    "refresh": "Refresh usage",
-    "scopeLabel": "Session",
-    "revisionLabel": "Revision"
-  },
-  "collections": [
-    {
-      "family": "agents",
-      "entity": "sessionUsage",
-      "scope": "chat",
-      "scopeKind": "chat",
-      "mode": "metrics",
-      "items": "metrics",
-      "fields": {
-        "title": "title",
-        "state": "state",
-        "category": "category",
-        "machineTitle": "machineTitle"
-      },
-      "row": {
-        "title": "name",
-        "id": [
-          "id"
-        ],
-        "value": {
-          "field": "value",
-          "unit": "",
-          "unitField": "unit",
-          "resets": "resets"
-        }
-      }
-    }
-  ],
-  "vocabulary": {
-    "statuses": {},
-    "totals": []
-  },
-  "states": {
-    "noTarget": {
-      "title": "Select a Claude Code session."
-    },
-    "empty": {
-      "title": "No usage recorded for this session."
-    },
-    "refreshing": {
-      "title": "Loading recorded usage…"
-    },
-    "failed": {
-      "title": "Usage could not be refreshed."
-    },
-    "stale": {
-      "title": "These counts may be out of date."
-    },
-    "unavailable": {
-      "title": "Usage unavailable."
-    },
-    "detailLoading": {
-      "title": "Loading usage details…"
-    },
-    "detailEmpty": {
-      "title": "No usage details."
-    },
-    "detailFailed": {
-      "title": "Usage details unavailable."
-    },
-    "emptyScope": {
-      "title": "No Claude Code usage was recorded for this session."
-    }
-  }
+  "version":1,"home":"claude-code","section":"usage","kind":"checks-and-status","families":["agents"],
+  "header":{"title":"Usage","refresh":"Refresh usage","scopeLabel":"Chat","revisionLabel":"Revision"},
+  "collections":[{"family":"agents","entity":"sessionUsage","scope":"chat","scopeKind":"chat","mode":"metrics",
+    "items":"metrics","fields":{"title":"title","state":"state","category":"category","machineTitle":"machineTitle","note":"note"},
+    "dayGrid":{"field":"activity","date":"date","count":"count","label":"Activity","singular":"message","plural":"messages",
+      "less":"Less","more":"More"},
+    "row":{"id":["id"],"title":"name","value":{"field":"value","unit":"","unitField":"unit","total":"total"},
+      "display":"display","machineTitle":"machineTitle","machineValue":"machineValue","valueMark":"valueMark"}}],
+  "vocabulary":{"statuses":{},"totals":[]},
+  "states":{"noTarget":{"title":"No chat open."},"empty":{"title":"No usage recorded for this chat."},
+    "refreshing":{"title":"Loading usage…"},"failed":{"title":"Usage could not be refreshed."},
+    "stale":{"title":"These numbers may be out of date."},"unavailable":{"title":"Usage is unavailable."},
+    "detailLoading":{"title":"Loading details…"},"detailEmpty":{"title":"No details."},"detailFailed":{"title":"Details are unavailable."}}
 }

@@ -8,6 +8,8 @@ Two facts of a call go beside AHP's own fields:
 - what it printed: ``result.content`` text, bounded here. A cut one says so with ``_meta["saint-elmo/outputCut"]``.
 
 An app that hands over a ready patch uses ``patch_change``; one that hands over old and new text, ``text_change``.
+
+Words the user adds to a running turn are a part of it as well, beside its calls and its reply: ``steered_part``.
 """
 
 from __future__ import annotations
@@ -15,6 +17,9 @@ from __future__ import annotations
 import difflib
 
 CHANGES = "saint-elmo/changes"
+#: On a choice of an approval (its ``_meta``): what the app itself says it is, in ACP's words (allow_once, allow_always,
+#: reject_once, reject_always). A spoken yes or no is the one that says "once"; without it Fire knows a few ids.
+ACP_KIND = "saint-elmo/acpKind"
 OUTPUT_CUT = "saint-elmo/outputCut"
 #: One file's patch, one call's files, and one call's patches together, in characters: a chat's state holds them.
 PATCH_MAX = 64_000
@@ -94,4 +99,21 @@ def output(text: str) -> tuple[list[dict], dict]:
     return [{"type": "text", "text": text[:OUTPUT_MAX]}], {OUTPUT_CUT: True} if len(text) > OUTPUT_MAX else {}
 
 
-__all__ = ["CHANGES", "OUTPUT_CUT", "OUTPUT_MAX", "changes_meta", "output", "patch_change", "text_change"]
+#: Beside a call that waits for the user's yes: why the app asks, in its own words. The card shows it over the call.
+ASKED_BECAUSE = "saint-elmo/reason"
+
+
+def steered_part(ident: str, text: str, attachments: list | None = None) -> dict:
+    """The user's words that went into a running turn, where the app took them in: a message of theirs inside it, with
+    the files they attached to it."""
+    return {"kind": "markdown", "id": ident, "content": text,
+            "_meta": {"saint-elmo/role": "user", **({"saint-elmo/attachments": attachments} if attachments else {})}}
+
+
+def steered_id(message: str) -> str:
+    """The part a steered message becomes. A bridge names it in its answer to the steer (``saint-elmo/userItemId``:
+    ``<turn>:<part>``), so the sender's own row is the turn's row."""
+    return f"{message}-steer"
+
+
+__all__ = ["ASKED_BECAUSE", "CHANGES", "OUTPUT_CUT", "OUTPUT_MAX", "changes_meta", "output", "patch_change", "steered_id", "steered_part", "text_change"]

@@ -1,11 +1,15 @@
 """Read Pi's session tree without acquiring or changing an external session."""
-from dataclasses import dataclass, replace
+from contextlib import suppress
+from dataclasses import dataclass
 from datetime import datetime
 import json
-import math
-from os.path import realpath
+import os
 from pathlib import Path
 import re
+
+from saint_elmo_kit import usage as shape
+from saint_elmo_kit.chat_files import listing
+from saint_elmo_kit.tool_facts import changes_meta, output, patch_change, steered_part, text_change
 
 
 @dataclass(frozen=True)
@@ -19,6 +23,8 @@ class Record:
     message_count: int
     modified: str
     parent_id: str | None = None
+    first: str = ""  # what the user said first, as far as a run of Orca's own is told by it
+    spoken: tuple[int, int] = (0, 0)  # how many messages are the user's, and how many are theirs or the agent's
 
 
 def read_records(lines):
@@ -40,7 +46,7 @@ def records(path):
 
 def session_index(entries, created):
     name, first_prompt, activity = None, None, None
-    count = 0
+    count = theirs = both = 0
     for row in entries:
         if row.get("type") == "session_info":
             name = row["name"].strip() or None if isinstance(row.get("name"), str) else None
@@ -51,6 +57,7 @@ def session_index(entries, created):
         if first_prompt is None and isinstance(message, dict) and message.get("role") == "user":
             first_prompt = message_text(message).strip() or None
         if isinstance(message, dict) and message.get("role") in ("user", "assistant"):
+            theirs, both = theirs + (message["role"] == "user"), both + 1
             try:
                 when = (datetime.fromtimestamp(message["timestamp"] / 1000, tz=datetime.fromisoformat(created).tzinfo)
                         if type(message.get("timestamp")) in (int, float) else datetime.fromisoformat(row["timestamp"]))
@@ -58,63 +65,62 @@ def session_index(entries, created):
                     activity = when
             except (KeyError, TypeError, ValueError, OverflowError, OSError):
                 pass
-    return " ".join((name or first_prompt or "(no messages)").split()), name, count, activity.isoformat() if activity else created
+    return " ".join((name or first_prompt or "(no messages)").split()), name, count, activity.isoformat() if activity else created, \
+        (first_prompt or "")[:60], (theirs, both)
 
 
-def session_catalog(root, *, cache=None, changed=None):
-    if cache is None:
-        cache = {}
-    if changed is None:
-        try:
-            paths = set(root.glob("*.jsonl"))
-            for directory in root.iterdir():
-                if directory.is_dir() and not directory.is_symlink():
-                    paths.update(directory.glob("*.jsonl"))
-        except OSError:
-            paths = set()
-        for path in cache.keys() - paths:
-            del cache[path]
-    else:
-        paths = changed
-    for path in paths:
-        if (path.suffix != ".jsonl" or path.is_symlink()
-                or path.parent != root and (path.parent.parent != root or path.parent.is_symlink())):
-            cache.pop(path, None)
-            continue
-        try:
-            stat = path.stat()
-            signature = stat.st_ino, stat.st_size, stat.st_mtime_ns
-            if path in cache and cache[path][0] == signature:
-                continue
-            with path.open(encoding="utf-8", errors="replace") as stream:
-                header = json.loads(stream.readline())
-                ident = header["id"]
-                cwd = Path(header["cwd"])
-                stamp = header["timestamp"]
-                if (header["type"] != "session" or not cwd.is_absolute() or not isinstance(stamp, str)
-                        or not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?", ident)):
-                    cache.pop(path, None)
-                    continue
-                title, name, count, modified = session_index(read_records(stream), stamp)
-                parent = header.get("parentSession")
-                parent_path = (Path(parent) if isinstance(parent, str) and "\0" not in parent
-                               and Path(parent).is_absolute() else None)
-                cache[path] = signature, Record(ident, path, cwd, stamp, title, name, count, modified), parent_path
-        except (KeyError, TypeError, ValueError, AttributeError, OSError):
-            cache.pop(path, None)
-    found, parent_paths, duplicates = {}, {}, set()
-    for _, record, parent in cache.values():
-        if record.id in found:
-            duplicates.add(record.id)
-        found[record.id] = record
-        if parent:
-            parent_paths[record.id] = parent
-    valid = [record for ident, record in found.items() if ident not in duplicates]
-    if not parent_paths:
-        return valid
-    ids_by_path = {realpath(record.path): record.id for record in valid}
-    return [replace(record, parent_id=ids_by_path.get(realpath(parent_paths[record.id]))) if record.id in parent_paths
-            else record for record in valid]
+#: The folder a session keeps its helpers' files in, named as its own file is (Orca v1.4.310,
+#: ai-vault/scanners/omp/session-scanner-omp-subagent-transcripts.ts): no chats of the user are in it.
+HELPERS = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.I)
+
+
+def session_files(root):
+    """Every session's file, right in the store or in a folder of it, and when it was written: nothing of it is read or kept."""
+    def journal(name):
+        return name.endswith(".jsonl")
+
+    yield from listing(root, journal)
+    try:
+        with os.scandir(root) as entries:
+            folders = (entry.path for entry in entries if entry.is_dir(follow_symlinks=False) and not HELPERS.fullmatch(entry.name))
+            for folder in folders:
+                yield from listing(folder, journal)
+    except OSError:
+        return
+
+
+def session_header(path):
+    with path.open(encoding="utf-8", errors="replace") as stream:
+        return json.loads(stream.readline())
+
+
+def session_record(path, root):
+    """What one file says of its session. None: it isn't one of the store's."""
+    if (path.suffix != ".jsonl" or path.is_symlink()
+            or path.parent != root and (path.parent.parent != root or path.parent.is_symlink() or HELPERS.fullmatch(path.parent.name))):
+        return None
+    try:
+        with path.open(encoding="utf-8", errors="replace") as stream:
+            header = json.loads(stream.readline())
+            ident = header["id"]
+            cwd = Path(header["cwd"])
+            stamp = header["timestamp"]
+            if (header["type"] != "session" or not cwd.is_absolute() or not isinstance(stamp, str)
+                    or not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?", ident)):
+                return None
+            title, name, count, modified, first, spoken = session_index(read_records(stream), stamp)
+        parent, parent_id = header.get("parentSession"), None
+        if isinstance(parent, str) and "\0" not in parent and Path(parent).is_absolute():
+            with suppress(KeyError, TypeError, ValueError, AttributeError, OSError):
+                parent_id = str(session_header(Path(parent))["id"])
+        return Record(ident, path, cwd, stamp, title, name, count, modified, parent_id, first, spoken)
+    except (KeyError, TypeError, ValueError, AttributeError, OSError):
+        return None
+
+
+def session_catalog(root):
+    """The sessions of one chat's own folder."""
+    return [record for _, path in session_files(root) if (record := session_record(Path(path), root)) is not None]
 
 
 def message_text(message):
@@ -139,41 +145,182 @@ def journal_entries(path):
     return entries, leaf
 
 
-def session_replay(path):
-    """Replay the active branch. Pi restores the model from model changes and assistant messages in order."""
+def tool_words(name, args):
+    """What a call's row says beside its name: the command, the file, else the call's own arguments."""
+    if not isinstance(args, dict):
+        return ""
+    if name in ("bash", "powershell") and isinstance(args.get("command"), str):
+        return args["command"]
+    if name in ("read", "write", "edit") and isinstance(args.get("path"), str):
+        return json.dumps({"path": args["path"]}, ensure_ascii=False)
+    return json.dumps(args, ensure_ascii=False)[:2000] if args else ""
+
+
+def tool_changes(name, args, details):
+    """The file one finished ``edit`` or ``write`` changed. Pi hands over an edit's patch; without it the patch is made
+    from the replaced texts. A write names only its new text: what the file held before is not in Pi's record."""
+    if not isinstance(args, dict) or not isinstance(path := args.get("path"), str):
+        return []
+    if name == "write" and isinstance(args.get("content"), str):
+        return [text_change(path, None, args["content"])]
+    if name != "edit":
+        return []
+    if isinstance(details, dict) and isinstance(patch := details.get("patch"), str) and patch:
+        return [patch_change(path, "update", patch[max(0, patch.find("@@")):])]  # its hunks: the row names the file
+    edits = args.get("edits")
+    if isinstance(edits, str):  # some models hand the list over as text; Pi takes it
+        try:
+            edits = json.loads(edits)
+        except ValueError:
+            edits = None
+    parts = [text_change(path, edit["oldText"], edit["newText"])
+             for edit in [*(edits if isinstance(edits, list) else [edits]), args]
+             if isinstance(edit, dict) and isinstance(edit.get("oldText"), str) and isinstance(edit.get("newText"), str)]
+    return [patch_change(path, "update", "".join(part["patch"] for part in parts if part))] if any(parts) else []
+
+
+def tool_result(name, args, result, failed):
+    """A finished call in the form every bridge sends: ``(result, _meta)``."""
+    result = result if isinstance(result, dict) else {}
+    content, cut = output(message_text(result))
+    meta = {**({} if failed else changes_meta(tool_changes(name, args, result.get("details")))), **cut}
+    return {"success": not failed, "pastTenseMessage": name, **({"content": content} if content else {})}, meta
+
+
+def context_usage(usage, window):
+    """A reply's usage in the shared names; Pi counts everything the reply read and wrote as what fills the window."""
+    if not isinstance(usage, dict):
+        return None
+    counts = {key: value if type(value := usage.get(key)) is int and value >= 0 else 0
+              for key in ("input", "output", "cacheRead", "cacheWrite", "totalTokens")}
+    used = counts["totalTokens"] or sum(counts.values())
+    if not used:
+        return None
+    return {"inputTokens": counts["input"], "outputTokens": counts["output"], "cacheReadTokens": counts["cacheRead"],
+            "_meta": {"contextTokens": used, **({"contextWindow": window} if window else {})}}
+
+
+LEVELS = ("off", "minimal", "low", "medium", "high", "xhigh", "max")
+LEVEL_LABELS = {"off": "Off", "minimal": "Minimal", "low": "Low", "medium": "Medium", "high": "High",
+                "xhigh": "Extra high", "max": "Max"}
+
+
+def thinking_levels(model):
+    """The levels Pi offers for one of its models, by Pi's own rule: a level its map holds back is out, and the two
+    highest are in only where the map names them. A model that doesn't reason has none to choose."""
+    if not model.get("reasoning"):
+        return []
+    mapped = model.get("thinkingLevelMap")
+    mapped = mapped if isinstance(mapped, dict) else {}
+    return [level for level in LEVELS if (mapped.get(level) is not None if level in ("xhigh", "max")
+                                          else mapped.get(level, "") is not None)]
+
+
+def nearest_level(level, levels):
+    """The level Pi itself would run at when a model doesn't offer ``level``: the next one up, else the next one down."""
+    if level in levels or level not in LEVELS:
+        return level if level in levels else None
+    at = LEVELS.index(level)
+    return next((other for other in (*LEVELS[at:], *reversed(LEVELS[:at])) if other in levels), None)
+
+
+@dataclass
+class Replay:
+    turns: list
+    model: str | None = None
+    level: str | None = None
+
+
+def session_replay(path, windows=None):
+    """Replay the active branch: words, reasoning, tool calls with what they printed and changed, and messages steered
+    into a running turn. Pi restores the model and thinking level from their changes and assistant messages in order."""
     entries, leaf = journal_entries(path)
     branch = list(entry_path(entries, leaf))
-    turns = []
-    model = None
+    replay = Replay([])
+    turns, calls = replay.turns, {}
+    usage, working = None, False
     for row in reversed(branch):
         if row.get("type") == "model_change":
-            model = session_model(row.get("provider"), row.get("modelId"))
+            replay.model = session_model(row.get("provider"), row.get("modelId"))
+        elif row.get("type") == "thinking_level_change" and row.get("thinkingLevel") in LEVELS:
+            replay.level = row["thinkingLevel"]
+        elif row.get("type") == "compaction":
+            usage = None  # Pi knows what fills the window again with its next reply
         message = row.get("message") or {}
         if row.get("type") != "message" or not isinstance(message, dict):
             continue
         role = message.get("role")
-        if role == "assistant":
-            model = session_model(message.get("provider"), message.get("model"))
-        if role == "user":
+        parts = turns[-1]["responseParts"] if turns else []
+        if role == "user" and working and turns:
+            parts.append(steered_part(f"pi-{row['id']}", message_text(message)))
+        elif role == "user":
             turns.append({"id": f"pi-{row['id']}", "startedAt": row["timestamp"], "duration": 0,
                           "message": {"text": message_text(message)}, "responseParts": [], "state": "complete"})
-        if role == "assistant" and turns:
-            text = message_text(message)
-            if text:
-                turns[-1]["responseParts"].append({"kind": "markdown", "id": f"pi-{row['id']}", "content": text})
-            if message.get("stopReason") in ("aborted", "error"):
-                turns[-1]["state"] = "cancelled" if message["stopReason"] == "aborted" else "error"
-    return turns, model
+        elif role == "assistant":
+            replay.model = session_model(message.get("provider"), message.get("model"))
+            stopped = message.get("stopReason")
+            working = stopped == "toolUse"
+            if not turns:
+                continue
+            parts.extend(reply_parts(row["id"], message, calls))
+            if stopped in ("aborted", "error"):
+                turns[-1]["state"] = "cancelled" if stopped == "aborted" else "error"
+            else:
+                usage = context_usage(message.get("usage"), (windows or {}).get(replay.model)) or usage
+        elif role == "toolResult" and (known := calls.pop(message.get("toolCallId"), None)):
+            call, args = known
+            result, meta = tool_result(call["toolName"], args, message, bool(message.get("isError")))
+            call.update(status="completed", **result, **({"_meta": meta} if meta else {}))
+    if usage and turns:
+        turns[-1]["usage"] = usage
+    last = {id(part.get("toolCall")) for part in turns[-1]["responseParts"]} if turns and working else set()
+    for call, _ in calls.values():
+        if id(call) not in last:  # its turn went on, or ended, without a result
+            call.pop("confirmed")
+            call.update(status="cancelled", reason="skipped")
+    return replay
+
+
+def reply_parts(ident, message, calls):
+    """One assistant message's blocks in order. Its tool calls wait in ``calls`` for their results."""
+    content = message.get("content")
+    blocks = content if isinstance(content, list) else [{"type": "text", "text": content}]
+    parts = []
+    for index, block in enumerate(blocks):
+        kind = block.get("type") if isinstance(block, dict) else None
+        if kind in ("text", "thinking") and isinstance(words := block.get(kind), str) and words.strip():
+            parts.append({"kind": "markdown" if kind == "text" else "reasoning", "id": f"pi-{ident}-{index}", "content": words})
+        elif kind == "toolCall" and isinstance(block.get("id"), str) and isinstance(name := block.get("name"), str):
+            words = tool_words(name, block.get("arguments"))
+            call = {"status": "running", "toolCallId": f"pi-tool:{block['id']}", "toolName": name, "displayName": name,
+                    "invocationMessage": words or name, **({"toolInput": words} if words else {}), "confirmed": "not-needed"}
+            calls[block["id"]] = call, block.get("arguments")
+            parts.append({"kind": "toolCall", "toolCall": call})
+    return parts
+
+
+def user_messages(turns):
+    """How many messages of the user's own these turns hold: each turn's, and those steered into it."""
+    return sum(1 + sum((part.get("_meta") or {}).get("saint-elmo/role") == "user" for part in turn["responseParts"])
+               for turn in turns)
+
+
+def turns_missing(saved, recorded):
+    """The recording's last turns that the saved chat doesn't hold (Fire ended before it could save them)."""
+    room = user_messages(recorded) - user_messages(saved)
+    missing = []
+    for turn in reversed(recorded):
+        room -= user_messages([turn])
+        if room < 0:
+            break
+        missing.insert(0, turn)
+    return missing
 
 
 def session_model(provider, model):
     if isinstance(provider, str) and provider and isinstance(model, str) and model:
         return f"{provider}/{model}"
     return None
-
-
-def session_turns(path):
-    return session_replay(path)[0]
 
 
 def entry_path(entries, leaf, parent_key="parentId"):
@@ -255,8 +402,8 @@ def metric(key, label, value, *, mark=False, total=None):
             **({"machineValue": True} if mark else {}), **({"total": total} if total is not None else {})}
 
 
-def usage_cost_breakdown(path):
-    """Pi's /session groups cost by the response model, with summaries on their own line."""
+def usage_by_model(path):
+    """Tokens and cost by the model that answered, with summaries on their own line, as Pi's /session has them."""
     totals = {}
     for entry in records(path):
         kind = entry.get("type")
@@ -274,19 +421,24 @@ def usage_cost_breakdown(path):
         else:
             continue
         dollars = usage.get("cost")
-        cost = dollars.get("total") if isinstance(dollars, dict) else None
-        previous_cost, previous_tokens = totals.get(key, (0, 0))
-        tokens = sum(value for name in ("input", "output", "cacheRead", "cacheWrite")
-                     if type(value := usage.get(name)) is int and value >= 0)
-        totals[key] = (previous_cost + (cost if type(cost) in (int, float) and math.isfinite(cost) else 0),
-                       previous_tokens + tokens)
-    return sorted(((key, cost, tokens) for key, (cost, tokens) in totals.items() if cost > 0 or tokens > 0),
-                  key=lambda row: -row[1])
+        counts = totals.setdefault(key, {})
+        for name, value in (("input", usage.get("input")), ("output", usage.get("output")), ("cache_read", usage.get("cacheRead")),
+                            ("cache_write", usage.get("cacheWrite")), ("cost", dollars.get("total") if isinstance(dollars, dict) else None)):
+            if shape.number(value) is not None:
+                counts[name] = counts.get(name, 0) + value
+    return sorted(((key, counts) for key, counts in totals.items() if any(counts.values())), key=lambda row: -row[1].get("cost", 0))
 
 
-def session_measurements(chat, stats, state, compaction, warming, costs=()):
-    def usage(key, heading, *metrics):
-        return measurement("sessionUsage", chat, key, heading, list(metrics))
+def session_measurements(chat, stats, state, compaction, warming, models=()):
+    def group(key, heading, *metrics, **fields):
+        found = measurement("sessionUsage", chat, key, heading, shape.ordered(metrics))
+        found["fields"].update(fields)
+        return found
+
+    def counted(input=None, output=None, cache_read=None, cache_write=None, total=None, cost=None):
+        # Pi knows no price for a model of the user's own, and says 0.
+        return [*shape.metrics(cost=cost or None), *shape.tokens(input=input, output=output, cache_read=cache_read,
+                                                                 cache_write=cache_write, total=total)]
 
     tokens = stats["tokens"]
     prompt = tokens["input"] + tokens["cacheRead"] + tokens["cacheWrite"]
@@ -295,36 +447,22 @@ def session_measurements(chat, stats, state, compaction, warming, costs=()):
     identity.extend([metric("file", "File", file, mark=True) | {"valueMark": "file"} if file
                      else metric("file", "File", "In-memory"),
                      metric("id", "ID", stats["sessionId"], mark=True) | {"valueMark": "short-id"}])
-    token_rows = [metric("input", "Input", prompt)]
-    if prompt and (tokens["cacheRead"] or tokens["cacheWrite"]):
-        cached, written = tokens["cacheRead"], tokens["cacheWrite"]
-        extra = f" ({written:,} written to cache)" if written else ""
-        token_rows.extend([metric("cached", "Cached", f"{cached:,} ({cached / prompt:.1%})"),
-                           metric("uncached", "Uncached", f"{tokens['input'] + written:,}{extra}")])
-    token_rows.extend([metric("output", "Output", tokens["output"]), metric("total-tokens", "Total", tokens["total"])])
     usage_rows = [
-        usage("info", "Session Info", *identity),
-        usage("messages", "Messages", metric("messages", "Total", stats["totalMessages"]),
-              metric("user", "User", stats["userMessages"]), metric("assistant", "Assistant", stats["assistantMessages"]),
-              metric("tools", "Tools", f"{stats['toolCalls']} calls, {stats['toolResults']} results")),
-        usage("tokens", "Tokens", *token_rows),
-        usage("warming", "Cache Warming", metric("warming-mode", "Mode", warming, mark=True),
+        group("session", "This chat",
+              *counted(tokens["input"], tokens["output"], tokens["cacheRead"], tokens["cacheWrite"], tokens["total"], stats.get("cost")),
+              *shape.metrics(cacheShare=round(100 * tokens["cacheRead"] / prompt, 1) if prompt and tokens["cacheRead"] else None,
+                             messages=stats["totalMessages"], prompts=stats["userMessages"], replies=stats["assistantMessages"],
+                             toolCalls=stats["toolCalls"], toolResults=stats["toolResults"])),
+        *(group(f"model:{key}", key, *counted(**counts), category="Models", machineTitle=True) for key, counts in models),
+        group("info", "File", *identity),
+        group("warming", "Cache warming", metric("warming-mode", "Mode", warming, mark=True),
               metric("warming-status", "Status", "Inactive (cache warming unavailable)")),
     ]
-    if stats.get("cost", 0) > 0:
-        selected = state.get("model") or {}
-        cost_rows = [metric("total-cost", "Total", f"${stats['cost']:.3f}")]
-        if len(costs) != 1 or costs[0][0] != f"{selected.get('provider')}/{selected.get('id')}":
-            cost_rows.extend({**metric(f"cost:{key}", key, f"${cost:.3f} ({count:,} tokens)"), "machineTitle": True}
-                             for key, cost, count in costs)
-        usage_rows.append(usage("cost", "Cost", *cost_rows))
     context = stats.get("contextUsage") or {}
     used, capacity = context.get("tokens"), context.get("contextWindow")
-    context_rows = [metric("context-used", "Context", used if used is not None else "Unknown", total=capacity)]
-    if capacity is not None:
-        context_rows.append(metric("context-window", "Context window", capacity))
-    if context.get("percent") is not None:
-        context_rows.append(metric("occupancy", "Used", f"{context['percent']:.1f}%"))
+    share = shape.number(context.get("percent"))
+    context_rows = [shape.metric("contextTokens", used, **({"total": capacity} if capacity else {})) or metric("contextTokens", "Context used", "Unknown"),
+                    *shape.metrics(contextWindow=capacity, contextShare=None if share is None else round(share, 1))]
     if model := state.get("model"):
         context_rows.append(metric("model", "Model", f"{model['provider']}/{model['id']}", mark=True))
     if thinking := state.get("thinkingLevel"):
@@ -443,11 +581,26 @@ def default_model_reading(values, models):
             **({"value": ref, "stored": True} if ref else {})}
 
 
-def model_preference_changes(changes, models):
+def model_patterns(form):
+    """Pi's form with its model settings picked from Pi's own models: the default as provider and model together, and the
+    models it cycles through."""
+    picked = {"defaultModel": {"id": "defaultModelRef", "kind": "choice", "label": "Default model"}, "enabledModels": {}}
+    def drawn(field):
+        if field["id"] not in picked or form.get("origin") != "schema":
+            return field
+        return {**field, **picked[field["id"]], "optionsFromReading": True, "optionSearch": "Search models"}
+    return {**form, "groups": [{**group, "fields": [drawn(field) for field in group["fields"]]} for group in form["groups"]]}
+
+
+def model_preference_changes(changes, models, kept=()):
+    """The changes as Pi's file holds them. A model is one Pi offers; a pattern the user's file already has stays."""
+    offered = {item["id"] for item in models}
+    if isinstance(cycled := changes.get("enabledModels"), list) and not all(item in offered or item in kept for item in cycled):
+        raise ValueError("Choose an available model.")
     if "defaultModelRef" not in changes:
         return changes
     selection = changes["defaultModelRef"]
-    if selection is not None and not any(item["id"] == selection for item in models):
+    if selection is not None and selection not in offered:
         raise ValueError("Choose an available model.")
     provider, _, model = (selection or "").partition("/")
     return {**{key: value for key, value in changes.items() if key != "defaultModelRef"},

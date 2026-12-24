@@ -1,0 +1,63 @@
+{
+  "capabilities": {
+    "yes": ["start", "models", "queuePause", "queueEdit", "attachments", "attachmentUpload", "where", "usage", "agentRef"],
+    "app-cant": {
+      "steer": {"reason": "A second message stops the running turn.", "interface": "ACP (gemini --acp)", "version": "0.74.1", "checked": "2026-12-23"},
+      "questions": {"reason": "Gemini leaves its question tool out over ACP.", "interface": "ACP (gemini --acp)", "version": "0.74.1", "checked": "2026-12-23"}
+    },
+    "not-built": {
+      "closeReopen": "The app can close a session; the bridge doesn't ask it to.",
+      "handoff": "Not built in the shared bridge.",
+      "reveal": "Not known.",
+      "olderHistory": "The whole chat comes at once, not in pages.",
+      "outline": "Fire reads the outline from the chat itself.",
+      "files": "Not built in the shared bridge.",
+      "search": "Not built in the shared bridge.",
+      "git": "Not built in the shared bridge.",
+      "backgroundWork": "Not known.",
+      "workspaces": "Fire places the chats by their folder.",
+      "statusWords": "Fire reads the word from AHP's own status.",
+      "items": "The chats are shown from AHP's own parts.",
+      "homeState": "Not built in the shared bridge.",
+      "pace": "Not built in the shared bridge.",
+      "crew": "Not built in the shared bridge.",
+      "rename": "Not known.",
+      "accountUsage": "Not over ACP. Gemini CLI's own screen asks Google's service with the user's login, which Fire doesn't touch.",
+      "continue": "No connection carries a read-only chat on yet."
+    }
+  },
+  "behaviours": {
+    "yes": ["reply", "order", "reasoning", "toolOutput", "changes", "approvals", "stop", "queue", "modes",
+            "commands", "titles", "resume", "toolsInOldChats", "subagents", "errors", "find", "convertFiles", "messageTools",
+            "unheardReplies", "spokenAnswers"],
+    "app-cant": {
+      "effort": {"reason": "A new chat's answer has models and modes, no effort setting.", "interface": "ACP (gemini --acp)", "version": "0.74.1", "checked": "2026-12-23"}
+    },
+    "not-built": {
+      "subagentChats": "The rows show; their own chat doesn't open.",
+      "live": "The list is read from Gemini's own files; what its terminal writes in a chat shows when the file has it, not word by word.",
+      "rewind": "Not known.",
+      "goal": "Not known."
+    }
+  },
+  "metrics": {
+    "yes": ["context", "chatTokens"],
+    "app-cant": {
+      "chatCost": {"reason": "Gemini CLI gives no cost.", "interface": "ACP (gemini --acp) and its file of the chat", "version": "0.74.1", "checked": "2026-12-23"},
+      "chatTime": {"reason": "Neither has a time for the chat.", "interface": "ACP (gemini --acp) and its file of the chat", "version": "0.74.1", "checked": "2026-12-23"},
+      "history": {"reason": "Gemini CLI keeps no count over its chats.", "interface": "ACP (gemini --acp) and its file of the chat", "version": "0.74.1", "checked": "2026-12-23"}
+    },
+    "not-built": {
+      "limits": "Not over ACP. Gemini CLI's own screen asks Google's service with the user's login, which Fire doesn't touch."
+    }
+  },
+  "messageBox": {
+    "old": {
+      "usage": "Gemini's file of the chat has the tokens and not the model's limit; its ACP says both only while a message is answered."
+    }
+  },
+  "helperChats": {
+    "orca": "ai-vault/discovery/session-scanner-agent-sources.ts",
+    "never": "A subagent's file has the kind subagent and is in its chat's own folder; Fire lists files of the kind main, right in the chats folder."
+  }
+}

@@ -65,6 +65,7 @@ def test_every_spawn_and_new_session_uses_the_fire_folder_and_none_the_home(root
         def add_channel(self, channel, state): self.states[channel] = state
         def emit(self, channel, action): return action
         def add_session(self, summary): pass
+        def spawn(self, work): return asyncio.create_task(work)
 
     async def run():
         client = acp_home.AcpClient()

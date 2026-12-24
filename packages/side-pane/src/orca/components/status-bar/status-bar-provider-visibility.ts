@@ -8,6 +8,7 @@
 // Two of Orca's setup facts don't cross (Gemini's CLI OAuth switch, Antigravity's checked item): those providers
 // show once Orca has read them. Orca's per-item hide toggles and PATH gating (statusBarItems, detectedAgentIds)
 // are its window's UI state, not on the runtime RPC: every provider Orca has read shows.
+// Orca's eleven keep its order; the accounts only a connected app reads (its own provider ids) come after them.
 import type { ProviderRateLimits, RateLimitState } from '../../shared/rate-limit-types'
 import { hasUsageData } from '../../shared/usage-provider-windows'
 
@@ -41,6 +42,9 @@ export type UsageProviderSnapshots = Pick<
   | 'muse'
 >
 
+/** What the engine sends: Orca's eleven, and any other a connected app gave. */
+export type UsageSnapshots = Partial<UsageProviderSnapshots> & Readonly<Record<string, ProviderRateLimits | null | undefined>>
+
 /** Orca's roster order (use-status-bar-controller.ts) and each provider's RateLimitState key. */
 export const USAGE_ROSTER: readonly (readonly [UsageProviderId, keyof UsageProviderSnapshots])[] = [
   ['claude', 'claude'],
@@ -56,8 +60,14 @@ export const USAGE_ROSTER: readonly (readonly [UsageProviderId, keyof UsageProvi
   ['muse', 'muse']
 ]
 
-function isProviderSnapshotPending(provider: ProviderRateLimits | null | undefined): boolean {
-  return provider == null || (provider.status === 'fetching' && !hasUsageData(provider))
+const ROSTER_KEYS: ReadonlySet<string> = new Set(USAGE_ROSTER.map(([, key]) => key))
+
+/** The readings that aren't one of Orca's eleven, in the engine's order. */
+function getOtherProviders(snapshots: UsageSnapshots): ProviderRateLimits[] {
+  return Object.keys(snapshots)
+    .filter((key) => !ROSTER_KEYS.has(key))
+    .map((key) => snapshots[key])
+    .filter(isProviderConfigured)
 }
 
 // Hide unavailable/unproven snapshots; retain configured providers through transient errors to avoid flicker.
@@ -72,10 +82,6 @@ export function isProviderConfigured(
     return false
   }
   return true
-}
-
-export function hasUsageProviderSettings(facts: UsageSetupFacts | null | undefined): boolean {
-  return USAGE_ROSTER.some(([id]) => hasUsageProviderSettingsForProvider(id, facts))
 }
 
 export function hasUsageProviderSettingsForProvider(
@@ -139,40 +145,17 @@ export function getVisibleUsageProvider(
   return provider ?? createPendingProviderSnapshot(providerId)
 }
 
-/** The chips, in Orca's order: every provider Orca has read, or that is set up and being read. */
+/** The chips, in Orca's order: every provider Orca has read, or that is set up and being read; then the others. */
 export function getRosterProviders(
-  snapshots: Partial<UsageProviderSnapshots>,
+  snapshots: UsageSnapshots,
   facts: UsageSetupFacts | null | undefined
 ): ProviderRateLimits[] {
-  return USAGE_ROSTER.map(([id, key]) => getVisibleUsageProvider(id, snapshots[key], facts)).filter(
-    (p): p is ProviderRateLimits => p !== null
-  )
-}
-
-export function isUsageEmptyState(
-  snapshots: Partial<UsageProviderSnapshots>,
-  facts: UsageSetupFacts | null | undefined
-): boolean {
-  // Wait for the setup facts before offering setup that could contradict saved accounts.
-  if (!facts) {
-    return false
-  }
-  // System-default Claude/Codex have no saved account row; wait for snapshots before proposing setup.
-  if (
-    USAGE_ROSTER.some(([id, key]) => {
-      const snapshot = snapshots[key]
-      if ((key === 'zcode' || key === 'muse') && snapshot === undefined) {
-        return false
-      }
-      if (id === 'antigravity') {
-        return hasUsageProviderSettingsForProvider('antigravity', facts) && isProviderSnapshotPending(snapshot)
-      }
-      return isProviderSnapshotPending(snapshot)
-    })
-  ) {
-    return false
-  }
-  return !hasUsageProviderSettings(facts) && USAGE_ROSTER.every(([, key]) => !isProviderConfigured(snapshots[key]))
+  return [
+    ...USAGE_ROSTER.map(([id, key]) => getVisibleUsageProvider(id, snapshots[key], facts)).filter(
+      (p): p is ProviderRateLimits => p !== null
+    ),
+    ...getOtherProviders(snapshots)
+  ]
 }
 
 export function isAnyUsageFetching(snapshots: Partial<UsageProviderSnapshots>): boolean {

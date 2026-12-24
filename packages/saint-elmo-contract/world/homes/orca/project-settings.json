@@ -14,7 +14,6 @@
     "label": "Save settings"
   },
   "searchLabel": "Search project settings",
-  "titleFromScope": true,
   "excludedSettings": [
     {"id": "externalWorktreeVisibility", "label": "External worktrees", "page": "Identity", "ownership": "unified", "reason": "Fire owns which worktrees are listed."},
     {"id": "agentWorktreeVisibility", "label": "Agent worktree visibility", "page": "Identity", "ownership": "unified", "reason": "Fire owns which worktrees are listed."},

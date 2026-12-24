@@ -14,8 +14,9 @@ import test_phone_door
 from conftest import THROWAWAY, FakeOrcaChat, FakeResources
 from fire_engine.app import create_app
 from fire_engine.chat_voices import ChatVoices
+from fire_engine.homes import chat as homes_chat
 from fire_engine.lane import ChatLane
-from fire_engine.voice_pipeline import consume_pending_control_interaction
+from fire_engine.voice_pipeline import consume_pending_control_interaction, voice_option
 from test_app import ENDPOINT
 from test_phone_door import client as phone, stacks  # noqa: F401
 
@@ -97,6 +98,36 @@ def test_the_user_answers_by_voice(installed):
     client, chat, lane, _page = installed
     notice = client.portal.call(consume_pending_control_interaction, lane, "yes")
     assert notice["delivered"] is True and chat.approvals[0][:2] == (THROWAWAY, APPROVAL_ID)
+
+
+def _choices(*said):
+    return [{"id": ident, "label": ident, **({"acpKind": kind} if kind else {})} for ident, kind in said]
+
+
+@pytest.mark.parametrize("options, yes, no", [
+    (_choices(("proceed_always", "allow_always"), ("proceed_once", "allow_once"), ("cancel", "reject_once")), "proceed_once", "cancel"),
+    # An id that sounds right says nothing when the app says what it is.
+    (_choices(("once", "allow_always"), ("allow", "allow_once"), ("deny", "reject_always"), ("not-now", "reject_once")), "allow", "not-now"),
+    # Only choices that hold for longer, and two that fit: nothing is chosen.
+    (_choices(("allow", "allow_always"), ("deny", "reject_always")), None, None),
+    (_choices(("a", "allow_once"), ("b", "allow_once"), ("c", "reject_once"), ("d", "reject_once")), None, None),
+    # A choice without a kind is never chosen beside those that have one; with none at all, the ids Fire knows are.
+    (_choices(("allow", None), ("deny", "reject_once")), None, "deny"),
+    (_choices(("allow", None), ("allowSession", None), ("deny", None), ("denyStop", None)), "allow", "deny"),
+    (_choices(("approve", None), ("nope", None)), None, None),
+])
+def test_a_spoken_yes_allows_once_and_a_spoken_no_refuses_once(options, yes, no):
+    assert (voice_option(options, "once"), voice_option(options, "deny")) == (yes, no)
+
+
+@pytest.mark.parametrize("card, task", [({"title": "Send the mail"}, False), ({"title": "Cancel the trip"}, False),
+                                        ({"title": "Book it", "fields": []}, True), ({"title": "Go on with step 2"}, True)])
+def test_nods_cards_have_one_yes_and_one_no_by_voice(card, task):
+    """Nod's "Stop the task" is a third button, never a spoken no."""
+    from connections.nod.projection import approval_options
+
+    options = [homes_chat._approval_choice(option) for option in approval_options(card, task)]
+    assert (voice_option(options, "once"), voice_option(options, "deny")) == ("approve", "decline")
 
 
 @pytest.mark.parametrize("path, body", WAYS)

@@ -35,7 +35,6 @@ import { createPortal } from 'react-dom';
 import { SemanticIcon } from '@/shared/control-dock-widgets/SemanticIcon';
 import { chatImageUrl } from '@elmo/orca-client/attachments-api';
 import { agentSessionPastedImageName, agentSessionPastedTextName } from '@elmo/orca-client/orca/web-agent-session-attachment-upload';
-import { useOrcaComposer } from '@elmo/orca-client/orca-live';
 import { NativeChatTextAttachmentPreview } from '@elmo/transcript/orca/components/native-chat/media/text/NativeChatTextAttachmentPreview';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { hiddenCharactersNotice, stripComposerPaste } from './composer-text-pieces';
@@ -69,7 +68,7 @@ import { STAGE_SETTLE_MS, useVoiceStaging } from './voice-staging';
 import { uploadUntilStored } from './upload-again';
 import { ConvertOfferCard } from './ConvertOfferCard';
 import { convertOffered, dismissConversion, offerConversion, useOfferedFiles, withdrawConversion } from './attachment-convert';
-import { homeOfId, useOffers } from '@elmo/orca-client/offers';
+import { useOffers } from '@elmo/orca-client/offers';
 import './composer-attachments.css';
 import { motionReduced } from '@elmo/ui/reduced-motion';
 
@@ -164,8 +163,8 @@ export function attachFiles(
         .then((stored) => {
           settleNativeChatPendingAttachment(sessionId, id, stored.path, (settled) => {
             onSettled(sessionId, { path: stored.path, name: settled.name });
-            // A11: only a file the agent can't see, and only in Orca's store (another app's store is read through it)
-            if (homeOfId(sessionId) === null) offerConversion(sessionId, { path: stored.path, name: settled.name });
+            // A11: only a file the agent can't see
+            offerConversion(sessionId, { path: stored.path, name: settled.name });
           });
         })
         .catch((error: unknown) => {
@@ -200,11 +199,11 @@ export function ComposerAttachments({
   const fileInput = useRef<HTMLInputElement>(null);
   const [hosts, setHosts] = useState<Hosts | null>(null);
   const [textPreview, setTextPreview] = useState<{ chat: string; path: string } | null>(null);
-  const copyImages = useOrcaComposer(sessionId);
   const openText = useCallback((path: string) => {
     if (sessionId) setTextPreview({ chat: sessionId, path });
   }, [sessionId]);
   const lifecycle = useChatLifecycle();
+  const copyImages = lifecycle !== null; // the window's; the HUD's chips only show
   const notify = useCallback((text: string) => lifecycle?.notify?.(text), [lifecycle]);
   // Every layer for any app: another app's chat gets the +, paste and drop only when that app takes attachments.
   const canAttach = useOffers(sessionId, 'attachmentUpload');

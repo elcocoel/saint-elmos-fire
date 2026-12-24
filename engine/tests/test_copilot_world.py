@@ -191,21 +191,6 @@ def test_copilot_integrations_expose_status_and_keep_credentials_out():
     assert lsp == {"name": "typescript", "origin": "Project", "languages": "typescript (.ts)", "status": "Enabled"}
 
 
-def test_copilot_setting_readings_keep_scope_and_exclude_secrets():
-    import runpy
-    from pathlib import Path
-
-    native = runpy.run_path(str(Path(__file__).resolve().parents[1] / "connections/copilot/world.py"))
-    result = {"settings": {"theme": {"value": "dim", "isDefault": False},
-        "memory": {"value": True, "isDefault": True}, "copilotToken": {"value": "private"},
-        "sidebar": {"value": {"enabled": False}}}}
-    rows = {record["kind"]: record["fields"] for record in native["setting_scopes"](result)}
-    assert rows["settingsScope"]["values"]["theme"] == {"state": "set", "value": "dim", "stored": True}
-    assert rows["settingsScope"]["values"]["sidebar.enabled"]["value"] is False
-    assert "copilotToken" not in rows["settingsScope"]["values"]
-    assert rows["memoryScope"]["values"]["memory"]["value"] is True
-
-
 def test_rail_inventory_kinds_are_accepted_by_the_world_route(served):
     client, *_ = served
     kinds = "sessionTasks,sessionContext,languageServer,executionEnvironment,instructionScope,memoryScope"
@@ -250,15 +235,38 @@ def test_usage_activity_counts_only_top_level_cli_messages_and_formats_session(t
         {"type": "user.message", "timestamp": at, "data": {"content": "Hello", "parentAgentTaskId": "top-level-task"}},
         {"type": "user.message", "timestamp": at, "data": {"source": "internal"}},
         {"type": "user.message", "timestamp": at, "data": {"isAutopilotContinuation": True}},
-        {"type": "session.shutdown", "timestamp": at, "data": {"codeChanges": {"linesAdded": 4, "linesRemoved": 2}}},
+        {"type": "session.shutdown", "timestamp": "2026-11-26T15:18:33.177Z", "data": {"codeChanges": {"linesAdded": 4, "linesRemoved": 2}}},
     ]
     journal.write_text("".join(json.dumps(event) + "\n" for event in events))
     activity = timeline["local_activity"](tmp_path, date(2026, 11, 26))
     assert sum(day["count"] for day in activity) == 1
     assert len(activity) == 180
-    _, _, summary = timeline["read_session_metrics"](journal, now_ms=1795702648177 + 3_665_000)
-    rows = world["usage_metrics"]("copilot~chat", {"gpt-4.1": {"inputTokens": 150, "outputTokens": 25}},
-                                  None, summary=summary, activity=activity)
-    assert rows[0]["fields"]["activity"][-1] == {"date": "2026-11-26", "count": 1}
-    assert [(metric["name"], metric["display"]) for metric in rows[1]["fields"]["metrics"]] == [
-        ("Changes", "+4 −2"), ("Duration", "1h 1m 5s"), ("Tokens", "↑ 150 · ↓ 25"), ("gpt-4.1", "↑ 150 · ↓ 25")]
+    _, _, summary = timeline["read_session_metrics"](journal)
+    rows = world["usage_metrics"]("copilot~chat", {"gpt-4.1": {"inputTokens": 150, "outputTokens": 25, "cacheReadTokens": 50,
+                                                               "duration": 90, "requests": 2}}, summary=summary, activity=activity)
+    chat, model, days = (row["fields"] for row in rows)
+    counted = [("Total tokens", 175, None), ("Input tokens", 100, None), ("Output tokens", 25, None), ("Cache read", 50, None),
+               ("Model time", 90, "ms")]
+    read = lambda fields: [(metric["name"], metric["value"], metric.get("unit")) for metric in fields["metrics"]]
+    assert read(chat) == [*counted, ("Time open", 3_665_000, "ms"), ("Requests", 2, None), ("Lines added", 4, None), ("Lines removed", 2, None)]
+    assert model["title"] == "gpt-4.1" and read(model) == [*counted, ("Requests", 2, None)]
+    assert days["activity"][-1] == {"date": "2026-11-26", "count": 1}
+    (overview,) = world["usage_reports"](activity)
+    assert overview["id"] == "overview" and overview["fields"]["activityUnit"] == "messages"
+    assert read(overview["fields"]) == [("Prompts", 1, None), ("Active days", 1, None)]
+    assert world["usage_reports"]([{"date": "2026-11-26", "count": 0}]) == []
+
+
+def test_copilot_plan_limits_take_the_strips_shape():
+    import runpy
+    from pathlib import Path
+
+    world = runpy.run_path(str(Path(__file__).resolve().parents[1] / "connections/copilot/world.py"))
+    quota = {"entitlementRequests": 300, "remainingPercentage": 72.5, "isUnlimitedEntitlement": False, "resetDate": "2027-01-01T00:00:00Z"}
+    unlimited = {**quota, "isUnlimitedEntitlement": True}
+    found = world["plan_limits"]({"quotaSnapshots": {"premium_interactions": quota, "chat": unlimited}})
+    assert (found["provider"], found["name"], found["session"], found["weekly"]) == ("copilot", "GitHub Copilot", None, None)
+    assert found["monthly"] == {"usedPercent": 27.5, "windowMinutes": 43200, "resetsAt": 1798761600000, "resetDescription": None}
+    several = world["plan_limits"]({"quotaSnapshots": {"premium_interactions": quota, "chat": quota}})
+    assert [window["name"] for window in several["buckets"]] == ["Premium requests", "Chat"]
+    assert world["plan_limits"]({"quotaSnapshots": {"chat": unlimited}}) is None and world["plan_limits"]({}) is None

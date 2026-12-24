@@ -7,7 +7,7 @@ import pytest
 
 from fire_engine.connection_setup import ConnectionSetup
 from fire_engine.homes import said
-from fire_engine.homes.supervisor import Home, Homes
+from fire_engine.homes.supervisor import Home, Homes, last_log_line
 
 INSIDE = re.compile(r"bridge|live file|recipe|socket|runtime|json|exit|code \d|\d+ ?s\b|[/\\]|\bid\b", re.I)
 
@@ -27,6 +27,15 @@ def test_every_sentence_names_the_app_and_nothing_only_fire_knows(words):
     ("403 Forbidden", "access"), ("unknown command serve", "update"), ("Traceback: boom", "start"), ("", "start")])
 def test_the_apps_own_words_say_what_is_wrong(words, why):
     assert said.cause(words, "start") == why
+
+
+def test_a_start_is_judged_by_its_own_words_not_an_earlier_ones(tmp_path):
+    log = tmp_path / "mango.log"
+    log.write_text("FileNotFoundError: [Errno 2] No such file or directory: 'mango'\n")
+    begun = log.stat().st_size
+    with log.open("a") as more:
+        more.write("Mango isn't on this computer: /x/mango\n")
+    assert last_log_line(log, begun) == "Mango isn't on this computer: /x/mango"
 
 
 def test_the_raw_reason_is_logged_each_time_it_changes_and_never_shown(tmp_path, caplog):

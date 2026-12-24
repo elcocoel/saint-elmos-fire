@@ -1,6 +1,7 @@
 import { agentIconName } from '@elmo/ui/orca/components/agent/AgentIcon';
 import { workspaceFolderName } from '@elmo/ui/WorkspaceFolderMark';
 import type { HomeSectionViewProps } from './HomeSections';
+import { invokeViewCommand } from './view-command';
 
 type Choice = { id: string; label: string };
 type Value = string | number | boolean;
@@ -23,6 +24,8 @@ export type RecordsBlock = Choice & {
   titleFallback?: string; leading?: Display; layout?: 'line';
   disclosure?: { text?: string; fields?: readonly Display[]; firstOpen?: boolean };
   fields: readonly Display[]; empty: string; unavailable: string; loading: string;
+  /** A record opens that collection's own details (a run, in Runs). */
+  opens?: string;
 };
 type DetailBlock = TextBlock | MessageBlock | RecordsBlock | (Choice & { kind: 'workspace' });
 type LinkBlock = Choice & { kind: 'link'; field: string; fallback?: string };
@@ -36,9 +39,17 @@ type Sort = Choice & Field & { format: 'text' | 'time' | 'count'; direction: 'as
 type BindingTarget = { kind: 'none' | 'row' | 'workspace' | 'chat' } | { kind: 'reference'; entity: string; field: string };
 type Condition = { field: string; in: readonly Value[] } | { field: string; absent: true } | { field: string; present: true } | { field: string; greaterThan: number };
 export type FormOption = { label: string; value: string; preferred?: boolean };
-type Facet = Choice & { field: string; all: string; tab?: string };
-type OptionSource = { entity: string; label: string; value: string; preferred?: string; where?: { field: string; equals: Value } };
-export type FormField = Choice & { required?: boolean; default?: string; defaultField?: string; when?: Condition } & (
+type Facet = Choice & { field: string; all: string; tab?: string; values?: Readonly<Record<string, string>> };
+export type OptionSource = ({ entity: string } | {
+  /** A read command's answer, its rows at `items`. */
+  command: string; items: string;
+  /** What the command is told of the form: its argument, then the form's field. Asked once that field is filled. */
+  send?: Readonly<Record<string, string>> }) & { label: string; value: string; preferred?: string; where?: { field: string; equals: Value };
+  /** Only the rows that go with what the form's other fields say now: the row's field, then the form's. */
+  match?: Readonly<Record<string, string>> };
+export type FormField = Choice & { required?: boolean; default?: string; defaultField?: string; when?: Condition; help?: string;
+  /** Sent with the form, not shown (the page's own time zone). */
+  hidden?: true } & (
   { kind: 'text' | 'textarea' | 'checkbox' | 'time' | 'date' | 'clock' | 'timezone'; placeholder?: string } |
   { kind: 'select'; options?: readonly FormOption[]; source?: OptionSource; range?: { min: number; max: number }; menu?: boolean }
 );
@@ -49,6 +60,10 @@ export type FormPreview = {
 };
 export type ListActionForm = {
   submitLabel: string;
+  /** Drawn by the shared automation form (ListCommandPageForm), the one Orca's own page has. */
+  uses?: 'automation';
+  /** The form's own name, where the button that opens it is shorter. */
+  title?: string;
   fields: readonly FormField[];
   rowFields?: { field: string; argument: string };
   preview?: FormPreview;
@@ -70,6 +85,8 @@ export type ListAction = {
   target: BindingTarget;
   arguments?: Record<string, { field: string } | { literal: Value | null }>;
   when?: readonly Condition[];
+  /** Shown but greyed while this isn't so (Orca can't delete a bundled skill). */
+  needs?: Condition;
   requiresWorkspace?: 'worktree' | 'folder';
   workspaceArgument?: string;
   dialog?: { id: string; submit: string };
@@ -91,6 +108,10 @@ export type ListAction = {
 type Collection = {
   id: string; family: string; entity: string; label?: string; search?: readonly string[];
   where?: readonly Condition[]; open?: string | readonly string[]; scope?: 'workspace' | 'chat';
+  /** This collection's rows under these headings, when the header groups none. */
+  group?: { field: string; order: readonly string[] };
+  /** The order of this collection's rows, whatever the header's sort is. */
+  sort?: Field & { format: 'text' | 'time' | 'count'; direction: 'asc' | 'desc' };
   recent?: { label: string; field: string; direction: 'asc' | 'desc'; limit: number };
   row: { title: string; titleMark?: boolean | Condition; fallback: string; excerpt?: string; meta?: readonly Display[]; metaSeparator?: 'dot'; metaLayout?: 'columns'; dot?: RowDot;
     workspace?: RowWorkspace; choice?: { field: string; label: string }; currentChat?: string; currentChatField?: string;
@@ -132,8 +153,10 @@ export type ListWithDetailsDescription = {
   collections: readonly [Collection, ...Collection[]];
   supplement?: { entity: string; family: string; label: string; title: string; excerpt?: string;
     caption?: string; scope?: 'workspace'; action: string; startAction: string; chooseLabel: string; defaultLabel: string; unavailable: string };
-  detail: { blocks: readonly (DetailBlock | LinkBlock)[]; actions?: 'before'; initial?: 'first'; placement?: 'center';
-    variants?: Record<string, { fields?: readonly Display[]; blocks: readonly DetailBlock[] }>;
+  /** The section opens as a page over the chats (SectionPage.tsx) rather than in the side panel. */
+  placement?: 'page';
+  detail: { blocks: readonly (DetailBlock | LinkBlock)[]; groups?: readonly (Choice & { fields: readonly Display[] })[]; actions?: 'before'; initial?: 'first'; blocksFirst?: true; placement?: 'center';
+    variants?: Record<string, { fields?: readonly Display[]; blocks: readonly DetailBlock[]; groups?: readonly (Choice & { fields: readonly Display[] })[] }>;
     fields?: readonly Display[]; fieldsLayout?: 'grid'; badges?: readonly Badge[];
     data?: DetailRead & { unavailable: string; alternatives?: readonly DetailRead[] };
     heading?: {
@@ -144,7 +167,9 @@ export type ListWithDetailsDescription = {
     };
   };
   actions: readonly ListAction[];
-  states: Record<'loading' | 'empty' | 'noMatches' | 'unavailable' | 'previewEmpty' | 'actionFailed', string> & { noChat?: string };
+  states: Record<'loading' | 'empty' | 'noMatches' | 'unavailable' | 'previewEmpty' | 'actionFailed', string> & { noChat?: string;
+    /** What `unavailable` says for one of the engine's statuses (401: signed out). */
+    byStatus?: Readonly<Record<string, string>> };
 };
 
 type Ref = { home: string; kind: string; id: string };
@@ -163,6 +188,7 @@ export type BoundListAction = {
   target?: Ref;
   arguments: Record<string, Value | null>;
   confirm: boolean;
+  waiting?: boolean;
   confirmContext?: string;
   formFields?: readonly FormField[];
   formDefaults?: Record<string, string>;
@@ -295,7 +321,8 @@ export function displayValue(data: unknown, field: Field & DisplayOptions & { fo
   }
   const raw = humanText(value);
   const text = raw && field.trimPrefix && raw.startsWith(field.trimPrefix) ? raw.slice(field.trimPrefix.length) : raw;
-  return (text && field.format === 'provider' ? agentIconName(text) : text) ?? field.empty;
+  const named = text && field.values && Object.hasOwn(field.values, text) ? field.values[text] : text;
+  return (named && field.format === 'provider' ? agentIconName(named) : named) ?? field.empty;
 }
 
 function scopeLocation(spec: ListWithDetailsDescription, context: Context) {
@@ -328,13 +355,37 @@ export function scopeOptions(spec: ListWithDetailsDescription, context: Context)
 
 export const rowKey = ({ ref }: ListEntity) => JSON.stringify([ref.home, ref.kind, ref.id]);
 
-export async function loadWorldOptions(home: string, source: OptionSource, signal: AbortSignal): Promise<FormOption[]> {
-  const path = '/api/world?' + new URLSearchParams({ home, kind: source.entity });
-  const response = await fetch(path, { signal });
+export async function loadWorldOptions(home: string, source: OptionSource, signal: AbortSignal, form: Readonly<Record<string, string>> = {}): Promise<FormOption[]> {
+  const read = optionRead(source, form);
+  return read ? worldOptions(home, source, optionRows(home, source, await loadOptions(home, read, signal)), form) : [];
+}
+
+/** One read behind a field's choices. Fields with the same read share its answer. */
+export type OptionRead = { entity: string } | { command: string; arguments: Record<string, string> };
+export function optionRead(source: OptionSource, form: Readonly<Record<string, string>>): OptionRead | undefined {
+  if (!('command' in source)) return { entity: source.entity };
+  const args = Object.fromEntries(Object.entries(source.send ?? {}).map(([name, from]) => [name, form[from] ?? '']));
+  return Object.values(args).every(Boolean) ? { command: source.command, arguments: args } : undefined;
+}
+
+export async function loadOptions(home: string, read: OptionRead, signal: AbortSignal): Promise<unknown> {
+  if ('command' in read) return invokeViewCommand(read.command, undefined, read.arguments, signal);
+  const response = await fetch('/api/world?' + new URLSearchParams({ home, kind: read.entity }), { signal });
   if (!response.ok) throw new Error('Unavailable');
-  const { entities }: { entities: ListEntity[] } = await response.json();
-  return entities.flatMap(({ ref, entity }) => {
-    if (ref.home !== home || ref.kind !== source.entity ||
+  return response.json();
+}
+
+/** The rows in a read's answer; which of them a field offers is worldOptions'. */
+export function optionRows(home: string, source: OptionSource, answer: unknown): ListEntity[] {
+  const items = readField(answer, 'command' in source ? source.items : 'entities');
+  if (!Array.isArray(items)) throw new Error('Unavailable');
+  if ('command' in source) return items.map(entity => ({ ref: { home, kind: source.command, id: '' }, entity }));
+  return (items as ListEntity[]).filter(({ ref }) => ref.home === home && ref.kind === source.entity);
+}
+
+export function worldOptions(home: string, source: OptionSource, rows: readonly ListEntity[], form: Readonly<Record<string, string>> = {}): FormOption[] {
+  return rows.flatMap(({ entity }) => {
+    if (Object.entries(source.match ?? {}).some(([field, from]) => (readField(entity, field) ?? '') !== (form[from] ?? '')) ||
       source.where && readField(entity, source.where.field) !== source.where.equals) return [];
     const label = humanText(readField(entity, source.label));
     const value = readField(entity, source.value);
@@ -409,7 +460,8 @@ export function arrangeList(spec: ListWithDetailsDescription, context: Context, 
   const facets = (spec.header.facets ?? []).filter(facet => !facet.tab || facet.tab === options.filter).map(facet => {
     const values = new Set(scoped.flatMap(({ entity }) => facetEntries(entity, facet.field)));
     const selected = options.facets?.[facet.id] ?? '';
-    const choices = [...values].sort((a, b) => a.localeCompare(b)).map(value => ({ label: value, value }));
+    const choices = [...values].map(value => ({ label: facet.values && Object.hasOwn(facet.values, value) ? facet.values[value] : value, value }))
+      .sort((a, b) => a.label.localeCompare(b.label));
     return { ...facet, value: values.has(selected) ? selected : '', choices: [{ label: facet.all, value: '' }, ...choices] };
   });
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
@@ -426,47 +478,38 @@ export function arrangeList(spec: ListWithDetailsDescription, context: Context, 
     return terms.every(term => values.some(value => typeof value === 'string' && value.toLocaleLowerCase().includes(term)));
   });
   const sort = spec.header.sort?.find(item => item.id === options.sort);
-  if (sort) {
-    const valueOf = (row: ListEntity) => {
-      const value = readField(row.entity, sort.field) ?? readField(row.entity, sort.fallback);
-      if (sort.format === 'time') return timeValue(value);
-      return typeof value === 'number' || typeof value === 'string' ? value : undefined;
-    };
-    matches.sort((a, b) => {
-      const left = valueOf(a), right = valueOf(b);
-      const missing = (value: string | number | undefined) => value === undefined || typeof value === 'number' && !Number.isFinite(value);
-      if (missing(left) || missing(right)) return Number(missing(left)) - Number(missing(right));
-      const diff = typeof left === 'number' && typeof right === 'number'
-        ? left - right : String(left).localeCompare(String(right), undefined, { numeric: true });
-      return diff * (sort.direction === 'desc' ? -1 : 1);
-    });
-  }
-  const group = spec.header.fixedGroup ?? spec.header.group?.find(item => item.id === options.group);
+  if (sort) matches.sort(byField(sort));
+  const chosen = spec.header.fixedGroup ?? spec.header.group?.find(item => item.id === options.group);
   const today = new Date(options.now ?? Date.now()).toDateString();
   const byGroup = new Map<string, { id: string; label: string; rows: ListEntity[] }>();
   for (const row of matches) {
+    const collection = spec.collections.find(item => item.entity === row.ref.kind);
+    const group: typeof chosen = chosen ?? collection?.group;
     const field = group?.field;
     const host = readField(row.entity, scopeSpec?.host);
     const raw = readField(row.entity, field);
     const location = group?.format === 'project' && typeof raw === 'string' ? locate(raw, host, context) : undefined;
-    const collection = spec.collections.find(item => item.entity === row.ref.kind);
     const date = group?.format === 'calendar-day' ? new Date(timeValue(raw)) : undefined;
     const label = date ? Number.isFinite(+date) ? date.toDateString() === today ? 'Today' : calendarDay.format(date) : 'Other'
-      : field ? displayValue(row.entity, { field, format: group.format === 'calendar-day' ? undefined : group.format }, context, host) ?? 'Other'
+      : field && group ? displayValue(row.entity, { field, format: group.format === 'calendar-day' ? undefined : group.format }, context, host) ?? 'Other'
       : collection?.label ?? '';
     const id = location?.project ?? (field ? label : collection?.label ? collection.id : '');
     if (!byGroup.has(id)) byGroup.set(id, { id, label, rows: [] });
     byGroup.get(id)!.rows.push(row);
   }
   const groups = [...byGroup.values()];
-  if (group?.order) {
-    const rank = (label: string) => { const index = group.order!.indexOf(label); return index === -1 ? Infinity : index; };
+  const order = chosen ? chosen.order : spec.collections.flatMap(item => item.group?.order ?? []);
+  if (order?.length) {
+    const rank = (label: string) => { const index = order.indexOf(label); return index === -1 ? Infinity : index; };
     groups.sort((a, b) => rank(a.label) - rank(b.label));
   } else if (spec.collections.length > 1) {
     groups.sort((a, b) => spec.collections.findIndex(item => item.id === a.id) - spec.collections.findIndex(item => item.id === b.id));
   }
   for (const band of groups) {
+    const own = spec.collections.find(item => item.id === band.id || item.group && item.entity === band.rows[0].ref.kind)?.sort;
+    if (own) band.rows.sort(byField(own));
     if (band.label === spec.header.fixedGroup?.unlabeled) band.label = '';
+    if (spec.placement === 'page' && spec.header.filter?.by === 'collection' && band.id === options.filter) band.label = ''; // its tab says it
     const recent = terms.length === 0 && spec.collections.find(item => item.id === band.id)?.recent;
     if (recent) {
       const rank = (row: ListEntity) => {
@@ -484,6 +527,22 @@ export function arrangeList(spec: ListWithDetailsDescription, context: Context, 
   return { groups, facets, depths, count: matches.length, state: !matches.length
     ? scoped.length || spec.header.search?.server && terms.length ? 'noMatches' : 'empty'
     : undefined } as const;
+}
+
+function byField(sort: Field & { format: 'text' | 'time' | 'count'; direction: 'asc' | 'desc' }) {
+  const valueOf = (row: ListEntity) => {
+    const value = readField(row.entity, sort.field) ?? readField(row.entity, sort.fallback);
+    if (sort.format === 'time') return timeValue(value);
+    return typeof value === 'number' || typeof value === 'string' ? value : undefined;
+  };
+  const missing = (value: string | number | undefined) => value === undefined || typeof value === 'number' && !Number.isFinite(value);
+  return (a: ListEntity, b: ListEntity) => {
+    const left = valueOf(a), right = valueOf(b);
+    if (missing(left) || missing(right)) return Number(missing(left)) - Number(missing(right));
+    const diff = typeof left === 'number' && typeof right === 'number'
+      ? left - right : String(left).localeCompare(String(right), undefined, { numeric: true });
+    return diff * (sort.direction === 'desc' ? -1 : 1);
+  };
 }
 
 export function matchesCondition(entity: unknown, predicate: Condition) {
@@ -588,9 +647,10 @@ export function resolveListAction(spec: ListWithDetailsDescription, binding: Lis
   if (source && !formFields) return;
   const formDefaults = binding.form && Object.fromEntries(binding.form.fields.flatMap(field => {
     const value = readField(row?.entity, field.defaultField);
-    return typeof value === 'string' ? [[field.id, value]] : [];
+    return typeof value === 'string' ? [[field.id, value]] : field.kind === 'checkbox' && typeof value === 'boolean' ? [[field.id, String(value)]] : [];
   }));
   const caption = binding.confirmContext && humanText(readField(row?.entity, binding.confirmContext.field));
   const confirmContext = caption && binding.confirmContext ? binding.confirmContext.label + ' · ' + caption : undefined;
-  return { binding, target, arguments: args, formFields, formDefaults, confirmContext, confirm: command.confirm === 'human' || command.effect === 'destructive' };
+  const waiting = !!binding.needs && !matchesCondition(row?.entity, binding.needs);
+  return { binding, target, arguments: args, ...(waiting && { waiting }), formFields, formDefaults, confirmContext, confirm: command.confirm === 'human' || command.effect === 'destructive' };
 }

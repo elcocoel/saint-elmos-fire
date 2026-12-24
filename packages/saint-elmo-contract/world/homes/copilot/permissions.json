@@ -3,33 +3,33 @@
   "home": "copilot",
   "section": "permissions",
   "kind": "settings-form",
-  "families": [
-    "settings"
-  ],
+  "families": ["settings"],
   "title": "Permissions",
   "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference",
   "inventory": "permissionScope",
   "categoryLabel": "Categories",
   "searchLabel": "Search permissions",
+  "commit": {"command": "settings.copilot.updatePermissions", "mode": "immediate", "label": "Save"},
+  "resetLabel": "Use default",
   "groups": [
     {"id": "permissions", "label": "Permissions", "fields": [
-      {"id":"defaultPermissionMode","kind":"choice","label":"Default permission mode","help":"","options":[{"value":"manual","label":"Manual Approval"},{"value":"assisted","label":"Assisted Approval"},{"value":"autopilot","label":"Autopilot"},{"value":"allow-all","label":"Allow all"}]},
-      {"id":"assistedApprovalInstructions","kind":"text","label":"Assisted approval instructions","help":""}
+      {"id": "defaultPermissionMode", "kind": "choice", "label": "Default permission mode", "help": "", "options": [{"value": "manual", "label": "Manual Approval"}, {"value": "assisted", "label": "Assisted Approval"}, {"value": "allow-all", "label": "Allow all"}]},
+      {"id": "assistedApprovalInstructions", "kind": "text", "label": "Assisted approval instructions", "help": ""}
     ]},
     {"id": "sandbox", "label": "Sandbox", "fields": [
-      {"id":"sandbox.enabled","kind":"toggle","label":"Sandbox enabled","help":""},
-      {"id":"sandbox.addCurrentWorkingDirectory","kind":"toggle","label":"Add current working directory","help":""},
-      {"id":"sandbox.sandboxMcpServers","kind":"toggle","label":"Sandbox MCP servers","help":""},
-      {"id":"sandbox.sandboxLspServers","kind":"toggle","label":"Sandbox language servers","help":""},
-      {"id":"sandbox.sandboxExtensions","kind":"toggle","label":"Sandbox extensions","help":""},
-      {"id":"sandbox.allowBypass","kind":"toggle","label":"Allow sandbox bypass","help":""},
-      {"id":"sandbox.allowDevToolAccess","kind":"toggle","label":"Allow developer tool access","help":""},
-      {"id":"sandbox.userPolicy.network.allowOutbound","kind":"toggle","label":"Allow outbound network access","help":""},
-      {"id":"sandbox.userPolicy.network.allowLocalNetwork","kind":"toggle","label":"Allow local network access","help":""}
+      {"id": "sandbox.enabled", "kind": "toggle", "label": "Sandbox enabled", "help": ""},
+      {"id": "sandbox.addCurrentWorkingDirectory", "kind": "toggle", "label": "Add current working directory", "help": ""},
+      {"id": "sandbox.sandboxMcpServers", "kind": "toggle", "label": "Sandbox MCP servers", "help": ""},
+      {"id": "sandbox.sandboxLspServers", "kind": "toggle", "label": "Sandbox language servers", "help": ""},
+      {"id": "sandbox.sandboxExtensions", "kind": "toggle", "label": "Sandbox extensions", "help": ""},
+      {"id": "sandbox.allowBypass", "kind": "toggle", "label": "Allow sandbox bypass", "help": ""},
+      {"id": "sandbox.allowDevToolAccess", "kind": "toggle", "label": "Allow developer tool access", "help": ""},
+      {"id": "sandbox.userPolicy.network.allowOutbound", "kind": "toggle", "label": "Allow outbound network access", "help": ""},
+      {"id": "sandbox.userPolicy.network.allowLocalNetwork", "kind": "toggle", "label": "Allow local network access", "help": ""}
     ]},
     {"id": "trust", "label": "Trust & access", "fields": [
-      {"id":"allowedUrls","kind":"list","label":"Allowed URLs","help":"","mark":true},
-      {"id":"deniedUrls","kind":"list","label":"Denied URLs","help":"","mark":true}
+      {"id": "allowedUrls", "kind": "list", "label": "Allowed URLs", "help": "", "mark": true},
+      {"id": "deniedUrls", "kind": "list", "label": "Denied URLs", "help": "", "mark": true}
     ]}
   ]
 }

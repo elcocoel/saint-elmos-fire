@@ -1,6 +1,8 @@
 // Fire host file: close, reopen, start, open in Orca.
 // Server: fire_engine/chat_lifecycle.py.
 
+import { homeOfId } from './offers';
+
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 /** The chat is working: the server refuses to close it unless asked to stop the agent. */
@@ -108,6 +110,12 @@ export async function startChat(
   const session = command ? (parsed.result as { view?: { sessionId?: unknown } } | undefined)?.view : parsed;
   if (typeof session?.sessionId !== 'string') throw new Error('Orca did not open a chat.');
   return session.sessionId;
+}
+
+/** Delete another app's chat for good, by that app's own command (`chats.<app>.delete`). */
+export async function deleteChat(sessionId: string, fetcher: Fetch = fetch): Promise<void> {
+  const home = homeOfId(sessionId);
+  await post('/api/commands', { operation: 'invoke', action: `chats.${home}.delete`, target: { home, kind: 'chat', id: sessionId }, arguments: {} }, fetcher);
 }
 
 export type OrcaAction = 'settings' | 'add-project' | 'sign-in' | 'archive' | 'delete' | 'show' | 'accounts' | 'usage' | 'bot';

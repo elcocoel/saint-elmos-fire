@@ -7,9 +7,8 @@
   "source":{"kind":"world","entity":"file","scope":"workspace","key":"relativePath","parent":"parent","title":"basename","type":"entryType",
     "membership":"workspace","mark":{"field":"change","label":"Change"}},
   "nodes":{"directory":{"icon":"folder","titleMark":true},"file":{"icon":"file","titleMark":true}},
-  "actions":[{"id":"preview","label":"Open file","slots":["file"],"command":"files.opencode.read","target":"root",
-    "arguments":{"path":{"field":"relativePath"}}}],
-  "open":{"action":"preview","placement":"center","title":"File","collection":"entries","text":"text","type":"role","markText":true,"empty":"This file is empty."},
+  "actions":[],
+  "open":{"placement":"file","slots":["file"],"path":"relativePath","folder":"path"},
   "states":{"empty":"No files.","emptyBranch":"No files in this directory.","noMatches":"No matching files.","unavailable":"OpenCode could not load files.",
     "loading":"Loading files…","noRoot":"No workspace selected.","actionFailed":"{app} could not preview this file."}
 }

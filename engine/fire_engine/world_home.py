@@ -11,6 +11,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from fire_engine import preview_mode, preview_settings
+from fire_engine.app_catalogue import APPS, CATALOGS, says
 from fire_engine.homes import said
 from fire_engine.homes.chat import chat_settings_view, page_of
 from fire_engine.homes.client import HomeClient, HomeRpcError
@@ -21,52 +22,6 @@ CHAT_KINDS = {"chat", "chatOptions", "providerConversation", "turn", "item", "re
               "childWork", "terminal", "profile", "plugin"}
 INVENTORY_KINDS = {"project", "workspace", "account", "usagePool", "appSettings", "plugin"}
 MIRROR = "x-saint-elmo/world"
-CODEX_COMMANDS = {
-    "chats.start", "chats.send", "chats.stop", "chats.setOption", "chats.options", "chats.rename", "chats.close",
-    "chats.reopen", "chats.history", "chats.approve", "queue.move", "queue.edit", "queue.send", "queue.remove",
-    "queue.resume", "history.preview", "attachments.start", "attachments.append", "attachments.commit",
-    "attachments.abort", "attachments.readImage", "files.read", "files.stat",
-    "projects.codex.add", "plugins.codex.detail", "plugins.codex.install", "plugins.codex.uninstall",
-    "settings.codex.update",
-}
-COMMANDS_BY_HOME = {
-    "codex": CODEX_COMMANDS,
-    "gemini": {
-        "chats.start", "chats.send", "chats.stop", "chats.setOption", "chats.options", "chats.history",
-        "chats.approve", "queue.remove", "queue.resume", "attachments.start", "attachments.append",
-        "attachments.commit", "attachments.abort", "attachments.readImage", "settings.gemini.update",
-        "plugins.gemini.setEnabled", "auth.gemini.open", "files.gemini.readMemory",
-    },
-    "copilot": {
-        "chats.start", "chats.send", "chats.stop", "chats.approve", "chats.history", "chats.options",
-        "chats.setOption", "chats.copilotTimeline", "chats.copilotTaskOutput", "queue.remove", "queue.resume",
-        "history.preview", "git.copilotDiff", "settings.copilot.setTheme",
-        "attachments.start", "attachments.append", "attachments.commit", "attachments.abort",
-        "attachments.readImage",
-    },
-}
-CATALOGS = Path(__file__).resolve().parents[2] / "packages" / "saint-elmo-contract" / "world" / "homes"
-HOME_INVENTORIES = {
-    "codex": INVENTORY_KINDS | {"settingsScope", "vaultRecord", "mcpServer"},
-    "copilot": INVENTORY_KINDS | {"gitStatus", "profile", "agentSkill", "mcpServer", "languageServer",
-                                  "settingsScope", "permissionScope", "authScope", "instructionScope", "memoryScope",
-                                  "executionEnvironment"},
-    "claude-code": {"backgroundAgentGroup", "gitStatus", "profile", "agentSkill", "memorySource", "settingsScope", "hookScope", "mcpServer", "plugin", "automation"},
-    "gemini": {"project", "workspace", "workspaceDirectory", "appSettings", "settingsForm", "settingsScope", "permissionScope",
-               "plugin", "profile", "vaultRecord", "nativeCommand", "sessionCheckpoint", "memorySource", "authScope", "hookScope", "mcpServer", "modelChoice", "agentSkill"},
-    "hermes": {"project", "workspace", "vaultRecord", "profile", "projectTreeNode", "sessionNavigationNode", "capability", "capabilityListing", "messagingPlatform", "artifact", "settingsForm", "settingsScope",
-               "automation", "automationBlueprint", "kanbanBoard", "kanbanCard"},
-    "nod": {"workspace", "account", "appSettings", "automation", "automationRun", "automationBlueprint", "instructionRule", "workUsage", "serviceIntegration", "messagingPlatform", "usageReport", "settingsScope", "childWork"},
-    "opencode": {"project", "workspace", "appSettings", "plugin", "vaultRecord", "profile", "skillCatalog",
-                 "settingsScope", "permissionScope", "agentSkill", "nativeCommand", "mcpServer", "serviceIntegration", "file", "usageReport", "modelScope"},
-    "pi": {"project", "workspace", "appSettings", "settingsForm", "settingsScope", "vaultRecord",
-           "plugin", "agentSkill", "mcpServer", "authScope", "nativeCommand"},
-}
-CHAT_INVENTORIES = {"claude-code": {"sessionPlan", "sessionCheckpoint", "sessionUsage"}, "gemini": {"sessionUsage", "nativeCommand", "recordedTool", "sessionPlan", "sessionCheckpoint", "modelChoice"},
-                    "copilot": {"sessionTasks", "sessionUsage", "sessionContext"}, "opencode": {"sessionTasks"},
-                    "pi": {"sessionTreeNode", "sessionUsage", "sessionContext", "sessionTasks"}}
-OWNER_CHAT_INVENTORIES = {"opencode": {"terminal"}}
-DIRECT_TURN_HOMES = {"claude-code", "nod"}
 CHAT_TYPES = {"active": "running", "complete": "completed", "cancelled": "interrupted", "error": "completed"}
 
 
@@ -155,39 +110,34 @@ def chat_entities(home: str, chat: str, summary: dict, state: dict, at: int, ses
               "writer": home if interactivity == "full" else None, "turnOutcome": outcome}
     if isinstance(folder, str):
         entity["workspace"] = f"{home}~{folder}"
-        if home in ("claude-code", "pi"):
+        if says(home, "launchFolder"):
             entity["launchDirectory"] = folder
-    if home == "codex":
+    if says(home, "ownProjects"):
         project = (summary.get("project") or {}).get("uri")
         if isinstance(project, str) and project.startswith("codex-project:/"):
             entity["project"] = f"{home}~{project}"
         if parent := tree.get("parentChat"):
             entity["parentChat"] = chat_id(home, parent)
-        if isinstance(stamp := summary.get("modifiedAt"), str):
-            try:
-                entity["updatedAt"] = int(datetime.fromisoformat(stamp).timestamp() * 1000)
-            except (ValueError, OverflowError, OSError):
-                pass
-    if home == "pi":
+    if says(home, "listedAt") and isinstance(stamp := summary.get("modifiedAt"), str):
+        try:
+            entity["updatedAt"] = int(datetime.fromisoformat(stamp).timestamp() * 1000)
+        except (ValueError, OverflowError, OSError):
+            pass
+    if says(home, "sessionIndex"):
         index = meta.get("saint-elmo/sessionIndex") or {}
         entity["sessionNameState"] = "named" if index.get("name") else "unnamed"
         if type(index.get("messageCount")) is int:
             entity["messageCount"] = index["messageCount"]
         if isinstance(index.get("parentChat"), str):
             entity["parentChat"] = index["parentChat"]
-        if isinstance(stamp := summary.get("modifiedAt"), str):
-            try:
-                entity["updatedAt"] = int(datetime.fromisoformat(stamp).timestamp() * 1000)
-            except (ValueError, OverflowError, OSError):
-                pass
-    if home == "claude-code":
+    if says(home, "resumeFacts"):
         if type(tree.get("lastActiveAt")) in (int, float):
             entity["updatedAt"] = tree["lastActiveAt"]
         resume = meta.get("saint-elmo/resume") or {}
         for key in ("sessionBranch", "transcriptSize"):
             if isinstance(resume.get(key), str):
                 entity[key] = resume[key]
-    if home == "copilot":
+    if says(home, "localSessions"):
         index = meta.get("saint-elmo/sessionIndex") or {}
         location = index.get("cwd")
         entity["sessionSource"] = "local"
@@ -225,7 +175,7 @@ def chat_entities(home: str, chat: str, summary: dict, state: dict, at: int, ses
         entity["raw"] = {"parentThreadId": tree["parentThreadId"]}
     rows = [_row(home, "chat", chat, source, **entity)]
     if conversation:
-        ident = f"{conversation.get('accountScope', 'default')}:{native_id}" if home == "hermes" else provider_key
+        ident = f"{conversation.get('accountScope', 'default')}:{native_id}" if says(home, "accountIds") else provider_key
         rows.append(_row(home, "providerConversation", ident, source, chat=chat, **conversation))
 
     for child, fields in (meta.get("saint-elmo/childWork") or {}).items():
@@ -233,7 +183,7 @@ def chat_entities(home: str, chat: str, summary: dict, state: dict, at: int, ses
                    if k in fields}
         if isinstance(fields.get("chat"), str):
             details["chat"] = chat_id(home, fields["chat"])
-        provider_id = child.partition(":")[2] if home == "hermes" else child
+        provider_id = child.partition(":")[2] if says(home, "accountIds") else child
         rows.append(_row(home, "childWork", child, source, parent=chat, providerId=provider_id, **details))
 
     if not state:
@@ -245,7 +195,7 @@ def chat_entities(home: str, chat: str, summary: dict, state: dict, at: int, ses
         options["permissionMode"] = values["permissions"]
     if isinstance(values.get("mode"), str):
         options["interactionMode"] = values["mode"]
-        if home == "gemini":
+        if says(home, "modeIsPermission"):
             options["permissionMode"] = values["mode"]
     if isinstance(values.get("speed"), str):
         options["serviceTier"] = "priority" if values["speed"] == "fast" else "default"
@@ -267,7 +217,7 @@ def chat_entities(home: str, chat: str, summary: dict, state: dict, at: int, ses
             view["raw"] = {"nativeItemId": item["nativeItemId"]}
         if view.get("role") == "assistant":
             view.pop("revision", None)
-        ident = f"{chat}:{item_id}" if home in ("claude-code", "hermes", "pi") else item_id
+        ident = f"{chat}:{item_id}" if says(home, "itemIdsByChat") else item_id
         if item_id in visible:
             rows.append(_row(home, "item", ident, source, chat=chat, **view))
         if body["kind"] == "turn" and item_id in visible:
@@ -283,12 +233,12 @@ def chat_entities(home: str, chat: str, summary: dict, state: dict, at: int, ses
     for part in (state.get("activeTurn") or {}).get("responseParts") or []:
         if part.get("kind") == "inputRequest" and not part.get("response"):
             request = part["request"]
-            ident = f"{chat}:{request['id']}" if home == "claude-code" else request["id"]
+            ident = f"{chat}:{request['id']}" if says(home, "requestIdsByChat") else request["id"]
             rows.append(_row(home, "request", ident, source, chat=chat, kind="question", item=request["id"],
                              title=request.get("message") or "Question", raw={"questions": request.get("questions") or []}))
     for queued in page["queuedMessages"]:
         details = {k: queued[k] for k in ("messageId", "position", "state")}
-        if home == "claude-code":
+        if says(home, "queuedBody"):
             details["body"] = {"kind": "message", "role": "user", **queued["body"]}
         rows.append(_row(home, "queuedMessage", f"{chat}:{queued['messageId']}", source, chat=chat,
                          raw=queued["body"], **details))
@@ -339,8 +289,11 @@ async def snapshot(app, homes, kinds, chat, at, agent, failed, *, workspace=None
         if home is None:
             if chat is not None:
                 failed(MIRROR, home_id, 404, "This home does not offer a world view for that chat.")
+            elif homes and kinds and home_id in manager.homes and manager.connected(home_id) is None and not preview_mode.on():
+                failed(MIRROR, home_id, 503, manager.away(home_id))  # not "it has none": it can't be asked now
             continue
-        private_inventory = OWNER_CHAT_INVENTORIES.get(home_id, set())
+        app_says = APPS.get(home_id)
+        private_inventory = app_says.user_rows if app_says else frozenset()
         if kinds is None or kinds & (CHAT_KINDS - private_inventory):
             split = address(chat) if chat is not None else None
             if split and split[0] == home_id:
@@ -360,14 +313,13 @@ async def snapshot(app, homes, kinds, chat, at, agent, failed, *, workspace=None
                     sid = chat_id(home_id, session)
                     if _allowed(lane, sid) and (summary := _session(home, session)) is not None:
                         rows.extend(chat_entities(home_id, sid, summary, {}, at))
-        supported = HOME_INVENTORIES.get(home_id, INVENTORY_KINDS)
-        inventory = {"project", "workspace"} if kinds is None else kinds & supported
+        supported = app_says.rows if app_says else INVENTORY_KINDS
+        inventory = {"project", "workspace"} if kinds is None else set(kinds & supported)
         if preview_mode.on() and home_id in preview_settings.NAMES:
             inventory -= preview_settings.KINDS  # the preview reads these itself (fire_engine/preview_settings.py)
-        # Opening OpenCode's MCP status catalogue may activate its location and start servers.
-        if home_id == "opencode" and passive_mcp:
+        if passive_mcp and says(home_id, "mcpReadStartsServers"):
             inventory -= {"mcpServer"}
-        scoped_inventory = kinds & CHAT_INVENTORIES.get(home_id, set()) if kinds is not None and chat else set()
+        scoped_inventory = set(kinds & app_says.chat_rows) if app_says and kinds is not None and chat else set()
         if chat and kinds and (private_kinds := kinds & private_inventory):
             if not owner:
                 failed(MIRROR, home_id, 403, "This home inventory requires the owner's session.")
@@ -381,24 +333,24 @@ async def snapshot(app, homes, kinds, chat, at, agent, failed, *, workspace=None
             if inventory - {"project", "workspace"}:
                 failed(MIRROR, home_id, 403, "This home inventory requires the owner's session.")
             inventory = set()
-        if probe_mcp and home_id == "codex" and "mcpServer" in inventory and preview_mode.on():
-            # Listing Codex's MCP tools makes Codex start its servers: the read-only preview doesn't ask.
+        probe = probe_mcp and says(home_id, "probesMcp") and "mcpServer" in inventory
+        if probe and preview_mode.on():
+            # Listing the tools makes the app start its servers: the read-only preview doesn't ask.
             failed("mcpServerStatus/list", home_id, 403, preview_mode.MESSAGE)
-            probe_mcp = False
+            probe = probe_mcp = False
         if inventory:
             try:
                 result = await home.link.client.request(MIRROR, {"kinds": sorted(inventory),
                                                                  **({"chat": chat} if chat else {}),
-                                                                 **({"includeAccount": True} if home_id == "copilot"
+                                                                 **({"includeAccount": True} if says(home_id, "accountUsage")
                                                                     and "sessionUsage" in inventory and not agent
                                                                     and getattr(lane, "allowed", None) is None else {}),
                                                                  **({"query": query} if query and (
-                                                                     home_id in ("hermes", "codex") and "vaultRecord" in inventory
-                                                                     or home_id == "hermes" and "capabilityListing" in inventory) else {}),
+                                                                     says(home_id, "searchesRecords") and "vaultRecord" in inventory
+                                                                     or says(home_id, "searchesCapabilities") and "capabilityListing" in inventory) else {}),
                                                                  **({"gallery": gallery} if gallery and "capabilityListing" in inventory else {}),
                                                                  **({"workspace": workspace} if workspace else {}),
-                                                                 **({"probeMcp": True} if probe_mcp and home_id == "codex"
-                                                                    and "mcpServer" in inventory else {})},
+                                                                 **({"probeMcp": True} if probe else {})},
                                                                 **({"timeout_s": 30} if "capabilityListing" in inventory else {}))
                 source = {"via": "x-saint-elmo", "name": MIRROR, "at": at}
                 for record in result.get("rows", []):
@@ -418,8 +370,9 @@ async def snapshot(app, homes, kinds, chat, at, agent, failed, *, workspace=None
                 failed("Settings", home_id, 503, problem)
             source = {"via": "preview", "name": "settings reader", "at": at}
             rows.extend(_row(home_id, record["kind"], record["id"], source, **record["fields"]) for record in found)
+    user_rows = {home_id: app_says.user_rows for home_id, app_says in APPS.items()}
     return [row for row in rows if (kinds is None or row["ref"]["kind"] in kinds)
-            and (owner or row["ref"]["kind"] not in OWNER_CHAT_INVENTORIES.get(row["ref"]["home"], ()))]
+            and (owner or row["ref"]["kind"] not in user_rows.get(row["ref"]["home"], ()))]
 
 
 def _puts(rows) -> list[dict]:
@@ -520,24 +473,12 @@ def mount(app) -> None:
                                  headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
-def _catalog_commands(home: str) -> frozenset[str]:
-    path = CATALOGS / f"{home}.json"
-    if not path.is_file():
-        return frozenset()
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return frozenset(name for family in data["families"].values() for name in family.get("commands", []))
-
-
 def add_project_command(home: str) -> str | None:
     """The command an app declares for adding a folder to the projects it keeps itself (``addProject`` in
     ``world/homes/<app>.json``); None for an app that keeps none: its chats start in the folder."""
     path = CATALOGS / f"{home}.json"
     name = json.loads(path.read_text(encoding="utf-8")).get("addProject") if path.is_file() else None
     return name if isinstance(name, str) else None
-
-
-for _home_id in ("claude-code", "hermes", "nod", "opencode", "pi"):
-    COMMANDS_BY_HOME[_home_id] = _catalog_commands(_home_id)
 
 
 async def home_command(app, entry, target, arguments):
@@ -610,16 +551,16 @@ def command_target(lane, entry: dict, arguments: dict, target: dict | None) -> t
     ids = [arguments[key] for key in names if isinstance(arguments.get(key), str)]
     explicit = target.get("id") if target else None
     target_home = target.get("home") if target else None
-    direct_turn = target_home in DIRECT_TURN_HOMES and action in ("chats.send", "chats.stop")
+    direct_turn = says(target_home, "directTurns") and action in ("chats.send", "chats.stop")
     selected = getattr(getattr(lane, "selected", None), "session_id", None) if action == "chats.send" and not direct_turn else None
     homes = {ident.strip().partition("~")[0] for ident in (*ids, selected, explicit)
              if isinstance(ident, str) and "~" in ident}
     if target is not None and isinstance(target.get("home"), str):
         homes.add(target["home"])
     agent = arguments.get("agent")
-    if action == "chats.start" and agent in ("copilot", "gemini", "hermes", "opencode", "pi"):
+    if action == "chats.start" and isinstance(agent, str) and agent in APPS and APPS[agent].started_by_name:
         homes.add(agent)
-    world_homes = homes.intersection(COMMANDS_BY_HOME)
+    world_homes = homes.intersection(APPS)
     if not world_homes or entry["authority"] != "home":
         return arguments, None, False
     write = entry["effect"] in ("write", "destructive")
@@ -630,7 +571,7 @@ def command_target(lane, entry: dict, arguments: dict, target: dict | None) -> t
         if (target_home != home or target.get("kind") != entry["target"]
                 or not isinstance(explicit, str) or not explicit.startswith(f"{home}~")):
             return arguments, "The command target must match its home address.", write
-        if home in ("claude-code", "hermes") and entry["target"] == "queuedMessage":
+        if says(home, "queuedIdsByChat") and entry["target"] == "queuedMessage":
             chat, sep, message_id = explicit.partition(":")
             if (not sep or not message_id or any(ident != chat for ident in ids)
                     or arguments.get("message_id", message_id) != message_id):

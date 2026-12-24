@@ -12,7 +12,7 @@ import { useDismiss } from '@elmo/ui/dismiss';
 import { Plugs } from '@phosphor-icons/react';
 import { CornerClose, SurfaceHead } from '@elmo/ui/SurfaceHead';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
-import { actionLabel, actOnHome, connectHome, disconnectHome, fetchSetupChat, progressWords, type Home, type SetupChat } from '@elmo/orca-client/homes';
+import { actionLabel, actOnHome, connectHome, disconnectHome, fetchSetupChat, ORCA_HOME, progressWords, type Home, type SetupChat } from '@elmo/orca-client/homes';
 
 /** An app on this machine, offered on its own button: a built-in one the user disconnected or one found here (one click,
  *  no paste: its connection comes with Fire), or the first step one needs (Open Code in Claude). The window's empty
@@ -37,14 +37,17 @@ export function BuiltInRow({ home, onDone, quiet }: { home: Home; onDone: () => 
       setBusy(false);
     }
   };
+  const label = home.action ? actionLabel(home.action, home.name) : busy ? 'Connecting' : `Connect ${home.name}`;
   return (
     <div className="fm-connect-builtin" data-home={home.id}>
+      {/* With no button to name it, the app's name comes first: among other apps a reason alone names none. */}
+      {!label && <p className={quiet ? 'fm-empty__title' : 'fm-connect-lead'}>{home.name}</p>}
       {home.action && home.reason ? <p className={quiet ? 'fm-empty__hint' : 'fm-connect-lead'}>{home.reason}</p> : null}
       <div className="fm-connect-actions" data-has-secondary={home.secondaryAction ? true : undefined}
         style={quiet ? { justifyContent: 'center', marginTop: 'var(--space-2)' } : undefined}>
-        {(!home.action || actionLabel(home.action, home.name)) && <button type="button" className="fm-connect-copy" disabled={busy}
+        {label && <button type="button" className="fm-connect-copy" disabled={busy}
           onKeyDown={(event) => { if (home.action && ['Enter', ' '].includes(event.key)) event.preventDefault(); }}
-          onClick={() => void connect()}>{home.action ? actionLabel(home.action, home.name) : `Connect ${home.name}`}</button>}
+          onClick={() => void connect()}>{label}</button>}
         {home.secondaryAction && actionLabel(home.secondaryAction, home.name) && <button type="button"
           className="fm-overlay-control" disabled={busy} onClick={() => void connect(true)}>
           {actionLabel(home.secondaryAction, home.name)}</button>}
@@ -113,7 +116,7 @@ export function HomeProgressCard({ home, onClose }: { home: Home; onClose: () =>
     <div className="fm-menu fm-home-progress" role="dialog" aria-label={`${home.name}: what's coming through`} ref={ref}>
       <SurfaceHead icon={<AgentIcon agent={home.agent} size={14} />} title={home.name} onClose={onClose} />
       <p className="fm-connect-lead" data-state={home.state}>{words.charAt(0).toUpperCase() + words.slice(1)}</p>
-      {home.action === 'start-orca' ? <BuiltInRow home={home} onDone={onClose} />
+      {home.action === 'start-orca' || (home.id !== ORCA_HOME && home.action && actionLabel(home.action, home.name)) ? <BuiltInRow home={home} onDone={onClose} />
         : home.reason ? <p className="fm-connect-lead fm-connect-reason">{home.reason}</p> : null}
       {offers.length ? (
         <p className="fm-connect-lead" data-offers="">

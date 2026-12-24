@@ -17,6 +17,7 @@ A reader keeps its place in one file and turns each new complete line into AHP a
 from __future__ import annotations
 
 import json
+import re
 import time
 from datetime import datetime
 from pathlib import Path
@@ -26,6 +27,8 @@ from file_changes import done_changes
 from saint_elmo_kit.tool_facts import changes_meta, output
 
 INTERRUPTED = "[Request interrupted by user"
+#: Claude Code's own mark under a message it was stopped at before it answered, written when the chat goes on. Not a reply.
+UNANSWERED = "No response requested."
 MAX_PROMPT_TEXT = 20000
 SETTLE_AFTER_END_S = 3.0  # an end_turn with nothing after it for this long is the turn's end
 
@@ -60,6 +63,21 @@ def text_of(content) -> str:
     return "\n".join(out)
 
 
+#: How the bridge names a message's files in the words it sends (bridge.py ``_prompt``), one line per file.
+ATTACHED = "Attached files:\n"
+ATTACHED_LINE = re.compile(r"- (?P<label>.+?): (?P<path>.+) \(\d+ bytes, (?P<kind>[^()]+)\)")
+
+
+def attached(text: str) -> tuple[str, list[dict]]:
+    """A message the bridge sent, as it was: its words, and the files it named after them."""
+    before, mark, after = text.rpartition(ATTACHED)
+    found = [ATTACHED_LINE.fullmatch(line) for line in after.splitlines() if line != "[image]"]
+    if not mark or not found or not all(one and Path(one["path"]).is_absolute() for one in found):
+        return text, []
+    return before.strip(), [{"type": "resource", "uri": Path(one["path"]).as_uri(), "label": one["label"], "contentType": one["kind"],
+                             **({"displayKind": "image"} if one["kind"].startswith("image/") else {})} for one in found]
+
+
 #: What Fire's own Claude Code processes write in a transcript's lines (the bridge starts them with
 #: CLAUDE_CODE_ENTRYPOINT=sdk-py, as the Claude Agent SDK does).
 OWN_ENTRYPOINT = "sdk-py"
@@ -78,6 +96,7 @@ class TranscriptReader:
         self.turn: dict | None = None  # the turn open in the transcript
         self.last_entry_wall = 0.0  # when the last line was read (wall clock)
         self.last_entry_at = 0.0  # the last line's own timestamp
+        self.last_said_at = 0.0  # the same of the last line that belongs to a turn (its queue's lines come before the next one)
         self.model: str | None = None
         self.turn_count = 0
         #: a chat Fire also writes (the same session, continued here): its own lines arrive through its live stream,
@@ -171,18 +190,21 @@ class TranscriptReader:
             return []  # a subagent's own lines
         kind = entry.get("type")
         stamp = entry.get("timestamp")
+        before = self.last_said_at
         if stamp:
             self.last_entry_at = epoch(stamp)
+            if kind in ("user", "assistant", "system"):
+                self.last_said_at = self.last_entry_at
         if kind == "user":
-            return self._user(entry)
+            return self._user(entry, before)
         if kind == "assistant":
-            return self._assistant(entry)
+            return self._assistant(entry, before)
         if kind == "system" and entry.get("subtype") == "stop_hook_summary":
             if self.turn is not None and self.turn["pendingEnd"]:
                 return self._end("complete")
         return []
 
-    def _user(self, entry: dict) -> list[dict]:
+    def _user(self, entry: dict, before: float) -> list[dict]:
         message = entry.get("message") or {}
         content = message.get("content")
         actions: list[dict] = []
@@ -204,36 +226,38 @@ class TranscriptReader:
         if not opens:
             return []
         if self.turn is not None:
-            actions += self._end("complete")
+            actions += self._end("complete", before)  # it ended with its own last line, not when the user wrote again
         turn_id = "t-" + (entry.get("uuid") or f"{len(self.seen)}").replace("-", "")[:16]
         started = epoch(entry.get("timestamp"))
         self.turn = {"id": turn_id, "started": started, "parts": 0, "tools": {}, "open": set(), "pendingEnd": False,
-                     "usage": None}
+                     "usage": None, "error": None}
         self.turn_count += 1
-        body = text.strip()
+        body, files = attached(text.strip()) if entry.get("entrypoint") == OWN_ENTRYPOINT else (text.strip(), [])
         if len(body) > MAX_PROMPT_TEXT:
             body = body[:MAX_PROMPT_TEXT] + "…"
-        msg: dict = {"text": body}
-        if origin not in ("human", None):
+        msg: dict = {"text": body, **({"attachments": files} if files else {})}
+        if origin not in ("human", "sdk", None):  # "sdk": the user's own words, sent from Fire
             msg["origin"] = {"kind": "systemNotification"}
         actions.append({"type": "chat/turnStarted", "turnId": turn_id, "startedAt": iso(started), "message": msg})
         return actions
 
     def _ensure_turn(self, entry: dict) -> list[dict]:
         if self.turn is not None:
-            self.turn["pendingEnd"] = False
+            self.turn["pendingEnd"], self.turn["error"] = False, None
             return []
         turn_id = "t-" + (entry.get("uuid") or f"{len(self.seen)}").replace("-", "")[:16]
         started = epoch(entry.get("timestamp"))
         self.turn = {"id": turn_id, "started": started, "parts": 0, "tools": {}, "open": set(), "pendingEnd": False,
-                     "usage": None}
+                     "usage": None, "error": None}
         self.turn_count += 1
         return [{"type": "chat/turnStarted", "turnId": turn_id, "startedAt": iso(started),
                  "message": {"text": "Claude continued on its own.", "origin": {"kind": "systemNotification"}}}]
 
-    def _assistant(self, entry: dict) -> list[dict]:
+    def _assistant(self, entry: dict, before: float) -> list[dict]:
         message = entry.get("message") or {}
         blocks = [b for b in message.get("content") or [] if isinstance(b, dict)]
+        if message.get("model") == "<synthetic>" and text_of(blocks).strip() == UNANSWERED:
+            return self._end("cancelled", before) if self.turn is not None else []
         actions = self._ensure_turn(entry)
         turn = self.turn
         if message.get("model") and message.get("model") != "<synthetic>":
@@ -266,6 +290,8 @@ class TranscriptReader:
                                 "invocationMessage": invocation, "toolInput": invocation, "confirmed": "not-needed"})
         if message.get("stop_reason") == "end_turn":
             turn["pendingEnd"] = True
+        if entry.get("isApiErrorMessage"):  # the turn was refused, in these words
+            turn["pendingEnd"], turn["error"] = True, text_of(blocks)
         return actions
 
     def _tool_result(self, block: dict, detail=None) -> list[dict]:
@@ -285,12 +311,12 @@ class TranscriptReader:
         return [{"type": "chat/toolCallComplete", "turnId": turn["id"], "toolCallId": call, "result": result,
                  **({"_meta": meta} if meta else {})}]
 
-    def _end(self, how: str) -> list[dict]:
+    def _end(self, how: str, at: float | None = None) -> list[dict]:
         turn = self.turn
         self.turn = None
         if turn is None:
             return []
-        end = max(self.last_entry_at, turn["started"])
+        end = max(self.last_said_at if at is None else at, turn["started"])
         duration = int(max(0.0, end - turn["started"]) * 1000)
         actions: list[dict] = []
         usage = turn.get("usage")
@@ -301,6 +327,9 @@ class TranscriptReader:
             actions.append({"type": "chat/usage", "turnId": turn["id"], "usage": {
                 **({"_meta": {"contextWindow": window}} if window else {}), "inputTokens": context, "outputTokens": usage.get("output_tokens") or 0,
                 "model": usage.get("model") or self.model, "cacheReadTokens": usage.get("cache_read_input_tokens") or 0}})
+        if how == "complete" and turn["error"]:
+            return [*actions, {"type": "chat/error", "turnId": turn["id"], "duration": duration, "part": {
+                "kind": "error", "error": {"errorType": "error", "message": turn["error"][:2000]}}}]
         kind = "chat/turnComplete" if how == "complete" else "chat/turnCancelled"
         actions.append({"type": kind, "turnId": turn["id"], "duration": duration})
         return actions

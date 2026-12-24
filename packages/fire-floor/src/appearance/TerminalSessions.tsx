@@ -4,11 +4,12 @@
 // press sends it, an agent's is refused. Kill, Kill all and Restart ask first, as Orca's dialogs do.
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ArrowClockwise, ArrowCounterClockwise, Trash, X } from '@phosphor-icons/react';
-import { SettingsFoldLabel, SettingsRow } from '@elmo/ui/SettingsPage';
-import { DisclosureSummary } from '@elmo/ui/DisclosureSummary';
+import {
+  SettingsButton, SettingsControls, SettingsFold, SettingsLine, SettingsNote, SettingsNumber, SettingsOpen, SettingsRow, SettingsTextButton,
+} from '@elmo/ui/settings/parts';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
 import { runCommand } from '@elmo/surface/commands';
-import { terminalLimitDraftValue, terminalLimitInputMaximum } from '@elmo/orca-terminal/generated/terminal';
+import { terminalLimitInputMaximum } from '@elmo/orca-terminal/generated/terminal';
 import {
   readSeveredDaemon, readTerminalLimit, readTerminalSessions, registerTerminalSessionCommands, SESSION_COMMANDS,
   type ManageSessionRow, type SeveredDaemon, type TerminalLimitStatus,
@@ -21,7 +22,6 @@ const LIMIT_DESCRIPTION = 'Limits Orca terminals across projects on this host.';
 /** Orca's terminal limit field: the saved limit, typed and committed on Enter or leaving the field. */
 function TerminalLimitRow() {
   const [status, setStatus] = useState<TerminalLimitStatus | null | undefined>(undefined);
-  const [draft, setDraft] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -33,16 +33,14 @@ function TerminalLimitRow() {
     return () => { live = false; };
   }, [retry]);
   const maximum = terminalLimitInputMaximum(status?.systemPtyLimit ?? null);
-  const commit = async () => {
-    if (!status?.editable || draft === null || busy) return;
-    const value = terminalLimitDraftValue(draft, maximum);
-    if (value === null || (value === status.maxTerminals && !status.savedUnreadable)) { setDraft(null); return; }
+  const save = async (value: number | null) => {
+    if (!status?.editable || value === null || busy) return;
     setBusy(true);
     setFailed(false);
     const answer = await runCommand(SESSION_COMMANDS.setLimit, { maxTerminals: value, daemonNonce: status.daemonNonce });
     setBusy(false);
     const saved = (answer.result as { status?: TerminalLimitStatus } | undefined)?.status;
-    if (answer.ok && saved) { setStatus(saved); setDraft(null); return; }
+    if (answer.ok && saved) { setStatus(saved); return; }
     setFailed(true);
     readTerminalLimit().then(setStatus, () => {});
   };
@@ -52,29 +50,16 @@ function TerminalLimitRow() {
         ? 'This Orca instance has a terminal limit set by its environment. Remove the override on this host to edit it here.'
         : null;
   const system = status === undefined && !failed ? '…' : (status?.systemPtyLimit?.toLocaleString() ?? 'Unavailable');
-  return <SettingsRow label={LIMIT_LABEL} labelId="fm-terminal-limit-label" description={<>
-    <span className="fm-settings-list-value">{LIMIT_DESCRIPTION}</span>
-    <span className="fm-settings-list-value">{`System PTY limit: ${system}`}</span>
-    <span className="fm-settings-list-value">Shared with other terminal apps. This is total capacity, not free slots.</span>
-    {unavailable && <span className="fm-settings-list-value">{unavailable}</span>}
-    {status?.savedUnreadable && !failed && <span className="fm-settings-list-value" role="status">
-      {`Couldn’t read this host’s saved terminal limit. Using ${status.maxTerminals.toLocaleString()}. Enter a value and press Enter to replace it.`}</span>}
-    {failed && <span className="fm-settings-list-value" role="status">Couldn’t confirm the terminal limit. Try again.</span>}
-    {failed && status === undefined && <button type="button" className="fm-overlay-control" onClick={() => setRetry(value => value + 1)}>Retry</button>}
-  </>}>
-    <span className="fm-terminal-limit">
-      <input type="number" inputMode="numeric" className="fm-setting-number" aria-labelledby="fm-terminal-limit-label"
-        data-surface-human-only="" min={1} max={maximum} step={1} disabled={!status?.editable || busy}
-        placeholder={status === undefined && !failed ? '…' : '—'}
-        value={draft ?? (status ? String(status.maxTerminals) : '')}
-        onChange={event => { setDraft(event.target.value); setFailed(false); }}
-        onBlur={() => void commit()}
-        onKeyDown={event => {
-          if (event.key === 'Enter') { event.preventDefault(); void commit(); }
-          if (event.key === 'Escape') { setDraft(null); setFailed(false); }
-        }} />
-      <span>terminals</span>
-    </span>
+  const lines = [LIMIT_DESCRIPTION, `System PTY limit: ${system}`, 'Shared with other terminal apps. This is total capacity, not free slots.', unavailable];
+  return <SettingsRow label={LIMIT_LABEL} humanOnly description={<>
+    {lines.map(line => line && <SettingsLine key={line}>{line}</SettingsLine>)}
+    {status?.savedUnreadable && !failed && <SettingsLine live>
+      {`Couldn’t read this host’s saved terminal limit. Using ${status.maxTerminals.toLocaleString()}. Enter a value and press Enter to replace it.`}</SettingsLine>}
+    {failed && <SettingsLine live>Couldn’t confirm the terminal limit. Try again.</SettingsLine>}
+    {failed && status === undefined && <SettingsTextButton onClick={() => setRetry(value => value + 1)}>Retry</SettingsTextButton>}
+  </>}>{({ labelId }) =>
+    <SettingsNumber labelledBy={labelId} min={1} max={maximum} step={1} unit="terminals" disabled={!status?.editable || busy}
+      placeholder={status === undefined && !failed ? '…' : '—'} value={status?.maxTerminals} resave={status?.savedUnreadable} save={value => void save(value)} />}
   </SettingsRow>;
 }
 
@@ -139,35 +124,24 @@ export function ManageSessions({ closeSettings }: { closeSettings?: () => void }
   };
   const copy = pending ? (pending.kind === 'kill' ? COPY.kill(pending.row) : COPY[pending.kind]()) : null;
   const count = rows?.length ?? 0;
-  return <details className="fm-terminal-more" data-terminal-sessions="">
-    <DisclosureSummary><SettingsFoldLabel label="Manage sessions"
-      description="Set the terminal limit, end sessions or restart the terminal service." /></DisclosureSummary>
+  return <SettingsFold label="Manage sessions" description="Set the terminal limit, end sessions or restart the terminal service." data-terminal-sessions="">
     <TerminalLimitRow />
-    <div className="fm-settings-row fm-ssh-host-row fr-row">
-      <div className="fm-settings-copy"><span>{rows ? `Sessions (${count})` : 'Sessions'}</span></div>
-      <span className="fm-terminal-sessions-actions">
-        <button type="button" className="fm-overlay-control" aria-label="Refresh" data-surface-human-only=""
-          disabled={busy || refreshing} onClick={() => void refresh()}><ArrowClockwise aria-hidden /></button>
-        <button type="button" className="fm-overlay-control" aria-label="Kill all sessions" data-surface-human-only=""
-          disabled={busy || count === 0} onClick={event => ask('killAll', event)}><Trash aria-hidden /></button>
-        {severed && <button type="button" className="fm-overlay-control" aria-label="Restart daemon" data-surface-human-only=""
-          disabled={busy} onClick={event => ask('restart', event)}><ArrowCounterClockwise aria-hidden /></button>}
-      </span>
-    </div>
-    {said && <p className="fm-ssh-apply-note" role="status">{said}</p>}
-    {!rows ? <p className="fm-ssh-empty" role="status">Loading…</p>
-      : !rows.length ? <p className="fm-ssh-empty">No sessions.</p>
-        : rows.map(row => <div className="fm-settings-row fm-ssh-host-row fr-row" key={row.sessionId} data-session-handle={row.handle}>
-          <button type="button" className="fm-settings-copy fm-terminal-session-go" aria-label={`Go to terminal ${row.workspace}`}
-            onClick={() => { if (goToTerminal(row.handle)) closeSettings?.(); }}>
-            <span>{row.workspace}</span>
-            <span className="fm-settings-list-value"><code title={row.sessionId}>{row.sessionId}</code> · {row.state}</span>
-          </button>
-          <button type="button" className="fm-overlay-control" aria-label={`Kill session ${row.sessionId}`} data-surface-human-only=""
-            disabled={busy} onClick={event => ask('kill', event, row)}><X aria-hidden /></button>
-        </div>)}
+    <SettingsRow label={rows ? `Sessions (${count})` : 'Sessions'} humanOnly><SettingsControls>
+      <SettingsButton icon={<ArrowClockwise aria-hidden />} label="Refresh" disabled={busy || refreshing} onClick={() => void refresh()} />
+      <SettingsButton icon={<Trash aria-hidden />} label="Kill all sessions" disabled={busy || count === 0} onClick={event => ask('killAll', event)} />
+      {severed && <SettingsButton icon={<ArrowCounterClockwise aria-hidden />} label="Restart daemon" disabled={busy} onClick={event => ask('restart', event)} />}
+    </SettingsControls></SettingsRow>
+    {said && <SettingsNote live>{said}</SettingsNote>}
+    {!rows ? <SettingsNote live>Loading…</SettingsNote> : !rows.length ? <SettingsNote>No sessions.</SettingsNote>
+      : rows.map(row => <SettingsRow key={row.sessionId} data-session-handle={row.handle} label={row.workspace}
+        description={<><code title={row.sessionId}>{row.sessionId}</code> · {row.state}</>}>
+        <SettingsControls>
+          <SettingsOpen label={`Go to terminal ${row.workspace}`} onOpen={() => { if (goToTerminal(row.handle)) closeSettings?.(); }} />
+          <SettingsButton humanOnly icon={<X aria-hidden />} label={`Kill session ${row.sessionId}`} disabled={busy} onClick={event => ask('kill', event, row)} />
+        </SettingsControls>
+      </SettingsRow>)}
     {pending && copy && <ActionConfirm portal={pending.trigger.closest('dialog[open]') as HTMLElement | null ?? undefined}
       pending={{ action: { label: copy.label }, trigger: pending.trigger, question: `${copy.title} ${copy.question}`, cancelLabel: 'Cancel' }}
       onClose={() => setPending(null)} onConfirm={event => void confirm(event)} />}
-  </details>;
+  </SettingsFold>;
 }

@@ -3,6 +3,7 @@
 import { CaretDown, Check } from '@phosphor-icons/react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useDismiss } from '@elmo/ui/dismiss';
+import { SettingsButton } from '@elmo/ui/settings/parts';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
 import { EffortSegments, ModelChoiceList } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
 import type { SettingReading } from './settings-form';
@@ -41,7 +42,7 @@ export function SettingsAgentPicker({ label, id, current, catalog, enabled, onSa
     setDraft([selected, next?.savedModel ?? '', next?.savedEffort ?? '']);
   }
 
-  return <div className="fm-settings-agent">
+  return <div className="fm-agent-default">
     <button type="button" ref={trigger} id={id} className="fm-picker-trigger" aria-label={label}
       aria-haspopup="dialog" aria-expanded={!!draft} disabled={!enabled || !options.length} onClick={() => {
         if (draft) close(); else setDraft([...current]);
@@ -49,9 +50,9 @@ export function SettingsAgentPicker({ label, id, current, catalog, enabled, onSa
       <AgentIcon agent={savedAgent?.id ?? catalog?.defaultAgent} />
       <span className="fm-picker-trigger-label">{summary}</span><CaretDown className="fm-picker-chevron" aria-hidden />
     </button>
-    {draft && <div ref={panel} className="fm-popover fm-settings-agent-popover" data-above={above || undefined}
+    {draft && <div ref={panel} className="fm-popover fm-agent-default-popover" data-above={above || undefined}
       role="dialog" aria-label={label}>
-      <div className="fm-settings-agent-list" role="radiogroup" aria-label="Agents">
+      <div className="fm-agent-default-list" role="radiogroup" aria-label="Agents">
         {[{ id: 'default', label: 'Same as default' }, ...options].map(option =>
           <button key={option.id} type="button" role="radio" aria-checked={draft[0] === option.id}
             className="fm-overlay-item" onClick={() => chooseAgent(option.id)}>
@@ -59,23 +60,23 @@ export function SettingsAgentPicker({ label, id, current, catalog, enabled, onSa
             <span className="fm-overlay-item-name">{option.label}</span>{draft[0] === option.id && <Check aria-hidden />}
           </button>)}
       </div>
-      <div className="fm-settings-agent-model">
-        {agent && agent.models.length > 0 && <div className="fm-settings-agent-model-list">
+      <div className="fm-agent-default-model">
+        {agent && agent.models.length > 0 && <div className="fm-agent-default-model-list">
           <ModelChoiceList current={draft[1]} models={[
             { id: '', label: 'Agent default' }, ...agent.models.map(item => ({ id: item.value, label: item.label })),
           ]} onChoose={value => setDraft([draft[0], value, ''])} />
         </div>}
-        {!!model?.efforts.length && <div className="fm-settings-agent-effort">
+        {!!model?.efforts.length && <div className="fm-agent-default-effort">
           <span id={effortLabel}>Reasoning effort</span>
           <EffortSegments labelledBy={effortLabel} current={draft[2]} efforts={[
             { value: '', label: 'Default' }, ...model.efforts,
           ]} onChoose={value => setDraft([draft[0], draft[1], value])} />
         </div>}
       </div>
-      <footer className="fm-settings-agent-actions">
-        <button className="fm-overlay-control" type="button" onClick={close}>Cancel</button>
-        <button className="fm-overlay-control fm-overlay-control--primary" type="button" disabled={!changed || !agent}
-          onClick={() => { if (trigger.current) onSave(draft, trigger.current); close(); }}>Save</button>
+      <footer className="fm-agent-default-actions">
+        <SettingsButton onClick={close}>Cancel</SettingsButton>
+        <SettingsButton tone="primary" disabled={!changed || !agent}
+          onClick={() => { if (trigger.current) onSave(draft, trigger.current); close(); }}>Save</SettingsButton>
       </footer>
     </div>}
   </div>;

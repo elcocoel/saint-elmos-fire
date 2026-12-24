@@ -4,6 +4,16 @@
   "version": "0.169.1",
   "nativeContract": "https://learn.chatgpt.com/docs/app-server",
   "addProject": "projects.codex.add",
+  "offers": {
+    "startedByName": false,
+    "commands": ["attachments.abort", "attachments.append", "attachments.commit", "attachments.readImage", "attachments.start",
+      "chats.approve", "chats.close", "chats.options", "chats.rename", "chats.reopen", "chats.send",
+      "chats.setOption", "chats.stop", "files.read", "files.stat", "history.preview", "queue.edit", "queue.move",
+      "queue.remove", "queue.resume", "queue.send"],
+    "rows": ["account", "appSettings", "mcpServer", "plugin", "project", "settingsScope", "usagePool", "usageReport",
+      "vaultRecord", "workspace"],
+    "traits": ["ownProjects", "listedAt", "searchesRecords", "probesMcp"]
+  },
   "families": {
     "homes": {"entities": ["Home"], "source": ["Shipped connection profile"]},
     "workspaces": {"entities": ["Project", "Workspace"], "commands": ["projects.codex.add"],

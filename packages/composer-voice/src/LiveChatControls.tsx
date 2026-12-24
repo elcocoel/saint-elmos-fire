@@ -10,11 +10,11 @@ import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { chatAction, interactionSlashMode, type LiveRequest, type RecoveryOptions, type ThreadGoal } from '@elmo/orca-client/chat-requests';
 import { useChatSettings } from '@elmo/orca-client/chat-settings';
 import type { ItemView } from '@elmo/orca-client/companion-api';
+import { appNameOf } from '@elmo/orca-client/homes';
 import type { LiveJournal, LiveSlashCommand, LiveStatus } from '@elmo/orca-client/orca-live';
 import { OrcaQuestionCard } from '@elmo/transcript/orca/components/native-chat/prompts/OrcaQuestionCard';
 import { OrcaNoticeRow } from '@elmo/transcript/orca/components/native-chat/OrcaNoticeRow';
 import { TranscriptBox } from '@elmo/transcript/orca/components/native-chat/TranscriptBox';
-import { invokeViewCommand } from '@elmo/side-pane/view-command';
 import { NoticeLine } from '@elmo/ui/NoticeLine';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { Popover, usePopover } from '@elmo/ui/orca/components/native-chat/NativeChatPopover';
@@ -26,14 +26,14 @@ export function cancelRequest(chat: string, request: LiveRequest) {
   return async () => {
     const result = await chatAction<{ cancelled: boolean }>(chat,
       `requests/${encodeURIComponent(request.itemId)}/cancel`, { expectedRevision: request.revision });
-    if (!result.cancelled) throw new Error('Orca did not cancel this request.');
+    if (!result.cancelled) throw new Error(`${appNameOf(chat)} did not cancel this request.`);
   };
 }
 
 export function LiveQuestions({ chat, requests, atComposer = false }: { chat: string; requests?: readonly LiveRequest[]; atComposer?: boolean }) {
   const request = requests?.find((entry) => entry.body.kind === 'question');
   if (!request) return null;
-  const card = <OrcaQuestionCard key={`${request.itemId}:${request.revision}`} request={request}
+  const card = <OrcaQuestionCard key={`${request.itemId}:${request.revision}`} app={appNameOf(chat)} request={request}
     onCancel={cancelRequest(chat, request)}
     onAnswer={async (answers) => { await chatAction(chat, `requests/${encodeURIComponent(request.itemId)}/answer`, {
       expectedRevision: request.revision, answers,
@@ -141,10 +141,7 @@ export function LiveComposer({ chat, journal, promptHome, vm, options, render, o
   useEffect(() => {
     if (prefix === undefined || journal?.commands !== undefined) return;
     const controller = new AbortController();
-    const read = promptHome
-      ? invokeViewCommand(`chats.${promptHome}.listPrompts`,
-        { home: promptHome, kind: 'chat', id: chat }, {}, controller.signal) as Promise<{ commands: LiveSlashCommand[] }>
-      : chatAction<{ commands?: LiveSlashCommand[] }>(chat, 'commands', undefined, controller.signal);
+    const read = chatAction<{ commands?: LiveSlashCommand[] }>(chat, 'commands', undefined, controller.signal);
     if (promptHome) { setCommands([]); setError(null); }
     read.then((data) => { if (!controller.signal.aborted) setCommands(data.commands ?? []); }, () => {
       if (promptHome && !controller.signal.aborted) setError('Could not load prompts for this chat.');
@@ -164,7 +161,7 @@ export function LiveComposer({ chat, journal, promptHome, vm, options, render, o
     if (settings.pending) return false;
     setError(null);
     const accepted = await settings.set('interactionMode', mode);
-    if (!accepted) setError('Orca did not change the interaction mode.');
+    if (!accepted) setError(`${appNameOf(chat)} did not change the interaction mode.`);
     return accepted;
   }
 

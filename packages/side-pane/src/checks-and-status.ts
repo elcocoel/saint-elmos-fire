@@ -1,3 +1,4 @@
+import { formatMeasure } from './usage-format';
 import { readField, type ListCommand, type ListEntity } from './list-with-details';
 
 type OnState = { title: string; text?: string };
@@ -209,8 +210,7 @@ export function statusValue(row: StatusEntity, fields: StatusRowFields['value'])
   if (typeof value !== 'number' || !Number.isFinite(value)) return;
   const max = typeof total === 'number' && Number.isFinite(total) && total > 0 ? total : undefined;
   const unit = statusText(row, fields.unitField) ?? fields.unit;
-  const formatted = fields.unitField ? value.toLocaleString(undefined, { maximumFractionDigits: 6 }) : value.toLocaleString();
-  return { value, total: max, text: [formatted + (max ? ' / ' + max.toLocaleString() : ''), unit].filter(Boolean).join(' ') };
+  return { value, total: max, text: (max ? value.toLocaleString() + ' / ' : '') + formatMeasure(max ?? value, unit) };
 }
 
 type ActivityDay = { date: Date; key: string; count: number };

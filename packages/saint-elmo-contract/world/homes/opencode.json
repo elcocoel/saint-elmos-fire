@@ -3,15 +3,26 @@
   "provider": "opencode",
   "version": "2.3.2",
   "nativeContract": "https://opencode.ai/docs/api",
+  "offers": {
+    "startedByName": true,
+    "rows": ["agentSkill", "appSettings", "file", "mcpServer", "modelScope", "nativeCommand", "permissionScope", "plugin",
+      "profile", "project", "serviceIntegration", "settingsScope", "skillCatalog", "usageReport", "vaultRecord",
+      "workspace"],
+    "chatRows": ["sessionTasks"],
+    "userRows": ["terminal"],
+    "traits": ["searchesRecords", "mcpReadStartsServers", "mcpInProjects"]
+  },
   "families": {
     "chats": {
       "entities": ["Chat", "ProviderConversation", "ChatOptions", "Turn", "Item", "Request", "QueuedMessage", "ChildWork"],
       "commands": ["chats.start", "chats.send", "chats.stop", "chats.approve", "chats.history", "chats.options",
-        "chats.setOption", "queue.remove", "queue.resume", "attachments.readImage", "chats.opencode.rename", "chats.opencode.delete"],
+        "chats.setOption", "chats.commands", "queue.remove", "queue.resume", "attachments.readImage", "chats.opencode.rename", "chats.opencode.delete"],
       "source": ["OpenCode ACP", "GET /api/session", "PATCH /api/session/{sessionID}", "DELETE /api/session/{sessionID}"]
     },
     "files": {"entities": ["File"], "commands": ["files.opencode.read"], "source": ["GET /api/fs/find", "GET /api/fs/read/*"]},
     "history": {"entities": ["VaultRecord"], "source": ["GET /api/session"]},
+    "settings": {"entities": ["SettingsScope", "PermissionScope"], "commands": ["settings.opencode.update"],
+      "source": ["GET /api/config", "cli.json", "opencode.json"]},
     "terminals": {"entities": ["Terminal"], "commands": ["terminals.opencode.create", "terminals.opencode.open",
       "terminals.opencode.read", "terminals.opencode.send", "terminals.opencode.close"],
       "source": ["GET /api/experimental/session/{sessionID}/terminal", "POST /api/experimental/session/{sessionID}/terminal",

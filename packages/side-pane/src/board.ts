@@ -20,6 +20,8 @@ export type BoardCreate = { label: string; command: string; keyArgument?: string
 export type BoardDescription = {
   version: 1; home: string; section: string; kind: 'board'; families: string[]; source: string;
   layout?: 'roster';
+  /** Opens as a page over the chats (SectionPage.tsx). */
+  placement?: 'page';
   header: {
     title: string; count?: boolean; filterLabel?: string; filterText?: string;
     search: { label: string; fields: string[]; first?: boolean; ownerShortcut?: true };

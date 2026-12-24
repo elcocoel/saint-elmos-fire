@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "app-offers.schema.json",
+  "title": "What an app offers",
+  "description": "`offers` in an app's catalogue (world/homes/<app>.json): what Fire's shared code asks the app about, read by engine/fire_engine/app_catalogue.py. Shared code names no app.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["startedByName"],
+  "properties": {
+    "startedByName": {"type": "boolean", "description": "chats.start with this app's id as the agent starts a chat in this app, so it is the user's own to run. False for a name that goes to Orca as before. Every app says it, one way or the other."},
+    "commands": {"$ref": "#/$defs/names", "description": "Fire's commands this app answers, besides the ones in its families."},
+    "rows": {"$ref": "#/$defs/names", "description": "The rows the app is asked for. Without it: the ones its families name."},
+    "chatRows": {"$ref": "#/$defs/names", "description": "The rows one of its chats is asked for. Without it: the ones its families name that begin with \"session\"."},
+    "userRows": {"$ref": "#/$defs/names", "description": "Rows of a chat that only the user's own session may read."},
+    "traits": {
+      "type": "array", "uniqueItems": true,
+      "items": {"oneOf": [
+        {"const": "directTurns", "description": "Send and Stop go to the chat the command names, not to the selected one."},
+        {"const": "launchFolder", "description": "A chat's folder is the one it was started in."},
+        {"const": "ownProjects", "description": "A chat says its project in the app, and the chat it came from."},
+        {"const": "listedAt", "description": "A chat's time is the one its listing gives."},
+        {"const": "resumeFacts", "description": "A chat says when it was last active, its branch and its size."},
+        {"const": "sessionIndex", "description": "A chat's index says whether it was named, how many messages it has and the chat it came from."},
+        {"const": "localSessions", "description": "A chat is a session on this machine, with its own status words, folder and times."},
+        {"const": "accountIds", "description": "Ids are the app's own within an account: a conversation's and a piece of work's carry it."},
+        {"const": "modeIsPermission", "description": "The app's mode is what it may do without asking."},
+        {"const": "itemIdsByChat", "description": "An item's id is its own only within its chat."},
+        {"const": "requestIdsByChat", "description": "A question's id is its own only within its chat."},
+        {"const": "queuedIdsByChat", "description": "A queued message is named by its chat and its own id."},
+        {"const": "queuedBody", "description": "A queued message is shown as the message it will be."},
+        {"const": "searchesRecords", "description": "The app searches its older chats itself."},
+        {"const": "searchesCapabilities", "description": "The app searches what can be added to it itself."},
+        {"const": "accountUsage", "description": "A chat's usage can carry the account's, for the user's own session."},
+        {"const": "probesMcp", "description": "Asked to, the app starts its MCP servers and says which answer."},
+        {"const": "mcpReadStartsServers", "description": "Reading the MCP servers may start them, so a page that only looks doesn't ask."},
+        {"const": "mcpByProfile", "description": "An MCP server is added to the selected profile."},
+        {"const": "mcpInProjects", "description": "A project can declare the same MCP server, so Orca's projects are checked first."},
+        {"const": "userConnects", "description": "Only the user connects, sets up or disconnects this app."}
+      ]}
+    }
+  },
+  "$defs": {"names": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}}
+}

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "connections/pi"))
-from pi_world import dialog_options, session_catalog, session_turns, subagent_rows, user_settings, workspace_rows
+from pi_world import dialog_options, session_catalog, session_replay, subagent_rows, user_settings, workspace_rows
 from fire_engine import world_home
 from test_world_routes import AGENT, ORIGIN, served  # noqa: F401
 
@@ -30,7 +30,7 @@ def test_external_catalog_uses_header_id_and_active_branch(tmp_path):
     (profile / "link.jsonl").symlink_to(tmp_path / "foreign.jsonl")
     [record] = session_catalog(profile)
     assert (record.id, record.path, record.cwd, record.title) == (native, file, folder, "Prompt")
-    [turn] = session_turns(file)
+    [turn] = session_replay(file).turns
     assert turn["id"] == "pi-u"
     assert turn["responseParts"][0]["content"] == "Active branch"
     project, workspace = workspace_rows([folder, folder])
@@ -57,7 +57,7 @@ def test_pi_world_write_rejects_agent_bearer(served, action, arguments):
     result = client.post("/api/commands", headers=AGENT,
                          json={"operation": "invoke", "action": action, "arguments": arguments}).json()
     assert result["code"] == "action_unavailable"
-    assert action in world_home.COMMANDS_BY_HOME["pi"]
+    assert action in world_home.APPS["pi"].commands
 
 
 def test_pi_child_uses_result_position_and_keeps_start_time():
@@ -113,7 +113,7 @@ def test_pi_settings_write_requires_user_and_uses_scope(served):
         "arguments": {"changes": {"quietStartup": "header"}, "revision": "old"},
     }).json()
     assert result["code"] == "action_unavailable"
-    assert action in world_home.COMMANDS_BY_HOME["pi"]
+    assert action in world_home.APPS["pi"].commands
 
 
 def test_pi_session_rows_expose_folder_message_count_and_named_filter():
@@ -141,13 +141,13 @@ def test_pi_statistics_and_context_keep_cache_and_window_distinct():
     usage, context = session_measurements("pi~chat", stats, state,
                                           {"tokensBefore": 3800, "timestamp": "2026-11-26T14:00:00Z"}, "idle")
     by_id = {metric["id"]: metric for row in usage for metric in row["fields"]["metrics"]}
-    assert by_id["input"]["value"] == 70
-    assert by_id["cached"]["display"] == "40 (57.1%)"
-    assert by_id["total-tokens"]["value"] == 78
+    assert by_id["inputTokens"]["value"] == 25 and by_id["cacheReadTokens"]["value"] == 40
+    assert (by_id["cacheShare"]["value"], by_id["cacheShare"]["unit"]) == (57.1, "%")
+    assert by_id["tokens"]["value"] == 78 and by_id["cost"]["value"] == .012
     assert by_id["file"]["machineValue"] is True
     context_metrics = {metric["id"]: metric for metric in context["fields"]["metrics"]}
-    assert context_metrics["context-window"]["value"] == 4096
-    assert context_metrics["context-used"]["display"] == "Unknown"
+    assert context_metrics["contextWindow"]["value"] == 4096
+    assert context_metrics["contextTokens"]["display"] == "Unknown"
     assert context_metrics["last-compaction"]["display"] == "3,800 tokens before compaction"
 
 
@@ -243,7 +243,9 @@ def test_listed_pi_session_reports_its_active_branch_model(tmp_path, monkeypatch
         {"type": "session_info", "id": "c", "parentId": "a", "name": "Coast"},
     ]
     path.write_text("".join(json.dumps(row) + "\n" for row in rows))
-    asyncio.run(home.list_lane(home.primary))
+    [chats] = home.list_lane(home.primary)
+    home.primary.lists = (chats,)
+    asyncio.run(chats.refresh())
     chat = home.by_vendor[("", "coast")]
     asyncio.run(home.load(chat))
     state = host.states[chat.channel]
@@ -259,7 +261,7 @@ def test_listed_pi_session_reports_its_active_branch_model(tmp_path, monkeypatch
 
 
 def test_pi_cost_breakdown_retains_the_response_model_and_summary(tmp_path):
-    from pi_world import usage_cost_breakdown
+    from pi_world import usage_by_model
 
     path = tmp_path / "usage.jsonl"
     usage = {"input": 7, "output": 2, "cacheRead": 11, "cacheWrite": 1, "cost": {"total": .012}}
@@ -269,7 +271,8 @@ def test_pi_cost_breakdown_retains_the_response_model_and_summary(tmp_path):
         {"type": "compaction", "usage": {**usage, "cost": {"total": .007}}},
     ]
     path.write_text("".join(json.dumps(row) + "\n" for row in data))
-    assert usage_cost_breakdown(path) == [("router/local-selected", .012, 21), ("Tools/summaries", .007, 21)]
+    counted = {"input": 7, "output": 2, "cache_read": 11, "cache_write": 1}
+    assert usage_by_model(path) == [("router/local-selected", {**counted, "cost": .012}), ("Tools/summaries", {**counted, "cost": .007})]
 
 
 def test_pi_catalog_resolves_parent_journal_to_native_session_identity(tmp_path):
@@ -288,7 +291,7 @@ def test_pi_session_info_marks_paths_and_identifiers_only_when_present():
              "totalMessages": 0, "userMessages": 0, "assistantMessages": 0, "toolCalls": 0, "toolResults": 0}
     for path in (None, "/scratch/session.jsonl"):
         usage, _ = session_measurements("pi~chat", {**stats, "sessionFile": path}, {"autoCompactionEnabled": True}, None, "idle")
-        identity = {row["id"]: row for row in usage[0]["fields"]["metrics"]}
+        identity = {row["id"]: row for group in usage if group["fields"]["title"] == "File" for row in group["fields"]["metrics"]}
         assert identity["file"].get("valueMark") == ("file" if path else None)
         assert identity["id"]["valueMark"] == "short-id"
 
@@ -386,11 +389,10 @@ def test_pi_composer_prompts_preserve_native_names_and_extension_provenance():
 def test_pi_prompt_listing_and_execution_refuse_agents(served):
     client, *_ = served
     target = {"kind": "chat", "id": "pi~session", "home": "pi"}
-    for action, args in [("chats.pi.listPrompts", {}), ("chats.send", {"text": "/notes-review"})]:
-        refused = client.post("/api/commands", headers=AGENT, json={
-            "operation": "invoke", "action": action, "target": target, "arguments": args,
-        }).json()
-        assert refused["code"] == "action_unavailable"
+    refused = client.post("/api/commands", headers=AGENT, json={
+        "operation": "invoke", "action": "chats.send", "target": target, "arguments": {"text": "/notes-review"}}).json()
+    assert refused["code"] == "action_unavailable"
+    assert client.get("/api/chats/pi~session/commands", headers=AGENT).status_code == 403
 
 
 def test_pi_handled_command_drains_output_after_an_inner_model_run(pi_bridge):
@@ -409,3 +411,40 @@ def test_pi_handled_command_drains_output_after_an_inner_model_run(pi_bridge):
         assert await asyncio.wait_for(home.turn_events(None, "turn", rpc, slash=True), 1) == (False, None)
         assert notices == ["Saved"]
     asyncio.run(run())
+
+
+def test_an_edit_without_pis_patch_is_made_from_its_replaced_texts():
+    from pi_world import tool_changes
+
+    pair = {"oldText": "old", "newText": "new"}
+    for args in ({"edits": [pair]}, {"edits": json.dumps([pair])}, {"edits": pair}, pair):
+        [change] = tool_changes("edit", {"path": "a.txt", **args}, None)
+        assert (change["path"], change["kind"], change["patch"]) == ("a.txt", "update", "@@ -1 +1 @@\n-old\n+new\n")
+    assert tool_changes("edit", {"path": "a.txt", "edits": "not json"}, None) == []
+    assert tool_changes("read", {"path": "a.txt"}, None) == tool_changes("write", "{", None) == []
+
+
+def test_a_level_a_model_does_not_offer_runs_at_the_nearest_as_in_pi():
+    from pi_world import nearest_level, thinking_levels
+
+    levels = thinking_levels({"reasoning": True, "thinkingLevelMap": {"minimal": None, "max": "max"}})
+    assert levels == ["off", "low", "medium", "high", "max"]
+    assert [nearest_level(level, levels) for level in ("minimal", "xhigh", "high", "unknown")] == ["low", "max", "high", None]
+    assert nearest_level("max", ["off", "low"]) == "low"
+    assert thinking_levels({"reasoning": False}) == []
+
+
+def test_the_context_after_a_compaction_waits_for_the_next_reply(tmp_path):
+    def row(ident, parent, **fields):
+        return {"id": ident, "parentId": parent, "timestamp": "2026-12-01T10:00:00Z", **fields}
+
+    reply = {"role": "assistant", "provider": "p", "model": "m", "content": "Hi", "stopReason": "stop",
+             "usage": {"input": 5, "output": 2, "cacheRead": 3, "cacheWrite": 0}}
+    rows = [row("a", None, type="message", message={"role": "user", "content": "Hello"}),
+            row("b", "a", type="message", message=reply), row("c", "b", type="compaction", tokensBefore=10)]
+    path = tmp_path / "s.jsonl"
+    path.write_text("".join(json.dumps(line) + "\n" for line in rows[:2]))
+    [turn] = session_replay(path, {"p/m": 100}).turns
+    assert turn["usage"]["_meta"] == {"contextTokens": 10, "contextWindow": 100}
+    path.write_text("".join(json.dumps(line) + "\n" for line in rows))
+    assert "usage" not in session_replay(path, {"p/m": 100}).turns[0]

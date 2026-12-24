@@ -1,5 +1,6 @@
 """Read Gemini CLI's native world and retain the shared interactive chat transport."""
 import asyncio
+import base64
 from contextlib import aclosing
 import hashlib
 import json
@@ -14,7 +15,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from fire_engine.acp_client import AcpError
-from fire_engine.acp_home import AcpHome, Chat, main, read_models
+from fire_engine.acp_home import AcpHome, Chat, _uri_path, main, read_models
 from fire_engine.acp_agents import program_env
 from fire_engine.cli_launch import launch
 from fire_engine import mcp_registration
@@ -24,16 +25,48 @@ from fire_engine.fire_folder import fire_folder
 from fire_engine.homes.supervisor import chat_id
 from gemini_sections import advertised_commands, auth_method, checkpoints, hooks, memory_sources, text_file, mcp_servers, model_choices, planned_tasks, readings, recorded_tools, skills
 from gemini_inventory import EXTENSION_NAME, agents, extensions, usage_groups
+from saint_elmo_kit.chat_files import Disk, NewestFiles
+from saint_elmo_kit.chat_list import Row
 from saint_elmo_kit.host import INVALID_PARAMS, RpcError
+from saint_elmo_kit.plain_error import app_reason
 from saint_elmo_kit.retry import retry_part
+from saint_elmo_kit.start_reason import start_reason
 from store import Store, stamp, uuid
 from fire_engine.store_watch import store_changes
-from gemini_settings import app_form, config_value, native_workspace_settings, permissions, remembered_model, save_model, settings_files, system_paths, workspace_directories
+from gemini_settings import app_form, config_value, native_workspace_settings, permissions, picked_model, remembered_model, save_model, settings_files, system_paths, workspace_directories
 from fire_engine.settings_schema import form_fields
 
 MIRROR = "x-saint-elmo/world"
 SECTIONS = json.loads(Path(__file__).with_name("sections.json").read_text(encoding="utf-8"))
 PROFILE = {"world": 1, "userWritesOnly": True, "sections": SECTIONS, "dialect": {"otherWriters": "marked"}}
+
+
+#: What Gemini itself reads of a file it is only pointed to (0.71.1, processSingleFileContent): the same goes in the message.
+FILE_MAX, LINES_MAX, LINE_MAX = 20 * 1024 * 1024, 2000, 2000
+
+
+def embedded(path, link):
+    """One attached file with its content, as ACP's embedded resource, in Gemini's own words where there is none to show."""
+    kind = link["mimeType"]
+    try:
+        size = path.stat().st_size
+        data = path.read_bytes() if size <= FILE_MAX else b""
+    except OSError:
+        return link
+    resource = {"uri": link["uri"], "mimeType": kind}
+    if data and kind != "image/svg+xml" and (kind == "application/pdf" or kind.startswith(("image/", "audio/", "video/"))):
+        return {"type": "resource", "resource": {**resource, "blob": base64.b64encode(data).decode()}}
+    try:
+        lines = data.decode().splitlines()
+    except UnicodeDecodeError:
+        text = f"Cannot display content of binary file: {path.name}"
+    else:
+        text = "\n".join(line[:LINE_MAX] for line in lines[:LINES_MAX])
+        if len(lines) > LINES_MAX or any(len(line) > LINE_MAX for line in lines):
+            text = "[WARNING: This file was truncated]\n\n" + text
+        if size > FILE_MAX:
+            text = "File size exceeds the 20MB limit."
+    return {"type": "resource", "resource": {**resource, "mimeType": kind if kind.startswith("text/") else "text/plain", "text": text}}
 
 
 def row(kind, identity, /, **fields):
@@ -53,7 +86,6 @@ class GeminiHome(AcpHome):
         self.records = {}
         self.native_commands = {}
         self.last_native_commands = {}
-        self.catalogue_lock = asyncio.Lock()
         self.config_lock = asyncio.Lock()
         super().__init__(*args, **kwargs)
         self.host.requests[mcp_registration.NATIVE_METHOD] = self.register_mcp
@@ -83,7 +115,7 @@ class GeminiHome(AcpHome):
 
     def config_for(self, chat):
         config = super().config_for(chat)
-        if self.offer_remember and chat.listed:
+        if self.offer_remember and chat.listed and not self.primary.models:  # what Gemini offers isn't known yet
             values = {"model": chat.model} if chat.model else {}
             ids = list(dict.fromkeys(value for value in (chat.model, self.saved_model) if value))
             model = {"type": "string", "title": "Model", "enum": ids, "chatMutable": False}
@@ -92,20 +124,11 @@ class GeminiHome(AcpHome):
             return config
         properties = config["schema"]["properties"]
         if "model" in properties:
-            properties["remember:model"] = {**properties["model"], "title": "Remember model for future sessions",
-                                            "chatMutable": not chat.listed}
+            properties["remember:model"] = {**properties["model"], "title": "Remember model for future sessions"}
             properties["remember:model"].pop("default", None)
             if self.saved_model:
                 config["values"]["remember:model"] = self.saved_model
         return config
-
-    def refresh_model_preference(self):
-        saved = remembered_model(self.catalogue.config)
-        if saved != self.saved_model:
-            self.saved_model = saved
-            self.agents_changed()
-            for chat in self.chats.values():
-                self.sync_config(chat)
 
     async def new_vendor_session(self, lane, folder, key):
         result = await super().new_vendor_session(lane, folder, key)
@@ -147,13 +170,22 @@ class GeminiHome(AcpHome):
     def _readable(self, path):
         return not Path(os.path.realpath(path)).is_relative_to(self.catalogue.config) and super()._readable(path)
 
-    def lane_of(self, chat):
-        return None if chat.listed else super().lane_of(chat)
+    async def show(self, chat):
+        """A chat from Gemini's files is whole as it is read: Gemini opens it with the user's next message, not for a look."""
+        if not chat.listed:
+            await super().show(chat)
+
+    async def look(self, chat):
+        if not chat.listed:
+            await super().look(chat)
+
+    def played_back(self, chat, turns):
+        """Gemini plays a chat back with its own notes among the words (``[Function Call: …]``): its file is the chat."""
+        record = self.records.get(chat.vendor_id)
+        return record.turns() if record else turns
 
     async def dispatch(self, conn, channel, action, seq):
         chat = self.chats.get(channel)
-        if chat and chat.listed and action.get("type") != "chat/isReadChanged":
-            return self.host.reject(conn, channel, action, seq, "Open this session in Gemini CLI to continue it.")
         changes = action.get("config") if action.get("type") == "chat/configChanged" else None
         if isinstance(changes, dict) and "remember:model" in changes:
             model = changes["remember:model"]
@@ -183,6 +215,16 @@ class GeminiHome(AcpHome):
                 return self.host.accept(conn, channel, action, seq)
         return await super().dispatch(conn, channel, action, seq)
 
+    async def prompt_blocks(self, message, *, images):
+        """Gemini asks the user before it reads a file outside the chat's folder, and it can't be given one more folder
+        for one chat. A file the user attached goes in the message itself instead: no folder is opened to it."""
+        blocks = await AcpHome.prompt_blocks(message, images=images)
+        for at, block in enumerate(blocks):
+            path = _uri_path(block["uri"]) if block["type"] == "resource_link" else None
+            if path is not None and Path(os.path.realpath(path)).is_relative_to(os.path.realpath(self.store)):
+                blocks[at] = await asyncio.to_thread(embedded, path, block)
+        return blocks
+
     def update(self, lane, params):
         notice = params.get("update") or {}
         identifier = uuid(params.get("sessionId"))
@@ -194,7 +236,6 @@ class GeminiHome(AcpHome):
             # bounded set for the sessions the one native connection advertises.
             if len(self.native_commands) > 256:
                 self.native_commands.pop(next(iter(self.native_commands)))
-            return
         super().update(lane, params)
 
     @staticmethod
@@ -202,11 +243,8 @@ class GeminiHome(AcpHome):
         said = RETRY_SAID.fullmatch(text) if text and update.get("sessionUpdate") == "agent_thought_chunk" else None
         return retry_part(said["error"], attempt=int(said["attempt"]), limit=int(said["limit"])) if said else None
 
-    def _replay_chunk(self, chat, kind, text):
-        if not text.lstrip().startswith(("<session_context>", "<hook_context>")):
-            super()._replay_chunk(chat, kind, text)
-
-    async def follow_lists(self):
+    async def follow_app(self):
+        """Gemini's own files: a chat that is written is read again by itself."""
         config = self.catalogue.config
 
         def relevant(path):
@@ -216,62 +254,138 @@ class GeminiHome(AcpHome):
 
         async with aclosing(store_changes(config, accept=relevant, inside=("tmp",))) as changes:
             async for paths in changes:
-                relatives = [path.relative_to(config).parts for path in paths or ()]
-                if not relatives or any(parts in (("projects.json",), ("tmp",)) for parts in relatives):
-                    await self.list_lane(self.primary)
-                    continue
-                slugs = {parts[1] for parts in relatives if parts[0] == "tmp" and len(parts) > 1}
-                if slugs:
-                    await self.list_lane(self.primary, slugs=slugs)
-                elif self.offer_remember:
-                    self.refresh_model_preference()
-
-    async def list_lane(self, lane, *, slugs=None):
-        async with self.catalogue_lock:
-            if self.offer_remember:
                 self.refresh_model_preference()
+                written = set()
+                for path in paths or ():
+                    parts = path.relative_to(config).parts
+                    if len(parts) == 4 and parts[3].startswith("session-"):
+                        written.add(path)
+                    elif len(parts) > 4:  # a subagent's: the chat it works for shows it
+                        written.update(record.path for record in self.records.values()
+                                       if record.id == parts[3] and record.path.parent == config.joinpath(*parts[:3]))
+                    elif parts != ("settings.json",) and len(parts) < 4:
+                        paths = None
+                        break
+                if paths is None:
+                    self.list_changed(self.primary)
+                try:
+                    if written:
+                        await self.primary.list.came(await self.read_files(sorted(written)))
+                    await self.drop_gone(None if paths is None else written)
+                except OSError as exc:
+                    logging.warning("a changed Gemini chat didn't read (%s)", exc)
+                    self.list_changed(self.primary)
 
-            def read():
-                return [(session, self.catalogue.children(session)) for session in self.catalogue.sessions(slugs)]
-            recordings = await asyncio.to_thread(read)
-            current = {sid: record for sid, record in self.records.items()
-                       if slugs is not None and record.path.relative_to(self.catalogue.config / "tmp").parts[0] not in slugs}
-            for record, children in recordings:
-                if record.id in current or not record.first_prompt:
-                    continue
-                current[record.id] = record
-                chat = self.by_vendor.get((lane.key, record.id))
-                old = self.records.get(record.id)
-                if chat is None:
-                    chat = Chat(f"native-{record.id}", record.id, record.folder, record.title, listed=True,
-                                model=record.model if self.offer_remember else None)
-                    self.add(chat, turns=record.turns(), modified=record.updated)
-                elif chat.listed and record != old:
-                    if self.offer_remember:
-                        chat.model = record.model
-                        self.sync_config(chat)
-                    self.host.emit(chat.channel, {"type": "chat/truncated"})
-                    self.host.emit(chat.channel, {"type": "chat/turnsLoaded", "turns": record.turns()})
-                    self.host.update_session(chat.session, {"title": record.title,
-                                                           "modifiedAt": record.updated or self.host.sessions[chat.session]["modifiedAt"]})
-                fields = {child.id: {"kind": "agent", "state": "unverifiable", "membership": "settled",
-                                     "title": child.title} for child in children}
-                if children or (self.host.sessions[chat.session].get("_meta") or {}).get("saint-elmo/childWork"):
-                    self.host.update_session(chat.session, {"_meta": {"saint-elmo/childWork": fields}})
-            for chat in list(self.chats.values()):
-                if chat.listed and chat.vendor_id not in current:
-                    self.drop(chat)
-            self.records = current
+    def refresh_model_preference(self):
+        if not self.offer_remember:
+            return
+        saved = remembered_model(self.catalogue.config)
+        if saved != self.saved_model:
+            self.saved_model = saved
+            self.agents_changed()
+            for chat in self.chats.values():
+                self.sync_config(chat)
+
+    def can_list(self, lane):
+        return True
+
+    def list_lane(self, lane):
+        """Gemini's own files, the last written first: its ACP lists one folder's sessions."""
+        files = NewestFiles(self.catalogue.walk)
+
+        async def read(before):
+            found, below = await files.page(before)
+            return await self.read_files([path for _, path in found]), below
+
+        async def search(words, limit):
+            def of(_when, path):
+                return next(iter(self.catalogue.sessions([path])), None)
+            found = await files.having(words, of, lambda one: one[0].title, limit)
+            return [self.file_row(*one) for one in found]
+
+        async def one(key):
+            native = key.removeprefix("native-")
+            found = uuid(native) and await files.named(lambda name: name.rpartition(".")[0].endswith(native[:8]))
+            rows = await self.read_files([found[1]], "one") if found else []
+            return next((row for row in rows if row.key == key), None)
+
+        return (self.chat_list(lane, read, self.show_records, search=search, one=one, told=True, answer=120),)
+
+    def list_of(self, channel):
+        key = channel.partition(":/")[2]
+        return (self.primary.list, key) if self.primary.list and (
+            key.startswith("native-") or f"ahp-chat:/{key}" in self.chats) else None
+
+    async def read_files(self, paths, kind="read"):
+        return [self.file_row(*one) for one in await self.disk.run(kind, lambda: list(self.catalogue.sessions(paths)))
+                if (held := self.records.get(one[0].id)) is None or held.path == one[0].path
+                or (one[0].updated or "", one[0].path.suffix) > (held.updated or "", held.path.suffix)]
+
+    def file_row(self, record, children):
+        known = self.by_vendor.get((self.primary.key, record.id))
+        return Row(known.key if known else f"native-{record.id}", record.written[1], (record, children),
+                   said=(record.written, tuple((child.id, child.title) for child in children)), text=record.title,
+                   first=record.first_prompt, spoken=record.spoken)
+
+    def show_records(self, found):
+        for record, children in found:
+            chat = self.by_vendor.get((self.primary.key, record.id))
+            old = self.records.get(record.id)
+            self.records[record.id] = record
+            if chat is None:
+                chat = Chat(f"native-{record.id}", record.id, record.folder, record.title, listed=True,
+                            model=record.model if self.offer_remember else None)
+                self.add(chat, turns=record.turns(), modified=record.updated)
+            elif not chat.listed or chat.loaded and not self.written_elsewhere(chat, record):
+                self.app_title(chat, record.title)
+            elif record != old:
+                if self.offer_remember:
+                    chat.model = record.model
+                    self.sync_config(chat)
+                chat.loaded = False  # Gemini reads its file again before the next message
+                self.host.emit(chat.channel, {"type": "chat/truncated"})
+                self.host.emit(chat.channel, {"type": "chat/turnsLoaded", "turns": record.turns()})
+                self.host.update_session(chat.session, {"title": record.title,
+                                                       "modifiedAt": record.updated or self.host.sessions[chat.session]["modifiedAt"]})
+            fields = {child.id: {"kind": "agent", "state": "unverifiable", "membership": "settled",
+                                 "title": child.title} for child in children}
+            if children or (self.host.sessions[chat.session].get("_meta") or {}).get("saint-elmo/childWork"):
+                self.host.update_session(chat.session, {"_meta": {"saint-elmo/childWork": fields}})
+
+    def written_elsewhere(self, chat, record):
+        """Has Gemini's own window written on in a chat that is open here? Then its file has more turns than the chat."""
+        return chat.task is None and len(record.turns()) > len(self.host.states[chat.channel]["turns"])
+
+    async def drop_gone(self, written):
+        """A chat whose file is deleted leaves the panel. ``written``: the files that changed, None for any."""
+        shown = [record for record in self.records.values() if written is None or record.path in written]
+        homes = dict(await self.disk.run("gone", lambda: list(self.catalogue.homes()))) if written is None else {}
+        gone = await self.disk.run("gone", lambda: [record for record in shown if not record.path.is_file()
+                                                or written is None and homes.get(record.path.parent) != record.folder])
+        for record in gone:
+            chat = self.by_vendor.get((self.primary.key, record.id))
+            if chat is not None:
+                self.primary.list.forget(chat.key)
+            if chat is not None and chat.listed:
+                self.drop(chat)
+            else:
+                self.records.pop(record.id, None)
+
+    def drop(self, chat):
+        super().drop(chat)
+        if (record := self.records.pop(chat.vendor_id, None)) is not None:
+            self.catalogue.forget(record)
 
     def settings_folders(self):
         return {*self.catalogue.projects(), *(chat.folder for chat in self.chats.values())}
 
     def settings_form(self):
         """Gemini's settings, as the installed Gemini lists them (read once per version)."""
-        return app_form(self.catalogue, self.settings_folders(), os.environ.get(program_env(self.agent)))
+        return picked_model(app_form(self.catalogue, self.settings_folders(), os.environ.get(program_env(self.agent))))
 
     def settings_files(self, form=None):
-        return settings_files(self.catalogue, self.settings_folders(), form_fields(form or self.settings_form()))
+        return settings_files(self.catalogue, self.settings_folders(), form_fields(form or self.settings_form()),
+                              [{"value": model["id"], "label": model.get("name") or model["id"]} for model in self.primary.models])
 
     async def update_settings(self, _conn, params):
         async with self.config_lock:
@@ -304,8 +418,8 @@ class GeminiHome(AcpHome):
                 argv, env = launch([os.environ[program_env(self.agent)], "extensions",
                                     "enable" if enabled else "disable", "--scope", "workspace", name], app="gemini")
                 process = await asyncio.create_subprocess_exec(*argv, cwd=folder, env=env,
-                    stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
-                await asyncio.wait_for(process.wait(), 15)
+                    stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+                printed, _ = await asyncio.wait_for(process.communicate(), 15)
             except (OSError, TimeoutError, ValueError):
                 raise RpcError(-32000, "Gemini CLI did not confirm the extension change.") from None
             finally:
@@ -317,7 +431,8 @@ class GeminiHome(AcpHome):
                     await process.wait()
             after = dict(extensions(self.catalogue, folder)).get(name)
             if process.returncode != 0 or not after or after["enabled"] is not enabled:
-                raise RpcError(-32000, "Gemini CLI did not save the extension change.")
+                said = start_reason(printed.decode("utf-8", "replace")) if process.returncode else ""
+                raise RpcError(-32000, app_reason(said, "Gemini CLI did not save the extension change."))
         return {"saved": True}
 
     async def launch_auth(self, _conn, params):
@@ -424,7 +539,7 @@ class GeminiHome(AcpHome):
                             for key, fields in recorded_tools(record.messages))
         if "sessionPlan" in kinds and selected_chat:
             record = self.records.get(selected_chat.vendor_id)
-            mode = (self.config_for(selected_chat) or {}).get("values", {}).get("mode") if not selected_chat.listed else None
+            mode = (self.config_for(selected_chat) or {}).get("values", {}).get("mode")
             tasks = planned_tasks(record.messages if record else (), mode)
             rows.append(row("sessionPlan", identifier, chat=identifier, state="ready", title="Plan and Tasks", tasks=tasks))
         if "sessionUsage" in kinds:
@@ -432,7 +547,7 @@ class GeminiHome(AcpHome):
             if record is not None:
                 for group in usage_groups(record.messages):
                     identity = group.pop("id")
-                    rows.append(row("sessionUsage", f"{identifier}:{identity}", chat=identifier, state="ready", **group))
+                    rows.append(row("sessionUsage", f"{identifier}:{identity}", chat=identifier, **group))
         if "vaultRecord" in kinds:
             for record in self.records.values():
                 chat = self.by_vendor.get((self.primary.key, record.id))
@@ -492,4 +607,4 @@ class GeminiHome(AcpHome):
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    asyncio.run(main(home_type=GeminiHome, profile=PROFILE))
+    asyncio.run(main(home_type=GeminiHome, profile=PROFILE, features=Path(__file__).with_name("features.json")))

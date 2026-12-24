@@ -8,6 +8,8 @@ from pathlib import Path, PurePosixPath
 import re
 from time import time_ns
 
+from saint_elmo_kit import usage as shape
+
 
 def row(kind, ident, /, **fields):
     return {"kind": kind, "id": ident, "fields": fields}
@@ -177,10 +179,11 @@ def plugin_rows(plugins):
         source = plugin.get("source") or {}
         state = plugin.get("state") or {}
         kind = source.get("type") or ""
+        if kind == "builtin":
+            continue  # OpenCode's own parts, not plugins the user added
         version = source.get("version") or ("local" if kind == "local" else None)
         origin = source.get("target") or source.get("path") or kind
-        yield row("plugin", ident, pluginKey=ident, name=ident, origin=origin, bundled=kind == "builtin",
-                  group="Built-in" if kind == "builtin" else "Installed",
+        yield row("plugin", ident, pluginKey=ident, name=ident, origin=origin, bundled=False, group="Installed",
                   status={"active": "Active", "failed": "Failed"}.get(state.get("status"), "Unknown"),
                   types=[key for key in ("server", "tui", "rpc", "gui") if (plugin.get("features") or {}).get(key)],
                   **({"version": version} if version else {}), **({"error": state["error"]} if state.get("error") else {}))
@@ -216,21 +219,17 @@ CONFIG_FIELDS = {
 }
 
 
-def config_scopes(entries, folder):
-    for index, entry in enumerate(reversed(entries)):
+def config_readings(entries):
+    """What OpenCode read, a layer at a time in its order: ``(file or None, {setting: value})``, only the named settings."""
+    for entry in entries:
         if entry.get("type") != "document":
             continue
         info = entry.get("info") or {}
-        source = path(entry.get("path"))
-        values = {"configFile": str(source)} if source else {}
-        if source:
-            label = "Workspace configuration" if source.is_relative_to(folder) else "Configuration"
-        else:
-            label = "OpenCode defaults"
+        values = {}
         for key, field in CONFIG_FIELDS.items():
             value = info.get(key)
-            if field and (isinstance(value, (bool, str)) or key == "instructions"
-                          and isinstance(value, list) and all(isinstance(item, str) for item in value)):
+            if isinstance(value, (bool, str)) or key == "instructions" and isinstance(value, list) and all(
+                    isinstance(item, str) for item in value):
                 values[field] = value[:100] if isinstance(value, list) else value
         if model := model_ref(info.get("model")):
             values["model"] = model
@@ -240,8 +239,7 @@ def config_scopes(entries, folder):
                 registry = registry.get("servers")
             if isinstance(registry, dict):
                 values[key] = list(registry)[:100]
-        if values:
-            yield settings_scope("settingsScope", "opencode:config:" + str(source or index), label, values)
+        yield path(entry.get("path")), values
 
 
 def permission_scopes(entries, saved):
@@ -374,27 +372,14 @@ def file_rows(entries, workspace, statuses=()):
                   **({"change": changes[candidate]} if candidate in changes else {}))
 
 
+def tokens(item):
+    """OpenCode counts the cache beside the input and the reasoning beside the output."""
+    cache = item.get("cache") or {}
+    return shape.tokens(input=item.get("input"), output=item.get("output"), reasoning=item.get("reasoning"),
+                        cache_read=cache.get("read"), cache_write=cache.get("write"), reasoning_in_output=False)
+
+
 def usage_rows(stats):
-    def measures(data, *fields):
-        return [{"id": key, "name": title, "value": data[key]} for key, title in fields
-                if type(data.get(key)) in (int, float) and data[key] >= 0]
-
-    def tokens(item):
-        cache = item.get("cache") or {}
-        total = sum(value for value in (item.get("input"), item.get("output"), item.get("reasoning"),
-                                        cache.get("read"), cache.get("write")) if type(value) in (int, float))
-        return [{"id":"tokens", "name":"Tokens", "value":total},
-                *measures(item, ("input", "Input"), ("output", "Output"), ("reasoning", "Reasoning")),
-                *measures(cache, ("read", "Cache read"), ("write", "Cache write"))]
-
-    def spend(item):
-        return [{"id":"cost", "name":"Cost", "display":f"${item['cost']:.4f}"}] if type(item.get("cost")) in (int, float) else []
-
-    token_metrics = tokens(stats.get("tokens") or {})
-    headline = [token_metrics[0], *measures(stats, ("streak", "Best streak"), ("activeDays", "Active days"), ("sessions", "Sessions"))]
-    for metric in headline:
-        if metric["id"] == "streak":
-            metric["unit"] = "day" if metric["value"] == 1 else "days"
     domain = stats.get("range") or {}
     start, end = domain.get("from"), domain.get("to")
     dates = {}
@@ -404,20 +389,37 @@ def usage_rows(stats):
             dates = {"startDate": first[:10], "endDate": last[:10]}
     activity = [{"date": day["date"], "count": day["steps"]} for day in stats.get("activity", [])[-366:]
                 if isinstance(day.get("date"), str) and type(day.get("steps")) is int and day["steps"] >= 0]
-    yield row("usageReport", "overview", title="Overview", state="ready", activity=activity, metrics=headline, **dates)
+    counted = tokens(stats.get("tokens") or {})
+    parts = [metric for metric in counted if metric["id"] != "tokens"]
+    reports = [("overview", shape.report("Overview", [
+        *(metric for metric in counted if metric["id"] == "tokens"),
+        *shape.metrics(streak=stats.get("streak"), activeDays=stats.get("activeDays"), sessions=stats.get("sessions"))],
+        activity=activity, activityUnit="steps", **dates))]
     for detail in stats.get("models", []):
         if ident := model_ref(detail.get("model")):
-            yield row("usageReport", f"model:{ident}", title=ident, category="Models", machineTitle=True, state="ready",
-                      metrics=tokens(detail.get("tokens") or {}) + measures(detail, ("steps", "Steps")) + spend(detail))
-    total = token_metrics[1:] + measures(stats, ("subagents", "Subagents"), ("prompts", "Prompts"), ("steps", "Steps")) + spend(stats)
-    if total:
-        yield row("usageReport", "totals", title="Totals", state="ready", metrics=total)
+            reports.append((f"model:{ident}", shape.report(ident, [
+                *tokens(detail.get("tokens") or {}), *shape.metrics(steps=detail.get("steps"), cost=detail.get("cost"))],
+                category="Models", machineTitle=True)))
+    reports.append(("totals", shape.report("Totals", [*parts, *shape.metrics(
+        **{key: stats.get(key) for key in ("subagents", "prompts", "steps", "cost")})])))
     for tool in (stats.get("tools") or {}).get("usage", []):
         if ident := tool.get("name"):
-            metrics = measures(tool, ("calls", "Calls"), ("succeeded", "Succeeded"), ("failed", "Failed"), ("unfinished", "Unfinished"))
-            if type(tool.get("durationP50")) in (int, float):
-                metrics.append({"id":"duration", "name":"Median time", "display":f"{tool['durationP50']:g} ms"})
-            yield row("usageReport", f"tool:{ident}", title=ident, category="Tools", machineTitle=True, state="ready", metrics=metrics)
+            reports.append((f"tool:{ident}", shape.report(ident, shape.metrics(
+                toolCalls=tool.get("calls"), toolsSucceeded=tool.get("succeeded"), toolsFailed=tool.get("failed"),
+                toolsUnfinished=tool.get("unfinished"), medianTime=tool.get("durationP50")),
+                category="Tools", machineTitle=True)))
+    for ident, found in reports:
+        if found:
+            yield row("usageReport", ident, **found)
+
+
+def plan_limits(data):
+    """The windows of its Go plan; None without one. Its budgets have no window, and no place in the strip."""
+    plan = (data or {}).get("go") or {}
+    windows = {place: shape.window(meter.get("percent"), minutes, meter.get("resetsAt")) for native, place, minutes in (
+        ("rolling", "session", shape.SESSION_MINUTES), ("weekly", "weekly", shape.WEEK_MINUTES),
+        ("monthly", "monthly", shape.MONTH_MINUTES)) if isinstance(meter := plan.get(native), dict)}
+    return shape.limits("opencode-go", **windows)
 
 
 def task_rows(parent, hosted_parent, children, hosted):
@@ -437,15 +439,22 @@ def task_rows(parent, hosted_parent, children, hosted):
     yield row("sessionTasks", hosted_parent, chat=hosted_parent, category="Subagents", state="ready", tasks=tasks)
 
 
+def offered_models(models):
+    return [item for item in models if isinstance(item.get("providerID"), str) and isinstance(item.get("id"), str)
+            and item.get("enabled") is not False and item.get("status") != "deprecated" and item.get("type") in (None, "chat")]
+
+
+def model_choices(models):
+    """The models a setting can name, as the file names them."""
+    return [{"value": f"{item['providerID']}/{item['id']}", "label": f"{item['providerID']}/{item.get('name') or item['id']}"}
+            for item in offered_models(models)]
+
+
 def model_scopes(models, providers, default):
     names = {item["id"]: item.get("name") or item["id"] for item in providers if isinstance(item.get("id"), str)}
     groups = {}
-    for item in models:
-        provider, ident = item.get("providerID"), item.get("id")
-        if not isinstance(provider, str) or not isinstance(ident, str) or item.get("enabled") is False:
-            continue
-        if item.get("status") == "deprecated" or item.get("type") not in (None, "chat"):
-            continue
+    for item in offered_models(models):
+        provider = item["providerID"]
         prices = item.get("cost") or []
         free = bool(prices) and all(price.get("input") == 0 for price in prices)
         group = "Free" if provider == "opencode" and free else names.get(provider, provider)

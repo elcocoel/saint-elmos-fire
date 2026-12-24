@@ -1,8 +1,8 @@
 {
   "_": "The layouts whose containers own their gaps (tools/check-spacing.mjs; apps/fire/tests/e2e/spacing_rhythm_e2e.mjs checks the pixels). A rule that gives one of `children` a block margin must name one of `containers`.",
   "layouts": [
-    { "name": "Settings page", "containers": ["fm-settings-page-content", "fm-settings-page-group", "fm-settings-section-card"],
-      "children": ["fm-settings-page-group", "fm-settings-page-head", "fm-settings-page-card", "fm-settings-section-card", "fm-mcp-settings", "fm-setting-row", "fm-terminal-look-advanced", "fm-reading-advanced", "fm-session-advanced", "fm-terminal-more", "fm-worktree-sources", "fm-open-in-settings"] },
+    { "name": "Settings page", "containers": ["fm-settings-page-content", "fm-settings-page-group"],
+      "children": ["fm-settings-page-group", "fm-settings-page-head", "fm-settings-page-card", "fr-row", "fm-settings-fold", "fm-settings-note", "fm-settings-form", "fm-settings-list"] },
     { "name": "Menu", "containers": ["fm-menu"], "children": ["fm-menu-item", "fm-menu-head", "fm-menu-option", "fm-settings-entry"] },
     { "name": "Voice pop-over", "containers": ["fm-voice-picker", "fm-popover--voice"], "children": ["fm-voice-section", "fm-voice-scope"] },
     { "name": "Model pop-over", "containers": ["fm-model-choice"], "children": ["fm-model-search", "fm-model-list"] },

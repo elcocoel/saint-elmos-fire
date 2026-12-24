@@ -44,14 +44,12 @@ function isUsageAuthError(message: string | null): boolean {
   return Boolean(message && USAGE_AUTH_ERROR_PATTERNS.some((pattern) => pattern.test(message)))
 }
 
-function getDelegatedCliRefreshProvider(
-  p: ProviderRateLimits
-): Extract<ProviderRateLimits['provider'], 'grok' | 'kimi'> | null {
+function getDelegatedCliRefreshProvider(p: ProviderRateLimits): 'grok' | 'kimi' | null {
   if (p.usageMetadata?.failureKind !== 'delegated-refresh-required') {
     return null
   }
   // Only these providers require a CLI-run credential rotation; Claude reports the same kind in-app.
-  return p.provider === 'grok' || p.provider === 'kimi' ? p.provider : null
+  return p.provider === 'grok' ? 'grok' : p.provider === 'kimi' ? 'kimi' : null
 }
 
 /** An idle login's access token lapsed, not the login: Claude refreshes it the next time it runs. */
@@ -165,7 +163,7 @@ export function getProviderUsageErrorMessage(p: ProviderRateLimits): string {
     return p.error
   }
   if (isUsageAuthError(p.error)) {
-    return `${getProviderDisplayName(p.provider)} usage could not be refreshed. Agent sessions may still be signed in.`
+    return `${getProviderDisplayName(p)} usage could not be refreshed. Agent sessions may still be signed in.`
   }
   return p.error
 }

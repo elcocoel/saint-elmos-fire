@@ -35,6 +35,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 SCRATCH = ROOT / "tools/scratch-orca.sh"
 LABELS = json.loads((ROOT / "packages/orca-bots/src/generated/labels.json").read_text())
+LABELS |= json.loads((ROOT / "packages/orca-bots/src/kept-words.json").read_text())["words"]
 
 
 # ── outside the fence: pytest brings the world up, runs the round trip inside it, takes it down ─────────────────────
@@ -237,6 +238,7 @@ def main(shots: Path) -> int:
 
     page = None
     try:
+        e2e_chats.close(e2e_chats.launch("codex"))  # a new Orca starts its chat host, and with it its live streams, on its first chat
         until(lambda: engine.poll() is None and http("GET", "/api/tree")[1].get("live") is True
               or (engine.poll() is not None and _raise(f"the engine ended; see {state / 'engine.log'}")),
               "the engine's live connection to Orca", 90)
@@ -288,9 +290,9 @@ def main(shots: Path) -> int:
                 page("click", sel=f"[data-bot-page='{bot_id}'] [data-bot-panel-gear]")
             page("wait", sel=sel_settings)
             while page("attr", sel=sel_settings, name="data-bot-settings") != "root":
-                page("click", sel="[data-bot-settings-back]")
+                page("click", sel="[data-settings-leave]")
             if page_id != "root":
-                page("click", sel=f"[data-settings-row='{page_id}'] .fm-bot-settings-row-open")
+                page("click", sel=f"[data-setting='{page_id}'] .fm-settings-open")
             until(lambda: page("attr", sel=sel_settings, name="data-bot-settings") == page_id, f"the {page_id} page is open")
 
         def switch_in(scope: str, title: str | None = None) -> str:
@@ -338,23 +340,35 @@ def main(shots: Path) -> int:
         def row5():
             page("click", sel="[data-bot-share]")
             until(lambda: page("attr", sel=sel_settings, name="data-bot-settings") == "sharing", "Share opens Sharing")
-            page("click", sel="[data-bot-settings-back]")
+            page("click", sel="[data-settings-leave]")
         check("row 5: Share in the header", row5)
+
+        def shown(row: str) -> str:
+            return (page("text", sel=f"[data-setting='{row}'] [aria-haspopup=menu]") or "").strip()
+
+        def choose_in(row: str, key: str, default: str, read, write):
+            """Pick another of the row's choices in Fire; Orca has it. Orca puts the first back; Fire shows it."""
+            was, name = read().get(key) or default, shown(row)
+            page("click", sel=f"[data-setting='{row}'] [aria-haspopup=menu]")
+            others = page("eval", js="[...document.querySelectorAll('[role=menuitemradio][aria-checked=false]:not(:disabled)')].map(n => n.innerText.trim())")
+            assert others, f"{row} offers one choice only"
+            page("click", sel="[role=menuitemradio][aria-checked=false]:not(:disabled)")
+            until(lambda: (read().get(key) or default) != was, f"Orca has another {key}")
+            until(lambda: shown(row) == others[0], f"Fire shows the {key} it picked")
+            write({key: was})
+            until(lambda: shown(row) == name, f"Fire shows Orca's {key} {was}")
 
         # ── Agent ──
         def row6():
             open_settings("agent")
-            agents = page("eval", js="[...document.querySelectorAll('[role=radiogroup] [data-choice]:not([disabled])')].map(n => n.dataset.choice)")
-            other = next((a for a in agents if a != rec(bot_id)["agent"]), None)
-            assert other, f"the scratch Orca offers one agent only ({agents})"
-            page("click", sel=f"[data-choice='{other}']")
-            until(lambda: rec(bot_id)["agent"] == other, "Orca has the agent")
-            orca("bots.update", {"botId": bot_id, "updates": {"agent": "codex", "launch": None}})
-            until(lambda: checked("[data-choice='codex']"), "Fire shows Orca's agent")
+            choose_in("agent", "agent", "codex", lambda: rec(bot_id),
+                      lambda change: orca("bots.update", {"botId": bot_id, "updates": {**change, "launch": None}}))
         check("row 6: agent", row6)
 
         def row7():
-            orca("bots.update", {"botId": bot_id, "updates": {"launch": {"model": "gpt-5"}}})
+            # Codex: the scratch world's own agent, whose models Orca can check.
+            orca("bots.update", {"botId": bot_id, "updates": {"agent": "codex", "launch": None}})
+            orca("bots.update", {"botId": bot_id, "updates": {"launch": {"model": "gpt-6-luna"}}})
             page("wait", sel="[data-launch-reset]")
             page("click", sel="[data-launch-reset]")
             until(lambda: not rec(bot_id).get("launch"), "Orca's launch is reset")
@@ -379,7 +393,7 @@ def main(shots: Path) -> int:
             """Once Fire shows the switch as Orca has it, Fire flips it and Orca has it flipped; Orca puts it back and
             Fire shows it back."""
             open_settings()
-            sel = switch_in(f"[data-settings-row='{row}']")
+            sel = switch_in(f"[data-setting='{row}']")
             until(lambda: checked(sel) == on_in_orca(), f"Fire shows Orca's {what}")
             was = checked(sel)
             page("click", sel=sel)
@@ -395,11 +409,11 @@ def main(shots: Path) -> int:
         def row11():
             open_settings()
             repo = orca("repo.list")["repos"][0]
-            page("click", sel="[data-settings-row='project'] button")
+            page("click", sel="[data-setting='project'] button")
             page("click", sel="[role=menuitemradio], [role=menuitem]", text=repo.get("displayName") or repo["name"])
             until(lambda: rec(bot_id).get("projectId") == repo["id"], "Orca has the project")
             owner(bot_id, "bots.update", {"updates": {"projectId": None}})  # Orca keeps a bot's project for its owner
-            until(lambda: LABELS["bots.settingsView.standaloneBot"] in (page("text", sel="[data-settings-row='project']") or ""),
+            until(lambda: LABELS["bots.settingsView.standaloneBot"] in (page("text", sel="[data-setting='project']") or ""),
                   "Fire shows Orca's standalone")
         check("row 11: project", row11)
 
@@ -408,27 +422,16 @@ def main(shots: Path) -> int:
 
         def row12():
             open_settings()
-            on = checked(switch_in("[data-settings-row='look-around']"))
-            page("click", sel=switch_in("[data-settings-row='look-around']"))
+            on = checked(switch_in("[data-setting='look-around']"))
+            page("click", sel=switch_in("[data-setting='look-around']"))
             until(lambda: (look().get("on", True) is True) != on, "Orca has Look around switched")
             orca("bots.update", {"botId": bot_id, "updates": {"lookAround": {"on": True}}})
-            until(lambda: checked(switch_in("[data-settings-row='look-around']")), "Fire shows Orca's Look around on")
+            until(lambda: checked(switch_in("[data-setting='look-around']")), "Fire shows Orca's Look around on")
         check("row 12: Look around on", row12)
-
-        def choose_in(group: str, key: str, read, write):
-            """Pick another of the group's choices in Fire; Orca has it. Orca picks the first; Fire shows it."""
-            js = f"[...document.querySelectorAll('[data-settings-group={group}] [data-choice]')].map(n => [n.dataset.choice, n.getAttribute('aria-checked')])"
-            choices = page("eval", js=js)
-            target = next(c for c, on in choices if on != "true")
-            page("click", sel=f"[data-settings-group={group}] [data-choice='{target}']")
-            until(lambda: read().get(key) == target, f"Orca has {key} {target}")
-            back = next(c for c, _ in choices if c != target)
-            write({key: back})
-            until(lambda: checked(f"[data-settings-group={group}] [data-choice='{back}']"), f"Fire shows Orca's {key} {back}")
 
         def row13():
             open_settings("look-around")
-            choose_in("look-around-every", "every", look,
+            choose_in("look-around-every", "every", "every-4h", look,
                       lambda change: orca("bots.update", {"botId": bot_id, "updates": {"lookAround": change}}))
         check("row 13: Look around how often", row13)
 
@@ -468,17 +471,17 @@ def main(shots: Path) -> int:
 
         def row17():
             open_settings()
-            was = checked(switch_in("[data-settings-row='tidy-up']"))
-            page("click", sel=switch_in("[data-settings-row='tidy-up']"))
+            was = checked(switch_in("[data-setting='tidy-up']"))
+            page("click", sel=switch_in("[data-setting='tidy-up']"))
             until(lambda: (tidy().get("on", True) is True) != was, "Orca has memory upkeep switched")
             orca("bots.update", {"botId": bot_id, "updates": {"tidyUp": {"on": True}}})
-            until(lambda: checked(switch_in("[data-settings-row='tidy-up']")), "Fire shows Orca's upkeep on")
+            until(lambda: checked(switch_in("[data-setting='tidy-up']")), "Fire shows Orca's upkeep on")
         check("row 17: memory upkeep on", row17)
 
         def row18_19():
             open_settings("tidy-up")
-            for group, key in (("tidy-up-every", "every"), ("tidy-up-at", "at")):
-                choose_in(group, key, tidy, lambda change: orca("bots.update", {"botId": bot_id, "updates": {"tidyUp": change}}))
+            for row, key, default in (("tidy-up-every", "every", "night"), ("tidy-up-at", "at", "03:00")):
+                choose_in(row, key, default, tidy, lambda change: orca("bots.update", {"botId": bot_id, "updates": {"tidyUp": change}}))
         check("row 18 and row 19: upkeep how often and at", row18_19)
 
         def row20():
@@ -488,11 +491,11 @@ def main(shots: Path) -> int:
 
         def row21():
             open_settings()
-            page("click", sel="[data-settings-row='items-stale'] button")
+            page("click", sel="[data-setting='items-stale'] button")
             page("click", sel="[role=menuitemradio], [role=menuitem]", text=LABELS["bots.settingsView.itemsStale.never"])
             until(lambda: rec(bot_id).get("itemsStale") == "never", "Orca has stale after")
             orca("bots.update", {"botId": bot_id, "updates": {"itemsStale": 5}})
-            until(lambda: "5" in (page("text", sel="[data-settings-row='items-stale']") or ""), "Fire shows Orca's stale after")
+            until(lambda: "5" in (page("text", sel="[data-setting='items-stale']") or ""), "Fire shows Orca's stale after")
         check("row 21: items stale after", row21)
 
         home = lambda: f"id:folder:{rec(bot_id)['folderWorkspaceId']}"  # noqa: E731
@@ -507,10 +510,10 @@ def main(shots: Path) -> int:
             open_settings("soul")
             page("click", sel="[data-soul-edit-start]")
             page("fill", sel="[data-soul-edit]", value="# Ranger\n\nCalm and brief.", blur=False)
-            page("click", sel="[data-soul-save]")
+            page("click", sel="[data-soul-save] [type=submit]")
             until(lambda: "Calm and brief." in read_file("SOUL.md"), "Orca's SOUL.md has Fire's words")
             owner(bot_id, "files.write", {"worktree": home(), "relativePath": "SOUL.md", "content": "# Ranger\n\nCurious."})  # as Orca's window
-            page("click", sel="[data-bot-settings-back]")
+            page("click", sel="[data-settings-leave]")
             open_settings("soul")
             until(lambda: "Curious." in (page("text", sel="[data-soul]") or ""), "Fire shows Orca's soul")
         check("row 22: soul", row22)
@@ -544,7 +547,7 @@ def main(shots: Path) -> int:
             page("click", sel="[data-tool-add]")
             page("fill", sel="[data-tool-name]", value="scratch-docs", blur=False)
             page("fill", sel="[data-tool-url]", value=tool_url, blur=False)
-            page("click", sel="[data-tool-save]")
+            page("click", sel="[data-tool-save] [type=submit]")
             until(lambda: "scratch-docs" in json.dumps(tools()), "Orca lists the tool")
             page("click", sel="[data-tool-remove='scratch-docs']")
             until(lambda: "scratch-docs" not in json.dumps(tools().get("own") or []), "Orca removed the tool")
@@ -583,7 +586,7 @@ def main(shots: Path) -> int:
         # ── the guard: an agent's press and an agent's call change nothing ──
         def guard():
             open_settings()
-            sel = switch_in("[data-settings-row='active']")
+            sel = switch_in("[data-setting='active']")
             was = rec(bot_id).get("paused") is True
             status, listed = http("POST", "/api/surface", {"operation": "invoke", "action": "controls.find", "arguments": {"selector": sel}})
             handle = (((listed or {}).get("result") or {}).get("controls") or [{}])[0].get("handle")
@@ -612,9 +615,9 @@ def main(shots: Path) -> int:
         def row37():
             side = orca("bots.session.start", {"botId": bot_id}).get("sessionId")
             assert side, "Orca started a side chat"
-            page("click", sel="[data-bot-settings-back]") if page("count", sel=sel_settings) else None
+            page("click", sel="[data-settings-leave]") if page("count", sel=sel_settings) else None
             while page("count", sel=sel_settings):
-                page("click", sel="[data-bot-settings-back]")
+                page("click", sel="[data-settings-leave]")
             page("click", sel=f"[data-bot-page='{bot_id}'] [data-bot-tab=chats]")
             page("wait", sel=f"[data-bot-chat='{side}']")
             press_menu(side)
@@ -787,7 +790,7 @@ def main(shots: Path) -> int:
                   "the row's … shows on hover")
             page("click", sel="[aria-label='More for Spare']")
             page("click", sel="[data-bot-menu-item=delete]")
-            page("click", sel="[data-bot-delete-confirm]")
+            page("click", sel="[data-bot-delete-confirm] [type=submit]")
             until(lambda: "Spare" not in bots(), "Orca deleted the bot")
         check("row 31: delete bot", row31)
 

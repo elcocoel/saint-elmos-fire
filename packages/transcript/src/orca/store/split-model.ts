@@ -47,17 +47,18 @@ import { openBotChat, openPlainChat, type BotLookup, type BotPaneGroup } from '.
 
 const FILE_TAB = 'file:'
 
-/** A file tab's id: the chat that names the file, and the file's path. */
+/** A file tab's id: the chat that names the file, and the file's path. '' for no chat: a file on this machine by its
+ *  whole path, opened from an app's page. */
 export function fileTabId(sessionId: string, path: string): string {
   return `${FILE_TAB}${sessionId}:${path}`
 }
 
-/** A file tab's chat and path (chat ids hold no colon), or null for a chat tab. */
+/** A file tab's chat ('' for none) and path (chat ids hold no colon), or null for a chat tab. */
 export function parseFileTab(tabId: string): { sessionId: string; path: string } | null {
   if (!tabId.startsWith(FILE_TAB)) return null
   const rest = tabId.slice(FILE_TAB.length)
   const colon = rest.indexOf(':')
-  return colon > 0 && colon < rest.length - 1 ? { sessionId: rest.slice(0, colon), path: rest.slice(colon + 1) } : null
+  return colon >= 0 && colon < rest.length - 1 ? { sessionId: rest.slice(0, colon), path: rest.slice(colon + 1) } : null
 }
 
 export function isFileTab(tabId: string | null | undefined): boolean {

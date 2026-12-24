@@ -121,6 +121,12 @@
   padding-top: var(--space-1);
   border-top: var(--stroke) solid var(--hairline);
 }
+/* Under the logos, the picked app's pages (.fm-rail-sections): on a low window they give way and scroll, and only when
+   they are down to one button do the logos, whatever app is picked. */
+.fm-rail > .fm-rail-homes { flex: 0 1 auto; min-block-size: var(--size-row); overflow: auto; scrollbar-width: none; overscroll-behavior: contain;
+  padding: var(--space-1) var(--stroke-heavy) var(--stroke-heavy); margin-inline: calc(-1 * var(--stroke-heavy)); }
+.fm-rail > .fm-rail-sections { flex: 0 999 auto; min-block-size: var(--size-row); }
+.fm-rail-homes > .fm-icon { flex-shrink: 0; }
 .fm-icon--home img, .fm-icon--home svg { border-radius: var(--radius-sm); }
 /* an app on its way: a loading ring while it connects; a still ring in the warning colour when it's stuck */
 .fm-icon--home[data-progress]::after {
@@ -146,6 +152,8 @@
   max-height: calc(100vh - 2 * var(--space-2));
   overflow: auto;
 }
+/* one app from the next: each reason reads with its own button, not with the one above it */
+.fm-connect-builtin + .fm-connect-builtin { padding-top: var(--rhythm-group); }
 .fm-connect-lead { margin: 0; padding: var(--overlay-item-padding); }
 .fm-connect-actions { display: flex; align-items: center; gap: var(--space-2); }
 .fm-connect-actions[data-has-secondary] .fm-connect-copy { flex: none; }
@@ -745,6 +753,8 @@
 /* data-section-detail: the detail isn't empty (CompanionShell; a `:has()` here made every added node restyle the window) */
 .fm-main[data-section-detail] > :not(.fm-section-detail, .fm-context-frame, .fm-context-rail) { display: none; }
 .fm-main[data-terminal-open] > :not(.fm-terminal-slot, .fm-context-frame, .fm-context-rail) { display: none; }
+/* a section's page (SectionPage.tsx) takes the main area, its tools strip too, as Orca's pages do; the chats stay mounted behind it */
+.fm-main[data-section-page] > :not(.fm-section-page) { display: none; }
 /* The composer box keeps Fire's own place in the dock: --space-3 (Fire's --s3 margin) under the status row,
    whose faint bottom line (control-dock.css: the status widget's ::after while the listening wave shows) is
    the edge the box must not cross. Only the gap below grows, to --space-3 + --space-4, so the
@@ -1063,7 +1073,7 @@
   margin-inline: calc(-1 * var(--stroke-heavy));
 }
 .fm-rail-sections .fm-icon,
-.fm-rail[data-sections] > :not(.fm-rail-sections, .fm-rail-spacer) { /* data-sections: CompanionShell, not `:has()` (see .fm-main) */
+.fm-rail > :not(.fm-rail-sections, .fm-rail-homes, .fm-rail-spacer) {
   flex-shrink: 0;
 }
 
@@ -1213,7 +1223,8 @@ button.fm-world-row, summary.fm-world-row { cursor: pointer; }
 /* A door's place at the right rail's foot (contextRailFoot): it fills the rail below the sections, its content at the
    bottom, as the left rail's foot sits. */
 .fm-context-rail-foot { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; align-items: center; }
-.fm-rail > .fm-rail-sections + .fm-rail-sections {
+.fm-rail > .fm-rail-sections + .fm-rail-sections,
+.fm-rail > .fm-rail-homes ~ .fm-rail-sections {
   border-block-start: var(--stroke) solid var(--hairline);
   padding-block-start: var(--space-1);
 }

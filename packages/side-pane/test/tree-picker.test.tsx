@@ -6,7 +6,7 @@ import { TreePicker } from '../src/TreeView';
 
 type Button = { props: {
   'aria-haspopup'?: string; 'aria-label'?: string; 'aria-expanded'?: boolean; 'aria-checked'?: boolean; role?: string;
-  onClick: (event?: { currentTarget: { focus: () => void } }) => void;
+  onClick: (event?: { currentTarget: { closest: () => null; focus: () => void } }) => void;
 } };
 const { act, create } = createRequire(import.meta.url)('react-test-renderer') as {
   act: (update: () => void) => void;
@@ -25,7 +25,7 @@ test('tree picker marks the current choice and returns focus after changing it',
   let focused = false;
   try {
     assert.equal(trigger()?.props['aria-label'], 'Filter, All entries');
-    act(() => trigger()!.props.onClick({ currentTarget: { focus: () => { focused = true; } } }));
+    act(() => trigger()!.props.onClick({ currentTarget: { closest: () => null, focus: () => { focused = true; } } }));
     const items = view.root.findAllByType('button').filter(button => button.props.role === 'menuitemradio');
     assert.deepEqual(items.map(item => item.props['aria-checked']), [true, false]);
     act(() => items[1].props.onClick());

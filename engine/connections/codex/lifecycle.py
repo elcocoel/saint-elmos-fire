@@ -6,8 +6,9 @@ from base import AppChat,file_uri,now_iso
 import permissions
 from files import uri_path
 from saint_elmo_kit.host import RpcError,INVALID_PARAMS,PERMISSION_DENIED,NOT_FOUND,SESSION_EXISTS,CONFLICT
-#: A chat begun in Fire is called this until its first message, or a person, names it.
-UNTITLED='New Codex chat'
+#: A chat begun in Fire is called this until its first message, or a person, names it. Its name before Fire 0.2.103, for
+#: those still waiting for one.
+UNTITLED='New chat';NOT_NAMED=(UNTITLED,'New Codex chat')
 class Lifecycle:
  def __init__(self,b):
   self.b=b;self.host=b.host;self.app=b.app;self.created=set()
@@ -87,8 +88,9 @@ class Lifecycle:
  async def closed(self,conn,params):
   out={}
   for l in self.b.live.values():
-   if self.host.states[l.channel]['status']&64:
-    out.setdefault(str(l.chat.folder),[]).append({'sessionId':l.chat.id,'title':l.chat.title,'agent':'codex'})
+   state=self.host.states[l.channel]
+   if state['status']&64:
+    out.setdefault(str(l.chat.folder),[]).append({'sessionId':l.chat.id,'title':l.chat.title,'agent':'codex','lastActiveAt':state.get('modifiedAt')})
   return {'closed':out}
  async def handoff(self,conn,params):
   l=self.b.live.get(params.get('channel'))
@@ -102,4 +104,4 @@ class Lifecycle:
    for p in t.get('responseParts') or []:
     if p.get('kind')=='markdown':lines.append('Codex: '+p.get('content',''))
     elif p.get('kind')=='toolCall':lines.append('Tool: '+str(p['toolCall'].get('invocationMessage') or p['toolCall'].get('toolName') or ''))
-  return {'sessionId':l.chat.id,'agent':'codex','agents':['codex'],'title':l.chat.title,'status':self.host.sessions[l.session]['_meta']['saint-elmo/status'],'capturedText':'\n\n'.join(lines),'workingDirectory':str(l.chat.folder)}
+  return {'sessionId':l.chat.id,'agent':'codex','agents':['codex'],'title':l.chat.title,'status':'current','capturedText':'\n\n'.join(lines),'workingDirectory':str(l.chat.folder)}

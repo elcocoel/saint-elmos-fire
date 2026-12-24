@@ -7,7 +7,8 @@ module never knows where they came from.
 An entry is a mapping with any of: ``type`` (boolean, string, number, integer, enum, select, array, list, object, or a
 JSON Schema list of types), ``label`` or ``title``, ``description``, ``category``, ``default``, ``options`` (values, or
 ``{value, label}``) or ``enum``, ``minimum``, ``maximum``, ``unit``, ``requiresRestart``, ``showInDialog``,
-``properties`` (nested entries) and ``items``. A nested object becomes its leaves, each id the dotted path. A value the
+``properties`` (nested entries) and ``items``; ``optionsFromReading`` (its choices come with its value), ``allowCustom``,
+``allowEmpty``, ``unsetLabel`` and ``lockReason`` go to the field as they are. A nested object becomes its leaves, each id the dotted path. A value the
 form can't edit with its own controls (a map, a list of objects, a union of types) is shown read-only as JSON, so every
 setting the app lists has a row.
 """
@@ -59,6 +60,14 @@ def acronyms(text: str) -> str:
     return re.sub(r"[A-Za-z]+", lambda match: ACRONYMS.get(match.group().lower(), match.group()), text)
 
 
+def words(key: str) -> str:
+    """A setting's path in plain words: `defaultThinkingLevel` → "Default thinking level", `compaction.enabled` →
+    "Compaction enabled" (an all-caps run such as `HTTP` stays), as an app's own settings screen would name it where the app gives no name."""
+    parts = re.findall(r"[A-Z]{2,}(?=[A-Z][a-z]|\b|$)|[A-Z]?[a-z0-9]+|[A-Z]+", key.replace(".", " "))
+    text = " ".join(part if part.isupper() and len(part) > 1 else part.lower() for part in parts) or key
+    return text[:1].upper() + text[1:]
+
+
 def _string_or_strings(entry) -> bool:
     """A setting that takes one string or a list of strings (Gemini's StringOrStringArray): drawn as a list."""
     if entry.get("ref") == "StringOrStringArray":
@@ -83,7 +92,7 @@ def field_kind(entry) -> str:
     # A primitive type that names an outside definition (Gemini's StringOrStringArray) may hold more than that type.
     if kind in PRIMITIVE and entry.get("ref"):
         return "json"
-    if _options(entry) and kind in (None, "enum", "select", *PRIMITIVE):
+    if (_options(entry) or entry.get("optionsFromReading")) and kind in (None, "enum", "select", *PRIMITIVE):
         return "choice"
     if kind == "boolean":
         return "toggle"
@@ -126,7 +135,16 @@ def form_field(key: str, entry: Mapping) -> dict:
     field = {"id": key, "kind": kind, "label": label if isinstance(label, str) and label.strip() else key.rsplit(".", 1)[-1],
              "help": entry.get("description") if isinstance(entry.get("description"), str) else ""}
     if kind == "choice":
-        field["options"] = _options(entry)
+        if entry.get("optionsFromReading"):
+            field["optionsFromReading"] = True
+        else:
+            field["options"] = _options(entry)
+        if entry.get("allowCustom"):
+            field["allowCustom"] = True
+    if kind == "text" and entry.get("allowEmpty"):
+        field["allowEmpty"] = True
+    if isinstance(entry.get("unsetLabel"), str):
+        field["unsetLabel"] = entry["unsetLabel"]
     if kind == "number":
         for bound in ("minimum", "maximum"):
             # A bound at JavaScript's largest safe integer (Pi's token counts) only says "a number": no range to show.
@@ -145,8 +163,10 @@ def form_field(key: str, entry: Mapping) -> dict:
         field["default"] = entry["default"]
     if entry.get("requiresRestart") is True:
         field["restart"] = True
-    if kind == "json":
+    if kind == "json" or entry.get("lockReason"):
         field["access"] = "read-only"
+    if isinstance(entry.get("lockReason"), str) and entry["lockReason"]:
+        field["lockReason"] = entry["lockReason"]
     return field
 
 
@@ -214,6 +234,19 @@ def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "settings"
 
 
+def option_name(option: Mapping, name) -> str:
+    """A choice the app gives only as a value, in words: "one-at-a-time" → "One at a time", true → "On". A name with a
+    digit, a slash or a dot in it (a model, a path) stays as the app writes it."""
+    value, label = option["value"], option["label"]
+    if label != str(value):
+        return label
+    if type(value) is bool:
+        return "On" if value else "Off"
+    if type(value) is not str or not re.fullmatch(r"[A-Za-z]+([-_ ][A-Za-z]+)*", value):
+        return label
+    return {"xhigh": "Extra high"}.get(value, acronyms(name(value)))
+
+
 def settings_form(schema: Mapping, *, title: str = "Settings", more_label: str = "More settings", name=None,
                   locked: Mapping[str, str] | None = None) -> dict:
     """The app's settings as ``{"pages", "groups"}`` for a settings-form description.
@@ -233,6 +266,9 @@ def settings_form(schema: Mapping, *, title: str = "Settings", more_label: str =
         field = form_field(key, entry)
         if name and not (entry.get("label") or entry.get("title")):
             field["label"] = acronyms(name(key))
+        if name:
+            for option in field.get("options", ()):
+                option["label"] = option_name(option, name)
         reason = next((why for prefix, why in (locked or {}).items() if key == prefix or key.startswith(prefix + ".")), None)
         if reason:
             field.update(access="read-only", lockReason=reason)
@@ -283,7 +319,7 @@ def present_settings(documents, *, title: str = "Settings") -> dict:
             if isinstance(item, dict) and item:
                 walk(item, path + ".")
             elif path not in fields:
-                fields[path] = {"id": path, "kind": value_kind(item), "label": path, "help": "", "access": "read-only"}
+                fields[path] = {"id": path, "kind": value_kind(item), "label": acronyms(words(path)), "help": "", "access": "read-only"}
 
     for document in documents:
         if isinstance(document, dict):
@@ -299,4 +335,4 @@ def form_fields(form: Mapping) -> list[dict]:
 
 
 __all__ = ["acronyms", "field_kind", "form_field", "form_fields", "json_schema_entries", "leaf_entries", "present_settings", "settings_form",
-           "value_kind"]
+           "value_kind", "words"]

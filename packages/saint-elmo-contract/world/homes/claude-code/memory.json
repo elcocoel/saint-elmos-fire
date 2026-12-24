@@ -5,9 +5,8 @@
     "query":{"id":"memory","placeholder":"Find a memory file","clear":"Clear search","icon":"search","fields":["path","origin"]}},
   "source":{"kind":"world","entity":"memorySource","scope":"workspace","key":"id","parent":"parent","title":"fileName","type":"type","tag":"origin"},
   "nodes":{"memory":{"icon":"file","titleMark":true}},
-  "actions":[{"id":"open","label":"Read memory file","slots":["memory"],"target":"node","command":"files.claude.readMemory",
-    "arguments":{"workspace":{"field":"workspace"}}}],
-  "open":{"action":"open","placement":"center","title":"Memory file","collection":"entries","text":"text","type":"role","empty":"This file is empty."},
+  "actions":[],
+  "open":{"placement":"file","slots":["memory"],"path":"path"},
   "states":{"empty":"No memory files found.","emptyBranch":"No memory files.","noMatches":"No matching memory files.",
     "unavailable":"Claude Code memory files are unavailable.","loading":"Loading memory files…","noRoot":"Select a Claude Code workspace.",
     "actionFailed":"{app} memory file could not be read."}

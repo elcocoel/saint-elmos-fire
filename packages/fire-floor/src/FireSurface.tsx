@@ -82,7 +82,7 @@ export function FireSurface({ tree, treeHome, pickedHome, windowId, chatsById, r
     const { treeHome, pickedHome, chatsById, windowId } = windowState.current;
     const split = useSplitStore.getState();
     if (!treeHome || treeHome !== pickedHome) return fail('surface_unavailable', 'The window is changing homes.');
-    if (operation === 'paneCensus') return ok({ entities: paneCensus(split, chatsById, treeHome, windowId) });
+    if (operation === 'paneCensus') return ok({ entities: paneCensus(split, chatsById, treeHome, windowId, args?.everywhere === true) });
     if (args?.home !== treeHome) return fail('stale', 'That agent belongs to a different home.');
     for (const pane of paneLeaves(split.layout)) {
       const group = split.groups[pane];
@@ -91,6 +91,11 @@ export function FireSurface({ tree, treeHome, pickedHome, windowId, chatsById, r
         split.activateTab(pane, tab);
         return ok({ pane, chat: tab });
       }
+    }
+    const elsewhere = [...chatsById.keys()].find(chat => paneAgentId(windowId, '', chat) === args.id);
+    if (elsewhere && chatsById.get(elsewhere)?.selectable) {
+      split.openChat(elsewhere);
+      return ok({ pane: useSplitStore.getState().focusedGroupId, chat: elsewhere });
     }
     return fail('stale', 'That agent is no longer open in this pane.');
   }, []);

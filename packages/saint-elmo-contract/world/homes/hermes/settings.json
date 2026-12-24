@@ -11,6 +11,7 @@
   "scopeLabel": "Applies to",
   "categoryLabel": "Settings",
   "searchLabel": "Search settings",
+  "resetLabel": "Use default",
   "commit": {
     "command": "settings.hermes.update",
     "mode": "scope",

@@ -8,6 +8,7 @@ import { Tooltip } from '@elmo/ui/Tooltip';
 import { workspaceFolderName } from '@elmo/ui/WorkspaceFolderMark';
 import { CopyableTextMark } from './CopyableTextMark';
 import type { HomeSectionViewProps } from './HomeSections';
+import { PanelHead } from './PanelHead';
 import { readField, type ListCommand, type ListEntity } from './list-with-details';
 import { boundStatusDetail, checkRunTime, statusDayGrid, statusProviderUrl, statusRecords, statusRows, statusText, statusTimestamp, statusValue, statusWord,
   type StatusDayGrid, type StatusDescription, type StatusEntity, type StatusRow } from './checks-and-status';
@@ -15,6 +16,7 @@ import { StatusCheckActions } from './StatusCheckActions';
 import { CheckDetailContent, CheckDetailMeta, StatusMark as Mark } from './StatusCheckDetail';
 import { StatusAutoMerge, StatusComments } from './StatusReviewControls';
 import { commandCatalogue } from './command-catalogue';
+import { postCommand, refusal } from './view-command';
 import './checks-and-status.css';
 
 type ViewProps = HomeSectionViewProps & { description: StatusDescription };
@@ -146,19 +148,18 @@ function ChecksAndStatusPanel({ description, home, workspace, chatId, onOpenChat
   }
 
   return <section className="fm-status" aria-label={header.title} aria-busy={loading}>
-    <header className="fm-status-head">
-      <div><h2>{header.title}</h2>{tally.length > 0 && <p>{tally.join(' · ')}</p>}</div>
+    <PanelHead home={home} title={header.title} note={tally.join(' · ')}>
       <Tooltip label={header.refresh} side="left"><button type="button" className="fm-ws-action"
         aria-label={header.refresh} disabled={!scope || loading} onClick={() => refresh(n => n + 1)}>
         <ArrowClockwise aria-hidden className={loading ? 'fm-status-spin' : undefined} />
       </button></Tooltip>
-    </header>
+    </PanelHead>
     <div className="fm-status-scroll">
       {!scope && <Message message={states.selectScope ?? states.noTarget} variant="noTarget" />}
       {loading && <Message message={states.refreshing} variant="refreshing" />}
       {problem && <Message message={states.failed} variant="failed" />}
       {problem && entities.length > 0 && <Message message={states.stale} variant="stale" />}
-      {scope && !loading && !problem && entities.length === 0 && <Message message={folder || metrics ? states.emptyScope ?? states.empty : states.noTarget} />}
+      {scope && !loading && !problem && entities.length === 0 && <Message message={folder || metrics || scopeKind === 'chat' ? states.emptyScope ?? states.empty : states.noTarget} />}
       {folder && scopeLabel && entities.length > 0 && <div className="fm-status-folder-scope">{scopeLabel}</div>}
       {ordered.map(({ ref, entity }, index) => indexed
         ? <MetricIndexRow key={ref.id} fields={fields} entity={entity}
@@ -379,7 +380,7 @@ function CheckRow({ row, entity, ...props }: BodyProps & { row: StatusRow; entit
   const { vocabulary, states } = description;
   const [open, setOpen] = useState(false);
   const id = useId();
-  const [openError, setOpenError] = useState(false);
+  const [openError, setOpenError] = useState<StatusDescription['states']['detailFailed']>();
   const full = description.fullDetails;
   const showFull = !!full && props.fullDetail === id;
   const fullTrigger = useRef<HTMLButtonElement>(null);
@@ -412,16 +413,12 @@ function CheckRow({ row, entity, ...props }: BodyProps & { row: StatusRow; entit
   });
   const openChat = async () => {
     if (!canOpenChat) return;
-    setOpenError(false);
+    setOpenError(undefined);
     try {
-      const reply = await statusJson<{ ok: boolean }>('/api/commands', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ operation: 'invoke', action: link.command, target: { home, kind: 'chat', id: chat }, arguments: {} }),
-      });
-      if (!reply.ok) throw new Error();
+      await postCommand({ operation: 'invoke', action: link.command, target: { home, kind: 'chat', id: chat }, arguments: {} });
       props.onOpenChat(chat);
-    } catch {
-      setOpenError(true);
+    } catch (refused) {
+      setOpenError({ ...states.detailFailed, title: refusal(refused, states.detailFailed.title) });
     }
   };
   const inspector = showFull && <CheckDetail {...props} row={row} entity={entity} full close={closeFull}
@@ -438,7 +435,7 @@ function CheckRow({ row, entity, ...props }: BodyProps & { row: StatusRow; entit
     <div id={id} hidden={!open}>{open && <>
       {canOpenChat && <div className="fm-status-detail">
         <button type="button" className="fm-overlay-control" onClick={openChat}>{link.label}</button>
-        {openError && <Message message={states.detailFailed} variant="failed" />}
+        {openError && <Message message={openError} variant="failed" />}
       </div>}
       {(binding || !canOpenChat) && <CheckDetail {...props} binding={binding} row={row} entity={entity}
         headerAction={full && (binding || statusProviderUrl(statusText(row.data, full.rowUrl))) && (
@@ -458,7 +455,7 @@ function CheckDetail({ description, binding, row, entity, headerAction, full, cl
 }) {
   const { states } = description;
   const [result, setResult] = useState<unknown>();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<StatusDescription['states']['detailFailed']>();
   const [retry, setRetry] = useState(0);
   const { status, data: rowData } = row;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -469,15 +466,10 @@ function CheckDetail({ description, binding, row, entity, headerAction, full, cl
   useEffect(() => {
     if (!payload) return;
     setResult(undefined);
-    setFailed(false);
+    setFailed(undefined);
     const abort = new AbortController();
-    void statusJson<{ ok: boolean; result?: { view?: unknown } }>('/api/commands', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, signal: abort.signal,
-    }).then(reply => {
-      if (abort.signal.aborted) return;
-      if (reply.ok) setResult(reply.result?.view ?? null);
-      else setFailed(true);
-    }).catch(() => { if (!abort.signal.aborted) setFailed(true); });
+    void postCommand(JSON.parse(payload), abort.signal).then(view => { if (!abort.signal.aborted) setResult(view ?? null); })
+      .catch(refused => { if (!abort.signal.aborted) setFailed({ ...states.detailFailed, title: refusal(refused, states.detailFailed.title) }); });
     return () => abort.abort();
   }, [payload, retry, status]);
 
@@ -487,7 +479,7 @@ function CheckDetail({ description, binding, row, entity, headerAction, full, cl
   const loading = !!fields && result === undefined && !failed;
   let content: React.ReactNode;
   if (failed) content = <div className="fm-status-detail">
-    <Message message={states.detailFailed} variant="failed" />
+    <Message message={failed} variant="failed" />
     {!full && <button className="fm-status-retry" type="button" onClick={() => setRetry(n => n + 1)}>{description.header.refresh}</button>}
   </div>;
   else if (loading) content = <Message message={states.detailLoading} variant="detail" />;

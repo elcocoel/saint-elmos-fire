@@ -10,9 +10,11 @@ import time
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+import codex_usage
 from fire_engine.mcp_inventory import tool_rows
 from saint_elmo_kit.helper_chats import is_helper
 from saint_elmo_kit.host import INVALID_PARAMS, RpcError
+from saint_elmo_kit.plain_error import app_reason
 
 PROJECT_SCHEME = "codex-project:/"
 ARTWORK_TYPES = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp", ".gif": "gif", ".svg": "svg+xml"}
@@ -27,11 +29,11 @@ logger = logging.getLogger(__name__)
 
 SECTIONS = [
     {"id": "projects", "label": "Projects", "icon": "folders", "view": "workspace-tree"},
-    {"id": "search", "label": "Search", "icon": "search", "view": "search"},
-    {"id": "plugins", "label": "Plugins", "icon": "plug", "view": "plugins"},
+    {"id": "search", "label": "Search", "icon": "search", "view": "workspace-tree", "filter": True},
     {"id": "scheduled-tasks", "label": "Scheduled tasks", "icon": "calendar", "view": "automations",
      "unavailable": "Codex desktop manages scheduled tasks and their runs."},
-    {"id": "settings", "label": "Codex Settings", "icon": "settings", "view": "settings"},
+    {"id": "plugins", "placement": "settings", "label": "Plugins", "icon": "plug", "view": "plugins"},
+    {"id": "settings", "placement": "settings", "label": "Codex Settings", "icon": "settings", "view": "settings"},
 ]
 
 
@@ -85,7 +87,7 @@ class World:
                         raise RpcError(HOME_FAILED, "This Codex keeps no projects. Update Codex to add one.",
                                        {"status": 501}) from None
                     logger.warning("project/create: %s", exc)
-                    raise RpcError(HOME_FAILED, "Codex couldn’t add this folder.") from None
+                    raise RpcError(HOME_FAILED, app_reason(exc, "Codex couldn’t add this folder.")) from None
                 project = result["project"]
                 app.projects[project["id"]] = project
         return {"id": f"{self.bridge.home_id}~{PROJECT_SCHEME}{project['id']}", "path": str(path)}
@@ -133,7 +135,11 @@ class World:
 
     def refresh_children(self) -> None:
         app = self.bridge.app
-        persisted = {}
+        # A child whose own row went again stays named under a chat that is here.
+        aliases = {thread: alias for alias, thread in app.native.items()}
+        sessions = self.bridge.host.sessions
+        persisted = {parent: dict(children) for parent, children in self.persisted.items()
+                     if len(self.persisted) < 1000 or "ahp-session:/" + aliases.get(parent, parent) in sessions}
         for child, thread in app.metadata.items():
             if parent := self.bridge.navigation.parent(thread):
                 persisted.setdefault(parent, {})[child] = {
@@ -141,7 +147,6 @@ class World:
                     "title": thread.get("agentNickname") or thread.get("name") or child}
         parents = self.persisted.keys() | persisted.keys()
         self.persisted = persisted
-        aliases = {thread: alias for alias, thread in app.native.items()}
         for parent in {aliases.get(thread, thread) for thread in parents} | self.children.keys():
             self.publish_children(parent)
 
@@ -186,12 +191,15 @@ class World:
             "account": ("account/read", {"refreshToken": False}, self.account),
             "usagePool": ("account/rateLimits/read", {}, self.usage),
             "appSettings": ("config/read", {"includeLayers": False}, self.config),
+            "usageReport": ("account/usage/read", {}, codex_usage.reports),
         }
         requested = [(kind, *reads[kind]) for kind in sorted(kinds & reads.keys())]
         results = await asyncio.gather(*(self.bridge.app.rpc.call(method, args) for _, method, args, _ in requested),
                                        return_exceptions=True)
         for (kind, method, _, project), result in zip(requested, results):
             if isinstance(result, Exception):
+                if kind == "usageReport" and codex_usage.SIGNED_OUT.search(str(result)):
+                    continue  # nobody is signed in: there is no report, and nothing is wrong
                 unavailable.append({"source": method, "reason": str(result)[:300]})
             else:
                 rows.extend({"kind": kind, "id": ident, "fields": fields} for ident, fields in project(result))
@@ -258,6 +266,11 @@ class World:
                 "searchTerm": query, "archived": False, "sortKey": "recency_at", "limit": 50,
             })
             matches = response["data"]
+            # What Codex found is here from now on, however old it is.
+            if older := [match["thread"] for match in matches
+                         if "ahp-session:/" + aliases.get(match["thread"]["id"], match["thread"]["id"]) not in sessions]:
+                chats = self.bridge.chat_lists[0]
+                await chats.hold(await chats.only_chats(await self.bridge.thread_rows(older, False)))
         else:
             matches = []
             for channel, summary in sorted(sessions.items(), key=lambda item: item[1].get("modifiedAt") or "", reverse=True):
@@ -437,4 +450,4 @@ class World:
                 return {"installed": False}
             raise RpcError(INVALID_PARAMS, "This action is unavailable for the plugin.")
         except RuntimeError as exc:
-            raise RpcError(INVALID_PARAMS, "Codex couldn’t complete the plugin action.") from exc
+            raise RpcError(INVALID_PARAMS, app_reason(exc, "Codex couldn’t complete the plugin action.")) from exc

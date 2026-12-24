@@ -173,13 +173,7 @@ class ChatControls:
 
     async def vault_record(self, session_id: str) -> dict:
         self.lane._require_allowed(session_id)
-        matching = next((row for row in await self.lane.lifecycle._vault_sessions(self.lane._chat.rpc)
-                         if row["structuredSession"].get("sessionId") == session_id), {})
-        if not matching:
-            self.lane.lifecycle.forget_vault()
-            matching = next((row for row in await self.lane.lifecycle._vault_sessions(self.lane._chat.rpc)
-                             if row["structuredSession"].get("sessionId") == session_id), {})
-        return matching
+        return await self.lane.lifecycle.saved_chat(self.lane._chat.rpc, session_id)
 
     async def reveal(self, session_id: str, kind: str) -> dict:
         record = await self.vault_record(session_id)

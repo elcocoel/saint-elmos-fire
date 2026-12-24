@@ -8,7 +8,8 @@
     "group":{"entity":"project","title":"name","type":"project"},"mark":{"field":"branch","label":"Branch"},"initiallyExpanded":true},
   "nodes":{"project":{"icon":"folder"},"base":{"icon":"folder","titleMark":true},"worktree":{"icon":"branch","titleMark":true}},
   "actions":[{"id":"create","label":"New worktree","icon":"add","slots":["header"],"command":"workspaces.opencode.create",
-    "target":"workspace","form":{"argument":"name","label":"Worktree name","submit":"Create worktree"}}],
+    "target":"workspace","form":{"submitLabel":"Create worktree","fields":[
+      {"id":"name","label":"Worktree name","kind":"text","required":true}]}}],
   "states":{"empty":"No worktrees.","emptyBranch":"No worktrees for this project.","noMatches":"No matching worktrees.",
     "unavailable":"OpenCode could not load worktrees.","loading":"Loading worktrees…","noRoot":"No project selected.",
     "actionFailed":"{app} could not complete this action."}

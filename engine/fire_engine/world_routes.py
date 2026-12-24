@@ -35,6 +35,7 @@ from fastapi import Query, Request
 from fastapi.responses import JSONResponse
 
 from fire_engine import agent_arguments, preview_mode, preview_settings, shortcut_preferences
+from fire_engine.app_catalogue import APPS, says
 from fire_engine.homes.client import agent_request
 from fire_engine import (
     mcp_configs, mcp_connectors, mcp_inventory, mcp_registration, orca_activity, orca_checks, orca_history, orca_integrations,
@@ -420,7 +421,10 @@ async def world_snapshot(app, request: Request | None, *, homes: set[str] | None
     if chat is None and kinds and kinds & PANE_KINDS:
         page = relay.page_for("fire", window) if relay else None
         if page:
-            answer = await relay.command("fire", {"operation": "paneCensus"}, arrived="fire", tab=page.tab, timeout_s=2)
+            census = {"operation": "paneCensus"}
+            if window and request is not None and not _from_agent(request):
+                census["arguments"] = {"everywhere": True}  # the page's own board lists the app's agents in no pane too
+            answer = await relay.command("fire", census, arrived="fire", tab=page.tab, timeout_s=2)
             result = answer.get("result") if answer.get("ok") else None
             if isinstance(result, dict) and isinstance(result.get("entities"), list):
                 cards = []
@@ -548,7 +552,8 @@ async def world_snapshot(app, request: Request | None, *, homes: set[str] | None
             }))
     if wants_home("orca"):
         entities += await orca_integrations.snapshot(rpc, kinds,
-                                                     integration_scope or orca_integrations.Scope(), at, failed)
+                                                     integration_scope or orca_integrations.Scope(), at, failed,
+                                                     owner=request is None or not _from_agent(request))
         if request is None or not _from_agent(request):
             extra, absent = await orca_screen_settings.snapshot(app, kinds, at, screen_settings_projections(),
                                                                  screen_app=screen_app, workspace=workspace, refresh=refresh)
@@ -878,7 +883,7 @@ async def _register_mcp(request, target, arguments, door):
     scope = arguments.get("registrationScope")
     if (target is not None or not isinstance(destination, str) or destination not in mcp_registration.APPS
             or set(arguments) - {"app", "source", "remove", "confirmation", "registrationScope", "project"}
-            or (destination != "hermes" and "registrationScope" in arguments)
+            or ("registrationScope" in arguments and not says(destination, "mcpByProfile"))
             or (scoped and (not isinstance(project_id, str) or not project_id or len(project_id) > 4096))
             or (not scoped and "project" in arguments)
             or not isinstance(source, dict) or set(source) - {"home", "id", "identity"}
@@ -899,16 +904,16 @@ async def _register_mcp(request, target, arguments, door):
     connection = world_home._home(app, destination) if label and not scoped else None
     if label and (not scoped and connection is None or scoped and not any(home["id"] == "orca" for home in homes)):
         return _bad(f"Connect {label} before changing its MCP configuration.", "not_supported", 503)
-    if destination == "hermes":
+    if says(destination, "mcpByProfile"):
         environment = mcp_inventory.obj(mcp_inventory.obj(connection.entry.get("recipe")).get("env"))
         profile = await asyncio.to_thread(mcp_registration.hermes_mcp.selected_profile, {**os.environ, **environment})
         if profile is None or scope != profile.scope:
-            return _bad("The selected Hermes profile changed. Reopen Connectors and MCPs to review it.", "refused", 409)
+            return _bad(f"The selected {label} profile changed. Reopen Connectors and MCPs to review it.", "refused", 409)
 
     async def native(params):
         if scoped:
             return await orca_mcp.change(rpc, project, initial, params)
-        if destination in ("claude-code", "opencode") and any(home["id"] == "orca" for home in homes):
+        if says(destination, "mcpInProjects") and any(home["id"] == "orca" for home in homes):
             folders, incomplete = await mcp_connectors.orca_folders(orca_world.rpc_for(app))
             if incomplete:
                 raise ValueError("Fire couldn’t check the connected projects for a conflicting MCP server.")
@@ -937,8 +942,8 @@ async def _register_mcp(request, target, arguments, door):
     except ValueError as exc:
         return _bad(str(exc))
     except HomeRpcError as exc:
-        if destination == "opencode" and isinstance(exc.data, dict) and exc.data.get("reason") == "project":
-            return _bad("An OpenCode project already declares this name.", "refused", 409)
+        if isinstance(exc.data, dict) and exc.data.get("reason") == "project":
+            return _bad(exc.message, "refused", 409)
         return _bad(f"{label} already has this name or the registration changed." if isinstance(exc.data, dict) and exc.data.get("status") == 409
                     else f"{label} couldn’t verify the change to its MCP configuration.", "refused", 409)
     except (OSError, ConnectionError, TimeoutError):
@@ -1051,9 +1056,9 @@ def mount(app) -> None:
 
         entries = [entry for entry in commands().values()
                    if not entry.get("home") or (home in (None, entry["home"]) and offered(entry["home"], entry["name"]))]
-        if isinstance(home, str) and home in world_home.COMMANDS_BY_HOME:
+        if isinstance(home, str) and home in APPS:
             entries = [{**e, "agency": False} for e in entries
-                       if e["name"] in world_home.COMMANDS_BY_HOME[home] and offered(home, e["name"])]
+                       if e["name"] in APPS[home].commands and offered(home, e["name"])]
         door = {"door": door_name()} if door_name() else {}
         if names:  # the page's own list of what the engine runs (packages/surface/src/world-commands.ts): names only
             return {"ok": True, "result": {"names": sorted(e["name"] for e in entries if e["engine"] != "POST /api/surface")}, **door}
@@ -1186,7 +1191,7 @@ def mount(app) -> None:
             return JSONResponse({"ok": True, "result": {"view": value, "status": 200},
                                  **({"door": door} if door else {})})
         home_id = target.get("home") if target else None
-        if isinstance(home_id, str) and home_id in world_home.COMMANDS_BY_HOME and entry["name"] not in world_home.COMMANDS_BY_HOME[home_id]:
+        if isinstance(home_id, str) and home_id in APPS and entry["name"] not in APPS[home_id].commands:
             return _bad("This command has no route for that home.", code="action_unavailable", status=404)
         if entry["name"] in orca_owned_settings.COMMANDS:
             try:
@@ -1216,7 +1221,7 @@ def mount(app) -> None:
             if door:
                 out["door"] = door
             return JSONResponse(out)
-        if home_id in world_home.DIRECT_TURN_HOMES and entry["name"] in ("chats.send", "chats.stop"):
+        if says(home_id, "directTurns") and entry["name"] in ("chats.send", "chats.stop"):
             status, answer = await world_home.home_turn(request.app, home_id, entry["name"], target["id"], arguments)
             out = {"ok": status == 200, "result": {"view": answer, "status": status}}
             if status != 200:

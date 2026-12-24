@@ -9,10 +9,12 @@ import { chatTitleText } from '@elmo/orca-client/chat-title';
 import { PopupMenu } from '@elmo/ui/PopupMenu';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
 import type { HomeSectionViewProps } from './HomeSections';
+import { PanelHead } from './PanelHead';
 import { ViewTextArea } from './ViewTextArea';
 import { mergeThreadItems, runThreadCommand, threadChatAction, threadCommand, type ThreadCommand, type ThreadDescription,
   type ThreadGroup, type ThreadInbox, type ThreadPage, type ThreadSummary } from './thread';
 import { commandCatalogue } from './command-catalogue';
+import { refusal } from './view-command';
 import './thread.css';
 
 const PAGE_SIZE = 24;
@@ -49,7 +51,7 @@ function ThreadComposer({ spec, send, disabled }: {
 }) {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string>();
   const inFlight = useRef(false);
   const field = useRef<HTMLTextAreaElement>(null);
 
@@ -58,12 +60,12 @@ function ThreadComposer({ spec, send, disabled }: {
     if (disabled || inFlight.current || !draft.trim()) return;
     inFlight.current = true;
     setBusy(true);
-    setFailed(false);
+    setFailed(undefined);
     try {
       await send(draft.trim());
       setDraft(current => current === draft ? '' : current);
-    } catch {
-      setFailed(true);
+    } catch (refused) {
+      setFailed(refusal(refused, spec.failed));
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -83,7 +85,7 @@ function ThreadComposer({ spec, send, disabled }: {
         <ArrowUp aria-hidden />
       </button>
     </div>
-    {failed && <span role="alert">{spec.failed}</span>}
+    {failed && <span role="alert">{failed}</span>}
   </form>;
 }
 
@@ -94,7 +96,7 @@ function ThreadStream({ home, thread, description, history, composer }: {
   const { states } = description;
   const [page, setPage] = useState<ThreadPage>();
   const [disconnected, setDisconnected] = useState(false);
-  const [older, setOlder] = useState<'loading' | 'failed'>();
+  const [older, setOlder] = useState<'loading' | { failed: string }>();
   const [retry, setRetry] = useState(0);
   const lifetime = useRef<AbortController>();
   const earlier = useRef(false);
@@ -137,8 +139,8 @@ function ThreadStream({ home, thread, description, history, composer }: {
       if (next.hasOlder && (next.oldestSequence === null || next.oldestSequence >= before)) throw new Error();
       setPage(current => ({ ...next, items: mergeThreadItems(next.items, current?.items ?? []) }));
       setOlder(undefined);
-    } catch {
-      if (!signal?.aborted) setOlder('failed');
+    } catch (refused) {
+      if (!signal?.aborted) setOlder({ failed: refusal(refused, states.earlierFailed) });
     } finally {
       earlier.current = false;
     }
@@ -151,12 +153,12 @@ function ThreadStream({ home, thread, description, history, composer }: {
     {disconnected && <div className="fm-thread-notice" role="status">{states.disconnected}
       <button type="button" onClick={() => setRetry(value => value + 1)}>{states.retry}</button>
     </div>}
-    {older === 'failed' && <div className="fm-thread-notice" role="status">{states.earlierFailed}
+    {typeof older === 'object' && <div className="fm-thread-notice" role="status">{older.failed}
       <button type="button" onClick={() => void loadEarlier()}>{states.retry}</button>
     </div>}
     <OrcaTranscriptPane turns={rows} items={items} labelFor={labelFor} runtimeBySpeaker={{}}
       notices={[]} progress={null} missions={[]} conversationKey={thread}
-      loadEarlier={page?.hasOlder && !disconnected && older !== 'failed'
+      loadEarlier={page?.hasOlder && !disconnected && typeof older !== 'object'
         ? { load: () => void loadEarlier(), loading: older === 'loading' } : null}
       emptyState={page || !disconnected ? <ThreadEmpty>{page ? states.empty : states.loading}</ThreadEmpty> : null} />
     {description.composer && composer && page && <ThreadComposer spec={description.composer} disabled={disconnected} send={async text => {
@@ -181,7 +183,7 @@ function ThreadInboxView({ props, description, binding, catalogue, reloadCatalog
   const [retry, setRetry] = useState(0);
   const [pick, setPick] = useState<string>();
   const [opening, setOpening] = useState(false);
-  const [openFailed, setOpenFailed] = useState(false);
+  const [openFailed, setOpenFailed] = useState<string>();
   const openingChat = useRef<AbortController>();
   useEffect(() => () => openingChat.current?.abort(), []);
   const [group, setGroup] = useState<ThreadGroup>(inbox.groups[0].id);
@@ -232,7 +234,7 @@ function ThreadInboxView({ props, description, binding, catalogue, reloadCatalog
   async function selectThread(thread: ThreadSummary) {
     const chat = thread.chat;
     const action = threadChatAction(chat, homeChats, !!reopen);
-    setOpenFailed(false);
+    setOpenFailed(undefined);
     if (!chat || !action) {
       if (thread.thread && description.history) setPick(thread.id);
       return;
@@ -254,8 +256,8 @@ function ThreadInboxView({ props, description, binding, catalogue, reloadCatalog
         setPick(undefined);
         onOpenChat(chat);
       }
-    } catch {
-      if (!request.signal.aborted) setOpenFailed(true);
+    } catch (refused) {
+      if (!request.signal.aborted) setOpenFailed(refusal(refused, description.states.openFailed ?? description.states.disconnected));
     } finally {
       openingChat.current = undefined;
       if (!request.signal.aborted) setOpening(false);
@@ -281,7 +283,7 @@ function ThreadInboxView({ props, description, binding, catalogue, reloadCatalog
       </div>}
     </div>
     {disconnected && <p className="fm-thread-note" role="status">{description.states.disconnected}</p>}
-    {openFailed && <p className="fm-thread-note" role="alert">{description.states.openFailed}</p>}
+    {openFailed && <p className="fm-thread-note" role="alert">{openFailed}</p>}
     {snapshot?.truncated && <p className="fm-thread-note" role="status">{description.states.truncated}</p>}
     {!disconnected && !groups.size && <p className="fm-thread-note" role="status">{empty}</p>}
     <div className="fm-thread-inbox-list">
@@ -325,7 +327,7 @@ export function ThreadView(props: HomeSectionViewProps & { description: ThreadDe
   }
   const sessions = homeChats?.filter(chat => chat.selectable) ?? [];
   return <div className="fm-thread-inbox">
-    <SurfaceHead title={description.title} icon={<ChatText aria-hidden />} onClose={props.onCloseSection} />
+    <PanelHead home={home} title={description.title} />
     {sessions.length ? <div className="fm-thread-inbox-list"><ul>
       {sessions.map(chat => <li key={chat.sessionId}><button type="button" aria-pressed={chat.sessionId === chatId}
         onClick={() => props.onOpenChat(chat.sessionId)}>

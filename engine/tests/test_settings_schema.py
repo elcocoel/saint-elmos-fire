@@ -140,11 +140,11 @@ def test_without_a_schema_the_settings_in_the_files_are_plain_read_only_rows():
     assert form["pages"] == [{"id": "settings", "label": "Settings", "groups": ["settings"]}]
     rows = {field["id"]: (field["kind"], field["label"], field["access"]) for field in form_fields(form)}
     assert rows == {
-        "general.vimMode": ("toggle", "general.vimMode", "read-only"),
-        "general.plan.directory": ("text", "general.plan.directory", "read-only"),
-        "mcpServers.x.command": ("text", "mcpServers.x.command", "read-only"),
-        "tools.allowed": ("list", "tools.allowed", "read-only"),
-        "context.fileName": ("json", "context.fileName", "read-only"),
+        "general.vimMode": ("toggle", "General vim mode", "read-only"),
+        "general.plan.directory": ("text", "General plan directory", "read-only"),
+        "mcpServers.x.command": ("text", "MCP servers x command", "read-only"),
+        "tools.allowed": ("list", "Tools allowed", "read-only"),
+        "context.fileName": ("json", "Context file name", "read-only"),
     }
     assert present_settings([{}]) == {"pages": [], "groups": []}
 

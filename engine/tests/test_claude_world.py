@@ -268,14 +268,8 @@ def test_command_arguments_cannot_override_a_claude_target():
     assert answer["code"] == "invalid_arguments"
 
 
-def test_resume_picker_binds_saved_chats_to_the_existing_transcript():
-    import json
-    from pathlib import Path
-
-    descriptions = Path(__file__).resolve().parents[2] / "packages/saint-elmo-contract/world/homes"
-    picker = json.loads((descriptions / HOME / "sessions.json").read_text())
-    assert picker["collections"][0]["entity"] == "chat"
-    assert picker["actions"][0]["onResult"] == "open-chat"
+def test_a_saved_chat_tells_when_where_and_on_which_branch_it_was():
+    from fire_engine.homes.supervisor import Homes
 
     client, chat = engine()
     summary = chat._homes.connected(HOME).link.sessions[SESSION]
@@ -287,6 +281,9 @@ def test_resume_picker_binds_saved_chats_to_the_existing_transcript():
     assert result["entities"][0]["entity"]["launchDirectory"] == "/tmp/world-claude"
     assert result["entities"][0]["entity"]["sessionBranch"] == "main"
     assert result["entities"][0]["entity"]["transcriptSize"] == "1.8KB"
+    placed = Homes._placed(HOME, "claude", [{"resource": SESSION, **summary}])
+    rows = [row for project in placed.values() for place in project["workspaces"].values() for row in place["chats"]]
+    assert [row["branch"] for row in rows] == ["main"], "the panel's filter finds it by its branch"
 
 
 def test_native_only_claude_surfaces_have_mountable_reasons(monkeypatch):
@@ -297,7 +294,7 @@ def test_native_only_claude_surfaces_have_mountable_reasons(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "connections/claude-code"))
     from claude_world import SECTIONS
     monkeypatch.setattr(orca_live, "hub", lambda: None)
-    link = SimpleNamespace(client=SimpleNamespace(profile={"world": 1, "sections": SECTIONS}))
+    link = SimpleNamespace(client=SimpleNamespace(profile={"world": 1, "userWritesOnly": True, "sections": SECTIONS}))
     sections = Home(id=HOME, state="connected", link=link).as_json()["sections"]
     assert len(sections) == 17
     assert {section["id"] for section in sections if section.get("unavailable")} == {

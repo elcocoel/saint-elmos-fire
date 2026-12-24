@@ -31,8 +31,8 @@
 //   - The images the run's reads showed the agent (../../shared/native-chat-tool-viewed-
 //     images.ts), under the header where Orca draws them, so they show without opening the run; the host draws
 //     them (`renderViewedImages`: Orca's image strip, read through the engine).
-//   - A thought among the calls is a small port of Orca's reasoning row whose body is plain text (Orca draws
-//     markdown); `renderThought` lets the host draw its own.
+//   - A thought among the calls is a small port of Orca's reasoning row; the host passes the markdown its words
+//     are drawn with (`renderMarkdown`, plain text otherwise), and `renderThought` lets it draw its own.
 //   - A call's file is Orca's NativeChatToolFileTarget, a link with the file link's ways
 //     (links/NativeChatToolFileTarget.tsx): a plain click opens it on the Mac, ⌘-click beside the chat in Fire.
 'use client';
@@ -319,7 +319,15 @@ function OrcaToolRunMembers({
 }
 
 /** A finished thought among the calls: "Thought for 4s", opening to its words. */
-export function OrcaToolRunThought({ item, turnIsWorking = false }: { item: ItemView; turnIsWorking?: boolean }) {
+export function OrcaToolRunThought({
+  item,
+  turnIsWorking = false,
+  renderMarkdown = (text) => <div className="fm-tool-thought-plain">{text}</div>,
+}: {
+  item: ItemView;
+  turnIsWorking?: boolean;
+  renderMarkdown?: (markdown: string) => ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const text = orcaItemText(item);
   if (!text.trim()) {
@@ -337,7 +345,7 @@ export function OrcaToolRunThought({ item, turnIsWorking = false }: { item: Item
       </button>
       {open ? (
         <div className="fm-tool-thought-body" data-fm-tool-detail>
-          {text}
+          {renderMarkdown(text)}
         </div>
       ) : null}
     </div>
@@ -408,6 +416,7 @@ export function OrcaToolRun({
   trailing,
   defaultOpen = false,
   renderThought,
+  renderMarkdown,
   renderViewedImages,
   composerChat,
   hostedChat,
@@ -423,6 +432,8 @@ export function OrcaToolRun({
   defaultOpen?: boolean;
   /** Draw a thought among the calls; defaults to OrcaToolRunThought. */
   renderThought?: (item: ItemView) => ReactNode;
+  /** Draw a thought's words, as the reasoning row above a reply does; plain text otherwise. */
+  renderMarkdown?: (markdown: string) => ReactNode;
   /** Draw the images the run's reads showed the agent; without it they aren't drawn. */
   renderViewedImages?: (images: readonly NativeChatImageRefBlock[]) => ReactNode;
 }) {
@@ -506,7 +517,7 @@ export function OrcaToolRun({
                   {renderThought ? (
                     renderThought(entry.item)
                   ) : (
-                    <OrcaToolRunThought item={entry.item} turnIsWorking={activeTurnIsWorking} />
+                    <OrcaToolRunThought item={entry.item} turnIsWorking={activeTurnIsWorking} renderMarkdown={renderMarkdown} />
                   )}
                 </div>
               );

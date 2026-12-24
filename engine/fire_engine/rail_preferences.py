@@ -5,10 +5,12 @@ import logging
 import threading
 from pathlib import Path
 
-from fire_engine.home_sections import orca_rail_profile
+from fire_engine.home_sections import ORCA_OFF, orca_rail_profile
 from saint_elmo_kit.registry import write_private_text
 
 COMMAND = "settings.rail.setVisibility"
+#: Fire's defaults have changed once: ORCA_OFF's pages were off. A file from before says so by not naming this number.
+DEFAULTS = 2
 _LOCK = threading.Lock()
 logger = logging.getLogger(__name__)
 
@@ -26,11 +28,17 @@ class RailPreferences:
                 or any(not isinstance(sections, dict) or any(type(value) is not bool for value in sections.values())
                        for sections in saved["homes"].values())):
             raise ValueError("Invalid Fire rail preferences")
+        if saved.get("defaults") != DEFAULTS:
+            # Fire wrote each page's default beside the user's choices. An "off" here is that old default: start it again.
+            orca = saved["homes"].get("orca", {})
+            for section in ORCA_OFF.values():
+                if orca.get(section) is False:
+                    del orca[section]
         return saved["homes"]
 
     def _save(self, homes: dict[str, dict[str, bool]]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        write_private_text(self.path, json.dumps({"version": 1, "homes": homes}) + "\n")
+        write_private_text(self.path, json.dumps({"version": 1, "defaults": DEFAULTS, "homes": homes}) + "\n")
 
     def project(self, rows: list[dict], orca_runtime: Path | None) -> list[dict]:
         """Seed new declarations once and return all rows, including the hidden sections."""

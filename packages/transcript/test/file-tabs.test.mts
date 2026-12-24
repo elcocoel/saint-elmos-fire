@@ -40,6 +40,13 @@ test('a file tab names its chat and its path (a path may hold colons; a chat id 
   assert.equal(parseFileTab('file:'), null);
 });
 
+test('a file an app’s page opens has no chat: its tab holds the whole path, and stays while its owner "" is kept', () => {
+  const tab = fileTabId('', '/home/.claude/CLAUDE.md');
+  assert.deepEqual(parseFileTab(tab), { sessionId: '', path: '/home/.claude/CLAUDE.md' });
+  const open = openFileBeside(openChat(EMPTY_SPLIT, CHAT), tab, null);
+  assert.ok(groupOfTab(prune(open, new Set([CHAT, ''])), tab));
+});
+
 test('alone, the chat’s pane splits right for the file, and focus (the voice) stays on the chat', () => {
   const one = openChat(EMPTY_SPLIT, CHAT);
   const chatPane = one.focusedGroupId!;

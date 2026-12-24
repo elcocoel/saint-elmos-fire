@@ -2,8 +2,8 @@ import { launchBrowser } from '../../../../tools/test-browser.mjs';
 // Fire without Orca: Fire's page on an engine where Orca isn't on this Mac, with the
 // guide's toy app ("Echo") connected. Driven by test_no_orca.py.
 //   node no_orca_e2e.mjs <base>
-// Checks: no console error and no failed request from load to the end; no Orca on the rail, no "Open in Orca", no usage
-// meter, no "Connect Orca" on the "+" card; Echo is the default pick; its chat opens from the panel; a typed turn comes
+// Checks: no console error and no failed request from load to the end; no Orca on the rail, no "Open in Orca", the
+// usage strip with the other app's own limit alone, no "Connect Orca" on the "+" card; Echo is the default pick; its chat opens from the panel; a typed turn comes
 // back from Echo ("ok: <the words>"). A new chat in any folder: the panel head's "Add project" takes a typed
 // folder, Echo's chat starts there and Echo's tree lists the new folder. A plain click on a file path in the reply opens
 // the file in Fire's viewer, a file outside every workspace.
@@ -57,7 +57,8 @@ try {
     await waitFor(async () => (await echo.getAttribute('aria-pressed')) === 'true', 8000));
   check('rail: no Orca on a Mac without it', (await page.locator('.fm-rail [data-home="orca"]').count()) === 0);
   check('rail: no "Open in Orca"', (await page.locator('[aria-label="Open in Orca"]').count()) === 0);
-  check('usage: no meter and no warning (the meter is Orca\'s)', (await page.locator('.fm-usage').count()) === 0);
+  const strip = await page.locator('.fm-usage[data-usage-state="ok"]').innerText().catch(() => '');
+  check('usage: the connected app\'s own limit, and no word of Orca', /20%/.test(strip) && !/orca/i.test(strip), strip);
   check('rail: no Connect action when there are no apps available to connect',
     (await page.getByRole('button', { name: 'Connect an agent' }).count()) === 0);
 

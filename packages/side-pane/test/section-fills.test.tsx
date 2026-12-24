@@ -1,84 +1,63 @@
-// An app is connected before its chats and projects are read. Its Projects section, open meanwhile, read its list once and
-// said "No projects or chats yet." until it was closed and opened again.
+// An app is connected before its chats are read: a section that lists them fills as they come.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { ReactElement } from 'react';
 import { useCompanionProjection } from '@elmo/orca-client/companion-projection';
-import { WorldTreeView, type WorldTreeDescription } from '../src/WorldTreeView';
+import type { ListWithDetailsDescription } from '../src/list-with-details';
+import { ListWithDetailsView } from '../src/ListWithDetailsView';
 
 const { act, create } = createRequire(import.meta.url)('react-test-renderer') as {
   act: (update: () => void | Promise<void>) => Promise<void>;
   create: (element: ReactElement) => { toJSON: () => unknown; unmount: () => void };
 };
-const description = JSON.parse(readFileSync(new URL(
-  './fixtures/projects-tree.json', import.meta.url), 'utf8')) as WorldTreeDescription;
-const EMPTY = description.states.empty;
 
 const tree = (chats: string[], doing = 'done', more = 0) => ({
   projects: chats.length ? [{ id: 'codex:/work', name: 'work', workspaces: [
     { id: 'codex~/work', name: 'work', chats: chats.map(sessionId => ({ sessionId, title: sessionId, state: doing })) }] }] : [],
   more,
 });
-const row = (kind: string, id: string, entity: object) => ({ ref: { home: 'codex', kind, id }, entity });
 
-test('an open Projects section fills as the app reads its chats, and reads nothing while they only work', async t => {
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
-  let chats: string[] = [], down = false, reads = 0, revision = 1;
-  let socket: { onmessage?: (event: { data: string }) => void; close: () => void } | undefined;
+test("a section that lists an app's chats fills too, and its rows stay while it reads", async () => {
+  const sessions = JSON.parse(readFileSync(new URL(
+    './fixtures/chats-list.json', import.meta.url), 'utf8')) as ListWithDetailsDescription;
   const scope = globalThis as unknown as Record<string, unknown>;
   const page = { fetch: scope.fetch, WebSocket: scope.WebSocket, window: scope.window };
-  scope.window = { location: { href: 'http://127.0.0.1:1/' }, addEventListener() {}, removeEventListener() {} };
+  let chats: string[] = [], down = false, revision = 1;
+  let socket: { onmessage?: (event: { data: string }) => void } | undefined;
+  scope.window = { location: { href: 'http://127.0.0.1:1/' }, addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout };
   scope.WebSocket = class { constructor() { socket = this as never; } close() {} };
-  const body = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
   scope.fetch = async (path: string) => {
     if (path.startsWith('/api/companion-projection')) {
-      return body({ type: 'snapshot', revision, trees: { codex: tree([]) }, errors: {}, crew: {}, liveCrew: {}, orcaLive: false });
+      return Response.json({ type: 'snapshot', revision, trees: { pi: tree([]) }, errors: {}, crew: {}, liveCrew: {}, orcaLive: false });
     }
-    if (!path.startsWith('/api/world')) return body({ commands: [] });
-    const kind = new URL(path, 'http://127.0.0.1').searchParams.get('kind');
-    if (kind === description.source.entity) reads++;
-    if (down) return body({}, 503);
-    const entities = !chats.length ? [] : kind === 'project' ? [row('project', 'codex~file:///work', { name: 'work', native: true })]
-      : chats.map(id => row(kind!, `codex~${id}`, { id: `codex~${id}`, title: id, agent: 'codex', project: 'codex~file:///work' }));
-    return body({ entities, unavailable: [] });
+    if (!path.startsWith('/api/world')) return Response.json({ result: { commands: [] } });
+    if (down) return Response.json({}, { status: 503 });
+    return Response.json({ ok: true, unavailable: [], entities: chats.map(id => ({ ref: { home: 'pi', kind: 'chat', id: `pi~${id}` },
+      entity: { id: `pi~${id}`, title: id, agent: 'pi', launchDirectory: '/work', updatedAt: 1 } })) });
   };
-  const push = (next: object) => socket!.onmessage!({ data: JSON.stringify({ type: 'delta', from: revision, revision: ++revision, trees: { codex: next } }) });
-  const settle = async (ms = 0) => {
-    for (let i = 0; i < 6; i++) await act(async () => { await new Promise(done => setImmediate(done)); });
-    if (ms) { await act(() => { t.mock.timers.tick(ms); }); await settle(); }
-  };
+  const settle = async () => { for (let i = 0; i < 8; i++) await act(async () => { await new Promise(done => setTimeout(done, 5)); }); };
+  const read = async () => { await new Promise(done => setTimeout(done, 2_100)); await settle(); };  // READ_AGAIN_MS
+  const push = (next: object) => act(() => socket!.onmessage!({ data: JSON.stringify({ type: 'delta', from: revision, revision: ++revision, trees: { pi: next } }) }));
   function Window() {
     useCompanionProjection();
-    return <WorldTreeView home={{ id: 'codex', name: 'Codex', state: 'connected' } as never} section={{ id: 'projects' } as never}
-      description={description} onOpenChat={() => {}} onActivateWorkspace={() => {}} />;
+    return <ListWithDetailsView description={sessions} chatId={null} workspace={{ id: '/work', path: '/work', name: 'work' } as never} home={{ id: 'pi', name: 'Pi', agent: 'pi', state: 'connected' } as never}
+      section={{ id: 'sessions', label: 'Sessions', icon: 'list', view: 'sessions' } as never} onOpenChat={() => {}} onActivateWorkspace={() => {}} />;
   }
   let view!: ReturnType<typeof create>;
   const shown = () => JSON.stringify(view.toJSON());
   await act(async () => { view = create(<Window />); });
   try {
-    await settle(5_000);
-    assert.ok(shown().includes(EMPTY), 'nothing is read yet');
-
-    chats = ['one', 'two'];
-    await act(() => push(tree(chats)));
-    await settle(5_000);
-    assert.ok(!shown().includes(EMPTY), 'the section shows the chats that came');
-    assert.ok(shown().includes('work'));
-
-    const before = reads;
-    for (let i = 0; i < 20; i++) { await act(() => push(tree(chats, i % 2 ? 'done' : 'working'))); await settle(5_000); }
-    assert.equal(reads, before, 'a chat that works is no new list');
-
-    for (let i = 0; i < 40; i++) { chats = [...chats, `more ${i}`]; await act(() => push(tree(chats))); await settle(50); }
-    await settle(5_000);
-    assert.ok(reads - before <= 3, `40 changes within 2 s are ${reads - before} readings`);
-
+    await settle();
+    chats = ['one tide'];
+    await push(tree(chats));
+    await read();
+    assert.ok(shown().includes('one tide'), 'the section shows the chat that came');
     down = true;
-    await act(() => push(tree([...chats, 'last'])));
-    await settle(5_000);
-    assert.ok(shown().includes('work') && !shown().includes(description.states.unavailable), 'a reading that fails takes nothing away');
+    await push(tree([...chats, 'two']));
+    await read();
+    assert.ok(shown().includes('one tide') && !shown().includes(sessions.states.unavailable), 'a reading that fails takes nothing away');
   } finally {
     await act(() => view.unmount());
     Object.assign(scope, page);

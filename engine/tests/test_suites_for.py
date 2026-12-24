@@ -127,6 +127,13 @@ def test_the_walk_runs_for_the_composer_the_panes_the_rail_the_side_pane_and_the
     assert plan(["tools/ui-gate/walk.mjs"]).suites == {"walk": set()}
 
 
+def test_orcas_pages_run_for_what_draws_them_and_what_they_ask():
+    for changed in ("packages/side-pane/src/SectionPage.tsx", "packages/side-pane/src/ListCommandPageForm.tsx", "engine/fire_engine/orca_pages.py",
+                    "packages/saint-elmo-contract/world/homes/orca/automations.json", "apps/fire/tests/e2e/orca_screens_e2e.mjs"):
+        assert "orca-screens" in plan([changed]).suites, changed
+    assert "orca-screens" not in plan(["packages/composer-voice/src/ChatFloor.tsx"]).suites
+
+
 def test_the_speed_check_runs_for_the_windows_code_and_its_own_files():
     assert "perf" in plan(["packages/side-pane/src/shell.css"]).suites
     assert "perf" in plan(["packages/fire-floor/src/CompanionFloor.tsx"]).suites

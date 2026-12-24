@@ -116,26 +116,26 @@ def task_source_closed(host, session: str) -> None:
         host.emit(session, {"type": "session/metaChanged", "_meta": {**meta, "saint-elmo/childWork": updated}})
 
 
-# Entries follow Claude Code's sessions and work controls, then its extension and account features.
+# Its whole-app pages, then what belongs to the open chat, then what is set once; in each, what can't be used here is last.
 SECTIONS = [
-    {"id": "sessions", "label": "Sessions", "icon": "folders", "view": "workspace-tree", "openOnPick": True},
-    {"id": "background-agents", "label": "Background agents", "icon": "agents", "view": "background-agents"},
-    {"id": "tasks", "label": "Tasks", "icon": "list", "view": "tasks"},
-    {"id": "diff", "label": "Diff", "icon": "branch", "view": "diff"},
-    {"id": "checkpoints", "label": "Checkpoints", "icon": "checklist", "view": "checkpoints"},
-    {"id": "agents", "label": "Agents", "icon": "workflow", "view": "agents"},
-    {"id": "skills", "label": "Skills", "icon": "book", "view": "skills"},
-    {"id": "hooks", "label": "Hooks", "icon": "activity", "view": "hooks"},
-    {"id": "mcp", "label": "MCP", "icon": "plug", "view": "mcp"},
-    {"id": "plugins", "label": "Plugins", "icon": "dashboard", "view": "plugins"},
-    {"id": "memory", "label": "Memory", "icon": "files", "view": "memory"},
-    {"id": "settings", "label": "Settings", "icon": "settings", "view": "settings"},
-    {"id": "usage", "label": "Usage", "icon": "usage", "view": "usage"},
-    {"id": "remote-control", "label": "Remote Control", "icon": "phone", "view": "remote-control",
-     "unavailable": "Remote Control pairing requires a Claude subscription and a native Claude Code session."},
+    {"id": "sessions", "label": "Sessions", "icon": "folders", "view": "workspace-tree"},
     {"id": "scheduled-tasks", "label": "Scheduled tasks", "icon": "calendar", "view": "scheduled-tasks"},
     {"id": "artifacts", "label": "Artifacts", "icon": "archive", "headerIcon": "artifacts", "view": "artifacts",
      "unavailable": "Artifact previews and their editor are available in Claude Code Desktop."},
     {"id": "cloud-sessions", "label": "Cloud sessions", "icon": "cloud-session", "headerIcon": "cloud", "view": "cloud-sessions",
      "unavailable": "Claude cloud sessions require the Claude account that owns them and a matching repository for teleport."},
+    {"id": "background-agents", "placement": "right", "label": "Background agents", "icon": "agents", "view": "background-agents"},
+    {"id": "tasks", "placement": "right", "label": "Tasks", "icon": "list", "view": "tasks"},
+    {"id": "diff", "placement": "right", "label": "Diff", "icon": "branch", "view": "diff"},
+    {"id": "checkpoints", "placement": "right", "label": "Checkpoints", "icon": "checklist", "view": "checkpoints"},
+    {"id": "usage", "placement": "right", "label": "Usage", "icon": "usage", "view": "usage"},
+    {"id": "remote-control", "placement": "right", "label": "Remote Control", "icon": "phone", "view": "remote-control",
+     "unavailable": "Remote Control pairing requires a Claude subscription and a native Claude Code session."},
+    {"id": "agents", "placement": "settings", "label": "Agents", "icon": "workflow", "view": "agents"},
+    {"id": "skills", "placement": "settings", "label": "Skills", "icon": "book", "view": "skills"},
+    {"id": "hooks", "placement": "settings", "label": "Hooks", "icon": "activity", "view": "hooks"},
+    {"id": "mcp", "placement": "settings", "label": "MCP", "icon": "plug", "view": "mcp"},
+    {"id": "plugins", "placement": "settings", "label": "Plugins", "icon": "dashboard", "view": "plugins"},
+    {"id": "memory", "placement": "settings", "label": "Memory", "icon": "files", "view": "memory"},
+    {"id": "settings", "placement": "settings", "label": "Settings", "icon": "settings", "view": "settings"},
 ]

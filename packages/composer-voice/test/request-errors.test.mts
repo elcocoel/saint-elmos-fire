@@ -15,8 +15,8 @@ test('voices: the request is named, the engine\'s {error} and FastAPI detail are
     assert.equal(e.message, 'Reading the voices (GET /api/voices): the engine answered 500 and gave no reason. Its log has the details.');
     return true;
   });
-  await assert.rejects(fetchChatVoice('codex~a b', reply(404, { error: 'No such chat.' })), /Reading this chat’s voice \(GET \/api\/chats\/codex~a%20b\/voice\): No such chat\./);
-  await assert.rejects(setChatVoice('c1', 'af_x', reply(422, { detail: [{ loc: ['body', 'voice'], msg: 'Input should be a valid string', input: 3 }] })), /Choosing this chat’s voice \(POST \/api\/chats\/c1\/voice\): voice: Input should be a valid string$/);
+  await assert.rejects(fetchChatVoice('codex~a b', reply(404, { error: 'No such chat.' })), /Reading this chat’s voice: No such chat\./);
+  await assert.rejects(setChatVoice('c1', 'af_x', reply(422, { detail: [{ loc: ['body', 'voice'], msg: 'Input should be a valid string', input: 3 }] })), /Choosing this chat’s voice: voice: Input should be a valid string$/);
   await assert.rejects(setChatVoice('c1', 'af_x', reply(200, { ok: false, error: 'That voice needs the Fish box.' })), /: That voice needs the Fish box\.$/);
 });
 
@@ -31,7 +31,7 @@ test('speech and the voice boxes read the same way, offline and unreadable inclu
 
 test('queue writes: a refusal carries the request and the reason, a 404 is still gone, a dead engine is an answer', async () => {
   const answer = await queueWrite('c1', 'm1', 'move', {}, reply(409, { ok: false, error: 'The queue changed.' }));
-  assert.deepEqual(answer, { ok: false, status: 409, error: 'Moving the queued message (POST /api/chats/c1/queue/m1/move): The queue changed.' });
+  assert.deepEqual(answer, { ok: false, status: 409, error: 'Moving the queued message: The queue changed.' });
   const opaque = await queueWrite('c1', 'm1', 'update', { text: 'secret words' }, reply(500, ''));
   assert.equal(opaque.ok, false);
   assert.match((opaque as { error: string }).error, /^Saving the queued message \(PUT \/api\/chats\/c1\/queue\/m1\): the engine answered 500 and gave no reason/);

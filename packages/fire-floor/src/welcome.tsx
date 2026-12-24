@@ -75,6 +75,7 @@ export function Welcome({ workspace }: { workspace?: string | null }) {
   const app = usePickedHome();
   const { homes, loaded } = useHomes();
   const home = homes.find((row) => row.id === app);
+  const ready = home?.state === 'connected' || home?.state === 'reconnecting';
   const tree = useCompanionValue((snapshot) => snapshot?.trees[app]);
   const lifecycle = useChatLifecycle();
   const [pressed, setPressed] = useState(false);
@@ -91,6 +92,8 @@ export function Welcome({ workspace }: { workspace?: string | null }) {
   const stop = useCallback((why: Trouble | null) => { press.current = 0; setTrouble(why); setPressed(false); }, []);
 
   useEffect(() => () => stop(null), [app, stop]);
+  // What an earlier connection answered says nothing of the next one.
+  useEffect(() => { if (!ready) setTrouble(null); }, [ready]);
   // One press, one start: it waits here only while the app's tree is still on its way.
   useEffect(() => {
     const at = latest.current;
@@ -111,7 +114,6 @@ export function Welcome({ workspace }: { workspace?: string | null }) {
 
   if (!loaded) return null;
   if (!home) return <p className="font-body text-sm text-[var(--text-secondary)]">Select a chat.</p>;
-  const ready = home.state === 'connected' || home.state === 'reconnecting';
   const step = !ready && home.action ? actionLabel(home.action, home.name) : undefined;
   const addFolder = () => lifecycle?.startIn({ worktreeId: '', name: '', path: null, app });
   const said = ready ? trouble?.reason : home.reason || (home.state === 'starting' ? 'Connecting…' : undefined);

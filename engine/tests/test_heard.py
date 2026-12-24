@@ -91,6 +91,31 @@ def test_a_chat_in_view_in_any_door_is_heard(tmp_path):
     assert not marks.pending("a", 1_500)  # annotating heard the chat in view
 
 
+def test_another_apps_reply_ended_when_it_was_seen_to_stop(tmp_path):
+    """Its row says idle, and its time moves with a rename: only a chat that worked and stopped has a reply to hear."""
+    clock = Clock(1_000)
+    marks = HeardMarks(tmp_path, clock=clock)
+    marks.watch(Lane("pi~seen"))
+    marks.voice_opened()
+    clock.now = 2_000
+    idle, working, asking = {"status": 1}, {"status": 8}, {"status": 24}
+    for chat in ("said", "seen", "renamed", "asks"):
+        marks.home_changed("pi", f"ahp-session:/{chat}", idle, idle if chat == "renamed" else working)
+    marks.home_changed("pi", "ahp-session:/asks", working, asking)
+    clock.now = 3_000
+    for chat in ("said", "seen", "renamed"):
+        marks.home_changed("pi", f"ahp-session:/{chat}", idle if chat == "renamed" else working, idle)
+    clock.now = 4_000
+    rows = tree(("pi~said", "idle", 9), ("pi~seen", "idle", 9), ("pi~renamed", "idle", 3_500), ("pi~asks", "blocked", 9))
+    assert unheard_of(marks.annotate(rows, "pi")) == {"pi~said": True, "pi~seen": False, "pi~renamed": False, "pi~asks": False}
+    assert marks._chats == {"pi~seen": 4_000}  # heard as it came
+    clock.now = 5_000
+    marks.annotate(rows, "pi")
+    assert marks._chats == {"pi~seen": 4_000}, "nothing new was heard, and nothing written"
+    marks.heard("pi~said")
+    assert unheard_of(marks.annotate(rows, "pi"))["pi~said"] is False
+
+
 def test_heard_times_survive_a_restart_and_a_broken_file_starts_again(tmp_path):
     clock = Clock(1_000)
     marks = HeardMarks(tmp_path, clock=clock)

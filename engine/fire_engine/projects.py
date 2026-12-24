@@ -15,12 +15,14 @@
   Orca's default ``~/orca/projects``); for another app the folder is made, then started in as above.
 * ``GET /api/projects/defaults``: where a new project goes by default.
 
-Whatever Orca or the app answers is passed on in its own words; nothing is checked here (zero rules).
+Whatever Orca or the app answers is passed on in its own words. Orca looks at the folder itself; for another app the
+folder is looked at here, as its chat would only fail in it later.
 Mounted with the lifecycle's other routes (``hidden_chats.mount``).
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 
@@ -99,6 +101,9 @@ async def _app_project(lane, app: str, folder: str, server) -> dict:
     from fire_engine.world_routes import load_commands
 
     here = _app_folder(lane, app, folder)
+    if not await asyncio.to_thread(os.path.isdir, folder):
+        there = await asyncio.to_thread(os.path.exists, folder)
+        raise OrcaCallError(f"{folder} is a file, not a folder." if there else f"The folder {folder} doesn't exist.")
     command = world_home.add_project_command(app) if server is not None else None
     if command is None:
         return here

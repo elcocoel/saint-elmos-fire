@@ -328,6 +328,26 @@ def page_root(root: Path, env=os.environ) -> Path:
     return moved if (moved / "index.html").is_file() else root
 
 
+def earlier_asset(root: Path, rel: str, env=os.environ) -> Path | None:
+    """A part of an earlier release's page, for a window or an iPad still on that page: it loads its parts when they are
+    first opened, and one that can't be loaded takes the whole window down. Assets are named by their content, so a name
+    is the same file in every release that has it. Only from the releases beside ``root``'s; elsewhere: None."""
+    data = env.get("FIRE_DIR")
+    if not data or root.name != "web" or not rel.startswith("assets/"):
+        return None
+    payloads = Path(os.path.realpath(Path(data) / "payload"))
+    if Path(os.path.realpath(root.parent.parent)) != payloads:
+        return None
+    for release in payloads.iterdir():
+        if not VERSION.match(release.name) or release.is_symlink():
+            continue
+        assets = (release / "web" / "assets").resolve()
+        target = (release / "web" / rel).resolve()
+        if assets in target.parents and target.is_file():
+            return target
+    return None
+
+
 def page_id(html: bytes) -> str:
     """A page's id: its index.html's digest. The page's entry names every asset by its content hash, so any change to
     the page changes its index.html and so its id."""

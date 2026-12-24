@@ -503,7 +503,7 @@ def mount(app: FastAPI, lane: ChatLane, named: NamedPaths, refused: Callable[[st
         """The optional ``chat`` of a door-neutral read: empty means none; else one this door may touch."""
         return refused(chat) if chat else None
 
-    file_discovery.mount(app, chat_worktree, home_chat, refused, lane._chat)
+    file_discovery.mount(app, chat_worktree, home_chat, refused, lane._chat, lambda: lane.layers)
 
     def can_watch(found: Readable) -> bool:
         # Attachment snapshots and symbolic links have no stable file identity to watch.

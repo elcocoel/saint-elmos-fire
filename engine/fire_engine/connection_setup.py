@@ -23,7 +23,7 @@ from fire_engine.cli_launch import launch
 from fire_engine.connected_updates import PROGRAM_APPS, update_environment
 from fire_engine.fire_folder import fire_folder
 from fire_engine import acp_agents, platform_data, worker_process
-from fire_engine.acp_client import AGENTS as ACP_AGENTS, AcpClient, AcpError
+from fire_engine.acp_client import AGENTS as ACP_AGENTS, AcpClient, AcpClosed, AcpError
 from fire_engine.connections import AVAILABLE, claude_roots, program_env, rescan
 from fire_engine.homes import said
 from fire_engine.homes.said import blocker
@@ -205,7 +205,7 @@ async def account(home_id, program, env=None):
         except AcpError as exc:
             if exc.code == -32000:
                 return "sign-in", None
-            if str(exc) == "The ACP process closed before answering.":
+            if isinstance(exc, AcpClosed):
                 startup_error = await client.startup_error()
                 if home_id == "hermes":
                     if "no dependency environment is committed" in startup_error.lower():
@@ -572,7 +572,8 @@ class ConnectionSetup:
             if key in NAMES and row["state"] == "unreachable" and self._owned(key):
                 why = row.pop("cause", None) or said.cause(row.get("reason", ""), "silent")
                 why = why if why in said.BUTTON else "start"
-                row.update(action=STEPS.get(why, why), reason=said.BUTTON[why].format(name=NAMES[key]))
+                row.update(action=STEPS.get(why, why),
+                           reason=said.because(said.BUTTON[why].format(name=NAMES[key]), row.pop("own", "") if why == "start" else ""))
                 if row["action"] == "retry" and (program := self._program(key)):
                     row["program"] = program  # which one Fire picked: the user may have several
             if key in NAMES and row.get("lastError") and self._owned(key):

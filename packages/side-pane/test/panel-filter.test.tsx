@@ -9,6 +9,7 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 
 import { OrcaPanel } from '../src/OrcaPanel.tsx';
+import { ORCA_HOME, pickHome } from '@elmo/orca-client/homes.ts';
 import type { OrcaTree, TreeChat } from '@elmo/orca-client/orca-tree.ts';
 
 const NOW = 1794785437832;
@@ -31,7 +32,8 @@ function textOf(node: TestRenderer.ReactTestInstance | string): string {
   return typeof node === 'string' ? node : node.children.map(textOf).join('');
 }
 
-function render() {
+function render(home = ORCA_HOME) {
+  pickHome(home);
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
     renderer = TestRenderer.create(<OrcaPanel tree={TREE} error={null} selectedId={null} onSelect={() => {}} />);
@@ -90,9 +92,15 @@ test('an Escape that ends an IME composition belongs to the IME', () => {
   assert.equal(calls.prevented + calls.blurred, 0);
 });
 
-test("a filter that matches nothing shows Orca's empty state, not an empty Now", () => {
-  const { renderer, type, heads } = render();
+test("a filter that matches nothing shows Orca's empty state once the app has looked too, not an empty Now", async () => {
+  const before = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ more: false });
+  const { renderer, type, heads } = render('codex');
   type('nothing like this');
+  assert.match(textOf(renderer.root), /Searching…/);
+  assert.equal(renderer.root.findAll((n) => n.props.className === 'fm-empty').length, 0);
+  await act(async () => { await new Promise((done) => setTimeout(done, 350)); });
+  globalThis.fetch = before;
   const status = renderer.root.findAll((n) => n.props.className === 'fm-empty');
   assert.equal(status.length, 1);
   assert.equal(status[0]!.props.role, 'status');
@@ -106,4 +114,42 @@ test("a filter that matches nothing shows Orca's empty state, not an empty Now",
   type('codex');
   assert.equal(renderer.root.findAll((n) => n.props.className === 'fm-empty').length, 0);
   assert.equal(textOf(renderer.root).includes('Nothing working right now'), true);
+});
+
+test("Orca's own list has every chat: words that match nothing say so at once", () => {
+  const { renderer, type } = render();
+  type('nothing like this');
+  assert.equal(textOf(renderer.root).includes('Searching…'), false);
+  assert.equal(renderer.root.findAll((n) => n.props.className === 'fm-empty').length, 1);
+  act(() => renderer.unmount());
+});
+
+test('a chat its app found by the words is shown, whatever its title says; new words start again', async () => {
+  const before = globalThis.fetch;
+  globalThis.fetch = (async (url: string) => ({ ok: true, json: async () => ({ more: true, found: url.endsWith('find=witness') ? ['codex_test'] : [] }) })) as unknown as typeof fetch;
+  const pause = () => act(async () => { await new Promise((done) => setTimeout(done, 350)); });
+  const { renderer, type, rowIds } = render('codex');
+  try {
+    type('witness');
+    assert.deepEqual(rowIds(), []);
+    await pause();
+    assert.deepEqual(rowIds(), ['codex_test']);
+    type('witnesses');
+    await pause();
+    assert.deepEqual(rowIds(), []);
+  } finally { act(() => renderer.unmount()); globalThis.fetch = before; }
+});
+
+test("the rail's Search gives the filter the keys, each time it is pressed and only then", () => {
+  let focused = 0;
+  pickHome(ORCA_HOME);
+  const panel = (asked: number) => <OrcaPanel tree={TREE} error={null} selectedId={null} onSelect={() => {}} filterAsked={asked} />;
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(panel(0), { createNodeMock: (element) => element.type === 'input' ? { focus: () => { focused += 1; } } : null });
+  });
+  assert.equal(focused, 0);
+  for (const asked of [1, 1, 0, 2]) act(() => renderer.update(panel(asked)));
+  assert.equal(focused, 2);
+  act(() => renderer.unmount());
 });

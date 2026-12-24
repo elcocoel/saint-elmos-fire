@@ -1,17 +1,19 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseButton } from '@elmo/ui/CloseButton';
-import { useCompanionValue } from '@elmo/orca-client/companion-projection';
-import { allChats, type OrcaTree } from '@elmo/orca-client/orca-tree';
-import { reasonForPeople } from '@elmo/orca-client/request-error';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import type { HomeSectionViewProps } from './HomeSections';
-import { readField, relativeAge, type ListCommand, type Tone } from './list-with-details';
+import { ListCommandForm } from './ListCommandForm';
+import { readField, relativeAge, type BoundListAction, type FormArguments, type ListActionForm, type ListCommand, type Tone } from './list-with-details';
 import { commandCatalogue } from './command-catalogue';
+import { postCommand, refusal } from './view-command';
+import { useListingChanges } from './listing-changes';
+import { PanelHead } from './PanelHead';
+import { SectionPageHead } from './SectionPage';
 import { WorldCommandConfirm } from './WorldCommandConfirm';
-import { TreeGlyph, TreeHeader, TreeMenu, TreeNodes, TreeNotice, TreeQuery, TreePicker, TreeTool, treeMenuAt,
+import { TreeGlyph, TreeHeader, TreeMenu, TreeNodes, TreeNotice, TreeQuery, TreePicker, TreeTool, TreeTools, treeMenuAt,
   type TreeMenuState, type TreeQuerySpec, type TreeToolSpec } from './TreeView';
 import { actionsAt, matchesTreeNode, projectTree, treeRows, type TreeActionSpec, type TreeIcon,
   type TreePredicate, type TreeStates, type TreeWorldNode } from './tree';
@@ -22,7 +24,8 @@ type Actions = TreeActionSpec & {
   inline?: boolean;
   arguments?: Record<string, { field: string } | { literal: string | number | boolean }>;
   resultChat?: string;
-  form?: { argument: string; label: string; submit: string };
+  /** Asked in the same dialog as a list's (Orca's New worktree). */
+  form?: ListActionForm;
   /** The command is given its folder by Fire's own Add a project dialog, the same one for every app. */
   dialog?: 'add-project';
 };
@@ -51,53 +54,19 @@ export type WorldTreeDescription = {
   };
   nodes: Record<string, Rule>;
   actions: Actions[];
-  open?: { action: string } & ({ placement: 'center' | 'side'; title: string;
+  /** `file`: the row is a file, and opens in the window's own file viewer: `path` is its field, whole or inside the
+   *  root's folder (`folder`, the root's field). It asks the app nothing. */
+  open?: { placement: 'file'; slots: string[]; path: string; folder?: string } | { action: string } & ({ placement: 'center' | 'side'; title: string;
     collection: string; text: string; type: string; empty: string; markText?: boolean } | { placement: 'workspace'; resultChat?: string }
     | { placement: 'chat' });
   states: TreeStates & { actionFailed: string };
 };
 type Bound = { binding: Actions; target?: TreeWorldNode['ref']; arguments: Fields; confirm: boolean };
 
-/** What the app or the engine said, when it is a plain line a person can use. */
-class Reason extends Error {}
-
 async function json<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
   if (!response.ok) throw new Error('Unavailable');
   return response.json();
-}
-
-/** Which chats and projects an app's tree holds, and how many older ones it leaves out: the same words while a chat only works
- *  on or moves up. */
-const listings = new WeakMap<OrcaTree, string>();
-function listingOf(tree: OrcaTree | undefined): string {
-  if (!tree) return '';
-  let known = listings.get(tree);
-  if (known === undefined) {
-    known = [...tree.projects.map(project => project.id), ...allChats(tree).map(chat => chat.sessionId)].sort().join('\n') + `\n${tree.more ?? 0}`;
-    listings.set(tree, known);
-  }
-  return known;
-}
-
-/** The shortest time between two readings of a list; a slow reading is followed by ten times its own length. */
-const READ_AGAIN_MS = 2_000;
-
-/** Counts up when the app's list has changed. An app is connected before its chats and projects are read, which can take a
- *  minute: a section that is open meanwhile fills as they come. */
-function useListingChanges(home: string, busyMs: { readonly current: number }): number {
-  const listing = useCompanionValue(snapshot => listingOf(snapshot?.trees[home]));
-  const [seen, setSeen] = useState({ listing, count: 0 });
-  const last = useRef(0);
-  useEffect(() => {
-    if (listing === seen.listing) return;
-    const timer = setTimeout(() => {
-      last.current = Date.now();
-      setSeen(was => ({ listing, count: was.count + 1 }));
-    }, Math.max(0, last.current + Math.max(READ_AGAIN_MS, busyMs.current * 10) - Date.now()));
-    return () => clearTimeout(timer);
-  }, [listing, seen, busyMs]);
-  return seen.count;
 }
 
 function useWorldRows(home: string, kind: string | undefined, scope?: [string, string], revision = 0, changes = 0,
@@ -145,14 +114,17 @@ function bind(spec: WorldTreeDescription, binding: Actions, catalog: readonly Li
 }
 
 const defaultRule: Rule = {};
+const inFolder = (folder: string, path: string) => `${folder.replace(/[\\/]+$/, '')}/${path}`;
 const read = (node: TreeWorldNode, field: string) => String(readField(node.entity, field) ?? '');
 const noRows: TreeWorldNode[] = [];
 
-export function WorldTreeView({ home, workspace, chatId, centerDetail, description,
-  onActivateWorkspace, onOpenChat, onCloseSection, refreshSectionTree, startWorkspace }: HomeSectionViewProps & {
+export function WorldTreeView({ home, workspace, chatId, centerDetail, page, description,
+  onActivateWorkspace, onOpenChat, onOpenFile, onCloseSection, refreshSectionTree, startWorkspace }: HomeSectionViewProps & {
   description: WorldTreeDescription;
 }) {
-  const { source, header, nodes, states, actions, open } = description;
+  const { source, header, nodes, states, actions } = description;
+  const file = description.open?.placement === 'file' ? description.open : undefined;
+  const open = description.open?.placement === 'file' ? undefined : description.open;
   const lifecycle = useChatLifecycle();
   const rootPicker = header.root;
   const [revision, setRevision] = useState(0);
@@ -164,8 +136,7 @@ export function WorldTreeView({ home, workspace, chatId, centerDetail, descripti
   const [menu, setMenu] = useState<TreeMenuState | null>(null);
   const [notice, setNotice] = useState('');
   const [pending, setPending] = useState<{ action: Bound; trigger: HTMLButtonElement; title?: string }>();
-  const [form, setForm] = useState<Bound>();
-  const [value, setValue] = useState('');
+  const [form, setForm] = useState<{ action: Bound; trigger: HTMLButtonElement }>();
   const [detail, setDetail] = useState<{ root: string; key: string; title: string; entries?: Fields[] }>();
   const request = useRef<AbortController>();
   const writing = useRef(false);
@@ -246,7 +217,7 @@ export function WorldTreeView({ home, workspace, chatId, centerDetail, descripti
     setNotice('');
   };
 
-  const run = async (action: Bound, node?: TreeWorldNode, value?: string) => {
+  const run = async (action: Bound, node?: TreeWorldNode) => {
     setNotice('');
     const shouldOpen = open && action.binding.id === open.action && node;
     const previewOpen = hasPreview && shouldOpen;
@@ -259,32 +230,26 @@ export function WorldTreeView({ home, workspace, chatId, centerDetail, descripti
       writing.current = true;
       setBusy(true);
     }
-    const args = action.binding.form ? { ...action.arguments, [action.binding.form.argument]: value } : action.arguments;
     const selected = previewOpen ? { root: rootId, key: keyOf(previewOpen), title: titleOf(previewOpen) } : undefined;
     if (selected) setDetail(selected);
     try {
-      const response = await fetch('/api/commands', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
-        body: JSON.stringify({ operation: 'invoke', action: action.binding.command, target: action.target, arguments: args }),
-      });
-      const reply = await response.json() as { ok: boolean; message?: unknown; result?: { view?: Fields } };
+      const view = await postCommand<Fields>({ operation: 'invoke', action: action.binding.command, target: action.target, arguments: action.arguments }, controller.signal);
       if (controller.signal.aborted) return;
-      if (!response.ok || !reply.ok) throw new Reason(reasonForPeople(reply.message) ?? '');
       if (shouldOpen && open?.placement === 'workspace') {
         if (action.target?.kind !== 'workspace') throw new Error('Unavailable');
         onActivateWorkspace(action.target.id);
         void refreshSectionTree?.();
-        const chat = readField(reply.result?.view, open.resultChat);
+        const chat = readField(view, open.resultChat);
         if (typeof chat === 'string' && chat) onOpenChat(chat);
         onCloseSection?.();
       } else if (action.binding.resultChat || shouldOpen && open?.placement === 'chat') {
-        const chat = action.binding.resultChat ? readField(reply.result?.view, action.binding.resultChat) : action.target?.id;
+        const chat = action.binding.resultChat ? readField(view, action.binding.resultChat) : action.target?.id;
         if (typeof chat !== 'string' || !chat) throw new Error('Unavailable');
         await refreshSectionTree?.();
         onOpenChat(chat);
         setRevision(value => value + 1);
       } else if (selected && (open?.placement === 'center' || open?.placement === 'side')) {
-        const records = reply.result?.view?.[open.collection];
+        const records = view?.[open.collection];
         if (!Array.isArray(records)) throw new Error('Unavailable');
         setDetail({ ...selected, entries: records.filter(row => row && typeof row === 'object') });
       } else {
@@ -292,7 +257,7 @@ export function WorldTreeView({ home, workspace, chatId, centerDetail, descripti
       }
     } catch (error) {
       if (!controller.signal.aborted) {
-        setNotice(error instanceof Reason && error.message || states.actionFailed.replace('{app}', () => home.name));
+        setNotice(refusal(error, states.actionFailed.replace('{app}', () => home.name)));
         if (selected) setDetail(undefined);
       }
     } finally {
@@ -307,9 +272,22 @@ export function WorldTreeView({ home, workspace, chatId, centerDetail, descripti
     if (action.binding.dialog) {
       setNotice('');
       lifecycle?.startIn({ worktreeId: '', name: '', path: null, app: home.id, onlyAdd: () => setRevision(value => value + 1) });
-    } else if (action.binding.form) { setValue(''); setForm(action); }
+    } else if (action.binding.form) setForm({ action, trigger });
     else if (action.confirm) setPending({ action, trigger, title: node ? read(node, source.title) : undefined });
     else void run(action, node);
+  };
+  const closeForm = () => { setForm(undefined); form?.trigger.focus(); };
+  /** What the app refuses is said in the form, which stays open with what was typed. */
+  const submitForm = async (args: FormArguments) => {
+    if (!form || writing.current) return;
+    const { binding, target, arguments: bound } = form.action;
+    writing.current = true;
+    try {
+      await postCommand({ operation: 'invoke', action: binding.command, target, arguments: { ...bound, ...args } });
+      closeForm();
+      setNotice('');
+      setRevision(value => value + 1);
+    } finally { writing.current = false; }
   };
   const create = actionsAt(actions, 'header', (binding) => bind(description, binding, catalogue, root, undefined, workspace?.id ?? startWorkspace));
   const tools = [...header.tools, ...create.flatMap(({ binding }) => binding.icon ? [
@@ -330,32 +308,40 @@ export function WorldTreeView({ home, workspace, chatId, centerDetail, descripti
     }) : <TreeNotice>{open.empty}</TreeNotice> : <TreeNotice status>{states.loading}</TreeNotice>}
   </section>;
 
-  return <div className="fm-explorer fm-world-tree">
-    <TreeHeader title={root && rootPicker && header.summary ? read(root, rootPicker.field) || header.title : header.title}
-      subtitle={root && header.summary && snapshot ? `${members.length.toLocaleString()} ${members.length === 1 ? header.summary.one : header.summary.other}` : undefined}
-      tools={tools} disabled={id => id === 'collapse' ? !opened.length : busy && id !== 'refresh'} run={(id, event) => {
+  const headTitle = root && rootPicker && header.summary ? read(root, rootPicker.field) || header.title : header.title;
+  const headCount = root && header.summary && snapshot ? `${members.length.toLocaleString()} ${members.length === 1 ? header.summary.one : header.summary.other}` : undefined;
+  const headTools = {
+    tools, disabled: (id: string) => id === 'collapse' ? !opened.length : busy && id !== 'refresh', run: (id: string, event: MouseEvent<HTMLButtonElement>) => {
       if (id === 'refresh') setRevision(value => value + 1);
       else if (id === 'collapse') setFolds(current => ({ ...current, [rootId]: Object.fromEntries(keys.map(key => [key, false])) }));
       else {
         const action = create.find(action => action.binding.id === id);
         if (action) activate(action, event.currentTarget);
       }
-    }} />
+    },
+  };
+
+  // What pressing a row does: open its file, run the tree's own action, or fold it. With none of these it is no button.
+  const fileOf = (node: TreeWorldNode) => file?.slots.includes(typeOf(node)) && read(node, file.path) || '';
+  const actionOf = (node: TreeWorldNode) => {
+    const binding = open && actions.find(item => item.id === open.action && item.slots.includes(typeOf(node)));
+    return binding && bind(description, binding, catalogue, root, node);
+  };
+
+  return <div className="fm-explorer fm-world-tree" data-page={page || undefined}>
+    {page ? <SectionPageHead title={headTitle} count={headCount} onClose={onCloseSection}><TreeTools {...headTools} /></SectionPageHead>
+      : <PanelHead home={home} title={headTitle} note={headCount} own={<TreeHeader title={headTitle} subtitle={headCount} {...headTools} />}>
+        <TreeTools {...headTools} />
+      </PanelHead>}
     {rootPicker && !rootPicker.fixed && !!roots?.length && <TreePicker label={rootPicker.label} value={rootId} choices={roots.map(row => ({
       value: row.ref.id, label: read(row, rootPicker.field) || rootPicker.label,
     }))} onChange={value => { setRootChoice(value); setQuery(''); reset(); }} />}
     {header.query && <TreeQuery modes={[header.query]} mode={header.query} input={input} value={query} onChange={setQuery} />}
     {header.filter && <TreePicker label={header.filter.label} value={mode} onChange={setMode}
       choices={header.filter.modes.map(item => ({ value: item.id, label: item.label }))} />}
-    {form?.binding.form && <form className="fm-explorer-edit" onSubmit={event => {
-      event.preventDefault();
-      if (!value.trim()) return;
-      setForm(undefined);
-      void run(form, undefined, value.trim());
-    }}><label>{form.binding.form.label}<input autoFocus value={value} onChange={event => setValue(event.target.value)} /></label>
-      <button className="fm-overlay-control" type="submit" disabled={!value.trim()}>{form.binding.form.submit}</button>
-      <CloseButton small onClose={() => setForm(undefined)} />
-    </form>}
+    {form?.action.binding.form && <ListCommandForm home={home.id} form={form.action.binding.form} label={form.action.binding.label}
+      boundArguments={form.action.arguments as BoundListAction['arguments']} target={form.action.target} unavailable={states.unavailable}
+      failure={states.actionFailed.replace('{app}', () => home.name)} onClose={closeForm} onSubmit={submitForm} />}
     {notice && <TreeNotice status>{notice}</TreeNotice>}
     <div className="fm-explorer-list" role="tree" aria-label={header.title}>
       {status && <TreeNotice status>{status}</TreeNotice>}
@@ -379,6 +365,7 @@ export function WorldTreeView({ home, workspace, chatId, centerDetail, descripti
           captionMark: mark ? source.mark?.label : undefined,
           onPath: source.active ? !!readField(node.entity, source.active) : undefined,
           current: source.current ? !!readField(node.entity, source.current) : undefined,
+          still: !row.branch && !fileOf(node) && !actionOf(node),
           selected: key === activeKey || Boolean(chatId && source.chat && read(node, source.chat) === chatId),
           indent: source.indent ? indentation.get(key) : undefined,
           actions: inline.length ? inline.map(action => <TreeTool key={action.binding.id}
@@ -387,8 +374,9 @@ export function WorldTreeView({ home, workspace, chatId, centerDetail, descripti
           </TreeTool>) : undefined,
         };
       }} choose={({ node, branch, key }, event) => {
-        const binding = open && actions.find(item => item.id === open.action && item.slots.includes(typeOf(node)));
-        const action = binding && bind(description, binding, catalogue, root, node);
+        const path = fileOf(node);
+        if (file && path) { onOpenFile?.(file.folder && root ? inFolder(read(root, file.folder), path) : path); return; }
+        const action = actionOf(node);
         if (action) activate(action, event.currentTarget, node);
         else if (branch) toggle(key);
       }} onMenu={({ node }, event) => {
@@ -403,6 +391,6 @@ export function WorldTreeView({ home, workspace, chatId, centerDetail, descripti
     {menu && <TreeMenu menu={menu} close={() => setMenu(null)} />}
     {pending && <WorldCommandConfirm pending={{ ...pending, action: pending.action.binding }}
       onClose={() => setPending(undefined)} onConfirm={() => { setPending(undefined); void run(pending.action); }} />}
-    {preview && (open?.placement === 'center' ? centerDetail && createPortal(preview, centerDetail) : preview)}
+    {preview && (open?.placement === 'center' && centerDetail !== undefined ? centerDetail && createPortal(preview, centerDetail) : preview)}
   </div>;
 }

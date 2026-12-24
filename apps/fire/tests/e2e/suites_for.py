@@ -68,11 +68,12 @@ SUITES: dict[str, Suite] = {
     "agency": Suite("apps/fire/tests/e2e/test_agency.py", "Agent Agency: an agent operates the window (surface)"),
     "mcp-confirm": Suite("apps/fire/tests/e2e/test_mcp_confirm.py", "MCP confirmations name the server and destination alongside the configuration scope"),
     "spacing": Suite("apps/fire/tests/e2e/test_spacing_rhythm.py", "every repeated layout keeps its rhythm: Settings, menus, windows, side panel, first run, bot page, file list, in Chromium and WebKit, light and dark"),
-    "settings-ownership": Suite("apps/fire/tests/e2e/test_settings_ownership.py", "Settings uses setup's surface and controls, keeps its frame, and names the owner"),
+    "settings-ownership": Suite("apps/fire/tests/e2e/test_settings_ownership.py", "Settings uses setup's surface and controls, keeps its frame, and names the owner; every settings screen (Fire's, each app's, a bot's) is drawn alike, wide and on a phone"),
     "updating-line": Suite("apps/fire/tests/e2e/test_updating_line.py", "applying an update: one line, \"Updating, back in a moment\", in the window's centre until the new page; a failed apply gives way to its error; in Chromium and WebKit, light and dark (toy app, no tokens)"),
     "opening": Suite("apps/fire/tests/e2e/test_opening.py", "Fire opens on its splash until the chat on screen works: nothing connected, an app and Orca that take 15 s, two apps, one that can't, one that never answers, one that drops and returns (a stand-in shell, toy apps, no tokens)"),
     "splash-dots": Suite("apps/fire/tests/e2e/test_splash_dots.py", "the launch screen's three dots while Fire waits: on \"Starting\" and \"Connecting to …\" only, centred with the words, which stand still; none with a share, an error or buttons; still with reduced motion; in Chromium and WebKit, wide and narrow, light and dark (no engine, no tokens)"),
     "splash-art": Suite("apps/fire/tests/e2e/test_splash_art.py", "the launch screen's eight prints: the theme's accent where the ink is, the theme's background where a print is clear, the two files adding up to the print; in Chromium and WebKit, every theme, light and dark (no engine, no tokens)"),
+    "older-chats": Suite("apps/fire/tests/e2e/test_older_chats_page.py", "an app with 100,000 old chats on the real page: the newest first, older ones on a scroll, one found by its words, and it is a chat like any other (made-up apps, no tokens)"),
     "no-orca": Suite("apps/fire/tests/e2e/test_no_orca.py", "Fire without Orca: starts clean, another app's chat works (toy app, no tokens)"),
     "plain-setup": Suite("apps/fire/tests/e2e/test_plain_setup.py", "alpha's one setup page: apps found, a sign-in, none found, connecting, connected; then Connect and Done on a fresh install: no chat, no message, the microphone off (toy app, no tokens)"),
     "themes": Suite("apps/fire/tests/e2e/test_themes.py", "the themes the user makes: a theme made, made metallic and undone in Fire and seen in another app's door; a hundred chats started and laid out, one undo (toy app, no tokens)"),
@@ -110,7 +111,11 @@ SUITES: dict[str, Suite] = {
     "plan-prompt": Suite("apps/fire/tests/e2e/test_plan_prompt.py", "`/plan <prompt>` typed in Fire's composer on a scratch Orca's Codex chat: Orca sets the chat's mode to Plan, then the prompt alone is sent (never the /plan word); /plan and /default alone set the mode and send nothing"),
     "command-dot": Suite("apps/fire/tests/e2e/test_command_dot.py", "a scratch Orca's Codex chat with two background commands running: each command row holds Orca's still dot in the working colour, never a spinner"),
     "context-usage": Suite("apps/fire/tests/e2e/test_context_usage.py", "a scratch Orca's Codex chat after a reply: the composer's wheel and its card say what Orca's own selector and words say on the facts Orca sent"),
-    "same-as-orca": Suite("apps/fire/tests/e2e/test_same_as_orca.py", "the same script (a question, a file change, an approval, a command's output, the context numbers, a stop) in a scratch Orca's Codex chat and in one of Codex connected directly: the page shows the same in both, so a feature that reaches Orca's chats only fails"),
+    "message-box-row": Suite("apps/fire/tests/e2e/test_message_box_row_page.py", "the message box's control row for every app Fire connects (recordings of the real apps, found by themselves): a new chat, after a turn, during one, an old chat, at every step of the ladder; each setting an app sends in its place, equal spaces, the context ring with model and effort as one piece; the rows of all apps in one picture (no Orca, no tokens)"),
+    "app-behaviours": Suite("apps/fire/tests/e2e/test_app_behaviours_page.py", "Fire's own behaviours in a chat of every app Fire connects (recordings of the real apps, found by themselves), as a user sees and presses them: find in the chat, older messages too; a picture the agent can't see, offered as one it can; the app's own / list; Go to File and @file; copying and folding messages; the dot for a reply not heard yet (no Orca, no tokens, no sound)"),
+    "same-as-orca": Suite("apps/fire/tests/e2e/test_same_as_orca.py", "the same script (a question, a file change, approvals, a command's output, the context, the order, words into a running turn, the / list, effort, a stop, the chat opened again) in a scratch Orca's Codex chat and in one of Codex, OpenCode, Hermes, Copilot and Gemini CLI connected directly (recordings of the real apps): every behaviour an app's features.json calls yes looks as it does through Orca, also in its old chat after a restart"),
+    "orca-screens": Suite("apps/fire/tests/e2e/test_orca_screens.py", "Orca's Tasks, Artifacts, Skills, Automations and Agent dashboard: each opened from its place, everything it does, left each way, reloaded; wide, narrow and as a phone (made-up Orca data, no Orca, no tokens)"),
+    "strips": Suite("apps/fire/tests/e2e/test_strips.py", "every app's window, and an app with forty pages: the logos in one place and whole, also in a low window; every page opens from its strip or from Settings, and in Settings' search; wide, low, narrow and as a phone (made-up apps, no tokens)"),
     "chat-history": Suite("apps/fire/tests/e2e/test_chat_history.py", "a scratch Orca: Settings › Orca › Agents' chat history row and its writes, the large-history notice, a real Free up space answered by Orca, every agent press refused"),
     "account-switch": Suite("apps/fire/tests/e2e/test_account_switch.py", "Orca's switching line on a scratch Orca's Codex chat whose turn hits Codex's usage limit: its bar and limit row as before; while Orca's status holds the turn for another saved account (stood in on the page's stream socket: a scratch Orca has no saved accounts), Orca's line in its place, no bar, no limit row, no continue row; a hold on another turn changes nothing; the turn as before once the hold ends"),
     "worker-chip": Suite("apps/fire/tests/e2e/test_worker_chip.py", "the worker chip and the workers' prompts on a scratch Orca's coordinator: workers in every state, two background commands, the chip, its rows and the approval card equal to Orca 1.4.309's own code; an agent's press of Allow, Clear or Stop refused with nothing sent; the user's Deny, Clear and Stop reach Orca (its own new scratch Orca chat each run)"),
@@ -176,7 +181,8 @@ RULES: list[tuple[tuple[str, ...], object]] = [
     # its edges' contract with the page: the corner it hands the page and the tokens its band reads
     (("apps/ios/Sources/PadEdges.swift",), {"ipad-edges": ()}),
     (("apps/ios/*",), {}),
-    (("apps/fire/tests/e2e/*composer_block*",), {"composer-block": ()}),
+    (("apps/fire/tests/e2e/*composer_block*", "apps/fire/tests/e2e/composer_row.mjs"), {"composer-block": ()}),
+    (("apps/fire/tests/e2e/*message_box_row*", "apps/fire/tests/e2e/*app_behaviours*", "apps/fire/tests/e2e/app_chats.mjs"), {}),
     (("apps/fire/tests/e2e/test_walk.py", "apps/fire/tests/e2e/walk_world.py", "tools/ui-gate/walk.mjs", "tools/ui-gate/still.mjs", "tools/ui-gate/walk-baselines/*"),
      {"walk": ()}),
     (("apps/fire/tests/e2e/test_perf.py", "apps/fire/tests/e2e/perf_world.py", "tools/ui-gate/perf.mjs", "tools/ui-gate/perf_seed.py"),
@@ -200,10 +206,14 @@ RULES: list[tuple[tuple[str, ...], object]] = [
     (("apps/fire/tests/e2e/*mcp_confirm*",), {"mcp-confirm": ()}),
     (("apps/fire/tests/e2e/*settings_ownership*", "apps/fire/tests/e2e/*settings_loading*", "packages/fire-floor/src/appearance/FireSettings.tsx",
       "packages/fire-floor/src/appearance/AppThemeSettings.tsx", "packages/fire-floor/src/appearance/app-settings.ts",
-      "packages/fire-floor/src/appearance/settings-organization.ts", "packages/ui/src/SettingsPage.tsx",
-      "packages/first-run/src/FirstRunPanel.tsx", "packages/side-pane/src/SettingsFormView.tsx"), {"settings-ownership": ()}),
+      "packages/fire-floor/src/appearance/settings-organization.ts", "packages/ui/src/settings/*", "apps/fire/tests/e2e/*settings_standard*",
+      "packages/first-run/src/FirstRunPanel.tsx", "packages/side-pane/src/SettingsFormView.tsx", "packages/side-pane/src/SettingsFieldRow.tsx",
+      "packages/side-pane/src/settings-form.css", "packages/side-pane/src/bot-page/settings/*"), {"settings-ownership": ()}),
     (("apps/fire/tests/e2e/*no_orca*", "apps/fire/tests/e2e/layers_e2e.mjs"), {"no-orca": (), "phone-wobble": ()}),
     (("apps/fire/tests/e2e/*phone_wobble*",), {"phone-wobble": ()}),
+    # Old chats, however many: what reads them in batches, and what asks for more.
+    (("apps/fire/tests/e2e/*older_chats*", "engine/saint_elmo_kit/chat_list.py", "engine/saint_elmo_kit/chat_files.py",
+      "packages/orca-client/src/older-chats.ts"), {"older-chats": (), "fire-e2e": ("load",), APP_DOOR: (), APP_CHAT: ()}),
     # Fire's splash at a start: what the engine and the page tell the shell, and the shells' own page and probe.
     (("apps/fire/tests/e2e/*opening*", "engine/fire_engine/opening.py", "packages/fire-floor/src/opening.ts",
       "apps/mac/Resources/fire-splash/*"), {"opening": ()}),
@@ -555,8 +565,9 @@ CONTEXT_USAGE_CODE = ("apps/fire/tests/e2e/*context_usage*", "packages/orca-chat
 
 #: The same-as-orca suite runs for a change to what a chat's cards and rows are drawn from, in Orca's chats or another app's.
 SAME_AS_ORCA_CODE = ("apps/fire/tests/e2e/*same_as_orca*", "engine/connections/*", "engine/saint_elmo_kit/*",
-                     "engine/fire_engine/homes/*", "engine/fire_engine/world_home.py", "engine/fire_engine/acp_home.py",
-                     "engine/fire_engine/orca_requests.py", "engine/fire_engine/orca_chat.py", "engine/fire_engine/lane.py",
+                     "engine/fire_engine/homes/*", "engine/fire_engine/world_home.py", "engine/fire_engine/acp_*.py",
+                     "engine/fire_engine/connection_features.py", "engine/tests/real_acp_apps.py", "engine/tests/recordings/*",
+                     "engine/tests/fake_apps/*acp*.py", "engine/tests/fake_apps/*gateway*.py", "engine/tests/fake_apps/made_up_model.py", "engine/fire_engine/orca_requests.py", "engine/fire_engine/orca_chat.py", "engine/fire_engine/lane.py",
                      "engine/tests/fake_apps/scratch_codex.py", "packages/orca-client/src/*",
                      "packages/composer-voice/src/ChatFloor.tsx", "packages/composer-voice/src/WatchedPaneState.tsx",
                      "packages/transcript/src/OrcaConversationTranscript.tsx",
@@ -571,6 +582,33 @@ CHAT_HISTORY_CODE = ("apps/fire/tests/e2e/*chat_history*", "packages/orca-chat/s
                      "packages/orca-client/src/chat-history.ts", "packages/fire-floor/src/appearance/OrcaChatHistorySetting.tsx",
                      "packages/fire-floor/src/notifications/*chat-history*", "packages/fire-floor/src/notifications/OrcaChatHistoryNotice.tsx",
                      "engine/fire_engine/orca_chat_history.py", "packages/side-pane/src/SettingsFormView.tsx")
+
+
+#: The orca-screens suite runs for a change to a page over the chats, the forms it is made of, or what they ask of Orca.
+ORCA_SCREENS_CODE = ("apps/fire/tests/e2e/*orca_screens*", "tools/orca-parity/fire_engine.py", "tools/orca-parity/make_worlds.ts",
+                     "packages/side-pane/src/SectionPage.tsx", "packages/side-pane/src/section-page.css", "packages/side-pane/src/leave-page.ts",
+                     "packages/side-pane/src/HomeSections.tsx", "packages/side-pane/src/CompanionShell.tsx",
+                     "packages/side-pane/src/List*.tsx", "packages/side-pane/src/list-with-details.ts",
+                     "packages/side-pane/src/BoardView.tsx", "packages/side-pane/src/board.*", "packages/side-pane/src/view-command.ts",
+                     "packages/fire-floor/src/orca-rail-views.tsx", "packages/fire-floor/src/pane-census.ts",
+                     "packages/saint-elmo-contract/world/homes/orca/*", "packages/saint-elmo-contract/world/families/automations.json",
+                     "engine/fire_engine/orca_pages.py", "engine/fire_engine/orca_integrations.py", "engine/fire_engine/orca_screen_settings.py",
+                     "engine/fire_engine/home_sections.py", "engine/fire_engine/rail_preferences.py")
+
+
+#: The strips suite runs for a change to where an app's pages stand: what the apps declare, the rule, the strips, Settings.
+STRIPS_CODE = ("apps/fire/tests/e2e/*strips*", "engine/connections/*/sections.json", "engine/connections/*/world.py",
+               "engine/connections/claude-code/claude_world.py", "engine/fire_engine/home_sections.py", "engine/fire_engine/rail_preferences.py",
+               "packages/side-pane/src/section-places.ts", "packages/side-pane/src/CompanionShell.tsx", "packages/side-pane/src/HomeSections.tsx",
+               "packages/side-pane/src/shell.css", "packages/fire-floor/src/appearance/FireSettings.tsx", "packages/fire-floor/src/orca-rail-views.tsx")
+
+
+def _strips(path: str) -> bool:
+    return any(fnmatch.fnmatchcase(path, glob) for glob in STRIPS_CODE)
+
+
+def _orca_screens(path: str) -> bool:
+    return any(fnmatch.fnmatchcase(path, glob) for glob in ORCA_SCREENS_CODE)
 
 
 def _chat_histories(path: str) -> bool:
@@ -590,6 +628,37 @@ def _command_dots(path: str) -> bool:
 
 def _context_usages(path: str) -> bool:
     return any(fnmatch.fnmatchcase(path, glob) for glob in CONTEXT_USAGE_CODE)
+
+
+#: The message box row's check runs for a change to what fills the row or draws it.
+MESSAGE_BOX_ROW_CODE = ("apps/fire/tests/e2e/*message_box_row*", "apps/fire/tests/e2e/composer_row.mjs", "apps/fire/tests/e2e/app_chats.mjs",
+                        "engine/tests/every_connection.py", "engine/tests/message_box_row.json", "engine/tests/real_acp_apps.py",
+                        "engine/tests/recordings/*", "engine/connections/*", "engine/fire_engine/acp_*.py", "engine/fire_engine/homes/chat.py",
+                        "engine/fire_engine/connection_features.py", "packages/composer-voice/src/ComposerFit.tsx",
+                        "packages/composer-voice/src/composer-fit.css", "packages/composer-voice/src/ChatVoicePicker.tsx",
+                        "packages/transcript/src/orca/components/native-chat/Chat*Picker.tsx",
+                        "packages/transcript/src/orca/components/native-chat/ChatContextUsage.tsx")
+
+
+def _message_box_rows(path: str) -> bool:
+    return any(fnmatch.fnmatchcase(path, glob) for glob in MESSAGE_BOX_ROW_CODE)
+
+
+#: Every app's check of Fire's own behaviours runs for a change to one of them, or to what an app's chat gives them.
+APP_BEHAVIOURS_CODE = ("apps/fire/tests/e2e/*app_behaviours*", "apps/fire/tests/e2e/app_chats.mjs", "engine/tests/every_connection.py",
+                       "engine/tests/app_behaviours.json", "engine/tests/real_acp_apps.py", "engine/tests/recordings/*", "engine/connections/*",
+                       "engine/fire_engine/acp_*.py", "engine/fire_engine/homes/*.py", "packages/side-pane/src/ChatFindBar.tsx",
+                       "packages/side-pane/src/ChatNavigator.tsx", "engine/fire_engine/attachment_*.py", "packages/composer-voice/src/ComposerAttachments.tsx",
+                       "packages/composer-voice/src/attachment-convert.ts", "packages/composer-voice/src/ConvertOfferCard.tsx",
+                       "packages/composer-voice/src/LiveChatControls.tsx", "engine/fire_engine/orca_requests.py",
+                       "engine/fire_engine/file_discovery.py", "engine/saint_elmo_kit/find_text.py", "packages/files/src/File[MP]*.tsx",
+                       "engine/fire_engine/heard.py", "engine/fire_engine/companion_projection.py", "apps/fire/tests/e2e/made_up_voice_engine.py",
+                       "packages/transcript/src/orca/components/native-chat/MessageActions.tsx", "packages/side-pane/src/PaneTabMarks.tsx",
+                       "packages/transcript/src/OrcaConversationTranscript.tsx")
+
+
+def _app_behaviours(path: str) -> bool:
+    return any(fnmatch.fnmatchcase(path, glob) for glob in APP_BEHAVIOURS_CODE)
 
 
 def _same_as_orcas(path: str) -> bool:
@@ -782,9 +851,21 @@ def plan(files: list[str], *, everything: bool = False) -> Plan:
         if _context_usages(path) and "context-usage" not in picked.suites:
             take({"context-usage": ()})
             picked.reasons.append(f"{path}: the composer's context readout (Orca's selector, its words, its card)")
+        if _message_box_rows(path) and "message-box-row" not in picked.suites:
+            take({"message-box-row": ()})
+            picked.reasons.append(f"{path}: the message box's control row, for every app")
+        if _app_behaviours(path) and "app-behaviours" not in picked.suites:
+            take({"app-behaviours": ()})
+            picked.reasons.append(f"{path}: Fire's own behaviours, for every app")
         if _same_as_orcas(path) and "same-as-orca" not in picked.suites:
             take({"same-as-orca": ()})
             picked.reasons.append(f"{path}: an app connected on its own shows what it shows through Orca")
+        if _orca_screens(path) and "orca-screens" not in picked.suites:
+            take({"orca-screens": ()})
+            picked.reasons.append(f"{path}: Orca's five pages over the chats (their forms, their data, their way in and back)")
+        if _strips(path) and "strips" not in picked.suites:
+            take({"strips": ()})
+            picked.reasons.append(f"{path}: where each app's pages stand (the strips, Settings)")
         if _chat_histories(path) and "chat-history" not in picked.suites:
             take({"chat-history": ()})
             picked.reasons.append(f"{path}: Orca's chat history row and notice (its reads, its writes, Free up space)")

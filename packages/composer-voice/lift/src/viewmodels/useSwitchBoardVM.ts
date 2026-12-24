@@ -127,7 +127,8 @@
 //      far, so a ledger (src/dictation-claims.ts) keeps what a composer wrote and let go of (sent, edited, or its pane
 //      left) and only the words after it are handed on: to the composer, or, once the utterance's own composer is gone,
 //      to the end of its chat's draft, partial by partial. A capture that ends with no final clears the preview too
-//      (`reset`, after its session was let go): it used to stay and fill the box of every pane opened next.
+//      (`reset`, after its session was let go): it used to stay and fill the box of every pane opened next. The
+//      composer asks what a final still brings as it writes it (`untaken`): a key pressed since it came lets go of words.
 //  26. 20's one rule in every speaking mode (16 Dec): the pane's change waits for the open utterance, then `switchNow`.
 //      (a) A chat the voice was on is found again after it is left, listed or not: the page reads the list once, so
 //      leaving a chat started later found no session, took its utterance for ended and discarded it. (b) The Dictate
@@ -144,6 +145,13 @@
 //      hands it on with the words (`dictationClaims.tentative`): the composer draws that end lighter and rewrites it
 //      until the pause. A tail that was no words is taken out again. A guess is never added to the draft of a pane that
 //      was left: the one its composer leaves there is replaced by its settled words (`withLeftover`).
+//  29. The first words (24 Dec). The page says it listens from the press on; the line to the engine opens up to a second
+//      later (longer on an engine just started). The session keeps what its microphone hears meanwhile and sends it
+//      first (conversation-session.ts, `keepFirstWords`). Never Push to Talk, a chat switch (20's handoff keeps those) or
+//      a conversation opening again after a lost line (19); voice off, a mute, another mode or another chat drop it.
+//  30. A hold right after a finished dictation (24 Dec). Tapping a dictation finished turns the voice off once the engine
+//      has the last words; on a slow line that came in the middle of a Push-to-Talk hold begun meanwhile and cancelled it.
+//      The hold now takes the line over: sent, the voice stays as after any hold; cancelled, it goes off then.
 'use client';
 
 import type { DraftCompositionTarget } from '../../../src/draft-composition-target';
@@ -378,7 +386,8 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     registerEnrollmentPreparation,
   } = useVoicePreferences();
   const [shortcutDictation, setShortcutDictation] = useState(false);
-  const dictationShortcut = useRef<{ sessionKey: string; wasListening: boolean; finishing: boolean } | null>(null);
+  /** `held`, `due` (modification 30): a hold has taken this finished dictation's line; its own end of the voice came meanwhile. */
+  const dictationShortcut = useRef<{ sessionKey: string; wasListening: boolean; finishing: boolean; held?: boolean; due?: boolean } | null>(null);
   const selectedVoiceMode = draftTarget || shortcutDictation ? 'dictation' : preferredVoiceMode;
 
   // ── companion data: the Orca chats and the selected chat's mirror ─────────
@@ -808,6 +817,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
         setDictationTentative(tentative);
       }
     },
+    untaken: dictationLedger.untaken,
   }), [dictationLedger, dictationTentative, dictationUtterance, leaveDictation]);
   const voiceControlsRef = useRef<ConversationVoiceControls | null>(null);
   if (!voiceControlsRef.current) {
@@ -1890,7 +1900,9 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     setIsListening(true);
     setAgentLiveState('started');
     try {
-      await session.start({ voiceMode: voiceControls.voiceMode() });
+      // Modification 29: a chat switch's own words are the handoff's; a line that was lost keeps none (modification 19).
+      const keepFirstWords = resuming || handoffBridgeRef.current ? undefined : () => runtime.audioFocused();
+      await session.start({ voiceMode: voiceControls.voiceMode(), keepFirstWords });
       if (resumingRef.current?.session === session) {
         resumingRef.current = null;
         if (attempt === captureAttemptRef.current) setVoiceTransportNotice(endpoint, sessionKey, null);
@@ -1901,10 +1913,12 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
       }
       if (sessionKey && runtime.ownerKey() !== voiceSessionKey(endpoint, sessionKey)) {
         settleHandoffBridge(false);
+        if (keepFirstWords) session.abortMic();
         return false;
       }
       if (!runtime.audioFocused()) {
         settleHandoffBridge(false);
+        if (keepFirstWords) session.abortMic();
         return false;
       }
       const attached = micAttachAllowed() ? await session.attachMic() : false;
@@ -2052,13 +2066,16 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     if (!finalizingSession) voiceControls.setVoiceMode(selectedVoiceMode);
   }, [finalizingSession, selectedVoiceMode, voiceControls]);
 
-  const pushToTalkHoldStart = useCallback(
-    (): boolean | Promise<boolean> => !releasedHold.current && voiceControls.holdStart(),
-    [voiceControls],
-  );
+  const pushToTalkHoldStart = useCallback((): boolean | Promise<boolean> => {
+    const started = !releasedHold.current && voiceControls.holdStart();
+    // Modification 30: a finished dictation still waiting for its line: that line is this hold's now.
+    if (voiceControls.isHeld() && dictationShortcut.current?.finishing) dictationShortcut.current.held = true;
+    return started;
+  }, [voiceControls]);
   const pushToTalkCommit = useCallback((): boolean | Promise<boolean> => {
     const session = activeSession();
     if (!session || !voiceControls.isHeld()) return false;
+    if (dictationShortcut.current?.held) dictationShortcut.current = null; // modification 30: the voice stays, as after any hold
     setFinalizingSession(session);
     return new Promise(resolve => {
       const release: ReleasedHold = { session, settle: resolve };
@@ -2078,9 +2095,18 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
   }, [activeSession, finishCapture, voiceControls]);
   const pushToTalkAbort = useCallback(() => {
     voiceControls.holdAbort();
+    // Modification 30: the dictation's own end of the voice, which waited for this hold, comes now (or when it is due).
+    const finished = dictationShortcut.current;
+    if (finished?.held) {
+      finished.held = false;
+      if (finished.due) {
+        stopListening();
+        return;
+      }
+    }
     // Modification 20: a cancelled hold was the utterance a chat change waited for; the voice moves now.
     if (switchAfterUtteranceRef.current) switchNowRef.current(selectedEndpointRef.current);
-  }, [voiceControls]);
+  }, [stopListening, voiceControls]);
 
   const toggleComposerDictation = useCallback(() => {
     if (!activeSessionKey || !runtime.audioFocused() || voiceControls.isHeld() || releasedHold.current) return false;
@@ -2111,6 +2137,10 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
       const current = dictationShortcut.current;
       void session.detachMic().catch(() => {}).finally(() => {
         if (dictationShortcut.current !== current) return;
+        if (current.held) {
+          current.due = true; // modification 30
+          return;
+        }
         dictationShortcut.current = null;
         stopListening();
       });

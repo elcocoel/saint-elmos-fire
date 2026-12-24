@@ -20,9 +20,8 @@ const rowDividers = async page => page.locator('.fm-settings-page-content').eval
   content.append(probe);
   const expected = getComputedStyle(probe).borderTop;
   probe.remove();
-  const row = '.fm-setting-row, .fm-settings-row';
-  return [...content.querySelectorAll(row)].filter(element => element.getClientRects().length
-    && !element.closest('.fm-settings-inline-pickers')).flatMap(element => {
+  const row = '.fm-settings-row';
+  return [...content.querySelectorAll(row)].filter(element => element.getClientRects().length).flatMap(element => {
     const style = getComputedStyle(element);
     const afterRow = element.previousElementSibling?.matches(row);
     if (style.borderBottomWidth !== '0px' || (afterRow ? style.borderTop !== expected : style.borderTopWidth !== '0px'))
@@ -181,7 +180,7 @@ try {
     await nesting.and(panel.locator('[aria-checked="true"]')).waitFor();
     await fireNavigation.getByRole('button', { name: 'Daily use', exact: true }).click();
     await fireNavigation.getByRole('button', { name: 'Agents & tools', exact: true }).click();
-    assert.deepEqual(await settings.locator('.fm-settings-section-card > details > summary .fr-row-name').allTextContents(),
+    assert.deepEqual(await settings.locator('.fm-settings-page-card > details > summary .fr-row-name').allTextContents(),
       ['Orca', 'Other apps']);
     await settings.locator('summary').filter({ hasText: 'Orca' }).first().click();
     await nesting.and(panel.locator('[aria-checked="true"]')).waitFor();
@@ -217,7 +216,7 @@ try {
     await panel.getByRole('switch', { name: 'Show Spinner', exact: true }).waitFor();
     await panel.getByText('More settings', { exact: true }).click();
     // A map (Gemini's custom themes) is a named row whose › opens its own page in the panel, never a JSON wall.
-    assert.equal(await panel.locator('pre.fm-settings-json').count(), 0);
+    assert.equal(await panel.locator('.fm-settings-code').count(), 0);
     await panel.locator('.fm-settings-open', { hasText: 'dusk' }).click();
     await panel.locator('.fm-settings-crumbs', { hasText: 'Custom Themes' }).waitFor();
     // Every theme is a record of plain values: one table row each, its keys as the column headings.
@@ -325,7 +324,7 @@ try {
     await panel.getByText('Codex tools', { exact: true }).waitFor();
     assert.deepEqual(await panel.locator('.fm-settings-page-scroll h2').allTextContents(),
       ['Default tool selection', 'MCP servers', 'App preferences in Fire']);
-    assert.deepEqual(await panel.locator('.fm-settings-section-card > details > summary .fr-row-name').allTextContents(),
+    assert.deepEqual(await panel.locator('.fm-settings-page-card > details > summary .fr-row-name').allTextContents(),
       variant === 'codex' ? ['Other apps'] : ['Orca', 'Claude Code']);
     await search.fill('Other apps');
     if (variant === 'codex') {
@@ -399,10 +398,10 @@ try {
   assert.equal(await panel.locator('details[open] > summary').filter({ hasText: 'Other apps' }).count(), 1);
   await panel.getByText('Worktrees from other tools', { exact: true }).waitFor();
   await fireNavigation.getByRole('button', { name: 'Privacy & permissions', exact: true }).click();
-  const mic = panel.getByRole('group', { name: 'Microphone', exact: true });
+  const mic = panel.locator('[data-setting=microphone]');
   await mic.getByRole('button', { name: 'Open System Settings', exact: true }).waitFor();
   assert.equal(await panel.getByText('Check manually', { exact: true }).count(), 0);
-  const camera = panel.getByRole('group', { name: 'Camera', exact: true });
+  const camera = panel.locator('[data-setting=camera]');
   await camera.getByRole('button', { name: 'Request', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Request', exact: true }).click();
   await camera.getByText('Granted', { exact: true }).waitFor();
@@ -411,7 +410,7 @@ try {
   await fireNavigation.getByRole('button', { name: 'Appearance', exact: true }).click();
   await panel.getByRole('heading', {name:'Terminal',exact:true}).waitFor();
   // No shell offers a window material (the Mac's frost is its own setting): no row for it, even for a shell that claims one.
-  await panel.locator('.fm-terminal-look-advanced').first().locator('summary').first().click();
+  await panel.locator('.fm-settings-fold > summary', { hasText: 'Weight, spacing, cursor and panes.' }).first().click();
   assert.equal(await panel.locator('select').count(), 0);
   assert.equal(await panel.getByRole('button', { name: 'Window material', exact: true }).count(), 0);
   assert.deepEqual(await page.evaluate(() => window.__materialWrites ?? []), []);
@@ -466,7 +465,10 @@ try {
         ...[...page.querySelectorAll('.fr-row')].flatMap(row => {
           const words = row.querySelector(':scope > .fr-row-text')?.getBoundingClientRect();
           const control = row.querySelector(':scope > .fm-view-switch')?.getBoundingClientRect();
-          return words?.width && (words.width < 120 || control && control.top >= words.bottom) ? [row.textContent.slice(0, 60)] : [];
+          // A short name on one line is as wide as it is; words that wrap keep a readable width.
+          const name = row.querySelector('.fr-row-name');
+          const wraps = name && name.getClientRects().length && name.getBoundingClientRect().height > 1.5 * parseFloat(getComputedStyle(name).lineHeight);
+          return words?.width && (words.width < 120 && wraps || control && control.top >= words.bottom) ? [row.textContent.slice(0, 60)] : [];
         }),
       ];
     });

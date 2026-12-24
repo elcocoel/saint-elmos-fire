@@ -7,11 +7,12 @@
       "properties": {"job": {"type": "string", "minLength": 1}}
     },
     "Schedule": {
-      "type": "object", "required": ["profile", "name", "schedule", "prompt"], "additionalProperties": false,
+      "type": "object", "required": ["profile", "name", "frequency", "prompt"], "additionalProperties": false,
       "properties": {
         "profile": {"type": "string", "minLength": 1},
         "name": {"type": "string", "minLength": 1},
-        "schedule": {"type": "string", "minLength": 1},
+        "frequency": {"enum": ["hourly", "daily", "weekdays", "weekly", "custom"], "type": "string"},
+        "minute": {"type": "string"}, "clock": {"type": "string"}, "weekDay": {"type": "string"}, "cron": {"type": "string"},
         "prompt": {"type": "string", "minLength": 1},
         "paused": {"type": "boolean"}
       }

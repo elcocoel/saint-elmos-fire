@@ -25,6 +25,11 @@ export function homeOfId(id: string | null | undefined): string | null {
   return /^[a-z0-9][a-z0-9-]{0,31}$/.test(home) ? home : null;
 }
 
+/** The open chat, for one app's page: another app's chat says nothing about it. */
+export function chatOfApp(app: string, id: string | null | undefined): string | null {
+  return id && (homeOfId(id) ?? 'orca') === app ? id : null;
+}
+
 /** The homes' answer (GET /api/homes): what each connected one has switched on. */
 export function setOffers(homes: readonly Offered[]): void {
   const next = new Map<string, ReadonlySet<string>>();

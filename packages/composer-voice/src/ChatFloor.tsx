@@ -152,9 +152,9 @@ export function AttentionRow({ vm }: { vm: FloorViewModel }) {
   const away = unlisted !== null && !app?.connected;
   const known = app !== null;  // not yet: nothing shows, and nothing is settled
   useEffect(() => { if (away && known) setHidden(vm.error); }, [away, known, vm.error]);
-  const live = useContext(OrcaLiveContext);
-  const notify = useChatLifecycle()?.notify;
-  const copy = vm.selectedOrcaChatId && live.journals?.[vm.selectedOrcaChatId] && vm.error
+  const lifecycle = useChatLifecycle();
+  const notify = lifecycle?.notify;
+  const copy = lifecycle && vm.selectedOrcaChatId && vm.error // the window's; the HUD has the line alone
     ? <button className="fm-transcript-action" type="button" title="Copy error" aria-label="Copy error"
         onClick={async () => {
           if (!vm.error) return;
@@ -168,7 +168,9 @@ export function AttentionRow({ vm }: { vm: FloorViewModel }) {
     : undefined;
   if (!vm.error || vm.error === hidden || away) return null;
   const close = () => (vm.errorDismissible ? vm.dismissSelectedError() : setHidden(vm.error));
-  return <NoticeLine tone="error" className="fm-attention-line" onClose={close} actions={copy}>{vm.error}</NoticeLine>;
+  return <NoticeLine tone="error" className="fm-attention-line" onClose={close} actions={copy}>
+    {app ? `That chat is no longer in ${app.name}.` : vm.error}
+  </NoticeLine>;
 }
 
 /** A watched chat's feed is down: a line, hidden by its × until the next error. */
@@ -390,7 +392,7 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
         <OrcaApprovalCard key={pendingConsent.requestId} consent={pendingConsent} changes={consentChanges} onAnswer={answerConsent}
           onCancel={sessionId && pendingApproval ? async () => {
             try { await cancelRequest(sessionId, pendingApproval)(); }
-            catch (error) { notify?.(error instanceof Error ? error.message : 'Orca did not cancel this request.'); throw error; }
+            catch (error) { notify?.(error instanceof Error ? error.message : `${appNameOf(sessionId)} did not cancel this request.`); throw error; }
           } : undefined} />
       ) : null}
       <QueuedMessages vm={queueVM} />
@@ -420,7 +422,7 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
       <PaneAttentionRow error={!live && paneError?.sessionId === sessionId ? paneError.error : null} onDismiss={() => setPaneError(null)} />
       <PaneTranscript
         navigator={navigator}
-        findChat={live && journal ? sessionId ?? undefined : undefined}
+        findChat={live && lifecycle ? sessionId ?? undefined : undefined} // the window's; the HUD has no find
         items={navigator.items}
         onRewind={canRewind ? onRewind : undefined}
         loadEarlier={navigator.loadEarlier ?? laneEarlier}

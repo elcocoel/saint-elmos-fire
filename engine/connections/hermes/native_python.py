@@ -1,0 +1,54 @@
+"""The Python a Hermes from pip, pipx or uv runs on. Hermes' own installer writes a launcher that answers this itself
+(``--print-runtime-command``); a package installer writes a plain entry script, which names its Python in its first lines."""
+import asyncio
+from pathlib import Path
+import re
+import shutil
+
+# Isolated like Hermes' own launcher, so nothing in the folder or the environment gets in; `pip install --user` put
+# Hermes in the user's own packages, which that leaves out.
+PACKAGES = "import os, runpy, site, sys; site.addsitedir(site.getusersitepackages()); "
+SCRIPT = ("sys.dont_write_bytecode = True; sys.path.append(os.path.dirname(sys.argv[1])); "
+          "runpy.run_path(sys.argv[1], run_name='__main__')")
+#: `#!/path/python`, or what pip and uv write where that line would be too long or has a space: `'''exec' "/path/python" "$0"`
+NAMED = re.compile(rb"^(?:#!\s*\"?|'''exec'\s+[\"']?)([^\"'\r\n]*?python[\w.]*)", re.MULTILINE)
+#: A shell script that only starts the entry script: `exec /path/hermes "$@"`
+STARTS = re.compile(rb"^[^#\r\n]*\bexec\b[^\r\n]*?\s(?:\"(/[^\"\r\n]+/hermes)\"|(/[^\s\"']+/hermes))\s+\"\$@\"", re.MULTILINE)
+
+
+def candidates(program, follow=True):
+    """The Pythons it could be, the one the script names first."""
+    found = shutil.which(program) or program
+    script = Path(found).resolve()
+    try:
+        # An entry .exe has the same line near its end, before the packed script.
+        text = script.read_bytes()
+    except OSError:
+        text = b""
+    named = [Path(match.decode("utf-8", "replace")) for match in NAMED.findall(text[:4096] + b"\n" + text[-4096:].replace(b"#!", b"\n#!"))]
+    started = [python for quoted, plain in STARTS.findall(text[:4096])[:1] if follow
+               for python in candidates((quoted or plain).decode("utf-8", "replace"), False)]
+    beside = [folder / name for folder in (script.parent, script.parent.parent) for name in ("python3", "python", "python.exe")]
+    return list(dict.fromkeys(path for path in [*named, *started, *beside] if path.is_absolute() and path.is_file()))
+
+
+class NotFound(OSError):
+    """No Python on this machine has this Hermes in it."""
+
+
+async def runtime(program):
+    for python in await asyncio.to_thread(candidates, program):
+        child = await asyncio.create_subprocess_exec(
+            str(python), "-I", "-B", "-c", PACKAGES + "import importlib.util; sys.exit(not importlib.util.find_spec('hermes_cli'))",
+            stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+        try:
+            found = await asyncio.wait_for(child.wait(), 10) == 0
+        except TimeoutError:
+            found = False
+        finally:
+            if child.returncode is None:
+                child.kill()
+                await child.wait()
+        if found:
+            return [str(python), "-I", "-c", PACKAGES + SCRIPT]
+    raise NotFound("Fire could not find the Python this Hermes runs on.")

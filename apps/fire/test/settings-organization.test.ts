@@ -49,7 +49,7 @@ test('Orca’s unified and omitted settings never reach its pages', () => {
 const sharedNames: Record<string, string[]> = { copilot: ['Appearance'] };
 
 test('every other app with settings data gets its own pages from its own groups', () => {
-  assert.deepEqual(Object.keys(own).sort(), ['claude-code', 'codex', 'copilot', 'gemini', 'hermes', 'nod', 'opencode', 'pi']);
+  assert.deepEqual(Object.keys(own).sort(), ['claude-code', 'codex', 'copilot', 'gemini', 'goose', 'hermes', 'nod', 'opencode', 'pi']);
   // Gemini's list is read from the installed Gemini at launch: its shipped file holds only the page text.
   assert.equal(shipped.find(description => description.home === 'gemini')!.fieldsFrom, 'app');
   assert.deepEqual(own.gemini.pages, []);
@@ -59,6 +59,7 @@ test('every other app with settings data gets its own pages from its own groups'
   assert.deepEqual(own.hermes.pages, []);
   assert.deepEqual(own.codex.pages.map(page => page.label), ['Configuration', 'MCP servers', 'Account']);
   assert.deepEqual(own.nod.pages.map(page => page.label), ['General', 'Automatic preparation', 'Models', 'Voice & audio', 'Memory', 'Computer use', 'Privacy & data']);
+  assert.deepEqual(own.goose.pages.map(page => page.label), ['Chat', 'Agent', 'Privacy']);
   // Apps whose own screen is one list keep one page, under the app's own title.
   assert.deepEqual(own['claude-code'].pages.map(page => [page.label, page.groups]), [['Settings', ['preferences', 'permissions']]]);
   // Pi's comes from the JSON Schema its installed package ships.

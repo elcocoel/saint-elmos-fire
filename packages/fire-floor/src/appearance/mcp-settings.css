@@ -1,32 +1,14 @@
-.fm-mcp-settings {
-  display: grid;
-  gap: 0;
-  color: var(--text-primary);
-  font: var(--type-item);
-}
-
-.fm-mcp-settings > section { min-width: 0; }
-.fm-mcp-settings :is(h3, p) { margin: 0; }
-.fm-mcp-settings h3 { font: var(--overlay-label); }
-.fm-mcp-settings :is(small, p) { font: var(--type-item-secondary); color: var(--type-item-secondary-tone); }
-
-.fm-mcp-controls { display: flex; align-items: center; justify-content: end; flex-wrap: wrap; gap: var(--space-2); }
-.fm-mcp-settings :is(.fm-mcp-empty, .fm-mcp-incomplete) { padding: var(--space-3) 0; }
 /* the server table fills its card edge to edge, under the card's rows */
-.fm-settings-section-card > .fm-mcp-servers {
-  margin-inline: calc(-1 * var(--space-5));
-  border-inline: 0;
-  border-block-end: 0;
-  border-radius: 0 0 var(--radius-row) var(--radius-row);
-}
-
 .fm-mcp-servers {
   --mcp-app-width: clamp(10rem, calc(var(--mcp-app-count) * 1.65rem + (var(--mcp-app-count) - 1) * 3px), 19rem);
   --mcp-columns: minmax(0, 1fr) 2.5rem 6.5rem 3rem var(--mcp-app-width);
   overflow: hidden;
-  border: var(--stroke) solid var(--overlay-edge);
-  border-radius: var(--overlay-item-radius);
+  margin-inline: calc(-1 * var(--space-5));
+  border-block-start: var(--overlay-divider);
+  border-radius: 0 0 var(--radius-row) var(--radius-row);
+  font: var(--type-item);
 }
+.fm-mcp-servers :is(small, p) { margin: 0; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
 
 .fm-mcp-servers[data-registration] { --mcp-columns: minmax(0, 1fr) 2.5rem 6.5rem auto; }
 
@@ -130,37 +112,7 @@
 .fm-mcp-tools li { min-height: 2.25rem; border-top: var(--overlay-divider); }
 .fm-mcp-tool-name { padding-inline-start: calc(30px + 2 * var(--space-2)); overflow-wrap: anywhere; }
 .fm-mcp-tools .fm-mcp-context { grid-column: 3; }
-.fm-mcp-settings .fm-mcp-server-note { padding: var(--space-2) var(--space-3); border-top: var(--overlay-divider); }
-.fm-mcp-configs {
-  margin-block: var(--space-4);
-  padding: var(--space-3);
-  border: var(--overlay-divider);
-  border-radius: var(--radius-row);
-}
-.fm-mcp-configs h3, .fm-mcp-configs p { margin: 0 0 var(--space-2); }
-.fm-mcp-config-header { display: flex; justify-content: space-between; align-items: center; }
-.fm-mcp-configs > article + article { border-block-start: var(--overlay-divider); }
-.fm-mcp-config-heading {
-  min-block-size: 2.75rem;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.fm-mcp-config-heading code { flex: 1; min-inline-size: 8rem; overflow-wrap: anywhere; color: var(--text-secondary); }
-.fm-mcp-config-status { padding: 0 var(--space-2); background: var(--tint); border-radius: var(--radius-pill); font: var(--type-item-secondary); }
-.fm-mcp-configs ul { list-style: none; margin: 0 0 var(--space-2); padding-inline-start: var(--space-5); }
-.fm-mcp-configs li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  border: var(--overlay-divider);
-  border-radius: var(--radius-row);
-}
-.fm-mcp-configs li + li { margin-block-start: var(--space-1); }
-.fm-mcp-config-state { margin-inline-start: auto; color: var(--text-secondary); }
-.fm-mcp-config-error { color: var(--status-error); font: var(--type-item-secondary); }
+.fm-mcp-servers .fm-mcp-server-note { padding: var(--space-2) var(--space-3); border-top: var(--overlay-divider); }
 
 @media (max-width: 690px) {
   .fm-mcp-servers { --mcp-columns: minmax(0, 1fr) 2rem 5.5rem 2.5rem 7rem; }
@@ -176,16 +128,7 @@
   .fm-mcp-marks { grid-column: 1 / -1; max-width: none; }
   .fm-mcp-columns > :last-child { display: none; }
 }
-
-.fm-settings-root[data-mcp] .fm-world-confirm {
-  max-inline-size: min(22rem, calc(100vw - 4 * var(--space-4)));
-  flex-wrap: wrap;
-}
-
-.fm-settings-root[data-mcp] .fm-world-confirm > span {
-  flex-basis: 100%;
-}
-
-.fm-settings-root[data-mcp] .fm-world-confirm .fm-status-confirm-preview {
-  color: var(--type-item-secondary-tone);
+/* the card's own padding in little room */
+@container settings-page (max-width: 26rem) {
+  .fm-mcp-servers { margin-inline: calc(-1 * var(--space-3)); }
 }

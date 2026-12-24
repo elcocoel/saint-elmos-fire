@@ -81,7 +81,7 @@ export function UsageRow({
 }) {
   const sections = usedSections(p)
   const hasUsage = sections.length > 0
-  const name = getProviderDisplayName(p.provider)
+  const name = getProviderDisplayName(p)
   const plan = formatPlanLabel(p.planType)
   const reset = hasUsage ? soonestResetLabel(sections, now) : null
   const tightest = mode === 'compact' ? getUsageHeadlineSection(p, now) : null
@@ -189,8 +189,9 @@ export function UsageRosterPanel({
   isRefreshing: boolean
   onRefresh: () => void
   onSignIn: (provider: ProviderId) => void
-  onManageAccounts: () => void
-  onUsageDetails: () => void
+  /** Without Orca there are no accounts to manage in it, and no history of its own: no row. */
+  onManageAccounts?: () => void
+  onUsageDetails?: () => void
   openProvider: ProviderId | null
   onOpenProvider: (provider: ProviderId | null) => void
   /** `bottom`: from the panel's bottom edge to the row's, so the details grow upward beside their row (the meter
@@ -254,7 +255,7 @@ export function UsageRosterPanel({
       <div className="fm-usage-rule" />
       {chatLimits ? <>
         <section className="fm-usage-panel-modes" aria-label="This chat’s account limits">
-          <ProviderPanel p={chatLimits} title={`This chat · ${getProviderDisplayName(chatLimits.provider)}`} usagePercentageDisplay={display} />
+          <ProviderPanel p={chatLimits} title={`This chat · ${getProviderDisplayName(chatLimits)}`} usagePercentageDisplay={display} />
         </section>
         <div className="fm-usage-rule" />
       </> : null}
@@ -290,7 +291,7 @@ export function UsageRosterPanel({
             data-usage-item=""
             aria-haspopup="menu"
             aria-expanded={expanded}
-            aria-label={`${getProviderDisplayName(p.provider)}: open usage details`}
+            aria-label={`${getProviderDisplayName(p)}: open usage details`}
             onPointerEnter={() => onOpenProvider(p.provider)}
             onClick={() => onOpenProvider(expanded ? null : p.provider)}
             onKeyDown={(event) => {
@@ -303,15 +304,15 @@ export function UsageRosterPanel({
           </button>
         )
       })}
-      <div className="fm-usage-rule" />
-      <button type="button" role="menuitem" className="fm-usage-link" data-usage-item="" onClick={onUsageDetails}>
+      {onUsageDetails || onManageAccounts ? <div className="fm-usage-rule" /> : null}
+      {onUsageDetails ? <button type="button" role="menuitem" className="fm-usage-link" data-usage-item="" onClick={onUsageDetails}>
         Usage details &amp; history
         <CaretRight aria-hidden="true" />
-      </button>
-      <button type="button" role="menuitem" className="fm-usage-link" data-usage-item="" onClick={onManageAccounts}>
+      </button> : null}
+      {onManageAccounts ? <button type="button" role="menuitem" className="fm-usage-link" data-usage-item="" onClick={onManageAccounts}>
         Manage accounts
         <CaretRight aria-hidden="true" />
-      </button>
+      </button> : null}
       {opened ? renderDetails(opened, rowBottom(opened.provider)) : null}
     </div>
   )

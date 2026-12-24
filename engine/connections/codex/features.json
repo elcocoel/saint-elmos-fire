@@ -1,1 +1,43 @@
-["models", "usage", "accountUsage", "statusWords", "agentRef", "files", "attachments", "attachmentUpload", "search", "git", "start", "closeReopen", "handoff", "crew", "outline", "olderHistory", "queueEdit", "steer", "queuePause", "questions", "rename", "workspaces", "where", "backgroundWork", "items", "homeState", "pace"]
+{
+  "capabilities": {
+    "yes": ["models", "usage", "accountUsage", "statusWords", "agentRef", "files", "attachments",
+            "attachmentUpload", "search", "git", "start", "closeReopen", "handoff", "crew", "outline",
+            "olderHistory", "queueEdit", "steer", "queuePause", "questions", "rename", "workspaces", "where",
+            "backgroundWork", "items", "homeState", "pace"],
+    "app-cant": {},
+    "not-built": {
+      "reveal": "Codex does not publish a route to select this chat in its desktop window.",
+      "continue": "No connection carries a read-only chat on yet."
+    }
+  },
+  "behaviours": {
+    "yes": ["reply", "order", "reasoning", "toolOutput", "changes", "approvals", "stop", "queue", "effort", "modes", "titles",
+            "resume", "toolsInOldChats", "subagents", "live", "errors", "find", "convertFiles", "messageTools", "unheardReplies",
+            "spokenAnswers"],
+    "app-cant": {},
+    "not-built": {
+      "commands": "Codex has them; the bridge doesn't list them.",
+      "subagentChats": "The rows show; their own chat doesn't open.",
+      "rewind": "The app has it; Fire has no shared form for it yet.",
+      "goal": "The app has it; Fire has no shared form for it yet."
+    }
+  },
+  "helperChats": {
+    "orca": "ai-vault/scanners/codex/session-scanner-codex-non-user-origin.ts",
+    "helper": {"source": ["subagent", "internal"], "threadSource": ["subagent", "guardian_review", "memory_consolidation"]},
+    "under": {"work": ["thread_spawn"], "threadSource": ["subagent"]},
+    "user": {"threadSource": ["user"]}
+  },
+  "metrics": {
+    "yes": ["limits", "context", "history"],
+    "app-cant": {
+      "chatCost": {"reason": "Its interface has no cost.", "interface": "Codex's app-server", "version": "0.180.0", "checked": "2026-12-23"}
+    },
+    "not-built": {
+      "chatTokens": "Codex gives it; Fire shows one chat's count only on an app's own Usage page, and Codex has none.",
+      "chatTime": "Codex times a turn, which the chat shows; it gives no time for the whole chat."
+    }
+  },
+  "halfwayInFiles": "The bridge reads Codex's own chats from their files; one whose program was closed halfway keeps an open turn there.",
+  "told": ["reveal"]
+}

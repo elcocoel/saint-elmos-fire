@@ -525,6 +525,8 @@
 .fm-transcript-action:disabled { opacity: var(--opacity-disabled); }
 .fm-transcript-action svg { width: var(--space-4); height: var(--space-4); }
 
+/* What an app says about all its questions stands above the first one: its line breaks are drawn. */
+.fm-question-card .fm-approval-title { white-space: pre-line; }
 .fm-question-steps {
   display: flex;
   flex-wrap: wrap;

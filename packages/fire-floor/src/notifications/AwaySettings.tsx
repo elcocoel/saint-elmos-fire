@@ -1,7 +1,8 @@
 // "When you're away": the alerts that reach the user away from this machine (engine/fire_engine/notify_away.py).
 // The channel is the user's own Telegram bot (its token is sent once and never comes back); each kind of alert the open
 // doors declare is a switch, on or off as the user chose, else as its door suggests.
-import { SettingsPage, SettingsRow, SettingsSwitchRow } from '@elmo/ui/SettingsPage';
+import { SettingsField, SettingsForm, SettingsFormField, SettingsNote } from '@elmo/ui/settings/parts';
+import { SettingsGroups, type SettingRow } from '@elmo/ui/settings/described';
 import { useCallback, useEffect, useState } from 'react';
 import type { Notifications } from './useNotifications';
 
@@ -39,44 +40,30 @@ export function AwaySettings({ notifications }: { notifications: Notifications }
   if (!away || !settings) return null;
   const set = away.telegram.set;
   const off = busy || !settings.enabled;
-  return <SettingsPage title="When you’re away" contentClass="fm-notification-settings" humanOnly card
-    description={<p>Alerts that reach you on Telegram, through your own bot.</p>}>
-    <SettingsRow label="Telegram" description={said || (set ? `To chat ${away.telegram.chat}` + (away.last && !away.last.ok ? ` · last send failed: ${away.last.error}` : '')
-      : 'Make a bot with @BotFather, start a chat with it, then add its token and your chat id.')}>
-      <button type="button" className="fm-overlay-control" disabled={busy}
-        onClick={() => { setEditing(!editing); setChat(away.telegram.chat ?? ''); setToken(''); }}>{editing ? 'Cancel' : set ? 'Change' : 'Set up'}</button>
-    </SettingsRow>
-    {editing && <SettingsRow label="Bot token and chat id">
-      <form className="fm-settings-edit fm-settings-edit--stack" noValidate onSubmit={event => {
-        event.preventDefault();
-        void run(async () => {
-          setAway(await call('', { telegram: { token, chat } }));
-          setEditing(false);
-          setToken('');
-          return 'Saved.';
-        });
-      }}>
-        <input aria-label="Bot token" type="password" autoComplete="off" spellCheck={false} value={token} maxLength={120}
-          placeholder={set ? 'Token (kept as it is if empty)' : 'Bot token'} onChange={event => setToken(event.target.value)} />
-        <input aria-label="Chat id" autoComplete="off" spellCheck={false} value={chat} maxLength={40} placeholder="Your chat id"
-          onChange={event => setChat(event.target.value)} />
-        <button className="fm-overlay-control" type="submit" disabled={busy || !chat || (!set && !token)}>Save</button>
-      </form>
-    </SettingsRow>}
-    {set && <SettingsRow label="Test message" description="Sends one message to the chat.">
-      <button type="button" className="fm-overlay-control" disabled={busy}
-        onClick={() => void run(async () => {
-          const result = await call('/test', { confirmed: true });
-          return result.ok ? 'Telegram took the test message.' : `Telegram refused it: ${result.error}`;
-        })}>Send</button>
-    </SettingsRow>}
-    {set && <SettingsRow label="Remove Telegram" description="Nothing more is sent.">
-      <button type="button" className="fm-overlay-control" disabled={busy}
-        onClick={() => void run(async () => { setAway(await call('', { telegram: null })); return 'Removed.'; })}>Remove</button>
-    </SettingsRow>}
-    {away.kinds.length === 0 && <p>No open door says alerts yet.</p>}
-    {away.kinds.map(kind => <SettingsSwitchRow key={kind.key} label={kind.label} description={kind.door}
-      checked={kind.on} disabled={off || !set}
-      onToggle={() => void run(async () => { await update({ away: { [kind.key]: !kind.on } }); await read(); })} />)}
-  </SettingsPage>;
+  return <SettingsGroups groups={[{ title: 'When you’re away', userOnly: true, help: 'Alerts that reach you on Telegram, through your own bot.', rows: [
+    { kind: 'action', name: 'Telegram', off: busy, verb: editing ? 'Cancel' : set ? 'Change' : 'Set up',
+      help: said || (set ? `To chat ${away.telegram.chat}` + (away.last && !away.last.ok ? ` · last send failed: ${away.last.error}` : '')
+        : 'Make a bot with @BotFather, start a chat with it, then add its token and your chat id.'),
+      run: () => { setEditing(!editing); setChat(away.telegram.chat ?? ''); setToken(''); } },
+    editing && { kind: 'own', id: 'telegram', piece: <SettingsForm submit="Save" busy={busy} disabled={!chat || (!set && !token)} onSubmit={() => void run(async () => {
+      setAway(await call('', { telegram: { token, chat } }));
+      setEditing(false);
+      setToken('');
+      return 'Saved.';
+    })}>
+      <SettingsFormField label="Bot token"><SettingsField type="password" autoComplete="off" spellCheck={false} value={token} maxLength={120}
+        placeholder={set ? 'Token (kept as it is if empty)' : 'Bot token'} onChange={event => setToken(event.target.value)} /></SettingsFormField>
+      <SettingsFormField label="Chat id"><SettingsField autoComplete="off" spellCheck={false} value={chat} maxLength={40} placeholder="Your chat id"
+        onChange={event => setChat(event.target.value)} /></SettingsFormField>
+    </SettingsForm> },
+    set && { kind: 'action', name: 'Test message', help: 'Sends one message to the chat.', verb: 'Send', off: busy, run: () => void run(async () => {
+      const result = await call('/test', { confirmed: true });
+      return result.ok ? 'Telegram took the test message.' : `Telegram refused it: ${result.error}`;
+    }) },
+    set && { kind: 'action', name: 'Remove Telegram', help: 'Nothing more is sent.', verb: 'Remove', off: busy,
+      run: () => void run(async () => { setAway(await call('', { telegram: null })); return 'Removed.'; }) },
+    away.kinds.length === 0 && { kind: 'own', id: 'none', piece: <SettingsNote>No open door says alerts yet.</SettingsNote> },
+    ...away.kinds.map((kind): SettingRow => ({ kind: 'switch', id: kind.key, name: kind.label, help: kind.door, on: kind.on, off: off || !set,
+      set: on => void run(async () => { await update({ away: { [kind.key]: on } }); await read(); }) })),
+  ] }]} />;
 }

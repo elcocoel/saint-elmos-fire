@@ -8,9 +8,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHAT_HISTORY_COPY, chatHistoryBadge, chatHistoryBadgeTip, chatHistoryUpdateFailed } from '@elmo/orca-chat/generated/chat.js';
 import { readChatHistory, setChatHistorySwitch, type ChatHistoryRead } from '@elmo/orca-client/chat-history';
-import { SettingsPage, SettingsRow } from '@elmo/ui/SettingsPage';
+import { SettingsBadge, SettingsPage } from '@elmo/ui/settings/parts';
+import { SettingsRows } from '@elmo/ui/settings/described';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
-import { Tooltip } from '@elmo/ui/Tooltip';
 import { localHostLabel } from '@elmo/ui/client-platform';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 
@@ -66,25 +66,16 @@ export function OrcaChatHistorySetting() {
     }
   }
 
-  const title = <span className="fm-setting-badged">
-    <span>{CHAT_HISTORY_COPY.title}</span>
-    <span className="fm-setting-badge">{CHAT_HISTORY_COPY.recommended}</span>
-    {badge && <Tooltip label={chatHistoryBadgeTip(host)} side="bottom">
-      {/* Focusable so keyboard users reach the explanation too (Orca's own note). */}
-      <span className="fm-setting-badge" data-tone="muted" tabIndex={0}>{badge}</span>
-    </Tooltip>}
-  </span>;
   const description = supported ? CHAT_HISTORY_COPY.description : `Update Orca on ${host} to use this setting there.`;
 
   return <SettingsPage title="" card>
-    <SettingsRow label={title} description={error ? <>{description}<span role="alert"> {error}</span></> : description}
-      humanOnly>{({ helpId }) =>
-      <button type="button" role="switch" className="fm-view-switch" aria-label={CHAT_HISTORY_COPY.title} aria-describedby={helpId}
-        aria-checked={enabled} aria-disabled={saving || undefined} disabled={!ready} data-surface-human-only=""
-        // Turning it on deletes chats from workspaces deleted before now, so it asks first (Orca's own note).
-        onClick={event => { if (!saving) { if (enabled) void update(false); else setConfirming(event.currentTarget); } }}>
-        <span aria-hidden /></button>}
-    </SettingsRow>
+    <SettingsRows rows={[{ kind: 'switch', name: CHAT_HISTORY_COPY.title, userOnly: true,
+      help: error ? <>{description}<span role="alert"> {error}</span></> : description,
+      // Focusable so keyboard users reach the explanation too (Orca's own note).
+      mark: <><SettingsBadge>{CHAT_HISTORY_COPY.recommended}</SettingsBadge>{badge && <SettingsBadge muted tip={chatHistoryBadgeTip(host)}>{badge}</SettingsBadge>}</>,
+      on: enabled, off: !ready, busy: saving,
+      // Turning it on deletes chats from workspaces deleted before now, so it asks first (Orca's own note).
+      set: (on, event) => { if (on) setConfirming(event.currentTarget); else void update(false); } }]} />
     {confirming && <ActionConfirm pending={{ action: { label: CHAT_HISTORY_COPY.turnOn }, trigger: confirming,
       question: CHAT_HISTORY_COPY.confirmTitle, preview: CHAT_HISTORY_COPY.confirmDescription, cancelLabel: CHAT_HISTORY_COPY.cancel }}
       onClose={() => setConfirming(null)}

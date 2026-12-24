@@ -1,59 +1,30 @@
-.fm-shortcut-content .fm-settings-page-card :is(h2, h3, p) { margin: 0; }
-.fm-shortcut-content .fm-settings-page-card > p, .fm-shortcut-unassigned { color: var(--text-secondary); font: var(--type-item-secondary); }
-.fm-shortcut-list h2 { color: var(--overlay-label-tone); font: var(--overlay-label); }
+/* The shortcut editor inside its card: the search and filters above the list of commands. */
+.fm-shortcut-list h2 { margin: 0; padding-block: var(--space-1) var(--space-2); color: var(--overlay-label-tone); font: var(--overlay-label); }
+.fm-shortcut-unassigned { color: var(--text-secondary); font: var(--type-item-secondary); }
 .fm-shortcut-columns {
   display: grid;
-  grid-template-columns: minmax(0, calc(var(--space-8) * 8)) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   gap: var(--space-5);
-  min-height: 0;
-  flex: 1;
+  padding-block: var(--space-3);
 }
 .fm-shortcut-filters { display: flex; flex-direction: column; gap: var(--space-2); }
 .fm-shortcut-filters > .fr-search { flex: none; }
 .fm-shortcut-search-heading { display: flex; justify-content: space-between; align-items: baseline; }
 .fm-shortcut-search-heading span { color: var(--text-secondary); font: var(--type-item-secondary); }
-.fm-shortcut-filters nav { display: grid; gap: var(--space-1); }
-.fm-shortcut-filters .fm-overlay-item { justify-content: space-between; }
+.fm-shortcut-filters nav { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.fm-shortcut-filters .fm-overlay-item { justify-content: space-between; width: auto; }
 .fm-shortcut-filters [aria-pressed="true"] { background: var(--overlay-item-selected); }
 .fm-shortcut-list { overflow: auto; scrollbar-gutter: stable; }
 .fm-shortcut-list > section + section { margin-block-start: var(--rhythm-group); }
-.fm-shortcut-list h2 { padding-block: var(--space-1) var(--space-2); }
 .fm-shortcut-keys, .fm-shortcut-binding { display: flex; align-items: center; gap: var(--space-1); }
 .fm-shortcut-keys { justify-content: flex-end; flex-wrap: wrap; }
 .fm-shortcut-binding button:first-child { display: flex; align-items: center; gap: var(--space-1); }
 .fm-shortcut-binding kbd { min-width: var(--space-4); text-align: center; font: var(--type-meta); color: var(--text-primary); }
-.fm-shortcut-icon { display: grid; place-items: center; width: var(--size-row); height: var(--size-row); color: var(--text-secondary); border: 0; border-radius: var(--overlay-item-radius); background: transparent; }
-.fm-shortcut-icon:hover:not(:disabled) { color: var(--text-primary); background: var(--overlay-surface); }
-.fm-shortcut-icon:disabled { opacity: .35; }
+/* a command's tools show on the row the user is at, and stay on one they changed */
 @media (hover: hover) {
-  .fm-shortcut-row:not([data-unassigned], [data-modified], :hover, :focus-within) .fm-shortcut-icon { opacity: 0; }
+  [data-shortcut-command]:not([data-unassigned], [data-modified], :hover, :focus-within) .fm-settings-icon-button { opacity: 0; }
 }
-.fm-shortcut-content .fm-shortcut-warning { color: var(--text-primary); font-weight: 600; }
-@media (max-width: 62rem) { /* ui-gate-ok: settings rail reflows before the editor row and controls can collide */
-  .fm-shortcut-columns { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .fm-shortcut-filters nav { display: flex; flex-wrap: wrap; }
-  .fm-shortcut-filters .fm-overlay-item { width: auto; }
-}
-@media (max-width: 40rem) { /* ui-gate-ok: allow extra room for binding alternatives on narrow screens */
-  .fm-shortcut-row { align-items: flex-start; flex-direction: column; }
+@container settings-page (max-width: 26rem) {
   .fm-shortcut-keys { justify-content: flex-start; }
 }
-
-.fm-shortcut-file-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-.fm-shortcut-file-editor label { display: grid; gap: var(--space-2); margin-block: var(--space-2); }
-.fm-shortcut-file-editor textarea {
-  width: 100%;
-  padding: var(--space-2);
-  background: var(--surface-muted);
-  color: var(--text-primary);
-  font: var(--type-code);
-}
-/* inside its card the editor stacks: the search and filters above the list, as on a narrow window */
-.fm-shortcut-customize > .fm-shortcut-columns { padding-block: var(--space-3); grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-.fm-shortcut-customize .fm-shortcut-filters nav { display: flex; flex-wrap: wrap; }
-.fm-shortcut-customize .fm-shortcut-filters .fm-overlay-item { width: auto; }

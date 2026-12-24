@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import type { ReactElement } from 'react';
 import type { ListCommand, ListWithDetailsDescription } from '../src/list-with-details';
 import { arrangeList, displayValue, resolveListAction, scopedListTitle, workspaceDisplay } from '../src/list-with-details';
-import openCodeSessions from '../../saint-elmo-contract/world/homes/opencode/sessions.json';
+import calendarList from './fixtures/calendar-list.json';
 
 type TestElement = {
   props: { role?: string; 'aria-haspopup'?: string; 'aria-checked'?: boolean; className?: string; 'aria-label'?: string;
@@ -19,7 +19,7 @@ const { act, create } = createRequire(import.meta.url)('react-test-renderer') as
 };
 
 test('calendar lists keep root sessions in this directory and prefill the bound chat rename', () => {
-  const description = openCodeSessions as unknown as ListWithDetailsDescription;
+  const description = calendarList as unknown as ListWithDetailsDescription;
   const context = {startWorkspace: 'opencode~/notes', workspaceLocations: [
     {id: 'opencode~/notes', path: '/notes', project: 'notes', projectName: 'Notes', workspaceName: 'notes'},
   ]};
@@ -149,7 +149,7 @@ test('the scope menu uses the description’s labels and filters by the chosen W
     const trigger = () => buttons().find(button => button.props['aria-haspopup'] === 'menu')!;
     const choices = () => buttons().filter(button => button.props.role === 'menuitemradio');
     const rows = () => buttons().filter(button => button.props.className === 'fm-list-row-button');
-    const open = () => act(async () => { trigger().props.onClick({ currentTarget: { focus() {} } }); });
+    const open = () => act(async () => { trigger().props.onClick({ currentTarget: { closest: () => null, focus() {} } }); });
     assert.equal(trigger().props['aria-label'], 'Team, Every team');
     assert.equal(rows().length, 2);
     await open();
@@ -553,4 +553,27 @@ test('a chat-scoped header action only targets the active chat in its own home',
     { home: 'opencode', kind: 'chat', id: 'opencode~session' });
   assert.equal(resolveListAction(description, binding, [command], undefined, { chatId: 'orca~session' }), undefined);
   assert.equal(resolveListAction(description, binding, [command], undefined, {}), undefined);
+});
+
+test('in Settings a page opens on its list, and a gallery shows its cards there', async () => {
+  const { ListWithDetailsView } = await import('../src/ListWithDetailsView');
+  const before = globalThis.fetch;
+  globalThis.fetch = async url => String(url).startsWith('/api/commands') ? Response.json({ result: { commands } })
+    : Response.json({ ok: true, entities: [paused, active], unavailable: [] });
+  const drawn = async (description: ListWithDetailsDescription) => {
+    let view: TestView | undefined;
+    await act(async () => {
+      view = create(<ListWithDetailsView description={description} page {...placement}
+        home={{ id: spec.home, name: 'Scheduler', agent: '', state: 'connected' }}
+        section={{ id: spec.section, label: 'Jobs', icon: 'list', view: spec.section }} onOpenChat={() => {}} onActivateWorkspace={() => {}} />);
+    });
+    const names = view!.root.findAllByType('button').filter(button => /fm-list-row-button|fm-gallery-card-open/.test(button.props.className ?? ''));
+    const open = names.filter(button => button.props['aria-expanded']).length;
+    await act(async () => { view!.unmount(); });
+    return [names.length, open];
+  };
+  try {
+    assert.deepEqual(await drawn({ ...spec, detail: { ...spec.detail, initial: 'first' } }), [2, 0]);
+    assert.deepEqual(await drawn({ ...spec, kind: 'gallery', gallery: { card: { source: 'schedule' } } } as unknown as ListWithDetailsDescription), [2, 0]);
+  } finally { globalThis.fetch = before; }
 });

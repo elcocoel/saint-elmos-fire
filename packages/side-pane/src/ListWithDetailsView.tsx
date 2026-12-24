@@ -12,22 +12,33 @@ import type { HomeSectionViewProps } from './HomeSections';
 import { WorldCommandConfirm } from './WorldCommandConfirm';
 import { asksBeforeAction } from '@elmo/ui/deletion-preferences';
 import { ListCommandForm } from './ListCommandForm';
+import { ListCommandPageForm } from './ListCommandPageForm';
 import { ListActionReview, type ActionReview } from './ListActionReview';
 import { ListTerminal } from './ListTerminal';
-import { invokeViewCommand as invokeCommand } from './view-command';
+import { invokeViewCommand as invokeCommand, refusal } from './view-command';
 import { ListBrowser, type ListBrowserTarget } from './ListBrowser';
 import { WorkspaceFolderMark } from '@elmo/ui/WorkspaceFolderMark';
 import { ViewTextArea } from './ViewTextArea';
 import { TreePicker } from './TreeView';
 import { GalleryImage, GalleryView } from './GalleryView';
 import type { GalleryDescription } from './gallery';
+import { PanelHead } from './PanelHead';
+import { SectionPageHead, usePageEscape } from './SectionPage';
+import { SearchField } from '@elmo/ui/SearchField';
+import { SettingsCard, SettingsRow, SettingsSwitchRow, SettingsValue } from '@elmo/ui/settings/parts';
 import { commandCatalogue } from './command-catalogue';
+import { useListingChanges } from './listing-changes';
 import { useWindowedList } from './windowed-list';
+import { useOlderByWords, useOlderOnScroll } from '@elmo/orca-client/older-chats';
 import { arrangeList, displayValue, humanText, loadWorldOptions, matchesCondition, readField, relativeAge, resolveListAction, rowKey, scopedListTitle, scopeOptions, scopePaths, webLink, workspaceDisplay,
-  type BoundListAction, type FormArguments, type FormOption, type ListCommand, type ListEntity, type ListWithDetailsDescription, type RecordsBlock, type Scope, type TerminalResultBinding } from './list-with-details';
+  type BoundListAction, type Display, type FormArguments, type FormOption, type ListCommand, type ListEntity, type ListWithDetailsDescription, type RecordsBlock, type Scope, type TerminalResultBinding } from './list-with-details';
 
 type Snapshot = { ok: boolean; entities: ListEntity[]; unavailable: { status: number }[];
   page?: { offset: number; limit: number | null; total: number } };
+/** What stands at the end of the list: under the last row drawn, or that row. */
+const listEnd = (list: HTMLElement) => [list.querySelector('[data-list-end]') ?? [...list.querySelectorAll('.fm-world-rows > li')].at(-1)]
+  .filter((end): end is Element => !!end);
+
 /** Past this many items a list draws only what is in view (windowed-list.ts); a shorter one draws every row. */
 const WINDOW_FROM = 120;
 const OVERSCAN = 8;
@@ -60,8 +71,8 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json();
 }
 
-function ListRecords({ row, block, catalogue }: {
-  row: ListEntity; block: RecordsBlock; catalogue?: readonly ListCommand[];
+function ListRecords({ row, block, catalogue, onOpen }: {
+  row: ListEntity; block: RecordsBlock; catalogue?: readonly ListCommand[]; onOpen?: (id: string, trigger: HTMLElement) => void;
 }) {
   const command = catalogue?.find(entry => entry.name === block.command && entry.target === row.ref.kind
      && entry.effect === 'read' && !entry.subscribe && entry.support.state === 'supported');
@@ -113,6 +124,8 @@ function ListRecords({ row, block, catalogue }: {
             {typeof text === 'string' && text.trim() && <p>{text}</p>}
           </details></li>;
         }
+        if (onOpen) return <li key={key}><button type="button" className="fm-list-detail-card" data-layout={block.layout}
+          onClick={event => onOpen(key, event.currentTarget)}>{line}</button></li>;
         return <li key={key} className="fm-list-detail-card" data-layout={block.layout}>{line}</li>;
       })}
     </ul> : <p role="status">{catalogue && !command || status === 'unavailable' ? block.unavailable
@@ -219,7 +232,11 @@ export function ListWithDetailsView(props: Props) {
   }, [spec, gallery, installed]);
   const { header, detail: sharedDetail, actions, states, supplement } = description;
   const { collections } = description;
-  const centered = props.centerDetail !== undefined;
+  // A page (SectionPage.tsx) draws the same list and details in Settings' own parts, its details in the list's place.
+  const page = props.page === true;
+  const [pageDetail, setPageDetail] = useState<HTMLDivElement | null>(null);
+  const centerDetail = page ? pageDetail : props.centerDetail;
+  const centered = page || props.centerDetail !== undefined;
   const calendarGroups = header.fixedGroup?.format === 'calendar-day';
   const showRelativeTime = calendarGroups || Boolean(sharedDetail.heading?.attribution) || collections.some(collection => collection.row.meta?.some(field => field.format.startsWith('relative-time')));
   const [now, setNow] = useState(Date.now);
@@ -249,6 +266,14 @@ export function ListWithDetailsView(props: Props) {
     const timer = window.setTimeout(() => setServerQuery(query.trim()), 200);
     return () => window.clearTimeout(timer);
   }, [query, searchServer]);
+  const chatsOf = collections.some(collection => collection.entity === 'chat') ? home.id : null;
+  useOlderByWords(chatsOf, query);
+  const readingMs = useRef(0);
+  const terminals = collections.some(collection => collection.entity === 'terminal');
+  const listing = useListingChanges(home.id, readingMs, terminals);
+  const changes = chatsOf || terminals ? listing : 0;
+  const listed = useRef(changes);
+  const connected = home.state === 'connected', wasConnected = useRef(connected);
   const [loadedOptions, setFilterOptions] = useState<FormOption[]>([]);
   const filterOptions = header.filter?.options ?? loadedOptions;
   const [filterAnchor, setFilterAnchor] = useState<HTMLButtonElement | null>(null);
@@ -269,12 +294,13 @@ export function ListWithDetailsView(props: Props) {
   const [sortAnchor, setSortAnchor] = useState<HTMLButtonElement | null>(null);
   const [revision, reload] = useState(0);
   const [loadState, setLoadState] = useState<'loading' | 'unavailable' | 'ready'>('loading');
+  const [failure, setFailure] = useState<number>();
   const [supplementState, setSupplement] = useState<{ url: string; rows: ListEntity[]; failed: boolean }>();
   const [catalogue, setCatalogue] = useState<readonly ListCommand[]>();
   const [selection, select] = useState<string | null>();
   const [closedGroups, setClosedGroups] = useState<ReadonlySet<string>>(() => new Set());
   const [optionsOpen, showOptions] = useState(false);
-  const [menu, setMenu] = useState<{ key: string; trigger: HTMLButtonElement }>();
+  const [menu, setMenu] = useState<{ key: string; trigger: HTMLButtonElement; point?: { x: number; y: number } }>();
   const [confirming, setConfirming] = useState<Pending>();
   const [reviewing, setReviewing] = useState<{ pending: Pending; review: ActionReview; scope?: string }>();
   const latestScope = useRef(scopedWorkspace);
@@ -296,7 +322,7 @@ export function ListWithDetailsView(props: Props) {
     showOptions(false);
     if (how === 'escape') optionsTrigger.current?.focus();
   }, [optionsRef]);
-  useDismiss(!!menu, how => {
+  useDismiss(!!menu && !page, how => {
     setMenu(undefined);
     if (how === 'escape') menu?.trigger.focus();
   }, [menuRef]);
@@ -332,25 +358,32 @@ export function ListWithDetailsView(props: Props) {
   const keepRows = (value: Snapshot) => value.entities.filter(({ ref }) => ref.home === home.id && collections.some(collection => collection.entity === ref.kind));
   useEffect(() => {
     if (needsChat || (header.workspace && !scopedWorkspace)) return;
-    const request = new AbortController();
-    setLoadState('loading');
-    const first = pageSize ? '&limit=' + Math.max(pageSize, revision > 0 ? loadedRows.current : 0) : '';
+    const request = new AbortController(), began = Date.now();
+    // read again because the app's chats changed, or it came or went: the rows on screen stay, also when that reading fails
+    const again = (listed.current !== changes || wasConnected.current !== connected) && loadedRows.current > 0;
+    listed.current = changes;
+    wasConnected.current = connected;
+    if (!again) setLoadState('loading');
+    const first = pageSize ? '&limit=' + Math.max(pageSize, revision > 0 || changes > 0 ? loadedRows.current : 0) : '';
     const path = (header.refresh && revision > 0 ? worldURL + '&refresh=true' : worldURL) + first;
     void json<Snapshot>(path, { signal: request.signal }).then(value => {
       if (!value.ok || !Array.isArray(value.entities) || !Array.isArray(value.unavailable)) throw new Error('Unavailable');
       if (!request.signal.aborted) {
+        readingMs.current = Date.now() - began;
         const rows = keepRows(value);
-        const failed = value.unavailable.some(({ status }) => status >= 400);
+        const refusal = value.unavailable.find(({ status }) => status >= 400)?.status, failed = refusal !== undefined;
+        setFailure(refusal);
+        const known = !!states.byStatus?.[String(refusal)]; // signed out, not set up: the rows read before are no longer the user's to see
         const next = value.page && value.page.offset + value.entities.length < value.page.total ? value.page.offset + value.entities.length : undefined;
-        if (!failed || rows.length) {
+        if (!failed || known || rows.length) {
           setSnapshot({ ...value, url: worldURL, next, entities: [...new Map(rows.map(row => [rowKey(row), row])).values()] });
           if (!failed && next === undefined) select(current => current === null || rows.some(row => rowKey(row) === current) ? current : undefined);
         }
-        setLoadState(failed ? 'unavailable' : 'ready');
+        setLoadState(failed && !again ? 'unavailable' : 'ready');
       }
-    }).catch(() => { if (!request.signal.aborted) setLoadState('unavailable'); });
+    }).catch(() => { if (!request.signal.aborted) setLoadState(again ? 'ready' : 'unavailable'); });
     return () => request.abort();
-  }, [worldURL, collections, home.id, header.refresh, header.workspace, revision, scopedWorkspace, pageSize, needsChat]);
+  }, [worldURL, collections, home.id, header.refresh, header.workspace, revision, changes, connected, scopedWorkspace, pageSize, needsChat, states]);
 
   useEffect(() => {
     let current = true;
@@ -405,7 +438,8 @@ export function ListWithDetailsView(props: Props) {
   })) : list.facets;
   const firstRow = list.groups[0]?.rows[0];
   const visibleSelection = selection && list.groups.some(({ rows }) => rows.some(row => rowKey(row) === selection));
-  const selectedKey = !gallery && firstRow && sharedDetail.initial === 'first' && (selection === undefined || centered && !visibleSelection)
+  // a page shows its list or one item, never both: it opens on the list
+  const selectedKey = !page && !gallery && firstRow && sharedDetail.initial === 'first' && (selection === undefined || centered && !visibleSelection)
     ? rowKey(firstRow) : selection;
   const selected = selectedKey && sharedDetail.data
     ? list.groups.flatMap(({ rows }) => rows).find(row => rowKey(row) === selectedKey) : undefined;
@@ -415,7 +449,7 @@ export function ListWithDetailsView(props: Props) {
     ? catalogue?.find(command => command.name === dataRead.command && command.effect === 'read'
       && command.target === selected.ref.kind && !command.subscribe && command.support.state === 'supported'
       && description.families.includes(command.family)) : undefined;
-  const [loadedDetail, setDetail] = useState<{ key: string; revision: number; data?: Record<string, unknown> }>();
+  const [loadedDetail, setDetail] = useState<{ key: string; revision: number; data?: Record<string, unknown>; said?: string }>();
   const { home: selectedHome, kind: selectedKind, id: selectedId } = selected?.ref ?? {};
   const readName = readCommand?.name;
   useEffect(() => {
@@ -425,8 +459,8 @@ export function ListWithDetailsView(props: Props) {
       if (controller.signal.aborted) return;
       if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Unavailable');
       setDetail({ key: selectedKey, revision, data: data as Record<string, unknown> });
-    }).catch(() => {
-      if (!controller.signal.aborted) setDetail({ key: selectedKey, revision });
+    }).catch(refused => {
+      if (!controller.signal.aborted) setDetail({ key: selectedKey, revision, said: refusal(refused, '') });
     });
     return () => controller.abort();
   }, [selectedHome, selectedKind, selectedId, selectedKey, readName, revision]);
@@ -453,6 +487,7 @@ export function ListWithDetailsView(props: Props) {
     ...label ? [{ kind: 'group' as const, key: 'group\n' + id, group }] : [],
     ...closedGroups.has(id) ? [] : rows.map(row => ({ kind: 'row' as const, key: rowKey(row), group, row })),
   ]), [list, closedGroups]);
+  useOlderOnScroll(chatsOf, listRef, items, listEnd);
   const windowed = items.length > WINDOW_FROM;
   const itemKeys = useMemo(() => items.map(item => item.key), [items]);
   const itemIndex = useMemo(() => new Map(itemKeys.map((key, index) => [key, index])), [itemKeys]);
@@ -480,7 +515,7 @@ export function ListWithDetailsView(props: Props) {
   });
   // what a drawn row shows besides its own record: a row is drawn again only when one of these (or its own) changes
   const rowEpoch = useMemo(() => ({}), [list, description, context, catalogue, chatId, revision, centered, readCommand, now, busy,
-    gallery, props.centerDetail, props.actionDialogs]);
+    gallery, centerDetail, props.actionDialogs]);
   // more pages: as the end comes into view, or all of them as soon as a search, a filter, a sort or a grouping needs them
   const groupField = header.fixedGroup?.field ?? header.group?.find(option => option.id === group)?.field;
   const narrowed = Boolean(listQuery.trim() || filter || Object.values(facetValues).some(Boolean));
@@ -520,6 +555,8 @@ export function ListWithDetailsView(props: Props) {
     }];
   }) : [];
   const start = bindings('header').find(action => action.binding.id === supplement?.startAction);
+  // An app's scheduled job is asked for as Orca's automation is, on its page or beside a chat.
+  const Form = page || form?.action.binding.form?.uses === 'automation' ? ListCommandPageForm : ListCommandForm;
   const switchableForm = form && start && supplement &&
     (form.action.binding.id === start.binding.id || form.action.binding.id === supplement.action);
   const needle = query.trim().toLocaleLowerCase();
@@ -598,8 +635,8 @@ export function ListWithDetailsView(props: Props) {
         if (binding.command === 'workspaces.remove') await props.refreshSectionTree?.();
         pending.onSuccess?.();
       }
-    } catch {
-      setNotice(states.actionFailed);
+    } catch (refused) {
+      setNotice(refusal(refused, states.actionFailed));
       pending.trigger?.focus();
     } finally {
       setBusy(false);
@@ -617,8 +654,8 @@ export function ListWithDetailsView(props: Props) {
       const { action } = pending;
       const review = await invokeCommand(command, action.target, action.arguments) as ActionReview;
       if (latestScope.current === scope && pending.trigger.isConnected) setReviewing({ pending, review, scope });
-    } catch {
-      setNotice(states.actionFailed);
+    } catch (refused) {
+      setNotice(refusal(refused, states.actionFailed));
       pending.trigger.focus();
     } finally {
       setBusy(false);
@@ -638,7 +675,30 @@ export function ListWithDetailsView(props: Props) {
   const latestRequest = useRef(requestNow);
   latestRequest.current = requestNow;
   const request = useCallback((...args: Parameters<typeof requestNow>) => latestRequest.current(...args), []);
-  const status = needsChat ? states.noChat : loadState === 'unavailable' ? states.unavailable
+  // the page shows one item: back to the list, on the row it came from
+  const detailOpen = page && !!selectedKey && list.groups.some(({ rows }) => rows.some(row => rowKey(row) === selectedKey));
+  const openedFrom = useRef<HTMLElement | null>(null);
+  // a record opened from another item's details leads back to that item
+  const [cameFrom, setCameFrom] = useState<{ key: string; filter: string }>();
+  const showList = useCallback(() => {
+    if (cameFrom) { setFilter(cameFrom.filter); select(cameFrom.key); } else select(null);
+    setCameFrom(undefined);
+    setNotice(undefined);
+  }, [cameFrom]);
+  const openRecord = (collection: string, id: string) => {
+    const entity = collections.find(item => item.id === collection)?.entity;
+    if (!entity || !selectedKey) return;
+    setCameFrom({ key: selectedKey, filter });
+    if (filterSpec?.by === 'collection') setFilter(collection);
+    select(rowKey({ ref: { home: home.id, kind: entity, id }, entity: {} }));
+  };
+  usePageEscape(detailOpen, showList);
+  useEffect(() => {
+    if (!page) return;
+    if (detailOpen) pageDetail?.querySelector<HTMLElement>('[role="region"]')?.focus({ preventScroll: true });
+    else { openedFrom.current?.focus({ preventScroll: true }); openedFrom.current = null; }
+  }, [page, detailOpen, pageDetail]);
+  const status = needsChat ? states.noChat : loadState === 'unavailable' ? states.byStatus?.[String(failure)] ?? states.unavailable
     : !snapshot ? states.loading : list.state ? states[list.state] : undefined;
 
   const actionButtons = (rowActions: BoundListAction[], rowTitle: string, anchor?: HTMLButtonElement) =>
@@ -649,7 +709,10 @@ export function ListWithDetailsView(props: Props) {
           onClick={event => request(action, event.currentTarget, rowTitle)}><ArrowUpRight aria-hidden size={14} /></button>
       </Tooltip>;
       const Icon = icon && detailIcons[icon];
-      return <button type="button" key={id} disabled={busy} data-danger={action.confirm || undefined} data-appearance={appearance}
+      if (page) return <button type="button" key={id} disabled={busy || action.waiting}
+        aria-label={label} className={'fm-overlay-control' + (appearance === 'primary' ? ' fm-overlay-control--primary' : '')}
+        onClick={event => request(action, anchor ?? event.currentTarget, rowTitle)}>{Icon && <Icon aria-hidden />}{label}</button>;
+      return <button type="button" key={id} disabled={busy || action.waiting} data-danger={action.confirm || undefined} data-appearance={appearance}
         onClick={event => request(action, anchor ?? event.currentTarget, rowTitle)}>{Icon && <Icon aria-hidden />}{label}</button>;
     });
 
@@ -696,7 +759,6 @@ export function ListWithDetailsView(props: Props) {
     const detailActions = expanded ? bindings('detail', detailRow) : [];
     const headActions = detailActions.filter(action => !action.binding.detailPosition);
     const footerActions = detailActions.filter(action => action.binding.detailPosition && 'area' in action.binding.detailPosition);
-    const canExpand = !collection.open && (centered || !!detail.fields?.length || !!detail.blocks.length || !!bindings('detail', row).length);
     const messages = preview ? readField(detailEntity, preview.field) : undefined;
     const conversation = preview && Array.isArray(messages) ? messages.flatMap((message, index) => {
       const role = readField(message, preview.role);
@@ -705,6 +767,13 @@ export function ListWithDetailsView(props: Props) {
       const author = humanText(readField(message, preview.author));
       return label && text ? [{ index, role, label: author ?? label, text }] : [];
     }) : [];
+    // A row with nothing behind it does not open. What only a read of its details can tell counts as something.
+    const canExpand = !collection.open && (centered || !!detail.data || !!header.page?.omit?.length || !!bindings('detail', row).length
+      || !!detail.fields?.some(field => displayValue(entity, field, context, host, now))
+      || detail.blocks.some(block => block.kind === 'records' || block.kind === 'messages'
+        || (block.kind === 'link' ? webLink(readField(entity, block.field)) ?? webLink(readField(entity, block.fallback))
+          : block.kind === 'workspace' ? location
+            : block.empty || humanText(readField(entity, block.field)) || conversation.some(turn => turn.role === block.fallbackRole))));
     const lastMessage = conversation.at(-1);
     const excerpt = lastMessage?.text ?? humanText(readField(entity, spec.excerpt));
     const heading = detail.heading;
@@ -712,9 +781,81 @@ export function ListWithDetailsView(props: Props) {
     const author = humanText(readField(detailEntity, heading?.attribution?.author));
     const age = heading?.attribution && relativeAge(readField(detailEntity, heading.attribution.updated), now, true);
     const link = heading?.link && (webLink(readField(detailEntity, heading.link.field)) ?? webLink(readField(detailEntity, heading.link.fallback)));
+    const pageFields = (fields: readonly Display[]) => fields.flatMap(field => {
+      const value = displayValue(detailEntity, field, context, host, now);
+      if (!value) return [];
+      const provider = field.format === 'provider' ? humanText(readField(detailEntity, field.field)) : undefined;
+      const fieldActions = detailActions.filter(({ binding }) => binding.detailPosition && 'field' in binding.detailPosition
+        && binding.detailPosition.field === field.label);
+      return [<SettingsRow key={field.label} label={field.label}>
+        {fieldActions.length ? <DetailFieldMenu label={field.label} value={value} actions={fieldActions}
+          onSelect={(action, trigger) => request(action, trigger, title)} />
+          : <SettingsValue code={field.format === 'mark' || field.mark}>{provider ? <><AgentIcon agent={provider} size={13} /> {value}</> : value}</SettingsValue>}
+      </SettingsRow>];
+    });
+    const pageRows = page && expanded ? [
+      ...toggles.map(({ field, action, checked }) => <SettingsSwitchRow key={'toggle:' + field} label={action.binding.label}
+        checked={checked} disabled={busy} onToggle={event => request(action, event.currentTarget, title)} />),
+      ...pageFields(detail.fields ?? []),
+    ] : [];
+    const detailBlocks = expanded && detail.blocks.map(block => {
+      if (block.kind === 'records') return <ListRecords key={block.id + revision} row={row} block={block} catalogue={catalogue}
+        onOpen={page && block.opens ? id => openRecord(block.opens!, id) : undefined} />;
+      if (block.kind === 'link') {
+        const href = webLink(readField(detailEntity, block.field)) ?? webLink(readField(detailEntity, block.fallback));
+        return href && <section className="fm-list-detail-block" key={block.id}>
+          <a href={href} target="_blank" rel="noreferrer">{block.label} <ArrowUpRight aria-hidden size={13} /></a>
+        </section>;
+      }
+      if (block.kind === 'workspace') {
+        if (!location) return null;
+        return <section className="fm-list-detail-block" key={block.id}>
+          <h4><Folder aria-hidden />{block.label}</h4>
+          <div className="fm-list-detail-location">
+            {location.status && <span>{location.status}</span>}
+            {location.label && <strong>{location.label}</strong>}
+          </div>
+          {location.path && location.path !== location.label && <p className="fm-list-location-path">{location.path}</p>}
+        </section>;
+      }
+      if (block.kind === 'messages') {
+        if (block.when?.some(condition => !matchesCondition(detailEntity, condition))) return null;
+        const turns = conversation.filter(turn => turn.role !== block.omitTitleFor || turn.text !== title);
+        const recent = block.limit ? turns.slice(-block.limit) : turns;
+        return <section className="fm-list-detail-block" key={block.id}>
+          <h4>{block.label}</h4>
+          {recent.length ? recent.map(({ index, label, text }) =>
+            <div className="fm-list-detail-card" key={index}><b>{label}</b><p>{text}</p></div>)
+            : <p>{block.empty ?? states.previewEmpty}</p>}
+        </section>;
+      }
+      const value = readField(detailEntity, block.field);
+      const text = (block.mark && typeof value === 'string' && value.trim() ? value : humanText(value))
+        ?? conversation.findLast(turn => turn.role === block.fallbackRole)?.text;
+      if (!text && !block.empty) return null;
+      return <section className="fm-list-detail-block" key={block.id}>
+        <h4>{block.label}</h4>
+        {text && block.copy ? <div className="fm-list-detail-card">
+          <CopyText key={text} text={text} labels={block.copy} />
+          <p>{text}</p>
+        </div> : block.mark ? <p><code className="fm-list-code">{text ?? block.empty}</code></p>
+          : <p>{text ?? block.empty}</p>}
+      </section>;
+    });
     const details = expanded && <div className="fm-list-detail" data-placement={centered ? 'center' : undefined}
-      id={detailId} role="region" aria-label={title}>
-      {centered && <header className="fm-list-detail-head">
+      id={detailId} role="region" aria-label={title} data-page={page || undefined} tabIndex={page ? -1 : undefined}>
+      {page && <SectionPageHead title={title} mark={mark} onClose={props.onCloseSection} back={{ label: 'Back to ' + header.title, go: showList }}
+        badges={detail.badges?.filter(badge => matchesCondition(detailEntity, badge.when)).map(badge =>
+          <span className="fm-list-badge" data-tone={badge.tone} key={badge.id}>{badge.label}</span>)}>
+        {heading?.refresh && (!detail.data || readCommand) && <Tooltip label={heading.refresh} side="bottom">
+          <button type="button" className="fm-icon" aria-label={heading.refresh}
+            onClick={() => reload(value => value + 1)}><ArrowClockwise aria-hidden /></button>
+        </Tooltip>}
+        {link && heading?.link && <DetailLinkTools key={link} href={link} labels={heading.link} />}
+        {actionButtons([...overflow, ...headActions].sort((a, b) => Number(a.binding.appearance === 'primary') - Number(b.binding.appearance === 'primary')), title)}
+      </SectionPageHead>}
+      {page && notice && <p className="fm-section-page-note" role="alert">{notice}</p>}
+      {!page && centered && <header className="fm-list-detail-head">
         <div className="fm-list-detail-heading">
           <h2>{title}{mark && <code className="fm-list-detail-mark">{mark}</code>}</h2>
           {detail.badges?.filter(badge => matchesCondition(detailEntity, badge.when)).map(badge =>
@@ -733,8 +874,16 @@ export function ListWithDetailsView(props: Props) {
         {author && <><strong>{author}</strong> {heading.attribution.verb}</>}
         {author && age && ' · '}{age && <>{heading.attribution.updatedLabel} {age}</>}
       </p>}
-      {detail.data && detailFailed && <p className="fm-world-note" role="status">{detail.data.unavailable}</p>}
-      {detail.fields && <dl className="fm-list-detail-fields" data-layout={detail.fieldsLayout}>{detail.fields.map(field => {
+      {detail.data && detailFailed && <p className="fm-world-note" role="status">{detailRecord?.said || detail.data.unavailable}</p>}
+      {pageRows.length > 0 && <SettingsCard>{pageRows}</SettingsCard>}
+      {page && detail.blocksFirst && detailBlocks}
+      {page && detail.groups?.map(group => {
+        const rows = pageFields(group.fields);
+        return rows.length > 0 && <section className="fm-list-detail-block" key={group.id}>
+          <h4>{group.label}</h4><SettingsCard>{rows}</SettingsCard>
+        </section>;
+      })}
+      {!page && detail.fields && <dl className="fm-list-detail-fields" data-layout={detail.fieldsLayout}>{detail.fields.map(field => {
         const value = displayValue(detailEntity, field, context, host, now);
         const path = field.format === 'folder-mark' ? readField(detailEntity, field.field) ?? readField(detailEntity, field.fallback) : undefined;
         const fieldActions = detailActions.filter(({ binding }) => binding.detailPosition && 'field' in binding.detailPosition
@@ -751,49 +900,7 @@ export function ListWithDetailsView(props: Props) {
       {!centered && detail.actions === 'before' && headActions.length > 0 && <div className="fm-list-action-buttons fm-list-action-bar">
         {actionButtons(headActions, title)}
       </div>}
-      {detail.blocks.map(block => {
-        if (block.kind === 'records') return <ListRecords key={block.id + revision} row={row} block={block} catalogue={catalogue} />;
-        if (block.kind === 'link') {
-          const href = webLink(readField(detailEntity, block.field)) ?? webLink(readField(detailEntity, block.fallback));
-          return href && <section className="fm-list-detail-block" key={block.id}>
-            <a href={href} target="_blank" rel="noreferrer">{block.label} <ArrowUpRight aria-hidden size={13} /></a>
-          </section>;
-        }
-        if (block.kind === 'workspace') {
-          if (!location) return null;
-          return <section className="fm-list-detail-block" key={block.id}>
-            <h4><Folder aria-hidden />{block.label}</h4>
-            <div className="fm-list-detail-location">
-              {location.status && <span>{location.status}</span>}
-              {location.label && <strong>{location.label}</strong>}
-            </div>
-            {location.path && location.path !== location.label && <p className="fm-list-location-path">{location.path}</p>}
-          </section>;
-        }
-        if (block.kind === 'messages') {
-          if (block.when?.some(condition => !matchesCondition(detailEntity, condition))) return null;
-          const turns = conversation.filter(turn => turn.role !== block.omitTitleFor || turn.text !== title);
-          const recent = block.limit ? turns.slice(-block.limit) : turns;
-          return <section className="fm-list-detail-block" key={block.id}>
-            <h4>{block.label}</h4>
-            {recent.length ? recent.map(({ index, label, text }) =>
-              <div className="fm-list-detail-card" key={index}><b>{label}</b><p>{text}</p></div>)
-              : <p>{block.empty ?? states.previewEmpty}</p>}
-          </section>;
-        }
-        const value = readField(detailEntity, block.field);
-        const text = (block.mark && typeof value === 'string' && value.trim() ? value : humanText(value))
-          ?? conversation.findLast(turn => turn.role === block.fallbackRole)?.text;
-        if (!text && !block.empty) return null;
-        return <section className="fm-list-detail-block" key={block.id}>
-          <h4>{block.label}</h4>
-          {text && block.copy ? <div className="fm-list-detail-card">
-            <CopyText key={text} text={text} labels={block.copy} />
-            <p>{text}</p>
-          </div> : block.mark ? <p><code className="fm-list-code">{text ?? block.empty}</code></p>
-            : <p>{text ?? block.empty}</p>}
-        </section>;
-      })}
+      {!(page && detail.blocksFirst) && detailBlocks}
       {footerActions.map(action => action.binding.form?.inline
         ? <DetailComposer key={key + action.binding.id} action={action} busy={busy}
           onSubmit={(trigger, argument, content, clear) => setConfirming({
@@ -815,6 +922,7 @@ export function ListWithDetailsView(props: Props) {
         <button type="button" className="fm-gallery-card-open" aria-label={title}
           onClick={event => {
             setNotice(undefined);
+            openedFrom.current = event.currentTarget;
             cardOpen(event.currentTarget);
           }}>
           {!hero && <GalleryImage value={readField(entity, gallery.card.image)} />}
@@ -839,11 +947,17 @@ export function ListWithDetailsView(props: Props) {
       ? spec.dot.tones[dotState] : 'neutral';
     const compact = !spec.meta?.length && !spec.workspace && (choice ? !excerpt : (centered || calendarGroups) && !spec.excerpt);
     return <li className="fm-list-row" key={key} data-selected={expanded || current || undefined} data-compact={compact || undefined}
-      data-thread-depth={depth || undefined} {...slot && windowSlot(key, slot)}>
+      data-thread-depth={depth || undefined} {...slot && windowSlot(key, slot)}
+      onContextMenu={page && (overflow.length || link) ? event => {
+        const trigger = event.currentTarget.querySelector<HTMLButtonElement>('.fm-list-menu-anchor > button');
+        if (!trigger || busy) return;
+        event.preventDefault();
+        setMenu({ key, trigger, point: { x: event.clientX, y: event.clientY } });
+      } : undefined}>
       <div className="fm-list-row-main">
         <button type="button" className="fm-list-row-button" data-choice={choice ? true : undefined}
           aria-current={currentChat || undefined}
-          aria-expanded={!choice && !centered && canExpand ? expanded : undefined} aria-pressed={choice ? current : centered ? expanded : undefined}
+          aria-expanded={!choice && !centered && canExpand ? expanded : undefined} aria-pressed={choice ? current : centered && !page ? expanded : undefined}
           aria-disabled={choice ? !choiceAction || busy : undefined}
           aria-controls={expanded ? detailId : undefined}
           disabled={choice ? undefined : collection.open ? !primary || busy : !canExpand}
@@ -853,6 +967,7 @@ export function ListWithDetailsView(props: Props) {
               return;
             }
             if (primary) { request(primary, event.currentTarget, title); return; }
+            openedFrom.current = event?.currentTarget;
             select(!centered && expanded ? null : key);
             setMenu(undefined);
             setNotice(undefined);
@@ -894,23 +1009,38 @@ export function ListWithDetailsView(props: Props) {
             {location.label && <span className="fm-list-location-label">{location.label}</span>}
           </span>}
         </button>
-        {(inline.length > 0 || overflow.length > 0 || toggles.length > 0) && <div className="fm-list-row-tools">
+        {(inline.length > 0 || overflow.length > 0 || toggles.length > 0 || page && link) && <div className="fm-list-row-tools">
           {toggleButtons(toggles, title)}
           {inline.length > 0 && <div className="fm-list-action-buttons">{actionButtons(inline, title)}</div>}
-          {overflow.length > 0 && <div className="fm-list-menu-anchor" ref={menu?.key === key ? menuRef : undefined}>
+          {(overflow.length > 0 || page && link) && <div className="fm-list-menu-anchor" ref={menu?.key === key ? menuRef : undefined}>
             <Tooltip label="Actions" side="left">
               <button type="button" aria-label={`Actions for ${title}`} aria-expanded={menu?.key === key}
                 className="fm-ws-action" onClick={event => setMenu(menu?.key === key ? undefined : { key, trigger: event.currentTarget })}>
                 <DotsThree size={16} weight="bold" aria-hidden />
               </button>
             </Tooltip>
-            {menu?.key === key && <div className="fm-list-popover fm-list-action-buttons">
+            {page && menu?.key === key && <PopupMenu anchor={menu.trigger} point={menu.point ?? 'bottom-end'} label={'Actions for ' + title}
+              close={() => setMenu(undefined)} items={[
+                ...overflow.map(action => {
+                  const Icon = action.binding.icon && action.binding.icon !== 'open' ? detailIcons[action.binding.icon] : undefined;
+                  return { key: action.binding.id, label: action.binding.label, icon: Icon && <Icon aria-hidden />, disabled: action.waiting,
+                    action: () => request(action, menu.trigger, title) };
+                }),
+                ...link && heading?.link ? [
+                  { key: 'open-link', label: heading.link.open, icon: <ArrowUpRight aria-hidden />, action: () => { globalThis.open(link, '_blank', 'noopener,noreferrer'); } },
+                  { key: 'copy-link', label: heading.link.copy.label, icon: <Copy aria-hidden />, action: () => {
+                    const { copy } = heading.link!;
+                    void navigator.clipboard.writeText(link).then(() => setNotice(copy.success), () => setNotice(copy.failure));
+                  } },
+                ] : [],
+              ]} />}
+            {!page && menu?.key === key && <div className="fm-list-popover fm-list-action-buttons">
               {actionButtons(overflow, title, menu.trigger)}
             </div>}
           </div>}
         </div>}
       </div>
-      {!sideIndex && (centered ? props.centerDetail && details && createPortal(details, props.centerDetail) : details)}
+      {!sideIndex && (centered ? centerDetail && details && createPortal(details, centerDetail) : details)}
     </li>;
   };
 
@@ -971,6 +1101,7 @@ export function ListWithDetailsView(props: Props) {
     return <ListRow key={key} draw={() => renderRow(row, undefined, undefined, Boolean(gallery), slot)}
       deps={[row, rowEpoch, open, open ? loadedDetail : undefined, menu?.key === key ? menu : undefined, slot?.gap, slot?.measure]} />;
   };
+  const rowsClass = page ? 'fm-world-rows fm-settings-page-card' : 'fm-world-rows';
   const segments: { key: string; group: number; band?: { gap: number }; rows: { index: number; gap: number }[] }[] = [];
   if (windowed) {
     const opened = new Map<number, number>();
@@ -1026,6 +1157,7 @@ export function ListWithDetailsView(props: Props) {
     }
     setMenu(undefined);
     setClosedGroups(new Set());
+    setCameFrom(undefined);
   };
   const filterControl = header.filter && (header.filter.tabs
     ? <div className="fm-list-scope" role="group" aria-label={header.filter.label}>
@@ -1079,45 +1211,91 @@ export function ListWithDetailsView(props: Props) {
     }}
     pagination={remotePage ? { page: galleryPage, hasMore: galleryRows.length > remotePage, onPage: setGalleryPage } : undefined}
     status={status} notice={notice} busy={loadState === 'loading'}
-    selected={gallerySelection ? selectedKey : undefined} select={select}
-    detail={gallerySelection && renderRow(gallerySelection)} renderCard={renderRow} />;
+    selected={!page && gallerySelection ? selectedKey : undefined} select={select}
+    detail={!page && gallerySelection && renderRow(gallerySelection)} renderCard={renderRow} />;
 
-  return <section className="fm-list-details" aria-label={header.title} onKeyDown={shortcuts ? event => {
+  const closeForm = () => {
+    setForm(undefined);
+    form?.trigger.focus();
+  };
+  const submitForm = async (args: FormArguments) => {
+    if (inFlight.current || !form) return;
+    inFlight.current = true;
+    try {
+      const { action } = form;
+      await finish(action, await invokeCommand(action.binding.command, action.target, { ...action.arguments, ...args }));
+      setForm(undefined);
+      form.trigger.focus();
+    } finally {
+      inFlight.current = false;
+    }
+  };
+
+  // One look for a page's choices: a segmented switch for a few fixed ones, a picker for the rest.
+  const segmented = (label: string, options: readonly { value: string; label: string }[], value: string, change: (value: string) => void) =>
+    <div className="fm-segmented" role="radiogroup" aria-label={label}>{options.map(option =>
+      <button type="button" role="radio" key={option.value} aria-checked={option.value === value} onClick={() => change(option.value)}>{option.label}</button>)}</div>;
+  const headerActions = bindings('header').filter(action => action.binding.id !== create?.action && !quick?.actions.includes(action.binding.id));
+  const pageHeader = page && <>
+    <SectionPageHead title={header.title} count={header.count && snapshot && !status ? shownCount.toLocaleString() : undefined} onClose={props.onCloseSection}>
+      {header.refresh && <Tooltip label={header.refresh} side="bottom">
+        <button type="button" className="fm-icon" aria-label={header.refresh} disabled={loadState === 'loading'}
+          onClick={() => reload(value => value + 1)}><ArrowClockwise aria-hidden /></button>
+      </Tooltip>}
+      {actionButtons(headerActions, header.title)}
+    </SectionPageHead>
+    <div className="fm-section-page-tools">
+      {header.filter?.tabs && segmented(header.filter.label, choices, filter, chooseFilter)}
+      {scopes.length > 1 && segmented('Scope', scopes.map(option => ({ value: option.id, label: option.label })), scope,
+        value => { setScope(value as Scope); setClosedGroups(new Set()); })}
+      {header.workspace && scopedWorkspace && <TreePicker label={header.workspace.label} value={scopedWorkspace}
+        choices={sectionWorkspaces} onChange={setWorkspaceChoice} />}
+      {header.filter && !header.filter.tabs && <TreePicker label={header.filter.label} value={filter} choices={choices} onChange={chooseFilter} />}
+      {facets.map(facet => <TreePicker key={facet.id} label={facet.label} value={facet.value} choices={facet.choices}
+        onChange={value => setFacetValues(previous => ({ ...previous, [facet.id]: value }))} />)}
+      {header.search && <SearchField label={header.search.label} value={query} change={setQuery} />}
+    </div>
+  </>;
+
+  const panelTitle = scopedListTitle(description, context, scope);
+  const panelTools = !page && <>
+    {header.refresh && <Tooltip label={header.refresh} side="left">
+      <button type="button" className="fm-ws-action" aria-label={header.refresh} disabled={loadState === 'loading'}
+        onClick={() => reload(value => value + 1)}><ArrowClockwise aria-hidden size={15} /></button>
+    </Tooltip>}
+    {header.group && header.group.length > 1 && <div className="fm-list-menu-anchor" ref={optionsRef}>
+      <Tooltip label="View options" side="left">
+        <button type="button" ref={optionsTrigger} className="fm-ws-action" aria-label="View options" aria-expanded={optionsOpen}
+          onClick={() => showOptions(!optionsOpen)}><SlidersHorizontal aria-hidden size={15} /></button>
+      </Tooltip>
+      {optionsOpen && <div className="fm-list-popover fm-list-options">
+        <label>Group by<select aria-label="Group by" value={group} onChange={event => {
+          setGroup(event.target.value);
+          setClosedGroups(new Set());
+          showOptions(false);
+          optionsTrigger.current?.focus();
+        }}>{header.group.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
+      </div>}
+    </div>}
+    {bindings('header').filter(action => action.binding.id !== create?.action && !quick?.actions.includes(action.binding.id)).map(action => {
+      const Icon = action.binding.headerText && !action.binding.icon ? null : action.binding.icon === 'add' ? Plus : ArrowClockwise;
+      return <Tooltip key={action.binding.id} label={action.binding.label} side="left">
+        <button type="button" className={action.binding.headerText ? "fm-list-head-action" : "fm-ws-action"}
+          data-primary={action.binding.appearance === 'primary' || undefined} aria-label={action.binding.label}
+          aria-busy={busy || loadState === 'loading'} disabled={busy || loadState === 'loading'}
+          onClick={event => request(action, event.currentTarget)}>{Icon && <Icon aria-hidden size={15} />}{action.binding.headerText && action.binding.label}</button>
+      </Tooltip>;
+    })}
+  </>;
+
+  return <section className="fm-list-details" aria-label={header.title} data-page={page || undefined}
+    data-detail-open={detailOpen || undefined} onKeyDown={shortcuts ? event => {
     if (event.key !== 'Escape' || filterAnchor || sortAnchor || form || confirming || menu || dialog || browserTab || terminal) return;
     event.stopPropagation();
     props.onCloseSection?.();
   } : undefined}>
-    <header className="fm-list-head">
-      <div className="fm-list-title">
-        <h2>{scopedListTitle(description, context, scope)}</h2>
-        {header.refresh && <Tooltip label={header.refresh} side="left">
-          <button type="button" className="fm-ws-action" aria-label={header.refresh} disabled={loadState === 'loading'}
-            onClick={() => reload(value => value + 1)}><ArrowClockwise aria-hidden size={15} /></button>
-        </Tooltip>}
-        {header.group && header.group.length > 1 && <div className="fm-list-menu-anchor" ref={optionsRef}>
-          <Tooltip label="View options" side="left">
-            <button type="button" ref={optionsTrigger} className="fm-ws-action" aria-label="View options" aria-expanded={optionsOpen}
-              onClick={() => showOptions(!optionsOpen)}><SlidersHorizontal aria-hidden size={15} /></button>
-          </Tooltip>
-          {optionsOpen && <div className="fm-list-popover fm-list-options">
-            <label>Group by<select aria-label="Group by" value={group} onChange={event => {
-              setGroup(event.target.value);
-              setClosedGroups(new Set());
-              showOptions(false);
-              optionsTrigger.current?.focus();
-            }}>{header.group.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
-          </div>}
-        </div>}
-        {bindings('header').filter(action => action.binding.id !== create?.action && !quick?.actions.includes(action.binding.id)).map(action => {
-          const Icon = action.binding.headerText && !action.binding.icon ? null : action.binding.icon === 'add' ? Plus : ArrowClockwise;
-          return <Tooltip key={action.binding.id} label={action.binding.label} side="left">
-            <button type="button" className={action.binding.headerText ? "fm-list-head-action" : "fm-ws-action"}
-              data-primary={action.binding.appearance === 'primary' || undefined} aria-label={action.binding.label}
-              aria-busy={busy || loadState === 'loading'} disabled={busy || loadState === 'loading'}
-              onClick={event => request(action, event.currentTarget)}>{Icon && <Icon aria-hidden size={15} />}{action.binding.headerText && action.binding.label}</button>
-          </Tooltip>;
-        })}
-      </div>
+    {page ? pageHeader : <header className="fm-list-head">
+      <PanelHead home={home} title={panelTitle} own={<div className="fm-list-title"><h2>{panelTitle}</h2>{panelTools}</div>}>{panelTools}</PanelHead>
       {scopes.length > 1 && <div className="fm-list-scope" role="group" aria-label="Scope">
         {scopes.map(option => <button key={option.id} type="button" aria-pressed={scope === option.id}
           onClick={() => { setScope(option.id); setMenu(undefined); setClosedGroups(new Set()); }}>{option.label}</button>)}
@@ -1155,14 +1333,16 @@ export function ListWithDetailsView(props: Props) {
           }} />)}
       </div>}
       {shortcuts && !sortControl && filterControl}
-    </header>
-    {!gallery && list.count > 0 && (header.count || header.sort && header.sortPlacement !== 'filters') && <div className="fm-list-result">
+    </header>}
+    {page && <div className="fm-section-page-detail" ref={setPageDetail} />}
+    {!page && !gallery && list.count > 0 && (header.count || header.sort && header.sortPlacement !== 'filters') && <div className="fm-list-result">
       {header.count && <span>{shownCount.toLocaleString()} {shownCount === 1 ? header.count.one : header.count.other}</span>}
       {header.sort && !header.sortPlacement && header.sort.length > 1 && <select aria-label="Sort by" value={sort} onChange={event => setSort(event.target.value)}>
         {header.sort.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
       </select>}
     </div>}
-    {gallery && (centered ? props.centerDetail && createPortal(galleryView, props.centerDetail) : galleryView)}
+    {gallery && (centered && !page ? centerDetail && createPortal(galleryView, centerDetail) : !(page && gallery.sideIndex) && galleryView)}
+    {gallery && page && gallerySelection && centerDetail && createPortal(renderRow(gallerySelection), centerDetail)}
     {(!gallery || (centered && gallery.sideIndex)) && <div className="fm-list-scroll" ref={listRef} aria-busy={loadState === 'loading'}
       style={windowed ? { overflowAnchor: 'none' } : undefined}
       onFocus={windowed ? event => setFocusKey((event.target as HTMLElement).closest<HTMLElement>('[data-window-key]')?.dataset.windowKey) : undefined}
@@ -1177,17 +1357,17 @@ export function ListWithDetailsView(props: Props) {
           const { label } = list.groups[group];
           return <div className="fm-list-group" key={key}>
             {band && groupBand(list.groups[group], { measure: window_.measure, gap: band.gap })}
-            {rows.length > 0 && <ul className="fm-world-rows" aria-label={label || undefined}>{rows.map(({ index, gap }) =>
+            {rows.length > 0 && <ul className={rowsClass} aria-label={label || undefined}>{rows.map(({ index, gap }) =>
               drawRow(items[index].row!, { measure: window_.measure, gap }))}</ul>}
           </div>;
         })}
-        <div aria-hidden="true" style={{ height: window_.after }} />
+        <div aria-hidden="true" data-list-end="" style={{ height: window_.after }} />
       </> : list.groups.map(band => {
         const { id, label, rows } = band;
         const collapsed = closedGroups.has(id);
         return <div className="fm-list-group" key={id}>
           {label && groupBand(band)}
-          {!collapsed && <ul className="fm-world-rows" aria-label={label || undefined}>{rows.map(row => drawRow(row))}</ul>}
+          {!collapsed && <ul className={rowsClass} aria-label={label || undefined}>{rows.map(row => drawRow(row))}</ul>}
         </div>;
       })}
       {quick && quickActions && !!quickActions.length && <div className="fm-list-group">
@@ -1235,9 +1415,9 @@ export function ListWithDetailsView(props: Props) {
         action: { label: confirming.action.binding.label } }}
       onClose={() => setConfirming(undefined)} onConfirm={() => void run(confirming)} />}
     {browserTab && <ListBrowser target={browserTab} close={() => setBrowserTab(undefined)} />}
-    {form?.action.binding.form && <ListCommandForm key={form.variant ?? form.action.binding.id} home={home.id} form={form.action.binding.form} defaults={form.defaults}
+    {form?.action.binding.form && <Form key={form.variant ?? form.action.binding.id} home={home.id} form={form.action.binding.form} defaults={form.defaults}
       boundArguments={form.action.arguments} target={form.action.target}
-      label={switchableForm ? start.binding.label : form.action.binding.label}
+      label={switchableForm ? start.binding.label : form.action.binding.form.title ?? form.action.binding.label}
       rowFields={form.action.formFields} caption={form.caption}
       variant={switchableForm && variants.length > 0 ? {
         label: supplement.chooseLabel, value: form.variant ?? '',
@@ -1247,21 +1427,7 @@ export function ListWithDetailsView(props: Props) {
           setForm({ action: option?.action ?? start, trigger: form.trigger, variant: option?.value, caption: option?.caption });
         },
       } : undefined}
-      unavailable={states.unavailable} onClose={() => {
-        setForm(undefined);
-        form.trigger.focus();
-      }} onSubmit={async (args) => {
-        if (inFlight.current) return;
-        inFlight.current = true;
-        try {
-          const { action } = form;
-          await finish(action, await invokeCommand(action.binding.command, action.target, { ...action.arguments, ...args }));
-          setForm(undefined);
-          form.trigger.focus();
-        } finally {
-          inFlight.current = false;
-        }
-      }} failure={states.actionFailed} />}
+      unavailable={states.unavailable} onClose={closeForm} onSubmit={submitForm} failure={states.actionFailed} />}
     {terminal && <ListTerminal home={home.id} handle={terminal.handle} binding={terminal.binding} title={terminal.title}
       canSplit={Boolean(catalogue?.some(entry => entry.name === 'terminals.split' && entry.support.state === 'supported'))}
       onStopped={() => reload(value => value + 1)}

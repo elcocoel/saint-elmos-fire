@@ -39,6 +39,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTex
 
 from fire_engine.homes.client import HomeWriteRefused, agent_request
 from fire_engine.lane import (
+    ANOTHER_CHAT,
+    NO_CHAT,
     ApprovalPending,
     ChatLane,
     ChatNotAllowed,
@@ -1014,6 +1016,22 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
         """A new bot (bots.create) or Settings › Bots' own switches (settings.update), through Orca's own method."""
         return await _bot_write(None, request)
 
+    @app.get("/api/chats/older")
+    async def older_chats(home: str = "orca", find: str = ""):
+        """The user goes looking in an app's old chats: the ones with these words, or a batch further down than was read.
+        They come into the tree every page follows; ``more``: whether there is anything below them; ``found``: which."""
+        try:
+            return await lane.look_further(home, find.strip()[:512] or None)
+        except (OrcaUnavailable, OrcaCallError, TimeoutError) as exc:
+            return JSONResponse({"error": str(exc) or "No answer in time."}, status_code=503)
+
+    @app.get("/api/chats/gone")
+    async def gone_chats(request: Request):
+        """Which of these chats of connected apps, open in a pane and not in the tree, are gone; the others come into it."""
+        asked = dict.fromkeys(request.query_params.getlist("id")[:100])
+        named = [chat for chat in asked if lane.layers is not None and lane.layers.names_home(chat)]
+        return {"gone": await lane.layers.gone(named) if named else []}
+
     @app.get("/api/history/sessions")
     async def session_history():
         """Orca's Agent Session History: its indexed chats, where each ran and its last messages (read-only)."""
@@ -1245,7 +1263,7 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
                 return JSONResponse({"ok": False, "error": receipt.error}, status_code=502)
             return {"ok": True, "userItemId": receipt.user_item_id, **({"queued": receipt.queued} if receipt.queued else {})}
         if expected is not None and expected != chosen:
-            return JSONResponse({"ok": False, "error": NOT_SELECTED}, status_code=409)
+            return JSONResponse({"ok": False, "error": ANOTHER_CHAT}, status_code=409)
         own_store = (lambda path: layers.is_stored(chosen, path)) if layers is not None and chosen and layers.names_home(chosen) else None
         try:
             attachments = attachment_paths(body.get("attachments") if isinstance(body.get("attachments"), list) else None,
@@ -1255,7 +1273,7 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
         if not text and not attachments:
             return JSONResponse({"ok": False, "error": "Nothing to send."}, status_code=400)
         if lane.selected is None:
-            return JSONResponse({"ok": False, "error": "No Orca chat is selected."}, status_code=409)
+            return JSONResponse({"ok": False, "error": NO_CHAT}, status_code=409)
         # the words waiting at the live edge that the page put in front of this message (``joins``: their keys).
         # They leave now, and wait again if the message does not go.
         joins = body.get("joins")
@@ -1279,7 +1297,7 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
         # While Orca queues follow-ups (its setting, on by default) the words wait as its queued card.
         queues = not steer and await lane.queues_follow_ups()
         if expected is not None and notice is None and (lane.selected is None or lane.selected.session_id != expected):
-            return JSONResponse({"ok": False, "error": NOT_SELECTED}, status_code=409)
+            return JSONResponse({"ok": False, "error": ANOTHER_CHAT}, status_code=409)
         if notice is not None and notice.get("code") == "consent" and notice.get("delivered") is False:
             # Typed words that answer nothing while an approval waits are not taken: said, and handed back to the
             # composer (they used to vanish behind "Please answer yes or no.").
@@ -1333,12 +1351,12 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
         conversation_id = str(body.get("conversationId") or "").strip()
         selected = lane.selected
         if selected is None or selected.session_id != conversation_id:
-            return JSONResponse({"code": "stale_turn_address", "error": NOT_SELECTED}, status_code=409)
+            return JSONResponse({"code": "stale_turn_address", "error": ANOTHER_CHAT}, status_code=409)
         current_turn = lane.current_turn_item_id()
         logger.info("cancel: turnId=%s current=%s", str(body.get("turnId") or "")[-24:], (current_turn or "")[-24:])
         result = await lane.cancel()
         if result.get("reason") == "error":
-            return JSONResponse({"error": result.get("detail") or "Orca did not take the cancel"}, status_code=502)
+            return JSONResponse({"error": result.get("detail") or f"{lane.app_name(conversation_id)} did not take the cancel"}, status_code=502)
         if result.get("reason") == "idle" or not result.get("cancelled"):
             return JSONResponse({"error": "no live turn"}, status_code=404)
         pipeline = voice.pipeline
@@ -1652,8 +1670,13 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
     async def _dist_file(rel: str, request: Request):
         root = _page_root().resolve()
         target = (root / rel).resolve()
-        if root not in target.parents or not target.is_file():
+        if root not in target.parents:
             return PlainTextResponse("Not found", status_code=404)
+        if not target.is_file():
+            # A window opened before an update still asks for its own page's parts (update_routes.earlier_asset).
+            target = await asyncio.to_thread(update_routes.earlier_asset, root, rel)
+            if target is None:
+                return PlainTextResponse("Not found", status_code=404)
         if rel == "index.html":
             return await _index_file(target, request)
         return FileResponse(target, headers={"Cache-Control": "no-cache"})

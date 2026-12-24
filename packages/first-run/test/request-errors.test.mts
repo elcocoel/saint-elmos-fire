@@ -20,9 +20,9 @@ test('an opaque 500 on the setup plan names the request, hides the query and poi
 
 test('the chooser keeps FastAPI validation detail, the language save keeps the engine\'s {error}', async () => {
   const detail = [{ loc: ['query', 'level'], msg: 'Input should be a valid string', input: 7 }];
-  await assert.rejects(fetchChooser({ level: 'x', need: ['en'] }, reply(422, { detail })), /^RequestError: Reading the language choices \(GET \/api\/first-run\/chooser\): level: Input should be a valid string$/);
+  await assert.rejects(fetchChooser({ level: 'x', need: ['en'] }, reply(422, { detail })), /^RequestError: Reading the language choices: level: Input should be a valid string$/);
   await assert.rejects(saveLanguages({ need: [], nice: [] }, reply(400, { ok: false, error: 'Pick at least one language.' })),
-    /Saving the languages \(POST \/api\/first-run\/language\): Pick at least one language\./);
+    /Saving the languages: Pick at least one language\./);
   await assert.rejects(saveLanguages({ need: [], nice: [] }, reply(200, {})), /Saving the languages .*: the engine said no/);
 });
 
@@ -48,8 +48,8 @@ test('an abort stays an AbortError (the page ignores its own cancels) and a time
 
 test('downloads: each action names itself; the engine\'s words and the not-here line are kept', async () => {
   await assert.rejects(startDownload('chatterbox', reply(500, 'oops')), /^RequestError: Starting the download \(POST \/api\/voice-boxes\/chatterbox\/download\): the engine answered 500 and gave no reason/);
-  await assert.rejects(cancelDownload('chatterbox', reply(409, { error: 'Nothing is downloading.' })), /Stopping the download \(POST .*\/cancel\): Nothing is downloading\./);
-  await assert.rejects(removeBox('chatterbox', reply(400, { error: 'Confirm first.' })), /Removing the voice box \(POST .*\/remove\): Confirm first\./);
+  await assert.rejects(cancelDownload('chatterbox', reply(409, { error: 'Nothing is downloading.' })), /Stopping the download: Nothing is downloading\./);
+  await assert.rejects(removeBox('chatterbox', reply(400, { error: 'Confirm first.' })), /Removing the voice box: Confirm first\./);
   await assert.rejects(startDownload('chatterbox', reply(404, '')), (e: Error) => e.message === NOT_HERE);
   await assert.rejects(startDownload('chatterbox', reply(405, { detail: 'Method Not Allowed' })), (e: Error) => e.message === NOT_HERE);
   await assert.rejects(startDownload('chatterbox', reply(409, { detail: 'Already removed.' })), /Already removed\./, 'a route\'s own detail is kept');
@@ -66,7 +66,7 @@ test('the downloads read fails in words, and a good list still reads (the poll t
 test('apps: the list, connect and disconnect name themselves and keep the engine\'s words', async () => {
   await assert.rejects(fetchHomes(reply(500, 'x')), /Reading the connected apps \(GET \/api\/homes\): .*Its log has the details/);
   assert.deepEqual(await fetchHomes(reply(404, '')), { homes: [], setup: null }, 'an engine from before homes still reads');
-  await assert.rejects(connectHome('orca', reply(200, { ok: false, error: 'Orca is not running.' })), /Connecting the app \(POST \/api\/homes\/orca\/connect\): Orca is not running\./);
+  await assert.rejects(connectHome('orca', reply(200, { ok: false, error: 'Orca is not running.' })), /Connecting the app: Orca is not running\./);
   await assert.rejects(disconnectHome('orca', reply(500, '')), /Disconnecting the app \(POST \/api\/homes\/orca\/disconnect\)/);
 });
 

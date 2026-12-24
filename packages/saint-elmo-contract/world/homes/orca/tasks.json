@@ -3,14 +3,19 @@
   "home": "orca",
   "section": "tasks",
   "kind": "list-with-details",
+  "placement": "page",
   "source": "https://github.com/stablyai/orca/blob/ccd4592634f5aeca03c58b80a36c619432211fa7/src/renderer/src/components/github-item-dialog/open-dialog/github-item-dialog-issue-header.tsx",
   "families": ["workspaces", "github", "gitlab", "linear", "jira"],
   "header": {
     "title": "Tasks",
-    "filter": {"label": "Projects", "all": "Select project", "source": {"entity": "repo", "label": "name", "value": "id"}, "field": "owner", "query": "repo"},
+    "count": {"one": "task", "other": "tasks"},
+    "refresh": "Refresh",
+    "filter": {"label": "Projects", "all": "All projects", "source": {"entity": "repo", "label": "name", "value": "id"}, "field": "owner", "query": "repo"},
     "search": {"label": "Search tasks", "fields": ["title", "summary", "displayKey"]},
     "facets": [
       {"id": "provider", "label": "Provider", "all": "All providers", "field": "providerLabel"},
+      {"id": "kind", "label": "Kind", "all": "All kinds", "field": "type",
+        "values": {"issue": "Issues", "pr": "Pull requests", "mr": "Merge requests"}},
       {"id": "status", "label": "Status", "all": "All statuses", "field": "stateLabel"}
     ],
     "group": [{"id": "provider", "label": "Provider", "field": "providerLabel", "order": ["GitHub", "GitLab", "Linear", "Jira"]}],
@@ -18,16 +23,13 @@
   },
   "collections": [{
     "id": "items", "family": "github", "entity": "hostedWorkItem",
-    "row": {"title": "title", "fallback": "Task", "meta": [
+    "row": {"title": "title", "fallback": "Task", "metaSeparator": "dot", "meta": [
       {"label": "ID", "field": "displayKey", "format": "mark"},
       {"label": "Status", "field": "stateLabel", "format": "text"},
       {"label": "Updated", "field": "updatedAt", "format": "relative-time"}
     ]}
   }],
   "detail": {
-    "placement": "center",
-    "initial": "first",
-    "fieldsLayout": "grid",
     "data": {"command": "github.issueDetail", "when": [{"field": "provider", "in": ["github"]}, {"field": "type", "in": ["issue"]}],
       "alternatives": [
         {"command": "linear.taskDetail", "when": [{"field": "provider", "in": ["linear"]}]},
@@ -55,6 +57,16 @@
     ]
   },
   "actions": [
+    {"id": "create-issue", "label": "New issue", "command": "github.issueCreate", "slot": "header", "icon": "add",
+      "appearance": "primary", "target": {"kind": "none"}, "onResult": "refresh",
+      "form": {"submitLabel": "Create", "fields": [
+        {"id": "provider", "kind": "select", "label": "Provider", "required": true, "default": "github",
+          "options": [{"label": "GitHub", "value": "github"}, {"label": "GitLab", "value": "gitlab"}]},
+        {"id": "project", "kind": "select", "label": "Project", "required": true,
+          "source": {"entity": "repo", "label": "name", "value": "id", "where": {"field": "kind", "equals": "git"}}},
+        {"id": "title", "kind": "text", "label": "Title", "required": true},
+        {"id": "body", "kind": "textarea", "label": "Description"}
+      ]}},
     {"id": "close-issue", "label": "Close issue", "command": "github.issueSetState", "slot": "detail", "detailPosition": {"field": "Status", "menu": true},
       "target": {"kind": "row"}, "arguments": {"state": {"literal": "closed"}}, "when": [{"field": "issueState", "in": ["open"]}], "onResult": "refresh"},
     {"id": "reopen-issue", "label": "Reopen issue", "command": "github.issueSetState", "slot": "detail", "detailPosition": {"field": "Status", "menu": true},
@@ -85,14 +97,15 @@
       "when": [{"field": "provider", "in": ["jira"]}, {"field": "issueReady", "in": [true]}], "onResult": "refresh",
       "form": {"submitLabel": "Comment", "inline": true, "markdown": true, "fields": [
         {"id": "body", "label": "Add a comment", "kind": "textarea", "placeholder": "Add a comment…", "required": true}]}},
-    {"id": "start-provider-workspace", "label": "Start work on this issue", "command": "workspaces.createForTask",
+    {"id": "start-provider-workspace", "label": "Start work on this issue", "icon": "play", "command": "workspaces.createForTask",
       "slot": "detail", "appearance": "primary", "target": {"kind": "row"},
-      "arguments": {"repo": {"field": "workspaceRepo"}},
       "when": [{"field": "issueReady", "in": [true]}, {"field": "workspaceName", "in": [""]}],
       "onResult": "open-workspace", "resultWorkspace": "worktree.id",
       "form": {"submitLabel": "Create worktree", "fields": [
-        {"id": "name", "label": "Worktree name", "kind": "text", "required": true, "defaultField": "title"}]}},
-    {"id": "start-workspace", "label": "Start work on this issue", "command": "workspaces.createNamed", "slot": "detail", "appearance": "primary",
+        {"id": "name", "label": "Worktree name", "kind": "text", "required": true, "defaultField": "title"},
+        {"id": "repo", "label": "Project", "kind": "select", "menu": true, "required": true, "defaultField": "workspaceRepo",
+          "source": {"entity": "repo", "label": "name", "value": "id", "where": {"field": "kind", "equals": "git"}}}]}},
+    {"id": "start-workspace", "label": "Start work on this issue", "icon": "play", "command": "workspaces.createNamed", "slot": "detail", "appearance": "primary",
       "target": {"kind": "none"}, "arguments": {"repo": {"field": "owner"}, "linkedIssue": {"field": "number"}},
       "when": [{"field": "issueState", "in": ["open", "closed"]}, {"field": "workspaceName", "in": [""]}],
       "onResult": "open-workspace", "resultWorkspace": "worktree.id",

@@ -1,10 +1,19 @@
 """Codex world projections use the same chat mirror and command handlers as Fire."""
+from pathlib import Path
+
+import pytest
+
 from fire_engine import world_home
 from test_world_routes import AGENT, ENTITY, ORIGIN, served  # noqa: F401
 
 CHAT = "codex~local"
 NATIVE = "01994600-b487-7e3d-9ede-483181633a21"
 CHILD = "01994600-b487-7e3d-9ede-483181633a22"
+
+
+@pytest.fixture(autouse=True)
+def _beside_its_bridge(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "connections/codex"))
 
 
 def test_search_keeps_native_result_order_snippet_and_the_hosted_chat_key():
@@ -27,8 +36,20 @@ def test_search_keeps_native_result_order_snippet_and_the_hosted_chat_key():
     app = SimpleNamespace(native={"local": NATIVE}, metadata={}, projects={"demo": {"name": "Demo"}},
                           rpc=SimpleNamespace(call=call))
     host = SimpleNamespace(requests={}, sessions={channel: {"title": "Scratch"}})
-    world = parts["World"](SimpleNamespace(home_id="codex", app=app, host=host))
+    older = []
+
+    async def hold(rows):  # what Codex finds beyond the list is asked for: one that isn't shown has no row
+        older.extend(rows)
+
+    async def only_chats(rows):
+        return rows
+
+    async def thread_rows(threads, archived):
+        return [(thread["id"], archived) for thread in threads]
+    world = parts["World"](SimpleNamespace(home_id="codex", app=app, host=host, thread_rows=thread_rows,
+                                           chat_lists=[SimpleNamespace(hold=hold, only_chats=only_chats)]))
     rows = asyncio.run(world.search_chats("witness"))
+    assert older == [("private", False)]
     assert rows == [(NATIVE, {"agent": "codex", "nativeId": NATIVE, "chat": CHAT, "title": "Scratch",
                              "cwd": "/tmp/demo", "sessionGroup": "Demo", "lastActiveAt": 40_000,
                              "searchSnippet": "The witness is open."})]

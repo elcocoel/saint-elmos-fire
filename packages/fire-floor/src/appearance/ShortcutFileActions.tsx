@@ -1,7 +1,7 @@
 import { CaretDown } from '@phosphor-icons/react';
 import { PopupMenu } from '@elmo/ui/PopupMenu';
-import { DisclosureSummary } from '@elmo/ui/DisclosureSummary';
-import { SettingsFoldLabel, SettingsRow } from '@elmo/ui/SettingsPage';
+import { SettingsForm, SettingsFormField, SettingsNote, SettingsTextArea } from '@elmo/ui/settings/parts';
+import { SettingsRows } from '@elmo/ui/settings/described';
 import { useEffect, useState } from 'react';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
 import {
@@ -102,20 +102,23 @@ export default function ShortcutFileActions({ onPendingChange }: { onPendingChan
     });
   }
 
-  return <section className="fm-shortcut-file-actions" aria-label="Keybindings file" data-surface-human-only="">
-    <SettingsRow label="Keybindings file" description={file?.name ?? 'Reading…'}>
-      <div className="fm-shortcut-file-buttons">
-        <button type="button" className="fm-overlay-control" disabled={busy || typeof file?.contents !== 'string' || draft !== undefined} onClick={() => void run(async () => {
+  return <section aria-label="Keybindings file" data-surface-human-only="">
+    <SettingsRows rows={[
+      { kind: 'actions', name: 'Keybindings file', help: file?.name ?? 'Reading…', actions: [
+        { verb: 'Edit in Fire', off: busy || typeof file?.contents !== 'string' || draft !== undefined, run: () => void run(async () => {
           const latest = await fileRequest();
           if (typeof latest.contents !== 'string') throw new Error(latest.error || 'Could not read the keybindings file.');
           setFile(latest);
           setDraft(latest.contents);
           if (latest.error) setNotice(latest.error);
-        })}>Edit in Fire</button>
-        <button type="button" className="fm-overlay-control" aria-haspopup="menu" aria-expanded={!!menu} disabled={busy}
-          onClick={event => setMenu(menu ? undefined : event.currentTarget)}>Open <CaretDown aria-hidden /></button>
-      </div>
-    </SettingsRow>
+        }) },
+        { verb: <>Open <CaretDown aria-hidden /></>, menu: true, expanded: !!menu, off: busy, run: event => setMenu(menu ? undefined : event.currentTarget) },
+      ] },
+      { kind: 'fold', name: 'Import shortcuts', help: 'Review older bindings before copying them into this file.', rows: [
+        { kind: 'action', name: 'Legacy shortcuts', help: 'Copy shortcuts kept in Orca’s earlier format into this file.', verb: 'Import',
+          off: busy || draft !== undefined, run: event => prepareImport(event.currentTarget) },
+      ] },
+    ]} />
     {menu && <PopupMenu anchor={menu} point="bottom-end" label="Keybindings file actions" close={() => setMenu(undefined)}
       portal={menu.closest<HTMLElement>('dialog, [role="dialog"]') ?? undefined} items={[
         ...Object.entries(file?.actions ?? {}).map(([key, label]) => ({ key, label,
@@ -123,23 +126,18 @@ export default function ShortcutFileActions({ onPendingChange }: { onPendingChan
             run: async () => { await fileRequest('POST', { action: key, confirmed: true }); } }) })),
         { key: 'reload', label: 'Reload from disk', action: () => discard(menu, reload) },
       ]} />}
-    <details className="fm-reading-advanced">
-      <DisclosureSummary><SettingsFoldLabel label="Import shortcuts" description="Review older bindings before copying them into this file." /></DisclosureSummary>
-      <SettingsRow label="Legacy shortcuts" description="Copy shortcuts kept in Orca’s earlier format into this file.">
-        <button type="button" className="fm-overlay-control" disabled={busy || draft !== undefined} onClick={event => prepareImport(event.currentTarget)}>Import</button>
-      </SettingsRow>
-    </details>
-    {draft !== undefined && <div className="fm-shortcut-file-editor">
-      <label>{file?.name}<textarea aria-label="Keybindings file contents" rows={10} value={draft} spellCheck={false}
-        maxLength={128 * 1024} onChange={event => setDraft(event.currentTarget.value)} /></label>
-      <button type="button" className="fm-overlay-control" disabled={busy || draft === file?.contents} onClick={event => setPending({
-        label: 'Save File', title: file!.name, trigger: event.currentTarget,
-        run: async () => { await fileRequest('PUT', { signature: file?.signature, contents: draft, confirmed: true }); await reload(); },
-      })}>Save File</button>
-      <button type="button" className="fm-overlay-control" disabled={busy} onClick={event =>
-        discard(event.currentTarget, async () => { setDraft(undefined); })}>Cancel</button>
-    </div>}
-    {notice && <p role="status">{notice}</p>}
+    {draft !== undefined && <SettingsForm submit="Save File" busy={busy} disabled={draft === file?.contents}
+      onCancel={event => discard(event.currentTarget, async () => { setDraft(undefined); })}
+      onSubmit={event => {
+        const trigger = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+        if (trigger) setPending({ label: 'Save File', title: file!.name, trigger, run: async () => {
+          await fileRequest('PUT', { signature: file?.signature, contents: draft, confirmed: true }); await reload();
+        } });
+      }}>
+      <SettingsFormField label={file?.name}><SettingsTextArea aria-label="Keybindings file contents" rows={10} value={draft} spellCheck={false}
+        maxLength={128 * 1024} onChange={event => setDraft(event.currentTarget.value)} /></SettingsFormField>
+    </SettingsForm>}
+    {notice && <SettingsNote live>{notice}</SettingsNote>}
     {pending && <ActionConfirm portal={pending.trigger.closest('dialog') ?? undefined} destructive={false}
       pending={{ action: { label: pending.label }, title: pending.title, preview: pending.preview, trigger: pending.trigger, cancelLabel: 'Cancel' }}
       onClose={() => setPending(undefined)} onConfirm={event => {

@@ -46,8 +46,12 @@
 .fm-usage-trigger {
   display: inline-flex;
   min-width: 0;
+  /* a chip that has no room wraps to a second row, which is cut off: whole chips only, and the panel has them all */
+  max-height: calc(var(--space-6) - var(--stroke));
+  flex-wrap: wrap;
+  overflow: hidden;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-6) var(--space-3);
   padding: calc(var(--space-1) / 2) var(--space-1);
   border: 0;
   border-radius: var(--radius-row);

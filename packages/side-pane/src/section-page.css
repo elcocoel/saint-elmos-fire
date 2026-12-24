@@ -1,0 +1,170 @@
+/* A section that opens as a page over the chats (SectionPage.tsx). Its rows, cards, pickers and switches are Settings'
+   own (.fm-settings-root, .fm-settings-page-content); here is only where they stand on a page. */
+.fm-section-page {
+  display: flex;
+  min-inline-size: 0;
+  /* one column, as wide as a settings page, in the middle of whatever room there is */
+  --fm-page-inset: max(var(--space-5), calc((100% - var(--composition-settings-content)) / 2));
+  --fm-page-ground: var(--background);
+  background: var(--fm-page-ground);
+  color: var(--text-primary);
+}
+/* the same page inside the Settings window: on the window's own ground, its column where every settings page has it */
+.fm-settings-page-fill > .fm-section-page {
+  --fm-page-inset: max(var(--overlay-panel-padding), calc((100% - var(--composition-settings-content)) / 2 + var(--overlay-panel-padding)));
+  --fm-page-ground: var(--overlay-surface);
+}
+.fm-settings-root > .fm-section-page-body.fm-settings-page-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  max-inline-size: none;
+  margin: 0;
+  padding: 0;
+}
+.fm-section-page .fm-home-section-body { flex: 1; min-block-size: 0; }
+
+/* the head: title and count, then the tools, the main button and the × */
+.fm-section-page-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--fm-page-inset) var(--space-3);
+}
+.fm-section-page-title { display: flex; flex: 1; align-items: baseline; gap: var(--space-2); min-inline-size: 0; }
+.fm-section-page-title h1 {
+  margin: 0;
+  overflow: hidden;
+  font: var(--type-heading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fm-section-page-title > :is(span, code) { flex: none; color: var(--text-secondary); font: var(--type-item-secondary); }
+.fm-section-page-title > .fm-list-badge { color: var(--fm-list-tone); }
+.fm-section-page-actions { display: flex; flex: none; align-items: center; gap: var(--space-2); }
+.fm-section-page-actions .fm-overlay-control { min-height: var(--size-row); font: var(--type-button); }
+.fm-section-page-actions .fm-overlay-control svg { flex: none; inline-size: var(--icon-md); block-size: var(--icon-md); }
+
+.fm-section-page-tools {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--fm-page-inset) var(--rhythm-group);
+}
+.fm-section-page-tools > .fm-explorer-scope { display: flex; padding: 0; }
+.fm-section-page-tools > .fm-explorer-scope > span { display: none; } /* the picker names itself (aria-label); its value says what it is */
+.fm-section-page-tools > .fm-overlay-control { min-block-size: var(--size-button-small); font: var(--type-button); }
+.fm-section-page-tools > .fr-search { flex: 1 1 var(--composition-rail-min); }
+.fm-section-page-tools > .fr-search > input { min-block-size: var(--size-button-small); }
+.fm-section-page-note { flex: none; margin: 0; padding: 0 var(--fm-page-inset) var(--rhythm-group); color: var(--text-secondary); font: var(--type-item-secondary); }
+
+/* the list: a group's name over its rows in one card */
+.fm-list-details[data-page] > .fm-list-scroll {
+  display: grid;
+  align-content: start;
+  gap: var(--rhythm-section);
+  padding: 0 var(--fm-page-inset) var(--space-8);
+}
+.fm-list-details[data-page] .fm-world-note { padding: 0; font: var(--type-item-secondary); }
+.fm-list-details[data-page] .fm-list-group { display: grid; gap: var(--rhythm-group); min-inline-size: 0; }
+.fm-list-details[data-page] .fm-world-band {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: var(--type-section);
+}
+.fm-list-details[data-page] .fm-world-band > span { flex: none; }
+.fm-list-details[data-page] .fm-world-band > small { color: var(--text-secondary); font: var(--type-item-secondary); }
+.fm-section-page .fm-list-details .fm-world-rows { padding: 0; overflow: hidden; }
+.fm-list-details[data-page] .fm-list-row { border-block-end: 0; }
+.fm-list-details[data-page] .fm-list-row-main { align-items: center; }
+.fm-list-details[data-page] .fm-list-row-button { padding: var(--space-3) var(--space-5); }
+.fm-list-details[data-page] .fm-list-row-title strong { font: var(--type-ui); font-weight: var(--font-weight-medium); }
+.fm-list-details[data-page] .fm-list-row-tools { align-items: center; padding: 0 var(--space-3) 0 0; }
+
+/* a gallery, in the page's column */
+.fm-list-details[data-page] > .fm-gallery > .fm-gallery-scroll { padding: 0 var(--fm-page-inset) var(--space-8); }
+
+/* one item, in the list's place; the list keeps its scroll behind it */
+.fm-section-page-detail { display: none; flex: 1; min-block-size: 0; }
+.fm-list-details[data-detail-open] > :not(.fm-section-page-detail, dialog) { display: none; }
+.fm-list-details[data-detail-open] > .fm-section-page-detail { display: flex; }
+.fm-section-page .fm-list-detail[data-page] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rhythm-section);
+  inline-size: 100%;
+  padding: 0 var(--fm-page-inset) var(--space-8);
+  outline: 0;
+}
+.fm-list-detail[data-page] > .fm-section-page-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  margin-block-end: calc(-1 * var(--rhythm-group));
+  padding-inline: 0;
+  background: var(--fm-page-ground);
+}
+.fm-list-detail[data-page] > .fm-section-page-note { padding: 0; }
+.fm-list-detail[data-page] > .fm-list-detail-block { gap: var(--rhythm-group); }
+.fm-list-detail[data-page] > .fm-list-detail-block > h4 { color: var(--text-primary); font: var(--type-section); }
+.fm-list-detail[data-page] .fm-list-records { gap: var(--space-2); }
+
+/* a tree in the same head, its rows in the page's column */
+.fm-section-page .fm-world-tree[data-page] { padding-inline: var(--fm-page-inset); background: transparent; }
+.fm-world-tree[data-page] > .fm-section-page-head { padding-inline: 0; }
+
+/* the board, in the same head and tools, its lanes over the page's whole width */
+.fm-board[data-page] { background: transparent; }
+.fm-board[data-page] > .fm-section-page-head { padding-inline: var(--space-5); }
+.fm-board[data-page] > .fm-section-page-tools { padding-inline: var(--space-5); }
+.fm-section-page .fm-board[data-page] > .fm-board-note { margin: 0; padding: 0 var(--space-5) var(--rhythm-group); }
+.fm-section-page .fm-board[data-page] .fm-board-main { padding: 0 var(--space-5) var(--space-5); }
+.fm-section-page .fm-board[data-page] .fm-board-lanes { max-inline-size: none; }
+.fm-board[data-page] > .fm-section-page-tools > .fr-search { flex: 0 1 var(--composition-rail-ideal); }
+
+/* a page's form: the settings card in a dialog */
+.fm-list-form[data-page] { inline-size: min(calc(2 * var(--composition-rail-ideal)), calc(100% - var(--space-8))); padding: 0; }
+.fm-list-form[data-page][open] { display: flex; flex-direction: column; }
+.fm-list-form[data-page] > form { display: flex; flex: 1; flex-direction: column; gap: 0; min-block-size: 0; }
+.fm-list-form[data-page] .fm-list-form-scroll {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: var(--rhythm-group);
+  inline-size: 100%;
+  min-block-size: 0;
+  padding: var(--space-4);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.fm-list-form[data-page] fieldset { gap: 0; }
+.fm-list-form[data-page] .fm-clock-control .fm-picker-trigger { inline-size: auto; min-inline-size: 0; } /* the clock beside its two numbers */
+.fm-list-form[data-page] .fm-list-form-actions {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-block-start: var(--stroke) solid var(--hairline);
+}
+.fm-list-form[data-page] .fm-list-form-actions .fm-overlay-control { min-height: var(--size-row); padding-inline: var(--space-4); font: var(--type-button); }
+
+/* narrow: the tools under each other as they need, a button by its icon where it has one */
+@container fm-section-page (max-width: 40rem) {
+  .fm-section-page-actions .fm-overlay-control:has(> svg) { font-size: 0; } /* ui-gate-ok: the icon stands for the button's name, which it keeps for assistive tools */
+  .fm-section-page-head { padding-inline: var(--space-4); }
+  /* one item: the way back and its actions, then its whole name */
+  .fm-list-detail[data-page] > .fm-section-page-head { flex-wrap: wrap; justify-content: space-between; row-gap: var(--space-2); }
+  .fm-list-detail[data-page] > .fm-section-page-head > .fm-section-page-title { flex: 1 0 100%; order: 1; }
+  .fm-list-detail[data-page] > .fm-section-page-head h1 { overflow-wrap: anywhere; white-space: normal; }
+}
+.fm-section-page { container: fm-section-page / inline-size; }
+:root[data-phone] .fm-section-page .fm-section-page-head { padding-block-start: var(--space-2); padding-inline-start: var(--size-control); } /* the panel button stands there */
+:root[data-phone] .fm-list-form[data-page].fm-settings-root .fm-list-form-scroll { padding-inline: var(--space-3); }
+:root[data-phone] .fm-list-detail[data-page] > .fm-section-page-head > .fm-section-page-title { flex-basis: calc(100% + var(--size-control)); margin-inline-start: calc(-1 * var(--size-control)); } /* under that button, on the page's edge */

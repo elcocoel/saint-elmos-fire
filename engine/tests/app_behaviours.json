@@ -1,0 +1,12 @@
+{
+ "about": "Fire's own behaviours that every connected app has, asked of each one in the same words. Read by engine/tests/test_app_behaviours.py (what Fire's engine gives the page, for every connection, in the gate) and apps/fire/tests/e2e/test_app_behaviours_page.py (what a user sees and presses, on the real page). The answer is held against the app's features.json: a behaviour that is missing fails with the app's name unless the file says why, and so does a reason that is no longer true.",
+ "behaviours": {
+  "find": "Find in Chat finds words in the chat, those in its older messages too, and goes to them.",
+  "convertFiles": "An attached picture the agent can't see is offered as one it can, and goes with the message as that.",
+  "commands": "\"/\" in the message box lists the app's own commands, and a picked one is written there.",
+  "search": "Go to File, Search contents and @ in the message box find the files of the chat's own folder, and none outside it.",
+  "messageTools": "A message, a picture and an error can be copied, an error closed, and a long message is folded.",
+  "unheardReplies": "A reply that ended out of view while the voice was on has the dot in the list and on the tab, and is spoken when its chat is opened.",
+  "spokenAnswers": "A spoken yes allows what the app asks this one time, and a spoken no refuses it this one time: never always."
+ }
+}

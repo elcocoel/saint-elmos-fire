@@ -17,6 +17,7 @@ from pathlib import Path
 
 from fire_engine.connections import Library
 from fire_engine.homes.supervisor import Homes
+from saint_elmo_kit.host import Host
 
 from test_connections import _program, _shipped, _until, root  # noqa: F401  (the fixture and helpers)
 
@@ -113,16 +114,6 @@ def test_a_profile_added_later_appears_and_a_deleted_one_goes_its_own_chats_kept
     monkeypatch.setenv("FAKE_ACP_PROFILES", json.dumps(PROFILES))
     program = _program(root, "hermes", "fake_acp.py")
 
-    class Host:
-        def __init__(self):
-            self.states, self.requests, self.sessions = {}, {}, {}
-        def add_channel(self, channel, state): self.states[channel] = state
-        def remove_channel(self, channel): self.states.pop(channel, None)
-        def emit(self, channel, action): return action
-        def add_session(self, summary): self.sessions[summary["resource"]] = summary
-        def remove_session(self, resource): self.sessions.pop(resource, None)
-        def update_session(self, resource, changes): pass
-
     async def start(group):
         client = acp_home.AcpClient()
         await client.start(program, dict(os.environ), agent="hermes", args=["-p", group["id"], "acp"])
@@ -131,12 +122,13 @@ def test_a_profile_added_later_appears_and_a_deleted_one_goes_its_own_chats_kept
     listing = [PROFILES[0]]
 
     async def run():
-        host = Host()
+        host = Host(token="scratch", server_info={}, profile={})
         home = AcpHome(host, await start(PROFILES[0]), "hermes", root / "sessions.json", group=PROFILES[0])
         follow = None
         try:
             await home.start()
-            assert {s["_meta"]["saint-elmo/tree"]["workspaceName"] for s in host.sessions.values()} == {"default"}
+            await _until(lambda: {s["_meta"]["saint-elmo/tree"]["workspaceName"] for s in host.sessions.values()} == {"default"},
+                         10, "the first profile's thread")
             follow = asyncio.create_task(home.follow_groups(start, lambda: asyncio.sleep(0, list(listing)), 0.05))
             listing.append(PROFILES[1])
             await _until(lambda: "inanna" in {s["_meta"]["saint-elmo/tree"]["workspaceName"]

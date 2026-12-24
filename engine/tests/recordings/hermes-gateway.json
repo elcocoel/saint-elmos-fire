@@ -1,0 +1,1447 @@
+{
+ "about": "hermes 1.0.8, real runs against a made-up model over its gateway (engine/tests/fake_apps/gateway_tap.py)",
+ "version": "1.0.8",
+ "turns": {
+  "WAVE2_A_FILE_CHANGE": {
+   "steps": [
+    {
+     "event": "reasoning.delta",
+     "payload": {
+      "text": "I am thinking about it."
+     }
+    },
+    {
+     "event": "tool.start",
+     "payload": {
+      "tool_id": "{turn}-tool-1",
+      "name": "write_file",
+      "context": "{cwd}/notes.md",
+      "args": {
+       "path": "{cwd}/notes.md",
+       "content": "A line the agent added.\n"
+      }
+     }
+    },
+    {
+     "event": "approval.request",
+     "payload": {
+      "kind": "approval",
+      "prompt_id": "{turn}-prompt-3",
+      "command": "Edit {cwd}/notes.md",
+      "description": "Approve proposed file change",
+      "choices": [
+       "once",
+       "deny"
+      ],
+      "edit": {
+       "tool_name": "write_file",
+       "path": "{cwd}/notes.md",
+       "old_text": null,
+       "new_text": "A line the agent added.\n",
+       "arguments": {
+        "path": "{cwd}/notes.md",
+        "content": "A line the agent added.\n"
+       },
+       "paths": []
+      },
+      "timeout_s": 300
+     }
+    },
+    {
+     "event": "tool.complete",
+     "payload": {
+      "tool_id": "{turn}-tool-1",
+      "name": "write_file",
+      "args": {
+       "path": "{cwd}/notes.md",
+       "content": "A line the agent added.\n"
+      },
+      "is_error": false,
+      "result": "{\"bytes_written\": 24, \"dirs_created\": true, \"verified\": true, \"lint\": {\"status\": \"skipped\", \"message\": \"No linter for .md files\"}, \"resolved_path\": \"{cwd}/notes.md\", \"files_modified\": [\"{cwd}/notes.md\"]}",
+      "inline_diff": "  ┊ review diff\n\u001b[38;2;218;165;32ma/{cwd}/notes.md → b/{cwd}/notes.md\u001b[0m\n\u001b[38;2;139;134;130m@@ -0,0 +1 @@\u001b[0m\n\u001b[38;2;255;255;255;48;2;19;87;20m+A line the agent added.\u001b[0m"
+     }
+    },
+    {
+     "event": "session.usage",
+     "payload": {
+      "context_tokens": 1317,
+      "context_length": 128000
+     }
+    },
+    {
+     "event": "reasoning.delta",
+     "payload": {
+      "text": "I am thinking about it."
+     }
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "\n\nAdded a line to notes.md.",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 0
+     }
+    },
+    {
+     "event": "session.usage",
+     "payload": {
+      "context_tokens": 1357,
+      "context_length": 128000
+     }
+    },
+    {
+     "end": {
+      "text": "Added a line to notes.md.",
+      "outcome": "completed",
+      "status": "complete",
+      "usage": {
+       "context_used": 1200,
+       "context_max": 128000
+      }
+     }
+    }
+   ],
+   "rows": [
+    {
+     "role": "assistant",
+     "content": "",
+     "tool_calls": [
+      {
+       "id": "{turn}-tool-1",
+       "call_id": "{turn}-tool-1",
+       "response_item_id": "{turn}-tool-1",
+       "type": "function",
+       "function": {
+        "name": "write_file",
+        "arguments": "{\"path\": \"{cwd}/notes.md\", \"content\": \"A line the agent added.\\n\"}"
+       }
+      }
+     ],
+     "reasoning": "I am thinking about it."
+    },
+    {
+     "role": "tool",
+     "content": "{\"bytes_written\": 24, \"dirs_created\": true, \"verified\": true, \"lint\": {\"status\": \"skipped\", \"message\": \"No linter for .md files\"}, \"resolved_path\": \"{cwd}/notes.md\", \"files_modified\": [\"{cwd}/notes.md\"]}",
+     "tool_call_id": "{turn}-tool-1",
+     "tool_name": "write_file"
+    },
+    {
+     "role": "assistant",
+     "content": "Added a line to notes.md.",
+     "reasoning": "I am thinking about it."
+    }
+   ]
+  },
+  "WAVE2_A_FILE_APPROVAL": {
+   "steps": [
+    {
+     "event": "reasoning.delta",
+     "payload": {
+      "text": "I am thinking about it."
+     }
+    },
+    {
+     "event": "tool.start",
+     "payload": {
+      "tool_id": "{turn}-tool-1",
+      "name": "write_file",
+      "context": "{cwd}/asked.md",
+      "args": {
+       "path": "{cwd}/asked.md",
+       "content": "A line the agent asked about.\n"
+      }
+     }
+    },
+    {
+     "event": "approval.request",
+     "payload": {
+      "kind": "approval",
+      "prompt_id": "{turn}-prompt-3",
+      "command": "Edit {cwd}/asked.md",
+      "description": "Approve proposed file change",
+      "choices": [
+       "once",
+       "deny"
+      ],
+      "edit": {
+       "tool_name": "write_file",
+       "path": "{cwd}/asked.md",
+       "old_text": null,
+       "new_text": "A line the agent asked about.\n",
+       "arguments": {
+        "path": "{cwd}/asked.md",
+        "content": "A line the agent asked about.\n"
+       },
+       "paths": []
+      },
+      "timeout_s": 300
+     }
+    },
+    {
+     "event": "tool.complete",
+     "payload": {
+      "tool_id": "{turn}-tool-1",
+      "name": "write_file",
+      "args": {
+       "path": "{cwd}/asked.md",
+       "content": "A line the agent asked about.\n"
+      },
+      "is_error": false,
+      "result": "{\"bytes_written\": 30, \"dirs_created\": true, \"verified\": true, \"lint\": {\"status\": \"skipped\", \"message\": \"No linter for .md files\"}, \"resolved_path\": \"{cwd}/asked.md\", \"files_modified\": [\"{cwd}/asked.md\"]}",
+      "inline_diff": "  ┊ review diff\n\u001b[38;2;218;165;32ma/{cwd}/asked.md → b/{cwd}/asked.md\u001b[0m\n\u001b[38;2;139;134;130m@@ -0,0 +1 @@\u001b[0m\n\u001b[38;2;255;255;255;48;2;19;87;20m+A line the agent asked about.\u001b[0m"
+     }
+    },
+    {
+     "event": "session.usage",
+     "payload": {
+      "context_tokens": 1317,
+      "context_length": 128000
+     }
+    },
+    {
+     "event": "reasoning.delta",
+     "payload": {
+      "text": "I am thinking about it."
+     }
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "\n\nDone.",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 0
+     }
+    },
+    {
+     "event": "session.usage",
+     "payload": {
+      "context_tokens": 1352,
+      "context_length": 128000
+     }
+    },
+    {
+     "end": {
+      "text": "Done.",
+      "outcome": "completed",
+      "status": "complete",
+      "usage": {
+       "context_used": 1200,
+       "context_max": 128000
+      }
+     }
+    }
+   ],
+   "rows": [
+    {
+     "role": "assistant",
+     "content": "",
+     "tool_calls": [
+      {
+       "id": "{turn}-tool-1",
+       "call_id": "{turn}-tool-1",
+       "response_item_id": "{turn}-tool-1",
+       "type": "function",
+       "function": {
+        "name": "write_file",
+        "arguments": "{\"path\": \"{cwd}/asked.md\", \"content\": \"A line the agent asked about.\\n\"}"
+       }
+      }
+     ],
+     "reasoning": "I am thinking about it."
+    },
+    {
+     "role": "tool",
+     "content": "{\"bytes_written\": 30, \"dirs_created\": true, \"verified\": true, \"lint\": {\"status\": \"skipped\", \"message\": \"No linter for .md files\"}, \"resolved_path\": \"{cwd}/asked.md\", \"files_modified\": [\"{cwd}/asked.md\"]}",
+     "tool_call_id": "{turn}-tool-1",
+     "tool_name": "write_file"
+    },
+    {
+     "role": "assistant",
+     "content": "Done.",
+     "reasoning": "I am thinking about it."
+    }
+   ]
+  },
+  "Run": {
+   "steps": [
+    {
+     "event": "reasoning.delta",
+     "payload": {
+      "text": "I am thinking about it."
+     }
+    },
+    {
+     "event": "tool.start",
+     "payload": {
+      "tool_id": "{turn}-tool-1",
+      "name": "terminal",
+      "context": "rm -rf ./gone",
+      "args": {
+       "command": "rm -rf ./gone"
+      }
+     }
+    },
+    {
+     "event": "approval.request",
+     "payload": {
+      "kind": "approval",
+      "prompt_id": "{turn}-prompt-3",
+      "command": "rm -rf ./gone",
+      "description": "recursive delete",
+      "choices": [
+       "once",
+       "deny",
+       "session",
+       "always"
+      ],
+      "timeout_s": 300
+     }
+    },
+    {
+     "event": "tool.complete",
+     "payload": {
+      "tool_id": "{turn}-tool-1",
+      "name": "terminal",
+      "args": {
+       "command": "rm -rf ./gone"
+      },
+      "is_error": false,
+      "result": "{\"output\": \"\", \"exit_code\": 0, \"error\": null, \"approval\": \"Command required approval (recursive delete) and was approved by the user.\"}"
+     }
+    },
+    {
+     "event": "session.usage",
+     "payload": {
+      "context_tokens": 1287,
+      "context_length": 128000
+     }
+    },
+    {
+     "event": "reasoning.delta",
+     "payload": {
+      "text": "I am thinking about it."
+     }
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "\n\nDone.",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 0
+     }
+    },
+    {
+     "event": "session.usage",
+     "payload": {
+      "context_tokens": 1322,
+      "context_length": 128000
+     }
+    },
+    {
+     "end": {
+      "text": "Done.",
+      "outcome": "completed",
+      "status": "complete",
+      "usage": {
+       "context_used": 1200,
+       "context_max": 128000
+      }
+     }
+    }
+   ],
+   "rows": [
+    {
+     "role": "assistant",
+     "content": "",
+     "tool_calls": [
+      {
+       "id": "{turn}-tool-1",
+       "call_id": "{turn}-tool-1",
+       "response_item_id": "{turn}-tool-1",
+       "type": "function",
+       "function": {
+        "name": "terminal",
+        "arguments": "{\"command\": \"rm -rf ./gone\"}"
+       }
+      }
+     ],
+     "reasoning": "I am thinking about it."
+    },
+    {
+     "role": "tool",
+     "content": "{\"output\": \"\", \"exit_code\": 0, \"error\": null, \"approval\": \"Command required approval (recursive delete) and was approved by the user.\"}",
+     "tool_call_id": "{turn}-tool-1",
+     "tool_name": "terminal"
+    },
+    {
+     "role": "assistant",
+     "content": "Done.",
+     "reasoning": "I am thinking about it."
+    }
+   ]
+  },
+  "WAVE2_A_COMMAND_OUTPUT": {
+   "steps": [
+    {
+     "event": "reasoning.delta",
+     "payload": {
+      "text": "I am thinking about it."
+     }
+    },
+    {
+     "event": "tool.start",
+     "payload": {
+      "tool_id": "{turn}-tool-1",
+      "name": "terminal",
+      "context": "ls notes",
+      "args": {
+       "command": "ls notes"
+      }
+     }
+    },
+    {
+     "event": "tool.complete",
+     "payload": {
+      "tool_id": "{turn}-tool-1",
+      "name": "terminal",
+      "args": {
+       "command": "ls notes"
+      },
+      "is_error": false,
+      "result": "{\"output\": \"first.md\\nsecond.md\\nthird.md\", \"exit_code\": 0, \"error\": null}"
+     }
+    },
+    {
+     "event": "session.usage",
+     "payload": {
+      "context_tokens": 1272,
+      "context_length": 128000
+     }
+    },
+    {
+     "event": "reasoning.delta",
+     "payload": {
+      "text": "I am thinking about it."
+     }
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "\n\nThree notes.",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 0
+     }
+    },
+    {
+     "event": "session.usage",
+     "payload": {
+      "context_tokens": 1308,
+      "context_length": 128000
+     }
+    },
+    {
+     "end": {
+      "text": "Three notes.",
+      "outcome": "completed",
+      "status": "complete",
+      "usage": {
+       "context_used": 1200,
+       "context_max": 128000
+      }
+     }
+    }
+   ],
+   "rows": [
+    {
+     "role": "assistant",
+     "content": "",
+     "tool_calls": [
+      {
+       "id": "{turn}-tool-1",
+       "call_id": "{turn}-tool-1",
+       "response_item_id": "{turn}-tool-1",
+       "type": "function",
+       "function": {
+        "name": "terminal",
+        "arguments": "{\"command\": \"ls notes\"}"
+       }
+      }
+     ],
+     "reasoning": "I am thinking about it."
+    },
+    {
+     "role": "tool",
+     "content": "{\"output\": \"first.md\\nsecond.md\\nthird.md\", \"exit_code\": 0, \"error\": null}",
+     "tool_call_id": "{turn}-tool-1",
+     "tool_name": "terminal"
+    },
+    {
+     "role": "assistant",
+     "content": "Three notes.",
+     "reasoning": "I am thinking about it."
+    }
+   ]
+  },
+  "WAVE2_AN_ORDER": {
+   "steps": [
+    {
+     "event": "reasoning.delta",
+     "payload": {
+      "text": "I am thinking about it."
+     }
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "Let me look first.",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 0
+     }
+    },
+    {
+     "event": "message.interim",
+     "payload": {
+      "text": "Let me look first.",
+      "already_streamed": true,
+      "turn_id": "{turn}",
+      "segment": 0
+     }
+    },
+    {
+     "event": "tool.start",
+     "payload": {
+      "tool_id": "{turn}-tool-1",
+      "name": "terminal",
+      "context": "ls notes",
+      "args": {
+       "command": "ls notes"
+      }
+     }
+    },
+    {
+     "event": "tool.complete",
+     "payload": {
+      "tool_id": "{turn}-tool-1",
+      "name": "terminal",
+      "args": {
+       "command": "ls notes"
+      },
+      "is_error": false,
+      "result": "{\"output\": \"first.md\\nsecond.md\\nthird.md\", \"exit_code\": 0, \"error\": null}"
+     }
+    },
+    {
+     "event": "session.usage",
+     "payload": {
+      "context_tokens": 1272,
+      "context_length": 128000
+     }
+    },
+    {
+     "event": "reasoning.delta",
+     "payload": {
+      "text": "I am thinking about it."
+     }
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "\n\nAnd three notes it is.",
+      "turn_id": "{turn}",
+      "segment": 1,
+      "offset": 0
+     }
+    },
+    {
+     "event": "session.usage",
+     "payload": {
+      "context_tokens": 1311,
+      "context_length": 128000
+     }
+    },
+    {
+     "end": {
+      "text": "And three notes it is.",
+      "outcome": "completed",
+      "status": "complete",
+      "usage": {
+       "context_used": 1200,
+       "context_max": 128000
+      }
+     }
+    }
+   ],
+   "rows": [
+    {
+     "role": "assistant",
+     "content": "Let me look first.",
+     "tool_calls": [
+      {
+       "id": "{turn}-tool-1",
+       "call_id": "{turn}-tool-1",
+       "response_item_id": "{turn}-tool-1",
+       "type": "function",
+       "function": {
+        "name": "terminal",
+        "arguments": "{\"command\": \"ls notes\"}"
+       }
+      }
+     ],
+     "reasoning": "I am thinking about it."
+    },
+    {
+     "role": "tool",
+     "content": "{\"output\": \"first.md\\nsecond.md\\nthird.md\", \"exit_code\": 0, \"error\": null}",
+     "tool_call_id": "{turn}-tool-1",
+     "tool_name": "terminal"
+    },
+    {
+     "role": "assistant",
+     "content": "And three notes it is.",
+     "reasoning": "I am thinking about it."
+    }
+   ]
+  },
+  "WAVE2_A_QUESTION": {
+   "steps": [
+    {
+     "event": "reasoning.delta",
+     "payload": {
+      "text": "I am thinking about it."
+     }
+    },
+    {
+     "event": "tool.start",
+     "payload": {
+      "tool_id": "{turn}-tool-1",
+      "name": "clarify",
+      "context": "How should the notes be delivered?",
+      "args": {
+       "questions": [
+        {
+         "question": "How should the notes be delivered?",
+         "choices": [
+          "Summary",
+          "Transcript"
+         ]
+        },
+        {
+         "question": "What heading should the notes use?"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "event": "clarify.request",
+     "payload": {
+      "kind": "clarify",
+      "prompt_id": "{turn}-prompt-3",
+      "question": "How should the notes be delivered?",
+      "choices": [
+       "Summary (Recommended)",
+       "Transcript"
+      ],
+      "multi_select": false,
+      "timeout_s": 90
+     }
+    },
+    {
+     "event": "clarify.request",
+     "payload": {
+      "kind": "clarify",
+      "prompt_id": "{turn}-prompt-4",
+      "question": "What heading should the notes use?",
+      "choices": [],
+      "multi_select": false,
+      "timeout_s": 90
+     }
+    },
+    {
+     "event": "tool.complete",
+     "payload": {
+      "tool_id": "{turn}-tool-1",
+      "name": "clarify",
+      "args": {
+       "questions": [
+        {
+         "question": "How should the notes be delivered?",
+         "choices": [
+          "Summary",
+          "Transcript"
+         ]
+        },
+        {
+         "question": "What heading should the notes use?"
+        }
+       ]
+      },
+      "is_error": false,
+      "result": "{\"responses\": [{\"question\": \"How should the notes be delivered?\", \"choices_offered\": [\"Summary\", \"Transcript\"], \"status\": \"answered\", \"user_response\": \"Summary\"}, {\"question\": \"What heading should the notes use?\", \"choices_offered\": null, \"status\": \"answered\", \"user_response\": \"Meeting notes\"}], \"outcome\": \"submitted\"}"
+     }
+    },
+    {
+     "event": "session.usage",
+     "payload": {
+      "context_tokens": 1333,
+      "context_length": 128000
+     }
+    },
+    {
+     "event": "reasoning.delta",
+     "payload": {
+      "text": "I am thinking about it."
+     }
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "\n\nBoth answers received.",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 0
+     }
+    },
+    {
+     "event": "session.usage",
+     "payload": {
+      "context_tokens": 1372,
+      "context_length": 128000
+     }
+    },
+    {
+     "end": {
+      "text": "Both answers received.",
+      "outcome": "completed",
+      "status": "complete",
+      "usage": {
+       "context_used": 1200,
+       "context_max": 128000
+      }
+     }
+    }
+   ],
+   "rows": [
+    {
+     "role": "assistant",
+     "content": "",
+     "tool_calls": [
+      {
+       "id": "{turn}-tool-1",
+       "call_id": "{turn}-tool-1",
+       "response_item_id": "{turn}-tool-1",
+       "type": "function",
+       "function": {
+        "name": "clarify",
+        "arguments": "{\"questions\": [{\"question\": \"How should the notes be delivered?\", \"choices\": [\"Summary\", \"Transcript\"]}, {\"question\": \"What heading should the notes use?\"}]}"
+       }
+      }
+     ],
+     "reasoning": "I am thinking about it."
+    },
+    {
+     "role": "tool",
+     "content": "{\"responses\": [{\"question\": \"How should the notes be delivered?\", \"choices_offered\": [\"Summary\", \"Transcript\"], \"status\": \"answered\", \"user_response\": \"Summary\"}, {\"question\": \"What heading should the notes use?\", \"choices_offered\": null, \"status\": \"answered\", \"user_response\": \"Meeting notes\"}], \"outcome\": \"submitted\"}",
+     "tool_call_id": "{turn}-tool-1",
+     "tool_name": "clarify"
+    },
+    {
+     "role": "assistant",
+     "content": "Both answers received.",
+     "reasoning": "I am thinking about it."
+    }
+   ]
+  },
+  "WAVE2_A_STEER": {
+   "steered": {
+    "steps": [
+     {
+      "event": "message.interim",
+      "payload": {
+       "text": "",
+       "already_streamed": true,
+       "turn_id": "{turn}",
+       "segment": 0
+      }
+     },
+     {
+      "event": "reasoning.delta",
+      "payload": {
+       "text": "I am thinking about it."
+      }
+     },
+     {
+      "event": "message.delta",
+      "payload": {
+       "text": "The added words arrived.",
+       "turn_id": "{turn}",
+       "segment": 1,
+       "offset": 0
+      }
+     },
+     {
+      "event": "session.usage",
+      "payload": {
+       "context_tokens": 1220,
+       "context_length": 128000
+      }
+     },
+     {
+      "end": {
+       "text": "The added words arrived.",
+       "outcome": "completed",
+       "status": "complete",
+       "usage": {
+        "context_used": 1200,
+        "context_max": 128000
+       }
+      }
+     }
+    ],
+    "rows": [
+     {
+      "role": "assistant",
+      "content": "Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly.",
+      "reasoning": "I am thinking about it."
+     },
+     {
+      "role": "user",
+      "content": "{steer}"
+     },
+     {
+      "role": "assistant",
+      "content": "The added words arrived.",
+      "reasoning": "I am thinking about it."
+     }
+    ]
+   },
+   "steps": [
+    {
+     "event": "reasoning.delta",
+     "payload": {
+      "text": "I am thinking about it."
+     }
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "Working on ",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 0
+     }
+    },
+    {
+     "pause": 0.3
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "it slowly. ",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 11
+     }
+    },
+    {
+     "pause": 0.3
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "Working on ",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 22
+     }
+    },
+    {
+     "pause": 0.3
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "it slowly. ",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 33
+     }
+    },
+    {
+     "pause": 0.3
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "Working on it ",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 44
+     }
+    },
+    {
+     "pause": 0.3
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "slowly. Working ",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 58
+     }
+    },
+    {
+     "pause": 0.3
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "on it ",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 74
+     }
+    },
+    {
+     "pause": 0.3
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "slowly. Working ",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 80
+     }
+    },
+    {
+     "pause": 0.3
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "on it ",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 96
+     }
+    },
+    {
+     "pause": 0.3
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "slowly. Working ",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 102
+     }
+    },
+    {
+     "pause": 0.3
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "on it ",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 118
+     }
+    },
+    {
+     "pause": 0.3
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "slowly. Working ",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 124
+     }
+    },
+    {
+     "pause": 0.3
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "on it ",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 140
+     }
+    },
+    {
+     "pause": 0.3
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "slowly. Working ",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 146
+     }
+    },
+    {
+     "pause": 0.3
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "on it ",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 162
+     }
+    },
+    {
+     "pause": 0.3
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "slowly. ",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 168
+     }
+    },
+    {
+     "event": "session.usage",
+     "payload": {
+      "context_tokens": 1220,
+      "context_length": 128000
+     }
+    },
+    {
+     "end": {
+      "text": "Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly.",
+      "outcome": "completed",
+      "status": "complete",
+      "usage": {
+       "context_used": 1200,
+       "context_max": 128000
+      }
+     }
+    }
+   ],
+   "rows": [
+    {
+     "role": "assistant",
+     "content": "Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly."
+    }
+   ]
+  },
+  "Count": {
+   "steps": [
+    {
+     "event": "reasoning.delta",
+     "payload": {
+      "text": "I am thinking about it."
+     }
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "One, two, ",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 0
+     }
+    },
+    {
+     "wait": "session.interrupt"
+    },
+    {
+     "event": "session.usage",
+     "payload": {
+      "context_tokens": 1280,
+      "context_length": 128000
+     }
+    },
+    {
+     "end": {
+      "text": "One, two,",
+      "outcome": "cancelled",
+      "status": "interrupted",
+      "usage": {
+       "context_used": 1200,
+       "context_max": 128000
+      }
+     }
+    }
+   ],
+   "rows": [
+    {
+     "role": "assistant",
+     "content": "One, two,"
+    }
+   ]
+  },
+  "Hello": {
+   "steps": [
+    {
+     "event": "reasoning.delta",
+     "payload": {
+      "text": "I am thinking about it."
+     }
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "Here is a short answer.",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 0
+     }
+    },
+    {
+     "event": "session.usage",
+     "payload": {
+      "context_tokens": 1220,
+      "context_length": 128000
+     }
+    },
+    {
+     "end": {
+      "text": "Here is a short answer.",
+      "outcome": "completed",
+      "status": "complete",
+      "usage": {
+       "context_used": 1200,
+       "context_max": 128000
+      }
+     }
+    }
+   ],
+   "rows": [
+    {
+     "role": "assistant",
+     "content": "Here is a short answer.",
+     "reasoning": "I am thinking about it."
+    }
+   ]
+  },
+  "WAVE2_A_DELEGATE": {
+   "steps": [
+    {
+     "event": "reasoning.delta",
+     "payload": {
+      "text": "I am thinking about it."
+     }
+    },
+    {
+     "event": "tool.start",
+     "payload": {
+      "tool_id": "{turn}-tool-1",
+      "name": "delegate_task",
+      "context": "HELPER counts the notes",
+      "args": {
+       "goal": "HELPER counts the notes"
+      }
+     }
+    },
+    {
+     "event": "subagent.spawn_requested",
+     "payload": {
+      "goal": "HELPER counts the notes",
+      "subagent_id": "{turn}-subagent-3",
+      "child_session_id": "{turn}-child-4",
+      "depth": 0,
+      "model": "fake-1",
+      "task_count": 1,
+      "task_index": 0
+     }
+    },
+    {
+     "event": "subagent.start",
+     "payload": {
+      "goal": "HELPER counts the notes",
+      "subagent_id": "{turn}-subagent-3",
+      "child_session_id": "{turn}-child-4",
+      "delegation_id": "{turn}-delegation-5",
+      "depth": 0,
+      "model": "fake-1",
+      "task_count": 1,
+      "task_index": 0
+     }
+    },
+    {
+     "event": "tool.complete",
+     "payload": {
+      "tool_id": "{turn}-tool-1",
+      "name": "delegate_task",
+      "args": {
+       "goal": "HELPER counts the notes"
+      },
+      "is_error": false,
+      "result": "{\"status\": \"dispatched\", \"mode\": \"background\", \"count\": 1, \"delegation_id\": \"{turn}-delegation-5\", \"goals\": [\"HELPER counts the notes\"], \"note\": \"Subagent is running in the background; its full result re-enters the conversation as a new message when it finishes. Results are delivered only after you END YOUR TURN: do anything that does not depend on it, then stop with a one-line status. Do not poll its transcript or artifacts to wait for it.\", \"subagent_ids\": [\"{turn}-subagent-3\"], \"control_hint\": \"While a child runs you can orchestrate it live with this same tool: delegate_task(action='list') to see live children, action='steer' with subagent_id + message to redirect one, action='stop' with subagent_id to end one early.\", \"live_transcripts\": [\"{home}/hermes/cache/delegation/live/{turn}-delegation-5/task-0.log\"], \"live_transcripts_hint\": \"Each subagent streams a human-readable transcript of its operations to the file listed above (append-only, one per task). Read or `tail -f` these paths at any time to watch a child work while it runs.\"}"
+     }
+    },
+    {
+     "event": "session.usage",
+     "payload": {
+      "context_tokens": 1524,
+      "context_length": 128000
+     }
+    },
+    {
+     "event": "reasoning.delta",
+     "payload": {
+      "text": "I am thinking about it."
+     }
+    },
+    {
+     "event": "message.delta",
+     "payload": {
+      "text": "\n\nThe helper is done.",
+      "turn_id": "{turn}",
+      "segment": 0,
+      "offset": 0
+     }
+    },
+    {
+     "event": "session.usage",
+     "payload": {
+      "context_tokens": 1562,
+      "context_length": 128000
+     }
+    },
+    {
+     "event": "subagent.complete",
+     "payload": {
+      "goal": "HELPER counts the notes",
+      "subagent_id": "{turn}-subagent-3",
+      "child_session_id": "{turn}-child-4",
+      "delegation_id": "{turn}-delegation-5",
+      "depth": 0,
+      "model": "fake-1",
+      "status": "completed",
+      "summary": "Here is a short answer.",
+      "task_count": 1,
+      "task_index": 0
+     }
+    },
+    {
+     "end": {
+      "text": "The helper is done.",
+      "outcome": "completed",
+      "status": "complete",
+      "usage": {
+       "context_used": 1200,
+       "context_max": 128000
+      }
+     }
+    }
+   ],
+   "rows": [
+    {
+     "role": "assistant",
+     "content": "",
+     "tool_calls": [
+      {
+       "id": "{turn}-tool-1",
+       "call_id": "{turn}-tool-1",
+       "response_item_id": "{turn}-tool-1",
+       "type": "function",
+       "function": {
+        "name": "delegate_task",
+        "arguments": "{\"goal\": \"HELPER counts the notes\"}"
+       }
+      }
+     ],
+     "reasoning": "I am thinking about it."
+    },
+    {
+     "role": "tool",
+     "content": "{\"status\": \"dispatched\", \"mode\": \"background\", \"count\": 1, \"delegation_id\": \"{turn}-delegation-5\", \"goals\": [\"HELPER counts the notes\"], \"note\": \"Subagent is running in the background; its full result re-enters the conversation as a new message when it finishes. Results are delivered only after you END YOUR TURN: do anything that does not depend on it, then stop with a one-line status. Do not poll its transcript or artifacts to wait for it.\", \"subagent_ids\": [\"{turn}-subagent-3\"], \"control_hint\": \"While a child runs you can orchestrate it live with this same tool: delegate_task(action='list') to see live children, action='steer' with subagent_id + message to redirect one, action='stop' with subagent_id to end one early.\", \"live_transcripts\": [\"{home}/hermes/cache/delegation/live/{turn}-delegation-5/task-0.log\"], \"live_transcripts_hint\": \"Each subagent streams a human-readable transcript of its operations to the file listed above (append-only, one per task). Read or `tail -f` these paths at any time to watch a child work while it runs.\"}",
+     "tool_call_id": "{turn}-tool-1",
+     "tool_name": "delegate_task"
+    },
+    {
+     "role": "assistant",
+     "content": "The helper is done.",
+     "reasoning": "I am thinking about it."
+    }
+   ]
+  }
+ },
+ "capabilities": {
+  "server_requests": [
+   "approval",
+   "clarify",
+   "device.authorize",
+   "device.cancel",
+   "device.exec",
+   "device.release",
+   "display.install.sudo",
+   "plugin.request",
+   "preview.act",
+   "preview.read",
+   "secret",
+   "setup_beat",
+   "sudo",
+   "terminal.read",
+   "theme.apply",
+   "theme.pick",
+   "tour",
+   "vault.code",
+   "vault.save_login",
+   "vault.unlock_prompt",
+   "window.read"
+  ],
+  "declines_not_shown": true,
+  "canonical_clarify_batch": true,
+  "client_activity": true,
+  "client_activity_connection": true,
+  "project_sessions_paging": true,
+  "device_bridge": true,
+  "device_bridge_profiles": true,
+  "device_bridge_connections": true
+ },
+ "describe": {
+  "capabilities": [
+   "durable-admission-v1",
+   "event-replay-v1",
+   "local-cli-create-v1",
+   "acp-editor-policy-v1",
+   "acp-session-mcp-v1",
+   "clarify-batch-v1",
+   "plugin-rpc-v1",
+   "session-client-v1",
+   "session-transcript-v1",
+   "session-list-picker-v1",
+   "session-list-cursor-v1",
+   "client-identity-v1",
+   "client-activity-v1",
+   "slash-exec-attachments-v1"
+  ],
+  "session_create": {
+   "sources": [
+    "acp",
+    "cli",
+    "gui",
+    "oneshot",
+    "tool",
+    "tui"
+   ],
+   "parameters": [
+    "accept_hooks",
+    "api_key",
+    "base_url",
+    "checkpoints",
+    "client",
+    "client_env",
+    "cwd",
+    "cwd_explicit",
+    "editor",
+    "follow_profile_config",
+    "ignore_rules",
+    "ignore_user_config",
+    "max_turns",
+    "model",
+    "pass_session_id",
+    "project_id",
+    "provider",
+    "reasoning",
+    "request_id",
+    "row_cwd",
+    "run_budget",
+    "safe_mode",
+    "service_tier",
+    "skills",
+    "source",
+    "title",
+    "toolsets",
+    "verbose",
+    "yolo"
+   ]
+  }
+ },
+ "info": {
+  "tools": {
+   "browser-use": [
+    "browser_exec"
+   ],
+   "delegation": [
+    "delegate_task"
+   ],
+   "code_execution": [
+    "execute_code"
+   ],
+   "connections": [
+    "manage_connections"
+   ],
+   "file": [
+    "patch",
+    "read_file",
+    "search_files",
+    "write_file"
+   ],
+   "skills": [
+    "skill_manage",
+    "skill_view",
+    "skills_list"
+   ],
+   "terminal": [
+    "terminal"
+   ],
+   "vision": [
+    "vision_analyze"
+   ],
+   "web": [
+    "web_extract",
+    "web_search"
+   ],
+   "other": [
+    "tool_search",
+    "tool_describe",
+    "tool_call"
+   ]
+  },
+  "enabled_toolsets": [
+   "browser",
+   "code_execution",
+   "connections",
+   "delegation",
+   "file",
+   "hermes-acp",
+   "memory",
+   "session_search",
+   "skills",
+   "terminal",
+   "todo",
+   "vision",
+   "web"
+  ],
+  "model": "fake-1",
+  "provider": "custom",
+  "version": "1.0.8"
+ },
+ "models": {
+  "providers": [
+   {
+    "slug": "custom",
+    "name": "Custom endpoint",
+    "models": [
+     "fake-1",
+     "fake-2"
+    ]
+   }
+  ]
+ },
+ "tier": {
+  "value": "normal",
+  "options": []
+ }
+}

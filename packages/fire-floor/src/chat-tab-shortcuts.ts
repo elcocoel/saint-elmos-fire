@@ -3,7 +3,9 @@ import { shortcutsEnabled } from '@elmo/ui/shortcuts';
 import { runCommandFor } from '@elmo/surface/commands';
 import { requestChatRename } from '@elmo/chat-lifecycle/orca/components/tab-bar/use-sortable-tab-rename';
 import type { ChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
+import { pickHome, pickedHome } from '@elmo/orca-client/homes';
 import { activateChatTab } from '@elmo/orca-client/live-chat-controls';
+import { homeOfId } from '@elmo/orca-client/offers';
 import { isAgentTab, isChatTab, isFileTab, isTerminalTab, type SplitState } from '@elmo/transcript/orca/store/split-model';
 import { lastClosedTerminalAt, reopenClosedTerminal, requestTerminalClose } from './terminal-tabs';
 import { useSplitStore } from '@elmo/transcript/orca/store/split-store';
@@ -146,10 +148,20 @@ function tabCommands(lifecycle: () => ChatLifecycle | null) {
       }
       if (!life?.reopenLast) return fail('unavailable', 'Reopening closed chats needs the live tabs.');
       const before = allTabs();
-      const done = beginChange(context, { panes: true });
-      if (!life.reopenLast()) return fail('unavailable', 'No chat was closed in this window.');
+      const app = pickedHome();
+      const id = life.reopenLast();
+      if (!id) return fail('unavailable', 'No chat was closed in this window.');
+      // Without the live tabs a chat of another app comes back in that app's own panes: undo leaves them as they are.
+      const elsewhere = !life.liveTabs && homeOfId(id) !== app;
+      const done = beginChange(context, { panes: !elsewhere });
       done('reopening a chat', () => {
         const live = lifecycle();
+        if (elsewhere) {
+          useSplitStore.getState().closeTab(id);
+          live?.hide?.(id);
+          pickHome(app);
+          return;
+        }
         for (const id of allTabs()) if (!before.has(id) && isChatTab(id)) live?.hide?.(id);
       });
       return ok({ said: 'The chat closed last is open again.', undo: 'undo' });

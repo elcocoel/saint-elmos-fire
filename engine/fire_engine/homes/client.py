@@ -243,8 +243,12 @@ class HomeClient:
     def _apply_snapshot(self, snapshot: dict) -> None:
         channel = snapshot.get("resource")
         if isinstance(channel, str) and isinstance(snapshot.get("state"), dict):
-            self.states[channel] = snapshot["state"]
-            self.from_seq[channel] = int(snapshot.get("fromSeq") or 0)
+            state, start = snapshot["state"], int(snapshot.get("fromSeq") or 0)
+            # The reader may be ahead: what the bridge sent after this snapshot can be here before it.
+            for envelope in list(itertools.takewhile(lambda e: e["serverSeq"] > start, reversed(self.envelopes)))[::-1]:
+                if envelope.get("channel") == channel and not envelope.get("rejectionReason"):
+                    state = reduce_any(channel, state, envelope.get("action") or {})
+            self.states[channel], self.from_seq[channel] = state, start
 
     def _apply_envelope(self, envelope: dict) -> None:
         seq = envelope.get("serverSeq")

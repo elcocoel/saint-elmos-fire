@@ -32,6 +32,7 @@ import { useOrcaQueuedMessages } from '@elmo/transcript/orca/components/native-c
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import type { FloorViewModel } from './ChatFloor';
 import { queueWrite } from './queue-writes';
+import { useOffers } from '@elmo/orca-client/offers';
 import { chordFromEvent } from '@elmo/ui/shortcuts';
 import { useScopedCommands, type ScopedCommand } from '@elmo/surface/keys';
 import { fail, ok } from '@elmo/surface/command-kit';
@@ -148,16 +149,18 @@ export function QueuedMessages({ vm }: { vm: FloorViewModel }) {
       },
     };
   }, []);
+  // Only what this chat's app can do is on its cards.
+  const edits = useOffers(vm.selectedOrcaChatId, 'queueEdit');
   const controller = useOrcaQueuedMessages({
     enabled: true,
     queue: vm.selectedQueue,
     isWorking: vm.steerTarget,
+    appSteers: useOffers(vm.selectedOrcaChatId, 'steer'),
     actions: {
       send: vm.sendQueued,
       remove: vm.deleteQueued,
       resume: vm.resumeQueue,
-      move: (messageId, anchor) => edit.write(messageId, 'move', anchor),
-      edit,
+      ...(edits ? { move: (messageId, anchor) => edit.write(messageId, 'move', anchor), edit } : {}),
       notice: edit.notice,
     },
   });

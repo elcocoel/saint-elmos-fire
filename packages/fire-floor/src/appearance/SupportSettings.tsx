@@ -1,10 +1,12 @@
-import { DisclosureSummary } from '@elmo/ui/DisclosureSummary';
-import { SetupCheck } from '@elmo/first-run/frames';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { X } from '@phosphor-icons/react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { ArrowSquareOut } from '@phosphor-icons/react';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
 import { openSetup } from '@elmo/first-run/setup-store';
-import { SettingsRow } from '@elmo/ui/SettingsPage';
+import {
+  SettingsButton, SettingsCode, SettingsControls, SettingsDialog, SettingsField, SettingsFold, SettingsForm, SettingsFormField, SettingsLinkButton, SettingsNote, SettingsPage,
+  SettingsRow, SettingsSwitchRow, SettingsTextArea,
+} from '@elmo/ui/settings/parts';
+import { SettingsRows } from '@elmo/ui/settings/described';
 import './support-settings.css';
 
 type Kind = 'feedback' | 'crash' | 'diagnostics';
@@ -16,6 +18,7 @@ type Reviewed = { id: string; destination?: string; payload: { kind: Kind; messa
 type Pending = { label: string; detail?: string; preview?: string; trigger: HTMLElement; work: () => Promise<void> };
 const titles = { feedback: 'Send feedback', crash: 'Report crash', diagnostics: 'Send to support' };
 const routes = '/api/help';
+const changelog = 'https://github.com/elcocoel/fire-releases/releases';
 
 async function request<T>(path: string, data?: object, signal?: AbortSignal): Promise<T> {
   const response = await fetch(routes + path, data ? {
@@ -24,12 +27,6 @@ async function request<T>(path: string, data?: object, signal?: AbortSignal): Pr
   const result = await response.json();
   if (!response.ok) throw new Error(result.detail || 'The report is unavailable.');
   return result;
-}
-function Button({ children, run, disabled }: {
-  children: ReactNode; run: (trigger: HTMLButtonElement) => void; disabled?: boolean;
-}) {
-  return <button type="button" className="fm-overlay-control" disabled={disabled}
-    onClick={event => { if (event.nativeEvent.isTrusted) run(event.currentTarget); }}>{children}</button>;
 }
 function download(name: string, contents: string) {
   const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
@@ -85,8 +82,6 @@ export default function SupportSettings({ leave }: { leave: () => void }) {
   const [pending, setPending] = useState<Pending>();
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const opener = useRef<HTMLElement>(null);
   const reportText = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const reviewPanel = useRef<HTMLElement>(null);
@@ -94,12 +89,6 @@ export default function SupportSettings({ leave }: { leave: () => void }) {
   const images = review?.payload.attachments.filter(file => 'base64' in file).length ?? 0;
   const imagePreview = preview?.id === review?.id ? preview : undefined;
   const previewReady = images === 0 || imagePreview?.ready === true;
-  useLayoutEffect(() => {
-    if (!active) return;
-    const frame = dialog.current;
-    frame?.showModal();
-    return () => { frame?.close(); opener.current?.focus(); };
-  }, [active]);
   useLayoutEffect(() => {
     if (review) reviewPanel.current?.focus();
     else if (active) reportText.current?.focus();
@@ -185,7 +174,7 @@ export default function SupportSettings({ leave }: { leave: () => void }) {
     setNotice('');
   }
   function begin(type: Kind, trigger: HTMLElement) {
-    opener.current = trigger;
+    trigger.focus();
     setForm({ message: '', reference: '', attach: false });
     setFiles([]);
     setAttachmentRejected(false);
@@ -199,7 +188,6 @@ export default function SupportSettings({ leave }: { leave: () => void }) {
     setNotice('');
   }
   async function submitReview(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
     if (!event.nativeEvent.isTrusted || !kind || busy || attachmentRejected) return;
     await run(() => reviewReport(kind, form, files));
   }
@@ -212,103 +200,93 @@ export default function SupportSettings({ leave }: { leave: () => void }) {
     await refresh();
   }
 
-  return <div className="fm-support" data-surface-human-only="">
-    <SettingsRow label="Setup" description="Voices, apps and permissions, from the start.">
-      <Button run={() => { leave(); openSetup(); }}>Open</Button>
-    </SettingsRow>
-    <SettingsRow label="Diagnostic file" description={report?.status === 'ready'
-      ? <><code>{report.name}</code> · {new TextEncoder().encode(report.contents).length} B</>
-      : report?.status === 'sent' ? `Diagnostics sent${report.reference ? ` · ${report.reference}` : ''}`
-      : 'A file of Fire’s state for support. You review it before it is sent.'}>
-      <span className="fm-support-buttons">
-        {!report && <Button disabled={busy || report === undefined} run={trigger => diagnosticAction('create', 'Create diagnostic file', trigger)}>Create</Button>}
-        {report?.status === 'ready' && <>
-          <Button disabled={busy} run={() => setOpened(report.revision)}>Open review file</Button>
-          {destination ? <Button disabled={busy || opened !== report.revision} run={trigger => {
+  type Trigger = { currentTarget: HTMLButtonElement };
+  const act = (verb: string, off: boolean, work: (trigger: HTMLButtonElement) => void) =>
+    ({ verb, off, trusted: true, run: (event: Trigger) => work(event.currentTarget) });
+  const ready = report?.status === 'ready', sent = report?.status === 'sent', reference = report?.reference;
+  const unread = busy || opened !== report?.revision;
+  const confirm = pending && {
+    pending: { action: { label: pending.label }, title: pending.detail, preview: pending.preview, trigger: pending.trigger, cancelLabel: 'Cancel' },
+    onClose: () => setPending(undefined),
+    onConfirm: (event: MouseEvent) => {
+      if (!event.nativeEvent.isTrusted) return;
+      setPending(undefined);
+      void run(pending.work);
+    },
+  };
+  return <SettingsPage title="Help" humanOnly card>
+    <SettingsRows rows={[
+      { kind: 'action', name: 'Setup', help: 'Voices, apps and permissions, from the start.', ...act('Open', false, () => { leave(); openSetup(); }) },
+      { kind: 'actions', name: 'Diagnostic file', help: ready ? <><code>{report.name}</code> · {new TextEncoder().encode(report.contents).length} B</>
+        : sent ? `Diagnostics sent${reference ? ` · ${reference}` : ''}`
+        : 'A file of Fire’s state for support. You review it before it is sent.', actions: [
+          !report && act('Create', busy || report === undefined, trigger => diagnosticAction('create', 'Create diagnostic file', trigger)),
+          ready && act('Open review file', busy, () => setOpened(report.revision)),
+          ready && (destination ? act('Send to support', unread, trigger => {
             begin('diagnostics', trigger);
             void run(() => reviewReport('diagnostics', { message: 'Fire diagnostics', reference: '', attach: true }, []));
-          }}>Send to support</Button> : <Button disabled={busy || opened !== report.revision} run={trigger => setPending({
+          }) : act('Download', unread, trigger => setPending({
             label: 'Download diagnostic file', detail: report.name, trigger, work: async () => download(report.name, report.contents),
-          })}>Download</Button>}
-          <Button disabled={busy} run={trigger => diagnosticAction('discard', 'Discard diagnostic file', trigger)}>Discard</Button>
-        </>}
-        {report?.status === 'sent' && <>
-          {report.reference && <Button disabled={busy || !navigator.clipboard} run={() =>
-            void run(async () => { await navigator.clipboard.writeText(report.reference!); setNotice('Reference copied.'); })}>
-            Copy reference ID
-          </Button>}
-          {report.reference && destination === report.destination
-            ? <Button disabled={busy} run={trigger => diagnosticAction('delete', 'Delete sent file', trigger)}>Delete sent file</Button>
-            : <Button disabled={busy} run={trigger => diagnosticAction('deleteLocal', 'Delete local file', trigger)}>Delete local file</Button>}
-        </>}
-      </span>
-    </SettingsRow>
-    {report?.status === 'ready' && opened === report.revision && <pre className="fm-support-file">{report.contents}</pre>}
-    <SettingsRow label="Feedback" description={receipt ? (receipt.reference ? `Sent · ${receipt.reference}` : 'Sent.') : 'A note, or what happened before a crash.'}>
-      <span className="fm-support-buttons">
-        <Button disabled={busy || active} run={trigger => begin('feedback', trigger)}>Send feedback</Button>
-        <Button disabled={busy || active} run={trigger => begin('crash', trigger)}>Report crash</Button>
-      </span>
-    </SettingsRow>
-    {active && <dialog className="fm-support-dialog" ref={dialog} aria-label={kind ? titles[kind] : 'Review report'}
-      data-surface-human-only="" onCancel={event => { event.stopPropagation(); event.preventDefault(); if (!busy && !pending) closeReport(); }}>
-      <header><h2>{kind ? titles[kind] : 'Review report'}</h2>
-        <button type="button" className="fm-icon" aria-label="Close report" disabled={busy}
-          onClick={event => { if (event.nativeEvent.isTrusted) closeReport(); }}><X aria-hidden /></button>
-      </header>
-      {kind && kind !== 'diagnostics' && !review && <form className="fm-support-form" aria-label={titles[kind]} onSubmit={event => void submitReview(event)}>
-        <label>{kind === 'feedback' ? 'Feedback' : 'What happened?'}
-          <textarea className="fr-setup-message" ref={reportText} required rows={4} maxLength={8000} value={form.message}
+          }))),
+          ready && act('Discard', busy, trigger => diagnosticAction('discard', 'Discard diagnostic file', trigger)),
+          sent && !!reference && act('Copy reference ID', busy || !navigator.clipboard, () =>
+            void run(async () => { await navigator.clipboard.writeText(reference); setNotice('Reference copied.'); })),
+          sent && (reference && destination === report.destination
+            ? act('Delete sent file', busy, trigger => diagnosticAction('delete', 'Delete sent file', trigger))
+            : act('Delete local file', busy, trigger => diagnosticAction('deleteLocal', 'Delete local file', trigger))),
+        ] },
+      ready && opened === report.revision && { kind: 'own', id: 'file', piece: <SettingsCode>{report.contents}</SettingsCode> },
+      { kind: 'actions', name: 'Feedback', help: receipt ? (receipt.reference ? `Sent · ${receipt.reference}` : 'Sent.') : 'A note, or what happened before a crash.',
+        actions: [act('Send feedback', busy || active, trigger => begin('feedback', trigger)), act('Report crash', busy || active, trigger => begin('crash', trigger))] },
+      !active && !!notice && { kind: 'own', id: 'notice', piece: <SettingsNote live>{notice}</SettingsNote> },
+      { kind: 'control', name: 'Changelog', help: 'What changed in each release.',
+        control: <SettingsLinkButton href={changelog} label="Changelog">Open<ArrowSquareOut aria-hidden /></SettingsLinkButton> },
+    ]} />
+    {active && <SettingsDialog title={kind ? titles[kind] : 'Review report'} hold onClose={() => { if (!busy) closeReport(); }}
+      confirm={confirm}>
+      {kind && kind !== 'diagnostics' && !review && <SettingsForm label={titles[kind]} submit="Review" busy={busy}
+        disabled={attachmentRejected || !form.message.trim()} onCancel={closeReport} onSubmit={event => void submitReview(event)}>
+        <SettingsFormField label={kind === 'feedback' ? 'Feedback' : 'What happened?'}>
+          <SettingsTextArea ref={reportText} required rows={4} maxLength={8000} value={form.message}
             onChange={event => setForm({ ...form, message: event.currentTarget.value })} />
-        </label>
-        <label>Reference ID <input className="fm-setting-field" value={form.reference} maxLength={120} onChange={event => setForm({ ...form, reference: event.currentTarget.value })} /></label>
-        {report?.status === 'ready' && <label className="fm-support-toggle">Attach diagnostic file <SetupCheck checked={form.attach} onChange={() => setForm({ ...form, attach: !form.attach })} /></label>}
-        <div>Attachments <Button disabled={busy} run={() => fileInput.current?.click()}>Choose files</Button>
+        </SettingsFormField>
+        <SettingsFormField label="Reference ID">
+          <SettingsField value={form.reference} maxLength={120} onChange={event => setForm({ ...form, reference: event.currentTarget.value })} />
+        </SettingsFormField>
+        {report?.status === 'ready' && <SettingsSwitchRow label="Attach diagnostic file" checked={form.attach} onToggle={() => setForm({ ...form, attach: !form.attach })} />}
+        <SettingsRow label="Attachments"><SettingsControls>
+          {attachmentRejected && <SettingsButton trusted disabled={busy} onClick={() => updateAttachments([])}>Clear attachments</SettingsButton>}
+          <SettingsButton trusted disabled={busy} onClick={() => fileInput.current?.click()}>Choose files</SettingsButton>
           <input hidden ref={fileInput} type="file" accept=".txt,.json,.log,.md,image/png,image/jpeg,image/webp" multiple disabled={busy}
-            onChange={event => { void run(() => pickFiles(Array.from(event.currentTarget.files ?? []))); }} /></div>
-        {attachmentRejected && <div className="fm-support-buttons">
-          <Button disabled={busy} run={() => updateAttachments([])}>Clear attachments</Button>
-        </div>}
-        {files.map((file, index) => <div key={index} className="fm-support-attachment-row">
-          <span>{file.name} · {attachmentBytes(file)} B</span>
-          <Button disabled={busy} run={() => updateAttachments(files.filter((_, at) => index !== at))}>Remove {file.name}</Button>
-        </div>)}
-        <div className="fm-support-buttons">
-          <Button disabled={busy} run={closeReport}>Cancel</Button>
-          <button className="fm-overlay-control" type="submit" disabled={busy || attachmentRejected || !form.message.trim()}>Review</button>
-        </div>
-      </form>}
-      {review && <section className="fm-support-review" ref={reviewPanel} tabIndex={-1} aria-label="Review report">
-        <p>{review.destination || 'Feedback destination unavailable.'}</p>
-        <pre className="fm-support-file" aria-label="Report text">{review.payload.message}</pre>
-        {review.payload.reference && <p>Reference ID · {review.payload.reference}</p>}
-        {review.payload.attachments.map((file, index) => <details key={index} open>
-          <DisclosureSummary>{file.name} · {attachmentBytes(file)} B</DisclosureSummary>
+            onChange={event => { void run(() => pickFiles(Array.from(event.currentTarget.files ?? []))); }} />
+        </SettingsControls></SettingsRow>
+        {files.map((file, index) => <SettingsRow key={index} label={file.name} description={`${attachmentBytes(file)} B`}>
+          <SettingsButton trusted label={`Remove ${file.name}`} disabled={busy} onClick={() => updateAttachments(files.filter((_, at) => index !== at))}>Remove</SettingsButton>
+        </SettingsRow>)}
+      </SettingsForm>}
+      {review && <section ref={reviewPanel} tabIndex={-1} aria-label="Review report">
+        <SettingsNote>{review.destination || 'Feedback destination unavailable.'}</SettingsNote>
+        <SettingsCode label="Report text">{review.payload.message}</SettingsCode>
+        {review.payload.reference && <SettingsNote>Reference ID · {review.payload.reference}</SettingsNote>}
+        {review.payload.attachments.map((file, index) => <SettingsFold key={index} open label={file.name} description={`${attachmentBytes(file)} B`}>
           {'contents' in file
-            ? <pre className="fm-support-file">{file.contents}</pre>
+            ? <SettingsCode>{file.contents}</SettingsCode>
             : <img className="fm-support-attachment" hidden={!previewReady} src={`data:${file.mediaType};base64,${file.base64}`} alt={file.name} />}
-        </details>)}
-        {images > 0 && !previewReady && <p role="status">{imagePreview
+        </SettingsFold>)}
+        {images > 0 && !previewReady && <SettingsNote live>{imagePreview
           ? 'Image preview failed. Go back and remove or replace the image.'
-          : 'Loading image preview…'}</p>}
-        <div className="fm-support-buttons">
-          <Button disabled={busy} run={() => kind === 'diagnostics' ? closeReport() : setReview(undefined)}>Back</Button>
+          : 'Loading image preview…'}</SettingsNote>}
+        <SettingsControls>
+          <SettingsButton trusted disabled={busy} onClick={() => kind === 'diagnostics' ? closeReport() : setReview(undefined)}>Back</SettingsButton>
           {review.destination
-            ? <Button disabled={busy || !previewReady} run={() => void run(send)}>Send</Button>
-            : <Button disabled={busy || !previewReady} run={trigger => setPending({ label: 'Download report', trigger,
-              work: async () => download('fire-feedback.json', JSON.stringify(review.payload, null, 2) + '\n') })}>Download report</Button>}
-        </div>
+            ? <SettingsButton trusted tone="primary" disabled={busy || !previewReady} onClick={() => void run(send)}>Send</SettingsButton>
+            : <SettingsButton trusted disabled={busy || !previewReady} onClick={event => setPending({ label: 'Download report', trigger: event.currentTarget,
+              work: async () => download('fire-feedback.json', JSON.stringify(review.payload, null, 2) + '\n') })}>Download report</SettingsButton>}
+        </SettingsControls>
       </section>}
-      {!review && kind === 'diagnostics' && busy && <p role="status">Preparing review…</p>}
-      {notice && <p role="status">{notice}</p>}
-    </dialog>}
-    {!active && notice && <p role="status">{notice}</p>}
-    {pending && <ActionConfirm portal={pending.trigger.closest('dialog') ?? undefined}
-      pending={{ action: { label: pending.label }, title: pending.detail, preview: pending.preview, trigger: pending.trigger, cancelLabel: 'Cancel' }}
-      onClose={() => setPending(undefined)} onConfirm={event => {
-        if (!event.nativeEvent.isTrusted) return;
-        setPending(undefined);
-        void run(pending.work);
-      }} />}
-  </div>;
+      {!review && kind === 'diagnostics' && busy && <SettingsNote live>Preparing review…</SettingsNote>}
+      {notice && <SettingsNote live>{notice}</SettingsNote>}
+    </SettingsDialog>}
+    {confirm && !active && <ActionConfirm {...confirm} />}
+  </SettingsPage>;
 }

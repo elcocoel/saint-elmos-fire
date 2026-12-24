@@ -1,0 +1,80 @@
+{
+  "capabilities": {
+    "yes": ["statusWords", "agentRef", "accountUsage"],
+    "app-cant": {
+      "usage": {"reason": "It has no context window.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"},
+      "start": {"reason": "Nod has one conversation per server.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"},
+      "steer": {"reason": "A second Nod message can start separate work.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"},
+      "queueEdit": {"reason": "Nod does not expose a reorderable message queue.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"},
+      "rename": {"reason": "The Nod conversation has no title command.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"},
+      "queuePause": {"reason": "Nod has no queue to pause.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"},
+      "closeReopen": {"reason": "Nod has one conversation per server, always open.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"}
+    },
+    "not-built": {
+      "olderHistory": "Fire shows Nod’s recent conversation window.",
+      "attachments": "The bridge refuses them; whether Nod takes them wasn't checked.",
+      "attachmentUpload": "As attachments.",
+      "questions": "Not known.",
+      "models": "Not known.",
+      "handoff": "Not known.",
+      "reveal": "Not known.",
+      "outline": "Not known.",
+      "files": "Not known.",
+      "search": "Not known.",
+      "git": "Not known.",
+      "backgroundWork": "Not known.",
+      "workspaces": "Not known.",
+      "items": "Not known.",
+      "where": "Not known.",
+      "homeState": "Not known.",
+      "pace": "Not known.",
+      "crew": "Not known.",
+      "continue": "No connection carries a read-only chat on yet."
+    }
+  },
+  "behaviours": {
+    "yes": ["reply", "approvals", "stop", "resume", "subagents", "live", "find", "messageTools", "unheardReplies", "spokenAnswers"],
+    "app-cant": {
+      "queue": {"reason": "A second Nod message can start separate work.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"},
+      "changes": {"reason": "Nod's files live in its own sandbox.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"}
+    },
+    "not-built": {
+      "convertFiles": "Its chats take no attachments, so there is nothing to convert.",
+      "order": "Not known.",
+      "reasoning": "Not known.",
+      "toolOutput": "Not known.",
+      "effort": "Not known.",
+      "modes": "Not known.",
+      "commands": "Not known.",
+      "titles": "Not known.",
+      "toolsInOldChats": "Not known.",
+      "subagentChats": "Not known.",
+      "errors": "Not known.",
+      "rewind": "Not known.",
+      "goal": "Not known."
+    }
+  },
+  "metrics": {
+    "yes": ["limits", "history"],
+    "app-cant": {
+      "context": {"reason": "It has no context window.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"},
+      "chatTime": {"reason": "It has no time for a chat.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"}
+    },
+    "not-built": {
+      "chatTokens": "Nod has one chat and counts by kind of work: the Chat row in Stats & Usage.",
+      "chatCost": "Nod has one chat and counts by kind of work: the Chat row in Stats & Usage."
+    }
+  },
+  "messageBox": {"notPlayed": "Nod runs on its own server, and no recording of it exists. Its bridge passes on the model's name and no other setting."},
+  "notPlayed": {
+    "find": "Fire's own, over the chat's messages. Nobody has tried it in a Nod chat.",
+    "messageTools": "Fire's own, over the chat's messages. Nobody has tried them in a Nod chat.",
+    "unheardReplies": "Fire's own, from the chat's state. Nobody has seen the dot on a Nod chat.",
+    "spokenAnswers": "Which choice a yes and a no pick is tested by itself (test_approvals_are_the_users.py). Nobody has answered Nod by voice."
+  },
+  "helperChats": {
+    "orca": "ai-vault/scanners",
+    "never": "Nod has one chat and no list."
+  },
+  "told": ["start", "steer", "queueEdit", "rename", "olderHistory"]
+}

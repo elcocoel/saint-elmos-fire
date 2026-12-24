@@ -1,0 +1,19 @@
+/* The head of a connected app's page on the strips (PanelHead.tsx): one height, with buttons or without. */
+.fm-panel-head {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  min-block-size: calc(var(--size-badge) + 2 * var(--space-2) + var(--stroke));
+  padding: var(--space-2) var(--space-3);
+  border-block-end: var(--stroke) solid var(--hairline);
+}
+.fm-panel-head > div:first-child { flex: 1; min-inline-size: 0; }
+.fm-panel-head h2 { margin: 0; overflow: hidden; font: var(--type-item); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.fm-panel-head p { margin: var(--space-1) 0 0; color: var(--text-secondary); font: var(--type-item-secondary); }
+.fm-panel-head button { flex: none; }
+.fm-panel-head button:disabled { opacity: var(--opacity-disabled); }
+.fm-panel-head .fm-list-head-action { block-size: var(--size-badge); padding-block: 0; }
+.fm-panel-head .fm-list-head-action:not([data-primary]) { padding-inline: var(--space-1); } /* the name keeps its room */

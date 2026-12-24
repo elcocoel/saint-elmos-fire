@@ -1,0 +1,83 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1,
+  "home": "goose",
+  "section": "scheduler",
+  "kind": "list-with-details",
+  "families": [
+    "automations"
+  ],
+  "source": "https://github.com/aaif-goose/goose/blob/v1.64.0/ui/desktop/src/components/schedule/SchedulesView.tsx",
+  "header": {
+    "title": "Scheduler",
+    "search": {
+      "label": "Find a schedule",
+      "fields": [
+        "name"
+      ]
+    }
+  },
+  "collections": [
+    {
+      "id": "schedules",
+      "family": "automations",
+      "entity": "automation",
+      "row": {
+        "title": "name",
+        "titleMark": true,
+        "fallback": "Schedule",
+        "meta": [
+          {
+            "field": "schedule",
+            "format": "mark",
+            "label": "Cron"
+          },
+          {
+            "field": "lastRunAt",
+            "format": "time",
+            "label": "Last run"
+          }
+        ],
+        "dot": {
+          "field": "state",
+          "tones": {
+            "Scheduled": "active",
+            "Running": "active",
+            "Paused": "warning"
+          }
+        }
+      }
+    }
+  ],
+  "detail": {
+    "placement": "center",
+    "fields": [
+      {
+        "field": "state",
+        "format": "text",
+        "label": "State"
+      },
+      {
+        "field": "schedule",
+        "format": "mark",
+        "label": "Cron"
+      },
+      {
+        "field": "lastRunAt",
+        "format": "time",
+        "label": "Last run",
+        "empty": "—"
+      }
+    ],
+    "blocks": []
+  },
+  "actions": [],
+  "states": {
+    "empty": "No schedules yet.",
+    "noMatches": "No matching schedules.",
+    "loading": "Loading schedules…",
+    "unavailable": "Goose's schedules could not be read.",
+    "previewEmpty": "No schedule details.",
+    "actionFailed": "Goose could not load this schedule."
+  }
+}

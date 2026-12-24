@@ -4,6 +4,7 @@
 // /api/cancel, /api/voice-id, /api/speech-pipelines, /api/intake-config). This file
 // holds only the companion-only routes ("new"): the Orca chat list,
 // the selection, the typed turn when no voice socket is live, and the one SSE stream.
+import { useSyncExternalStore } from 'react';
 import { openEventStream } from '@elmo/ui/event-streams';
 
 /** One Orca chat, as GET /api/chats lists it. */
@@ -260,13 +261,24 @@ export async function queueAction(
   return { ok: true };
 }
 
+let startedAgain = 0;
+const startWatchers = new Set<() => void>();
+
+/** How often the engine came back to this page with no chat picked: it was restarted (an update does that). */
+export function useEngineStartedAgain(): number {
+  return useSyncExternalStore((changed) => { startWatchers.add(changed); return () => { startWatchers.delete(changed); }; },
+    () => startedAgain, () => startedAgain);
+}
+
 /** The one stream of /api/events, on the page's stream socket (@elmo/ui/event-streams). Returns its close. */
 export function subscribeCompanionEvents(
   onEvent: (event: CompanionEvent) => void,
   onReachable?: (reachable: boolean) => void,
 ): () => void {
   const source = openEventStream('/api/events');
-  source.onopen = () => onReachable?.(true);
+  let opens = 0;
+  let snapshotDue = false;
+  source.onopen = () => { opens += 1; snapshotDue = true; onReachable?.(true); };
   source.onerror = () => onReachable?.(false);
   source.onmessage = (message) => {
     let parsed: unknown;
@@ -276,7 +288,15 @@ export function subscribeCompanionEvents(
       return;
     }
     if (parsed && typeof parsed === 'object' && typeof (parsed as { event?: unknown }).event === 'string') {
-      onEvent(parsed as CompanionEvent);
+      const event = parsed as CompanionEvent;
+      onEvent(event);
+      // Every opening starts with the engine's own pick; none on a line that was open before means it started again.
+      const again = snapshotDue && opens > 1 && event.event === 'chat_selected' && !event.chat;
+      snapshotDue = false;
+      if (again) {
+        startedAgain += 1;
+        for (const watcher of [...startWatchers]) watcher();
+      }
     }
   };
   return () => source.close();

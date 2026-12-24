@@ -48,7 +48,8 @@ export type ChatLifecycle = {
   previewClosed?: (sessionId: string) => void;
   openCrewParty?: (address: string) => void;
   fork?: (sessionId: string, groupId?: string) => Promise<boolean>;
-  reopenLast?: () => boolean;
+  /** Opens the chat closed last again: its id, or null when none was closed. */
+  reopenLast?: () => string | null;
   /** When the chat reopenLast would bring back was closed (ms), or null when none was. */
   lastClosedAt?: () => number | null;
   /** Opens the new-chat dialog for a workspace. */

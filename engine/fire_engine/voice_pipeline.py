@@ -113,8 +113,18 @@ VOICE_ALLOW_ONCE = ("once", "allow", "accept")
 VOICE_DENY = ("reject", "deny", "decline", "cancel")
 
 
+#: What an ACP app itself says each of its choices is, whatever id it gave it (``acpKind``, homes/chat.py). A choice that
+#: holds for longer (``allow_always``, ``reject_always``) is never here.
+VOICE_ACP_KIND = {"once": "allow_once", "deny": "reject_once"}
+
+
 def voice_option(options, choice: str) -> str | None:
-    """The request's own option id for a spoken ``once`` or ``deny``, or None when it offers none."""
+    """The request's own option id for a spoken ``once`` or ``deny``, or None when it offers none. Where the app says what
+    its choices are, that decides alone: exactly one must be it. Else the ids above do."""
+    said = [option for option in options or () if isinstance(option, dict) and option.get("acpKind")]
+    if said:
+        fits = [option["id"] for option in said if option["acpKind"] == VOICE_ACP_KIND[choice if choice == "once" else "deny"]]
+        return str(fits[0]) if len(fits) == 1 else None
     ids = [str(option.get("id")) for option in options or () if isinstance(option, dict)]
     for wanted in VOICE_ALLOW_ONCE if choice == "once" else VOICE_DENY:
         if wanted in ids:
@@ -128,7 +138,7 @@ async def consume_pending_control_interaction(lane: ChatLane, text: str, *, sess
     Fire's ``_consume_pending_control_interaction`` with the
     parked consent read from the Orca lane: exact-phrase allowlist
     (``approval_language``); ``once`` -> the request's one-time allow, ``deny`` ->
-    its deny (``voice_option``; OpenCode's ``once`` / ``reject``); voice can never
+    its deny (``voice_option``: by the app's own ACP kind, else by id); voice can never
     choose ``always``. ``session_id``: the chat whose approval it is (a voice socket's own chat, selected or not);
     None is the selected chat. Returns Fire's notice dict, or None when nothing is parked. Notices are text only, as
     in Fire; ``delivered`` says whether the words answered the request (False: asked again, or refused).

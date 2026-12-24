@@ -71,10 +71,13 @@ type Placed = { entry: LayoutEntry; turnId: string | null; fold: 'keep' | 'work'
 
 const isProse = (turn: Turn) => turn.speaker !== 'operator' && !turn.activity && turn.content.trim().length > 0;
 
+/** Words the agent sent the user while its turn went on (Codex's question it doesn't wait for): they never fold. */
+const isSentMeanwhile = (item: ItemView | undefined) => (item?.orca?.body as { delivery?: unknown } | undefined)?.delivery === 'async';
+
 export function orcaTranscriptLayout(
   turns: readonly Turn[],
   items: readonly ItemView[],
-  { expanded, classify, botChat = false, heldTurn = null }: {
+  { expanded, classify, botChat = false, heldTurn = null, unansweredBars = false }: {
     expanded: ReadonlySet<string>;
     classify: LayoutClassifiers;
     /** A bot's chat: its answers never draw the quiet marker (NO_REPLY), and a quiet turn draws only what opened it. */
@@ -83,6 +86,8 @@ export function orcaTranscriptLayout(
      *  Orca's useNativeChatHeldSettledTurns it is not settled here: no bar, nothing folded; and its usage-limit row
      *  stays out, the switching line saying it (NativeChatInterruptedContinue.tsx :220-223). */
     heldTurn?: string | null;
+    /** Another app's chat: a turn that ended before a word of an answer has its bar under its prompt. Orca's draws none. */
+    unansweredBars?: boolean;
   },
 ): LayoutEntry[] {
   items = items.filter((item) => !isSubagentOwnItem(item));
@@ -200,13 +205,21 @@ export function orcaTranscriptLayout(
     } else if (turn.activity) {
       placed.push({ entry: { kind: 'work', key: turn.id, turn }, turnId, fold: 'work' });
     } else {
-      placed.push({ entry: { kind: 'row', key: turn.id, turn }, turnId, fold: isProse(turn) ? 'prose' : 'keep' });
+      placed.push({ entry: { kind: 'row', key: turn.id, turn }, turnId, fold: isProse(turn) && !isSentMeanwhile(item) ? 'prose' : 'keep' });
     }
     const after = barAfter.get(turn.id);
     if (after) placeBar(after);
   }
   flushTools();
   noticesBefore(null);
+  // A turn that ended before a word of an answer has no first row to stand above: its bar says so under the prompt.
+  for (const bar of unansweredBars ? bars.values() : []) {
+    if (barred.has(bar.turnItemId) || bar.workedSeconds == null || !bar.verdict || bar.verdict === 'success') continue;
+    const prompt = placed.findIndex((p) => p.turnId === bar.turnItemId && p.entry.kind === 'row' && p.entry.turn.speaker === 'operator');
+    if (prompt < 0) continue;
+    placeBar(bar);
+    placed.splice(prompt + 1, 0, placed.pop()!);
+  }
   if (botChat) quietBotTurns(placed, bars, classify);
 
   // Orca's fold: per settled turn, the last prose is the answer; other work and prose fold unless opened.

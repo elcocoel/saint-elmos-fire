@@ -187,3 +187,29 @@ test('the New chat dialog asks for no models when the app offers no model choice
     globalThis.fetch = real;
   }
 });
+
+test('an app that has named no model yet gets no empty model list in the New chat dialog', async () => {
+  const { NewChatDialog } = await import('../src/NewChatDialog.tsx');
+  const real = globalThis.fetch;
+  let models: unknown[] = [];
+  globalThis.fetch = (async (url: string) => new Response(JSON.stringify(url.startsWith('/api/workspaces/agents')
+    ? { agents: ['cursor'], defaultAgent: null } : { models }))) as typeof fetch;
+  try {
+    setOffers([{ id: 'cursor', state: 'connected', switchedOn: ['see', 'drive', 'start', 'models'] }]);
+    for (const [list, shown] of [[[], false], [[{ id: 'm', label: 'M', efforts: [], isDefault: true }], true]] as const) {
+      models = [...list];
+      let r!: TestRenderer.ReactTestRenderer;
+      await act(async () => {
+        r = TestRenderer.create(<NewChatDialog target={target('cursor~/x/project')} onClose={() => {}} onStarted={() => {}} />, NODES);
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
+      const labels = r.root.findAll((n) => n.type === 'span' && n.props.className === 'fm-handoff-label').map((n) => n.children.join(''));
+      assert.equal(labels.includes('Model'), shown);
+      const go = r.root.findAll((n) => n.type === 'button' && String(n.props.className).includes('fm-handoff-button--primary'))[0];
+      assert.equal(go.props.disabled, false, 'and the chat can start');
+      act(() => r.unmount());
+    }
+  } finally {
+    globalThis.fetch = real;
+  }
+});

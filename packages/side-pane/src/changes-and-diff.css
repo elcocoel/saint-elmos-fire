@@ -6,12 +6,12 @@
 }
 
 .fm-changes-head { position: relative; z-index: 1; }
-.fm-changes-head h2, .fm-changes-scope {
+.fm-changes-head > h2, .fm-changes-scope {
   padding: var(--space-2) var(--space-3);
   border-block-end: var(--stroke) solid var(--hairline);
 }
 
-.fm-changes-head h2 { margin: 0; font: var(--type-item); font-weight: 600; }
+.fm-changes-head > h2 { margin: 0; font: var(--type-item); font-weight: 600; }
 .fm-changes-scope { display: grid; gap: var(--space-1); font: var(--type-item-secondary); }
 .fm-changes-scope > div, .fm-changes-count {
   display: flex;

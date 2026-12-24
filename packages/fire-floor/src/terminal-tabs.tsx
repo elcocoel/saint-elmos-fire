@@ -1,7 +1,7 @@
 // Fire (new): terminals as tabs in Fire's panes, as Orca opens one in the active group (tab.newTerminal).
 //   - A terminal opens as a tab in the focused pane (or the pane whose "+" opened it): the layout stays, nothing takes the
 //     whole window. Like a file it never takes the voice; it splits and moves with a drag as any tab does.
-//   - Its ✕ (and ⌘W in it) closes the terminal in its app (terminals.closeTab), the pane showing the tab before. While a
+//   - Its ✕ (and ⌘W in it) closes the terminal in its app (terminals.closeTab, or the app's own command), the pane showing the tab before. While a
 //     command runs in it, it asks first with Orca's CloseTerminalDialog words, unless "Closing an active chat or terminal"
 //     is off. A terminal that ends (exit) closes its tab, as Orca's does.
 //   - New Terminal (⌘T, the "+" menu's create row, Search's quick action) opens in the focused pane's workspace: its chat's,
@@ -12,7 +12,7 @@ import type { PaneTab } from '@elmo/transcript/orca/components/tab-bar/SortableT
 import { groupOfTab, isChatTab, isTerminalTab, parseTerminalTab } from '@elmo/transcript/orca/store/split-model';
 import { useSplitStore } from '@elmo/transcript/orca/store/split-store';
 import {
-  closeTerminal, createTerminalTab, forgetTerminalTab, liveHandles, runningProcess, saveTerminalLive, saveTerminalSplit, terminalTabFacts,
+  closeTerminal, createTerminalTab, forgetTerminalTab, liveHandles, ownStop, runningProcess, saveTerminalLive, saveTerminalSplit, terminalTabFacts,
   terminalTabOfHandle,
   useTerminalTabFacts, type TerminalTabFacts,
 } from '@elmo/side-pane/terminal-tabs';
@@ -112,8 +112,9 @@ export async function requestTerminalClose(id: string, life: ChatLifecycle | nul
   const live = facts ? liveHandles(facts) : [parsed.handle];
   if (!live.length) { dropTab(id); return true; }
   return askThenClose(life, parsed.home, live, async () => {
-    rememberClosed(id, facts);
-    await closeTerminal(parsed.home, parsed.handle);
+    const own = ownStop(facts?.binding);
+    if (!own) rememberClosed(id, facts);
+    await closeTerminal(parsed.home, parsed.handle, own);
     dropTab(id);
   });
 }

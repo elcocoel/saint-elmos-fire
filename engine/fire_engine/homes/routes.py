@@ -34,9 +34,11 @@ from fastapi import Request
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
 
 from fire_engine import command_line_tools, first_run, mcp_connectors, mcp_registration, preview_mode, preview_settings, setup_command, window_mcp
+from fire_engine.app_catalogue import says
 from fire_engine.connections import Library, bridge_suggestions, rescan
 from fire_engine.connection_setup import ConnectionSetup
 from fire_engine.continuity import Continuity
+from fire_engine.homes import said
 from fire_engine.homes.connect import GENERATED, ConnectFolder, content_type
 from fire_engine.homes.order import ConnectOrder, on_screen
 from fire_engine.homes.supervisor import ORCA, Homes, connect_built_in, disconnect_built_in, fire_dir
@@ -144,8 +146,8 @@ class HomesModule:
         @app.post("/api/homes/{home_id}/disconnect")
         async def disconnect_home(home_id: str, request: Request):
             """Remove an app's entry: its bridge stops and it leaves the panel (Orca, built in: its switch goes off)."""
-            if home_id == "claude-code" and "authorization" in request.headers:
-                return JSONResponse({"error": "Use Claude Code’s connection controls."}, status_code=403)
+            if says(home_id, "userConnects") and "authorization" in request.headers:
+                return JSONResponse({"error": f"Use {said.name_of(home_id, None)}’s connection controls."}, status_code=403)
             await setup.cancel(home_id)
             status, body = homes.disconnect(home_id)
             return JSONResponse(body, status_code=status)
@@ -153,8 +155,8 @@ class HomesModule:
         @app.post("/api/homes/{home_id}/connect")
         async def connect_home(home_id: str, request: Request):
             """Connect a built-in app again (Orca): its bridge comes with Fire. Other apps' agents connect them."""
-            if home_id == "claude-code" and "authorization" in request.headers:
-                return JSONResponse({"error": "Use Claude Code’s setup button."}, status_code=403)
+            if says(home_id, "userConnects") and "authorization" in request.headers:
+                return JSONResponse({"error": f"Use {said.name_of(home_id, None)}’s setup button."}, status_code=403)
             status, body = await connect(home_id)
             return JSONResponse(body, status_code=status)
 
@@ -178,7 +180,7 @@ class HomesModule:
         async def home_action(home_id: str, action: str, request: Request):
             origin = request.headers.get("origin")
             if (request.headers.get("x-fire-action") != "1"
-                    or (home_id == "claude-code" and "authorization" in request.headers)
+                    or (says(home_id, "userConnects") and "authorization" in request.headers)
                     or request.url.hostname not in ("127.0.0.1", "localhost", "::1", "testserver")
                     or (origin and origin != str(request.base_url).rstrip("/"))):
                 return JSONResponse({"error": "Use this app’s setup button."}, status_code=403)

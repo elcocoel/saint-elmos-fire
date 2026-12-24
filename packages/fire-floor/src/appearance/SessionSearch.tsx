@@ -1,6 +1,7 @@
-import { SettingsFoldLabel, SettingsPage, SettingsRow } from '@elmo/ui/SettingsPage';
-import { DisclosureSummary } from '@elmo/ui/DisclosureSummary';
-import { SettingsPicker } from '@elmo/side-pane/SettingsPicker';
+import {
+  SettingsButton, SettingsCard, SettingsControls, SettingsLine, SettingsNote, SettingsOpen, SettingsPage, SettingsPicker, SettingsRow, SettingsSwitch,
+} from '@elmo/ui/settings/parts';
+import { SettingsRows } from '@elmo/ui/settings/described';
 import { SearchField } from '@elmo/ui/SearchField';
 // Orca Agent Session Search, ccd4592. MIT, Copyright (c) 2026 Lovecast Inc.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
@@ -8,7 +9,6 @@ import { MagnifyingGlass } from '@phosphor-icons/react';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { useSplitStore } from '@elmo/transcript/orca/store/split-store';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
-import '@elmo/side-pane/settings-form.css';
 
 const route = '/api/settings/session-search';
 type Status = { enabled: boolean; revision: number; sessions: number; indexedAt: number | null };
@@ -89,44 +89,34 @@ export default function SessionSearch({ navigation, close, homes }: {
     else openChat(chat);
   }
   return <SettingsPage title="Session search" navigation={navigation} titleId="fm-session-search-heading">
-        <div className="fm-settings-page-card fm-settings-section-card">
-          <div className="fm-setting-row fr-row">
-            <div className="fr-row-text"><span className="fr-row-name">Search inside sessions</span>
-              <span className="fr-row-detail" id="fm-session-search-copy">Fire makes a searchable copy of conversation text on this computer.</span></div>
-            <span className="fm-session-state">
-              <output role="status">{busy || label}</output>
-              <button type="button" role="switch" className="fm-view-switch" aria-label="Search inside sessions"
-                aria-describedby="fm-session-search-copy"
-                aria-checked={status?.enabled ?? false} disabled={!status || !!busy} data-surface-human-only=""
-                onClick={() => void change(status?.enabled ? 'disable' : 'enable')}><span aria-hidden /></button>
-            </span>
-          </div>
-          {status?.enabled && <form className="fm-setting-row fm-session-query fr-row" onSubmit={search}>
-            <SearchField label="Search sessions" value={query} maxLength={512}
-              change={value => { setQuery(value); setHits(undefined); }} disabled={!!busy} />
-            <SettingsPicker label="Search scope" display={scope === 'all' ? 'All computers' : 'This computer'} editable={!busy}
-              options={(['local', 'all'] as const).map(value => ({ label: value === 'all' ? 'All computers' : 'This computer',
-                checked: scope === value, action: () => { setScope(value); setHits(undefined); },
-              }))} />
-            <button type="submit" className="fm-overlay-control" disabled={!query.trim() || !!busy}><MagnifyingGlass aria-hidden />Search</button>
-          </form>}
-          <details className="fm-session-advanced">
-            <DisclosureSummary><SettingsFoldLabel label="Advanced" description="Clear the search copy." /></DisclosureSummary>
-            <SettingsRow label="Clear search data" description="Turns search off and removes Fire’s searchable copy.">
-              <button type="button" className="fm-overlay-control" disabled={!status || !!busy || (!status.enabled && !status.indexedAt)}
-                onClick={event => setClearTrigger(event.currentTarget)}>Clear</button>
-            </SettingsRow>
-          </details>
-        </div>
-        {error && <p role="alert">{error}</p>}
-        {hits && (hits.length ? <ul className="fm-settings-page-card fm-session-hits" aria-label="Session search results">
-          {hits.map(hit => <li className="fm-setting-row fr-row fr-row--stack" key={JSON.stringify([hit.home, hit.host, hit.id])}>
-            {hit.chat ? <button type="button" className="fm-overlay-control" onClick={() => { if (hit.chat) open(hit.chat, hit.closed); }}>{hit.title}</button>
-              : <strong>{hit.title}</strong>}
-            <small>{homes.find(home => home.id === hit.home)?.name ?? hit.home}{hit.host !== 'local' ? ` · ${hit.host}` : ''}</small>
-            {hit.snippet && <p>{hit.snippet}</p>}
-          </li>)}
-        </ul> : <p role="status">No results</p>)}
+    <SettingsCard><SettingsRows rows={[
+      { kind: 'control', name: 'Search inside sessions', help: 'Fire makes a searchable copy of conversation text on this computer.',
+        control: ({ helpId }) => <SettingsControls>
+          <output role="status">{busy || label}</output>
+          <SettingsSwitch label="Search inside sessions" describedBy={helpId} humanOnly checked={status?.enabled ?? false} disabled={!status || !!busy}
+            onToggle={() => void change(status?.enabled ? 'disable' : 'enable')} />
+        </SettingsControls> },
+      status?.enabled && { kind: 'own', id: 'query', piece: <SettingsRow label="Find in sessions" stack onSubmit={search}><SettingsControls>
+        <SearchField label="Search sessions" value={query} maxLength={512}
+          change={value => { setQuery(value); setHits(undefined); }} disabled={!!busy} />
+        <SettingsPicker label="Search scope" display={scope === 'all' ? 'All computers' : 'This computer'} editable={!busy}
+          options={(['local', 'all'] as const).map(value => ({ label: value === 'all' ? 'All computers' : 'This computer',
+            checked: scope === value, action: () => { setScope(value); setHits(undefined); },
+          }))} />
+        <SettingsButton type="submit" icon={<MagnifyingGlass aria-hidden />} disabled={!query.trim() || !!busy}>Search</SettingsButton>
+      </SettingsControls></SettingsRow> },
+      { kind: 'fold', name: 'Advanced', help: 'Clear the search copy.', rows: [
+        { kind: 'action', name: 'Clear search data', help: 'Turns search off and removes Fire’s searchable copy.', verb: 'Clear',
+          off: !status || !!busy || (!status.enabled && !status.indexedAt), run: event => setClearTrigger(event.currentTarget) },
+      ] },
+    ]} /></SettingsCard>
+    {error && <SettingsNote tone="error">{error}</SettingsNote>}
+    {hits && (hits.length ? <SettingsCard label="Session search results">
+      {hits.map(hit => <SettingsRow key={JSON.stringify([hit.home, hit.host, hit.id])} label={hit.title} description={<>
+        <SettingsLine>{homes.find(home => home.id === hit.home)?.name ?? hit.home}{hit.host !== 'local' ? ` · ${hit.host}` : ''}</SettingsLine>
+        {hit.snippet && <SettingsLine>{hit.snippet}</SettingsLine>}
+      </>}>{hit.chat ? <SettingsOpen label={hit.title} onOpen={() => { if (hit.chat) open(hit.chat, hit.closed); }} /> : null}</SettingsRow>)}
+    </SettingsCard> : <SettingsNote live>No results</SettingsNote>)}
 
     {clearTrigger && <ActionConfirm
       pending={{ action: { label: 'Clear' }, trigger: clearTrigger, question: 'Clear search data on this computer?',

@@ -33,8 +33,9 @@ export type SeenAt = ReadonlyMap<string, string>;
 /** An image of an Orca message (attachments A3): its `image-ref` block, a store or local path, or a URL. */
 export type RowImage = Readonly<{ type: 'image-ref'; path?: string; url?: string; alt?: string }>;
 
-/** Fire's row, plus the images of the Orca message it draws (attachments A3; Fire's `Turn` is unchanged). */
-export type OrcaTurn = Turn & { images?: readonly RowImage[] };
+/** Fire's row, plus the images of the Orca message it draws (attachments A3; Fire's `Turn` is unchanged), and the other
+ *  files another app's message carries (`file-ref` blocks; Orca names its own as `@path` in the words). */
+export type OrcaTurn = Turn & { images?: readonly RowImage[]; files?: readonly string[] };
 
 /** A message's `image-ref` blocks, in order, from Orca's own item (`orca.body.blocks`). */
 export function imagesOfItem(item: ItemView): RowImage[] {
@@ -47,6 +48,22 @@ export function imagesOfItem(item: ItemView): RowImage[] {
     if (path || url) out.push({ type: 'image-ref', ...(path ? { path } : {}), ...(url ? { url } : {}), ...(alt ? { alt } : {}) });
   }
   return out;
+}
+
+/** A message's `file-ref` paths, in order: the files that aren't pictures (engine homes/chat.py message_blocks). */
+export function filesOfItem(item: ItemView): string[] {
+  const out: string[] = [];
+  const blocks = item.orca?.body?.blocks;
+  for (const block of Array.isArray(blocks) ? blocks : []) {
+    if (block.type === 'file-ref' && typeof block.path === 'string' && block.path) out.push(block.path);
+  }
+  return out;
+}
+
+/** What the page shows of a reply that ends in its turn's own error (engine homes/chat.py): the error line says that part. */
+function replyWithoutError(item: ItemView): string | undefined {
+  const shown = (item.orca?.body as { shown?: unknown } | undefined)?.shown;
+  return typeof shown === 'string' ? shown : undefined;
 }
 
 /** Orca's image-operation presentation (native-chat-generated-image.ts): an image view or a generation status. */
@@ -107,6 +124,7 @@ export function orcaTranscript(
     // A3: a message's images ride on its row, for Orca's strip (OrcaConversationTranscript).
     const images = item.kind === 'message' ? imagesOfItem(item) : [];
     const withImages = images.length ? { images } : {};
+    const files = item.kind === 'message' ? filesOfItem(item) : [];
 
     // A message Orca wrote itself (host-message-kind.ts): nothing, a notice the layout places, or a row with the words
     // Orca shows. A host card stays this row; the layout draws it as the card.
@@ -122,6 +140,7 @@ export function orcaTranscript(
         source: item.origin === 'voice' ? 'voice' : 'text',
         complete: true,
         ...withImages,
+        ...(files.length ? { files } : {}),
       });
       return;
     }
@@ -139,6 +158,8 @@ export function orcaTranscript(
     }
 
     if (item.kind === 'message' && item.role === 'assistant') {
+      const own = replyWithoutError(item);
+      if (own === '') return;
       const turn = turnId ? turnItems.get(turnId) : undefined;
       // Something after this item in the same turn (or, with no turn item, anything
       // after it at all) means Orca moved on from it.
@@ -150,7 +171,7 @@ export function orcaTranscript(
       rows.push({
         ...base,
         speaker,
-        content: shown,
+        content: own ?? shown,
         complete,
         ...(interrupted ? { state: 'interrupted' as const } : complete ? {} : { state: 'streaming' as const }),
         ...withImages,

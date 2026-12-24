@@ -6,7 +6,7 @@
   "$defs": {
     "HomeId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "A registry id: orca, claude-code, codex, hermes, … (contract.json registry)." },
     "Kind": {
-      "enum": ["home", "machine", "project", "projectGroup", "repo", "workspace", "workspaceDirectory", "chat", "providerConversation", "turn", "item", "sessionTreeNode", "queuedMessage", "request", "childWork", "agentKind", "profile", "account", "usagePool", "workUsage", "sessionUsage", "vaultRecord", "hostTab", "terminal", "gitStatus", "gitHistory", "run", "task", "kanbanBoard", "kanbanCard", "dispatch", "worker", "message", "gate", "automation", "automationBlueprint", "automationRun", "automaticWork", "githubRepository", "gitlabConnection", "hostedWorkItem", "hostedReview", "hostedReviewEligibility", "reviewChecks", "jiraConnection", "jiraSavedFilters", "linearConnection", "plugin", "pluginCatalog", "notice", "nativeNotificationProfile", "notificationEvent", "door", "pane", "paneAgent", "tab", "layout", "theme", "fileRoot", "file", "editorTab", "reviewNote", "screen", "screenHost", "browserProfile", "workspacePort", "speechModel", "appSettings", "settingsScope", "permissionScope", "keybinding", "shortcutSource", "shortcutPreferences", "hostStatus", "hostNotice", "projectHostSetup", "workspaceProcess", "workspaceLineage", "sparsePreset", "retiredWorkspaceNames", "vaultSearchIndex", "vaultSearchHit", "crew", "party", "federationWorker", "orchestrationReceipt", "chatOptions", "requestSnapshot", "nativeTranscript", "hostTabGroup", "hostTabLayout", "hostLayout", "chatSettings", "agentLaunchSettings", "credentialStatus", "skillCatalog", "skill", "mobileRelay", "orcaCapability", "agentSkill", "modelChoice", "mcpServer", "mcpConnector", "mcpPreferences", "languageServer", "executionEnvironment", "instructionScope", "instructionRule", "memoryScope", "hookScope", "authScope", "memorySource", "sessionCheckpoint", "sessionPlan", "sessionTasks", "sessionContext", "recordedTool", "nativeCommand", "backgroundAgentGroup", "projectTreeNode", "sessionNavigationNode", "capability", "capabilityListing", "messagingPlatform", "artifact", "serviceIntegration", "usageReport", "modelScope"]
+      "enum": ["home", "machine", "project", "projectGroup", "repo", "workspace", "workspaceDirectory", "chat", "providerConversation", "turn", "item", "sessionTreeNode", "queuedMessage", "request", "childWork", "agentKind", "profile", "account", "usagePool", "workUsage", "sessionUsage", "vaultRecord", "hostTab", "terminal", "gitStatus", "gitHistory", "run", "task", "kanbanBoard", "kanbanCard", "dispatch", "worker", "message", "gate", "automation", "automationBlueprint", "automationRun", "automaticWork", "githubRepository", "gitlabConnection", "hostedWorkItem", "hostedReview", "hostedReviewEligibility", "reviewChecks", "jiraConnection", "jiraSavedFilters", "linearConnection", "plugin", "pluginCatalog", "notice", "nativeNotificationProfile", "notificationEvent", "door", "pane", "paneAgent", "tab", "layout", "theme", "fileRoot", "file", "editorTab", "reviewNote", "screen", "screenHost", "browserProfile", "workspacePort", "speechModel", "appSettings", "settingsScope", "permissionScope", "keybinding", "shortcutSource", "shortcutPreferences", "hostStatus", "hostNotice", "projectHostSetup", "workspaceProcess", "workspaceLineage", "sparsePreset", "retiredWorkspaceNames", "vaultSearchIndex", "vaultSearchHit", "crew", "party", "federationWorker", "orchestrationReceipt", "chatOptions", "requestSnapshot", "nativeTranscript", "hostTabGroup", "hostTabLayout", "hostLayout", "chatSettings", "agentLaunchSettings", "credentialStatus", "skillCatalog", "skill", "mobileRelay", "orcaCapability", "agentSkill", "modelChoice", "mcpServer", "mcpConnector", "mcpPreferences", "languageServer", "executionEnvironment", "instructionScope", "instructionRule", "memoryScope", "hookScope", "authScope", "memorySource", "sessionCheckpoint", "sessionPlan", "sessionTasks", "sessionContext", "recordedTool", "nativeCommand", "backgroundAgentGroup", "projectTreeNode", "sessionNavigationNode", "capability", "capabilityListing", "messagingPlatform", "artifact", "sharedArtifact", "serviceIntegration", "usageReport", "modelScope"]
     },
     "Ref": {
       "type": "object",
@@ -147,7 +147,7 @@
         "name": {"type": "string"}, "description": {"type": "string"},
         "sourceKind": {"type": "string"}, "sourceLabel": {"type": "string"},
         "providers": {"type": "array", "items": {"type": "string"}},
-        "installed": {"type": "boolean"}, "updatedAt": {"type": ["number", "null"]}
+        "installed": {"type": "boolean"}, "path": {"type": "string"}, "workspace": {"type": "string", "x-world-kind": "workspace"}, "updatedAt": {"type": ["number", "null"]}
       }
     },
     "SkillCatalog": {
@@ -682,6 +682,16 @@
         "invocation": { "type": "object", "required": ["invocationId", "generation"], "properties": { "invocationId": { "type": "string" }, "generation": { "type": "integer" } } },
         "startedAt": { "type": "number" }, "settledAt": { "type": "number" }, "totalTokens": { "type": "number" } }
     },
+    "SharedArtifact": {
+      "description": "A file shared from Orca's account (artifacts.list): its page on the web and when it expires.",
+      "allOf": [{"$ref": "#/$defs/Base"}], "required": ["title"],
+      "properties": {
+        "title": {"type": "string"}, "file": {"type": "string"}, "contentType": {"type": "string"}, "typeLabel": {"type": "string"},
+        "bytes": {"type": "integer"}, "sizeLabel": {"type": "string"}, "url": {"type": ["string", "null"]},
+        "createdAt": {"type": ["string", "number"]}, "updatedAt": {"type": ["string", "number"]},
+        "expiresAt": {"type": ["string", "number", "null"]}
+      }
+    },
     "Artifact": {
       "description": "An output indexed from a saved conversation.",
       "allOf": [{"$ref": "#/$defs/Base"}],
@@ -861,6 +871,7 @@
         "activity": {"type": "array", "maxItems": 366, "items": {
           "type": "object", "required": ["date", "count"], "properties": {
             "date": {"type": "string", "format": "date"}, "count": {"type": "integer", "minimum": 0}}}},
+        "activityUnit": {"type": "string", "description": "What a day counts: tokens, steps, messages."},
         "metrics": {"type": "array", "items": {
           "type": "object", "required": ["id", "name"], "anyOf": [{"required": ["value"]}, {"required": ["display"]}],
           "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "value": {"type": "number", "minimum": 0},
@@ -1253,6 +1264,10 @@
         "dtstart": {"type": "integer"},
         "missedRunGraceMinutes": {"type": "integer"},
         "graceLabel": {"type": "string"}, "precheckLabel": {"type": "string"},
+        "graceMinutes": {"type": "string"}, "precheckCommand": {"type": "string"}, "effort": {"type": "string"},
+        "launchLabel": {"type": "string"}, "projectName": {"type": "string"},
+        "availabilityLabel": {"enum": ["Active", "Paused"]}, "spendLabel": {"type": "string"},
+        "minute": {"type": "string"}, "clock": {"type": "string"}, "cron": {"type": "string"},
         "createdAt": {"type": "integer"},
         "updatedAt": {"type": "integer"},
         "nextRunAt": {"type": ["number", "null"]},
@@ -1273,14 +1288,15 @@
       "allOf": [{"$ref": "#/$defs/Base"}],
       "properties": {
         "name": {"type": "string"}, "description": {"type": "string"}, "profile": {"type": "string"},
-        "prompt": {"type": "string"}, "cadence": {"type": "string"},
+        "prompt": {"type": "string"}, "instructions": {"type": "string"}, "path": {"type": "string"}, "cadence": {"type": "string"},
         "fields": {"type": "array", "items": {"$ref": "cron-arguments.schema.json#/$defs/TemplateField"}}
       }
     },
     "AutomationRun": {
       "allOf": [{ "$ref": "#/$defs/Base" }],
       "properties": {
-        "automation": {"type": "string"},
+        "automation": {"type": "string"}, "automationName": {"type": "string"}, "agent": {"type": "string"},
+        "stateLabel": {"type": "string"}, "output": {"type": "string"}, "errorText": {"type": "string"},
         "title": {"type": "string"},
         "firstLine": {"type": ["string", "null"]}, "messageText": {"type": ["string", "null"]},
         "timezone": {"type": "string"}, "cost": {"type": ["string", "null"]},
@@ -1290,7 +1306,7 @@
         "sessionKind": {"type": "string"},
         "workspace": {"type": ["string", "null"]},
         "workspaceDisplayName": {"type": ["string", "null"]},
-        "chat": {"type": ["string", "null"]},
+        "chat": {"type": ["string", "null"], "x-world-kind": "chat"},
         "terminal": {"type": ["string", "null"]},
         "terminalPaneKey": {"type": ["string", "null"]},
         "terminalPtyId": {"type": ["string", "null"]},
@@ -1716,7 +1732,7 @@
       "allOf": [{ "$ref": "#/$defs/Base" }],
       "required": ["window", "pane", "chat", "workspace", "agent", "status", "bucket", "title", "active"],
       "properties": {
-        "window": {"type": "string"}, "pane": {"type": "string"}, "chat": {"type": "string"},
+        "window": {"type": "string"}, "pane": {"type": ["string", "null"], "description": "Null: the chat is in no pane of the window; only the page's own board asks for those."}, "chat": {"type": "string"},
         "workspace": {"type": "string"}, "workspaceName": {"type": "string"}, "projectName": {"type": "string"},
         "title": {"type": "string"}, "agent": {"type": "string"}, "agentName": {"type": "string"},
         "status": {"enum": ["working", "blocked", "waiting", "failed", "done", "idle"]},

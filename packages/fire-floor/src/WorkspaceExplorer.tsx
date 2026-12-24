@@ -17,6 +17,7 @@ import { TreeGlyph, TreeHeader, TreeMenu, TreeNodes, TreeNotice, TreeQuery, Tree
 import { actionsAt, treeRows, type TreeActionSpec, type TreeIcon, type TreeRow, type TreeStates } from '@elmo/side-pane/tree';
 import { fileAction, fileRawUrl, workspaceFileOwner } from '@elmo/files/files-api';
 import type { HomeSectionViewProps } from '@elmo/side-pane/HomeSections';
+import { refusal } from '@elmo/side-pane/view-command';
 import { ExplorerContext } from './explorer-context';
 import { OpenInContext } from './appearance/open-in-api';
 import { basename, copyEntry, dirname, explorerWorld, fileCommand, gitMarks, importEntries, importFile, isRelative, join, pathsExist, readDirectory, topLevelEntries, within,
@@ -284,8 +285,8 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
       await operation();
       refresh();
       return true;
-    } catch {
-      setNote(failure);
+    } catch (refused) {
+      setNote(refusal(refused, failure));
       refresh();
       return false;
     } finally {
@@ -386,11 +387,11 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
   };
   const openTerminal = (path: string) => {
     void dispatch('terminal', { cwd: absolute(path) }).then(() => setNote('Terminal opened in Orca.'))
-      .catch(() => setNote('Orca could not open a terminal in this folder.'));
+      .catch((refused) => setNote(refusal(refused, 'Orca could not open a terminal in this folder.')));
   };
   const addProject = (path: string) => {
     void dispatch('project', { path: absolute(path), kind: 'folder' }).then(() => setNote('Project added.'))
-      .catch(() => setNote('Orca could not add this folder as a project.'));
+      .catch((refused) => setNote(refusal(refused, 'Orca could not add this folder as a project.')));
   };
   const acceptDrop = (event: React.DragEvent, parent: string) => {
     const files = Array.from(event.dataTransfer.files);

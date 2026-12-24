@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { CaretDown, CheckCircle } from '@phosphor-icons/react';
+import { SettingsButton, SettingsControls, SettingsField, SettingsFold, SettingsNote, SettingsRow } from '@elmo/ui/settings/parts';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
 
 const storageKey = 'fire.local-network.last-success';
@@ -33,7 +33,6 @@ export function LocalNetworkConnectionTest() {
   const [lastSuccess, setLastSuccess] = useState(readSuccess);
   const [host, setHost] = useState(lastSuccess?.host ?? '');
   const [port, setPort] = useState(lastSuccess ? String(lastSuccess.port) : '');
-  const [open, setOpen] = useState(false);
   const [testing, setTesting] = useState(false);
   const [error, setError] = useState('');
   const [pending, setPending] = useState<Target>();
@@ -62,34 +61,25 @@ export function LocalNetworkConnectionTest() {
     }
   }
 
-  return <div className="fm-local-network-test" data-surface-human-only="">
-    <button type="button" className="fm-local-network-toggle" aria-expanded={open} aria-controls="fm-local-network-form"
-      onClick={() => setOpen(!open)}>
-      <span>Test connection
-        <small data-verified={!!lastSuccess}>
-          {lastSuccess ? <><CheckCircle aria-hidden />Last verified {new Date(lastSuccess.testedAt).toLocaleString()} · {targetName(lastSuccess)}</>
-            : 'No successful test saved.'}
-        </small>
-      </span><CaretDown aria-hidden />
-    </button>
-    {open && <form id="fm-local-network-form" className="fm-local-network-fields" onSubmit={event => event.preventDefault()}>
-      <label>Host<input className="fm-setting-field" value={host} placeholder="192.168.1.20" maxLength={255}
-        autoComplete="off" required disabled={testing || !available} onChange={event => setHost(event.target.value)} /></label>
-      <label>Port<input type="number" className="fm-setting-field" value={port} placeholder="3000" min={1} max={65535}
-        required disabled={testing || !available} onChange={event => setPort(event.target.value)} /></label>
-      <button type="submit" className="fm-overlay-control" ref={trigger} disabled={testing || !available || !host.trim() || !port}
-        onClick={event => {
+  const off = testing || !available;
+  return <SettingsFold label="Test connection" humanOnly description={lastSuccess
+    ? `Last verified ${new Date(lastSuccess.testedAt).toLocaleString()} · ${targetName(lastSuccess)}` : 'No successful test saved.'}>
+    <SettingsRow label="Host and port" description="A local hostname or private address." onSubmit={event => event.preventDefault()}>
+      <SettingsControls>
+        <SettingsField label="Host" value={host} placeholder="192.168.1.20" maxLength={255} autoComplete="off" required disabled={off}
+          onChange={event => setHost(event.target.value)} />
+        <SettingsField label="Port" type="number" value={port} placeholder="3000" min={1} max={65535} required disabled={off}
+          onChange={event => setPort(event.target.value)} />
+        <SettingsButton type="submit" ref={trigger} trusted disabled={off || !host.trim() || !port} onClick={event => {
           event.preventDefault();
-          if (event.nativeEvent.isTrusted && event.currentTarget.form?.reportValidity()) {
-            setPending({ host: host.trim(), port: Number(port) });
-          }
-        }}>
-        {testing ? 'Testing…' : 'Test Connection'}</button>
-      {error && <span role="status">{error}</span>}
-      {!available && <span>Connection testing requires the current Fire desktop app.</span>}
-    </form>}
+          if (event.currentTarget.form?.reportValidity()) setPending({ host: host.trim(), port: Number(port) });
+        }}>{testing ? 'Testing…' : 'Test Connection'}</SettingsButton>
+      </SettingsControls>
+    </SettingsRow>
+    {error && <SettingsNote tone="error">{error}</SettingsNote>}
+    {!available && <SettingsNote>Connection testing requires the current Fire desktop app.</SettingsNote>}
     {pending && trigger.current && <ActionConfirm pending={{ action: { label: 'Test Connection' }, trigger: trigger.current,
       question: `Test the connection to ${targetName(pending)}?`, cancelLabel: 'Cancel' }} destructive={false}
       onClose={() => setPending(undefined)} onConfirm={() => void run(pending)} />}
-  </div>;
+  </SettingsFold>;
 }

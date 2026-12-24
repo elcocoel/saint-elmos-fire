@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from fastapi import Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from fire_engine import orca_world
+from fire_engine import orca_pages, orca_world
 
 UNAVAILABLE = object()
 
@@ -65,6 +65,7 @@ KINDS = {
     "linearConnection": "LinearConnection",
     "plugin": "Plugin",
     "pluginCatalog": "PluginCatalog",
+    "sharedArtifact": "SharedArtifact",
 }
 
 
@@ -146,6 +147,9 @@ PLUGIN = {"installSource": "source", **{k: k for k in ("pluginKey", "consentFing
 PLUGIN_CATALOG = {k: k for k in ("url", "ref", "name", "owner", "official", "fetchedAt", "stale", "error")}
 
 
+TASK_READS = 6  # at once, of every project's issues and changes
+
+
 @dataclass(frozen=True)
 class Scope:
     repo: str | None = None
@@ -185,7 +189,8 @@ def task_presentation(provider: str, item: dict) -> dict:
         prefix = "!" if provider == "gitlab" and (item.get("kind") or item.get("type")) == "mergeRequest" else "#"
         key = prefix + number
     state = item.get("state") or item.get("status")
-    label = identifier(state, "name", "label", "type") if isinstance(state, dict) else state
+    label = identifier(state, "name", "label", "type") if isinstance(state, dict) \
+        else state.capitalize() if isinstance(state, str) else None  # GitHub and GitLab say "OPEN" or "opened"
     return {key: value for key, value in {
         "providerLabel": {"github": "GitHub", "gitlab": "GitLab", "linear": "Linear", "jira": "Jira"}[provider],
         "displayKey": key, "stateLabel": label, "title": item.get("title") or item.get("summary"),
@@ -436,7 +441,7 @@ def automation_presentation(automation: dict, owner: dict) -> dict:
     return result
 
 
-async def snapshot(rpc, kinds: set[str] | None, scope: Scope, at: int, failed) -> list[dict]:
+async def snapshot(rpc, kinds: set[str] | None, scope: Scope, at: int, failed, *, owner: bool = True) -> list[dict]:
     if rpc is None or (kinds is not None and not kinds.intersection(KINDS)):
         return []
     entities: list[dict] = []
@@ -459,22 +464,43 @@ async def snapshot(rpc, kinds: set[str] | None, scope: Scope, at: int, failed) -
                   "source": {"via": "orca-call", "name": method, "at": at}}
         entities.append({"ref": {"home": "orca", "kind": kind, "id": key}, "entity": entity})
 
+    async def by_artifact():
+        # The account's shared files, over the network: only when asked for by name, and only for the user.
+        if kinds is None or "sharedArtifact" not in kinds:
+            return
+        if not owner:
+            failed("artifacts.list", "orca", 403, "This Orca data requires the owner's session.")
+            return
+        try:
+            found = await orca_pages.artifacts(rpc)
+        except orca_world.CallFailed as exc:
+            failed("artifacts.list", "orca", exc.status, str(exc))
+            return
+        for artifact in found:
+            add("sharedArtifact", artifact["id"], "artifacts.list", artifact, {key: key for key in artifact})
+
     async def by_automation():
         if wants("automation"):
             method = "automation.list"
             data = await read(method)
             list_items = {r.get("automationId"): r for r in rows(data, "items")}
+            listed = await optional(rpc, "repo.list", {}) if data is not UNAVAILABLE else None
+            projects = {row["id"]: row.get("displayName") or row.get("name") for row in rows(listed, "repos")
+                        if isinstance(row.get("id"), str) and isinstance(row.get("displayName") or row.get("name"), str)}
             for automation in rows(data, "automations"):
                 key = identifier(automation, "id")
                 item = list_items.get(key, {})
                 context = project(item, {"owner": "selector", "usageSummary": "usageSummary"})
                 add("automation", key, method, automation, AUTOMATION, **context,
-                    **automation_presentation(automation, record(context, "owner")))
+                    **automation_presentation(automation, record(context, "owner")), **orca_pages.form_fields(automation, projects),
+                    **({"spendLabel": spend} if (spend := orca_pages.spend_label(item.get("usageSummary"))) else {}))
         if wants("automationRun"):
             method = "automation.runs"
-            data = await read(method, limit=100, preview=True)
+            data, listed = await asyncio.gather(read(method, limit=100, preview=True), optional(rpc, "automation.list", {}))
+            automations = {row.get("id"): row for row in rows(listed, "automations")}
             for run in rows(data, "runs"):
-                add("automationRun", identifier(run, "id"), method, run, AUTOMATION_RUN)
+                add("automationRun", identifier(run, "id"), method, run, AUTOMATION_RUN,
+                    **orca_pages.run_fields(run, automations.get(run.get("automationId"), {})))
         if wants("automaticWork"):
             method = "runtime.automaticWork.status"
             value = record(await read(method), "automaticWork")
@@ -538,18 +564,22 @@ async def snapshot(rpc, kinds: set[str] | None, scope: Scope, at: int, failed) -
             return
         sources = []
         jira_site, linear_workspace = scope.jira_site, scope.linear_workspace
-        if scope.repo is not None and kinds == {"hostedWorkItem"}:
-            # The Tasks list requests a selected project plus the active standalone providers.
+        repos = [scope.repo] if scope.repo else []
+        if kinds == {"hostedWorkItem"}:
+            # The Tasks list: a chosen project, or every one on git, plus the active standalone providers.
+            if not repos and not (jira_site or linear_workspace):
+                repos = [row["id"] for row in rows(await read("repo.list"), "repos")
+                         if isinstance(row.get("id"), str) and row.get("kind", "git") == "git"]
             jira, linear = await asyncio.gather(read("jira.readStatus"), read("linear.status"))
             if isinstance(jira, dict) and jira.get("connected") and not jira_site:
                 jira_site = identifier(jira, "selectedSiteId", "activeSiteId")
             if isinstance(linear, dict) and linear.get("connected") and not linear_workspace:
                 linear_workspace = identifier(linear, "selectedWorkspaceId", "activeWorkspaceId")
-        if scope.repo:
-            repo = scope.repo if ":" in scope.repo else f"id:{scope.repo}"
+        for owner in repos:
+            repo = owner if ":" in owner else f"id:{owner}"
             sources.extend([
-                ("github", scope.repo, "github.listWorkItems", "items", {"repo": repo, "limit": 50}),
-                ("gitlab", scope.repo, "gitlab.listWorkItems", "items", {"repo": repo, "perPage": 50}),
+                ("github", owner, "github.listWorkItems", "items", {"repo": repo, "limit": 50}),
+                ("gitlab", owner, "gitlab.listWorkItems", "items", {"repo": repo, "perPage": 50}),
             ])
         if jira_site:
             sources.append(("jira", jira_site, "jira.listIssues", "issues", {"siteId": jira_site, "limit": 50}))
@@ -557,8 +587,11 @@ async def snapshot(rpc, kinds: set[str] | None, scope: Scope, at: int, failed) -
             sources.append(("linear", linear_workspace, "linear.listIssues", "items",
                             {"workspaceId": linear_workspace, "limit": 50}))
 
+        turns = asyncio.Semaphore(TASK_READS)
+
         async def collect(provider, owner, method, key, arguments):
-            data = await read(method, **arguments)
+            async with turns:
+                data = await read(method, **arguments)
             if isinstance(data, dict) and (error := data.get("error") or data.get("errors")):
                 message = error.get("message", error) if isinstance(error, dict) else error
                 # A GitHub checkout has no GitLab project. That's an absent
@@ -570,11 +603,12 @@ async def snapshot(rpc, kinds: set[str] | None, scope: Scope, at: int, failed) -
                 item_id = identifier(item, "key", "id") if provider == "jira" else identifier(item, "id", "key", "identifier", "number", "iid")
                 if item_id is not None:
                     category = item.get("type") or item.get("kind") or "item"
-                    link_repo = {"workspaceRepo": scope.repo} if scope.repo else {}
+                    repo = owner if provider in ("github", "gitlab") else scope.repo
+                    link_repo = {"workspaceRepo": repo} if repo else {}
                     add("hostedWorkItem", f"{provider}:{owner}:{category}:{item_id}", method, item, WORK_ITEM,
                         provider=provider, owner=owner, providerId=item_id, raw=item, **link_repo, **task_presentation(provider, item))
 
         await asyncio.gather(*(collect(*source) for source in sources))
 
-    await asyncio.gather(by_automation(), by_repo(), by_provider(), by_task())
+    await asyncio.gather(by_artifact(), by_automation(), by_repo(), by_provider(), by_task())
     return sorted(entities, key=lambda entry: (entry["ref"]["kind"], entry["ref"]["id"]))

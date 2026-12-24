@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { interactionSlashMode, questionFields, questionResponse } from '../src/chat-requests';
+import { chatAction, interactionSlashMode, questionFields, questionResponse } from '../src/chat-requests';
 
 test('a recovered grouped question retains exact host ids and free text', () => {
   const fields = questionFields({
@@ -28,4 +28,10 @@ test('the slash picker routes only supported exact interaction commands', () => 
   assert.equal(interactionSlashMode('claude', '/default', true), null);
   assert.equal(interactionSlashMode('codex', '/plan text', true), null);
   assert.equal(interactionSlashMode('codex', '/plan', false), null);
+});
+
+test('a press an app gave no reason for not taking names that app, never another', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 502 }));
+  await assert.rejects(chatAction('claude-code~1', 'requests/q/cancel', {}), { message: 'Claude Code did not complete the action.' });
+  await assert.rejects(chatAction('1', 'requests/q/cancel', {}), { message: 'Orca did not complete the action.' });
 });

@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 from fire_engine import acp_agents
+from fire_engine.acp_dialect import QUESTIONS, dialect_of, own_methods
 from fire_engine.cli_launch import launch
 from fire_engine.fire_folder import fire_folder
 
@@ -20,6 +21,10 @@ class AcpError(RuntimeError):
         self.code = code
 
 
+class AcpClosed(AcpError):
+    """The app's process ended with this request unanswered."""
+
+
 class AcpClient:
     def __init__(self):
         self.process = None
@@ -31,14 +36,22 @@ class AcpClient:
         self.sequence = 0
         self.on_update = lambda params: None
         self.on_permission = None
+        #: Asked of the user: (method, params) -> the app's reply, for the methods in ``acp_dialect.QUESTIONS``.
+        self.on_question = None
+        self.asking = {}
         self.capabilities = {}
+        #: The app takes words into its running turn (``_session/steering``), as it says when it connects.
+        self.steers = False
+        #: What the app does by a method of its own (``acp_dialect.own_methods``): Fire's name for it -> the method.
+        self.own = {}
 
-    async def start(self, program, env=None, agent=None, args=None):
+    async def start(self, program, env=None, agent=None, args=None, folder=None):
         """Start the vendor's ACP process. ``agent`` is its row in the table, which says how ACP starts for it;
-        ``args`` replaces the row's launch arguments (one of the app's own groups: ``hermes -p <profile> acp``)."""
+        ``args`` replaces the row's launch arguments (one of the app's own groups: ``hermes -p <profile> acp``);
+        ``folder`` is where it starts, when that means something to the app (a folder the user trusts)."""
         argv, child_env = launch([program, *(acp_agents.launch_args(agent) if args is None else args)], env, app=agent)
         self.process = await asyncio.create_subprocess_exec(
-            *argv, env=child_env, cwd=fire_folder(),
+            *argv, env=child_env, cwd=folder or fire_folder(),
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
             limit=8 * 1024 * 1024)
         self.stderr_reader = asyncio.create_task(self._read_stderr())
@@ -46,11 +59,14 @@ class AcpClient:
         info = await self.call("initialize", {
             "protocolVersion": 1, "clientInfo": {"name": "fire", "version": "0.1.0"},
             "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False},
-                                   "terminal": False, "auth": {"terminal": True}},
+                                   "terminal": False, "auth": {"terminal": True}, "elicitation": {"form": {}}},
         })
         if info.get("protocolVersion") != 1:
             raise AcpError("Unsupported ACP version.")
         self.capabilities = info.get("agentCapabilities") or {}
+        steering = (info.get("_meta") or {}).get("steering")
+        self.steers = isinstance(steering, dict) and steering.get("supported") is True
+        self.own = await own_methods(self, dialect_of(agent))
         return info
 
     async def _read_stderr(self):
@@ -95,18 +111,25 @@ class AcpClient:
                         task = asyncio.create_task(self._answer(request, message))
                         self.requests.add(task)
                         task.add_done_callback(self.requests.discard)
+                        if message["method"] in QUESTIONS:
+                            self.asking[str(request)] = task
+                            task.add_done_callback(lambda _, request=str(request): self.asking.pop(request, None))
                     elif message["method"] == "session/update":
                         self.on_update(message.get("params") or {})
+                    elif message["method"] == "$/cancel_request":  # the app takes its question back
+                        if task := self.asking.get(str((message.get("params") or {}).get("requestId"))):
+                            task.cancel()
                 elif request in self.pending and not self.pending[request].done():
                     future = self.pending[request]
                     if error := message.get("error"):
                         future.set_exception(AcpError(str(error.get("message", "ACP request failed.")), error.get("code")))
                     else:
                         future.set_result(message.get("result") or {})
+                    await asyncio.sleep(0)  # who asked goes on first: the app's next words come after its answer
         finally:
             for future in self.pending.values():
                 if not future.done():
-                    future.set_exception(AcpError("The ACP process closed before answering."))
+                    future.set_exception(AcpClosed("The app stopped before it answered."))
 
     async def _answer(self, request, message):
         method = message["method"]
@@ -114,11 +137,21 @@ class AcpClient:
             if method == "session/request_permission":
                 result = await self.on_permission(message["params"]) if self.on_permission else {"outcome": {"outcome": "cancelled"}}
                 await self.send(id=request, result=result)
+            elif method in QUESTIONS and self.on_question:
+                result = await self.on_question(method, message.get("params") or {})
+                if result is None:
+                    await self.send(id=request, error={"code": -32602, "message": "Fire can't show this question."})
+                else:
+                    await self.send(id=request, result=result)
             else:
                 # No file or terminal capabilities were advertised. The vendor runs its own tools.
                 await self.send(id=request, error={"code": -32601, "message": "Method not offered by Fire."})
         except (BrokenPipeError, ConnectionResetError):
             pass
+        except asyncio.CancelledError:  # the app took its question back, or it is closing
+            with contextlib.suppress(OSError, RuntimeError):
+                await self.send(id=request, error={"code": -32800, "message": "The question was withdrawn."})
+            raise
 
     async def close(self):
         if self.process is None:

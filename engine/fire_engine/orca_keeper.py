@@ -153,8 +153,16 @@ class OrcaKeeper:
         """Orca starts its chat host on the first call that lists chats; until then its chat streams refuse
         (``structured_agent_session_unsupported``, ``hostDisabled``), so a server Fire started would stay quiet until a
         page asks for the tree. This is the panel's own list of chats (``chat_lifecycle``), asked once."""
+        return await self._asked("aiVault.listSessions")
+
+    async def wake_host(self) -> bool:
+        """Only after Orca itself refused with ``structured_agent_session_unsupported``: from 1.4.315 the list starts its
+        chat host only where a chat was saved before. Which chats a restart interrupted is a read that always starts it."""
+        return await self._asked("agentSession.restartResumable")
+
+    async def _asked(self, method: str) -> bool:
         try:
-            result = await OrcaRpc(self.runtime_json).call("aiVault.listSessions", {}, timeout_s=20.0)
+            result = await OrcaRpc(self.runtime_json).call(method, {}, timeout_s=20.0)
         except OrcaUnavailable:
             return False
         return result.get("ok") is True

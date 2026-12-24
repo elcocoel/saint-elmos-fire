@@ -3,6 +3,12 @@
   "provider": "nod",
   "version": "0.9.8",
   "sourceCommit": "b8b1be8917d5e1ff857f5a8531f0bdef22c5224b",
+  "offers": {
+    "startedByName": false,
+    "rows": ["account", "appSettings", "automation", "automationBlueprint", "automationRun", "childWork", "instructionRule",
+      "messagingPlatform", "serviceIntegration", "settingsScope", "usageReport", "workUsage", "workspace"],
+    "traits": ["directTurns"]
+  },
   "families": {
     "homes": {"entities": ["Home", "AgentKind"], "commands": ["homes.list"], "source": ["AHP initialize"]},
     "workspaces": {"entities": ["Workspace"], "source": ["GET /api/state"]},

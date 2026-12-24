@@ -11,12 +11,12 @@ const text = (status: number, body: string) => (async () => new Response(body, {
 test("the route's own {error} is its reason, with the request named", async () => {
   await assert.rejects(
     engineRequest('Saving the languages', json(400, { ok: false, error: 'Pick at least one language.' }), '/api/first-run/language', { method: 'POST' }),
-    (e: Error) => e instanceof RequestError && e.message === 'Saving the languages (POST /api/first-run/language): Pick at least one language.' && (e as InstanceType<typeof RequestError>).status === 400,
+    (e: Error) => e instanceof RequestError && e.message === 'Saving the languages: Pick at least one language.' && (e as InstanceType<typeof RequestError>).status === 400,
   );
 });
 
 test("FastAPI's string detail is a reason too", async () => {
-  await assert.rejects(engineRequest('Reading the voices', json(404, { detail: 'No such voice box.' }), '/api/voices'), /\(GET \/api\/voices\): No such voice box\./);
+  await assert.rejects(engineRequest('Reading the voices', json(404, { detail: 'No such voice box.' }), '/api/voices'), /^RequestError: Reading the voices: No such voice box\.$/);
 });
 
 test("FastAPI's 422 list reads as field: message, never the value sent", async () => {
@@ -25,7 +25,7 @@ test("FastAPI's 422 list reads as field: message, never the value sent", async (
     { type: 'int_parsing', loc: ['query', 'memoryGb'], msg: 'Input should be a valid integer', input: 'abc', ctx: { error: 'x' } },
   ];
   await assert.rejects(engineRequest('Reading the setup plan', json(422, { detail }), '/api/first-run?memoryGb=abc'), (e: Error) => {
-    assert.equal(e.message, 'Reading the setup plan (GET /api/first-run): need: Field required; memoryGb: Input should be a valid integer');
+    assert.equal(e.message, 'Reading the setup plan: need: Field required; memoryGb: Input should be a valid integer');
     assert.doesNotMatch(e.message, /sk-secret|abc/);
     return true;
   });
@@ -85,7 +85,7 @@ test('needsOk wants {ok:true}, and long reasons are cut', async () => {
 test('failedRequest reads a body passed in without reading the response twice', async () => {
   const response = new Response('{"error":"nope"}', { status: 409 });
   const failed = await failedRequest('Moving it', 'POST /x', response, { error: 'nope' });
-  assert.equal(failed.message, 'Moving it (POST /x): nope');
+  assert.equal(failed.message, 'Moving it: nope');
 });
 
 test('a line in the window takes plain words, and nothing a log is for', async () => {

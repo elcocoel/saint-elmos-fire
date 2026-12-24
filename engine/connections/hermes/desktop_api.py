@@ -43,6 +43,9 @@ async def invoke(operation, profile, native, arguments):
     if operation == "search":
         from hermes_cli.web_routers.sessions import search_sessions
         return await search_sessions(q=arguments["query"], profile=profile, limit=100, exclude_sources="subagent")
+    if operation == "usage":
+        from hermes_cli.web_routers.analytics import get_usage_analytics
+        return await get_usage_analytics(days=365, profile=profile)
     if operation == "projects":
         from hermes_cli.web_routers.profiles import _hermes_home_scope, _read_profile_db, _scoped_profile_targets
         from tui_gateway import server
@@ -104,37 +107,25 @@ async def invoke(operation, profile, native, arguments):
     if operation == "messaging":
         from hermes_cli.web_routers.messaging import get_messaging_platforms
         return await get_messaging_platforms(profile)
+    if operation == "models":
+        from hermes_cli.web_routers.models import get_model_options
+
+        answer = await get_model_options(profile)
+        return {"models": [{"value": model_id(provider["slug"], model), "provider": provider["slug"], "model": model,
+                            # As Hermes's own model page sends it: a custom endpoint's address goes with its model.
+                            **({"baseUrl": provider["api_url"]} if isinstance(provider.get("api_url"), str) else {}),
+                            "name": f"{provider.get('name') or provider['slug']} · {model}"}
+                           for provider in answer.get("providers") or [] for model in provider.get("models") or []
+                           if isinstance(model, str)]}
     if operation in {"settings", "updateSettings"}:
-        from hermes_cli import __version__
-        from hermes_cli.web_models import ConfigUpdate
-        from hermes_cli.web_routers.config_env import get_config, get_defaults, get_schema, update_config
-        import hermes_cli
-        from world import SETTINGS_TOGGLE, category_labels as dashboard_labels, config_lookup, schema_values, settings_revision
-
-        category_labels = lambda: dashboard_labels(Path(hermes_cli.__file__).resolve().parents[1])
-
-        schema = await get_schema(profile)
-        fields = schema["fields"]
-        values = schema_values(fields, await get_config(profile))
-        if operation == "settings":
-            defaults = await get_defaults()
-            return {"values": values, "fields": fields, "categoryOrder": schema.get("category_order") or [],
-                    "categoryLabels": category_labels(), "defaults": schema_values(fields, defaults),
-                    "version": str(__version__)}
-        if settings_revision(values) != arguments["revision"]:
-            raise HTTPException(409, "Hermes settings changed. Refresh before saving.")
-        desired = arguments["changes"][SETTINGS_TOGGLE]
-        await update_config(ConfigUpdate(config={"display": {"show_reasoning": desired}}, profile=profile))
-        if config_lookup(await get_config(profile), SETTINGS_TOGGLE) is not desired:
-            raise HTTPException(409, "Hermes did not confirm the setting.")
-        return {"saved": True}
+        return await settings(operation, profile, arguments)
     if operation == "artifacts":
         from gateway.platforms.base import BasePlatformAdapter
         from hermes_cli.web_routers.profiles import get_profiles_sessions
         from hermes_cli.web_routers.sessions import get_session_messages
-        from world import artifact_candidates
+        from world import artifact_candidates, call
 
-        roster = get_profiles_sessions(limit=30, offset=0, profile=profile)
+        roster = call(get_profiles_sessions, limit=30, offset=0, profile=profile)
         records, incomplete = [], bool(roster.get("errors"))
         for session in roster["sessions"][:30]:
             for offset in range(0, 1000, 100):
@@ -164,6 +155,82 @@ async def invoke(operation, profile, native, arguments):
     raise ValueError("Unknown Hermes Desktop operation.")
 
 
+#: The one setting Hermes's screen calls by another name than config.yaml does.
+SAVED_AS = {"model_context_length": "model.context_length"}
+
+
+def model_id(provider, model):
+    return f"{provider}:{model}" if provider else str(model)
+
+
+async def main_model(profile):
+    """The profile's model as `provider:model`, and its name alone."""
+    from hermes_cli.config import load_config
+    from hermes_cli.web_routers._common import config_scoped_to_thread
+
+    saved = (await config_scoped_to_thread(profile, load_config)).get("model")
+    if isinstance(saved, dict):
+        name, provider = saved.get("default") or saved.get("name") or "", saved.get("provider") or ""
+    else:
+        name, provider = saved or "", ""
+    return (model_id(provider, name) if name else ""), str(name)
+
+
+async def settings(operation, profile, arguments):
+    """Hermes's settings through its own dashboard functions: its schema, its saved values, and its own save, which
+    keeps the rest of config.yaml and its comments."""
+    from hermes_cli import __version__
+    from hermes_cli.config import is_managed, read_raw_config
+    from hermes_cli.web_models import ConfigUpdate
+    from hermes_cli.web_routers._common import config_scoped_to_thread
+    from hermes_cli.web_routers.config_env import get_config, get_defaults, get_schema, update_config
+    import hermes_cli
+    from hermes_settings import config_lookup, nested, schema_values, setting_value, settings_revision
+    from world import category_labels
+
+    async def saved():
+        model, name = await main_model(profile)
+        values = schema_values(fields, await get_config(profile))
+        return {**values, **({"model": model} if model else {})}, name
+
+    schema = await get_schema(profile)
+    fields, defaults = schema["fields"], await get_defaults()
+    values, name = await saved()
+    if operation == "settings":
+        raw = await config_scoped_to_thread(profile, read_raw_config)
+        return {"values": values, "fields": fields, "categoryOrder": schema.get("category_order") or [],
+                "categoryLabels": category_labels(Path(hermes_cli.__file__).resolve().parents[1]),
+                "defaults": schema_values(fields, defaults), "modelName": name, "managed": bool(is_managed()),
+                "stored": [key for key in fields if config_lookup(raw, SAVED_AS.get(key, key)) is not None], "version": str(__version__)}
+    if settings_revision(values) != arguments["revision"]:
+        raise CapabilityError(409, "Hermes settings changed. Refresh before saving.")
+    changes = dict(arguments["changes"])
+    model = changes.pop("model", None)
+    if any(key not in fields for key in changes) or ("model" in arguments["changes"] and not isinstance(model, dict)):
+        raise CapabilityError(400, "Choose a setting Hermes offers.")
+    try:
+        config = await get_config(profile)
+        wanted = {key: setting_value(key, fields[key], value, defaults, config_lookup(config, key))
+                  for key, value in changes.items()}
+    except ValueError as exc:
+        raise CapabilityError(400, str(exc)) from exc
+    if model:
+        from hermes_cli.web_models import ModelAssignment
+        from hermes_cli.web_routers.models import set_model_assignment
+
+        answer = await set_model_assignment(ModelAssignment(scope="main", provider=model["provider"], model=model["model"],
+                                                            base_url=model.get("baseUrl", ""), profile=profile))
+        if answer.get("confirm_required"):
+            raise CapabilityError(409, "Hermes asks before it uses this model. Choose it in Hermes.")
+    if wanted:
+        await update_config(ConfigUpdate(config=nested(wanted), profile=profile))
+    after = await get_config(profile)
+    if any(config_lookup(after, key) != value for key, value in wanted.items()) or (
+            model and (await main_model(profile))[1] != model["model"]):
+        raise CapabilityError(409, "Hermes did not confirm the settings.")
+    return {"saved": True}
+
+
 if __name__ == "__main__":
     output = sys.stdout
     with contextlib.redirect_stdout(sys.stderr):
@@ -171,8 +238,8 @@ if __name__ == "__main__":
         try:
             answer = {"result": asyncio.run(invoke(**query))}
         except HTTPException as exc:
-            message = exc.detail if isinstance(exc, CapabilityError) else "Hermes Desktop could not complete the request."
-            answer = {"status": exc.status_code, "message": message}
+            answer = {"status": exc.status_code, "message": exc.detail} if isinstance(exc, CapabilityError) else {
+                "status": exc.status_code, "message": "Hermes Desktop could not complete the request.", "said": exc.detail}
         except (ImportError, ValueError):
             answer = {"status": 503, "message": "This version of Hermes could not supply the Desktop view."}
     print(json.dumps(answer), file=output)

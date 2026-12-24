@@ -43,6 +43,7 @@ const ORCA = { id: 'orca', name: 'Orca', agent: 'orca', state: 'connected', reas
   { id: 'workspace-board', label: 'Workspace Board', icon: 'board', view: 'board', placement: 'project-footer' },
   { id: 'explorer', label: 'Explorer', icon: 'files', view: 'explorer', placement: 'right' },
   { id: 'agents', label: 'Agents', icon: 'agents', view: 'agents', placement: 'right' },
+  { id: 'hooks', label: 'Hooks', icon: 'command', view: 'hooks', placement: 'settings' },
 ] };
 scope.fetch = async (url: string) => {
   if (url === '/api/homes') return { ok: true, status: 200, json: async () => ({ homes: [ORCA, { id: 'myapp', name: 'My App', agent: 'codex', state: 'connected', reason: '' }] }) };
@@ -129,13 +130,14 @@ test('every button on the frame runs a named command', async () => {
   const { CompanionShell } = await import('../src/CompanionShell.tsx');
   const { SetupRailButton } = await import('@elmo/first-run/SetupRailButton');
   const { surfaceActions } = await import('@elmo/surface/actions');
+  const settings: string[] = [];
   let r!: TestRenderer.ReactTestRenderer;
   await act(async () => {
     r = TestRenderer.create(
-      <CompanionShell tree={{ capturedAt: 0, selected: null, projects: [], sidebar: { activeWorkspace: null, statuses: [], preferences: {} } }}
+      <CompanionShell onOpenSettings={(section) => { settings.push(section); }} tree={{ capturedAt: 0, selected: null, projects: [], sidebar: { activeWorkspace: null, statuses: [], preferences: {} } }}
         treeError={null} selectedId={null} onSelect={() => {}} refreshTree={async () => {}} onSettings={() => {}}
         renderSettings={() => null} railTools={<SetupRailButton />} phonePairPlacement="bottom"
-        homeSectionViews={{ orca: Object.fromEntries(['search', 'tasks', 'activity', 'board', 'explorer', 'agents'].map((v) => [v, () => <p>{v}</p>])) }}>
+        homeSectionViews={{ orca: Object.fromEntries(['search', 'tasks', 'activity', 'board', 'explorer', 'agents', 'hooks'].map((v) => [v, () => <p>{v}</p>])) }}>
         <div />
       </CompanionShell>,
       { createNodeMock: () => ({ style: { setProperty() {}, removeProperty() {} }, getBoundingClientRect: () => ({ width: 1440, left: 0, top: 0, right: 1440 }), addEventListener() {}, removeEventListener() {}, contains: () => false, querySelector: () => null, toggleAttribute() {}, removeAttribute() {}, setAttribute() {}, childNodes: [] }) },
@@ -166,6 +168,12 @@ test('every button on the frame runs a named command', async () => {
     // A user-only command is refused to an agent (the relay's calls are 'agent') and runs for the page.
     const refused = await surfaceActions.execute({ operation: 'invoke', action: 'phone.pair', arguments: {} });
     assert.equal(refused.code, 'user_only');
+    // A page kept in Settings has no button on the frame, and opens there by the same command.
+    assert.ok(!buttons.some((b) => b.props['aria-label'] === 'Hooks'), 'no button for a page in Settings');
+    let opened!: Awaited<ReturnType<typeof surfaceActions.execute>>;
+    await act(async () => { opened = await surfaceActions.execute({ operation: 'invoke', action: 'sections.toggle', arguments: { section: 'hooks' } }); });
+    assert.equal(opened.ok, true, JSON.stringify(opened));
+    assert.deepEqual(settings, ['app:orca:@section-hooks']);
   } finally {
     act(() => r.unmount());
   }

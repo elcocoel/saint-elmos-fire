@@ -105,7 +105,7 @@
 .fm-explorer-list .fm-world-row { height: var(--space-6); min-height: 0; padding-block: 0; }
 .fm-explorer-row.fm-world-row { gap: var(--space-1); cursor: default; }
 .fm-explorer-row.fm-world-row[aria-expanded="true"] { background: transparent; }
-.fm-explorer-row.fm-world-row:is(:hover, [data-selected]) { background: var(--tint); }
+.fm-explorer-row.fm-world-row:is(:hover:not([data-still]), [data-selected]) { background: var(--tint); }
 .fm-explorer-row[aria-expanded="true"] .fm-explorer-chevron svg,
 .fm-explorer-hit-file[aria-expanded="true"] > svg:first-child { transform: rotate(90deg); }
 .fm-explorer-chevron { flex: 0 0 var(--space-3); display: grid; place-items: center; }

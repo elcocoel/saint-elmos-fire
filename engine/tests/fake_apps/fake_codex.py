@@ -1,7 +1,9 @@
 """A fake Codex app-server (``codex app-server --listen stdio://``) for the shipped Codex bridge's tests: no account,
 no tokens. JSON-RPC over stdio, one message per line: the requests the bridge makes at start (initialize, model/list,
 config/read, thread/start, thread/resume, project/list, thread/list) and one turn (turn/start, streamed as deltas). Every request is
-written to ``$FAKE_LOG`` (one JSON line each) so a test can read what the bridge asked for.
+written to ``$FAKE_LOG`` (one JSON line each) so a test can read what the bridge asked for. A message that starts with
+``wait`` keeps its turn going until words are steered into it or it is stopped, with the items codex-cli 0.179.0 sends:
+``wait-older`` as a Codex that doesn't name the steered message, ``wait-refused`` as one that refuses the words.
 ``$FAKE_CODEX_SILENT`` names a file of methods, one per line, that are not answered while they stand in it
 (they are at the first message after that). ``$FAKE_CODEX_ONE_BATCH``: only the first batch of a list is answered."""
 
@@ -65,6 +67,8 @@ def answer(method: str, params: dict):
     if method == "project/create":
         PROJECTS.append({"id": f"project-{len(PROJECTS) + 1}", "name": params["name"], "roots": params["roots"]})
         return {"project": PROJECTS[-1]}
+    if method == "thread/search":  # the app's own chat has this word in a message, not in its name
+        return {"data": [{"thread": FOREIGN, "snippet": "a witness"}] if params["searchTerm"] == "witness" and not params["archived"] else []}
     if method in ("thread/list", "thread/read") and os.environ.get("FAKE_CODEX_THREADS"):  # a test's own threads, a JSON file
         with open(os.environ["FAKE_CODEX_THREADS"], encoding="utf-8") as handle:
             threads = json.load(handle)
@@ -79,10 +83,36 @@ def answer(method: str, params: dict):
     if method == "thread/list":
         mine = [{**FOREIGN, "id": thread, "name": None, "preview": preview, "cwd": os.environ["HOME"]}
                 for thread, preview in json.loads(os.environ.get("FAKE_CODEX_PREVIEWS") or "{}").items()]
-        return {"data": [] if params.get("archived") else [FOREIGN, *mine], "nextCursor": None}
+        recording = os.environ.get("FAKE_CODEX_RECORDING")  # the app's own chat's recording, where the test wrote one
+        foreign = {**FOREIGN, **({"path": recording} if recording else {})}
+        return {"data": [] if params.get("archived") else [foreign, *mine], "nextCursor": None}
     if method == "turn/start":
         return {"turn": {"id": "turn-" + uuid.uuid4().hex[:8]}}
     return {}
+
+
+def reasoning(text: str) -> list[tuple[str, dict]]:
+    """What codex-cli 0.179.0 sends around its thinking, for a message that names a kind of it: a summary in two sections,
+    the model's own words, both, or one finished item with no deltas."""
+    def delta(kind, words, section=0):
+        return f"item/reasoning/{kind}Delta", {"itemId": "rs_1", "delta": words,
+                                               "summaryIndex" if kind == "summaryText" else "contentIndex": section}
+
+    def item(when, summary=(), content=()):
+        return f"item/{when}", {"item": {"type": "reasoning", "id": "rs_1", "summary": list(summary), "content": list(content)}}
+
+    summary = [delta("summaryText", "**Read"), delta("summaryText", "ing**"),
+               ("item/reasoning/summaryPartAdded", {"itemId": "rs_1", "summaryIndex": 1}), delta("summaryText", "One line.", 1)]
+    whole = item("completed", ["**Reading**", "One line."], ["raw words"])
+    return {"think-summary": [item("started"), *summary, whole],
+            "think-raw": [item("started"), delta("text", "raw "), delta("text", "words"), item("completed", [], ["raw words"])],
+            "think-both": [item("started"), *summary, delta("text", "raw words"), whole],
+            "think-whole": [item("started"), whole],
+            # words that come whole, never as deltas: a question it asks without stopping, and a plan
+            "say-whole": [("item/completed", {"item": {"type": "agentMessage", "id": "msg-q", "text": "Which one: blue or green?",
+                                                            "delivery": "async", "questions": [{"title": "Which one", "options": ["blue", "green"]}]}})],
+            "plan-whole": [("item/completed", {"item": {"type": "plan", "id": "plan-1", "text": "1. Look\n2. Change"}})],
+            }.get(text, [])
 
 
 def main() -> None:
@@ -90,6 +120,7 @@ def main() -> None:
         print("codex-cli 0.999.0")
         return
     unanswered: list = []
+    waiting: dict = {}  # the one turn that goes on until words come into it: its ids, and its first word
     for line in sys.stdin:
         try:
             message = json.loads(line)
@@ -114,13 +145,38 @@ def main() -> None:
                       "turn/start") and params.get("threadId") in os.environ.get("FAKE_CODEX_EMPTY", "").split(","):
             send({"id": message["id"], "error": {"code": -32600, "message": f"no rollout found for thread id {params['threadId']}"}})
             continue
+        if method == "turn/steer" and waiting.get("word") == "wait-refused":
+            send({"id": message["id"], "error": {"code": -32600, "message": "no active turn to steer"}})
+            continue
         result = answer(method, params)
         send({"id": message["id"], "result": result})
         if method == "project/create":
             send({"method": "project/changed", "params": {"projectId": result["project"]["id"], "changeType": "created"}})
-        if method == "turn/start":
+
+        def tell(kind, **more):
+            send({"method": kind, "params": {"threadId": waiting["thread"], "turnId": waiting["turn"], **more}})
+
+        def said(part, client=None):
+            tell("item/started", item={"type": "userMessage", "id": "user-" + uuid.uuid4().hex[:6], "clientId": client, "content": part})
+
+        if method == "turn/start" and params["input"][0]["text"].startswith("wait"):
+            waiting = {"thread": params["threadId"], "turn": result["turn"]["id"], "word": params["input"][0]["text"]}
+            said(params["input"])
+            tell("item/agentMessage/delta", itemId="msg-1", delta="Working.")
+            if waiting["word"] == "wait-crash":  # its whole process goes, in the middle of the answer
+                time.sleep(1)
+                os._exit(1)
+        elif method in ("turn/steer", "turn/interrupt") and waiting:
+            if method == "turn/steer":
+                said(params["input"], None if waiting["word"] == "wait-older" else params.get("clientUserMessageId"))
+                tell("item/agentMessage/delta", itemId="msg-2", delta="Seen.")
+            tell("turn/completed", turn={"id": waiting["turn"], "status": "completed" if method == "turn/steer" else "interrupted"})
+            waiting = {}
+        elif method == "turn/start":
             thread, turn = params["threadId"], result["turn"]["id"]
             text = " ".join(part.get("text", "") for part in params.get("input") or [] if part.get("type") == "text")
+            for method, more in reasoning(text):
+                send({"method": method, "params": {"threadId": thread, "turnId": turn, **more}})
             if os.environ.get("FAKE_CODEX_NETWORK"):  # no network until this file is there: what Codex 0.179.0 says then
                 for _ in range(2):
                     send({"method": "error", "params": {"threadId": thread, "turnId": turn, "willRetry": True, "error": {
@@ -131,7 +187,14 @@ def main() -> None:
             for word in ["ok:", *text.split()]:
                 send({"method": "item/agentMessage/delta",
                       "params": {"threadId": thread, "turnId": turn, "itemId": "msg-" + turn, "delta": word + " "}})
-            send({"method": "turn/completed", "params": {"threadId": thread, "turn": {"id": turn, "status": "completed"}}})
+            if text == "say-deltas":  # and the same words again, whole, once they are all there
+                send({"method": "item/completed", "params": {"threadId": thread, "turnId": turn, "item": {
+                    "type": "agentMessage", "id": "msg-" + turn, "text": "ok: say-deltas"}}})
+            ended = {"ends early": "interrupted", "fails": "failed"}.get(text, "completed")
+            if ended != "completed":  # time to queue something behind it
+                time.sleep(1)
+            send({"method": "turn/completed", "params": {"threadId": thread, "turn": {
+                "id": turn, "status": ended, **({"error": {"message": "No more."}} if ended == "failed" else {})}}})
 
 
 if __name__ == "__main__":

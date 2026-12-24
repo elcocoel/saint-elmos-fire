@@ -165,6 +165,29 @@ def test_a_reduced_mirror_equals_a_fresh_snapshot_and_serverseq_rises():
     assert errors == [] and seqs == sorted(seqs) and len(set(seqs)) == len(seqs)
 
 
+def test_what_happens_while_a_channel_is_being_subscribed_is_in_the_mirror():
+    """The bridge sends on as soon as it has answered: on a busy machine that arrives before the snapshot is taken up."""
+    async def scenario():
+        async with served() as (host, _home, url, token):
+            client = await client_for(url, token)
+            ask = client.request
+
+            async def slow(method, params=None, **kwargs):
+                answer = await ask(method, params, **kwargs)
+                host.emit(CHECK_CHAT, turn_started("t1", "Hello"))
+                host.emit(CHECK_CHAT, {"type": "chat/turnComplete", "turnId": "t1", "duration": 1})
+                await client.wait_for(lambda c: len(c.envelopes) == 2)
+                return answer
+
+            client.request = slow
+            await client.subscribe(CHECK_CHAT)
+            await client.close()
+            return client.states[CHECK_CHAT], host.states[CHECK_CHAT]
+
+    mirrored, there = run(scenario())
+    assert [turn["id"] for turn in mirrored["turns"]] == ["t1"] and mirrored == there
+
+
 def test_unknown_channels_are_not_found():
     async def scenario():
         async with served() as (_host, _home, url, token):

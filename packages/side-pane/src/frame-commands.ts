@@ -11,7 +11,7 @@ import { pageArranger } from '@elmo/layout/arranger';
 import { resizeNode, showNode, type NodeAnswer } from '@elmo/layout/node-commands';
 
 export type SizeKey = 'panel-width' | 'panel-height' | 'tools-width';
-export type FrameSection = { id: string; label: string; side: 'panel' | 'right' };
+export type FrameSection = { id: string; label: string; side: 'panel' | 'right' | 'settings' };
 export type QuickAction = 'create-worktree' | 'delete-worktree' | 'new-terminal' | 'new-browser';
 export const QUICK_ACTIONS: readonly QuickAction[] = ['create-worktree', 'delete-worktree', 'new-terminal', 'new-browser'];
 
@@ -151,7 +151,7 @@ export function frameCommands(host: () => FrameHost): SurfaceAction[] {
       return ok({ said: px === undefined ? `${what} back to the usual size.` : `${what} ${Math.round(px)} px ${key === 'panel-height' ? 'high' : 'wide'}.`, undo: 'undo' });
     }),
 
-    action('sections.toggle', "Open or close one of the app's sections, as its button on the rail or the tools' edge and its key do: section is its id from view.read's window.sections.available (search, tasks, explorer, source-control, checks…); one on the panel side fills the panel (again: back to the chats), one on the right opens beside the panes (again: closes). Left out: the tools on the right close, or the last one opens again (the right sidebar's key). undo puts both back.", {
+    action('sections.toggle', "Open or close one of the app's sections, as its button on the rail or the tools' edge and its key do: section is its id from view.read's window.sections.available (search, tasks, explorer, source-control, checks…); one on the panel side fills the panel (again: back to the chats), one on the right opens beside the panes (again: closes), and one kept in Settings (side settings) opens its page there. Left out: the tools on the right close, or the last one opens again (the right sidebar's key). undo puts both back.", {
       section: { type: 'string', description: 'A section id from view.read (window.sections.available).' },
     }, [], (args, context) => {
       const now = host();
@@ -160,6 +160,10 @@ export function frameCommands(host: () => FrameHost): SurfaceAction[] {
       const section = wanted ? now.sections.find((s) => s.id === wanted || s.label.toLowerCase() === wanted.toLowerCase()) : undefined;
       if (wanted && !section) return fail('section_unavailable', `No section here is called “${wanted}”.`, { sections: now.sections });
       if (!section && !now.tools) return fail('section_unavailable', 'This window has no tools on the right; name a section.', { sections: now.sections });
+      if (section?.side === 'settings') {
+        now.toggleSection(section.id);
+        return ok({ said: `Settings are open on ${section.label}.` });
+      }
       const before = now.sectionState();
       const done = beginChange(context);
       if (section) now.toggleSection(section.id);

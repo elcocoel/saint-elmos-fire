@@ -10,13 +10,17 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-import re
 
-from fire_engine.settings_schema import json_schema_entries, present_settings, settings_form
+from fire_engine.settings_schema import json_schema_entries, present_settings, settings_form, words
 
 PACKAGE = "@earendil-works/pi-coding-agent"
 SCHEMA = Path("schemas") / "settings.schema.json"
 _READ: dict = {}
+#: What Pi writes for itself in its settings file, and the names it has since moved: shown, never the user's to set here.
+_OWN, _MOVED = "Pi keeps this one itself.", "Pi moved this to a newer setting."
+LOCKED = {**dict.fromkeys(("lastChangelogVersion", "radiusIntroShown", "extensionChangelogVersions", "trackingId", "deviceId"), _OWN),
+          **dict.fromkeys(("retry.maxDelayMs", "queueMode", "websockets", "showCacheMissNotices"), _MOVED),
+          "defaultProvider": "Set with the default model."}
 
 
 def _package_at(folder: Path) -> Path | None:
@@ -43,14 +47,6 @@ def package_root(program: str | os.PathLike | None) -> Path | None:
         if found := _package_at(base / scoped):
             return found
     return None
-
-
-def words(key: str) -> str:
-    """A setting's path in plain words: `defaultThinkingLevel` → "Default thinking level", `compaction.enabled` →
-    "Compaction enabled" (an all-caps run such as `HTTP` stays)."""
-    parts = re.findall(r"[A-Z]{2,}(?=[A-Z][a-z]|\b|$)|[A-Z]?[a-z0-9]+|[A-Z]+", key.replace(".", " "))
-    text = " ".join(part if part.isupper() and len(part) > 1 else part.lower() for part in parts) or key
-    return text[:1].upper() + text[1:]
 
 
 def read_schema(program) -> tuple[str | None, dict | None]:
@@ -80,7 +76,7 @@ def app_form(program, settings_file: Path, read_file) -> dict:
     """Pi's settingsForm row: from its schema, or the settings in its file as plain rows."""
     version, schema = read_schema(program)
     if schema:
-        form = {**settings_form(json_schema_entries(schema), title="Settings", name=words), "origin": "schema"}
+        form = {**settings_form(json_schema_entries(schema), title="Settings", name=words, locked=LOCKED), "origin": "schema"}
     else:
         document = read_file(settings_file)
         form = {**present_settings([document.root.value] if document else []), "origin": "files"}

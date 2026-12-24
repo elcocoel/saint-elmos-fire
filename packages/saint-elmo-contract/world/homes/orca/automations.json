@@ -3,81 +3,177 @@
   "home": "orca",
   "section": "automations",
   "kind": "list-with-details",
+  "placement": "page",
   "source": "https://github.com/stablyai/orca/blob/ccd4592634f5aeca03c58b80a36c619432211fa7/src/renderer/src/components/automations/AutomationDetail.tsx",
-  "families": ["automations", "workspaces", "agents"],
+  "families": ["automations", "workspaces", "agents", "chats"],
   "header": {
     "title": "Automations",
-    "search": {"label": "Search automations", "fields": ["name", "prompt", "schedule", "scheduleLabel"]},
-    "sort": [{"id": "name", "label": "Name", "field": "name", "format": "text", "direction": "asc"}]
+    "count": {"one": "automation", "other": "automations"},
+    "refresh": "Refresh",
+    "search": {"label": "Search automations", "fields": ["name"]},
+    "filter": {"label": "Show", "tabs": true, "by": "collection", "options": [
+      {"label": "Automations", "value": "automations"}, {"label": "Runs", "value": "runs"}]}
   },
   "collections": [{
-    "id": "automations", "family": "automations", "entity": "automation",
-    "row": {"title": "name", "fallback": "Automation", "meta": [
-      {"label": "Schedule", "field": "scheduleLabel", "format": "text"},
-      {"label": "Project", "field": "workspace", "format": "workspace-project"},
-      {"label": "Next run", "field": "nextRunAt", "format": "time", "when": {"field": "enabled", "in": [true]}},
-      {"label": "Status", "field": "enabled", "format": "boolean", "labels": {"true": "Enabled", "false": "Paused"}},
-      {"label": "Agent", "field": "agent", "format": "provider"}
+    "id": "automations", "label": "Automations", "family": "automations", "entity": "automation",
+    "search": ["name", "prompt", "projectName", "scheduleLabel"],
+    "group": {"field": "availabilityLabel", "order": ["Active", "Paused"]},
+    "sort": {"field": "name", "format": "text", "direction": "asc"},
+    "row": {"title": "name", "fallback": "Automation", "metaSeparator": "dot", "meta": [
+      {"label": "Agent", "field": "agent", "format": "provider"},
+      {"label": "Repeats", "field": "scheduleLabel", "format": "text"},
+      {"label": "Project", "field": "projectName", "format": "text"},
+      {"label": "Next run", "field": "nextRunAt", "format": "time", "showLabel": true, "when": {"field": "enabled", "in": [true]}},
+      {"label": "Last run", "field": "lastRunAt", "format": "time", "showLabel": true}
     ]}
+  }, {
+    "id": "runs", "label": "Runs", "family": "automations", "entity": "automationRun",
+    "search": ["automationName", "title", "stateLabel", "workspaceDisplayName"],
+    "sort": {"field": "at", "format": "time", "direction": "desc"},
+    "row": {"title": "automationName", "fallback": "Automation",
+      "dot": {"field": "state", "tones": {"pending": "active", "dispatching": "active", "dispatched": "active", "completed": "positive",
+        "skipped_precheck": "warning", "skipped_missed": "warning", "skipped_unavailable": "warning", "skipped_needs_interactive_auth": "warning", "dispatch_failed": "danger"}},
+      "metaSeparator": "dot", "meta": [
+        {"label": "Status", "field": "stateLabel", "format": "text"},
+        {"label": "Scheduled", "field": "at", "format": "time"},
+        {"label": "Worktree", "field": "workspaceDisplayName", "format": "text"}
+      ]}
   }],
   "detail": {
-    "placement": "center",
-    "initial": "first",
-    "badges": [
-      {"id": "paused", "label": "Paused", "tone": "warning", "when": {"field": "enabled", "in": [false]}},
-      {"id": "enabled", "label": "Enabled", "tone": "active", "when": {"field": "enabled", "in": [true]}}
-    ],
-    "fields": [
-      {"label": "Schedule", "field": "scheduleLabel", "format": "text"},
-      {"label": "Next run", "field": "nextRunAt", "format": "time", "when": {"field": "enabled", "in": [true]}},
-      {"label": "Next run", "field": "enabled", "format": "boolean", "labels": {"true": "Enabled", "false": "Paused"}, "when": {"field": "enabled", "in": [false]}},
-      {"label": "Host", "field": "schedulerOwnerName", "format": "text"},
-      {"label": "Run location", "field": "workspace", "format": "workspace-name"},
-      {"label": "Session", "field": "reuseSession", "format": "boolean", "labels": {"true": "Reuse live session", "false": "Fresh each run"}},
-      {"label": "Grace", "field": "graceLabel", "format": "text"},
-      {"label": "Precheck", "field": "precheckLabel", "format": "text"},
-      {"label": "Agent", "field": "agent", "format": "provider"},
-      {"label": "Extra arguments", "field": "extraAgentArgs", "format": "mark"},
-      {"label": "Last run", "field": "lastRunAt", "format": "time", "empty": "Never"}
+    "blocksFirst": true,
+    "groups": [
+      {"id": "schedule", "label": "Schedule", "fields": [
+        {"label": "Repeats", "field": "scheduleLabel", "format": "text"},
+        {"label": "Cron expression", "field": "schedule", "format": "mark"},
+        {"label": "Next run", "field": "nextRunAt", "format": "time", "when": {"field": "enabled", "in": [true]}},
+        {"label": "Last run", "field": "lastRunAt", "format": "time", "empty": "Never"},
+        {"label": "Estimated spend", "field": "spendLabel", "format": "text", "empty": "No runs"},
+        {"label": "Late start", "field": "graceLabel", "format": "text"},
+        {"label": "Check first", "field": "precheckCommand", "format": "mark", "empty": "None"}
+      ]},
+      {"id": "execution", "label": "Run", "fields": [
+        {"label": "Agent", "field": "agent", "format": "provider"},
+        {"label": "Model", "field": "launchLabel", "format": "text", "empty": "Agent default"},
+        {"label": "Project", "field": "projectName", "format": "text"},
+        {"label": "Runs in", "field": "workspace", "format": "workspace-name", "when": {"field": "workspaceMode", "in": ["existing"]}},
+        {"label": "Runs in", "field": "workspaceMode", "format": "text", "values": {"new_per_run": "New worktree every run"}, "when": {"field": "workspaceMode", "in": ["new_per_run"]}},
+        {"label": "Chat", "field": "reuseSession", "format": "boolean", "labels": {"true": "The same every run", "false": "New every run"}},
+        {"label": "Host", "field": "schedulerOwnerName", "format": "text"},
+        {"label": "Extra arguments", "field": "extraAgentArgs", "format": "mark"}
+      ]}
     ],
     "blocks": [
-      {"id": "prompt", "kind": "text", "label": "Prompt", "field": "prompt"},
-      {"id": "schedule", "kind": "text", "label": "Schedule expression", "field": "schedule", "mark": true},
-      {"id": "runs", "kind": "records", "label": "Runs", "layout": "line", "command": "automations.runs",
+      {"id": "runs", "kind": "records", "label": "Recent runs", "layout": "line", "command": "automations.runs", "opens": "runs",
         "items": "runs", "key": "id", "title": "title", "titleFallback": "status",
-        "leading": {"label": "Status", "field": "status", "format": "text"},
+        "leading": {"label": "Status", "field": "status", "format": "text", "values": {"pending": "Queued", "dispatching": "Starting", "dispatched": "Launched", "completed": "Done", "skipped_precheck": "Precheck skipped", "skipped_missed": "Skipped", "skipped_unavailable": "Unavailable", "skipped_needs_interactive_auth": "Needs credentials", "dispatch_failed": "Failed"}},
         "fields": [{"label": "Scheduled", "field": "scheduledFor", "format": "time"}],
-        "loading": "Loading runs…", "empty": "No runs yet.", "unavailable": "Run history is unavailable."}
-    ]
+        "loading": "Loading runs…", "empty": "No runs yet.", "unavailable": "Run history is unavailable."},
+      {"id": "prompt", "kind": "text", "label": "Prompt", "field": "prompt"}
+    ],
+    "variants": {"runs": {
+      "groups": [],
+      "fields": [
+        {"label": "Status", "field": "stateLabel", "format": "text"},
+        {"label": "Agent", "field": "agent", "format": "provider"},
+        {"label": "Scheduled", "field": "at", "format": "time"},
+        {"label": "Started", "field": "startedAt", "format": "time"},
+        {"label": "Finished", "field": "completedAt", "format": "time"},
+        {"label": "Worktree", "field": "workspaceDisplayName", "format": "text"}
+      ],
+      "blocks": [
+        {"id": "error", "kind": "text", "label": "Error", "field": "errorText"},
+        {"id": "output", "kind": "text", "label": "Output", "field": "output", "empty": "No output saved."}
+      ]
+    }}
   },
   "actions": [
-    {"id": "create", "label": "New Automation", "command": "automations.createDraft",
-      "slot": "header", "icon": "add", "target": {"kind": "none"}, "onResult": "refresh",
-      "form": {"submitLabel": "Create paused automation", "fields": [
+    {"id": "create", "label": "New automation", "command": "automations.add",
+      "slot": "header", "icon": "add", "appearance": "primary", "target": {"kind": "none"}, "onResult": "refresh",
+      "form": {"submitLabel": "Create", "fields": [
         {"id": "name", "kind": "text", "label": "Name", "required": true},
         {"id": "prompt", "kind": "textarea", "label": "Prompt", "required": true},
-        {"id": "workspace", "kind": "select", "menu": true, "label": "Workspace", "required": true,
-          "source": {"entity": "workspace", "label": "name", "value": "id", "where": {"field": "kind", "equals": "worktree"}}},
-        {"id": "agentId", "kind": "select", "menu": true, "label": "Agent", "required": true,
-          "source": {"entity": "agentKind", "label": "label", "value": "id", "where": {"field": "available", "equals": "ready"}}},
-        {"id": "rrule", "kind": "text", "label": "Schedule", "required": true, "placeholder": "0 9 * * 1-5"}
+        {"id": "agentId", "kind": "select", "label": "Agent", "required": true,
+          "source": {"command": "automations.agentChoices", "items": "agents", "label": "label", "value": "id", "preferred": "preferred"}},
+        {"id": "model", "kind": "select", "label": "Model", "options": [{"label": "Agent default", "value": ""}],
+          "source": {"command": "automations.agentChoices", "items": "models", "send": {"agent": "agentId"}, "label": "label", "value": "id", "match": {"agent": "agentId"}}},
+        {"id": "effort", "kind": "select", "label": "Reasoning effort", "options": [{"label": "Default", "value": ""}],
+          "source": {"command": "automations.agentChoices", "items": "efforts", "send": {"agent": "agentId"}, "label": "label", "value": "id",
+            "match": {"agent": "agentId", "model": "model"}}},
+        {"id": "project", "kind": "select", "label": "Project", "required": true,
+          "source": {"entity": "repo", "label": "name", "value": "id", "where": {"field": "kind", "equals": "git"}}},
+        {"id": "workspaceMode", "kind": "select", "label": "Runs in", "required": true, "default": "existing", "options": [
+          {"label": "Existing worktree", "value": "existing"}, {"label": "New worktree every run", "value": "new_per_run"}]},
+        {"id": "workspace", "kind": "select", "label": "Worktree", "required": true, "when": {"field": "workspaceMode", "in": ["existing"]},
+          "source": {"entity": "workspace", "label": "name", "value": "id", "where": {"field": "kind", "equals": "worktree"}, "preferred": "isMainWorktree", "match": {"repo": "project"}}},
+        {"id": "reuseSession", "kind": "checkbox", "label": "Continue the same chat", "when": {"field": "workspaceMode", "in": ["existing"]},
+          "help": "Off: a new chat every run."},
+        {"id": "frequency", "kind": "select", "label": "Repeats", "required": true, "default": "weekdays", "options": [
+          {"label": "Every hour", "value": "hourly"}, {"label": "Every day", "value": "daily"}, {"label": "Weekdays", "value": "weekdays"},
+          {"label": "Every week", "value": "weekly"}, {"label": "Cron expression", "value": "custom"}]},
+        {"id": "weekDay", "kind": "select", "label": "Day", "required": true, "default": "1", "when": {"field": "frequency", "in": ["weekly"]}, "options": [
+          {"label": "Monday", "value": "1"}, {"label": "Tuesday", "value": "2"}, {"label": "Wednesday", "value": "3"}, {"label": "Thursday", "value": "4"},
+          {"label": "Friday", "value": "5"}, {"label": "Saturday", "value": "6"}, {"label": "Sunday", "value": "0"}]},
+        {"id": "clock", "kind": "clock", "label": "Time", "required": true, "default": "09:00", "when": {"field": "frequency", "in": ["daily", "weekdays", "weekly"]}},
+        {"id": "minute", "kind": "select", "label": "Minute", "required": true, "default": "0", "when": {"field": "frequency", "in": ["hourly"]}, "range": {"min": 0, "max": 59}},
+        {"id": "cron", "kind": "text", "label": "Cron expression", "required": true, "placeholder": "0 9 * * 1-5", "when": {"field": "frequency", "in": ["custom"]}},
+        {"id": "graceMinutes", "kind": "select", "label": "Late start", "default": "720", "help": "How late a missed run may still start.", "options": [
+          {"label": "Not at all", "value": "0"}, {"label": "30 minutes", "value": "30"}, {"label": "1 hour", "value": "60"}, {"label": "3 hours", "value": "180"},
+          {"label": "12 hours", "value": "720"}, {"label": "24 hours", "value": "1440"}, {"label": "48 hours", "value": "2880"}]},
+        {"id": "precheckCommand", "kind": "text", "label": "Check first", "help": "A command. The run is skipped when it fails."},
+        {"id": "timezone", "kind": "timezone", "label": "Time zone", "hidden": true}
       ]}},
-    {"id": "run", "label": "Run now", "command": "automations.runNow", "slot": "detail", "icon": "play",
-      "appearance": "primary", "target": {"kind": "row"}, "onResult": "refresh",
-      "when": [{"field": "owner.kind", "in": ["self"]}]},
-    {"id": "pause", "label": "Pause", "command": "automations.setAvailability", "slot": "detail", "icon": "pause",
+    {"id": "pause", "collection": "automations", "label": "Active", "command": "automations.setAvailability", "slot": "row", "toggle": "enabled",
       "target": {"kind": "row"}, "onResult": "refresh", "arguments": {"enabled": {"literal": false}},
       "when": [{"field": "owner.kind", "in": ["self"]}, {"field": "enabled", "in": [true]}]},
-    {"id": "resume", "label": "Resume", "command": "automations.setAvailability", "slot": "detail", "icon": "play",
+    {"id": "resume", "collection": "automations", "label": "Active", "command": "automations.setAvailability", "slot": "row", "toggle": "enabled",
       "target": {"kind": "row"}, "onResult": "refresh", "arguments": {"enabled": {"literal": true}},
       "when": [{"field": "owner.kind", "in": ["self"]}, {"field": "enabled", "in": [false]}]},
-    {"id": "delete", "label": "Delete automation", "command": "automations.delete", "slot": "row-menu",
-      "target": {"kind": "row"}, "onResult": "refresh", "when": [{"field": "owner.kind", "in": ["self"]}]}
+    {"id": "run", "collection": "automations", "label": "Run now", "command": "automations.runNow", "slot": "row-menu", "icon": "play",
+      "appearance": "primary", "target": {"kind": "row"}, "onResult": "refresh", "when": [{"field": "owner.kind", "in": ["self"]}]},
+    {"id": "edit", "collection": "automations", "label": "Edit", "command": "automations.edit", "slot": "row-menu", "icon": "edit",
+      "target": {"kind": "row"}, "onResult": "refresh", "when": [{"field": "owner.kind", "in": ["self"]}],
+      "form": {"title": "Edit automation", "submitLabel": "Save", "fields": [
+        {"id": "name", "kind": "text", "label": "Name", "required": true, "defaultField": "name"},
+        {"id": "prompt", "kind": "textarea", "label": "Prompt", "required": true, "defaultField": "prompt"},
+        {"id": "agentId", "kind": "select", "label": "Agent", "required": true, "defaultField": "agent",
+          "source": {"command": "automations.agentChoices", "items": "agents", "label": "label", "value": "id", "preferred": "preferred"}},
+        {"id": "model", "kind": "select", "label": "Model", "defaultField": "model", "options": [{"label": "Agent default", "value": ""}],
+          "source": {"command": "automations.agentChoices", "items": "models", "send": {"agent": "agentId"}, "label": "label", "value": "id", "match": {"agent": "agentId"}}},
+        {"id": "effort", "kind": "select", "label": "Reasoning effort", "defaultField": "effort", "options": [{"label": "Default", "value": ""}],
+          "source": {"command": "automations.agentChoices", "items": "efforts", "send": {"agent": "agentId"}, "label": "label", "value": "id",
+            "match": {"agent": "agentId", "model": "model"}}},
+        {"id": "project", "kind": "select", "label": "Project", "required": true, "defaultField": "project",
+          "source": {"entity": "repo", "label": "name", "value": "id", "where": {"field": "kind", "equals": "git"}}},
+        {"id": "workspaceMode", "kind": "select", "label": "Runs in", "required": true, "default": "existing", "defaultField": "workspaceMode", "options": [
+          {"label": "Existing worktree", "value": "existing"}, {"label": "New worktree every run", "value": "new_per_run"}]},
+        {"id": "workspace", "kind": "select", "label": "Worktree", "required": true, "defaultField": "workspace", "when": {"field": "workspaceMode", "in": ["existing"]},
+          "source": {"entity": "workspace", "label": "name", "value": "id", "where": {"field": "kind", "equals": "worktree"}, "preferred": "isMainWorktree", "match": {"repo": "project"}}},
+        {"id": "reuseSession", "kind": "checkbox", "label": "Continue the same chat", "defaultField": "reuseSession", "when": {"field": "workspaceMode", "in": ["existing"]},
+          "help": "Off: a new chat every run."},
+        {"id": "frequency", "kind": "select", "label": "Repeats", "required": true, "default": "weekdays", "defaultField": "frequency", "options": [
+          {"label": "Every hour", "value": "hourly"}, {"label": "Every day", "value": "daily"}, {"label": "Weekdays", "value": "weekdays"},
+          {"label": "Every week", "value": "weekly"}, {"label": "Cron expression", "value": "custom"}]},
+        {"id": "weekDay", "kind": "select", "label": "Day", "required": true, "default": "1", "defaultField": "weekDay", "when": {"field": "frequency", "in": ["weekly"]}, "options": [
+          {"label": "Monday", "value": "1"}, {"label": "Tuesday", "value": "2"}, {"label": "Wednesday", "value": "3"}, {"label": "Thursday", "value": "4"},
+          {"label": "Friday", "value": "5"}, {"label": "Saturday", "value": "6"}, {"label": "Sunday", "value": "0"}]},
+        {"id": "clock", "kind": "clock", "label": "Time", "required": true, "default": "09:00", "defaultField": "clock", "when": {"field": "frequency", "in": ["daily", "weekdays", "weekly"]}},
+        {"id": "minute", "kind": "select", "label": "Minute", "required": true, "default": "0", "defaultField": "minute", "when": {"field": "frequency", "in": ["hourly"]}, "range": {"min": 0, "max": 59}},
+        {"id": "cron", "kind": "text", "label": "Cron expression", "required": true, "placeholder": "0 9 * * 1-5", "defaultField": "cron", "when": {"field": "frequency", "in": ["custom"]}},
+        {"id": "graceMinutes", "kind": "select", "label": "Late start", "default": "720", "defaultField": "graceMinutes", "help": "How late a missed run may still start.", "options": [
+          {"label": "Not at all", "value": "0"}, {"label": "30 minutes", "value": "30"}, {"label": "1 hour", "value": "60"}, {"label": "3 hours", "value": "180"},
+          {"label": "12 hours", "value": "720"}, {"label": "24 hours", "value": "1440"}, {"label": "48 hours", "value": "2880"}]},
+        {"id": "precheckCommand", "kind": "text", "label": "Check first", "defaultField": "precheckCommand", "help": "A command. The run is skipped when it fails."},
+        {"id": "timezone", "kind": "timezone", "label": "Time zone", "hidden": true}
+      ]}},
+    {"id": "delete", "collection": "automations", "label": "Delete", "command": "automations.delete", "slot": "row-menu", "icon": "delete",
+      "target": {"kind": "row"}, "onResult": "refresh", "when": [{"field": "owner.kind", "in": ["self"]}]},
+    {"id": "open-chat", "collection": "runs", "label": "Open chat", "command": "chats.reopen", "slot": "row-menu", "icon": "chat",
+      "appearance": "primary", "target": {"kind": "reference", "entity": "chat", "field": "chat"}, "onResult": "open-chat", "closeSection": true}
   ],
   "states": {
     "loading": "Loading automations…",
-    "empty": "No automations yet.",
-    "noMatches": "No automations match this search.",
+    "empty": "Nothing here yet.",
+    "noMatches": "Nothing matches this search.",
     "unavailable": "Automations are unavailable.",
     "previewEmpty": "No runs yet.",
     "actionFailed": "Orca could not apply that automation action."

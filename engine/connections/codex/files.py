@@ -1,8 +1,10 @@
 from __future__ import annotations
 import asyncio,base64,fnmatch,hashlib,json,mimetypes,os,shutil,time,uuid
+from itertools import islice
 from pathlib import Path
 from base import file_uri
 from native import HOME,find_rg
+from saint_elmo_kit import find_text
 from saint_elmo_kit.host import RpcError,PERMISSION_DENIED,NOT_FOUND,ALREADY_EXISTS,CONFLICT,INVALID_PARAMS
 
 #: The bridge's attachment store (Fire's uploads for Codex chats), in Fire's folder, never in ~/.codex.
@@ -183,28 +185,26 @@ class Files:
         if rg is None:return self._walk(chat.folder)
         p=await asyncio.create_subprocess_exec(rg,'--files','--hidden','-g','!.git','-g','!node_modules','-g','!.codex','-g','!.ssh','-g','!.aws','-g','!Library/Keychains',str(chat.folder),stdout=-1,stderr=-3)
         out,_=await p.communicate();return [Path(x) for x in out.decode().splitlines()]
+    def own(self,chat,paths,wanted=lambda path:True):
+        """The chat's own files among ``paths``: their real place is in its folder, and nothing held (``_inside``)."""
+        for path in paths:
+            if not wanted(path):continue
+            try:self._inside(path)
+            except RpcError:continue
+            if find_text.inside(chat.folder,path):yield path
     async def find(self,conn,params):
         chat=self.chat(params);query=str(params.get('query') or '').lower();limit=min(int(params.get('limit') or 100),1000)
-        out=[]
-        for p in await self.paths(chat):
-            if query in str(p.relative_to(chat.folder)).lower():
-                try:self._inside(p)
-                except RpcError:continue
-                out.append({'uri':file_uri(p),'relativePath':str(p.relative_to(chat.folder))})
-                if len(out)>limit:break
-        return {'paths':out[:limit],'truncated':len(out)>limit}
+        name=lambda path:str(path.relative_to(chat.folder))
+        paths=await self.paths(chat)
+        out=await asyncio.to_thread(lambda:list(islice(self.own(chat,paths,lambda path:query in name(path).lower()),limit+1)))
+        return {'paths':[{'uri':file_uri(p),'relativePath':name(p)} for p in out[:limit]],'truncated':len(out)>limit}
     async def search(self,conn,params):
-        chat=self.chat(params);query=str(params.get('query') or '');limit=min(int(params.get('limit') or 200),1000);out=[]
-        for path in await self.paths(chat):
-            try:
-                self._inside(path)
-                if path.stat().st_size>2*1024*1024:continue
-                text=path.read_text()
-            except (RpcError,OSError,UnicodeError):continue
-            for n,line in enumerate(text.splitlines(),1):
-                if query in line:out.append({'uri':file_uri(path),'line':n,'column':line.index(query)+1,'preview':line[:200]})
-                if len(out)>limit:return {'matches':out[:limit],'truncated':True}
-        return {'matches':out,'truncated':False}
+        chat=self.chat(params);params={**params,'limit':min(int(params.get('limit') or 200),1000)}
+        if not params.get('query'):raise RpcError(INVALID_PARAMS,'Say what to search for.')
+        paths=await self.paths(chat)
+        files=await asyncio.to_thread(lambda:list(self.own(chat,paths)))
+        try:return await find_text.search(chat.folder,files,params,lambda path:file_uri(Path(path)))
+        except find_text.SearchFailed as exc:raise RpcError(INVALID_PARAMS,str(exc)) from None
     async def git(self,chat,*args):
         env={**os.environ,'GIT_OPTIONAL_LOCKS':'0'}
         from fire_engine.desktop_platform import for_system

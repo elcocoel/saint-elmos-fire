@@ -14,7 +14,7 @@
 //   effort, speed and the app's settings) inline on its row instead of in rows under the list (ChatSettingsPicker).
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 import { CaretDown, Check, MagnifyingGlass, PushPin } from '@phosphor-icons/react';
 
 import { NATIVE_CHAT_SESSION_OPTION_COPY as COPY, nativeChatLevelLabel, nativeChatLevelShortLabel } from '../../shared/native-chat-session-option-labels';
@@ -165,7 +165,8 @@ export function EffortSegments({
   labelledBy: string;
   disabled?: boolean;
   busy?: boolean;
-  onChoose: (value: string) => void;
+  /** The press too, for a choice only the user's own press may make. */
+  onChoose: (value: string, event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
     <div className="fm-segmented" role="radiogroup" aria-labelledby={labelledBy} aria-busy={busy}>
@@ -177,7 +178,7 @@ export function EffortSegments({
           aria-checked={level.value === current}
           title={nativeChatLevelLabel(level.value, level.label)}
           disabled={disabled || busy || unavailable.includes(level.value)}
-          onClick={() => onChoose(level.value)}
+          onClick={(event) => onChoose(level.value, event)}
         >
           {nativeChatLevelShortLabel(level.value, level.label)}
         </button>

@@ -49,10 +49,25 @@ export function afterSashRelease(node: Element, then: () => void,
   return () => watch.disconnect();
 }
 
+/** A trimmed label's box and words: never wider than its own words, so a short name leaves no room inside its piece (the
+ * row's equal gaps take it); a name that fits shows whole, a longer one keeps at least four letters and an ellipsis. */
+export function trimmedLabel(letters: readonly string[], own: number, shared: number, measure: (text: string) => number): { width: number; text: string | null } {
+  if (own <= shared) return { width: own, text: null };
+  const prefix = letters.slice(0, Math.max(4, letters.length - 1));
+  while (prefix.length > 4 && measure(prefix.join('') + '…') > shared) prefix.pop();
+  return { width: shared, text: prefix.join('') + (prefix.length < letters.length ? '…' : '') };
+}
+
 function trimLabels(row: HTMLElement, selector: string): boolean {
   const canvas = document.createElement('canvas').getContext('2d');
   const labels = [...row.querySelectorAll<HTMLElement>(selector)];
   if (!canvas || !labels.length) return false;
+  for (const label of labels) {
+    delete label.dataset.fmTrim;
+    label.style.removeProperty('--fm-trim-width');
+  }
+  row.style.setProperty('--fm-trim-width', 'max-content');
+  const own = labels.map(label => label.getBoundingClientRect().width);
   const measure = (label: HTMLElement) => {
     const css = getComputedStyle(label);
     canvas.font = css.font || `${css.fontSize} ${css.fontFamily}`;
@@ -73,14 +88,15 @@ function trimLabels(row: HTMLElement, selector: string): boolean {
   if (available < -.5) return false;
   const width = floor + Math.floor(Math.max(0, available) / labels.length);
   row.style.setProperty('--fm-trim-width', `${width}px`);
-  for (const label of labels) {
+  labels.forEach((label, i) => {
     const letters = measure(label);
-    // Shorter names share the same box. Preserve at least four real characters,
-    // and display an ellipsis only when part of the original name was removed.
-    const prefix = letters.slice(0, Math.max(4, letters.length - 1));
-    while (prefix.length > 4 && canvas.measureText(prefix.join('') + '…').width > width) prefix.pop();
-    label.dataset.fmTrim = prefix.join('') + (prefix.length < letters.length ? '…' : '');
-  }
+    // Measured as it is drawn: a model's name is in capitals.
+    const capitals = getComputedStyle(label).textTransform === 'uppercase';
+    const { width: box, text } = trimmedLabel(letters, own[i]!, width,
+      words => canvas.measureText(capitals ? words.toUpperCase() : words).width);
+    label.style.setProperty('--fm-trim-width', `${box}px`);
+    if (text !== null) label.dataset.fmTrim = text;
+  });
   return true;
 }
 

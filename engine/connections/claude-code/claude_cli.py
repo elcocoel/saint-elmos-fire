@@ -549,6 +549,9 @@ class ClaudeSDKClient:
     async def session_usage(self) -> dict:
         return await self._control({"subtype": "get_usage", "skip_behaviors": True}, timeout=3)
 
+    async def context_usage(self) -> dict:
+        return await self._control({"subtype": "get_context_usage"}, timeout=10)
+
     async def mcp_status(self) -> dict:
         return await self._control({"subtype": "mcp_status"}, timeout=3)
 

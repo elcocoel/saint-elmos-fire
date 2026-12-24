@@ -6,6 +6,7 @@ import { PopupMenu } from '@elmo/ui/PopupMenu';
 import { boundStatusActions, statusText, type StatusAction, type StatusDescription, type StatusEntity, type StatusRow } from './checks-and-status';
 import { ListCommandForm } from './ListCommandForm';
 import type { FormOption, ListCommand } from './list-with-details';
+import { CommandRefused, postCommand, refusal } from './view-command';
 import { WorldCommandConfirm } from './WorldCommandConfirm';
 
 type Choice = ReturnType<typeof boundStatusActions>[number];
@@ -21,7 +22,7 @@ function CustomizeAction({ choice, home, disabled, onPick }: {
   const [menu, setMenu] = useState(false);
   const [draft, setDraft] = useState<Draft>();
   const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string>();
   const trigger = useRef<HTMLButtonElement>(null);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
@@ -32,17 +33,13 @@ function CustomizeAction({ choice, home, disabled, onPick }: {
     const reader = new AbortController();
     request.current = reader;
     setLoading(true);
-    setFailed(false);
+    setFailed(undefined);
     try {
-      const response = await fetch('/api/commands', { method: 'POST', signal: reader.signal,
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(choice.prepare) });
-      const answer = await response.json();
-      const view = answer.result?.view as Draft | undefined;
-      if (!response.ok || !answer.ok || !view?.agents?.some(option => option.value === view.agent)
-        || typeof view.commandInput !== 'string') throw new Error();
+      const view = await postCommand<Draft>(choice.prepare!, reader.signal);
+      if (!view?.agents?.some(option => option.value === view.agent) || typeof view.commandInput !== 'string') throw new Error();
       setDraft(view);
-    } catch {
-      if (!reader.signal.aborted) setFailed(true);
+    } catch (refused) {
+      if (!reader.signal.aborted) setFailed(refusal(refused, spec.failed));
     } finally {
       if (!reader.signal.aborted) setLoading(false);
     }
@@ -56,7 +53,7 @@ function CustomizeAction({ choice, home, disabled, onPick }: {
     </button>
     {menu && anchor && <PopupMenu anchor={anchor} point="bottom-end"
       label={spec.label} close={() => setMenu(false)} items={[{ label: spec.menuItem, icon: <SlidersHorizontal aria-hidden />, action: () => void prepare() }]} />}
-    {failed && <span role="alert" className="fm-status-action-notice" data-failed>{spec.failed}</span>}
+    {failed && <span role="alert" className="fm-status-action-notice" data-failed>{failed}</span>}
     {draft && <ListCommandForm home={home} label={choice.spec.label} caption={spec.caption} form={{
       submitLabel: spec.submit, fields: [
         { id: 'agent', label: spec.agentLabel, kind: 'select', menu: true, options: draft.agents, default: draft.agent, required: true },
@@ -100,20 +97,13 @@ export function StatusCheckActions({ description, catalogue, home, entity, rows,
     setRunning(spec);
     setNotice(undefined);
     try {
-      const response = await fetch('/api/commands', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...current, arguments: { ...current.arguments, ...input } }),
-      });
-      const answer: { ok: boolean; code?: string; result?: { view?: unknown } } = await response.json();
-      if (!response.ok || !answer.ok) {
-        setNotice({ failed: true, text: answer.code === 'outcome_unknown'
-          ? description.states.commandUncertain?.title ?? spec.failed : spec.failed });
-      } else {
-        setNotice({ text: spec.done });
-        const chat = statusText(answer.result?.view, spec.openChat);
-        if (chat) onOpenChat(chat);
-      }
-    } catch {
-      setNotice({ text: description.states.commandUncertain?.title ?? spec.failed, failed: true });
+      const view = await postCommand({ ...current, arguments: { ...current.arguments, ...input } });
+      setNotice({ text: spec.done });
+      const chat = statusText(view, spec.openChat);
+      if (chat) onOpenChat(chat);
+    } catch (refused) {
+      const said = refused instanceof CommandRefused && refused.code !== 'outcome_unknown';
+      setNotice({ failed: true, text: said ? refusal(refused, spec.failed) : description.states.commandUncertain?.title ?? spec.failed });
     } finally {
       if (spec.refresh) refresh();
       busy.current = false;

@@ -59,8 +59,16 @@ def model_block(session):
                                "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]}]}
 
 
-for line in sys.stdin:
-    msg = json.loads(line)
+later = []  # what came while a question waited for its answer: a real app answers that too
+
+
+def messages():
+    while line := later.pop(0) if later else sys.stdin.readline():
+        yield json.loads(line)
+
+
+OPEN = set()  # FAKE_ACP_CLOSE: the threads open here
+for msg in messages():
     if "method" not in msg or "id" not in msg:
         continue
     method, args = msg["method"], msg["params"]
@@ -75,7 +83,12 @@ for line in sys.stdin:
             result["authMethods"] = [{"id": "hermes-setup", "type": "terminal", "args": ["--setup"]}]
     elif method == "session/list" and os.getenv("FAKE_ACP_STORE"):  # the app's own store, which a test changes
         result = {"sessions": json.loads(open(os.environ["FAKE_ACP_STORE"]).read())["sessions"]}
+    elif method == "session/load" and args["sessionId"] in OPEN:  # Copilot: an open thread has to be closed first
+        send(id=msg["id"], error={"code": -32602, "message": f"Session {args['sessionId']} is already loaded"})
+        continue
     elif method == "session/load" and os.getenv("FAKE_ACP_STORE"):
+        if os.getenv("FAKE_ACP_CLOSE"):
+            OPEN.add(args["sessionId"])
         store = json.loads(open(os.environ["FAKE_ACP_STORE"]).read())
         result = model_block(args["sessionId"])
         for question, answer in store["history"].get(args["sessionId"], []):
@@ -108,6 +121,7 @@ for line in sys.stdin:
         if os.getenv("FAKE_ACP_LOG"):
             open(os.environ["FAKE_ACP_LOG"], "a").write("new\n")
     elif method == "session/close":
+        OPEN.discard(args["sessionId"])
         if os.getenv("FAKE_ACP_LOG"):
             open(os.environ["FAKE_ACP_LOG"], "a").write("close\n")
     elif method == "session/set_config_option":
@@ -136,8 +150,8 @@ for line in sys.stdin:
                 "options": [{"optionId": "yes", "name": "Allow once", "kind": "allow_once"},
                             {"optionId": "no", "name": "Deny", "kind": "reject_once"}],
             })
-            answer = json.loads(sys.stdin.readline())
-            assert answer["id"] == "permission-1"
+            while (answer := json.loads(line := sys.stdin.readline())).get("id") != "permission-1":
+                later.append(line)
             assert answer["result"]["outcome"] == {"outcome": "selected", "optionId": "no"}
         if args["prompt"][0].get("text") == "which model":
             update(args["sessionId"], "agent_message_chunk", content={"type": "text", "text": "model:" + chosen.get(args["sessionId"], "m-default")})

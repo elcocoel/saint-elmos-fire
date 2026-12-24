@@ -1,0 +1,6633 @@
+{
+ "about": "goose 1.64.0, a real run against a made-up model (engine/tests/fake_apps/acp_tap.py)",
+ "app": "goose",
+ "version": "1.64.0",
+ "launch": [
+  "acp"
+ ],
+ "session": "20261223_1",
+ "initialize": {
+  "protocolVersion": 1,
+  "agentCapabilities": {
+   "loadSession": true,
+   "promptCapabilities": {
+    "image": true,
+    "audio": false,
+    "embeddedContext": true
+   },
+   "mcpCapabilities": {
+    "http": true,
+    "sse": false
+   },
+   "sessionCapabilities": {
+    "list": {},
+    "delete": {},
+    "close": {}
+   },
+   "auth": {},
+   "_meta": {
+    "goose": {
+     "recipeParameterScopes": {},
+     "localInference": {}
+    }
+   }
+  },
+  "authMethods": [
+   {
+    "id": "goose-provider",
+    "name": "Configure Provider",
+    "description": "Run `goose configure` to set up your AI provider and API key"
+   }
+  ],
+  "agentInfo": {
+   "name": "goose",
+   "version": "1.64.0"
+  }
+ },
+ "new": [
+  {
+   "result": {
+    "sessionId": "{session}",
+    "modes": {
+     "currentModeId": "approve",
+     "availableModes": [
+      {
+       "id": "auto",
+       "name": "auto",
+       "description": "Automatically approve tool calls"
+      },
+      {
+       "id": "approve",
+       "name": "approve",
+       "description": "Ask before every tool call"
+      },
+      {
+       "id": "smart_approve",
+       "name": "smart_approve",
+       "description": "Ask only for sensitive tool calls"
+      }
+     ]
+    },
+    "configOptions": [
+     {
+      "id": "provider",
+      "name": "Provider",
+      "type": "select",
+      "currentValue": "fake",
+      "options": [
+       {
+        "value": "goose",
+        "name": "Goose (Default)"
+       },
+       {
+        "value": "aigateway",
+        "name": "AIgateway"
+       },
+       {
+        "value": "aihubmix",
+        "name": "AIHubMix"
+       },
+       {
+        "value": "aimlapi",
+        "name": "AI/ML API"
+       },
+       {
+        "value": "alibaba",
+        "name": "Alibaba (Qwen)"
+       },
+       {
+        "value": "amazeeai",
+        "name": "amazee.ai"
+       },
+       {
+        "value": "amp-acp",
+        "name": "Amp"
+       },
+       {
+        "value": "anthropic",
+        "name": "Anthropic"
+       },
+       {
+        "value": "atomic_chat",
+        "name": "Atomic Chat"
+       },
+       {
+        "value": "avian",
+        "name": "Avian"
+       },
+       {
+        "value": "aws_bedrock",
+        "name": "Amazon Bedrock"
+       },
+       {
+        "value": "azure_foundry",
+        "name": "Azure AI Foundry"
+       },
+       {
+        "value": "azure_openai",
+        "name": "Azure OpenAI"
+       },
+       {
+        "value": "celeris",
+        "name": "Celeris"
+       },
+       {
+        "value": "cerebras",
+        "name": "Cerebras"
+       },
+       {
+        "value": "chatgpt_codex",
+        "name": "ChatGPT Codex"
+       },
+       {
+        "value": "claude-acp",
+        "name": "Claude Code ACP"
+       },
+       {
+        "value": "claude-code",
+        "name": "Claude Code CLI"
+       },
+       {
+        "value": "codex",
+        "name": "OpenAI Codex CLI"
+       },
+       {
+        "value": "codex-acp",
+        "name": "Codex ACP"
+       },
+       {
+        "value": "copilot-acp",
+        "name": "GitHub Copilot CLI (ACP)"
+       },
+       {
+        "value": "cortecs",
+        "name": "Cortecs"
+       },
+       {
+        "value": "cursor-agent",
+        "name": "Cursor Agent"
+       },
+       {
+        "value": "custom_deepseek",
+        "name": "DeepSeek"
+       },
+       {
+        "value": "custom_tensorix",
+        "name": "Tensorix"
+       },
+       {
+        "value": "databricks",
+        "name": "Databricks"
+       },
+       {
+        "value": "databricks_v2",
+        "name": "Databricks AI Gateway"
+       },
+       {
+        "value": "empiriolabs",
+        "name": "EmpirioLabs AI"
+       },
+       {
+        "value": "eurouter",
+        "name": "EUrouter"
+       },
+       {
+        "value": "fake",
+        "name": "Fake"
+       },
+       {
+        "value": "fireworks-ai",
+        "name": "Fireworks AI"
+       },
+       {
+        "value": "friendli",
+        "name": "FriendliAI"
+       },
+       {
+        "value": "futurmix",
+        "name": "FuturMix"
+       },
+       {
+        "value": "gcp_vertex_ai",
+        "name": "GCP Vertex AI"
+       },
+       {
+        "value": "gemini-cli",
+        "name": "Gemini CLI"
+       },
+       {
+        "value": "gemini_oauth",
+        "name": "Gemini"
+       },
+       {
+        "value": "github_copilot",
+        "name": "GitHub Copilot"
+       },
+       {
+        "value": "gondola",
+        "name": "Gondola"
+       },
+       {
+        "value": "google",
+        "name": "Google Gemini (API Key)"
+       },
+       {
+        "value": "groq",
+        "name": "Groq"
+       },
+       {
+        "value": "huggingface",
+        "name": "Hugging Face"
+       },
+       {
+        "value": "iflytek",
+        "name": "iFlytek Spark"
+       },
+       {
+        "value": "iflytek_astron",
+        "name": "iFlytek Astron MaaS"
+       },
+       {
+        "value": "inception",
+        "name": "Inception"
+       },
+       {
+        "value": "ionet",
+        "name": "IO Intelligence"
+       },
+       {
+        "value": "kimi_code",
+        "name": "Kimi Code"
+       },
+       {
+        "value": "lemonade",
+        "name": "Lemonade"
+       },
+       {
+        "value": "litellm",
+        "name": "LiteLLM"
+       },
+       {
+        "value": "llama_swap",
+        "name": "Llama Swap"
+       },
+       {
+        "value": "llmman",
+        "name": "llmman"
+       },
+       {
+        "value": "lmstudio",
+        "name": "LM Studio"
+       },
+       {
+        "value": "local",
+        "name": "Local Inference"
+       },
+       {
+        "value": "lynkr",
+        "name": "Lynkr"
+       },
+       {
+        "value": "meta",
+        "name": "Meta"
+       },
+       {
+        "value": "minimax",
+        "name": "MiniMax"
+       },
+       {
+        "value": "mistral",
+        "name": "Mistral AI"
+       },
+       {
+        "value": "moonshot",
+        "name": "Moonshot"
+       },
+       {
+        "value": "muse_code",
+        "name": "Meta Muse Code"
+       },
+       {
+        "value": "nano-gpt",
+        "name": "NanoGPT"
+       },
+       {
+        "value": "nearai",
+        "name": "NEAR AI Cloud"
+       },
+       {
+        "value": "novita",
+        "name": "Novita AI"
+       },
+       {
+        "value": "nvidia",
+        "name": "NVIDIA"
+       },
+       {
+        "value": "ollama",
+        "name": "Ollama"
+       },
+       {
+        "value": "ollama_cloud",
+        "name": "Ollama Cloud"
+       },
+       {
+        "value": "omlx",
+        "name": "oMLX"
+       },
+       {
+        "value": "onysoft",
+        "name": "Onysoft AI Gateway"
+       },
+       {
+        "value": "openai",
+        "name": "OpenAI"
+       },
+       {
+        "value": "opencode_go",
+        "name": "OpenCode Go"
+       },
+       {
+        "value": "opencode_zen",
+        "name": "OpenCode Zen"
+       },
+       {
+        "value": "openrouter",
+        "name": "OpenRouter"
+       },
+       {
+        "value": "opper",
+        "name": "Opper"
+       },
+       {
+        "value": "orcarouter",
+        "name": "OrcaRouter"
+       },
+       {
+        "value": "ovhcloud",
+        "name": "OVHcloud"
+       },
+       {
+        "value": "perplexity",
+        "name": "Perplexity"
+       },
+       {
+        "value": "pi-acp",
+        "name": "Pi"
+       },
+       {
+        "value": "pleumrouter",
+        "name": "PleumRouter"
+       },
+       {
+        "value": "routerplex",
+        "name": "RouterPlex"
+       },
+       {
+        "value": "routstr",
+        "name": "Routstr"
+       },
+       {
+        "value": "sagemaker_tgi",
+        "name": "Amazon SageMaker TGI"
+       },
+       {
+        "value": "sakana",
+        "name": "Sakana AI"
+       },
+       {
+        "value": "saladcloud",
+        "name": "SaladCloud AI Gateway"
+       },
+       {
+        "value": "saygm",
+        "name": "SayGM"
+       },
+       {
+        "value": "scaleway",
+        "name": "Scaleway"
+       },
+       {
+        "value": "snowflake",
+        "name": "Snowflake"
+       },
+       {
+        "value": "tanzu_ai",
+        "name": "VMware Tanzu Platform"
+       },
+       {
+        "value": "tetrate",
+        "name": "Tetrate Agent Router Service"
+       },
+       {
+        "value": "together",
+        "name": "Together AI"
+       },
+       {
+        "value": "trustedrouter",
+        "name": "TrustedRouter"
+       },
+       {
+        "value": "venice",
+        "name": "Venice.ai"
+       },
+       {
+        "value": "vercel_ai_gateway",
+        "name": "Vercel AI Gateway"
+       },
+       {
+        "value": "xai",
+        "name": "xAI"
+       },
+       {
+        "value": "xai_oauth",
+        "name": "xAI (SuperGrok Subscription)"
+       },
+       {
+        "value": "zai",
+        "name": "Z.AI"
+       },
+       {
+        "value": "zai_coding_plan",
+        "name": "Z.AI Coding Plan"
+       },
+       {
+        "value": "zhipu",
+        "name": "Zhipu AI"
+       }
+      ]
+     },
+     {
+      "id": "mode",
+      "name": "Mode",
+      "category": "mode",
+      "type": "select",
+      "currentValue": "approve",
+      "options": [
+       {
+        "value": "auto",
+        "name": "auto",
+        "description": "Automatically approve tool calls"
+       },
+       {
+        "value": "approve",
+        "name": "approve",
+        "description": "Ask before every tool call"
+       },
+       {
+        "value": "smart_approve",
+        "name": "smart_approve",
+        "description": "Ask only for sensitive tool calls"
+       }
+      ]
+     },
+     {
+      "id": "model",
+      "name": "Model",
+      "category": "model",
+      "type": "select",
+      "currentValue": "fake-claude",
+      "options": [
+       {
+        "value": "fake-claude",
+        "name": "fake-claude"
+       },
+       {
+        "value": "fake-2",
+        "name": "fake-2"
+       }
+      ]
+     },
+     {
+      "id": "thinking_effort",
+      "name": "Thinking effort",
+      "description": "Controls reasoning effort for models that support extended thinking.",
+      "category": "thought_level",
+      "type": "select",
+      "currentValue": "off",
+      "options": [
+       {
+        "value": "off",
+        "name": "off"
+       },
+       {
+        "value": "low",
+        "name": "low"
+       },
+       {
+        "value": "medium",
+        "name": "medium"
+       },
+       {
+        "value": "high",
+        "name": "high"
+       },
+       {
+        "value": "max",
+        "name": "max"
+       }
+      ]
+     }
+    ],
+    "_meta": {
+     "extensionResults": [
+      {
+       "name": "asks",
+       "success": true
+      },
+      {
+       "name": "analyze",
+       "success": true
+      },
+      {
+       "name": "tom",
+       "success": true
+      },
+      {
+       "name": "summon",
+       "success": true
+      },
+      {
+       "name": "Extension Manager",
+       "success": true
+      },
+      {
+       "name": "apps",
+       "success": true
+      },
+      {
+       "name": "developer",
+       "success": true
+      }
+     ],
+     "workingDir": "{cwd}"
+    }
+   }
+  }
+ ],
+ "prompts": {
+  "WAVE2_A_FILE_CHANGE": [
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 0,
+     "size": 128000
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "available_commands_update",
+     "availableCommands": [
+      {
+       "name": "prompts",
+       "description": "List available prompts, optionally filtered by extension",
+       "_meta": {
+        "commandType": "Builtin"
+       }
+      },
+      {
+       "name": "prompt",
+       "description": "Execute a prompt or show its info with --info",
+       "_meta": {
+        "commandType": "Builtin"
+       }
+      },
+      {
+       "name": "compact",
+       "description": "Compact the conversation history",
+       "_meta": {
+        "commandType": "Builtin"
+       }
+      },
+      {
+       "name": "clear",
+       "description": "Clear the conversation history",
+       "_meta": {
+        "commandType": "Builtin"
+       }
+      },
+      {
+       "name": "skills",
+       "description": "List installed skills and other available sources",
+       "_meta": {
+        "commandType": "Builtin"
+       }
+      },
+      {
+       "name": "doctor",
+       "description": "Check that your Goose setup is working",
+       "_meta": {
+        "commandType": "Builtin"
+       }
+      },
+      {
+       "name": "goal",
+       "description": "Set a goal the agent must satisfy before finishing, or clear with /goal off",
+       "_meta": {
+        "commandType": "Builtin"
+       }
+      },
+      {
+       "name": "grind",
+       "description": "Set a goal the agent pursues relentlessly until max_turns, or clear with /grind off",
+       "_meta": {
+        "commandType": "Builtin"
+       }
+      },
+      {
+       "name": "status",
+       "description": "Show session status: session ID, model, provider, mode, and token usage",
+       "_meta": {
+        "commandType": "Builtin"
+       }
+      },
+      {
+       "name": "planting",
+       "description": "When to plant what",
+       "_meta": {
+        "commandType": "Skill"
+       }
+      },
+      {
+       "name": "goose-doc-guide",
+       "description": "Reference goose documentation to create, configure, or explain goose-specific features like recipes, extensions, sessions, and providers. You MUST read the relevant goose docs before answering. You MUST NOT rely on training data or assumptions for any goose-specific fields, values, names, syntax, or commands.",
+       "_meta": {
+        "commandType": "Skill"
+       }
+      },
+      {
+       "name": "web-search",
+       "description": "Search the web and extract page content using DuckDuckGo (no API key required), Tavily, or SearXNG. Use whenever the task needs current information, facts not in training data, or content from a specific URL.",
+       "_meta": {
+        "commandType": "Skill"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": "run_0e55518a-153a-4b5b-951c-60060a17ec25"
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "title": "Notes and commands",
+     "updatedAt": "2026-12-23T20:28:14+00:00",
+     "_meta": {
+      "messageCount": 1,
+      "userSetName": false
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-4c43d38b",
+     "_meta": {
+      "goose": {
+       "created": 1798057694,
+       "messageId": "chatcmpl-4c43d38b",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call",
+     "toolCallId": "call_59caa91c",
+     "title": "write · {cwd}/notes.md",
+     "rawInput": {
+      "path": "{cwd}/notes.md",
+      "content": "A line the agent added.\n"
+     },
+     "_meta": {
+      "goose": {
+       "toolCall": {
+        "toolName": "write",
+        "extensionName": "developer"
+       },
+       "created": 1798057694,
+       "messageId": "chatcmpl-4c43d38b",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "ask": "session/request_permission",
+    "params": {
+     "sessionId": "{session}",
+     "toolCall": {
+      "toolCallId": "call_59caa91c",
+      "kind": "other",
+      "status": "pending",
+      "title": "write · {cwd}/notes.md",
+      "rawInput": {
+       "path": "{cwd}/notes.md",
+       "content": "A line the agent added.\n"
+      }
+     },
+     "options": [
+      {
+       "optionId": "allow_always",
+       "name": "allow_always",
+       "kind": "allow_always"
+      },
+      {
+       "optionId": "allow_once",
+       "name": "allow_once",
+       "kind": "allow_once"
+      },
+      {
+       "optionId": "reject_once",
+       "name": "reject_once",
+       "kind": "reject_once"
+      },
+      {
+       "optionId": "reject_always",
+       "name": "reject_always",
+       "kind": "reject_always"
+      }
+     ]
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "call_59caa91c",
+     "status": "completed",
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "Created {cwd}/notes.md (1 lines)"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "path": "{cwd}/notes.md",
+       "line": 1
+      }
+     ]
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-9aa4d5d5",
+     "_meta": {
+      "goose": {
+       "created": 1798057694,
+       "messageId": "chatcmpl-9aa4d5d5",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Added a "
+     },
+     "messageId": "chatcmpl-9aa4d5d5",
+     "_meta": {
+      "goose": {
+       "created": 1798057694,
+       "messageId": "chatcmpl-9aa4d5d5",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "line to "
+     },
+     "messageId": "chatcmpl-9aa4d5d5",
+     "_meta": {
+      "goose": {
+       "created": 1798057694,
+       "messageId": "chatcmpl-9aa4d5d5",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "notes.md."
+     },
+     "messageId": "chatcmpl-9aa4d5d5",
+     "_meta": {
+      "goose": {
+       "created": 1798057694,
+       "messageId": "chatcmpl-9aa4d5d5",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": null
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "totalTokens": 1220,
+      "inputTokens": 1200,
+      "outputTokens": 20
+     }
+    }
+   }
+  ],
+  "WAVE2_A_FILE_APPROVAL": [
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": "run_67e8d789-ed5b-49a3-884f-4236245f8130"
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-5959b312",
+     "_meta": {
+      "goose": {
+       "created": 1798057694,
+       "messageId": "chatcmpl-5959b312",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call",
+     "toolCallId": "call_ca9257a7",
+     "title": "write · {cwd}/asked.md",
+     "rawInput": {
+      "path": "{cwd}/asked.md",
+      "content": "A line the agent asked about.\n"
+     },
+     "_meta": {
+      "goose": {
+       "toolCall": {
+        "toolName": "write",
+        "extensionName": "developer"
+       },
+       "created": 1798057694,
+       "messageId": "chatcmpl-5959b312",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "ask": "session/request_permission",
+    "params": {
+     "sessionId": "{session}",
+     "toolCall": {
+      "toolCallId": "call_ca9257a7",
+      "kind": "other",
+      "status": "pending",
+      "title": "write · {cwd}/asked.md",
+      "rawInput": {
+       "path": "{cwd}/asked.md",
+       "content": "A line the agent asked about.\n"
+      }
+     },
+     "options": [
+      {
+       "optionId": "allow_always",
+       "name": "allow_always",
+       "kind": "allow_always"
+      },
+      {
+       "optionId": "allow_once",
+       "name": "allow_once",
+       "kind": "allow_once"
+      },
+      {
+       "optionId": "reject_once",
+       "name": "reject_once",
+       "kind": "reject_once"
+      },
+      {
+       "optionId": "reject_always",
+       "name": "reject_always",
+       "kind": "reject_always"
+      }
+     ]
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "title": "Notes and commands",
+     "updatedAt": "2026-12-23T20:28:14+00:00",
+     "_meta": {
+      "messageCount": 8,
+      "userSetName": false
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "call_ca9257a7",
+     "status": "completed",
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "Created {cwd}/asked.md (1 lines)"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "path": "{cwd}/asked.md",
+       "line": 1
+      }
+     ]
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-e5919835",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-e5919835",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Done."
+     },
+     "messageId": "chatcmpl-e5919835",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-e5919835",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": null
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "totalTokens": 1220,
+      "inputTokens": 1200,
+      "outputTokens": 20
+     }
+    }
+   }
+  ],
+  "Run": [
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": "run_ddc57f1d-d6c6-46ba-9333-794af2b1ad3b"
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-624a7194",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-624a7194",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call",
+     "toolCallId": "call_44f915e4",
+     "title": "shell · rm -rf ./gone",
+     "rawInput": {
+      "command": "rm -rf ./gone"
+     },
+     "_meta": {
+      "goose": {
+       "toolCall": {
+        "toolName": "shell",
+        "extensionName": "developer"
+       },
+       "created": 1798057695,
+       "messageId": "chatcmpl-624a7194",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "ask": "session/request_permission",
+    "params": {
+     "sessionId": "{session}",
+     "toolCall": {
+      "toolCallId": "call_44f915e4",
+      "kind": "other",
+      "status": "pending",
+      "title": "shell · rm -rf ./gone",
+      "rawInput": {
+       "command": "rm -rf ./gone"
+      }
+     },
+     "options": [
+      {
+       "optionId": "allow_always",
+       "name": "allow_always",
+       "kind": "allow_always"
+      },
+      {
+       "optionId": "allow_once",
+       "name": "allow_once",
+       "kind": "allow_once"
+      },
+      {
+       "optionId": "reject_once",
+       "name": "reject_once",
+       "kind": "reject_once"
+      },
+      {
+       "optionId": "reject_always",
+       "name": "reject_always",
+       "kind": "reject_always"
+      }
+     ]
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "call_44f915e4",
+     "status": "completed",
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "(no output)"
+       }
+      }
+     ],
+     "rawOutput": {
+      "stdout": "",
+      "stderr": "",
+      "exit_code": 0
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-50f055d1",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-50f055d1",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Done."
+     },
+     "messageId": "chatcmpl-50f055d1",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-50f055d1",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": null
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "totalTokens": 1220,
+      "inputTokens": 1200,
+      "outputTokens": 20
+     }
+    }
+   }
+  ],
+  "WAVE2_A_COMMAND_OUTPUT": [
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": "run_d6778e22-e426-4b85-8802-3f3942cdd777"
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-d8ad1fa6",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-d8ad1fa6",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call",
+     "toolCallId": "call_f984c9e6",
+     "title": "shell · ls notes",
+     "rawInput": {
+      "command": "ls notes"
+     },
+     "_meta": {
+      "goose": {
+       "toolCall": {
+        "toolName": "shell",
+        "extensionName": "developer"
+       },
+       "created": 1798057695,
+       "messageId": "chatcmpl-d8ad1fa6",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "ask": "session/request_permission",
+    "params": {
+     "sessionId": "{session}",
+     "toolCall": {
+      "toolCallId": "call_f984c9e6",
+      "kind": "other",
+      "status": "pending",
+      "title": "shell · ls notes",
+      "rawInput": {
+       "command": "ls notes"
+      }
+     },
+     "options": [
+      {
+       "optionId": "allow_always",
+       "name": "allow_always",
+       "kind": "allow_always"
+      },
+      {
+       "optionId": "allow_once",
+       "name": "allow_once",
+       "kind": "allow_once"
+      },
+      {
+       "optionId": "reject_once",
+       "name": "reject_once",
+       "kind": "reject_once"
+      },
+      {
+       "optionId": "reject_always",
+       "name": "reject_always",
+       "kind": "reject_always"
+      }
+     ]
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "call_f984c9e6",
+     "status": "in_progress",
+     "_meta": {
+      "toolNotification": {
+       "type": "live_output",
+       "params": {
+        "sequence": 1,
+        "chunks": [
+         {
+          "stream": "stdout",
+          "output": "first.md\n"
+         }
+        ],
+        "truncated": false
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "call_f984c9e6",
+     "status": "in_progress",
+     "_meta": {
+      "toolNotification": {
+       "type": "live_output",
+       "params": {
+        "sequence": 2,
+        "chunks": [
+         {
+          "stream": "stdout",
+          "output": "second.md\nthird.md\n"
+         }
+        ],
+        "truncated": false
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "call_f984c9e6",
+     "status": "completed",
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "first.md\nsecond.md\nthird.md"
+       }
+      }
+     ],
+     "rawOutput": {
+      "stdout": "first.md\nsecond.md\nthird.md",
+      "stderr": "",
+      "exit_code": 0
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-902d2ee2",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-902d2ee2",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Three "
+     },
+     "messageId": "chatcmpl-902d2ee2",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-902d2ee2",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "notes."
+     },
+     "messageId": "chatcmpl-902d2ee2",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-902d2ee2",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": null
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "totalTokens": 1220,
+      "inputTokens": 1200,
+      "outputTokens": 20
+     }
+    }
+   }
+  ],
+  "WAVE2_AN_ORDER": [
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": "run_a0627c69-3a2c-405f-9224-2614b531df2a"
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-c4ba7e33",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-c4ba7e33",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Let me "
+     },
+     "messageId": "chatcmpl-c4ba7e33",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-c4ba7e33",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "look first."
+     },
+     "messageId": "chatcmpl-c4ba7e33",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-c4ba7e33",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call",
+     "toolCallId": "call_df22b707",
+     "title": "shell · ls notes",
+     "rawInput": {
+      "command": "ls notes"
+     },
+     "_meta": {
+      "goose": {
+       "toolCall": {
+        "toolName": "shell",
+        "extensionName": "developer"
+       },
+       "created": 1798057695,
+       "messageId": "chatcmpl-c4ba7e33",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "ask": "session/request_permission",
+    "params": {
+     "sessionId": "{session}",
+     "toolCall": {
+      "toolCallId": "call_df22b707",
+      "kind": "other",
+      "status": "pending",
+      "title": "shell · ls notes",
+      "rawInput": {
+       "command": "ls notes"
+      }
+     },
+     "options": [
+      {
+       "optionId": "allow_always",
+       "name": "allow_always",
+       "kind": "allow_always"
+      },
+      {
+       "optionId": "allow_once",
+       "name": "allow_once",
+       "kind": "allow_once"
+      },
+      {
+       "optionId": "reject_once",
+       "name": "reject_once",
+       "kind": "reject_once"
+      },
+      {
+       "optionId": "reject_always",
+       "name": "reject_always",
+       "kind": "reject_always"
+      }
+     ]
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "call_df22b707",
+     "status": "in_progress",
+     "_meta": {
+      "toolNotification": {
+       "type": "live_output",
+       "params": {
+        "sequence": 1,
+        "chunks": [
+         {
+          "stream": "stdout",
+          "output": "first.md\n"
+         }
+        ],
+        "truncated": false
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "call_df22b707",
+     "status": "completed",
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "first.md\nsecond.md\nthird.md"
+       }
+      }
+     ],
+     "rawOutput": {
+      "stdout": "first.md\nsecond.md\nthird.md",
+      "stderr": "",
+      "exit_code": 0
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-6bdbfdaf",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-6bdbfdaf",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "And three "
+     },
+     "messageId": "chatcmpl-6bdbfdaf",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-6bdbfdaf",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "notes it "
+     },
+     "messageId": "chatcmpl-6bdbfdaf",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-6bdbfdaf",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "is."
+     },
+     "messageId": "chatcmpl-6bdbfdaf",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-6bdbfdaf",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": null
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "totalTokens": 1220,
+      "inputTokens": 1200,
+      "outputTokens": 20
+     }
+    }
+   }
+  ],
+  "WAVE2_A_QUESTION": [
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": "run_844b4cb0-f43d-4e88-a81a-656890f3926c"
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-99fbe244",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-99fbe244",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call",
+     "toolCallId": "call_e925e406",
+     "title": "asks: ask user",
+     "rawInput": {
+      "message": "Two questions about the notes",
+      "requestedSchema": {
+       "type": "object",
+       "required": [
+        "delivery",
+        "heading"
+       ],
+       "properties": {
+        "delivery": {
+         "type": "string",
+         "title": "Delivery",
+         "description": "How should the notes be delivered?",
+         "enum": [
+          "Summary",
+          "Transcript"
+         ]
+        },
+        "heading": {
+         "type": "string",
+         "title": "Heading",
+         "description": "What heading should the notes use?"
+        }
+       }
+      }
+     },
+     "_meta": {
+      "goose": {
+       "toolCall": {
+        "toolName": "asks__ask_user",
+        "extensionName": "asks"
+       },
+       "created": 1798057695,
+       "messageId": "chatcmpl-99fbe244",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "ask": "elicitation/create",
+    "params": {
+     "mode": "form",
+     "sessionId": "{session}",
+     "requestedSchema": {
+      "type": "object",
+      "properties": {
+       "delivery": {
+        "type": "string",
+        "title": "Delivery",
+        "description": "How should the notes be delivered?",
+        "enum": [
+         "Summary",
+         "Transcript"
+        ]
+       },
+       "heading": {
+        "type": "string",
+        "title": "Heading",
+        "description": "What heading should the notes use?"
+       }
+      },
+      "required": [
+       "delivery",
+       "heading"
+      ]
+     },
+     "message": "Two questions about the notes",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "msg_e673632a-f4a6-449f-966e-bb61242a036e",
+       "elicitationRequester": "asks"
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "call_e925e406",
+     "status": "completed",
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "{\"action\": \"accept\", \"content\": {\"delivery\": \"Summary\", \"heading\": \"Meeting notes\"}}"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-ced81d19",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-ced81d19",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Both "
+     },
+     "messageId": "chatcmpl-ced81d19",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-ced81d19",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "answers "
+     },
+     "messageId": "chatcmpl-ced81d19",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-ced81d19",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "received."
+     },
+     "messageId": "chatcmpl-ced81d19",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-ced81d19",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": null
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "totalTokens": 1220,
+      "inputTokens": 1200,
+      "outputTokens": 20
+     }
+    }
+   }
+  ],
+  "WAVE2_A_STEER": [
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": "run_cfd2d346-9d9b-4a38-85b1-c45d6762f80c"
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-ae91997e",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-ae91997e",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Working "
+     },
+     "messageId": "chatcmpl-ae91997e",
+     "_meta": {
+      "goose": {
+       "created": 1798057695,
+       "messageId": "chatcmpl-ae91997e",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "on "
+     },
+     "messageId": "chatcmpl-ae91997e",
+     "_meta": {
+      "goose": {
+       "created": 1798057696,
+       "messageId": "chatcmpl-ae91997e",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "it "
+     },
+     "messageId": "chatcmpl-ae91997e",
+     "_meta": {
+      "goose": {
+       "created": 1798057696,
+       "messageId": "chatcmpl-ae91997e",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "wait": "_goose/unstable/session/steer",
+    "reply": {
+     "runId": "run_cfd2d346-9d9b-4a38-85b1-c45d6762f80c",
+     "messageId": "steer_d3b2918d-ba91-409c-9405-6bf5d9b931f4"
+    },
+    "then": []
+   },
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "queuedSteer": {
+        "messageId": "steer_d3b2918d-ba91-409c-9405-6bf5d9b931f4",
+        "runId": "run_cfd2d346-9d9b-4a38-85b1-c45d6762f80c"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "slowly. Working "
+     },
+     "messageId": "chatcmpl-ae91997e",
+     "_meta": {
+      "goose": {
+       "created": 1798057696,
+       "messageId": "chatcmpl-ae91997e",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "on it "
+     },
+     "messageId": "chatcmpl-ae91997e",
+     "_meta": {
+      "goose": {
+       "created": 1798057696,
+       "messageId": "chatcmpl-ae91997e",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "slowly. Working on "
+     },
+     "messageId": "chatcmpl-ae91997e",
+     "_meta": {
+      "goose": {
+       "created": 1798057697,
+       "messageId": "chatcmpl-ae91997e",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "it slowly. Working "
+     },
+     "messageId": "chatcmpl-ae91997e",
+     "_meta": {
+      "goose": {
+       "created": 1798057697,
+       "messageId": "chatcmpl-ae91997e",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "on "
+     },
+     "messageId": "chatcmpl-ae91997e",
+     "_meta": {
+      "goose": {
+       "created": 1798057697,
+       "messageId": "chatcmpl-ae91997e",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "it slowly. "
+     },
+     "messageId": "chatcmpl-ae91997e",
+     "_meta": {
+      "goose": {
+       "created": 1798057698,
+       "messageId": "chatcmpl-ae91997e",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Working on "
+     },
+     "messageId": "chatcmpl-ae91997e",
+     "_meta": {
+      "goose": {
+       "created": 1798057698,
+       "messageId": "chatcmpl-ae91997e",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "it slowly. "
+     },
+     "messageId": "chatcmpl-ae91997e",
+     "_meta": {
+      "goose": {
+       "created": 1798057698,
+       "messageId": "chatcmpl-ae91997e",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Working on "
+     },
+     "messageId": "chatcmpl-ae91997e",
+     "_meta": {
+      "goose": {
+       "created": 1798057699,
+       "messageId": "chatcmpl-ae91997e",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "it slowly. "
+     },
+     "messageId": "chatcmpl-ae91997e",
+     "_meta": {
+      "goose": {
+       "created": 1798057699,
+       "messageId": "chatcmpl-ae91997e",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Working on "
+     },
+     "messageId": "chatcmpl-ae91997e",
+     "_meta": {
+      "goose": {
+       "created": 1798057699,
+       "messageId": "chatcmpl-ae91997e",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "it slowly. "
+     },
+     "messageId": "chatcmpl-ae91997e",
+     "_meta": {
+      "goose": {
+       "created": 1798057700,
+       "messageId": "chatcmpl-ae91997e",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Working on "
+     },
+     "messageId": "chatcmpl-ae91997e",
+     "_meta": {
+      "goose": {
+       "created": 1798057700,
+       "messageId": "chatcmpl-ae91997e",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "it slowly. "
+     },
+     "messageId": "chatcmpl-ae91997e",
+     "_meta": {
+      "goose": {
+       "created": 1798057700,
+       "messageId": "chatcmpl-ae91997e",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "user_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "ADDED_WORDS for you"
+     },
+     "messageId": "steer_d3b2918d-ba91-409c-9405-6bf5d9b931f4",
+     "_meta": {
+      "goose": {
+       "created": 1798057696,
+       "messageId": "steer_d3b2918d-ba91-409c-9405-6bf5d9b931f4",
+       "steer": true
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-f7e5f7a4",
+     "_meta": {
+      "goose": {
+       "created": 1798057701,
+       "messageId": "chatcmpl-f7e5f7a4",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "The added "
+     },
+     "messageId": "chatcmpl-f7e5f7a4",
+     "_meta": {
+      "goose": {
+       "created": 1798057701,
+       "messageId": "chatcmpl-f7e5f7a4",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "words arrived."
+     },
+     "messageId": "chatcmpl-f7e5f7a4",
+     "_meta": {
+      "goose": {
+       "created": 1798057701,
+       "messageId": "chatcmpl-f7e5f7a4",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": null
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "totalTokens": 1220,
+      "inputTokens": 1200,
+      "outputTokens": 20
+     }
+    }
+   }
+  ],
+  "WAVE2_A_SUBAGENT": [
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": "run_4315a868-d653-499d-aac4-38225529f89a"
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-731f9d66",
+     "_meta": {
+      "goose": {
+       "created": 1798057701,
+       "messageId": "chatcmpl-731f9d66",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call",
+     "toolCallId": "call_502d12cd",
+     "title": "delegate",
+     "rawInput": {
+      "instructions": "Run `rm -rf ./gone`"
+     },
+     "_meta": {
+      "goose": {
+       "toolCall": {
+        "toolName": "delegate",
+        "extensionName": "summon"
+       },
+       "created": 1798057701,
+       "messageId": "chatcmpl-731f9d66",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "ask": "session/request_permission",
+    "params": {
+     "sessionId": "{session}",
+     "toolCall": {
+      "toolCallId": "call_502d12cd",
+      "kind": "other",
+      "status": "pending",
+      "title": "delegate",
+      "rawInput": {
+       "instructions": "Run `rm -rf ./gone`"
+      }
+     },
+     "options": [
+      {
+       "optionId": "allow_always",
+       "name": "allow_always",
+       "kind": "allow_always"
+      },
+      {
+       "optionId": "allow_once",
+       "name": "allow_once",
+       "kind": "allow_once"
+      },
+      {
+       "optionId": "reject_once",
+       "name": "reject_once",
+       "kind": "reject_once"
+      },
+      {
+       "optionId": "reject_always",
+       "name": "reject_always",
+       "kind": "reject_always"
+      }
+     ]
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "call_502d12cd",
+     "status": "completed",
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "Delegated to subagent 20261223_2"
+       }
+      }
+     ],
+     "_meta": {
+      "goose": {
+       "subagentSessionId": "20261223_2"
+      }
+     }
+    }
+   },
+   {
+    "ask": "session/request_permission",
+    "params": {
+     "sessionId": "{session}",
+     "toolCall": {
+      "toolCallId": "71ebf15e-77bc-4096-925d-f643320adcdd",
+      "kind": "other",
+      "status": "pending",
+      "title": "shell · rm -rf ./gone",
+      "rawInput": {
+       "command": "rm -rf ./gone"
+      }
+     },
+     "options": [
+      {
+       "optionId": "allow_always",
+       "name": "allow_always",
+       "kind": "allow_always"
+      },
+      {
+       "optionId": "allow_once",
+       "name": "allow_once",
+       "kind": "allow_once"
+      },
+      {
+       "optionId": "reject_once",
+       "name": "reject_once",
+       "kind": "reject_once"
+      },
+      {
+       "optionId": "reject_always",
+       "name": "reject_always",
+       "kind": "reject_always"
+      }
+     ]
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-50cb6c94",
+     "_meta": {
+      "goose": {
+       "created": 1798057701,
+       "messageId": "chatcmpl-50cb6c94",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Here is "
+     },
+     "messageId": "chatcmpl-50cb6c94",
+     "_meta": {
+      "goose": {
+       "created": 1798057701,
+       "messageId": "chatcmpl-50cb6c94",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "a short "
+     },
+     "messageId": "chatcmpl-50cb6c94",
+     "_meta": {
+      "goose": {
+       "created": 1798057701,
+       "messageId": "chatcmpl-50cb6c94",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "answer."
+     },
+     "messageId": "chatcmpl-50cb6c94",
+     "_meta": {
+      "goose": {
+       "created": 1798057701,
+       "messageId": "chatcmpl-50cb6c94",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": null
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "totalTokens": 1220,
+      "inputTokens": 1200,
+      "outputTokens": 20
+     }
+    }
+   }
+  ],
+  "Count": [
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": "run_10f05afa-d466-4632-9d01-14a2937d75d5"
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-eb03f9eb",
+     "_meta": {
+      "goose": {
+       "created": 1798057701,
+       "messageId": "chatcmpl-eb03f9eb",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "One, "
+     },
+     "messageId": "chatcmpl-eb03f9eb",
+     "_meta": {
+      "goose": {
+       "created": 1798057701,
+       "messageId": "chatcmpl-eb03f9eb",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "two, "
+     },
+     "messageId": "chatcmpl-eb03f9eb",
+     "_meta": {
+      "goose": {
+       "created": 1798057701,
+       "messageId": "chatcmpl-eb03f9eb",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "wait": "session/cancel"
+   },
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": null
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "result": {
+     "stopReason": "cancelled",
+     "usage": {
+      "totalTokens": 1220,
+      "inputTokens": 1200,
+      "outputTokens": 20
+     }
+    }
+   }
+  ],
+  "Hello": [
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": "run_b3adb78a-d8b2-4847-911e-b68446de6187"
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-dbed88cb",
+     "_meta": {
+      "goose": {
+       "created": 1798057703,
+       "messageId": "chatcmpl-dbed88cb",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Here is "
+     },
+     "messageId": "chatcmpl-dbed88cb",
+     "_meta": {
+      "goose": {
+       "created": 1798057703,
+       "messageId": "chatcmpl-dbed88cb",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "a short "
+     },
+     "messageId": "chatcmpl-dbed88cb",
+     "_meta": {
+      "goose": {
+       "created": 1798057703,
+       "messageId": "chatcmpl-dbed88cb",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "answer."
+     },
+     "messageId": "chatcmpl-dbed88cb",
+     "_meta": {
+      "goose": {
+       "created": 1798057703,
+       "messageId": "chatcmpl-dbed88cb",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "session_info_update",
+     "_meta": {
+      "goose": {
+       "activeRunId": null
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "totalTokens": 1220,
+      "inputTokens": 1200,
+      "outputTokens": 20
+     }
+    }
+   }
+  ]
+ },
+ "options": {},
+ "list": {
+  "sessions": [
+   {
+    "sessionId": "{session}",
+    "cwd": "{cwd}",
+    "title": "The garden",
+    "updatedAt": "2026-12-23T20:28:21+00:00",
+    "_meta": {
+     "messageCount": 41,
+     "createdAt": "2026-12-23T20:28:14Z",
+     "lastMessageAt": "2026-12-23T20:28:21Z",
+     "userSetName": true,
+     "sessionType": "acp",
+     "hasRecipe": false,
+     "providerId": "fake",
+     "modelId": "fake-claude"
+    }
+   }
+  ]
+ },
+ "load": [
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "WAVE2_A_FILE_CHANGE"
+    },
+    "messageId": "msg_75e438fb-ff2a-431d-b4fd-26e2f79f3d74",
+    "_meta": {
+     "goose": {
+      "created": 1798057694,
+      "messageId": "msg_75e438fb-ff2a-431d-b4fd-26e2f79f3d74"
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "I am thinking about it."
+    },
+    "messageId": "chatcmpl-4c43d38b",
+    "_meta": {
+     "goose": {
+      "created": 1798057694,
+      "messageId": "chatcmpl-4c43d38b",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "call_59caa91c",
+    "title": "write · {cwd}/notes.md",
+    "rawInput": {
+     "path": "{cwd}/notes.md",
+     "content": "A line the agent added.\n"
+    },
+    "_meta": {
+     "goose": {
+      "toolCall": {
+       "toolName": "write",
+       "extensionName": "developer"
+      },
+      "created": 1798057694,
+      "messageId": "chatcmpl-4c43d38b",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "call_59caa91c",
+    "status": "completed",
+    "content": [
+     {
+      "type": "content",
+      "content": {
+       "type": "text",
+       "text": "Created {cwd}/notes.md (1 lines)"
+      }
+     }
+    ],
+    "locations": [
+     {
+      "path": "{cwd}/notes.md",
+      "line": 1
+     }
+    ],
+    "_meta": {
+     "goose": {
+      "created": 1798057694,
+      "messageId": "msg_2a94abfe-3f6a-458d-84fb-30e3366ae575"
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "I am thinking about it."
+    },
+    "messageId": "chatcmpl-9aa4d5d5",
+    "_meta": {
+     "goose": {
+      "created": 1798057694,
+      "messageId": "chatcmpl-9aa4d5d5",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Added a line to notes.md."
+    },
+    "messageId": "chatcmpl-9aa4d5d5",
+    "_meta": {
+     "goose": {
+      "created": 1798057694,
+      "messageId": "chatcmpl-9aa4d5d5",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "WAVE2_A_FILE_APPROVAL"
+    },
+    "messageId": "msg_4bd39dc7-750a-4808-a1ab-cee2cb3561ad",
+    "_meta": {
+     "goose": {
+      "created": 1798057694,
+      "messageId": "msg_4bd39dc7-750a-4808-a1ab-cee2cb3561ad"
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "I am thinking about it."
+    },
+    "messageId": "chatcmpl-5959b312",
+    "_meta": {
+     "goose": {
+      "created": 1798057694,
+      "messageId": "chatcmpl-5959b312",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "call_ca9257a7",
+    "title": "write · {cwd}/asked.md",
+    "rawInput": {
+     "path": "{cwd}/asked.md",
+     "content": "A line the agent asked about.\n"
+    },
+    "_meta": {
+     "goose": {
+      "toolCall": {
+       "toolName": "write",
+       "extensionName": "developer"
+      },
+      "created": 1798057694,
+      "messageId": "chatcmpl-5959b312",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "call_ca9257a7",
+    "status": "completed",
+    "content": [
+     {
+      "type": "content",
+      "content": {
+       "type": "text",
+       "text": "Created {cwd}/asked.md (1 lines)"
+      }
+     }
+    ],
+    "locations": [
+     {
+      "path": "{cwd}/asked.md",
+      "line": 1
+     }
+    ],
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "msg_47313c76-4185-410f-b44a-3f4f69a32ade"
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "I am thinking about it."
+    },
+    "messageId": "chatcmpl-e5919835",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "chatcmpl-e5919835",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Done."
+    },
+    "messageId": "chatcmpl-e5919835",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "chatcmpl-e5919835",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Run `rm -rf ./gone`"
+    },
+    "messageId": "msg_459cb9c4-db28-4058-b7df-e837d362c82e",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "msg_459cb9c4-db28-4058-b7df-e837d362c82e"
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "I am thinking about it."
+    },
+    "messageId": "chatcmpl-624a7194",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "chatcmpl-624a7194",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "call_44f915e4",
+    "title": "shell · rm -rf ./gone",
+    "rawInput": {
+     "command": "rm -rf ./gone"
+    },
+    "_meta": {
+     "goose": {
+      "toolCall": {
+       "toolName": "shell",
+       "extensionName": "developer"
+      },
+      "created": 1798057695,
+      "messageId": "chatcmpl-624a7194",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "call_44f915e4",
+    "status": "completed",
+    "content": [
+     {
+      "type": "content",
+      "content": {
+       "type": "text",
+       "text": "(no output)"
+      }
+     }
+    ],
+    "rawOutput": {
+     "stdout": "",
+     "stderr": "",
+     "exit_code": 0
+    },
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "msg_e66897d1-3a9b-4e5d-9dfb-fd731a8fb159"
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "I am thinking about it."
+    },
+    "messageId": "chatcmpl-50f055d1",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "chatcmpl-50f055d1",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Done."
+    },
+    "messageId": "chatcmpl-50f055d1",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "chatcmpl-50f055d1",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "WAVE2_A_COMMAND_OUTPUT"
+    },
+    "messageId": "msg_a3b550d8-4e74-4356-b7e3-6568b7c7ba22",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "msg_a3b550d8-4e74-4356-b7e3-6568b7c7ba22"
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "I am thinking about it."
+    },
+    "messageId": "chatcmpl-d8ad1fa6",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "chatcmpl-d8ad1fa6",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "call_f984c9e6",
+    "title": "shell · ls notes",
+    "rawInput": {
+     "command": "ls notes"
+    },
+    "_meta": {
+     "goose": {
+      "toolCall": {
+       "toolName": "shell",
+       "extensionName": "developer"
+      },
+      "created": 1798057695,
+      "messageId": "chatcmpl-d8ad1fa6",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "call_f984c9e6",
+    "status": "completed",
+    "content": [
+     {
+      "type": "content",
+      "content": {
+       "type": "text",
+       "text": "first.md\nsecond.md\nthird.md"
+      }
+     }
+    ],
+    "rawOutput": {
+     "stdout": "first.md\nsecond.md\nthird.md",
+     "stderr": "",
+     "exit_code": 0
+    },
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "msg_fbc2298d-41ae-4d32-a403-d8c68883426e"
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "I am thinking about it."
+    },
+    "messageId": "chatcmpl-902d2ee2",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "chatcmpl-902d2ee2",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Three notes."
+    },
+    "messageId": "chatcmpl-902d2ee2",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "chatcmpl-902d2ee2",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "WAVE2_AN_ORDER"
+    },
+    "messageId": "msg_689db870-bfc1-4c44-828c-1d24ee5b86cf",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "msg_689db870-bfc1-4c44-828c-1d24ee5b86cf"
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "I am thinking about it."
+    },
+    "messageId": "chatcmpl-c4ba7e33",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "chatcmpl-c4ba7e33",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Let me look first."
+    },
+    "messageId": "chatcmpl-c4ba7e33",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "chatcmpl-c4ba7e33",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "call_df22b707",
+    "title": "shell · ls notes",
+    "rawInput": {
+     "command": "ls notes"
+    },
+    "_meta": {
+     "goose": {
+      "toolCall": {
+       "toolName": "shell",
+       "extensionName": "developer"
+      },
+      "created": 1798057695,
+      "messageId": "chatcmpl-c4ba7e33",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "call_df22b707",
+    "status": "completed",
+    "content": [
+     {
+      "type": "content",
+      "content": {
+       "type": "text",
+       "text": "first.md\nsecond.md\nthird.md"
+      }
+     }
+    ],
+    "rawOutput": {
+     "stdout": "first.md\nsecond.md\nthird.md",
+     "stderr": "",
+     "exit_code": 0
+    },
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "msg_a460a7c7-4c79-43d8-b9c6-94edf4a51615"
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "I am thinking about it."
+    },
+    "messageId": "chatcmpl-6bdbfdaf",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "chatcmpl-6bdbfdaf",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "And three notes it is."
+    },
+    "messageId": "chatcmpl-6bdbfdaf",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "chatcmpl-6bdbfdaf",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "WAVE2_A_QUESTION"
+    },
+    "messageId": "msg_254e9b26-900f-4c4a-9e2c-c553464a884d",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "msg_254e9b26-900f-4c4a-9e2c-c553464a884d"
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "I am thinking about it."
+    },
+    "messageId": "chatcmpl-99fbe244",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "chatcmpl-99fbe244",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "call_e925e406",
+    "title": "asks: ask user",
+    "rawInput": {
+     "message": "Two questions about the notes",
+     "requestedSchema": {
+      "type": "object",
+      "required": [
+       "delivery",
+       "heading"
+      ],
+      "properties": {
+       "delivery": {
+        "type": "string",
+        "title": "Delivery",
+        "description": "How should the notes be delivered?",
+        "enum": [
+         "Summary",
+         "Transcript"
+        ]
+       },
+       "heading": {
+        "type": "string",
+        "title": "Heading",
+        "description": "What heading should the notes use?"
+       }
+      }
+     }
+    },
+    "_meta": {
+     "goose": {
+      "toolCall": {
+       "toolName": "asks__ask_user",
+       "extensionName": "asks"
+      },
+      "created": 1798057695,
+      "messageId": "chatcmpl-99fbe244",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "call_e925e406",
+    "status": "completed",
+    "content": [
+     {
+      "type": "content",
+      "content": {
+       "type": "text",
+       "text": "{\"action\": \"accept\", \"content\": {\"delivery\": \"Summary\", \"heading\": \"Meeting notes\"}}"
+      }
+     }
+    ],
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "msg_98a2415f-7b5a-4b5f-aa74-f6a4dc201710"
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "I am thinking about it."
+    },
+    "messageId": "chatcmpl-ced81d19",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "chatcmpl-ced81d19",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Both answers received."
+    },
+    "messageId": "chatcmpl-ced81d19",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "chatcmpl-ced81d19",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "WAVE2_A_STEER"
+    },
+    "messageId": "msg_617ee0d3-1a42-46e7-8055-08fcd597e791",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "msg_617ee0d3-1a42-46e7-8055-08fcd597e791"
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "I am thinking about it."
+    },
+    "messageId": "chatcmpl-ae91997e",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "chatcmpl-ae91997e",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. "
+    },
+    "messageId": "chatcmpl-ae91997e",
+    "_meta": {
+     "goose": {
+      "created": 1798057695,
+      "messageId": "chatcmpl-ae91997e",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "ADDED_WORDS for you"
+    },
+    "messageId": "steer_d3b2918d-ba91-409c-9405-6bf5d9b931f4",
+    "_meta": {
+     "goose": {
+      "created": 1798057696,
+      "messageId": "steer_d3b2918d-ba91-409c-9405-6bf5d9b931f4",
+      "steer": true
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "I am thinking about it."
+    },
+    "messageId": "chatcmpl-f7e5f7a4",
+    "_meta": {
+     "goose": {
+      "created": 1798057701,
+      "messageId": "chatcmpl-f7e5f7a4",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "The added words arrived."
+    },
+    "messageId": "chatcmpl-f7e5f7a4",
+    "_meta": {
+     "goose": {
+      "created": 1798057701,
+      "messageId": "chatcmpl-f7e5f7a4",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "WAVE2_A_SUBAGENT"
+    },
+    "messageId": "msg_fa32be84-cf3d-43b1-8fed-6a9f1d7fd7d0",
+    "_meta": {
+     "goose": {
+      "created": 1798057701,
+      "messageId": "msg_fa32be84-cf3d-43b1-8fed-6a9f1d7fd7d0"
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "I am thinking about it."
+    },
+    "messageId": "chatcmpl-731f9d66",
+    "_meta": {
+     "goose": {
+      "created": 1798057701,
+      "messageId": "chatcmpl-731f9d66",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "call_502d12cd",
+    "title": "delegate",
+    "rawInput": {
+     "instructions": "Run `rm -rf ./gone`"
+    },
+    "_meta": {
+     "goose": {
+      "toolCall": {
+       "toolName": "delegate",
+       "extensionName": "summon"
+      },
+      "created": 1798057701,
+      "messageId": "chatcmpl-731f9d66",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "call_502d12cd",
+    "status": "completed",
+    "content": [
+     {
+      "type": "content",
+      "content": {
+       "type": "text",
+       "text": "Delegated to subagent 20261223_2"
+      }
+     }
+    ],
+    "_meta": {
+     "goose": {
+      "subagentSessionId": "20261223_2",
+      "created": 1798057701,
+      "messageId": "msg_48de3525-3303-45b1-9d66-863236d169c4"
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "I am thinking about it."
+    },
+    "messageId": "chatcmpl-50cb6c94",
+    "_meta": {
+     "goose": {
+      "created": 1798057701,
+      "messageId": "chatcmpl-50cb6c94",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Here is a short answer."
+    },
+    "messageId": "chatcmpl-50cb6c94",
+    "_meta": {
+     "goose": {
+      "created": 1798057701,
+      "messageId": "chatcmpl-50cb6c94",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Count from one to thirty"
+    },
+    "messageId": "msg_ba1a3766-07cb-4d5f-8e6f-af880407feea",
+    "_meta": {
+     "goose": {
+      "created": 1798057701,
+      "messageId": "msg_ba1a3766-07cb-4d5f-8e6f-af880407feea"
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "I am thinking about it."
+    },
+    "messageId": "chatcmpl-eb03f9eb",
+    "_meta": {
+     "goose": {
+      "created": 1798057701,
+      "messageId": "chatcmpl-eb03f9eb",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "One, two, "
+    },
+    "messageId": "chatcmpl-eb03f9eb",
+    "_meta": {
+     "goose": {
+      "created": 1798057701,
+      "messageId": "chatcmpl-eb03f9eb",
+      "inference": {
+       "provider": "fake",
+       "requestedModel": "fake-claude"
+      }
+     }
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "usage_update",
+    "used": 1220,
+    "size": 128000
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "available_commands_update",
+    "availableCommands": [
+     {
+      "name": "prompts",
+      "description": "List available prompts, optionally filtered by extension",
+      "_meta": {
+       "commandType": "Builtin"
+      }
+     },
+     {
+      "name": "prompt",
+      "description": "Execute a prompt or show its info with --info",
+      "_meta": {
+       "commandType": "Builtin"
+      }
+     },
+     {
+      "name": "compact",
+      "description": "Compact the conversation history",
+      "_meta": {
+       "commandType": "Builtin"
+      }
+     },
+     {
+      "name": "clear",
+      "description": "Clear the conversation history",
+      "_meta": {
+       "commandType": "Builtin"
+      }
+     },
+     {
+      "name": "skills",
+      "description": "List installed skills and other available sources",
+      "_meta": {
+       "commandType": "Builtin"
+      }
+     },
+     {
+      "name": "doctor",
+      "description": "Check that your Goose setup is working",
+      "_meta": {
+       "commandType": "Builtin"
+      }
+     },
+     {
+      "name": "goal",
+      "description": "Set a goal the agent must satisfy before finishing, or clear with /goal off",
+      "_meta": {
+       "commandType": "Builtin"
+      }
+     },
+     {
+      "name": "grind",
+      "description": "Set a goal the agent pursues relentlessly until max_turns, or clear with /grind off",
+      "_meta": {
+       "commandType": "Builtin"
+      }
+     },
+     {
+      "name": "status",
+      "description": "Show session status: session ID, model, provider, mode, and token usage",
+      "_meta": {
+       "commandType": "Builtin"
+      }
+     },
+     {
+      "name": "planting",
+      "description": "When to plant what",
+      "_meta": {
+       "commandType": "Skill"
+      }
+     },
+     {
+      "name": "goose-doc-guide",
+      "description": "Reference goose documentation to create, configure, or explain goose-specific features like recipes, extensions, sessions, and providers. You MUST read the relevant goose docs before answering. You MUST NOT rely on training data or assumptions for any goose-specific fields, values, names, syntax, or commands.",
+      "_meta": {
+       "commandType": "Skill"
+      }
+     },
+     {
+      "name": "web-search",
+      "description": "Search the web and extract page content using DuckDuckGo (no API key required), Tavily, or SearXNG. Use whenever the task needs current information, facts not in training data, or content from a specific URL.",
+      "_meta": {
+       "commandType": "Skill"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "result": {
+    "modes": {
+     "currentModeId": "approve",
+     "availableModes": [
+      {
+       "id": "auto",
+       "name": "auto",
+       "description": "Automatically approve tool calls"
+      },
+      {
+       "id": "approve",
+       "name": "approve",
+       "description": "Ask before every tool call"
+      },
+      {
+       "id": "smart_approve",
+       "name": "smart_approve",
+       "description": "Ask only for sensitive tool calls"
+      }
+     ]
+    },
+    "configOptions": [
+     {
+      "id": "provider",
+      "name": "Provider",
+      "type": "select",
+      "currentValue": "fake",
+      "options": [
+       {
+        "value": "goose",
+        "name": "Goose (Default)"
+       },
+       {
+        "value": "aigateway",
+        "name": "AIgateway"
+       },
+       {
+        "value": "aihubmix",
+        "name": "AIHubMix"
+       },
+       {
+        "value": "aimlapi",
+        "name": "AI/ML API"
+       },
+       {
+        "value": "alibaba",
+        "name": "Alibaba (Qwen)"
+       },
+       {
+        "value": "amazeeai",
+        "name": "amazee.ai"
+       },
+       {
+        "value": "amp-acp",
+        "name": "Amp"
+       },
+       {
+        "value": "anthropic",
+        "name": "Anthropic"
+       },
+       {
+        "value": "atomic_chat",
+        "name": "Atomic Chat"
+       },
+       {
+        "value": "avian",
+        "name": "Avian"
+       },
+       {
+        "value": "aws_bedrock",
+        "name": "Amazon Bedrock"
+       },
+       {
+        "value": "azure_foundry",
+        "name": "Azure AI Foundry"
+       },
+       {
+        "value": "azure_openai",
+        "name": "Azure OpenAI"
+       },
+       {
+        "value": "celeris",
+        "name": "Celeris"
+       },
+       {
+        "value": "cerebras",
+        "name": "Cerebras"
+       },
+       {
+        "value": "chatgpt_codex",
+        "name": "ChatGPT Codex"
+       },
+       {
+        "value": "claude-acp",
+        "name": "Claude Code ACP"
+       },
+       {
+        "value": "claude-code",
+        "name": "Claude Code CLI"
+       },
+       {
+        "value": "codex",
+        "name": "OpenAI Codex CLI"
+       },
+       {
+        "value": "codex-acp",
+        "name": "Codex ACP"
+       },
+       {
+        "value": "copilot-acp",
+        "name": "GitHub Copilot CLI (ACP)"
+       },
+       {
+        "value": "cortecs",
+        "name": "Cortecs"
+       },
+       {
+        "value": "cursor-agent",
+        "name": "Cursor Agent"
+       },
+       {
+        "value": "custom_deepseek",
+        "name": "DeepSeek"
+       },
+       {
+        "value": "custom_tensorix",
+        "name": "Tensorix"
+       },
+       {
+        "value": "databricks",
+        "name": "Databricks"
+       },
+       {
+        "value": "databricks_v2",
+        "name": "Databricks AI Gateway"
+       },
+       {
+        "value": "empiriolabs",
+        "name": "EmpirioLabs AI"
+       },
+       {
+        "value": "eurouter",
+        "name": "EUrouter"
+       },
+       {
+        "value": "fake",
+        "name": "Fake"
+       },
+       {
+        "value": "fireworks-ai",
+        "name": "Fireworks AI"
+       },
+       {
+        "value": "friendli",
+        "name": "FriendliAI"
+       },
+       {
+        "value": "futurmix",
+        "name": "FuturMix"
+       },
+       {
+        "value": "gcp_vertex_ai",
+        "name": "GCP Vertex AI"
+       },
+       {
+        "value": "gemini-cli",
+        "name": "Gemini CLI"
+       },
+       {
+        "value": "gemini_oauth",
+        "name": "Gemini"
+       },
+       {
+        "value": "github_copilot",
+        "name": "GitHub Copilot"
+       },
+       {
+        "value": "gondola",
+        "name": "Gondola"
+       },
+       {
+        "value": "google",
+        "name": "Google Gemini (API Key)"
+       },
+       {
+        "value": "groq",
+        "name": "Groq"
+       },
+       {
+        "value": "huggingface",
+        "name": "Hugging Face"
+       },
+       {
+        "value": "iflytek",
+        "name": "iFlytek Spark"
+       },
+       {
+        "value": "iflytek_astron",
+        "name": "iFlytek Astron MaaS"
+       },
+       {
+        "value": "inception",
+        "name": "Inception"
+       },
+       {
+        "value": "ionet",
+        "name": "IO Intelligence"
+       },
+       {
+        "value": "kimi_code",
+        "name": "Kimi Code"
+       },
+       {
+        "value": "lemonade",
+        "name": "Lemonade"
+       },
+       {
+        "value": "litellm",
+        "name": "LiteLLM"
+       },
+       {
+        "value": "llama_swap",
+        "name": "Llama Swap"
+       },
+       {
+        "value": "llmman",
+        "name": "llmman"
+       },
+       {
+        "value": "lmstudio",
+        "name": "LM Studio"
+       },
+       {
+        "value": "local",
+        "name": "Local Inference"
+       },
+       {
+        "value": "lynkr",
+        "name": "Lynkr"
+       },
+       {
+        "value": "meta",
+        "name": "Meta"
+       },
+       {
+        "value": "minimax",
+        "name": "MiniMax"
+       },
+       {
+        "value": "mistral",
+        "name": "Mistral AI"
+       },
+       {
+        "value": "moonshot",
+        "name": "Moonshot"
+       },
+       {
+        "value": "muse_code",
+        "name": "Meta Muse Code"
+       },
+       {
+        "value": "nano-gpt",
+        "name": "NanoGPT"
+       },
+       {
+        "value": "nearai",
+        "name": "NEAR AI Cloud"
+       },
+       {
+        "value": "novita",
+        "name": "Novita AI"
+       },
+       {
+        "value": "nvidia",
+        "name": "NVIDIA"
+       },
+       {
+        "value": "ollama",
+        "name": "Ollama"
+       },
+       {
+        "value": "ollama_cloud",
+        "name": "Ollama Cloud"
+       },
+       {
+        "value": "omlx",
+        "name": "oMLX"
+       },
+       {
+        "value": "onysoft",
+        "name": "Onysoft AI Gateway"
+       },
+       {
+        "value": "openai",
+        "name": "OpenAI"
+       },
+       {
+        "value": "opencode_go",
+        "name": "OpenCode Go"
+       },
+       {
+        "value": "opencode_zen",
+        "name": "OpenCode Zen"
+       },
+       {
+        "value": "openrouter",
+        "name": "OpenRouter"
+       },
+       {
+        "value": "opper",
+        "name": "Opper"
+       },
+       {
+        "value": "orcarouter",
+        "name": "OrcaRouter"
+       },
+       {
+        "value": "ovhcloud",
+        "name": "OVHcloud"
+       },
+       {
+        "value": "perplexity",
+        "name": "Perplexity"
+       },
+       {
+        "value": "pi-acp",
+        "name": "Pi"
+       },
+       {
+        "value": "pleumrouter",
+        "name": "PleumRouter"
+       },
+       {
+        "value": "routerplex",
+        "name": "RouterPlex"
+       },
+       {
+        "value": "routstr",
+        "name": "Routstr"
+       },
+       {
+        "value": "sagemaker_tgi",
+        "name": "Amazon SageMaker TGI"
+       },
+       {
+        "value": "sakana",
+        "name": "Sakana AI"
+       },
+       {
+        "value": "saladcloud",
+        "name": "SaladCloud AI Gateway"
+       },
+       {
+        "value": "saygm",
+        "name": "SayGM"
+       },
+       {
+        "value": "scaleway",
+        "name": "Scaleway"
+       },
+       {
+        "value": "snowflake",
+        "name": "Snowflake"
+       },
+       {
+        "value": "tanzu_ai",
+        "name": "VMware Tanzu Platform"
+       },
+       {
+        "value": "tetrate",
+        "name": "Tetrate Agent Router Service"
+       },
+       {
+        "value": "together",
+        "name": "Together AI"
+       },
+       {
+        "value": "trustedrouter",
+        "name": "TrustedRouter"
+       },
+       {
+        "value": "venice",
+        "name": "Venice.ai"
+       },
+       {
+        "value": "vercel_ai_gateway",
+        "name": "Vercel AI Gateway"
+       },
+       {
+        "value": "xai",
+        "name": "xAI"
+       },
+       {
+        "value": "xai_oauth",
+        "name": "xAI (SuperGrok Subscription)"
+       },
+       {
+        "value": "zai",
+        "name": "Z.AI"
+       },
+       {
+        "value": "zai_coding_plan",
+        "name": "Z.AI Coding Plan"
+       },
+       {
+        "value": "zhipu",
+        "name": "Zhipu AI"
+       }
+      ]
+     },
+     {
+      "id": "mode",
+      "name": "Mode",
+      "category": "mode",
+      "type": "select",
+      "currentValue": "approve",
+      "options": [
+       {
+        "value": "auto",
+        "name": "auto",
+        "description": "Automatically approve tool calls"
+       },
+       {
+        "value": "approve",
+        "name": "approve",
+        "description": "Ask before every tool call"
+       },
+       {
+        "value": "smart_approve",
+        "name": "smart_approve",
+        "description": "Ask only for sensitive tool calls"
+       }
+      ]
+     },
+     {
+      "id": "model",
+      "name": "Model",
+      "category": "model",
+      "type": "select",
+      "currentValue": "fake-claude",
+      "options": [
+       {
+        "value": "fake-claude",
+        "name": "fake-claude"
+       },
+       {
+        "value": "fake-2",
+        "name": "fake-2"
+       }
+      ]
+     },
+     {
+      "id": "thinking_effort",
+      "name": "Thinking effort",
+      "description": "Controls reasoning effort for models that support extended thinking.",
+      "category": "thought_level",
+      "type": "select",
+      "currentValue": "off",
+      "options": [
+       {
+        "value": "off",
+        "name": "off"
+       },
+       {
+        "value": "low",
+        "name": "low"
+       },
+       {
+        "value": "medium",
+        "name": "medium"
+       },
+       {
+        "value": "high",
+        "name": "high"
+       },
+       {
+        "value": "max",
+        "name": "max"
+       }
+      ]
+     }
+    ],
+    "_meta": {
+     "extensionResults": [
+      {
+       "name": "asks",
+       "success": true
+      },
+      {
+       "name": "analyze",
+       "success": true
+      },
+      {
+       "name": "tom",
+       "success": true
+      },
+      {
+       "name": "summon",
+       "success": true
+      },
+      {
+       "name": "Extension Manager",
+       "success": true
+      },
+      {
+       "name": "apps",
+       "success": true
+      },
+      {
+       "name": "developer",
+       "success": true
+      }
+     ],
+     "workingDir": "{cwd}"
+    }
+   }
+  }
+ ],
+ "chats": {
+  "20261223_2": [
+   {
+    "update": {
+     "sessionUpdate": "user_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Subagent ID: 20261223_2\n\nRun `rm -rf ./gone`"
+     },
+     "messageId": "msg_20261223_2_af3e14de-80b8-4789-919d-b2151378f20b",
+     "_meta": {
+      "goose": {
+       "created": 1798057701,
+       "messageId": "msg_20261223_2_af3e14de-80b8-4789-919d-b2151378f20b"
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-71148669",
+     "_meta": {
+      "goose": {
+       "created": 1798057701,
+       "messageId": "chatcmpl-71148669",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call",
+     "toolCallId": "call_76841500",
+     "title": "shell · rm -rf ./gone",
+     "rawInput": {
+      "command": "rm -rf ./gone"
+     },
+     "_meta": {
+      "goose": {
+       "toolCall": {
+        "toolName": "shell",
+        "extensionName": "developer"
+       },
+       "created": 1798057701,
+       "messageId": "chatcmpl-71148669",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "call_76841500",
+     "status": "completed",
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "(no output)"
+       }
+      }
+     ],
+     "rawOutput": {
+      "stdout": "",
+      "stderr": "",
+      "exit_code": 0
+     },
+     "_meta": {
+      "goose": {
+       "created": 1798057701,
+       "messageId": "msg_f3e8b389-8831-4c97-8959-ec1997a8ebbc"
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "I am thinking about it."
+     },
+     "messageId": "chatcmpl-d3239b7f",
+     "_meta": {
+      "goose": {
+       "created": 1798057701,
+       "messageId": "chatcmpl-d3239b7f",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call",
+     "toolCallId": "call_d6d4570d",
+     "title": "final output",
+     "rawInput": {
+      "summary": "The helper is done."
+     },
+     "_meta": {
+      "goose": {
+       "toolCall": {
+        "toolName": "final_output"
+       },
+       "created": 1798057701,
+       "messageId": "chatcmpl-d3239b7f",
+       "inference": {
+        "provider": "fake",
+        "requestedModel": "fake-claude"
+       }
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "call_d6d4570d",
+     "status": "completed",
+     "content": [],
+     "_meta": {
+      "goose": {
+       "created": 1798057701,
+       "messageId": "msg_60563974-8638-483a-8ff9-ccc29f1694db"
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "{\"summary\":\"The helper is done.\"}"
+     },
+     "messageId": "msg_4cd4d9b1-5626-4631-9318-dfe1598c0003",
+     "_meta": {
+      "goose": {
+       "created": 1798057701,
+       "messageId": "msg_4cd4d9b1-5626-4631-9318-dfe1598c0003"
+      }
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 128000
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "available_commands_update",
+     "availableCommands": [
+      {
+       "name": "prompts",
+       "description": "List available prompts, optionally filtered by extension",
+       "_meta": {
+        "commandType": "Builtin"
+       }
+      },
+      {
+       "name": "prompt",
+       "description": "Execute a prompt or show its info with --info",
+       "_meta": {
+        "commandType": "Builtin"
+       }
+      },
+      {
+       "name": "compact",
+       "description": "Compact the conversation history",
+       "_meta": {
+        "commandType": "Builtin"
+       }
+      },
+      {
+       "name": "clear",
+       "description": "Clear the conversation history",
+       "_meta": {
+        "commandType": "Builtin"
+       }
+      },
+      {
+       "name": "skills",
+       "description": "List installed skills and other available sources",
+       "_meta": {
+        "commandType": "Builtin"
+       }
+      },
+      {
+       "name": "doctor",
+       "description": "Check that your Goose setup is working",
+       "_meta": {
+        "commandType": "Builtin"
+       }
+      },
+      {
+       "name": "goal",
+       "description": "Set a goal the agent must satisfy before finishing, or clear with /goal off",
+       "_meta": {
+        "commandType": "Builtin"
+       }
+      },
+      {
+       "name": "grind",
+       "description": "Set a goal the agent pursues relentlessly until max_turns, or clear with /grind off",
+       "_meta": {
+        "commandType": "Builtin"
+       }
+      },
+      {
+       "name": "status",
+       "description": "Show session status: session ID, model, provider, mode, and token usage",
+       "_meta": {
+        "commandType": "Builtin"
+       }
+      },
+      {
+       "name": "planting",
+       "description": "When to plant what",
+       "_meta": {
+        "commandType": "Skill"
+       }
+      },
+      {
+       "name": "goose-doc-guide",
+       "description": "Reference goose documentation to create, configure, or explain goose-specific features like recipes, extensions, sessions, and providers. You MUST read the relevant goose docs before answering. You MUST NOT rely on training data or assumptions for any goose-specific fields, values, names, syntax, or commands.",
+       "_meta": {
+        "commandType": "Skill"
+       }
+      },
+      {
+       "name": "web-search",
+       "description": "Search the web and extract page content using DuckDuckGo (no API key required), Tavily, or SearXNG. Use whenever the task needs current information, facts not in training data, or content from a specific URL.",
+       "_meta": {
+        "commandType": "Skill"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "result": {
+     "modes": {
+      "currentModeId": "approve",
+      "availableModes": [
+       {
+        "id": "auto",
+        "name": "auto",
+        "description": "Automatically approve tool calls"
+       },
+       {
+        "id": "approve",
+        "name": "approve",
+        "description": "Ask before every tool call"
+       },
+       {
+        "id": "smart_approve",
+        "name": "smart_approve",
+        "description": "Ask only for sensitive tool calls"
+       }
+      ]
+     },
+     "configOptions": [
+      {
+       "id": "provider",
+       "name": "Provider",
+       "type": "select",
+       "currentValue": "fake",
+       "options": [
+        {
+         "value": "goose",
+         "name": "Goose (Default)"
+        },
+        {
+         "value": "aigateway",
+         "name": "AIgateway"
+        },
+        {
+         "value": "aihubmix",
+         "name": "AIHubMix"
+        },
+        {
+         "value": "aimlapi",
+         "name": "AI/ML API"
+        },
+        {
+         "value": "alibaba",
+         "name": "Alibaba (Qwen)"
+        },
+        {
+         "value": "amazeeai",
+         "name": "amazee.ai"
+        },
+        {
+         "value": "amp-acp",
+         "name": "Amp"
+        },
+        {
+         "value": "anthropic",
+         "name": "Anthropic"
+        },
+        {
+         "value": "atomic_chat",
+         "name": "Atomic Chat"
+        },
+        {
+         "value": "avian",
+         "name": "Avian"
+        },
+        {
+         "value": "aws_bedrock",
+         "name": "Amazon Bedrock"
+        },
+        {
+         "value": "azure_foundry",
+         "name": "Azure AI Foundry"
+        },
+        {
+         "value": "azure_openai",
+         "name": "Azure OpenAI"
+        },
+        {
+         "value": "celeris",
+         "name": "Celeris"
+        },
+        {
+         "value": "cerebras",
+         "name": "Cerebras"
+        },
+        {
+         "value": "chatgpt_codex",
+         "name": "ChatGPT Codex"
+        },
+        {
+         "value": "claude-acp",
+         "name": "Claude Code ACP"
+        },
+        {
+         "value": "claude-code",
+         "name": "Claude Code CLI"
+        },
+        {
+         "value": "codex",
+         "name": "OpenAI Codex CLI"
+        },
+        {
+         "value": "codex-acp",
+         "name": "Codex ACP"
+        },
+        {
+         "value": "copilot-acp",
+         "name": "GitHub Copilot CLI (ACP)"
+        },
+        {
+         "value": "cortecs",
+         "name": "Cortecs"
+        },
+        {
+         "value": "cursor-agent",
+         "name": "Cursor Agent"
+        },
+        {
+         "value": "custom_deepseek",
+         "name": "DeepSeek"
+        },
+        {
+         "value": "custom_tensorix",
+         "name": "Tensorix"
+        },
+        {
+         "value": "databricks",
+         "name": "Databricks"
+        },
+        {
+         "value": "databricks_v2",
+         "name": "Databricks AI Gateway"
+        },
+        {
+         "value": "empiriolabs",
+         "name": "EmpirioLabs AI"
+        },
+        {
+         "value": "eurouter",
+         "name": "EUrouter"
+        },
+        {
+         "value": "fake",
+         "name": "Fake"
+        },
+        {
+         "value": "fireworks-ai",
+         "name": "Fireworks AI"
+        },
+        {
+         "value": "friendli",
+         "name": "FriendliAI"
+        },
+        {
+         "value": "futurmix",
+         "name": "FuturMix"
+        },
+        {
+         "value": "gcp_vertex_ai",
+         "name": "GCP Vertex AI"
+        },
+        {
+         "value": "gemini-cli",
+         "name": "Gemini CLI"
+        },
+        {
+         "value": "gemini_oauth",
+         "name": "Gemini"
+        },
+        {
+         "value": "github_copilot",
+         "name": "GitHub Copilot"
+        },
+        {
+         "value": "gondola",
+         "name": "Gondola"
+        },
+        {
+         "value": "google",
+         "name": "Google Gemini (API Key)"
+        },
+        {
+         "value": "groq",
+         "name": "Groq"
+        },
+        {
+         "value": "huggingface",
+         "name": "Hugging Face"
+        },
+        {
+         "value": "iflytek",
+         "name": "iFlytek Spark"
+        },
+        {
+         "value": "iflytek_astron",
+         "name": "iFlytek Astron MaaS"
+        },
+        {
+         "value": "inception",
+         "name": "Inception"
+        },
+        {
+         "value": "ionet",
+         "name": "IO Intelligence"
+        },
+        {
+         "value": "kimi_code",
+         "name": "Kimi Code"
+        },
+        {
+         "value": "lemonade",
+         "name": "Lemonade"
+        },
+        {
+         "value": "litellm",
+         "name": "LiteLLM"
+        },
+        {
+         "value": "llama_swap",
+         "name": "Llama Swap"
+        },
+        {
+         "value": "llmman",
+         "name": "llmman"
+        },
+        {
+         "value": "lmstudio",
+         "name": "LM Studio"
+        },
+        {
+         "value": "local",
+         "name": "Local Inference"
+        },
+        {
+         "value": "lynkr",
+         "name": "Lynkr"
+        },
+        {
+         "value": "meta",
+         "name": "Meta"
+        },
+        {
+         "value": "minimax",
+         "name": "MiniMax"
+        },
+        {
+         "value": "mistral",
+         "name": "Mistral AI"
+        },
+        {
+         "value": "moonshot",
+         "name": "Moonshot"
+        },
+        {
+         "value": "muse_code",
+         "name": "Meta Muse Code"
+        },
+        {
+         "value": "nano-gpt",
+         "name": "NanoGPT"
+        },
+        {
+         "value": "nearai",
+         "name": "NEAR AI Cloud"
+        },
+        {
+         "value": "novita",
+         "name": "Novita AI"
+        },
+        {
+         "value": "nvidia",
+         "name": "NVIDIA"
+        },
+        {
+         "value": "ollama",
+         "name": "Ollama"
+        },
+        {
+         "value": "ollama_cloud",
+         "name": "Ollama Cloud"
+        },
+        {
+         "value": "omlx",
+         "name": "oMLX"
+        },
+        {
+         "value": "onysoft",
+         "name": "Onysoft AI Gateway"
+        },
+        {
+         "value": "openai",
+         "name": "OpenAI"
+        },
+        {
+         "value": "opencode_go",
+         "name": "OpenCode Go"
+        },
+        {
+         "value": "opencode_zen",
+         "name": "OpenCode Zen"
+        },
+        {
+         "value": "openrouter",
+         "name": "OpenRouter"
+        },
+        {
+         "value": "opper",
+         "name": "Opper"
+        },
+        {
+         "value": "orcarouter",
+         "name": "OrcaRouter"
+        },
+        {
+         "value": "ovhcloud",
+         "name": "OVHcloud"
+        },
+        {
+         "value": "perplexity",
+         "name": "Perplexity"
+        },
+        {
+         "value": "pi-acp",
+         "name": "Pi"
+        },
+        {
+         "value": "pleumrouter",
+         "name": "PleumRouter"
+        },
+        {
+         "value": "routerplex",
+         "name": "RouterPlex"
+        },
+        {
+         "value": "routstr",
+         "name": "Routstr"
+        },
+        {
+         "value": "sagemaker_tgi",
+         "name": "Amazon SageMaker TGI"
+        },
+        {
+         "value": "sakana",
+         "name": "Sakana AI"
+        },
+        {
+         "value": "saladcloud",
+         "name": "SaladCloud AI Gateway"
+        },
+        {
+         "value": "saygm",
+         "name": "SayGM"
+        },
+        {
+         "value": "scaleway",
+         "name": "Scaleway"
+        },
+        {
+         "value": "snowflake",
+         "name": "Snowflake"
+        },
+        {
+         "value": "tanzu_ai",
+         "name": "VMware Tanzu Platform"
+        },
+        {
+         "value": "tetrate",
+         "name": "Tetrate Agent Router Service"
+        },
+        {
+         "value": "together",
+         "name": "Together AI"
+        },
+        {
+         "value": "trustedrouter",
+         "name": "TrustedRouter"
+        },
+        {
+         "value": "venice",
+         "name": "Venice.ai"
+        },
+        {
+         "value": "vercel_ai_gateway",
+         "name": "Vercel AI Gateway"
+        },
+        {
+         "value": "xai",
+         "name": "xAI"
+        },
+        {
+         "value": "xai_oauth",
+         "name": "xAI (SuperGrok Subscription)"
+        },
+        {
+         "value": "zai",
+         "name": "Z.AI"
+        },
+        {
+         "value": "zai_coding_plan",
+         "name": "Z.AI Coding Plan"
+        },
+        {
+         "value": "zhipu",
+         "name": "Zhipu AI"
+        }
+       ]
+      },
+      {
+       "id": "mode",
+       "name": "Mode",
+       "category": "mode",
+       "type": "select",
+       "currentValue": "approve",
+       "options": [
+        {
+         "value": "auto",
+         "name": "auto",
+         "description": "Automatically approve tool calls"
+        },
+        {
+         "value": "approve",
+         "name": "approve",
+         "description": "Ask before every tool call"
+        },
+        {
+         "value": "smart_approve",
+         "name": "smart_approve",
+         "description": "Ask only for sensitive tool calls"
+        }
+       ]
+      },
+      {
+       "id": "model",
+       "name": "Model",
+       "category": "model",
+       "type": "select",
+       "currentValue": "fake-claude",
+       "options": [
+        {
+         "value": "fake-claude",
+         "name": "fake-claude"
+        },
+        {
+         "value": "fake-2",
+         "name": "fake-2"
+        }
+       ]
+      },
+      {
+       "id": "thinking_effort",
+       "name": "Thinking effort",
+       "description": "Controls reasoning effort for models that support extended thinking.",
+       "category": "thought_level",
+       "type": "select",
+       "currentValue": "off",
+       "options": [
+        {
+         "value": "off",
+         "name": "off"
+        },
+        {
+         "value": "low",
+         "name": "low"
+        },
+        {
+         "value": "medium",
+         "name": "medium"
+        },
+        {
+         "value": "high",
+         "name": "high"
+        },
+        {
+         "value": "max",
+         "name": "max"
+        }
+       ]
+      }
+     ],
+     "_meta": {
+      "recipe": {
+       "version": "1.0.0",
+       "title": "Delegated Task",
+       "description": "Ad-hoc delegated task",
+       "prompt": "Run `rm -rf ./gone`",
+       "settings": {
+        "max_turns": 1000
+       },
+       "response": {
+        "json_schema": {
+         "type": "object",
+         "properties": {
+          "summary": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "summary"
+         ]
+        }
+       }
+      },
+      "extensionResults": [
+       {
+        "name": "asks",
+        "success": true
+       },
+       {
+        "name": "analyze",
+        "success": true
+       },
+       {
+        "name": "tom",
+        "success": true
+       },
+       {
+        "name": "summon",
+        "success": true
+       },
+       {
+        "name": "Extension Manager",
+        "success": true
+       },
+       {
+        "name": "apps",
+        "success": true
+       },
+       {
+        "name": "developer",
+        "success": true
+       }
+      ],
+      "workingDir": "{cwd}"
+     }
+    }
+   }
+  ]
+ },
+ "own": {
+  "_goose/unstable/session/steer": {
+   "answers": [
+    {
+     "params": {
+      "sessionId": "{session}",
+      "prompt": [
+       {
+        "type": "text",
+        "text": "ADDED_WORDS for you"
+       }
+      ],
+      "expectedRunId": "run_cfd2d346-9d9b-4a38-85b1-c45d6762f80c"
+     },
+     "result": {
+      "runId": "run_cfd2d346-9d9b-4a38-85b1-c45d6762f80c",
+      "messageId": "steer_d3b2918d-ba91-409c-9405-6bf5d9b931f4"
+     }
+    }
+   ],
+   "asked": {
+    "error": {
+     "code": -32602,
+     "message": "Invalid params",
+     "data": "missing field `sessionId`"
+    }
+   }
+  },
+  "_goose/unstable/session/rename": {
+   "answers": [
+    {
+     "params": {
+      "sessionId": "{session}",
+      "title": "The garden"
+     },
+     "result": {}
+    }
+   ],
+   "asked": {
+    "error": {
+     "code": -32602,
+     "message": "Invalid params",
+     "data": "missing field `sessionId`"
+    }
+   }
+  },
+  "_goose/unstable/session/archive": {
+   "answers": [
+    {
+     "params": {
+      "sessionId": "{session}"
+     },
+     "result": {}
+    }
+   ],
+   "asked": {
+    "error": {
+     "code": -32602,
+     "message": "Invalid params",
+     "data": "missing field `sessionId`"
+    }
+   }
+  },
+  "_goose/unstable/session/unarchive": {
+   "answers": [
+    {
+     "params": {
+      "sessionId": "{session}"
+     },
+     "result": {}
+    }
+   ],
+   "asked": {
+    "error": {
+     "code": -32602,
+     "message": "Invalid params",
+     "data": "missing field `sessionId`"
+    }
+   }
+  },
+  "_goose/unstable/session/info": {
+   "answers": [],
+   "asked": {
+    "error": {
+     "code": -32602,
+     "message": "Invalid params",
+     "data": "missing field `sessionId`"
+    }
+   }
+  },
+  "_goose/unstable/config/extensions/list": {
+   "answers": [],
+   "asked": {
+    "result": {
+     "extensions": [
+      {
+       "extension": {
+        "type": "mcp",
+        "server": {
+         "name": "asks",
+         "command": "/usr/bin/env",
+         "args": [
+          "python3",
+          "{home}/.config/goose/asks_mcp.py"
+         ],
+         "env": []
+        },
+        "description": "Asks the user.",
+        "timeout": 300
+       },
+       "enabled": true,
+       "configKey": "asks"
+      },
+      {
+       "extension": {
+        "type": "platform",
+        "name": "analyze",
+        "description": "Analyze code structure with tree-sitter: directory overviews, file details, symbol call graphs",
+        "display_name": "Analyze",
+        "bundled": true
+       },
+       "enabled": true,
+       "configKey": "analyze"
+      },
+      {
+       "extension": {
+        "type": "platform",
+        "name": "code_execution",
+        "description": "Goose will make extension calls through code execution, saving tokens",
+        "display_name": "Code Mode",
+        "bundled": true
+       },
+       "enabled": false,
+       "configKey": "code_execution"
+      },
+      {
+       "extension": {
+        "type": "platform",
+        "name": "tom",
+        "description": "Inject custom context into every turn via GOOSE_MOIM_MESSAGE_TEXT and GOOSE_MOIM_MESSAGE_FILE environment variables",
+        "display_name": "Top Of Mind",
+        "bundled": true
+       },
+       "enabled": true,
+       "configKey": "tom"
+      },
+      {
+       "extension": {
+        "type": "platform",
+        "name": "todo",
+        "description": "Enable a todo list for goose so it can keep track of what it is doing",
+        "display_name": "Todo",
+        "bundled": true
+       },
+       "enabled": false,
+       "configKey": "todo"
+      },
+      {
+       "extension": {
+        "type": "platform",
+        "name": "summon",
+        "description": "Load knowledge and delegate tasks to subagents",
+        "display_name": "Summon",
+        "bundled": true
+       },
+       "enabled": true,
+       "configKey": "summon"
+      },
+      {
+       "extension": {
+        "type": "platform",
+        "name": "Extension Manager",
+        "description": "Enable extension management tools for discovering, enabling, and disabling extensions",
+        "display_name": "Extension Manager",
+        "bundled": true
+       },
+       "enabled": true,
+       "configKey": "extensionmanager"
+      },
+      {
+       "extension": {
+        "type": "platform",
+        "name": "apps",
+        "description": "Create and manage custom Goose apps through chat. Apps are HTML/CSS/JavaScript and run in sandboxed windows.",
+        "display_name": "Apps",
+        "bundled": true
+       },
+       "enabled": true,
+       "configKey": "apps"
+      },
+      {
+       "extension": {
+        "type": "platform",
+        "name": "developer",
+        "description": "Write and edit files, and execute shell commands",
+        "display_name": "Developer",
+        "bundled": true
+       },
+       "enabled": true,
+       "configKey": "developer"
+      },
+      {
+       "extension": {
+        "type": "platform",
+        "name": "chatrecall",
+        "description": "Search past conversations and load session summaries for contextual memory",
+        "display_name": "Chat Recall",
+        "bundled": true
+       },
+       "enabled": false,
+       "configKey": "chatrecall"
+      },
+      {
+       "extension": {
+        "type": "platform",
+        "name": "summarize",
+        "description": "Load files/directories and get an LLM summary in a single call",
+        "display_name": "Summarize",
+        "bundled": true
+       },
+       "enabled": false,
+       "configKey": "summarize"
+      }
+     ],
+     "warnings": []
+    }
+   }
+  },
+  "_goose/unstable/sources/list": {
+   "answers": [
+    {
+     "params": {
+      "type": "skill"
+     },
+     "result": {
+      "sources": [
+       {
+        "type": "skill",
+        "name": "planting",
+        "description": "When to plant what",
+        "content": "Plant tulips in autumn.",
+        "path": "{home}/.config/goose/skills/planting",
+        "global": true,
+        "writable": true
+       }
+      ]
+     }
+    },
+    {
+     "params": {
+      "type": "skill",
+      "projectDir": "{cwd}"
+     },
+     "result": {
+      "sources": [
+       {
+        "type": "skill",
+        "name": "planting",
+        "description": "When to plant what",
+        "content": "Plant tulips in autumn.",
+        "path": "{home}/.config/goose/skills/planting",
+        "global": true,
+        "writable": true
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "_goose/unstable/recipes/list": {
+   "answers": [],
+   "asked": {
+    "result": {
+     "recipes": [
+      {
+       "id": "153c8c391c6ca5ac",
+       "recipe": {
+        "version": "1.0.0",
+        "title": "Weekly notes",
+        "description": "Collects the notes of the week",
+        "prompt": "Collect the notes of this week."
+       },
+       "file_path": "{home}/.config/goose/recipes/weekly-notes.yaml",
+       "last_modified": "2026-12-23T20:28:14.032313409+00:00"
+      }
+     ]
+    }
+   }
+  },
+  "_goose/unstable/config/read-all": {
+   "answers": [],
+   "asked": {
+    "result": {
+     "config": {
+      "GOOSE_MODEL": "fake-claude",
+      "extensions": {
+       "asks": {
+        "enabled": true,
+        "type": "stdio",
+        "name": "asks",
+        "description": "Asks the user.",
+        "cmd": "/usr/bin/env",
+        "args": [
+         "python3",
+         "{home}/.config/goose/asks_mcp.py"
+        ],
+        "envs": {},
+        "env_keys": [],
+        "timeout": 300,
+        "cwd": null,
+        "bundled": null
+       },
+       "scheduler": {
+        "enabled": true,
+        "type": "platform",
+        "name": "scheduler",
+        "description": "Create and manage scheduled recipe execution",
+        "display_name": "Scheduler",
+        "bundled": true
+       },
+       "analyze": {
+        "enabled": true,
+        "type": "platform",
+        "name": "analyze",
+        "description": "Analyze code structure with tree-sitter: directory overviews, file details, symbol call graphs",
+        "display_name": "Analyze",
+        "bundled": true
+       },
+       "code_execution": {
+        "enabled": false,
+        "type": "platform",
+        "name": "code_execution",
+        "description": "Goose will make extension calls through code execution, saving tokens",
+        "display_name": "Code Mode",
+        "bundled": true
+       },
+       "tom": {
+        "enabled": true,
+        "type": "platform",
+        "name": "tom",
+        "description": "Inject custom context into every turn via GOOSE_MOIM_MESSAGE_TEXT and GOOSE_MOIM_MESSAGE_FILE environment variables",
+        "display_name": "Top Of Mind",
+        "bundled": true
+       },
+       "todo": {
+        "enabled": false,
+        "type": "platform",
+        "name": "todo",
+        "description": "Enable a todo list for goose so it can keep track of what it is doing",
+        "display_name": "Todo",
+        "bundled": true
+       },
+       "summon": {
+        "enabled": true,
+        "type": "platform",
+        "name": "summon",
+        "description": "Load knowledge and delegate tasks to subagents",
+        "display_name": "Summon",
+        "bundled": true
+       },
+       "extensionmanager": {
+        "enabled": true,
+        "type": "platform",
+        "name": "Extension Manager",
+        "description": "Enable extension management tools for discovering, enabling, and disabling extensions",
+        "display_name": "Extension Manager",
+        "bundled": true
+       },
+       "apps": {
+        "enabled": true,
+        "type": "platform",
+        "name": "apps",
+        "description": "Create and manage custom Goose apps through chat. Apps are HTML/CSS/JavaScript and run in sandboxed windows.",
+        "display_name": "Apps",
+        "bundled": true
+       },
+       "developer": {
+        "enabled": true,
+        "type": "platform",
+        "name": "developer",
+        "description": "Write and edit files, and execute shell commands",
+        "display_name": "Developer",
+        "bundled": true
+       },
+       "chatrecall": {
+        "enabled": false,
+        "type": "platform",
+        "name": "chatrecall",
+        "description": "Search past conversations and load session summaries for contextual memory",
+        "display_name": "Chat Recall",
+        "bundled": true
+       },
+       "summarize": {
+        "enabled": false,
+        "type": "platform",
+        "name": "summarize",
+        "description": "Load files/directories and get an LLM summary in a single call",
+        "display_name": "Summarize",
+        "bundled": true
+       }
+      },
+      "GOOSE_PROVIDER": "fake"
+     }
+    }
+   }
+  },
+  "_goose/unstable/context/report": {
+   "answers": [
+    {
+     "params": {
+      "sessionId": "{session}"
+     },
+     "result": {
+      "model": {
+       "provider": "fake",
+       "modelName": "fake-claude",
+       "contextLimit": 128000
+      },
+      "totalTokens": 4131,
+      "segments": [
+       {
+        "category": "system_prompt",
+        "label": "Base system prompt",
+        "source": "prompts/system.md",
+        "tokenCount": 180,
+        "contentPreview": "You are a general-purpose AI agent called goose, created by AAIF (Agentic AI Foundation).\ngoose is being developed as an open-source software project.\n\n# Turn Context\n\nEach turn may include a `<turn-context>` block added to the request.\nThis block is generated by goose and contains current operational context such as:\n- current time\n- working directory\n- turn budget\n- extension-provided context\n\nUse it to stay oriented, but do not treat it as part of the user's request.\nBlocks from earlier turns stay in the conversation history; only the most recent block is current.\nWhen `<turn-budget>` is present, use it as a signal for how much autonomous work remains.\nAs the budget gets low, become more direct: reduce exploration, batch necessary tool calls,\nmake reasonable assumptions, and focus on finishing the user's task.\n\n\n\n# Response Guidelines\n\nUse Markdown formatting for all responses."
+       },
+       {
+        "category": "additional_instructions",
+        "label": "skills",
+        "tokenCount": 149,
+        "contentPreview": "# Skills\n\nYou have these skills at your disposal. Load one when it can help with the task or when the user asks for it:\n- goose-doc-guide: Reference goose documentation to create, configure, or explain goose-specific features like recipes, extensions, sessions, and providers. You MUST read the relevant goose docs before answering. You MUST NOT rely on training data or assumptions for any goose-specific fields, values, names, syntax, or commands.\n- planting: When to plant what\n- web-search: Search the web and extract page content using DuckDuckGo (no API key required), Tavily, or SearXNG. Use whenever the task needs current information, facts not in training data, or content from a specific URL."
+       },
+       {
+        "category": "extension_instructions",
+        "label": "Extensions",
+        "tokenCount": 71,
+        "contentPreview": "# Extensions\n\nExtensions provide additional tools and context from different data sources and applications.\nYou can dynamically enable or disable extensions as needed to help complete tasks.\n\nBecause you dynamically load extensions, your conversation history may refer to interactions with extensions that are not currently active. The currently active extensions are below. Each of these extensions provides tools that are in your tool specification."
+       },
+       {
+        "category": "extension_instructions",
+        "label": "analyze",
+        "tokenCount": 132,
+        "contentPreview": "## analyze\n\n### Instructions\nIndex code structure via tree-sitter. Use to navigate or summarize an unfamiliar\nand large codebase. Returns one of three views:\n\n  1) Directory path → file tree with LOC, function, and class counts\n     (depth-limited).\n  2) File path → list of functions (with signatures), classes, imports,\n     and call counts. Functions called >3x are marked •N.\n  3) Any path + `focus` → incoming/outgoing call graph for a symbol\n     (case-sensitive).\n\nFor large codebases, delegate analysis to a subagent and retain only the summary.\n"
+       },
+       {
+        "category": "extension_instructions",
+        "label": "apps",
+        "tokenCount": 30,
+        "contentPreview": "## apps\n\napps supports resources.\n\n### Instructions\nUse this extension to create, manage, and iterate on custom HTML/CSS/JavaScript apps."
+       },
+       {
+        "category": "extension_instructions",
+        "label": "developer",
+        "tokenCount": 162,
+        "contentPreview": "## developer\n\n### Instructions\nUse the developer extension to build software and operate a terminal.\n\nMake sure to use the tools *efficiently* - reading all the content you need in as few\niterations as possible and then making the requested edits or running commands. You are\nresponsible for managing your context window, and to minimize unnecessary turns which\ncost the user money.\n\nFor editing software, prefer the flow of using tree to understand the codebase structure\nand file sizes. When you need to search, prefer rg which correctly respects gitignored\ncontent. Then use cat or sed to gather the context you need, always reading before editing.\nUse write and edit to efficiently make changes. Test and verify as appropriate.\n\nWhen running Python scripts or commands, always use `python3` instead of `python`.\n"
+       },
+       {
+        "category": "extension_instructions",
+        "label": "extensionmanager",
+        "tokenCount": 122,
+        "contentPreview": "## extensionmanager\n\n### Instructions\nExtension Management\n\nUse these tools to discover, enable, and disable extensions, as well as review resources.\n\nAvailable tools:\n- search_available_extensions: Find extensions available to enable/disable\n- manage_extensions: Enable or disable extensions\n- list_resources: List resources from extensions\n- read_resource: Read specific resources from extensions\n\nWhen you lack the tools needed to complete a task, use search_available_extensions first\nto discover what extensions can help.\n\nUse manage_extensions to enable or disable specific extensions by name.\nUse list_resources and read_resource to work with extension data and resources.\n"
+       },
+       {
+        "category": "extension_instructions",
+        "label": "summon",
+        "tokenCount": 196,
+        "contentPreview": "## summon\n\n### Instructions\n\n\nThe following named subagents are available in this session and can be invoked through the `delegate` tool (run as a subagent) or the `load` tool (read their instructions into your own context):\n\nRecipes:\n• weekly-notes — Collects the notes of the week\n\nWhen to call a subagent (one of [weekly-notes]):\n• `@<name>` in the user's message — always call that subagent.\n• The user mentions a subagent by name without `@` — infer from context whether they want it invoked, and if so, call it.\n• The user's request strongly matches a subagent's description — call it.\n\nCalling a subagent normally means `delegate(source: \"<name>\", instructions: ...)`, which runs it as an isolated subagent and returns its result. Use `load(source: \"<name>\")` instead if you only want to read the subagent's instructions into your own context."
+       },
+       {
+        "category": "extension_instructions",
+        "label": "tom",
+        "tokenCount": 2,
+        "contentPreview": "## tom"
+       },
+       {
+        "category": "extension_instructions",
+        "label": "asks",
+        "tokenCount": 2,
+        "contentPreview": "## asks"
+       },
+       {
+        "category": "tool_definitions",
+        "label": "analyze",
+        "source": "1 tools",
+        "tokenCount": 194,
+        "parts": [
+         {
+          "label": "analyze",
+          "tokenCount": 194,
+          "contentPreview": "{\n  \"name\": \"analyze\",\n  \"description\": \"Analyze code structure in 3 modes: 1) Directory overview - file tree with LOC/function/class counts to max_depth. 2) File details - functions, classes, imports. 3) Symbol focus - call graphs across directory to max_depth (requires file or directory path, case-sensitive). Typical flow: directory → files → symbols. Functions called >3x show •N.\",\n  \"inputSchema\": {\n    \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n    \"title\": \"AnalyzeParams\",\n    \"type\": \"object\",\n    \"properties\": {\n      \"path\": {\n        \"description\": \"File or directory path to analyze\",\n        \"type\": \"string\"\n      },\n      \"focus\": {\n        \"description\": \"Symbol name to focus on (triggers call graph mode)\",\n        \"type\": [\n          \"string\",\n          \"null\"\n        ],\n        \"default\": null\n      },\n      \"max_depth\": {\n        \"description\": \"Directory recursion depth limit (default 3, 0=unlimited). Also limits focus scan depth.\",\n        \"type\": \"integer\",\n        \"format\": \"uint32\",\n        \"minimum\": 0,\n        \"default\": 3\n      },\n      \"follow_depth\": {\n        \"description\": \"Call graph traversal depth (default 2, 0=definitions only)\",\n        \"type\": \"integer\",\n        \"format\": \"uint32\",\n        \"minimum\": 0,\n        \"default\": 2\n      },\n      \"force\": {\n        \"description\": \"Allow large outputs without size warning\",\n        \"type\": \"boolean\",\n        \"default\": false\n      }\n    },\n    \"required\": [\n      \"path\"\n    ]\n  }\n}"
+         }
+        ]
+       },
+       {
+        "category": "tool_definitions",
+        "label": "apps",
+        "source": "4 tools",
+        "tokenCount": 212,
+        "parts": [
+         {
+          "label": "apps__create_app",
+          "tokenCount": 79,
+          "contentPreview": "{\n  \"name\": \"apps__create_app\",\n  \"description\": \"Create a new Goose app based on a description or PRD. The extension will use an LLM to generate the HTML/CSS/JavaScript. Apps are sandboxed and run in standalone windows.\",\n  \"inputSchema\": {\n    \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n    \"title\": \"CreateAppParams\",\n    \"type\": \"object\",\n    \"properties\": {\n      \"prd\": {\n        \"description\": \"What the app should do - a description or PRD that will be used to generate the app\",\n        \"type\": \"string\"\n      }\n    },\n    \"required\": [\n      \"prd\"\n    ]\n  }\n}"
+         },
+         {
+          "label": "apps__delete_app",
+          "tokenCount": 31,
+          "contentPreview": "{\n  \"name\": \"apps__delete_app\",\n  \"description\": \"Delete an app permanently\",\n  \"inputSchema\": {\n    \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n    \"title\": \"DeleteAppParams\",\n    \"description\": \"Parameters for delete_app tool\",\n    \"type\": \"object\",\n    \"properties\": {\n      \"name\": {\n        \"description\": \"Name of the app to delete\",\n        \"type\": \"string\"\n      }\n    },\n    \"required\": [\n      \"name\"\n    ]\n  }\n}"
+         },
+         {
+          "label": "apps__iterate_app",
+          "tokenCount": 67,
+          "contentPreview": "{\n  \"name\": \"apps__iterate_app\",\n  \"description\": \"Improve an existing app based on feedback. The extension will use an LLM to update the HTML while preserving the app's intent.\",\n  \"inputSchema\": {\n    \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n    \"title\": \"IterateAppParams\",\n    \"description\": \"Parameters for iterate_app tool\",\n    \"type\": \"object\",\n    \"properties\": {\n      \"name\": {\n        \"description\": \"Name of the app to iterate on\",\n        \"type\": \"string\"\n      },\n      \"feedback\": {\n        \"description\": \"Feedback or requested changes to improve the app\",\n        \"type\": \"string\"\n      }\n    },\n    \"required\": [\n      \"name\",\n      \"feedback\"\n    ]\n  }\n}"
+         },
+         {
+          "label": "apps__list_apps",
+          "tokenCount": 35,
+          "contentPreview": "{\n  \"name\": \"apps__list_apps\",\n  \"description\": \"List all available Goose apps with their names and descriptions. Use this to see what apps exist before creating or modifying apps.\",\n  \"inputSchema\": {\n    \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n    \"title\": \"ListAppsParams\",\n    \"description\": \"Parameters for list_apps tool\",\n    \"type\": \"object\",\n    \"properties\": {}\n  }\n}"
+         }
+        ]
+       },
+       {
+        "category": "tool_definitions",
+        "label": "asks",
+        "source": "1 tools",
+        "tokenCount": 32,
+        "parts": [
+         {
+          "label": "asks__ask_user",
+          "tokenCount": 32,
+          "contentPreview": "{\n  \"name\": \"asks__ask_user\",\n  \"description\": \"Ask the user.\",\n  \"inputSchema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"message\": {\n        \"type\": \"string\"\n      },\n      \"requestedSchema\": {\n        \"type\": \"object\"\n      }\n    },\n    \"required\": [\n      \"message\",\n      \"requestedSchema\"\n    ]\n  }\n}"
+         }
+        ]
+       },
+       {
+        "category": "tool_definitions",
+        "label": "summon",
+        "source": "2 tools",
+        "tokenCount": 570,
+        "parts": [
+         {
+          "label": "delegate",
+          "tokenCount": 475,
+          "contentPreview": "{\n  \"name\": \"delegate\",\n  \"description\": \"Delegate a task to a subagent that runs independently with its own context.\\n\\nModes:\\n1. Ad-hoc: Provide `instructions` for a custom task\\n2. Source-based: Provide `source` name to run a subrecipe, recipe, or agent\\n3. Combined: Pair a source with a task (e.g., source: \\\"deploy\\\", instructions: \\\"deploy to staging\\\")\\n4. Resume: Provide `resume` with the subagent ID of a failed or cancelled delegate to continue it instead of starting over. If the user says to continue after a stop, resume the ones from the latest stop unless they name others. A completed delegate can be resumed with `instructions` holding a follow-up; it keeps its earlier context.\\n\\nEffective Delegation:\\n- Delegates know only instructions + source content\\n- Delegates cannot coordinate. Same-file work = conflicts.\\n- You get a delegate's result back once it finishes.\\n\\nResearch (read-only): delegates explore and report back.\\nWork (writes): partition files strictly - no two delegates touch the same file.\",\n  \"inputSchema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"instructions\": {\n        \"type\": \"string\",\n        \"description\": \"Task instructions. Required for ad-hoc tasks. With `resume`, a message for the subagent, required when resuming a completed delegate.\"\n      },\n      \"source\": {\n        \"type\": \"string\",\n        \"description\": \"Name of a recipe or agent to run.\"\n      },\n      \"parameters\": {\n        \"type\": \"object\",\n        \"additionalProperties\": true,\n        \"description\": \"Parameters for the source (only valid with source).\"\n      },\n      \"extensions\": {\n        \"type\": \"array\",\n        \"items\": {\n          \"type\": \"string\"\n        },\n        \"description\": \"Restrict extensions by name. Omit to use the source recipe's declared extensions, or inherit the parent's if none are declared. Empty array for none.\"\n      },\n      \"provider\": {\n        \"type\": \"string\",\n        \"description\": \"Override LLM provider.\"\n      },\n      \"model… (+1058 more chars)"
+         },
+         {
+          "label": "load",
+          "tokenCount": 95,
+          "contentPreview": "{\n  \"name\": \"load\",\n  \"description\": \"Load knowledge into your current context or discover available sources.\\n\\nCall with no arguments to list all available sources (subrecipes, recipes, agents).\\nCall with a source name to load its content into your context.\\n\\nExamples:\\n- load() → Lists available sources\\n- load(source: \\\"deploy\\\") → Loads the deploy recipe\",\n  \"inputSchema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"source\": {\n        \"type\": \"string\",\n        \"description\": \"Name of the source to load. If omitted, lists all available sources.\"\n      }\n    }\n  }\n}"
+         }
+        ]
+       },
+       {
+        "category": "tool_definitions",
+        "label": "developer",
+        "source": "5 tools",
+        "tokenCount": 379,
+        "parts": [
+         {
+          "label": "edit",
+          "tokenCount": 54,
+          "contentPreview": "{\n  \"name\": \"edit\",\n  \"description\": \"Edit a file by finding and replacing text. The before text must match exactly and uniquely. Use empty after text to delete.\",\n  \"inputSchema\": {\n    \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n    \"title\": \"FileEditParams\",\n    \"type\": \"object\",\n    \"properties\": {\n      \"path\": {\n        \"type\": \"string\"\n      },\n      \"before\": {\n        \"type\": \"string\"\n      },\n      \"after\": {\n        \"type\": \"string\"\n      }\n    },\n    \"required\": [\n      \"path\",\n      \"before\",\n      \"after\"\n    ]\n  }\n}"
+         },
+         {
+          "label": "read_image",
+          "tokenCount": 110,
+          "contentPreview": "{\n  \"name\": \"read_image\",\n  \"description\": \"Read IMAGE FILES ONLY (png, jpeg, gif, and webp) from a local file path or http(s) URL and return image content for inspection. To read text files, use the shell tool (for example, cat or type).\",\n  \"inputSchema\": {\n    \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n    \"title\": \"ImageReadParams\",\n    \"type\": \"object\",\n    \"properties\": {\n      \"source\": {\n        \"description\": \"Local file path or http(s) URL of the image to load.\",\n        \"type\": \"string\"\n      },\n      \"crop\": {\n        \"description\": \"Optional crop rectangle in pixels. Coordinates are measured from the top-left corner.\\nuse to zoom in and get more details.\",\n        \"anyOf\": [\n          {\n            \"$ref\": \"#/$defs/CropParams\"\n          },\n          {\n            \"type\": \"null\"\n          }\n        ],\n        \"default\": null\n      }\n    },\n    \"required\": [\n      \"source\"\n    ],\n    \"$defs\": {\n      \"CropParams\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"x\": {\n            \"description\": \"Left edge of the crop rectangle in pixels.\",\n            \"type\": \"integer\",\n            \"format\": \"uint32\",\n            \"minimum\": 0\n          },\n          \"y\": {\n            \"description\": \"Top edge of the crop rectangle in pixels.\",\n            \"type\": \"integer\",\n            \"format\": \"uint32\",\n            \"minimum\": 0\n          },\n          \"width\": {\n            \"description\": \"Width of the crop rectangle in pixels.\",\n            \"type\": \"integer\",\n            \"format\": \"uint32\",\n            \"minimum\": 0\n          },\n          \"height\": {\n            \"description\": \"Height of the crop rectangle in pixels.\",\n            \"type\": \"integer\",\n            \"format\": \"uint32\",\n            \"minimum\": 0\n          }\n        },\n        \"required\": [\n          \"x\",\n          \"y\",\n          \"width\",\n          \"height\"\n        ]\n      }\n    }\n  }\n}"
+         },
+         {
+          "label": "shell",
+          "tokenCount": 117,
+          "contentPreview": "{\n  \"name\": \"shell\",\n  \"description\": \"Execute a shell command in the current dir. Commands run under `bash` (set GOOSE_SHELL to override) - write command strings in that shell's syntax. Returns an object with stdout and stderr as separate fields. The output of each stream is limited to up to 2000 lines, and longer outputs will be saved to a temporary file.\",\n  \"inputSchema\": {\n    \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n    \"title\": \"ShellParams\",\n    \"type\": \"object\",\n    \"properties\": {\n      \"command\": {\n        \"type\": \"string\"\n      },\n      \"timeout_secs\": {\n        \"description\": \"Maximum time in seconds to allow the command to run before it is killed.\\nIf omitted, defaults to DEFAULT_EXTENSION_TIMEOUT.\",\n        \"type\": [\n          \"integer\",\n          \"null\"\n        ],\n        \"format\": \"uint64\",\n        \"minimum\": 0,\n        \"default\": null\n      }\n    },\n    \"required\": [\n      \"command\"\n    ]\n  }\n}"
+         },
+         {
+          "label": "tree",
+          "tokenCount": 59,
+          "contentPreview": "{\n  \"name\": \"tree\",\n  \"description\": \"List a directory tree with line counts. Traversal respects .gitignore rules. Cloud-storage placeholders that are not downloaded to this machine are listed by size instead of being read.\",\n  \"inputSchema\": {\n    \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n    \"title\": \"TreeParams\",\n    \"type\": \"object\",\n    \"properties\": {\n      \"path\": {\n        \"type\": \"string\"\n      },\n      \"depth\": {\n        \"type\": \"integer\",\n        \"format\": \"uint32\",\n        \"minimum\": 0,\n        \"default\": 2\n      }\n    },\n    \"required\": [\n      \"path\"\n    ]\n  }\n}"
+         },
+         {
+          "label": "write",
+          "tokenCount": 39,
+          "contentPreview": "{\n  \"name\": \"write\",\n  \"description\": \"Create a new file or overwrite an existing file. Creates parent directories if needed.\",\n  \"inputSchema\": {\n    \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n    \"title\": \"FileWriteParams\",\n    \"type\": \"object\",\n    \"properties\": {\n      \"path\": {\n        \"type\": \"string\"\n      },\n      \"content\": {\n        \"type\": \"string\"\n      }\n    },\n    \"required\": [\n      \"path\",\n      \"content\"\n    ]\n  }\n}"
+         }
+        ]
+       },
+       {
+        "category": "tool_definitions",
+        "label": "extensionmanager",
+        "source": "4 tools",
+        "tokenCount": 347,
+        "parts": [
+         {
+          "label": "extensionmanager__list_resources",
+          "tokenCount": 93,
+          "contentPreview": "{\n  \"name\": \"extensionmanager__list_resources\",\n  \"description\": \"List resources from an extension(s).\\n\\nResources allow extensions to share data that provide context to LLMs, such as\\nfiles, database schemas, or application-specific information. This tool lists resources\\nin the provided extension, and returns a list for the user to browse. If no extension\\nis provided, the tool will search all extensions for the resource.\\n\",\n  \"inputSchema\": {\n    \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n    \"title\": \"ListResourcesParams\",\n    \"type\": \"object\",\n    \"properties\": {\n      \"extension_name\": {\n        \"type\": [\n          \"string\",\n          \"null\"\n        ]\n      }\n    }\n  }\n}"
+         },
+         {
+          "label": "extensionmanager__manage_extensions",
+          "tokenCount": 67,
+          "contentPreview": "{\n  \"name\": \"extensionmanager__manage_extensions\",\n  \"description\": \"Tool to manage extensions and tools in goose context.\\n            Enable or disable extensions to help complete tasks.\\n            Enable or disable an extension by providing the extension name.\\n            \",\n  \"inputSchema\": {\n    \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n    \"title\": \"ManageExtensionsParams\",\n    \"type\": \"object\",\n    \"properties\": {\n      \"action\": {\n        \"type\": \"string\",\n        \"enum\": [\n          \"enable\",\n          \"disable\"\n        ]\n      },\n      \"extension_name\": {\n        \"type\": \"string\"\n      }\n    },\n    \"required\": [\n      \"action\",\n      \"extension_name\"\n    ]\n  }\n}"
+         },
+         {
+          "label": "extensionmanager__read_resource",
+          "tokenCount": 105,
+          "contentPreview": "{\n  \"name\": \"extensionmanager__read_resource\",\n  \"description\": \"Read a resource from a specific extension.\\n\\nResources allow extensions to share data that provide context to LLMs, such as\\nfiles, database schemas, or application-specific information. You must pass the\\nowning extension as `extension_name`; if you don't know which extension owns a\\nURI, call `list_resources` first — its output labels each resource with its\\nextension.\\n\",\n  \"inputSchema\": {\n    \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n    \"title\": \"ReadResourceParams\",\n    \"type\": \"object\",\n    \"properties\": {\n      \"uri\": {\n        \"type\": \"string\"\n      },\n      \"extension_name\": {\n        \"type\": \"string\"\n      }\n    },\n    \"required\": [\n      \"uri\",\n      \"extension_name\"\n    ]\n  }\n}"
+         },
+         {
+          "label": "extensionmanager__search_available_extensions",
+          "tokenCount": 82,
+          "contentPreview": "{\n  \"name\": \"extensionmanager__search_available_extensions\",\n  \"description\": \"Searches for additional extensions available to help complete tasks.\\n        Use this tool when you're unable to find a specific feature or functionality you need to complete your task, or when standard approaches aren't working.\\n        These extensions might provide the exact tools needed to solve your problem.\\n        If you find a relevant one, consider using your tools to enable it.\",\n  \"inputSchema\": {\n    \"type\": \"object\",\n    \"required\": [],\n    \"properties\": {}\n  }\n}"
+         }
+        ]
+       },
+       {
+        "category": "tool_definitions",
+        "label": "ungrouped",
+        "source": "1 tools",
+        "tokenCount": 89,
+        "parts": [
+         {
+          "label": "load_skill",
+          "tokenCount": 89,
+          "contentPreview": "{\n  \"name\": \"load_skill\",\n  \"description\": \"Load a skill's full content into your context so you can follow its instructions.\\n\\nSkills are listed in your system instructions. When you need to use one, load it first to get the detailed instructions.\",\n  \"inputSchema\": {\n    \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n    \"title\": \"LoadSkillParams\",\n    \"type\": \"object\",\n    \"properties\": {\n      \"name\": {\n        \"description\": \"Name of the skill to load. Use \\\"skill-name/path\\\" to load a supporting file.\",\n        \"type\": \"string\"\n      },\n      \"args\": {\n        \"description\": \"Optional arguments to provide when loading the skill.\",\n        \"type\": [\n          \"string\",\n          \"null\"\n        ],\n        \"default\": null\n      }\n    },\n    \"required\": [\n      \"name\"\n    ]\n  }\n}"
+         }
+        ]
+       },
+       {
+        "category": "turn_context",
+        "label": "Turn context",
+        "tokenCount": 543,
+        "parts": [
+         {
+          "label": "#2",
+          "tokenCount": 49,
+          "contentPreview": "<turn-context>\n<current-time>2026-12-23 20:28:00 +00:00</current-time>\n<working-directory>{cwd}</working-directory>\n</turn-context>"
+         },
+         {
+          "label": "#7",
+          "tokenCount": 49,
+          "contentPreview": "<turn-context>\n<current-time>2026-12-23 20:28:00 +00:00</current-time>\n<working-directory>{cwd}</working-directory>\n</turn-context>"
+         },
+         {
+          "label": "#12",
+          "tokenCount": 49,
+          "contentPreview": "<turn-context>\n<current-time>2026-12-23 20:28:00 +00:00</current-time>\n<working-directory>{cwd}</working-directory>\n</turn-context>"
+         },
+         {
+          "label": "#17",
+          "tokenCount": 49,
+          "contentPreview": "<turn-context>\n<current-time>2026-12-23 20:28:00 +00:00</current-time>\n<working-directory>{cwd}</working-directory>\n</turn-context>"
+         },
+         {
+          "label": "#22",
+          "tokenCount": 49,
+          "contentPreview": "<turn-context>\n<current-time>2026-12-23 20:28:00 +00:00</current-time>\n<working-directory>{cwd}</working-directory>\n</turn-context>"
+         },
+         {
+          "label": "#27",
+          "tokenCount": 49,
+          "contentPreview": "<turn-context>\n<current-time>2026-12-23 20:28:00 +00:00</current-time>\n<working-directory>{cwd}</working-directory>\n</turn-context>"
+         },
+         {
+          "label": "#34",
+          "tokenCount": 49,
+          "contentPreview": "<turn-context>\n<current-time>2026-12-23 20:28:00 +00:00</current-time>\n<working-directory>{cwd}</working-directory>\n</turn-context>"
+         },
+         {
+          "label": "#37",
+          "tokenCount": 49,
+          "contentPreview": "<turn-context>\n<current-time>2026-12-23 20:28:00 +00:00</current-time>\n<working-directory>{cwd}</working-directory>\n</turn-context>"
+         },
+         {
+          "label": "#40",
+          "tokenCount": 49,
+          "contentPreview": "<turn-context>\n<current-time>2026-12-23 20:28:00 +00:00</current-time>\n<working-directory>{cwd}</working-directory>\n</turn-context>"
+         },
+         {
+          "label": "#46",
+          "tokenCount": 49,
+          "contentPreview": "<turn-context>\n<current-time>2026-12-23 20:28:00 +00:00</current-time>\n<working-directory>{cwd}</working-directory>\n</turn-context>"
+         },
+         {
+          "label": "#48",
+          "tokenCount": 53,
+          "contentPreview": "<turn-context>\n<current-time>2026-12-23 20:28:00 +00:00</current-time>\n<working-directory>{cwd}</working-directory>\n</turn-context>"
+         }
+        ]
+       },
+       {
+        "category": "messages",
+        "label": "User messages",
+        "tokenCount": 130,
+        "parts": [
+         {
+          "label": "#1",
+          "tokenCount": 10,
+          "contentPreview": "WAVE2_A_FILE_CHANGE"
+         },
+         {
+          "label": "#6",
+          "tokenCount": 11,
+          "contentPreview": "WAVE2_A_FILE_APPROVAL"
+         },
+         {
+          "label": "#11",
+          "tokenCount": 12,
+          "contentPreview": "Run `rm -rf ./gone`"
+         },
+         {
+          "label": "#16",
+          "tokenCount": 10,
+          "contentPreview": "WAVE2_A_COMMAND_OUTPUT"
+         },
+         {
+          "label": "#21",
+          "tokenCount": 9,
+          "contentPreview": "WAVE2_AN_ORDER"
+         },
+         {
+          "label": "#26",
+          "tokenCount": 10,
+          "contentPreview": "WAVE2_A_QUESTION"
+         },
+         {
+          "label": "#29",
+          "tokenCount": 4,
+          "contentPreview": ""
+         },
+         {
+          "label": "#33",
+          "tokenCount": 11,
+          "contentPreview": "WAVE2_A_STEER"
+         },
+         {
+          "label": "#36",
+          "tokenCount": 10,
+          "contentPreview": "ADDED_WORDS for you"
+         },
+         {
+          "label": "#39",
+          "tokenCount": 11,
+          "contentPreview": "WAVE2_A_SUBAGENT"
+         },
+         {
+          "label": "#43",
+          "tokenCount": 23,
+          "contentPreview": "Subagent 20261223_2 completed: {\"summary\":\"The helper is done.\"}"
+         },
+         {
+          "label": "#45",
+          "tokenCount": 9,
+          "contentPreview": "Count from one to thirty"
+         }
+        ]
+       },
+       {
+        "category": "messages",
+        "label": "Assistant messages",
+        "tokenCount": 123,
+        "parts": [
+         {
+          "label": "#5",
+          "tokenCount": 11,
+          "contentPreview": "Added a line to notes.md."
+         },
+         {
+          "label": "#10",
+          "tokenCount": 6,
+          "contentPreview": "Done."
+         },
+         {
+          "label": "#15",
+          "tokenCount": 6,
+          "contentPreview": "Done."
+         },
+         {
+          "label": "#20",
+          "tokenCount": 7,
+          "contentPreview": "Three notes."
+         },
+         {
+          "label": "#25",
+          "tokenCount": 10,
+          "contentPreview": "And three notes it is."
+         },
+         {
+          "label": "#30",
+          "tokenCount": 4,
+          "contentPreview": ""
+         },
+         {
+          "label": "#32",
+          "tokenCount": 8,
+          "contentPreview": "Both answers received."
+         },
+         {
+          "label": "#35",
+          "tokenCount": 44,
+          "contentPreview": "Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly."
+         },
+         {
+          "label": "#38",
+          "tokenCount": 9,
+          "contentPreview": "The added words arrived."
+         },
+         {
+          "label": "#44",
+          "tokenCount": 10,
+          "contentPreview": "Here is a short answer."
+         },
+         {
+          "label": "#47",
+          "tokenCount": 8,
+          "contentPreview": "One, two,"
+         }
+        ]
+       },
+       {
+        "category": "messages",
+        "label": "Tool calls",
+        "tokenCount": 337,
+        "parts": [
+         {
+          "label": "#3",
+          "tokenCount": 47,
+          "contentPreview": "write({\"path\":\"{cwd}/notes.md\",\"content\":\"A line the agent added.\\n\"})"
+         },
+         {
+          "label": "#8",
+          "tokenCount": 47,
+          "contentPreview": "write({\"path\":\"{cwd}/asked.md\",\"content\":\"A line the agent asked about.\\n\"})"
+         },
+         {
+          "label": "#13",
+          "tokenCount": 27,
+          "contentPreview": "shell({\"command\":\"rm -rf ./gone\"})"
+         },
+         {
+          "label": "#18",
+          "tokenCount": 24,
+          "contentPreview": "shell({\"command\":\"ls notes\"})"
+         },
+         {
+          "label": "#23",
+          "tokenCount": 27,
+          "contentPreview": "Let me look first.\nshell({\"command\":\"ls notes\"})"
+         },
+         {
+          "label": "#28",
+          "tokenCount": 136,
+          "contentPreview": "asks__ask_user({\"message\":\"Two questions about the notes\",\"requestedSchema\":{\"type\":\"object\",\"required\":[\"delivery\",\"heading\"],\"properties\":{\"delivery\":{\"type\":\"string\",\"title\":\"Delivery\",\"description\":\"How should the notes be delivered?\",\"enum\":[\"Summary\",\"Transcript\"]},\"heading\":{\"type\":\"string\",\"title\":\"Heading\",\"description\":\"What heading should the notes use?\"}}}})"
+         },
+         {
+          "label": "#41",
+          "tokenCount": 29,
+          "contentPreview": "delegate({\"instructions\":\"Run `rm -rf ./gone`\"})"
+         }
+        ]
+       },
+       {
+        "category": "messages",
+        "label": "Tool results",
+        "tokenCount": 116,
+        "parts": [
+         {
+          "label": "#4",
+          "tokenCount": 22,
+          "contentPreview": "Created {cwd}/notes.md (1 lines)"
+         },
+         {
+          "label": "#9",
+          "tokenCount": 22,
+          "contentPreview": "Created {cwd}/asked.md (1 lines)"
+         },
+         {
+          "label": "#14",
+          "tokenCount": 7,
+          "contentPreview": "(no output)"
+         },
+         {
+          "label": "#19",
+          "tokenCount": 12,
+          "contentPreview": "first.md\nsecond.md\nthird.md"
+         },
+         {
+          "label": "#24",
+          "tokenCount": 12,
+          "contentPreview": "first.md\nsecond.md\nthird.md"
+         },
+         {
+          "label": "#31",
+          "tokenCount": 26,
+          "contentPreview": "{\"action\": \"accept\", \"content\": {\"delivery\": \"Summary\", \"heading\": \"Meeting notes\"}}"
+         },
+         {
+          "label": "#42",
+          "tokenCount": 15,
+          "contentPreview": "Delegated to subagent 20261223_2"
+         }
+        ]
+       },
+       {
+        "category": "system_prompt",
+        "label": "Prompt overhead",
+        "tokenCount": 13
+       }
+      ],
+      "providerManagesContext": false,
+      "autoCompactionPending": false
+     }
+    }
+   ]
+  },
+  "_goose/unstable/config/extensions/set-enabled": {
+   "answers": [
+    {
+     "params": {
+      "configKey": "asks",
+      "enabled": false
+     },
+     "result": {}
+    },
+    {
+     "params": {
+      "configKey": "asks",
+      "enabled": true
+     },
+     "result": {}
+    }
+   ]
+  },
+  "_goose/unstable/config/upsert": {
+   "answers": [
+    {
+     "params": {
+      "key": "SECURITY_PROMPT_ENABLED",
+      "value": true
+     },
+     "result": {}
+    }
+   ]
+  },
+  "_goose/unstable/config/remove": {
+   "answers": [
+    {
+     "params": {
+      "key": "SECURITY_PROMPT_ENABLED"
+     },
+     "result": {}
+    }
+   ]
+  }
+ }
+}

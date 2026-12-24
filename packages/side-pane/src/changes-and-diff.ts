@@ -1,4 +1,5 @@
 import { readField, type ListCommand, type ListEntity } from './list-with-details';
+import { postCommand } from './view-command';
 
 type Scalar = string | boolean | number | null;
 type Origin = 'entity' | 'row' | 'group' | 'hunk' | 'lines' | 'input' | 'summary' | 'result' | 'commit' | 'comparison' | 'commitFile' | 'page';
@@ -115,14 +116,8 @@ export async function changesJson<T>(path: string, init?: RequestInit): Promise<
 }
 
 export async function invokeChange({ action, target, arguments: args }: BoundChangeAction, signal?: AbortSignal) {
-  const answer = await changesJson<{ ok: boolean; result?: { view?: unknown } }>('/api/commands', {
-    signal,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ operation: 'invoke', action: action.command, target, arguments: args }),
-  });
-  const result = answer.result?.view;
-  if (!answer.ok || !matchesChangePredicates(action.success && [action.success], { result })) throw new Error('Unavailable');
+  const result = await postCommand({ operation: 'invoke', action: action.command, target, arguments: args }, signal);
+  if (!matchesChangePredicates(action.success && [action.success], { result })) throw new Error('Unavailable');
   return result;
 }
 

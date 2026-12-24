@@ -3,6 +3,13 @@
   "provider": "claude",
   "version": "2.1.319",
   "sdk": "@anthropic-ai/claude-agent-sdk@0.3.319",
+  "offers": {
+    "startedByName": false,
+    "rows": ["agentSkill", "automation", "backgroundAgentGroup", "gitStatus", "hookScope", "mcpServer", "memorySource",
+      "plugin", "profile", "settingsScope"],
+    "traits": ["directTurns", "launchFolder", "resumeFacts", "itemIdsByChat", "requestIdsByChat", "queuedIdsByChat",
+      "queuedBody", "mcpInProjects", "userConnects"]
+  },
   "families": {
     "homes": {
       "entities": ["Home"],
@@ -17,7 +24,7 @@
     "chats": {
       "entities": ["Chat", "ProviderConversation", "ChatOptions", "Turn", "Item", "Request", "QueuedMessage", "ChildWork", "BackgroundAgentGroup", "SessionPlan", "AgentSkill"],
       "commands": ["chats.start", "chats.send", "chats.stop", "chats.approve", "chats.setOption", "chats.options",
-        "chats.close", "chats.reopen", "chats.rename", "chats.history", "chats.outline",
+        "chats.close", "chats.reopen", "chats.rename", "chats.history", "chats.outline", "chats.commands",
         "queue.move", "queue.edit", "queue.send", "queue.remove", "queue.resume"],
       "events": ["GET /api/world/events"],
       "source": ["SDKMessage", "SDKControlRequest", "SDKControlResponse", "AHP subscribe", "CLI --resume"],
@@ -41,8 +48,9 @@
     },
     "settings": {
       "entities": ["SettingsScope", "HookScope"],
-      "source": ["SDKControlGetSettingsRequest", "Settings", "HookInput", "CLI settings layers"],
-      "later": ["Managed settings policies, settings writes and hook lifecycle"]
+      "commands": ["settings.claude.update"],
+      "source": ["SDKControlGetSettingsRequest", "Settings", "HookInput", "CLI settings layers", "settings.json", "CLI /config"],
+      "later": ["Hook lifecycle"]
     },
     "plugins": {
       "entities": ["Plugin", "McpServer"],

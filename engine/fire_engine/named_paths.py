@@ -222,7 +222,8 @@ def _strings(value, budget: list[int]) -> Iterator[str]:
 
 
 def item_paths(item: dict) -> set[str]:
-    """The paths one raw Orca history item names: its blocks (text and ``image-ref``) and a tool's input."""
+    """The paths one raw Orca history item names: its blocks (text, ``image-ref`` and ``file-ref``) and a
+    tool's input."""
     body = item.get("body") if isinstance(item, dict) else None
     if not isinstance(body, dict):
         return set()
@@ -231,7 +232,7 @@ def item_paths(item: dict) -> set[str]:
     for block in body.get("blocks") or []:
         if not isinstance(block, dict):
             continue
-        if block.get("type") == "image-ref":
+        if block.get("type") in ("image-ref", "file-ref"):
             for key in ("path", "url"):
                 ref = block.get(key)
                 if isinstance(ref, str) and ref.startswith("file://"):

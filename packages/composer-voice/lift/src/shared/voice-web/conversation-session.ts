@@ -129,6 +129,8 @@ const ROLLING_BUFFER_MAX = 30;
 // comfortable ceiling on how long noise can keep playback ducked.
 const BARGE_CONFIRM_TIMEOUT_MS = 1500;
 const CAPTURE_READY_TIMEOUT_MS = 10_000;
+/** Fire: the most first words kept while the line opens, in microphone frames (32 s); the oldest go first. */
+const FIRST_WORDS_MAX = 1_000;
 
 /** Fire: how loud and how long a sound was, for the engine's log: the frames over the talk-over threshold. */
 function measureSound(frames: Float32Array[]): { level_db?: number; length_s: number } {
@@ -244,6 +246,10 @@ export type AudioSessionStartOptions = {
   inputDeviceId?: string;
   outputDeviceId?: string;
   voiceMode: VoiceMode;
+  /** Fire: the surface says it listens from the press on, so what is said between the microphone opening and the
+   *  engine being ready is kept, in memory, and goes first ({@link AudioSession.attachMic}). Asked as the microphone
+   *  opens: may this page hear yet? If not, its words are kept from its next attach on. */
+  keepFirstWords?: () => boolean;
 };
 
 /**
@@ -458,6 +464,16 @@ export function createAudioSession(
   // Exact 1:1 route ownership. Replacing a target invalidates the older lease;
   // its delayed close/detach can then release only itself, never its successor.
   let micTargetLease: MicTargetLease | null = null;
+  // Fire: the first words. While this session opens (`keepsFirstWords`), its microphone's frames wait here, each with
+  // what was true as it was heard, and go to the engine, in order, once the mic is attached and the engine has
+  // acknowledged the posture. Whatever lets go of the route (a stop, a cancel, another chat, a lost focus), a mute, another
+  // posture and a lost line drop them. Never for Push to Talk, and only for this first opening: nothing said
+  // across an outage is kept.
+  type HeardAs = { echo: boolean; replySounds: boolean };
+  let firstWords: { frame: Float32Array; as: HeardAs }[] | null = null;
+  let keepsFirstWords = false;
+  /** The mic is attached and only the engine's answer is missing: the kept words go with it, however late. */
+  let firstWordsDue = false;
   let closeNotified = false;
   // Transport recovery. A Stop clears `isListening` and `redialing`, which is
   // what makes a pending timer, a mint in flight and a late socket inert.
@@ -549,6 +565,7 @@ export function createAudioSession(
    */
   function confirmDispatchPosture(mode: VoiceDispatchMode): void {
     const confirmed = dispatchAuthority.confirm(mode);
+    if (confirmed && firstWordsDue) sendFirstWords();
     if (confirmed && micTargetLease !== null) settleCaptureReady(true);
     recordPushToTalkEvent('dispatch_receipt', { mode });
   }
@@ -559,7 +576,30 @@ export function createAudioSession(
     voiceIdGateSignal.reset();
     const lease = micTargetLease;
     micTargetLease = null;
+    firstWords = null;
+    firstWordsDue = false;
     if (lease !== null) releaseMicTarget(lease);
+  }
+  function dropFirstWords(): void {
+    firstWords = null;
+    firstWordsDue = false;
+    keepsFirstWords = false;
+  }
+  /** The microphone is open and the line is not: hear for this session already. */
+  function hearFirstWords(): void {
+    if (!keepsFirstWords || firstWords || dispatchAuthority.desired() === 'release') return;
+    releaseMicRoute();
+    firstWords = [];
+    micTargetLease = claimMicTarget(getPlaybackKey(), onFrame);
+  }
+  function sendFirstWords(): void {
+    const kept = firstWords;
+    dropFirstWords();
+    for (const { frame, as } of kept ?? []) {
+      // Heard under a reply that has ended since: as live, only a talk-over would have gone out.
+      if (as.replySounds && !isFloorHolder(getPlaybackKey())) continue;
+      hearFrame(frame, as);
+    }
   }
   const mediaAssembler = new VoiceMediaAssembler(reportTransportDiagnostic);
   // The chunked transfers this session has admitted, so a stop can forget the
@@ -605,8 +645,8 @@ export function createAudioSession(
 
   let bargeInWindow: boolean[] = [];
   const resetBargeGate = () => { bargeInWindow = []; };
-  const analyseBargeIn = (frame: Float32Array): Float32Array[] | null => {
-    const active = !isEchoFrame() && rms(frame) > BARGE_IN_RMS_THRESHOLD;
+  const analyseBargeIn = (frame: Float32Array, echo: boolean): Float32Array[] | null => {
+    const active = !echo && rms(frame) > BARGE_IN_RMS_THRESHOLD;
     bargeInWindow.push(active);
     if (bargeInWindow.length > BARGE_IN_WINDOW_FRAMES) bargeInWindow.shift();
     let activeCount = 0;
@@ -788,13 +828,23 @@ export function createAudioSession(
   // stream to the server's VAD — but the capture graph now lives in MicBus.
   // Mic-mute is enforced at the bus (muted frames never reach here).
   function onFrame(frame: Float32Array) {
+    const as = { echo: isEchoFrame(), replySounds: isFloorHolder(getPlaybackKey()) };
+    if (firstWords) {
+      firstWords.push({ frame, as });
+      if (firstWords.length > FIRST_WORDS_MAX) firstWords.shift();
+      return;
+    }
+    hearFrame(frame, as);
+  }
+
+  function hearFrame(frame: Float32Array, { echo, replySounds }: HeardAs) {
     if (!isListening || !ws || ws.readyState !== WebSocket.OPEN) return;
     // Privacy boundary: do not send microphone media while the door's desired
     // dispatch posture and the engine's acknowledged posture disagree.
     if (!dispatchAuthority.canTransmit()) return;
     voiceSignalMeter.observeFrame(frame, {
       sampleRate: getMicSampleRate(),
-      echo: isEchoFrame(),
+      echo,
     });
     pushRolling(frame);
 
@@ -812,16 +862,16 @@ export function createAudioSession(
 
     // "Is OUR conversation currently audible?" — derived per-frame from the floor
     // arbiter rather than tracked as local state. Single source of truth.
-    if (isFloorHolder(getPlaybackKey())) {
+    if (replySounds) {
       if (bargeCandidate) {
         // Ducked, awaiting the engine's speech verdict — keep the candidate
         // audio flowing (echo-filtered) so the detector has something to judge.
-        if (!isEchoFrame()) {
+        if (!echo) {
           sendJson({ event: 'media', audio: f32ToB64(frame) });
         }
         return;
       }
-      const burst = analyseBargeIn(frame);
+      const burst = analyseBargeIn(frame, echo);
       if (burst) {
         // No verdict lane on this wire: the sustained-energy gate is the whole
         // judgement, so the candidate hard-confirms instead of ducking.
@@ -838,7 +888,7 @@ export function createAudioSession(
       resetBargeGate();
     }
 
-    if (!isEchoFrame()) {
+    if (!echo) {
       sendJson({ event: 'media', audio: f32ToB64(frame) });
     }
   }
@@ -970,6 +1020,7 @@ export function createAudioSession(
   function endAfterTransportLoss(observation: VoiceCloseObservation): void {
     cancelRedial();
     isListening = false;
+    keepsFirstWords = false;
     releaseMicRoute();
     if (micAcquired) {
       micAcquired = false;
@@ -1184,6 +1235,7 @@ export function createAudioSession(
         // No socket, nothing to re-authorize. A pending mint would otherwise
         // outlive the conversation it belonged to.
         stopCredentialRefresh();
+        dropFirstWords();
         settleCaptureReady(false);
         settleAllFlushReceipts(false);
         dispatchAuthority.resetConnection();
@@ -1468,6 +1520,10 @@ export function createAudioSession(
     // then give back only the claim it took, never the one a successor holds.
     let attemptHoldsMic = false;
     const releaseAttemptMic = () => {
+      if (current() && keepsFirstWords) {
+        keepsFirstWords = false;
+        releaseMicRoute();
+      }
       if (!attemptHoldsMic) return;
       attemptHoldsMic = false;
       releaseMic();
@@ -1503,6 +1559,9 @@ export function createAudioSession(
       releaseAttemptMic();
       return;
     }
+
+    keepsFirstWords = opts.keepFirstWords !== undefined;
+    if (opts.keepFirstWords?.()) hearFirstWords();
 
     let token: string;
     try {
@@ -1576,6 +1635,10 @@ export function createAudioSession(
     // rather than joining the one just cancelled.
     startAttempt += 1;
     startInFlight = null;
+    if (keepsFirstWords) {
+      keepsFirstWords = false;
+      if (!isListening) releaseMicRoute();
+    }
     if (!isListening && !ws) return;
     isListening = false;
     // A person asked for silence: no redial stays scheduled, and one that is
@@ -1622,9 +1685,11 @@ export function createAudioSession(
     // A latched authentication verdict outranks the gesture: this session
     // cannot complete a turn, so routing the mic into it would only capture
     // speech that is guaranteed to be refused.
+    if (!isListening) hearFirstWords(); // still opening: the posture or the focus came back, and is heard from here
     if (!isListening || credentialLost) return Promise.resolve(false);
     clearRolling();
     resetBargeGate();
+    const kept = firstWords;
     releaseMicRoute();
     // A Push-to-Talk press is the person taking the floor: the reply sounding in
     // this conversation stops now, not after a barge verdict over their words.
@@ -1632,9 +1697,13 @@ export function createAudioSession(
       stopPlaybackForThisConversation(true, 'barge');
     }
     micTargetLease = claimMicTarget(getPlaybackKey(), onFrame);
-    return dispatchAuthority.canTransmit()
-      ? Promise.resolve(true)
-      : awaitCaptureReady();
+    if (keepsFirstWords && dispatchAuthority.desired() !== 'release') {
+      firstWords = kept ?? [];
+      firstWordsDue = true;
+    }
+    if (!dispatchAuthority.canTransmit()) return awaitCaptureReady();
+    sendFirstWords();
+    return Promise.resolve(true);
   }
 
   // Commit the current capture and yield the mic without ending the session.
@@ -1675,6 +1744,7 @@ export function createAudioSession(
     // so muting silences the operator to every listening conversation at once.
     setMicBusMuted(muted);
     if (muted) voiceSignalMeter.reset();
+    if (muted && firstWords) firstWords = [];
   }
 
   function setOutputMuted(muted: boolean): void {
@@ -1716,6 +1786,7 @@ export function createAudioSession(
   function setVoiceMode(mode: VoiceMode): void {
     const next = dispatchModeForVoiceMode(mode);
     if (!dispatchAuthority.select(next)) return;
+    if (firstWords) firstWords = next === 'release' ? null : []; // said in another posture
     if (capabilities.controlFrames) sendJson({ event: 'dispatch', mode: next });
     // Selecting a posture clears the previous acknowledgement. On a wire with
     // no handshake, re-confirm here or capture never transmits again.

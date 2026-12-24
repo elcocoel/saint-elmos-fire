@@ -1,0 +1,34 @@
+{
+  "home": "goose",
+  "sourceUrl": "https://github.com/aaif-goose/goose/blob/v1.64.0/ui/desktop/src/components/settings/app/AppSettingsSection.tsx",
+  "settings": [
+    {
+      "key": "enableNotifications",
+      "type": "boolean",
+      "default": false
+    }
+  ],
+  "events": [
+    {
+      "kind": "finished",
+      "native": [
+        "session/prompt (end_turn)"
+      ]
+    },
+    {
+      "kind": "needsInput",
+      "native": [
+        "session/request_permission",
+        "elicitation/create"
+      ]
+    },
+    {
+      "kind": "error",
+      "native": [
+        "session/prompt (error)"
+      ]
+    }
+  ],
+  "transport": "AHP root/sessionSummaryChanged",
+  "dataOnly": true
+}

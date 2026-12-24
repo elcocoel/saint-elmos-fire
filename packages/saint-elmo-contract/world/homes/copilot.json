@@ -3,16 +3,26 @@
   "provider": "copilot",
   "version": "1.0.114",
   "nativeContract": "Copilot CLI session-state event journal and ACP",
+  "offers": {
+    "startedByName": true,
+    "commands": ["attachments.abort", "attachments.append", "attachments.commit", "attachments.readImage", "attachments.start",
+      "chats.approve", "chats.options", "chats.setOption", "chats.stop", "history.preview", "queue.remove",
+      "queue.resume"],
+    "rows": ["account", "agentSkill", "appSettings", "authScope", "executionEnvironment", "gitStatus", "instructionScope",
+      "languageServer", "mcpServer", "memoryScope", "permissionScope", "plugin", "profile", "project",
+      "settingsScope", "usagePool", "usageReport", "workspace"],
+    "traits": ["localSessions", "accountUsage"]
+  },
   "families": {
     "homes": {"entities": ["Home"], "source": ["Shipped connection profile"]},
     "plugins": {"entities": ["Plugin", "McpServer"], "source": ["Copilot SDK plugins and mcp.config.list"]},
     "hostServices": {"entities": ["LanguageServer", "ExecutionEnvironment"], "source": ["Copilot SDK lsp.list"]},
-    "settings": {"entities": ["SettingsScope", "PermissionScope", "AuthScope", "InstructionScope", "MemoryScope"], "commands": ["settings.copilot.setTheme"], "source": ["Copilot SDK settings, auth and instructions discovery"]},
+    "settings": {"entities": ["SettingsScope", "PermissionScope", "AuthScope", "InstructionScope", "MemoryScope"], "commands": ["settings.copilot.update", "settings.copilot.updatePermissions"], "source": ["Copilot SDK settings, auth and instructions discovery"]},
     "files": {"entities": ["GitStatus"], "commands": ["git.copilotDiff"], "source": ["Git working-tree comparison used by Copilot /diff"]},
     "agents": {"entities": ["SessionUsage", "UsagePool", "Profile"], "source": ["Copilot SDK account.getQuota and native session journal"]},
     "chats": {
       "entities": ["Chat", "Turn", "Item", "SessionTasks", "SessionContext", "AgentSkill"],
-      "commands": ["chats.start", "chats.send", "chats.history", "chats.copilotTimeline", "chats.copilotTaskOutput"],
+      "commands": ["chats.start", "chats.send", "chats.history", "chats.commands", "chats.copilotTimeline", "chats.copilotTaskOutput"],
       "source": ["Copilot CLI session-state events.jsonl", "ACP session/prompt"]
     }
   }

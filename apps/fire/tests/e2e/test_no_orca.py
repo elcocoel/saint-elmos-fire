@@ -6,7 +6,7 @@
   guide's toy app registered (the Python skeleton, "Echo": no agent, no tokens), a temp FIRE_STATE and Fire's
   build (FIRE_WEB_DIST), and waits for Echo to pass Fire's own check;
 * runs ``no_orca_e2e.mjs``: no console error and no failed request; no Orca anywhere (the rail, Open in Orca, the usage
-  meter, the "+" card); Echo picked by default; its chat opens from the panel and a typed turn comes back.
+  strip, the "+" card); Echo picked by default; its chat opens from the panel and a typed turn comes back.
 * every layer for any app: a second app, the contract's fixture home in full mode
   (every layer passes Fire's check), and ``layers_e2e.mjs`` on it: its controls show (Stop and close, attach)
   where Echo's (the core, with a new chat and the model choice, which are core) don't; a new chat, close and reopen, a hand-off, rename, a file read, an attachment,

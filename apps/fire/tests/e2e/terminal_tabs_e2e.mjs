@@ -772,7 +772,7 @@ await shot('14-after-reload');
   for (let i = 0; i < 20 && !gone; i++) { await page.waitForTimeout(250); gone = !(await listed()).includes(spare); }
   check('Kill session asks, then Orca closes that terminal', gone);
   // Maximum running terminals: Orca's value, changed by the user's Enter, put back after.
-  await panel.locator('details.fm-terminal-more:not([data-terminal-sessions]) > summary').first().click().catch(() => {});
+  await panel.locator('.fm-settings-fold > summary', { hasText: 'Scrolling and keys' }).first().click().catch(() => {});
   const limitInput = panel.getByLabel('Maximum running terminals');
   const before = (await command('terminals.limit'))?.result?.view?.maxTerminals;
   await limitInput.waitFor({ timeout: 5000 }).catch(() => {});

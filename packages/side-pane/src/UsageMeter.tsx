@@ -7,7 +7,8 @@
 // Data: the engine's GET /api/usage (Orca's cached rate limits) every POLL_MS while the page is visible, as Orca polls
 // only while its window is focused; on opening (and at most every STALE_MS after) Orca's refresh of what is stale,
 // as Orca's mobile client asks; the refresh button is Orca's refresh. An unreachable Orca says so (a warning on the
-// meter), never an empty "all fine". Accounts, usage history and sign-in open Orca (Fire's Open in Orca).
+// meter), never an empty "all fine". Accounts, usage history and sign-in open Orca (Fire's Open in Orca). The limits of
+// the connected apps' own accounts come in the same view (`apps` names them) and draw the same way, with Orca or without.
 'use client';
 
 import { getProviderDisplayName } from './orca/shared/usage-provider-windows';
@@ -36,8 +37,7 @@ import { useResetCountdownClock } from './orca/hooks/useResetCountdownClock';
 import {
   getRosterProviders,
   isAnyUsageFetching,
-  isUsageEmptyState,
-  type UsageProviderSnapshots,
+  type UsageSnapshots,
   type UsageSetupFacts,
 } from './orca/components/status-bar/status-bar-provider-visibility';
 import { getUsageTone, ProviderSegment } from './orca/components/status-bar/StatusBarProviderSegment';
@@ -184,9 +184,11 @@ export function UsageMeter({ short = false, sessionId, onUsageDetails }: {
   useDismiss(open, close, [root]);
   useDismiss(open && details !== null, () => setDetails(null), [root], { outside: false });
 
-  const snapshots = (view?.rateLimits ?? {}) as Partial<UsageProviderSnapshots>;
+  const snapshots = (view?.rateLimits ?? {}) as UsageSnapshots;
   const facts = (view?.configured ?? null) as UsageSetupFacts | null;
   const providers = view ? getRosterProviders(snapshots, facts) : [];
+  /** Orca's own reading: its accounts are managed, and signed in to, in Orca. A connected app's are not. */
+  const fromOrca = (p: ProviderRateLimits) => !view?.orcaOff && !Object.keys(view?.apps ?? {}).some((key) => snapshots[key] === p);
   // One clock for every chip's countdown, scheduled at the next label boundary (Orca's useResetCountdownClock).
   const now = useResetCountdownClock(providers.flatMap((p) => usedSections(p).map((s) => s.window.resetsAt)));
   const fetching = refreshing || isAnyUsageFetching(snapshots);
@@ -197,7 +199,7 @@ export function UsageMeter({ short = false, sessionId, onUsageDetails }: {
   };
   // The strip's buttons as commands (the window as data): usage.open and usage.refresh.
   const shown = view?.off && !chatLimits ? 'off' : !view && !chatLimits ? 'unread'
-    : !chatLimits && (isUsageEmptyState(snapshots, facts) || providers.length === 0) ? 'empty' : 'meter';
+    : !chatLimits && providers.length === 0 ? 'empty' : 'meter';
   /** The Usage button: its details open or close under it; with nothing to show, Orca opens at its sign-in. */
   const toggleUsage = () => {
     if (shown === 'empty') { openOrca('sign-in'); return; }
@@ -246,8 +248,8 @@ export function UsageMeter({ short = false, sessionId, onUsageDetails }: {
   // Orca off, not on this Mac, or closed: the meter is Orca's, so there's nothing to draw.
   if (view?.off && !chatLimits) return null;
 
-  if (!chatLimits && (isUsageEmptyState(snapshots, facts) || providers.length === 0)) {
-    // Only other apps' meters, none of them a provider Orca's strip draws: nothing to set up in Orca here.
+  if (!chatLimits && providers.length === 0) {
+    // Only connected apps, none with a limit: nothing to set up in Orca here.
     if (view?.orcaOff) return null;
     return (
       <div className="fm-usage" data-usage-state="empty">
@@ -310,16 +312,16 @@ export function UsageMeter({ short = false, sessionId, onUsageDetails }: {
           isRefreshing={fetching}
           onRefresh={() => void refresh()}
           onSignIn={() => openOrca('sign-in')}
-          onManageAccounts={() => openOrca('accounts')}
-          onUsageDetails={() => { close(); if (onUsageDetails) onUsageDetails(); else openOrca('usage'); }}
+          onManageAccounts={view?.orcaOff ? undefined : () => openOrca('accounts')}
+          onUsageDetails={onUsageDetails ? () => { close(); onUsageDetails(); } : view?.orcaOff ? undefined : () => openOrca('usage')}
           openProvider={details}
           onOpenProvider={setDetails}
           style={anchor ? { position: 'fixed', left: anchor.left, bottom: anchor.bottom } : undefined}
           renderDetails={(p, bottom) => (
             <div className="fm-usage-flyout" role="menu" aria-label={`${p.provider} usage details`} style={{ bottom }}>
-              <SurfaceHead icon={<ProviderIcon provider={p.provider} />} title={getProviderDisplayName(p.provider)} onClose={() => setDetails(null)} />
+              <SurfaceHead icon={<ProviderIcon provider={p.provider} />} title={getProviderDisplayName(p)} onClose={() => setDetails(null)} />
               <ProviderPanel p={p} usagePercentageDisplay={display} />
-              {p.provider === 'claude' || p.provider === 'codex' ? (
+              {(p.provider === 'claude' || p.provider === 'codex') && fromOrca(p) ? (
                 <>
                   <div className="fm-usage-rule" />
                   {/* Orca's Claude and Codex details switch accounts; Fire opens Orca for it. */}

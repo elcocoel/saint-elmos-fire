@@ -1,18 +1,17 @@
-import { SettingsPage, SettingsRow } from '@elmo/ui/SettingsPage';
-import { DisclosureSummary } from '@elmo/ui/DisclosureSummary';
-import { SettingsPicker } from '@elmo/side-pane/SettingsPicker';
+import { SettingsCard, SettingsFold, SettingsNote, SettingsOpen, SettingsPage, SettingsRow } from '@elmo/ui/settings/parts';
+import { SettingsRows } from '@elmo/ui/settings/described';
+import { agentIconName } from '@elmo/ui/orca/components/agent/AgentIcon';
 import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowClockwise, Clock, GitPullRequest, Robot, ShareNetwork } from '@phosphor-icons/react';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
-import { activityGrid, duration, readUsage, showMetric, usageHeadlines, type UsageSnapshot, type UsageSource } from './stats-usage';
-import '@elmo/side-pane/settings-form.css';
+import { activityGrid, readUsage, showMetric, usageHeadlines, type UsageSnapshot, type UsageSource } from './stats-usage';
+import { formatMeasure } from '@elmo/side-pane/usage-format';
 import './stats-usage.css';
 
 type CardRow = { name: string; value: string };
 type ShareCard = { trigger: HTMLButtonElement; title: string; rows: CardRow[] };
-const appNames: Record<string, string> = { opencode: 'OpenCode', nod: 'Nod', orca: 'Orca' };
 
-function DailyActivity({ activity }: { activity: UsageSource['activity'] }) {
+function DailyActivity({ activity, activityUnit }: Pick<UsageSource, 'activity' | 'activityUnit'>) {
   const days = activityGrid(activity);
   const id = useId();
   if (!days.length) return null;
@@ -22,7 +21,7 @@ function DailyActivity({ activity }: { activity: UsageSource['activity'] }) {
     <div className="fm-usage-activity-grid" style={{ '--usage-days': days.length } as CSSProperties}>
       <div className="fm-usage-activity-days">
         {days.map(day => {
-          const label = `${day.date} · ${day.count === undefined ? 'No data' : day.count.toLocaleString()}`;
+          const label = `${day.date} · ${day.count === undefined ? 'No data' : formatMeasure(day.count, activityUnit)}`;
           return <span key={day.date} title={label} role="img" aria-label={label}
             data-observed={day.count === undefined ? undefined : ''}
             style={day.count === undefined ? undefined : { '--usage-cell': 0.15 + 0.85 * day.count / max } as CSSProperties} />;
@@ -91,13 +90,13 @@ export default function StatsUsage({ navigation, labels }: { navigation: ReactNo
 
   const active = snapshot?.sources.find(source => source.home === home);
   const selected = active ? [active] : snapshot?.sources ?? [];
-  const name = (id: string) => labels[id] || appNames[id] || id;
+  const name = (id: string) => labels[id] || agentIconName(id);
   const totals = useMemo(() => {
     const stats = snapshot?.stats;
     if (!stats) return [];
     return [
       { name: 'Agents spawned', value: stats.starts?.toLocaleString(), icon: Robot },
-      { name: 'Time agents worked', value: stats.duration === undefined ? undefined : duration(stats.duration), icon: Clock },
+      { name: 'Time agents worked', value: stats.duration === undefined ? undefined : formatMeasure(stats.duration, 'ms'), icon: Clock },
       { name: 'PRs created', value: stats.pullRequests?.toLocaleString(), icon: GitPullRequest },
     ];
   }, [snapshot]);
@@ -114,50 +113,44 @@ export default function StatsUsage({ navigation, labels }: { navigation: ReactNo
     : snapshot && !selected.length ? 'No usage history is available.' : 'Totals from each app’s own reports.';
   return <>
     <SettingsPage title="Activity" navigation={navigation} titleId="fm-usage-heading"
-      description={since ? <p>Tracking since {new Date(since).toLocaleDateString()}.</p> : undefined}>
+      description={since ? `Tracking since ${new Date(since).toLocaleDateString()}.` : undefined}>
       {totals.length ? <div className="fm-usage-stats">
-        {totals.map(({ name, value, icon: Icon }) => <div className="fm-settings-page-card" key={name}>
+        {totals.map(({ name, value, icon: Icon }) => <SettingsCard key={name}>
           <div><Icon aria-hidden /><strong>{value ?? '—'}</strong></div><span>{name}</span>
-        </div>)}
-      </div> : snapshot && <div className="fm-settings-page-card fm-settings-section-card"><p>Activity summary unavailable.</p></div>}
+        </SettingsCard>)}
+      </div> : snapshot && <SettingsCard><SettingsNote>Activity summary unavailable.</SettingsNote></SettingsCard>}
     </SettingsPage>
     <SettingsPage title="Usage" titleId="fm-usage-analytics" card>
-      <SettingsRow label="Usage of" description="All apps together, or one app.">{({ helpId }) =>
-        <SettingsPicker label="Usage analytics provider" describedBy={helpId} display={active ? name(active.home) : 'All apps'}
-          options={[{ label: 'All apps', checked: !active, action: () => setHome('') },
-            ...(snapshot?.sources ?? []).map(source => ({ label: name(source.home), checked: active?.home === source.home,
-              action: () => setHome(source.home) }))]} />}</SettingsRow>
-      <SettingsRow label={overview} description={<span role={error ? 'alert' : 'status'}>{state}</span>}>
-        <span className="fm-support-buttons">
-          {shareRows.length > 0 && <button type="button" data-surface-human-only="" className="fm-overlay-control"
-            onClick={event => {
-              if (event.nativeEvent.isTrusted) setPending({ trigger: event.currentTarget, title: shareTitle, rows: shareRows });
-            }}><ShareNetwork aria-hidden />Share</button>}
-          <button type="button" className="fm-overlay-control fm-settings-icon-button" aria-label="Refresh usage overview" disabled={loading}
-            onClick={() => { setError(''); setLoading(true); setRefresh(value => value + 1); }}><ArrowClockwise aria-hidden /></button>
-        </span>
-      </SettingsRow>
+      <SettingsRows rows={[
+        { kind: 'picker', name: 'Usage of', called: 'Usage analytics provider', help: 'All apps together, or one app.', value: active?.home ?? '', set: setHome,
+          options: [{ value: '', label: 'All apps' }, ...(snapshot?.sources ?? []).map(source => ({ value: source.home, label: name(source.home) }))] },
+        { kind: 'actions', id: 'overview', name: overview, help: <span role={error ? 'alert' : 'status'}>{state}</span>, actions: [
+          shareRows.length > 0 && { verb: 'Share', icon: <ShareNetwork aria-hidden />, trusted: true, userOnly: true,
+            run: event => setPending({ trigger: event.currentTarget, title: shareTitle, rows: shareRows }) },
+          { verb: null, icon: <ArrowClockwise aria-hidden />, called: 'Refresh usage overview', off: loading,
+            run: () => { setError(''); setLoading(true); setRefresh(value => value + 1); } },
+        ] },
+      ]} />
       {selected.map(source => <section key={source.home} className="fm-usage-provider-summary" aria-label={name(source.home) + ' usage'}>
         {!active && <h4>{name(source.home)}</h4>}
         {source.range && <p className="fm-usage-date-range">{source.range}</p>}
         <UsageMetrics metrics={usageHeadlines(source.metrics)} headline />
-        <DailyActivity activity={source.activity} />
+        <DailyActivity activity={source.activity} activityUnit={source.activityUnit} />
       </section>)}
     </SettingsPage>
     {snapshot && selected.length > 0 && <SettingsPage title={active ? 'Provider details' : 'Providers'}>
       <div className="fm-usage-provider-grid">{selected.map(source => {
         const headlines = new Set(usageHeadlines(source.metrics).map(metric => metric.id));
-        return <section className="fm-settings-page-card fm-usage-source" key={source.home} aria-label={name(source.home)}>
-          {!active && <button className="fm-overlay-control" type="button" onClick={() => setHome(source.home)}>{name(source.home)}</button>}
+        return <SettingsCard key={source.home} label={name(source.home)}>
+          {!active && <SettingsRow label={name(source.home)}><SettingsOpen label={name(source.home)} onOpen={() => setHome(source.home)} /></SettingsRow>}
           <UsageMetrics metrics={source.metrics.filter(metric => !headlines.has(metric.id))} />
-          {!!source.breakdown.length && <details>
-            <DisclosureSummary>Breakdown</DisclosureSummary>
+          {!!source.breakdown.length && <SettingsFold label="Breakdown">
             {source.breakdown.map(row => <section className="fm-usage-breakdown" key={row.id}>
               <h4>{row.title}</h4>
               <UsageMetrics metrics={row.metrics} />
             </section>)}
-          </details>}
-        </section>;
+          </SettingsFold>}
+        </SettingsCard>;
       })}</div>
     </SettingsPage>}
 

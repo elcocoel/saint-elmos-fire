@@ -139,6 +139,19 @@ async def invoke(rpc, entry: dict, arguments: dict, target: dict | None, *, agen
 
         if entry["name"] in GITHUB_ISSUE_COMMANDS:
             return await invoke_github_issue(rpc, entry, target, params)
+    if entry["name"] in ("automations.add", "automations.edit", "automations.agentChoices", "skills.remove", "artifacts.delete",
+                         "github.issueCreate"):
+        from fire_engine import orca_pages
+
+        if entry["name"] == "github.issueCreate":
+            return await orca_pages.create_issue(rpc, arguments)
+        if entry["name"] == "automations.agentChoices":
+            return await orca_pages.agent_choices(rpc, arguments.get("agent"))
+        if entry["name"] == "skills.remove":
+            return await orca_pages.remove_skill(rpc, target, arguments.get("workspace"))
+        if entry["name"] == "artifacts.delete":
+            return await orca_pages.delete_artifact(rpc, entry, target)
+        return await orca_pages.save_automation(rpc, entry, arguments, target)
     if entry["name"] == "workspaces.createFolder":
         from fire_engine.workspace_sidebar import create_folder
 
@@ -159,16 +172,12 @@ async def invoke(rpc, entry: dict, arguments: dict, target: dict | None, *, agen
         if set(params) != {"repo", "name"}:
             raise CallFailed("Choose a repository and enter a workspace name.", code="invalid_arguments", status=400)
         params = {**named_worktree(params["repo"], params["name"]), **await task_worktree_link(rpc, target)}
-    elif entry["name"] == "automations.createDraft":
-        keys = {"name", "prompt", "agentId", "rrule", "workspace"}
-        if set(arguments) != keys or any(not isinstance(value, str) or not value.strip() for value in arguments.values()):
-            raise CallFailed("Enter a name, workspace, agent, schedule and prompt.", code="invalid_arguments", status=400)
-        workspace = arguments["workspace"]
-        params = {**arguments, "workspace": f"id:{workspace}", "enabled": False, "dtstart": int(time.time() * 1000)}
     elif entry["name"] == "automations.setAvailability":
         if set(arguments) != {"enabled"} or not isinstance(arguments["enabled"], bool) or target is None:
             raise CallFailed("Choose an automation and whether it is enabled.", code="invalid_arguments", status=400)
         params = {"id": target["id"], "updates": arguments, "expectedOwner": {"selector": {"kind": "self"}}}
+    elif entry["name"] in ("automations.runNow", "automations.delete"):
+        params = {**params, "expectedOwner": {"selector": {"kind": "self"}}}  # as Orca's own page asks
     if method == "worktree.create":
         params = without_unseen_setup(params)
         if nest_workspaces is not None:

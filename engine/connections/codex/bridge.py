@@ -1,24 +1,30 @@
 from __future__ import annotations
-import asyncio,contextlib,json,logging,os,re,signal,time,uuid
+import asyncio,contextlib,json,logging,os,re,signal,sqlite3,time,uuid
 from pathlib import Path
 from contextlib import aclosing
 import base
+from fire_engine import connection_features
 from fire_engine.store_watch import REPAIR_S, store_changes
-from native import RPC,BACKGROUND,HOME,STATE,window
+from native import GONE,RPC,BACKGROUND,HOME,STATE,window
 from files import Files,uri_path
-from lifecycle import Lifecycle,UNTITLED
+from lifecycle import Lifecycle,NOT_NAMED
 from navigation import Navigation
 from queue_control import QueueControl
 from background import Background
+from codex_usage import Usage
 from rows import Rows
 from section_settings import SectionSettings
 from world import PROJECT_SCHEME, SECTIONS, World, approval_choices
 import permissions
 from base import ROOT,AppChat,Bridge,Host,registry,now_iso,file_uri
+from saint_elmo_kit.chat_files import Disk
+from saint_elmo_kit.chat_list import BATCH, FOUND, ChatList, Lists, Row, first_words, matches
 from saint_elmo_kit import helper_chats
+from saint_elmo_kit.cut_off import lasted
 from saint_elmo_kit.kit_platform import lock_exclusive,unix_sockets
 from saint_elmo_kit.plain_error import plain_error
 from saint_elmo_kit.retry import retry_part
+from saint_elmo_kit.start_reason import say_start_failed
 from saint_elmo_kit.tool_facts import output,patch_change
 
 #: The Codex chat the user pasted Fire's setup message into, when there was one (the entry's setup.chat): listed
@@ -36,10 +42,11 @@ LOST="Codex no longer has this conversation."
 LOST_NOTICE=LOST+" Your messages stay here. To start a new one, send a message."
 LOST_CHOICES=[{'id':'new','label':'Start a new one','kind':'approve','group':0},{'id':'no','label':'Not now','kind':'deny','group':0}]
 
-#: Which threads are Codex's own work and no chat of the user (saint_elmo_kit/helper_chats.py, Orca's rule).
-MARKS=helper_chats.marks(Path(__file__).with_name('helper-chats.json'))
-#: What Codex's list is asked for, in this order: a list with the helpers in it is mostly theirs, and the user's chats came after them.
-BEGUN_BY=(['cli','vscode','exec','appServer','unknown'],['subAgent'])
+#: How many threads' first lines are remembered, and how many pages one search goes through.
+ORIGINS,SEARCHED=5000,20
+#: What Codex's list is asked for: the user's own chats, and apart from them what an agent began: together they are mostly
+#: that, and the user's chats came after it.
+OWN,BY_AGENTS=['cli','vscode','exec','appServer','unknown'],['subAgent']
 #: What Codex only does to a thread it has open.
 NEEDS_THREAD=('chat/configChanged','session/titleChanged','chat/isArchivedChanged')
 
@@ -53,6 +60,21 @@ def origin(path):
                     return {key:entry['payload'][key] for key in ('source','thread_source','threadSource') if key in entry['payload']}
     except (OSError,ValueError,AttributeError,KeyError,TypeError):pass
     return None
+
+def compressed(path):
+    """Codex packs a thread's file a week after its last use (``.jsonl.zst``), and names it as before."""
+    return not os.path.exists(path) and os.path.exists(path+'.zst')
+
+def table_origins(idents):
+    """The same of threads whose files are compressed, from Codex's own table of threads: it took it from the same first line."""
+    folder=Path(os.environ.get('CODEX_SQLITE_HOME') or CODEX_HOME)
+    for file in sorted(folder.glob('state_*.sqlite'),key=lambda file:(len(file.name),file.name),reverse=True):
+        try:
+            with contextlib.closing(sqlite3.connect(file.as_uri()+'?mode=ro',uri=True,timeout=2)) as table:
+                return {ident:{'thread_source':word} for start in range(0,len(idents),500) for part in [idents[start:start+500]]
+                        for ident,word in table.execute(f"SELECT id, thread_source FROM threads WHERE id IN ({','.join('?'*len(part))})",part)}
+        except (OSError,sqlite3.Error):continue
+    return {}
 
 def markings(thread,said):
     """What tells one of Codex's helpers: ``said`` by the thread's own file, else by the list. ``work``: what kind of subagent it is."""
@@ -70,15 +92,10 @@ class CodexApp:
         #: used chats Codex has no thread for any more: their messages stay, and nothing is sent until the person chooses
         #: a new conversation (start_over)
         self.lost=set();self.started_over=lambda cid:None
-        #: threads that are no chat of the user -> the thread whose row they hang under, or None; what each thread's first line said; and thread -> (when, is it Orca's own run)
-        self.helpers={};self.origins={};self.runs={}
         #: chats whose thread Codex hasn't opened again yet (attached), with what chat-info.json says of them; and those
         #: only Codex can tell are used at all (not listed until it has)
         self.unattached={};self.unproven={};self.attaching={};self.on_attached=lambda cid:None
         setup=(entry or {}).get('setup');SETUP=setup.get('chat') if isinstance(setup,dict) and setup.get('chat') else None
-        for p in (CODEX_HOME/'sessions').glob('**/*'+SETUP+'.jsonl') if SETUP else ():
-            q=json.loads(p.open().readline())['payload'];self.paths[SETUP]=p
-            self.chats.append(AppChat(SETUP,'Connect yourself to Fire',Path(q['cwd']),read_only=True))
     async def start(self):
         await self.rpc.start()
         found=re.search(r'(\d+\.\d+\.\d+[\w.+-]*)',str((self.rpc.info or {}).get('userAgent') or ''))
@@ -88,8 +105,10 @@ class CodexApp:
         # The user's own Codex settings decide the chats this bridge starts, as in Codex itself: the config's model and
         # effort, else the model list's default and that model's own default effort
         own=await permissions.users_config(self.rpc)
-        ids=[m['model'] for m in models]
-        self.default_model=own.get('model') if own.get('model') in ids else next((m['model'] for m in models if m.get('isDefault')),ids[0] if ids else None)
+        # (a model of the user's own provider isn't in Codex's list: it is offered beside the others)
+        ids=[m['model'] for m in models];mine=own.get('model')
+        if isinstance(mine,str) and mine and mine not in ids:ids.insert(0,mine);self.models.insert(0,{'id':mine,'name':mine})
+        self.default_model=mine if mine in ids else next((m['model'] for m in models if m.get('isDefault')),ids[0] if ids else None)
         efforts=list(dict.fromkeys(e['reasoningEffort'] for m in models for e in m.get('supportedReasoningEfforts') or [] if e.get('reasoningEffort'))) or ['low','medium','high','xhigh','max']
         chosen=next((m for m in models if m['model']==self.default_model),{})
         self.default_effort=own.get('model_reasoning_effort') if own.get('model_reasoning_effort') in efforts else chosen.get('defaultReasoningEffort') if chosen.get('defaultReasoningEffort') in efforts else efforts[0]
@@ -179,64 +198,32 @@ class CodexApp:
         return any(kept.get(k) for k in ('turns','activeTurn','queuedMessages','steeringMessage'))
     async def read_projects(self):
         cursor=None;projects={}
-        while True:
+        for _ in range(100):
             r=await self.rpc.call('project/list',{'limit':100,'cursor':cursor})
             projects.update({p['id']:p for p in r['data']});cursor=r.get('nextCursor')
             if not cursor:break
         self.projects=projects
-    async def catalogue(self):
-        """The app's own chats, page by page: each page's new ones as soon as it is read, the subagents after the user's own
-        and the archived after the others."""
-        for archived,kinds in ((archived,kinds) for archived in (False,True) for kinds in BEGUN_BY):
-            cursor=None
-            while True:
-                r=await self.rpc.call('thread/list',{'limit':100,'archived':archived,'cursor':cursor,'modelProviders':[],'sourceKinds':kinds})
-                yield [chat for t in await self.chats_in(r['data']) if (chat:=self.remember_thread(t,archived))]
-                cursor=r.get('nextCursor')
-                if not cursor:break
-    async def chats_in(self,threads):
-        """The user's chats among them, and the helpers that work for a chat or are here already: those are no rows of their
-        own (``helpers``). ``thread/list`` leaves out who began a thread; its first line says it."""
-        unread={t['id']:t['path'] for t in threads if t.get('path') and t['id'] not in self.origins}
-        if unread:self.origins.update(await asyncio.to_thread(lambda:{ident:said for ident,path in unread.items() if (said:=origin(path))}))
-        mine={SETUP,*self.native.values()};here={chat.id for chat in self.chats};out=[]
-        for t in threads:
-            ident,parent=t['id'],Navigation.parent(t);marks=markings(t,self.origins.get(ident,{}))
-            helper=ident not in mine and (MARKS(marks) or await self.a_run(t))
-            if helper:self.helpers[ident]=parent if MARKS.hangs(marks) else None
-            else:self.helpers.pop(ident,None)
-            if not helper or ident in here or parent:out.append(t)
-        return out
-    def mark(self,ident):
-        """What the chat's ``_meta`` says of it: the session it hangs under, True for another helper, False for a chat."""
-        if ident not in self.helpers:return False
-        parent=self.helpers[ident]
-        return 'ahp-session:/'+next((alias for alias,native in self.native.items() if native==parent),parent) if parent else True
-    async def a_run(self,thread):
-        """One of Orca's own naming or dictation runs, that nobody went on with."""
-        ident,first,when=thread['id'],thread.get('preview') or '',thread.get('updatedAt')
-        if not helper_chats.may_be_a_run(first):return False
-        if self.runs.get(ident,(None,))[0]!=when or when is None:
-            try:turns=(await self.rpc.call('thread/read',{'threadId':ident,'includeTurns':True}))['thread']['turns']
-            except (RuntimeError,TimeoutError,KeyError):return False
-            kinds=[item.get('type') for turn in turns for item in turn['items']]
-            mine=kinds.count('userMessage')
-            self.runs[ident]=(when,helper_chats.is_a_run(first,mine,mine+kinds.count('agentMessage')))
-        return self.runs[ident][1]
-    def remember_thread(self, thread, archived, *, path=None):
+    async def threads(self,archived,cursor=None,kinds=OWN+BY_AGENTS,**which):
+        """A page of the app's own chats, the last changed first, and where the next one begins."""
+        r=await self.rpc.call('thread/list',{'limit':BATCH,'archived':archived,'cursor':cursor,'sortKey':'updated_at','modelProviders':[],
+                                             'sourceKinds':kinds,**which})
+        return r['data'],r.get('nextCursor')
+    def remember_thread(self, thread, archived, here=None):
+        """Its row, when it isn't here yet. ``here``: the threads that are, for who asks it of many."""
         thread_id = thread['id']
         if thread_id in self.unlisted and not thread.get('preview'):
             return None
         self.metadata[thread_id] = {**thread, 'archived': archived}
-        if path is not None or thread.get('path'):
-            self.paths[thread_id] = path or Path(thread['path'])
-        if thread_id in self.native.values() or any(chat.id == thread_id for chat in self.chats):
+        if thread.get('path'):
+            self.paths[thread_id] = Path(thread['path'])
+        if thread_id in (self.here() if here is None else here):
             return None
         folder = Path(thread.get('cwd') or str(Path.home()))
         chat = AppChat(thread_id, thread.get('name') or (thread.get('preview') or 'Codex chat')[:80],
                        folder, check=folder == HOME / 'scratch/codex', read_only=True)
         self.chats.append(chat)
         return chat
+    def here(self):return {*self.native.values(),*(chat.id for chat in self.chats)}
     def list_chats(self):return self.chats
     async def thread_args(self,cid,mode=None,folder=None):
         """thread/start and thread/resume's sandbox and approvals for this chat (its mode, its mission's folders added),
@@ -302,8 +289,9 @@ class CodexApp:
             raise
         if r.get('thread',{}).get('path'):self.paths[chat.id]=Path(r['thread']['path'])
         return r
-    async def _turn(self,chat,text,ask):
-        message=text if isinstance(text,dict) else {'text':text};text=message.get('text') or '';inputs=[{'type':'text','text':text}]
+    def inputs(self,message):
+        """A message as Codex takes it, to begin a turn or to go into a running one: its words, then the attached files."""
+        inputs=[{'type':'text','text':message.get('text') or ''}]
         named=[]
         for att in message.get('attachments') or []:
             path=self.files._inside(uri_path(att['uri']))
@@ -314,6 +302,9 @@ class CodexApp:
             named.append(f'## {att.get("label") or path.name}: {path}'+('\nImage attachment: true' if image else ''))
             if image:inputs.append({'type':'localImage','path':str(path)})
         if named:inputs.insert(1,{'type':'text','text':'# Files mentioned by the user:\n\n'+'\n\n'.join(named)+'\n'})
+        return inputs
+    async def _turn(self,chat,text,ask):
+        inputs=self.inputs(text if isinstance(text,dict) else {'text':text})
         tid=self.native[chat.id];q=self.rpc.queues[tid];cfg=self.configs[chat.id]
         while not q.empty():q.get_nowait()
         start=asyncio.create_task(self.rpc.call('turn/start',{'threadId':tid,'input':inputs,
@@ -321,7 +312,7 @@ class CodexApp:
             **({} if chat.id in self.shared else permissions.turn_args(cfg.get('permissions'))),
             'serviceTier':'priority' if cfg.get('speed')=='fast' else 'default',
             'collaborationMode':{'mode':cfg.get('mode','default'),'settings':{'model':cfg['model'],'reasoning_effort':cfg['effort']}}}))
-        tools=set();edits={};native_turn=None;completed=False
+        tools=set();edits={};thought={};spoken=set();native_turn=None;completed=False;asked=False
         try:
             r=await asyncio.shield(start);native_turn=r['turn']['id'];self.turn_ids[chat.id]=native_turn;self.own_turns.add(native_turn)
             while True:
@@ -349,6 +340,7 @@ class CodexApp:
                             continue
                         decision = await ask({"tool": call, "input": p.get("command") or p.get("reason") or ("" if edits.get(call) else "File change"),
                                               "options": options, "changes": edits.get(call),
+                                              "reason": p.get("reason") if p.get("command") else None,
                                               **({"title": "Edit " + ", ".join(Path(c["path"]).name for c in edits[call][:3])
                                                   + ("…" if len(edits[call]) > 3 else "") + "?"} if edits.get(call) else {})})
                         if not any(option["id"] == decision for option in options):
@@ -360,7 +352,20 @@ class CodexApp:
                     else:await self.rpc.send({'id':d['id'],'error':{'code':-32601,'message':'Not mapped'}})
                 elif m in ("item/started", "item/completed") and it == "subAgentActivity":
                     self.world.observe_child(chat.id, item)
-                elif m=='item/agentMessage/delta':yield {'text':p.get('delta',''),'partId':p.get('itemId')}
+                elif m=='item/started' and it=='userMessage':
+                    # The first is the turn's own message; the next ones are those steered into it.
+                    if asked or item.get('clientId'):yield {'steered':item.get('clientId')}
+                    asked=True
+                elif m in ('item/agentMessage/delta','item/plan/delta'):
+                    spoken.add(p.get('itemId'));yield {'text':p.get('delta',''),'partId':p.get('itemId')}
+                elif m=='item/completed' and it in ('agentMessage','plan'):
+                    # One that arrived whole (no deltas) shows now: a question or a word Codex leaves while it goes on (0.179)
+                    if item['id'] not in spoken and item.get('text'):yield {'text':item['text'],'partId':item['id'],'delivery':item.get('delivery')}
+                elif m in REASONING_DELTAS:
+                    if words:=reasoning_delta(thought,m,p):yield {'reasoning':words,'partId':p['itemId']}
+                elif m=='item/completed' and it=='reasoning':
+                    # One that arrived whole (no deltas) shows now; the others are already there.
+                    if item['id'] not in thought and (words:=reasoning_text(item)):yield {'reasoning':words,'partId':item['id']}
                 elif m=='item/started' and it in ('commandExecution','fileChange','mcpToolCall','dynamicToolCall','webSearch'):
                     if item['id'] not in tools:
                         tools.add(item['id'])
@@ -377,6 +382,7 @@ class CodexApp:
                 elif m=='turn/completed' and p['turn']['id']==native_turn:
                     completed=True
                     if p['turn'].get('status')=='failed':raise RuntimeError(plain_error(p['turn'].get('error')))
+                    if p['turn'].get('status')=='interrupted':yield {'interrupted':True}  # the user's Cancel on an approval ends the turn
                     break
         finally:
             if not completed:
@@ -401,6 +407,29 @@ def retry_of(error):
 
 #: Codex's item types in plain words: the names Fire's rows know (a command reads "Ran …", an edit "Edited …").
 TOOL_LABELS={'commandexecution':'Shell','filechange':'Edit','websearch':'Web search'}
+
+
+#: Codex's two streams of thinking: the summary it writes for the user, and the model's own words where it hands them over.
+REASONING_DELTAS={'item/reasoning/summaryTextDelta':'summaryIndex','item/reasoning/textDelta':'contentIndex'}
+
+
+def reasoning_delta(thought,method,p):
+    """The words one delta adds to its reasoning part; '' for none. An item shows the kind that came first, so the same
+    thinking is never there twice; its next section starts a new paragraph."""
+    item,words,section=p.get('itemId'),p.get('delta'),p.get(REASONING_DELTAS[method])
+    if not isinstance(item,str) or not isinstance(words,str) or not words:return ''
+    known=thought.get(item)
+    if known and known[0]!=method:return ''
+    thought[item]=(method,section)
+    return ('\n\n' if known and known[1]!=section else '')+words
+
+
+def reasoning_text(item):
+    """A finished reasoning item's words, its summary before the model's own: the app-server's names, else the recording's."""
+    for name in ('summary','summary_text','content','raw_content'):
+        parts=[x.get('text') if isinstance(x,dict) else x for x in (item.get(name) if isinstance(item.get(name),list) else [])]
+        if words:='\n\n'.join(x for x in parts if isinstance(x,str) and x.strip()):return words
+    return ''
 
 
 def tool_label(item):
@@ -435,21 +464,18 @@ class CodexBridge(Bridge):
     @staticmethod
     def profile(app, home_id):
         profile = Bridge.profile(app, home_id)
-        profile["capabilities"] = json.loads((Path(__file__).parent / "features.json").read_text())
-        profile["notOffered"] = {key: value for key, value in profile["notOffered"].items()
-                                 if key not in profile["capabilities"]}
-        profile["notOffered"]["reveal"] = "Codex does not publish a route to select this chat in its desktop window."
+        profile.update(connection_features.offers(connection_features.load(Path(__file__).with_name("features.json"))))
         profile["dialect"].update(otherWriters="marked", steer="inject")
         profile["world"] = 1
         profile["sections"] = SECTIONS
         return profile
 
     def __init__(self,*args):
-        self.input_waiting={};self.catalogue_changed=asyncio.Event();self.projects_read=asyncio.Event()
+        self.input_waiting={};self.projects_changed=asyncio.Event();self.projects_read=asyncio.Event()
         self.held={}  #: chat channel -> what the user did there that waits for its thread (on_dispatch)
         super().__init__(*args);self.offsets={};self.rollout_inodes={}
-        for l in self.live.values():self.take_in(l)
         self.queue=QueueControl(self)
+        for l in self.live.values():self.take_in(l)
         self.lifecycle=Lifecycle(self)
         self.app.started_over=self.started_over;self.app.on_attached=self.on_attached
         self.files=Files(self)
@@ -459,11 +485,25 @@ class CodexBridge(Bridge):
         self.app.world = self.world = World(self)
         self.background=Background(self)
         self.rows=Rows(self)
-        self.host.requests["x-saint-elmo/accountUsage"]=self.account_usage
+        self.usage=Usage(self)
         self.app.rpc.observe = self.native_event
+        self.disk,self.origins,self.untold=Disk(),{},set()  # untold: compressed, and Codex's table says nothing of it
+        self.chat_lists=self.read_lists()
+        for chats in self.chat_lists:self.host.spawn(chats.follow())
         self.host.spawn(self.follow_rollouts())
-        self.host.spawn(self.follow_catalogue())
+        self.host.spawn(self.follow_projects())
         self.host.spawn(self.attach_chats())
+        if SETUP:self.host.spawn(self.show_setup())
+    async def show_setup(self):
+        """The chat Fire was connected from, by its file: found beside everything else, however many files there are."""
+        def look():
+            for p in (CODEX_HOME/'sessions').glob('**/*'+SETUP+'.jsonl'):
+                with p.open() as file:return p,Path(json.loads(file.readline())['payload']['cwd'])
+        with contextlib.suppress(OSError,ValueError,LookupError):
+            found=await Disk().run('setup',look)
+            if found and 'ahp-chat:/'+SETUP not in self.live:
+                self.app.paths[SETUP]=found[0];chat=AppChat(SETUP,'Connect yourself to Fire',found[1],read_only=True)
+                self.app.chats.append(chat);self.add(chat);self.take_in(self.live['ahp-chat:/'+SETUP])
     def take_in(self,l):
         """A chat Fire has here, as it was: its settings and its messages, from Fire's own record."""
         if l.chat.id in self.app.configs:self.host.states[l.channel]['config']['values']=self.app.configs[l.chat.id]
@@ -472,7 +512,8 @@ class CodexBridge(Bridge):
             saved=STATE/('history-'+l.chat.id+'.json')
             if saved.exists():
                 old=json.loads(saved.read_text());self.host.states[l.channel]=old;old['config']={'schema':self.app.settings,'values':self.app.configs[l.chat.id]}
-                if old.get('activeTurn'):self.host.emit(l.channel,{'type':'chat/turnCancelled','turnId':old['activeTurn']['id'],'duration':0})
+                if turn:=old.get('activeTurn'):self.host.emit(l.channel,{'type':'chat/turnCancelled','turnId':turn['id'],'duration':lasted(turn,saved.stat().st_mtime)})
+                if old.get('queuedMessages') and not self.queue.paused(l):self.queue.publish(l,reason='stopped')  # Fire closed before they went: the user sends them on
                 if l.chat.id not in self.app.unattached:self.say_lost(l)
             self._status(l)
     def on_attached(self,cid):
@@ -518,7 +559,6 @@ class CodexBridge(Bridge):
         if project:=self.project_of(chat):out['project']=project
         out["_meta"]["saint-elmo/agentRef"]["id"]=self.app.native.get(chat.id,chat.id)
         out["_meta"]["saint-elmo/tree"] = {"workspace": str(chat.folder)}
-        if mark:=self.app.mark(self.app.native.get(chat.id,chat.id)):out['_meta'][helper_chats.MARK]=mark
         parent = Navigation.parent(meta)
         if parent:
             out["_meta"]["saint-elmo/tree"]["parentThreadId"] = parent
@@ -533,31 +573,31 @@ class CodexBridge(Bridge):
             matches=[(len(root['path']),pr) for pr in projects.values() for root in pr.get('roots',[]) if chat.folder==Path(root['path']) or Path(root['path']) in chat.folder.parents]
             if matches:project=max(matches,key=lambda x:x[0])[1]
         return {'uri': PROJECT_SCHEME + project['id'], 'displayName': project['name']} if project else None
-    async def account_usage(self,conn,params):
-        r=await self.app.rpc.call("account/rateLimits/read",{})
-        return {"rateLimits":{"codex":r.get("rateLimits")},"configured":{"codex":True},"readAt":int(time.time()*1000)}
     def native_event(self, method, params):
-        if method in ('thread/started', 'thread/name/updated', 'thread/archived', 'thread/unarchived',
-                      'thread/deleted', 'thread/metadata/updated', 'thread/project/updated'):
-            self.catalogue_changed.set()
+        if str(method).startswith('account/'):
+            self.usage.heard(method, params or {})
         if method == 'project/changed':
-            self.host.spawn(self.projects_moved())
+            self.projects_changed.set()
+        elif method == 'thread/started':
+            self.lists_changed()
+        elif method in ('thread/name/updated', 'thread/archived', 'thread/unarchived', 'thread/metadata/updated', 'thread/project/updated', 'thread/deleted'):
+            # Closing or naming an old chat doesn't make it a new one: it is asked for by itself.
+            self.host.spawn(self.thread_changed(params.get('threadId'), {'thread/archived': True, 'thread/unarchived': False}.get(method),
+                                                deleted=method == 'thread/deleted'))
         if method in ('item/started', 'item/completed') and (params.get('item') or {}).get('type') == 'commandExecution':
             self.background.invalidate(params.get('threadId'))
         if method in ('turn/completed', 'thread/backgroundTerminals/changed'):
             self.background.invalidate(params.get('threadId'))
 
-    async def follow_catalogue(self):
-        """The app's own chats and projects. Connecting doesn't wait for them: they show as they are read. A reading that
-        failed is tried again, soon at first, and neither of the two waits for the other."""
-        wait=REPAIR_S
+    async def follow_projects(self):
+        """The app's projects. Connecting and the chats don't wait for them. A reading that failed is tried again, soon at first."""
+        wait=5
         while True:
+            self.projects_changed.clear()
+            try:await self.read_projects();wait=REPAIR_S
+            except Exception as exc:logging.error("Codex's projects didn't read: %s",exc);wait=min(wait*2,REPAIR_S)
             with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(self.catalogue_changed.wait(), timeout=wait)
-            self.catalogue_changed.clear()
-            failed=[exc for exc in await asyncio.gather(self.read_projects(),self.read_catalogue(),return_exceptions=True) if isinstance(exc,Exception)]
-            for exc in failed:logging.error("Catalogue refresh failed: %s",exc,exc_info=exc)
-            wait=min(wait*2 if wait<REPAIR_S else 5,REPAIR_S) if failed else REPAIR_S
+                await asyncio.wait_for(self.projects_changed.wait(), timeout=wait)
 
     async def read_projects(self):
         before=self.app.projects
@@ -565,11 +605,6 @@ class CodexBridge(Bridge):
         if not self.show_projects() and self.app.projects==before:return
         for live in list(self.live.values()):
             if project:=self.project_of(live.chat):self.host.update_session(live.session,{'project':project})
-
-    async def projects_moved(self):
-        """Codex says its projects changed: they are read at once, and the chats are not."""
-        try:await self.read_projects()
-        except Exception as exc:logging.error("Codex's projects didn't read: %s",exc)
 
     def show_projects(self):
         """Every project Codex keeps, by its first folder: one without a chat is in the panel too. True: they changed."""
@@ -580,28 +615,156 @@ class CodexBridge(Bridge):
             {**agents[0],'_meta':{**agents[0]['_meta'],'saint-elmo/projects':kept}},*agents[1:]]})
         return True
 
-    async def read_catalogue(self):
-        try:
-            async for chats in self.app.catalogue():
-                for chat in chats:self.add(chat)
-        finally:
-            self.world.refresh_children()
-            for live in list(self.live.values()):
-                if not live.chat.read_only:
-                    meta=self.app.metadata.get(self.app.native.get(live.chat.id),{})
-                    self.name_by(live,meta.get('name') or meta.get('preview'));continue
-                self.publish_metadata(live)
+    # ── the app's own chats: Codex's thread/list, the last changed first, the archived after the others ──
 
-    def name_by(self, live, words):
-        """A chat begun in Fire that nobody named yet takes its first message's words, as Codex's own list has it."""
-        title = ' '.join(str(words or '').split())[:80].rstrip()
-        if live.chat.title != UNTITLED or not title:
+    def read_lists(self):
+        async def page(archived, cursor=None, **which):
+            threads, below = await self.app.threads(archived, cursor, **which)
+            return await self.thread_rows(threads, archived), below
+
+        async def found(words, limit, archived):
+            rows, cursor = [], None
+            for _ in range(SEARCHED):  # a page can be nothing but helpers
+                more, cursor = await page(archived, cursor, searchTerm=words)
+                rows += await chats.only_chats([row for row in more if matches(row.text, words)])
+                if cursor is None or len(rows) >= limit:
+                    break
+            return rows
+
+        async def search(words, limit):
+            rows = [row for archived in (False, True) for row in await found(words, limit, archived)]
+            return (rows + [row for archived in (False, True) for row in await inside(words, archived)])[:limit]
+
+        async def inside(words, archived):
+            """The chats with these words in their messages, by Codex's own search of them."""
+            try:
+                hits = await self.app.rpc.call('thread/search', {'searchTerm': words, 'archived': archived,
+                                                                 'sortKey': 'recency_at', 'limit': FOUND})
+            except RuntimeError:  # a Codex without that search finds by title
+                return []
+            return await chats.only_chats(await self.thread_rows([hit['thread'] for hit in hits['data']], archived))
+
+        async def nothing(*_):  # the first list looks among the archived ones too
+            return []
+
+        async def one(key):
+            try:
+                return await self.read_thread(self.app.native.get(key, key))
+            except RuntimeError:
+                return None
+
+        marks = helper_chats.marks(Path(__file__).with_name("features.json"))
+        def both(archived):
+            return {"read": lambda cursor: page(archived, cursor, kinds=OWN), "apart": lambda cursor: page(archived, cursor, kinds=BY_AGENTS)}
+
+        chats = ChatList('Codex', show=self.show_threads, drop=self.drop_thread, stays=self.stays, search=search, one=one, marks=marks, **both(False))
+        closed = ChatList("Codex's archive", show=self.show_threads, drop=self.drop_thread, stays=self.stays, search=nothing, one=one,
+                          after=chats, marks=marks, **both(True))
+        lists = Lists(self.host, lambda channel: (chats, channel.partition(':/')[2]))
+        return lists.add(chats), lists.add(closed)
+
+    def lists_changed(self):
+        for chats in self.chat_lists:chats.changed()
+
+    def aliases(self):
+        """thread -> what Fire calls the chat, for the ones begun in Fire."""
+        return {native: alias for alias, native in self.app.native.items()}
+
+    async def thread_rows(self, threads, archived):
+        """Their rows. ``thread/list`` leaves out who began a thread; the thread's own first line says it, once and for good."""
+        unread = {thread['id']: thread['path'] for thread in threads if thread.get('path') and thread['id'] not in self.origins}
+        if unread:
+            def read():
+                packed = [ident for ident, path in unread.items() if compressed(path)]
+                return {ident: said for ident, path in unread.items() if (said := origin(path))} | (table_origins(packed) if packed else {}), packed
+            known, packed = await self.disk.run('origins', read)
+            self.origins.update(known)
+            self.untold = {ident for ident in self.untold | set(packed) if ident not in self.origins}
+            for ident in list(self.origins)[:-ORIGINS]:
+                del self.origins[ident]
+        aliases = self.aliases()
+        return [self.thread_row(thread, archived, aliases) for thread in threads]
+
+    async def spoken(self, ident):
+        """How many messages of a thread are the user's, and how many there are."""
+        thread = (await self.app.rpc.call('thread/read', {'threadId': ident, 'includeTurns': True}))['thread']
+        kinds = [item.get('type') for turn in thread['turns'] for item in turn['items']]
+        return kinds.count('userMessage'), kinds.count('userMessage') + kinds.count('agentMessage')
+
+    def thread_row(self, thread, archived, aliases):
+        ident, said = thread['id'], self.origins.get(thread['id'], {})
+        key, parent = aliases.get(ident, ident), Navigation.parent(thread)
+        marks = markings(thread, said)
+        if ident in self.untold and 'thread_spawn' in (marks['work'] or ()):
+            marks['threadSource'] = 'user'  # nothing says whether the user went on with this one: it stays in the list
+        title = thread.get('name') or thread.get('preview') or ''
+        return Row(key, thread.get('updatedAt') or thread.get('createdAt') or 0, (thread, archived),
+                   said=(archived, title[:200], thread.get('projectId')), text=title,
+                   marks=marks, parent=aliases.get(parent, parent), first=thread.get('preview') or '', spoken=lambda: self.spoken(ident))
+
+    async def read_thread(self, ident, archived=None):
+        """One thread, as Codex has it now."""
+        thread = (await self.app.rpc.call('thread/read', {'threadId': ident, 'includeTurns': False})).get('thread')
+        if not isinstance(thread, dict) or thread.get('id') != ident:
+            return None
+        if archived is None:
+            archived = 'archived_sessions' in Path(thread.get('path') or '').parts
+        return (await self.thread_rows([thread], archived))[0]
+
+    async def thread_changed(self, ident, archived, *, deleted=False):
+        chats, closed = self.chat_lists
+        if not deleted:
+            with contextlib.suppress(RuntimeError, OSError, TimeoutError):
+                if isinstance(ident, str) and (row := await self.read_thread(ident, archived)) is not None:
+                    return await (closed if row.item[1] else chats).came([row])
+            return self.lists_changed()
+        live = self.live.get('ahp-chat:/' + str(ident))
+        if live is not None and live.chat.read_only:
+            for one in self.chat_lists:one.forget(ident)
+            self.drop_thread(ident)
+
+    def show_threads(self, items):
+        here, aliases = self.app.here(), self.aliases()
+        for thread, archived in items:
+            chat = self.app.remember_thread(thread, archived, here)
+            if chat is not None:
+                here.add(chat.id)
+                self.add(chat)
+            live = self.live.get('ahp-chat:/' + aliases.get(thread['id'], thread['id']))
+            if live is not None and live.chat.read_only:
+                self.publish_metadata(live)
+            elif live is not None:
+                self.name_by(live, thread.get('name') or thread.get('preview'))
+        self.world.refresh_children()
+
+    def stays(self, key):
+        """Fire writes in this chat, or somebody uses it: it keeps its row, however many newer ones there are."""
+        live = self.live.get('ahp-chat:/' + key)
+        return live is not None and (not live.chat.read_only or key == SETUP or key in self.app.shared
+                                     or self.host.in_use(live.channel, live.session))
+
+    def drop_thread(self, key):
+        live = self.live.pop('ahp-chat:/' + key, None)
+        if live is None:
             return
+        self.app.chats.remove(live.chat)
+        for kept in (self.app.metadata, self.app.paths, self.offsets, self.rollout_inodes, self.world.children):
+            kept.pop(key, None)
+        self.host.remove_session(live.session)
+        self.host.remove_channel(live.session)
+        self.host.remove_channel(live.channel)
+
+    def retitle(self, live, title):
         live.chat.title = title
         self.host.emit(live.session, {'type': 'session/titleChanged', 'title': title})
         self.host.emit(live.session, {'type': 'session/chatUpdated', 'chat': live.channel, 'changes': {'title': title}})
         self.host.update_session(live.session, {'title': title})
-        self.lifecycle.save_registry()
+
+    def name_by(self, live, words):
+        """A chat begun in Fire that nobody named yet takes its first message's words, as Codex's own list has it."""
+        if live.chat.title in NOT_NAMED and (title := first_words(words)):
+            self.retitle(live, title)
+            self.lifecycle.save_registry()
 
     def _run(self, live, turn_id, message):
         self.name_by(live, message.get('text'))
@@ -609,18 +772,18 @@ class CodexBridge(Bridge):
 
     def publish_metadata(self, live):
         meta = self.app.metadata.get(live.chat.id, {})
-        mark = self.app.mark(live.chat.id)
-        if ((self.host.sessions.get(live.session) or {}).get('_meta') or {}).get(helper_chats.MARK, False) != mark:
-            self.host.update_session(live.session, {'_meta': {helper_chats.MARK: mark}})
         title = meta.get('name') or live.chat.title
         if title != live.chat.title:
-            live.chat.title = title
-            self.host.emit(live.session, {'type': 'session/titleChanged', 'title': title})
-            self.host.update_session(live.session, {'title': title})
+            self.retitle(live, title)
         archived = bool(meta.get('archived'))
         if bool(self.host.states[live.channel]['status'] & 64) != archived:
             self.host.emit(live.channel, {'type': 'chat/isArchivedChanged', 'isArchived': archived})
             self._status(live)
+        if not self.host.states[live.channel].get('activeTurn') and not self.host.in_use(live.channel):
+            stamp = self._summary(live.chat, 0, '')['modifiedAt']
+            if stamp > str(self.host.sessions[live.session].get('modifiedAt') or ''):
+                self.host.states[live.channel]['modifiedAt'] = stamp
+                self.host.update_session(live.session, {'modifiedAt': stamp})
 
     async def follow_rollouts(self):
         def relevant(path):
@@ -631,7 +794,7 @@ class CodexBridge(Bridge):
         async with aclosing(store_changes(CODEX_HOME, accept=relevant, inside=tuple(ROLLOUT_ROOTS))) as changes:
             async for paths in changes:
                 if paths is None:
-                    self.catalogue_changed.set()
+                    self.lists_changed()
                     self.read_watched_rollouts()
                 else:
                     await self.update_rollouts(paths)
@@ -651,26 +814,21 @@ class CodexBridge(Bridge):
                 inventory = True
                 continue
             thread = match[1]
+            archived = path.relative_to(CODEX_HOME).parts[0] == "archived_sessions"
             try:
-                result = await self.app.rpc.call('thread/read', {'threadId': thread, 'includeTurns': False})
-                if not isinstance(result.get('thread'), dict) or result['thread'].get('id') != thread:
+                row = await self.read_thread(thread, archived)
+                if row is None:
                     inventory = True
                     continue
-                archived = path.relative_to(CODEX_HOME).parts[0] == "archived_sessions"
-                if not await self.app.chats_in([result['thread']]):
-                    continue
-                if chat := self.app.remember_thread(result['thread'], archived, path=path):
-                    self.add(chat)
-                if live := self.live.get('ahp-chat:/' + thread):
-                    self.publish_metadata(live)
+                row.item[0]['path'] = str(path)
+                await self.chat_lists[archived].came([row])
                 watched.update(cid for cid, native in self.app.native.items() if native == thread)
                 watched.add(thread)
-                self.world.refresh_children()
             except (OSError, RuntimeError, TimeoutError):
                 inventory = True
         self.read_watched_rollouts(watched)
         if inventory:
-            self.catalogue_changed.set()
+            self.lists_changed()
 
     def read_watched_rollouts(self, chats=None):
         for live in self.live.values():
@@ -690,12 +848,22 @@ class CodexBridge(Bridge):
             app.native.pop(cid,None);app.shared.discard(cid);raise
         finally:app.writing.discard(cid)
         app.rpc.queues.setdefault(r['thread']['id'],asyncio.Queue())
-        cfg={'model':r.get('model') if r.get('model') in props['model']['enum'] else app.default_model,
+        if (model:=r.get('model')) and model not in props['model']['enum']:  # the thread's own model is kept, listed or not
+            props['model']['enum'].append(model);app.models.append({'id':model,'name':model})
+        cfg={'model':model or app.default_model,
              'effort':r.get('reasoningEffort') if r.get('reasoningEffort') in props['effort']['enum'] else app.default_effort,
              'permissions':permissions.chosen(r),'mode':'default','speed':'standard'}
         app.configs[cid]=cfg;self.host.states[live.channel]['config']['values']=dict(cfg)
         self.read_events(live);live.chat.read_only=False
         with contextlib.suppress(Exception):await app.rpc.call('thread/unsubscribe',{'threadId':cid})
+    def codex_gone(self):
+        """Codex's own process ended: a turn that ran says so and stays as far as it got."""
+        for live in list(self.live.values()):
+            if live.chat.read_only or not (turn:=self.host.states[live.channel].get('activeTurn')):continue
+            self._stop(live)
+            self.host.emit(live.channel,{'type':'chat/error','turnId':turn['id'],'duration':lasted(turn),
+                'part':{'kind':'error','id':turn['id']+'-error','error':{'errorType':'home','message':'Codex stopped before it finished this turn.'}}})
+            self._status(live);self.persist(live)
     def persist(self,live):
         if not live.chat.read_only and live.chat.id not in self.app.shared:
             p=STATE/("history-"+live.chat.id+".json");tmp=p.with_suffix(".tmp");tmp.write_text(json.dumps(self.host.states[live.channel]));tmp.replace(p)
@@ -706,13 +874,17 @@ class CodexBridge(Bridge):
             self.host.update_session(live.session,{"_meta":{"saint-elmo/status":"waiting"}})
     def _stop(self,live):
         self.queue.publish(live,reason="stopped");super()._stop(live)
-    def _next_queued(self,live):
+    def _next_queued(self,live,resumed=False):
+        self.queue.keep(live)
         state=self.host.states[live.channel]
-        if state.get("turns") and state["turns"][-1].get("state")=="error":self.queue.publish(live,reason="failed")
+        held={"error":"failed","cancelled":"stopped"}.get((state.get("turns") or [{}])[-1].get("state"))
+        if held and not resumed:self.queue.publish(live,reason=held)
         if not self.queue.paused(live):super()._next_queued(live)
     async def _follow(self,live,turn_id,message):
         try:await super()._follow(live,turn_id,message)
-        finally:self.persist(live)
+        finally:
+            if not self.host.states[live.channel].get('activeTurn'):self.queue.keep(live)  # stopped: _next_queued did not run
+            self.persist(live)
     async def on_dispatch(self,conn,channel,action,seq):
         """A change to a chat whose thread isn't open yet waits for it, and what the user does there next waits behind the
         change; every other chat goes on."""
@@ -821,6 +993,8 @@ class CodexBridge(Bridge):
                     if s.get('activeTurn'):self.host.emit(live.channel,{'type':'chat/turnComplete','turnId':s['activeTurn']['id'],'duration':0})
                     tid=q.get('turn_id') or getattr(live.chat,'source_turn',None) or 'stored-'+str(start)
                     self.host.emit(live.channel,{'type':'chat/turnStarted','turnId':tid,'startedAt':d['timestamp'],'message':{'text':q.get('message') or ''}})
+                elif typ=='agent_reasoning' and s.get('activeTurn') and q.get('text'):
+                    self.host.emit(live.channel,{'type':'chat/responsePart','turnId':s['activeTurn']['id'],'part':{'kind':'reasoning','id':'stored-'+str(start),'content':q['text'],'startedAt':d['timestamp']}})
                 elif typ=='agent_message' and s.get('activeTurn'):
                     self.host.emit(live.channel,{'type':'chat/responsePart','turnId':s['activeTurn']['id'],'part':{'kind':'markdown','id':'stored-'+str(start),'content':q.get('message') or ''}})
                 if typ=='item_completed':
@@ -831,14 +1005,22 @@ class CodexBridge(Bridge):
                         self.host.emit(live.channel,{'type':'chat/turnStarted','turnId':tid,'startedAt':d['timestamp'],'message':{'text':text}})
                     elif s.get('activeTurn') and it=='AgentMessage':
                         text='\n'.join(x.get('text','') for x in item.get('content',[]))
-                        if text:self.host.emit(live.channel,{'type':'chat/responsePart','turnId':s['activeTurn']['id'],'part':{'kind':'markdown','id':item['id'],'content':text}})
+                        if text:self.host.emit(live.channel,{'type':'chat/responsePart','turnId':s['activeTurn']['id'],'part':{'kind':'markdown','id':item['id'],'content':text,**({'_meta':{'saint-elmo/delivery':'async'}} if item.get('delivery')=='async' else {})}})
+                    elif s.get('activeTurn') and it=='Reasoning':
+                        if text:=reasoning_text(item):self.host.emit(live.channel,{'type':'chat/responsePart','turnId':s['activeTurn']['id'],'part':{'kind':'reasoning','id':item['id'],'content':text,'startedAt':d['timestamp']}})
                     elif s.get('activeTurn') and it in ('CommandExecution','McpToolCall'):
                         call=item['id'];self.host.emit(live.channel,{'type':'chat/toolCallStart','turnId':s['activeTurn']['id'],'toolCallId':call,'toolName':it,'displayName':tool_label(item)})
                         words=tool_words(item);self.host.emit(live.channel,{'type':'chat/toolCallReady','turnId':s['activeTurn']['id'],'toolCallId':call,'invocationMessage':words,'toolInput':words,'confirmed':'not-needed'})
                         content,cut=output(str(item.get('aggregated_output') or ''))
                         self.host.emit(live.channel,{'type':'chat/toolCallComplete','turnId':s['activeTurn']['id'],'toolCallId':call,**({'_meta':cut} if cut else {}),'result':{'success':True,'pastTenseMessage':'Completed','content':content}})
+                elif typ=='token_count' and s.get('activeTurn') and isinstance(q.get('info'),dict):
+                    told=q['info'];u=told.get('last_token_usage') or {}
+                    room={k:v for k,v in {'contextTokens':u.get('total_tokens'),'contextWindow':told.get('model_context_window')}.items() if v is not None}
+                    self.host.emit(live.channel,{'type':'chat/usage','turnId':s['activeTurn']['id'],'usage':{'inputTokens':u.get('input_tokens',0),'outputTokens':u.get('output_tokens',0),'cacheReadTokens':u.get('cached_input_tokens',0),'_meta':room}})
                 elif typ in ('task_complete','task_completed') and s.get('activeTurn'):
                     self.host.emit(live.channel,{'type':'chat/turnComplete','turnId':s['activeTurn']['id'],'duration':0})
+                elif typ=='turn_aborted' and s.get('activeTurn'):
+                    self.host.emit(live.channel,{'type':'chat/turnCancelled','turnId':s['activeTurn']['id'],'duration':0})
             self.offsets[live.chat.id]=f.tell()
         if self.offsets[live.chat.id] == offset:
             return
@@ -853,7 +1035,11 @@ async def main():
     lock=(STATE/'bridge.lock').open('a')
     lock_exclusive(lock)
     try:
-        await app.start()  # and no list: Fire is connected once Codex can take a chat (follow_catalogue, attach_chats)
+        try:await app.start()
+        except RuntimeError as exc:
+            if str(exc)!=GONE:say_start_failed(str(exc))  # what Codex answered; its last words when it quit: native.py
+            raise
+        # and no list: Fire is connected once Codex can take a chat (read_lists, follow_projects, attach_chats)
         registry.clear_stale_live(homes,'codex');token=registry.new_token()
         host=Host(token=token,server_info={'name':'codex-fire-bridge','version':'0.4.0'},profile=CodexBridge.profile(app,'codex'))
         bridge=CodexBridge(host,app,'codex');url=await host.serve_unix(registry.socket_path_for(homes,'codex')) if unix_sockets() else await host.serve_tcp()
@@ -868,6 +1054,7 @@ async def main():
         try:
             ended, _ = await asyncio.wait((stopped, exited, app.rpc.reader), return_when=asyncio.FIRST_COMPLETED)
             if stopped not in ended:
+                bridge.codex_gone()
                 host.notify('x-saint-elmo/homeState', bridge.rows.home_state(False))
         finally:
             for task in (stopped, exited):

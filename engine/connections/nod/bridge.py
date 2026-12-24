@@ -19,7 +19,9 @@ from connections.nod.native import NodClient, NodError, uuid_text
 from connections.nod.projection import inventory_rows, mirror
 from connections.nod.scheduled import ScheduleCommands
 from connections.nod.settings import SettingsCommands
-from saint_elmo_kit import registry
+from connections.nod.usage import plan_limits
+from fire_engine import connection_features
+from saint_elmo_kit import registry, usage as shape
 from saint_elmo_kit.kit_platform import unix_sockets
 from saint_elmo_kit.host import Host, INVALID_PARAMS, ROOT, RpcError
 
@@ -36,16 +38,9 @@ def profile():
     return {
         "profile": "saint-elmo/1.0",
         "home": {"id": "nod", "name": "Nod", "agent": "nod", "version": VERSION},
-        "capabilities": ["statusWords", "agentRef"],
+        **connection_features.offers(connection_features.load(Path(__file__).with_name("features.json"))),
         "windowTools": ("Nod runs its agent in a server sandbox, which can't start a program on this machine, so it "
                         "can't reach Fire's window."),
-        "notOffered": {
-            "start": "Nod has one conversation per server.",
-            "steer": "A second Nod message can start separate work.",
-            "queueEdit": "Nod does not expose a reorderable message queue.",
-            "rename": "The Nod conversation has no title command.",
-            "olderHistory": "Fire shows Nod’s recent conversation window.",
-        },
         "dialect": {"otherWriters": "unknown"},
         "world": 1,
         "sections": json.loads(Path(__file__).with_name("sections.json").read_text(encoding="utf-8")),
@@ -65,11 +60,18 @@ class NodBridge:
         self.host.on_dispatch = self.dispatch
         self.host.requests["x-saint-elmo/world"] = self.inventory
         self.host.requests["x-saint-elmo/ask"] = self.ask
+        self.host.requests["x-saint-elmo/accountUsage"] = self.account_usage
         self.host.requests["x-saint-elmo/schedule"] = ScheduleCommands(native).handle
         self.host.requests["x-saint-elmo/settings"] = SettingsCommands(native).handle
 
     async def inventory(self, _connection, params):
         return await inventory_rows(self.native, self.state, self.instance, set(params.get("kinds") or []))
+
+    async def account_usage(self, _connection, _params):
+        try:
+            return shape.account(plan_limits(await self.native.request("GET", "/api/trust")))
+        except NodError as exc:
+            return shape.account(refused=str(exc))
 
     async def ask(self, _connection, params):
         args = params.get("arguments")

@@ -10,15 +10,16 @@ _SECTION_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 _VIEW_ID = re.compile(r"[a-z0-9][a-z0-9.-]{0,63}")
 
 # Orca 1.4.255's SidebarNav, workspace sidebar header and right activity bar.
-# Fire's workspace tree supplies the default view. The rest are named mount points.
+# Fire's workspace tree supplies the default view. The rest are named mount points. Fire shows every page it has a screen
+# for; Orca ships with three of them off (ORCA_OFF).
 ORCA_SECTIONS = [
     {"id": "workspaces", "label": "Workspaces", "icon": "folders", "view": "workspace-tree"},
-    {"id": "search", "label": "Search", "icon": "search", "view": "search"},
+    {"id": "search", "placement": "top", "label": "Search", "icon": "search", "view": "search"},
     {"id": "tasks", "label": "Tasks", "icon": "list", "view": "tasks", "setting": {"key": "showTasksButton", "default": True}},
-    {"id": "artifacts", "label": "Artifacts", "icon": "files", "view": "artifacts", "setting": {"key": "showArtifactsButton", "default": False}},
-    {"id": "skills", "label": "Skills", "icon": "book", "view": "skills", "setting": {"key": "showSkillsButton", "default": False}},
+    {"id": "artifacts", "label": "Artifacts", "icon": "files", "view": "artifacts", "setting": {"key": "showArtifactsButton", "default": True}},
+    {"id": "skills", "label": "Skills", "icon": "book", "view": "skills", "setting": {"key": "showSkillsButton", "default": True}},
     {"id": "automations", "label": "Automations", "icon": "calendar", "view": "automations", "setting": {"key": "showAutomationsButton", "default": True}},
-    {"id": "agent-dashboard", "label": "Agent dashboard", "icon": "dashboard", "view": "agent-dashboard", "setting": {"key": "experimentalAgentDashboardPopout", "default": False}},
+    {"id": "agent-dashboard", "label": "Agent dashboard", "icon": "dashboard", "view": "agent-dashboard", "setting": {"key": "experimentalAgentDashboardPopout", "default": True}},
     {"id": "activity", "placement": "project-header", "label": "Activity", "icon": "activity", "view": "activity"},
     {"id": "workspace-board", "placement": "project-footer", "label": "Workspace board", "icon": "board", "view": "workspace-board"},
     {"id": "explorer", "placement": "right", "label": "Explorer", "icon": "files", "view": "explorer"},
@@ -32,8 +33,13 @@ ORCA_SECTIONS = [
 ]
 
 
+# Orca saves its defaults with its settings, so an "off" for these says nothing about what the user chose.
+ORCA_OFF = {"showArtifactsButton": "artifacts", "showSkillsButton": "skills", "experimentalAgentDashboardPopout": "agent-dashboard"}
 _RAIL_SETTINGS = {row["setting"]["key"] for row in ORCA_SECTIONS if "setting" in row}
 _SCOPES = ("folder", "source-control", "git", "ssh")
+#: Where a page belongs, for every app alike: the whole app on the left strip (the default),
+#: its search on top of it, above or below the project list, the open chat or its folder on the right strip, what is set once in Settings.
+PLACEMENTS = ("top", "left", "project-header", "project-footer", "right", "settings")
 
 
 def read_sections(value: object) -> list[dict]:
@@ -52,13 +58,13 @@ def read_sections(value: object) -> list[dict]:
                 or not _SECTION_ID.fullmatch(icon) or not _VIEW_ID.fullmatch(view)):
             continue
         section = {"id": section_id, "label": label.strip(), "icon": icon, "view": view}
-        if view == "workspace-tree" and row.get("openOnPick") is True:
-            section["openOnPick"] = True
+        if view == "workspace-tree" and row.get("filter") is True:
+            section["filter"] = True
         header_icon = row.get("headerIcon")
         if isinstance(header_icon, str) and _SECTION_ID.fullmatch(header_icon):
             section["headerIcon"] = header_icon
         scope, setting, placement = row.get("scope"), row.get("setting"), row.get("placement")
-        if placement in ("project-header", "project-footer", "right"):
+        if placement in PLACEMENTS:
             section["placement"] = placement
         if scope in _SCOPES:
             section["scope"] = scope
@@ -156,7 +162,8 @@ def orca_paired_environments(runtime_file: Path | None) -> list[dict]:
 def orca_rail_profile(runtime_file: Path | None) -> tuple[dict[str, bool], set[str]]:
     """Desktop sidebar settings and managed endpoints belong to the active, local Orca profile."""
     values = orca_profile_documents(runtime_file, "settings").get("settings")
-    settings = {key: values[key] for key in _RAIL_SETTINGS if type(values.get(key)) is bool} if isinstance(values, dict) else {}
+    settings = {key: values[key] for key in _RAIL_SETTINGS if type(values.get(key)) is bool
+                and (values[key] or key not in ORCA_OFF)} if isinstance(values, dict) else {}
     return settings, {row["id"] for row in orca_paired_environments(runtime_file) if row["managed"]}
 
 

@@ -78,6 +78,12 @@ export function terminalTabFacts(id: string): TerminalTabFacts | undefined {
   return all()[id];
 }
 
+/** Which of an app's terminals are tabs here: a list of its terminals is read again when one opens or closes. */
+export function useTerminalTabsOf(home: string | null): string {
+  const read = () => (home ? Object.values(all()).filter(facts => facts.home === home).map(facts => facts.handle).sort().join('\n') : '');
+  return useSyncExternalStore(subscribe, read, () => '');
+}
+
 /** The tab that shows this terminal (its own or one of its split's), if Fire has one. */
 export function terminalTabOfHandle(handle: string): string | undefined {
   return Object.entries(all()).find(([, facts]) => liveHandles(facts).includes(handle) || facts.handle === handle)?.[0];
@@ -99,13 +105,14 @@ export function saveTerminalLive(id: string, handle: string, live: TerminalLive)
 }
 
 /** Rename Tab on a terminal (Orca's tab.rename): the name goes to the app (terminals.rename, Orca's terminal.rename,
- *  kept trimmed; blank gives the automatic title back) and the tab shows it at once, as the app's title then reads. */
+ *  kept trimmed; blank gives the automatic title back) and the tab shows it at once, as the app's title then reads. An
+ *  app with terminal commands of its own takes no name: the tab keeps it here. */
 export async function renameTerminalTab(id: string, title: string) {
   const facts = all()[id];
   if (!facts) return;
   const handle = facts.layout?.active ?? facts.handle;
   const name = title.trim();
-  await invokeViewCommand('terminals.rename', { home: facts.home, kind: 'terminal', id: handle }, { title: name });
+  if (!ownStop(facts.binding)) await invokeViewCommand('terminals.rename', { home: facts.home, kind: 'terminal', id: handle }, { title: name });
   const now = all()[id];
   if (now) saveTerminalLive(id, handle, { ...now.live?.[handle], title: name || undefined });
 }
@@ -163,10 +170,17 @@ export async function runningProcess(home: string, handles: readonly string[]): 
   return null;
 }
 
-/** Close the app's terminal tab (terminals.closeTab, every terminal of its split). One already gone counts as closed. */
-export async function closeTerminal(home: string, handle: string): Promise<void> {
+/** The command an app closes its own terminals with, when it isn't Orca's: that app has no tabs, names or process list to
+ *  ask for either. */
+export function ownStop(binding: TerminalTabFacts['binding'] | undefined): string | undefined {
+  return binding?.stop && binding.stop !== 'terminals.close' ? binding.stop : undefined;
+}
+
+/** Close the app's terminal tab (terminals.closeTab, every terminal of its split; or the app's `own` command). One already
+ *  gone counts as closed. */
+export async function closeTerminal(home: string, handle: string, own?: string): Promise<void> {
   try {
-    await invokeViewCommand('terminals.closeTab', { home, kind: 'terminal', id: handle }, {});
+    await invokeViewCommand(own ?? 'terminals.closeTab', { home, kind: 'terminal', id: handle }, {});
   } catch {
     /* a stale handle: the terminal has gone already */
   }

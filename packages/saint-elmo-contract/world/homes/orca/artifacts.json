@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "home": "orca",
+  "section": "artifacts",
+  "kind": "list-with-details",
+  "placement": "page",
+  "source": "https://github.com/stablyai/orca/blob/v1.4.321/src/renderer/src/components/artifacts/ArtifactsPage.tsx",
+  "families": ["files"],
+  "header": {
+    "title": "Artifacts",
+    "count": {"one": "artifact", "other": "artifacts"},
+    "refresh": "Refresh",
+    "search": {"label": "Search artifacts", "fields": ["title", "file"]},
+    "facets": [{"id": "type", "label": "Type", "all": "All types", "field": "typeLabel"}],
+    "sort": [{"id": "updated", "label": "Updated", "field": "updatedAt", "format": "time", "direction": "desc"}]
+  },
+  "collections": [{
+    "id": "artifacts", "family": "files", "entity": "sharedArtifact",
+    "row": {"title": "title", "fallback": "Artifact", "metaSeparator": "dot", "meta": [
+      {"label": "Type", "field": "typeLabel", "format": "text"},
+      {"label": "Size", "field": "sizeLabel", "format": "text"},
+      {"label": "Updated", "field": "updatedAt", "format": "date", "showLabel": true},
+      {"label": "Expires", "field": "expiresAt", "format": "date", "showLabel": true}
+    ]}
+  }],
+  "detail": {
+    "heading": {"link": {"field": "url", "open": "Open in browser",
+      "copy": {"label": "Copy link", "success": "Link copied", "failure": "Could not copy the link"}}},
+    "fields": [
+      {"label": "File", "field": "file", "format": "text"},
+      {"label": "Type", "field": "typeLabel", "format": "text"},
+      {"label": "Size", "field": "sizeLabel", "format": "text"},
+      {"label": "Created", "field": "createdAt", "format": "time"},
+      {"label": "Updated", "field": "updatedAt", "format": "time"},
+      {"label": "Expires", "field": "expiresAt", "format": "time", "empty": "Never"}
+    ],
+    "blocks": []
+  },
+  "actions": [
+    {"id": "delete", "label": "Delete", "command": "artifacts.delete", "slot": "row-menu", "icon": "delete",
+      "target": {"kind": "row"}, "onResult": "refresh"}
+  ],
+  "states": {
+    "loading": "Loading artifacts…",
+    "empty": "No artifacts yet. Files you share from Orca appear here.",
+    "noMatches": "No artifacts match.",
+    "unavailable": "Orca’s artifacts did not answer. Refresh tries again.",
+    "byStatus": {
+      "401": "Sign in to your Orca account in Orca to see your artifacts.",
+      "501": "Orca’s account service is not set up on this machine."
+    },
+    "previewEmpty": "No artifact details.",
+    "actionFailed": "Orca could not delete this artifact."
+  }
+}

@@ -53,7 +53,7 @@ export function ChatMenu({
       top: Math.max(EDGE, Math.min(at.y, window.innerHeight - height - EDGE)),
     });
     root.current?.querySelector<HTMLButtonElement>(ACTIVE_ROW)?.focus({ focusVisible: false } as FocusOptions);
-  }, [at.x, at.y]);
+  }, [at.x, at.y, items.length]);
   useDismiss(true, onClose, [root]);
   useEffect(() => {
     window.addEventListener('resize', onClose);

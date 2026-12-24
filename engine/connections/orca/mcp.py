@@ -26,7 +26,7 @@ STARTER = '{\n  "mcpServers": {}\n}\n'
 MAX_FILE = 1024 * 1024  # Also stay within the native file read limit.
 INSPECT = Path(__file__).with_name("inspect.cjs")
 FINDER = Path(orca_live.__file__).with_name("orca_bundle_exports.cjs")
-MISSING = "Fire can’t find Orca’s project MCP inspector in this version of Orca."
+NO_INSPECTOR = "Fire can’t find Orca’s project MCP inspector in this version of Orca."
 logger = logging.getLogger(__name__)
 
 
@@ -246,7 +246,7 @@ async def inspect(install, text, name):
             except (ValueError, KeyError, TypeError):
                 missing = ["unknown"]
             logger.warning("Orca's project MCP inspector: this Orca doesn't provide %s", ", ".join(map(str, missing)))
-            raise ValueError(MISSING)
+            raise ValueError(NO_INSPECTOR)
         if proc.returncode:
             raise ValueError("Orca couldn’t inspect the project’s MCP configuration.")
         return json.loads(output)

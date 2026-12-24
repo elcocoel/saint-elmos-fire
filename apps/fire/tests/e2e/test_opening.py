@@ -329,3 +329,24 @@ def test_an_engine_that_starts_again_in_the_middle_of_use_brings_no_splash(mango
         assert seen["answered"] < 1 and seen["lines"] == [], seen
     finally:
         mango.stop()
+
+
+@pytest.mark.parametrize("world,on_screen,back", [
+    ("mango", "mango", {}), ("mango", "mango", {"mango": {"after": 6}}), ("orca", "orca", {}), ("orca", "orca", {"orca": "6"})],
+    ids=["app", "app-6-seconds-later", "orca", "orca-6-seconds-later"])
+def test_an_engine_that_starts_again_leaves_the_open_chat_its_message_box(request, world, on_screen, back):
+    """An update restarts the engine under an open window. It comes back with no chat picked, and the page asks for the
+    one it shows, once its app is connected; without that the chat stood there with no message box."""
+    here = request.getfixturevalue(world)
+    now = {"orca": "0"} if on_screen == "orca" else {}
+    shell = here.shell(here.start("again", **now), "again", stay=20)
+    try:
+        assert all(shell.opened()["after"]["box"]) and shell.opened()["after"]["box"]
+        here.stop()
+        here.start("again", **{**now, **back})
+        window = shell.end()["window"]
+        assert (ORCA if on_screen == "orca" else FIXTURE)["words"] in window["text"], window
+        assert window["box"] and all(window["box"]), window
+        assert "no Orca chat" not in window["text"], window
+    finally:
+        here.stop()

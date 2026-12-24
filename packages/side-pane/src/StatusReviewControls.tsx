@@ -6,6 +6,7 @@ import { Tooltip } from '@elmo/ui/Tooltip';
 import type { ListCommand } from './list-with-details';
 import { readField } from './list-with-details';
 import { boundStatusReview, statusRecords, statusText, statusTimestamp, type StatusDescription, type StatusEntity } from './checks-and-status';
+import { postCommand, refusal } from './view-command';
 import { WorldCommandConfirm } from './WorldCommandConfirm';
 import { ViewTextArea } from './ViewTextArea';
 
@@ -15,28 +16,19 @@ const audiences = [
   { id: 'all', label: 'All' }, { id: 'human', label: 'Humans' }, { id: 'bot', label: 'Bots' },
 ] as const;
 
-async function invokeReview(call: Call, signal?: AbortSignal) {
-  const response = await fetch('/api/commands', {
-    signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(call),
-  });
-  const answer: { ok: boolean; result?: { view?: unknown } } = await response.json();
-  if (!response.ok || !answer.ok) throw new Error('Review command failed');
-  return answer.result?.view;
-}
-
-function useConfirmedReview() {
+function useConfirmedReview(general = '') {
   const [pending, setPending] = useState<{ call: Call; label: string; trigger: HTMLButtonElement; subject: string; body?: string }>();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string>();
 
   function confirm(after: () => void) {
     if (!pending || busy) return;
     const { call, trigger } = pending;
     setPending(undefined);
     setBusy(true);
-    setFailed(false);
+    setFailed(undefined);
     trigger.focus({ preventScroll: true });
-    void invokeReview(call).then(after, () => setFailed(true)).finally(() => setBusy(false));
+    void postCommand(call).then(after, refused => setFailed(refusal(refused, general))).finally(() => setBusy(false));
   }
 
   return { pending, setPending, busy, failed, confirm };
@@ -46,7 +38,7 @@ export function StatusAutoMerge({ description, catalogue, home, entity, subject,
   subject: string; refresh: () => void; stale: boolean;
 }) {
   const spec = description.reviewControls?.autoMerge;
-  const { pending, setPending, busy, failed, confirm } = useConfirmedReview();
+  const { pending, setPending, busy, failed, confirm } = useConfirmedReview(description.states.commandFailed?.title);
   const fields = description.collections[0].fields;
   if (!spec || stale || statusText(entity, fields.reviewState) !== spec.state) return null;
   const enabled = readField(entity, spec.enabled);
@@ -57,7 +49,7 @@ export function StatusAutoMerge({ description, catalogue, home, entity, subject,
   return <>
     <button type="button" className="fm-status-merge" disabled={busy}
       onClick={event => setPending({ call, label, trigger: event.currentTarget, subject })}><GitMerge aria-hidden />{label}</button>
-    {failed && <p role="alert" className="fm-status-command-error">{description.states.commandFailed?.title}</p>}
+    {failed && <p role="alert" className="fm-status-command-error">{failed}</p>}
     {pending && <WorldCommandConfirm pending={{ action: { label: pending.label }, title: pending.subject, trigger: pending.trigger }}
       onClose={() => setPending(undefined)} onConfirm={() => confirm(refresh)} />}
   </>;
@@ -65,11 +57,11 @@ export function StatusAutoMerge({ description, catalogue, home, entity, subject,
 
 export function StatusComments({ description, catalogue, home, entity, subject }: ControlProps & { subject: string }) {
   const spec = description.reviewControls?.comments;
-  const { pending, setPending, busy, failed, confirm } = useConfirmedReview();
+  const { pending, setPending, busy, failed, confirm } = useConfirmedReview(description.states.commandFailed?.title);
   const [draft, setDraft] = useState<string>();
   const [generation, refresh] = useState(0);
   const [rows, setRows] = useState<StatusEntity[]>();
-  const [readFailed, setReadFailed] = useState(false);
+  const [readFailed, setReadFailed] = useState<string>();
   const [audience, setAudience] = useState<typeof audiences[number]['id']>('all');
   const call = boundStatusReview(description, spec?.read, catalogue, home, entity, 'read');
   const payload = call && JSON.stringify(call);
@@ -79,12 +71,12 @@ export function StatusComments({ description, catalogue, home, entity, subject }
   useEffect(() => {
     if (!payload) return;
     const abort = new AbortController();
-    setReadFailed(false);
-    void invokeReview(JSON.parse(payload), abort.signal).then(result => {
+    setReadFailed(undefined);
+    void postCommand(JSON.parse(payload), abort.signal).then(result => {
       if (!abort.signal.aborted) setRows(statusRecords(result));
-    }, () => { if (!abort.signal.aborted) setReadFailed(true); });
+    }, refused => { if (!abort.signal.aborted) setReadFailed(refusal(refused, spec?.failed ?? '')); });
     return () => abort.abort();
-  }, [payload, generation]);
+  }, [payload, generation, spec?.failed]);
 
   if (!spec || !call) return null;
   const audienceField = spec.fields.audience;
@@ -110,9 +102,9 @@ export function StatusComments({ description, catalogue, home, entity, subject }
       <button type="button" disabled={!write || !body || busy} onClick={event => {
         if (write && body) setPending({ call: write, label: spec.post, trigger: event.currentTarget, subject, body });
       }}>{spec.post}</button>
-      {failed && <p role="alert" className="fm-status-command-error">{description.states.commandFailed?.title}</p>}
+      {failed && <p role="alert" className="fm-status-command-error">{failed}</p>}
     </div>}
-    {readFailed && <p role="alert">{spec.failed}</p>}
+    {readFailed && <p role="alert">{readFailed}</p>}
     {!readFailed && !rows && <p role="status">{spec.loading}</p>}
     {!readFailed && rows?.length === 0 && <p>{spec.empty}</p>}
     {!readFailed && all > 0 && visible?.length === 0 && <p>{audience === 'bot' ? 'No bot comments' : 'No human comments'}</p>}

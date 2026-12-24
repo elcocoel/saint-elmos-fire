@@ -9,6 +9,8 @@ export async function launchTestBrowser(chromium, options) {
   const server = await launchBrowserServer(chromium, options);
   const browser = await chromium.connect(server.wsEndpoint());
   browser.kill = async () => {
+    // WebKit runs behind a script of Playwright's: a kill ends the script and leaves the browser, so it is closed instead.
+    if (chromium.name() === 'webkit') { await Promise.race([server.close().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 5000))]); return; }
     try { server.process().kill('SIGKILL'); } catch {}
     await Promise.race([server.kill().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 2000))]);
   };

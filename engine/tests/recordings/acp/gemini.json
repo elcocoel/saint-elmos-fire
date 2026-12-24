@@ -1,0 +1,1605 @@
+{
+ "about": "gemini 0.74.1, a real run against a made-up model (engine/tests/fake_apps/acp_tap.py)",
+ "app": "gemini",
+ "version": "0.74.1",
+ "launch": [
+  "--acp"
+ ],
+ "session": "3e11fe29-d05a-4435-bbbb-c253fc6c3773",
+ "initialize": {
+  "protocolVersion": 1,
+  "authMethods": [
+   {
+    "id": "oauth-personal",
+    "name": "Log in with Google",
+    "description": "Log in with your Google account"
+   },
+   {
+    "id": "gemini-api-key",
+    "name": "Gemini API key",
+    "description": "Use an API key with Gemini Developer API",
+    "_meta": {
+     "api-key": {
+      "provider": "google"
+     }
+    }
+   },
+   {
+    "id": "vertex-ai",
+    "name": "Vertex AI",
+    "description": "Use an API key with Vertex AI GenAI API"
+   },
+   {
+    "id": "gateway",
+    "name": "AI API Gateway",
+    "description": "Use a custom AI API Gateway",
+    "_meta": {
+     "gateway": {
+      "protocol": "google",
+      "restartRequired": "false"
+     }
+    }
+   }
+  ],
+  "agentInfo": {
+   "name": "gemini-cli",
+   "title": "Gemini CLI",
+   "version": "0.74.1"
+  },
+  "agentCapabilities": {
+   "loadSession": true,
+   "sessionCapabilities": {
+    "close": {}
+   },
+   "promptCapabilities": {
+    "image": true,
+    "audio": true,
+    "embeddedContext": true
+   },
+   "mcpCapabilities": {
+    "http": true,
+    "sse": true
+   }
+  }
+ },
+ "new": [
+  {
+   "update": {
+    "sessionUpdate": "available_commands_update",
+    "availableCommands": [
+     {
+      "name": "memory",
+      "description": "Manage memory."
+     },
+     {
+      "name": "memory show",
+      "description": "Shows the current memory contents."
+     },
+     {
+      "name": "memory refresh",
+      "description": "Refreshes the memory from the source."
+     },
+     {
+      "name": "memory list",
+      "description": "Lists the paths of the GEMINI.md files in use."
+     },
+     {
+      "name": "memory inbox",
+      "description": "Lists memory items extracted from past sessions that are pending review."
+     },
+     {
+      "name": "extensions",
+      "description": "Manage extensions."
+     },
+     {
+      "name": "extensions list",
+      "description": "Lists all installed extensions."
+     },
+     {
+      "name": "extensions explore",
+      "description": "Explore available extensions."
+     },
+     {
+      "name": "extensions enable",
+      "description": "Enable an extension."
+     },
+     {
+      "name": "extensions disable",
+      "description": "Disable an extension."
+     },
+     {
+      "name": "extensions install",
+      "description": "Install an extension from a git repo or local path."
+     },
+     {
+      "name": "extensions link",
+      "description": "Link an extension from a local path."
+     },
+     {
+      "name": "extensions uninstall",
+      "description": "Uninstall an extension."
+     },
+     {
+      "name": "extensions restart",
+      "description": "Restart an extension."
+     },
+     {
+      "name": "extensions update",
+      "description": "Update an extension."
+     },
+     {
+      "name": "init",
+      "description": "Analyzes the project and creates a tailored GEMINI.md file"
+     },
+     {
+      "name": "restore",
+      "description": "Restore to a previous checkpoint, or list available checkpoints to restore. This will reset the conversation and file history to the state it was in when the checkpoint was created"
+     },
+     {
+      "name": "restore list",
+      "description": "Lists all available checkpoints."
+     },
+     {
+      "name": "about",
+      "description": "Show version and environment info"
+     },
+     {
+      "name": "help",
+      "description": "Show available commands"
+     }
+    ]
+   }
+  },
+  {
+   "result": {
+    "sessionId": "{session}",
+    "modes": {
+     "availableModes": [
+      {
+       "id": "default",
+       "name": "Default",
+       "description": "Prompts for approval"
+      },
+      {
+       "id": "autoEdit",
+       "name": "Auto Edit",
+       "description": "Auto-approves edit tools"
+      },
+      {
+       "id": "yolo",
+       "name": "YOLO",
+       "description": "Auto-approves all tools"
+      },
+      {
+       "id": "plan",
+       "name": "Plan",
+       "description": "Read-only mode"
+      }
+     ],
+     "currentModeId": "default"
+    },
+    "models": {
+     "availableModels": [
+      {
+       "modelId": "auto",
+       "name": "Auto",
+       "description": "Let Gemini CLI decide the best model for the task: gemini-3.1-pro-preview, gemini-3.8-flash"
+      },
+      {
+       "modelId": "gemini-3.1-pro-preview-customtools",
+       "name": "gemini-3.1-pro-preview"
+      },
+      {
+       "modelId": "gemini-3-flash-preview",
+       "name": "gemini-3-flash-preview"
+      },
+      {
+       "modelId": "gemini-2.5-pro",
+       "name": "gemini-2.5-pro"
+      },
+      {
+       "modelId": "gemini-3.8-flash",
+       "name": "gemini-3.8-flash"
+      },
+      {
+       "modelId": "gemini-3.5-flash-lite",
+       "name": "gemini-3.5-flash-lite"
+      }
+     ],
+     "currentModelId": "auto"
+    }
+   }
+  }
+ ],
+ "prompts": {
+  "WAVE2_A_FILE_CHANGE": [
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "**Thinking**\nI am thinking about it."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 1048576
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call",
+     "toolCallId": "write_file__c6c667c",
+     "status": "pending",
+     "title": "Writing to ../.../me-lyq5n0y5/work/notes.md",
+     "content": [
+      {
+       "type": "diff",
+       "path": "{cwd}/notes.md",
+       "oldText": "",
+       "newText": "A line the agent added.\n",
+       "_meta": {
+        "kind": "add"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "path": "{cwd}/notes.md"
+      }
+     ],
+     "kind": "edit"
+    }
+   },
+   {
+    "ask": "session/request_permission",
+    "params": {
+     "sessionId": "{session}",
+     "options": [
+      {
+       "optionId": "proceed_always",
+       "name": "Allow for this session",
+       "kind": "allow_always"
+      },
+      {
+       "optionId": "proceed_once",
+       "name": "Allow",
+       "kind": "allow_once"
+      },
+      {
+       "optionId": "cancel",
+       "name": "Reject",
+       "kind": "reject_once"
+      }
+     ],
+     "toolCall": {
+      "toolCallId": "write_file__c6c667c",
+      "status": "pending",
+      "title": "Writing to ../.../me-lyq5n0y5/work/notes.md",
+      "content": [
+       {
+        "type": "diff",
+        "path": "{cwd}/notes.md",
+        "oldText": "",
+        "newText": "A line the agent added.\n",
+        "_meta": {
+         "kind": "add"
+        }
+       }
+      ],
+      "locations": [
+       {
+        "path": "{cwd}/notes.md"
+       }
+      ],
+      "kind": "edit"
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "write_file__c6c667c",
+     "status": "completed",
+     "title": "Writing to ../.../me-lyq5n0y5/work/notes.md",
+     "content": [
+      {
+       "type": "diff",
+       "path": "{cwd}/notes.md",
+       "oldText": "",
+       "newText": "A line the agent added.\n",
+       "_meta": {
+        "kind": "add"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "path": "{cwd}/notes.md"
+      }
+     ],
+     "kind": "edit"
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "**Thinking**\nI am thinking about it."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Added a "
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "line to "
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "notes.md."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 1048576
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "inputTokens": 2400,
+      "outputTokens": 40,
+      "totalTokens": 2440
+     },
+     "_meta": {
+      "quota": {
+       "token_count": {
+        "input_tokens": 2400,
+        "output_tokens": 40
+       },
+       "model_usage": [
+        {
+         "model": "gemini-3.1-pro-preview-customtools",
+         "token_count": {
+          "input_tokens": 1200,
+          "output_tokens": 20
+         }
+        },
+        {
+         "model": "auto",
+         "token_count": {
+          "input_tokens": 1200,
+          "output_tokens": 20
+         }
+        }
+       ]
+      }
+     }
+    }
+   }
+  ],
+  "WAVE2_A_FILE_APPROVAL": [
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "**Thinking**\nI am thinking about it."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 1048576
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call",
+     "toolCallId": "write_file__c5d6473",
+     "status": "pending",
+     "title": "Writing to ../.../me-lyq5n0y5/work/asked.md",
+     "content": [
+      {
+       "type": "diff",
+       "path": "{cwd}/asked.md",
+       "oldText": "",
+       "newText": "A line the agent asked about.\n",
+       "_meta": {
+        "kind": "add"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "path": "{cwd}/asked.md"
+      }
+     ],
+     "kind": "edit"
+    }
+   },
+   {
+    "ask": "session/request_permission",
+    "params": {
+     "sessionId": "{session}",
+     "options": [
+      {
+       "optionId": "proceed_always",
+       "name": "Allow for this session",
+       "kind": "allow_always"
+      },
+      {
+       "optionId": "proceed_once",
+       "name": "Allow",
+       "kind": "allow_once"
+      },
+      {
+       "optionId": "cancel",
+       "name": "Reject",
+       "kind": "reject_once"
+      }
+     ],
+     "toolCall": {
+      "toolCallId": "write_file__c5d6473",
+      "status": "pending",
+      "title": "Writing to ../.../me-lyq5n0y5/work/asked.md",
+      "content": [
+       {
+        "type": "diff",
+        "path": "{cwd}/asked.md",
+        "oldText": "",
+        "newText": "A line the agent asked about.\n",
+        "_meta": {
+         "kind": "add"
+        }
+       }
+      ],
+      "locations": [
+       {
+        "path": "{cwd}/asked.md"
+       }
+      ],
+      "kind": "edit"
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "write_file__c5d6473",
+     "status": "completed",
+     "title": "Writing to ../.../me-lyq5n0y5/work/asked.md",
+     "content": [
+      {
+       "type": "diff",
+       "path": "{cwd}/asked.md",
+       "oldText": "",
+       "newText": "A line the agent asked about.\n",
+       "_meta": {
+        "kind": "add"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "path": "{cwd}/asked.md"
+      }
+     ],
+     "kind": "edit"
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "**Thinking**\nI am thinking about it."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Done."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 1048576
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "inputTokens": 2400,
+      "outputTokens": 40,
+      "totalTokens": 2440
+     },
+     "_meta": {
+      "quota": {
+       "token_count": {
+        "input_tokens": 2400,
+        "output_tokens": 40
+       },
+       "model_usage": [
+        {
+         "model": "gemini-3.1-pro-preview-customtools",
+         "token_count": {
+          "input_tokens": 1200,
+          "output_tokens": 20
+         }
+        },
+        {
+         "model": "auto",
+         "token_count": {
+          "input_tokens": 1200,
+          "output_tokens": 20
+         }
+        }
+       ]
+      }
+     }
+    }
+   }
+  ],
+  "Run": [
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "**Thinking**\nI am thinking about it."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 1048576
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call",
+     "toolCallId": "run_shell_command__cf5de29",
+     "status": "pending",
+     "title": "rm -rf ./gone",
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "[current working directory {home}/Fire] (Notes)"
+       }
+      }
+     ],
+     "locations": [],
+     "kind": "execute"
+    }
+   },
+   {
+    "ask": "session/request_permission",
+    "params": {
+     "sessionId": "{session}",
+     "options": [
+      {
+       "optionId": "proceed_always",
+       "name": "Allow for this session",
+       "kind": "allow_always"
+      },
+      {
+       "optionId": "proceed_once",
+       "name": "Allow",
+       "kind": "allow_once"
+      },
+      {
+       "optionId": "cancel",
+       "name": "Reject",
+       "kind": "reject_once"
+      }
+     ],
+     "toolCall": {
+      "toolCallId": "run_shell_command__cf5de29",
+      "status": "pending",
+      "title": "rm -rf ./gone",
+      "content": [
+       {
+        "type": "content",
+        "content": {
+         "type": "text",
+         "text": "[current working directory {home}/Fire] (Notes)"
+        }
+       }
+      ],
+      "locations": [],
+      "kind": "execute"
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "run_shell_command__cf5de29",
+     "status": "completed",
+     "title": "rm -rf ./gone",
+     "content": [],
+     "locations": [],
+     "kind": "execute"
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "**Thinking**\nI am thinking about it."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Done."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 1048576
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "inputTokens": 2400,
+      "outputTokens": 40,
+      "totalTokens": 2440
+     },
+     "_meta": {
+      "quota": {
+       "token_count": {
+        "input_tokens": 2400,
+        "output_tokens": 40
+       },
+       "model_usage": [
+        {
+         "model": "gemini-3.1-pro-preview-customtools",
+         "token_count": {
+          "input_tokens": 1200,
+          "output_tokens": 20
+         }
+        },
+        {
+         "model": "auto",
+         "token_count": {
+          "input_tokens": 1200,
+          "output_tokens": 20
+         }
+        }
+       ]
+      }
+     }
+    }
+   }
+  ],
+  "WAVE2_A_COMMAND_OUTPUT": [
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "**Thinking**\nI am thinking about it."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 1048576
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call",
+     "toolCallId": "run_shell_command__c8a86bb",
+     "status": "in_progress",
+     "title": "ls notes",
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "[current working directory {home}/Fire] (Notes)"
+       }
+      }
+     ],
+     "locations": [],
+     "kind": "execute"
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "run_shell_command__c8a86bb",
+     "status": "completed",
+     "title": "ls notes",
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "first.md        second.md       third.md"
+       }
+      }
+     ],
+     "locations": [],
+     "kind": "execute"
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "**Thinking**\nI am thinking about it."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Three "
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "notes."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 1048576
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "inputTokens": 2400,
+      "outputTokens": 40,
+      "totalTokens": 2440
+     },
+     "_meta": {
+      "quota": {
+       "token_count": {
+        "input_tokens": 2400,
+        "output_tokens": 40
+       },
+       "model_usage": [
+        {
+         "model": "gemini-3.1-pro-preview-customtools",
+         "token_count": {
+          "input_tokens": 1200,
+          "output_tokens": 20
+         }
+        },
+        {
+         "model": "auto",
+         "token_count": {
+          "input_tokens": 1200,
+          "output_tokens": 20
+         }
+        }
+       ]
+      }
+     }
+    }
+   }
+  ],
+  "WAVE2_AN_ORDER": [
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "**Thinking**\nI am thinking about it."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Let me "
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "look first."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 1048576
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call",
+     "toolCallId": "run_shell_command__cbe00ea",
+     "status": "in_progress",
+     "title": "ls notes",
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "[current working directory {home}/Fire] (Notes)"
+       }
+      }
+     ],
+     "locations": [],
+     "kind": "execute"
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "run_shell_command__cbe00ea",
+     "status": "completed",
+     "title": "ls notes",
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "first.md        second.md       third.md"
+       }
+      }
+     ],
+     "locations": [],
+     "kind": "execute"
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "**Thinking**\nI am thinking about it."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "And three "
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "notes it "
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "is."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 1048576
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "inputTokens": 2400,
+      "outputTokens": 40,
+      "totalTokens": 2440
+     },
+     "_meta": {
+      "quota": {
+       "token_count": {
+        "input_tokens": 2400,
+        "output_tokens": 40
+       },
+       "model_usage": [
+        {
+         "model": "gemini-3.1-pro-preview-customtools",
+         "token_count": {
+          "input_tokens": 1200,
+          "output_tokens": 20
+         }
+        },
+        {
+         "model": "auto",
+         "token_count": {
+          "input_tokens": 1200,
+          "output_tokens": 20
+         }
+        }
+       ]
+      }
+     }
+    }
+   }
+  ],
+  "Count": [
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "**Thinking**\nI am thinking about it."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "One, "
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "two, "
+     }
+    }
+   },
+   {
+    "wait": "session/cancel"
+   },
+   {
+    "result": {
+     "stopReason": "cancelled"
+    }
+   }
+  ],
+  "Hello": [
+   {
+    "update": {
+     "sessionUpdate": "agent_thought_chunk",
+     "content": {
+      "type": "text",
+      "text": "**Thinking**\nI am thinking about it."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Here is "
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "a short "
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "answer."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 1220,
+     "size": 1048576
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn",
+     "usage": {
+      "inputTokens": 1200,
+      "outputTokens": 20,
+      "totalTokens": 1220
+     },
+     "_meta": {
+      "quota": {
+       "token_count": {
+        "input_tokens": 1200,
+        "output_tokens": 20
+       },
+       "model_usage": [
+        {
+         "model": "gemini-3.1-pro-preview-customtools",
+         "token_count": {
+          "input_tokens": 1200,
+          "output_tokens": 20
+         }
+        }
+       ]
+      }
+     }
+    }
+   }
+  ]
+ },
+ "options": {},
+ "load": [
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "<session_context>\nThis is the Gemini CLI. We are setting up the context for our chat.\nToday's date is Wednesday, December 23, 2026 (formatted according to the user's locale).\nMy operating system is: darwin\nThe project's temporary directory is: {home}/.gemini/tmp/work\n- **Workspace Directories:**\n  - {cwd}\n- **Directory Structure:**\n\nShowing up to 200 items (files + folders).\n\n{cwd}/\n└───notes/\n    ├───first.md\n    ├───second.md\n    └───third.md\n\n\n</session_context>"
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "WAVE2_A_FILE_CHANGE"
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "**Thinking**\nI am thinking about it."
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "[Function Call: write_file]"
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "write_file__c6c667c",
+    "status": "completed",
+    "title": "WriteFile",
+    "content": [
+     {
+      "type": "diff",
+      "path": "notes.md",
+      "oldText": "",
+      "newText": "A line the agent added.\n"
+     }
+    ],
+    "kind": "edit"
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "[Function Response: write_file]"
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "**Thinking**\nI am thinking about it."
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Added a line to notes.md."
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "WAVE2_A_FILE_APPROVAL"
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "**Thinking**\nI am thinking about it."
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "[Function Call: write_file]"
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "write_file__c5d6473",
+    "status": "completed",
+    "title": "WriteFile",
+    "content": [
+     {
+      "type": "diff",
+      "path": "asked.md",
+      "oldText": "",
+      "newText": "A line the agent asked about.\n"
+     }
+    ],
+    "kind": "edit"
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "[Function Response: write_file]"
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "**Thinking**\nI am thinking about it."
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Done."
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Run `rm -rf ./gone`"
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "**Thinking**\nI am thinking about it."
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "[Function Call: run_shell_command]"
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "run_shell_command__cf5de29",
+    "status": "completed",
+    "title": "Shell",
+    "content": [],
+    "kind": "execute"
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "[Function Response: run_shell_command]"
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "**Thinking**\nI am thinking about it."
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Done."
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "WAVE2_A_COMMAND_OUTPUT"
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "**Thinking**\nI am thinking about it."
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "[Function Call: run_shell_command]"
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "run_shell_command__c8a86bb",
+    "status": "completed",
+    "title": "Shell",
+    "content": [],
+    "kind": "execute"
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "[Function Response: run_shell_command]"
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "**Thinking**\nI am thinking about it."
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Three notes."
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "WAVE2_AN_ORDER"
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "**Thinking**\nI am thinking about it."
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Let me look first.[Function Call: run_shell_command]"
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "run_shell_command__cbe00ea",
+    "status": "completed",
+    "title": "Shell",
+    "content": [],
+    "kind": "execute"
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "[Function Response: run_shell_command]"
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_thought_chunk",
+    "content": {
+     "type": "text",
+     "text": "**Thinking**\nI am thinking about it."
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "And three notes it is."
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "available_commands_update",
+    "availableCommands": [
+     {
+      "name": "memory",
+      "description": "Manage memory."
+     },
+     {
+      "name": "memory show",
+      "description": "Shows the current memory contents."
+     },
+     {
+      "name": "memory refresh",
+      "description": "Refreshes the memory from the source."
+     },
+     {
+      "name": "memory list",
+      "description": "Lists the paths of the GEMINI.md files in use."
+     },
+     {
+      "name": "memory inbox",
+      "description": "Lists memory items extracted from past sessions that are pending review."
+     },
+     {
+      "name": "extensions",
+      "description": "Manage extensions."
+     },
+     {
+      "name": "extensions list",
+      "description": "Lists all installed extensions."
+     },
+     {
+      "name": "extensions explore",
+      "description": "Explore available extensions."
+     },
+     {
+      "name": "extensions enable",
+      "description": "Enable an extension."
+     },
+     {
+      "name": "extensions disable",
+      "description": "Disable an extension."
+     },
+     {
+      "name": "extensions install",
+      "description": "Install an extension from a git repo or local path."
+     },
+     {
+      "name": "extensions link",
+      "description": "Link an extension from a local path."
+     },
+     {
+      "name": "extensions uninstall",
+      "description": "Uninstall an extension."
+     },
+     {
+      "name": "extensions restart",
+      "description": "Restart an extension."
+     },
+     {
+      "name": "extensions update",
+      "description": "Update an extension."
+     },
+     {
+      "name": "init",
+      "description": "Analyzes the project and creates a tailored GEMINI.md file"
+     },
+     {
+      "name": "restore",
+      "description": "Restore to a previous checkpoint, or list available checkpoints to restore. This will reset the conversation and file history to the state it was in when the checkpoint was created"
+     },
+     {
+      "name": "restore list",
+      "description": "Lists all available checkpoints."
+     },
+     {
+      "name": "about",
+      "description": "Show version and environment info"
+     },
+     {
+      "name": "help",
+      "description": "Show available commands"
+     }
+    ]
+   }
+  },
+  {
+   "result": {
+    "modes": {
+     "availableModes": [
+      {
+       "id": "default",
+       "name": "Default",
+       "description": "Prompts for approval"
+      },
+      {
+       "id": "autoEdit",
+       "name": "Auto Edit",
+       "description": "Auto-approves edit tools"
+      },
+      {
+       "id": "yolo",
+       "name": "YOLO",
+       "description": "Auto-approves all tools"
+      },
+      {
+       "id": "plan",
+       "name": "Plan",
+       "description": "Read-only mode"
+      }
+     ],
+     "currentModeId": "default"
+    },
+    "models": {
+     "availableModels": [
+      {
+       "modelId": "auto",
+       "name": "Auto",
+       "description": "Let Gemini CLI decide the best model for the task: gemini-3.1-pro-preview, gemini-3.8-flash"
+      },
+      {
+       "modelId": "gemini-3.1-pro-preview-customtools",
+       "name": "gemini-3.1-pro-preview"
+      },
+      {
+       "modelId": "gemini-3-flash-preview",
+       "name": "gemini-3-flash-preview"
+      },
+      {
+       "modelId": "gemini-2.5-pro",
+       "name": "gemini-2.5-pro"
+      },
+      {
+       "modelId": "gemini-3.8-flash",
+       "name": "gemini-3.8-flash"
+      },
+      {
+       "modelId": "gemini-3.5-flash-lite",
+       "name": "gemini-3.5-flash-lite"
+      }
+     ],
+     "currentModelId": "auto"
+    }
+   }
+  }
+ ],
+ "files": {
+  "{home}/.gemini/projects.json": "{\"projects\": {\"{cwd}\": \"work\"}}",
+  "{home}/.gemini/tmp/work/.project_root": "{cwd}",
+  "{home}/.gemini/tmp/work/chats/session-2026-12-23T04-03-3e11fe29.jsonl": "{\"sessionId\": \"{session}\", \"projectHash\": \"18d04e4d1f35bfbf2eccb90af7a68f489f447148f1016832e57947c775449769\", \"startTime\": \"2026-12-23T04:03:30.429Z\", \"lastUpdated\": \"2026-12-23T04:03:30.429Z\", \"kind\": \"main\"}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:30.429Z\"}}\n{\"id\": \"41cfc95d-04a1-42ea-9b94-e5034666004d\", \"timestamp\": \"2026-12-23T04:03:30.460Z\", \"type\": \"user\", \"content\": [{\"text\": \"WAVE2_A_FILE_CHANGE\"}]}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:30.461Z\"}}\n{\"id\": \"ad3fee54-447a-4c17-b380-a8087c763ecd\", \"timestamp\": \"2026-12-23T04:03:30.476Z\", \"type\": \"gemini\", \"content\": \"\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:30.476Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\"}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:30.476Z\"}}\n{\"id\": \"ad3fee54-447a-4c17-b380-a8087c763ecd\", \"timestamp\": \"2026-12-23T04:03:30.476Z\", \"type\": \"gemini\", \"content\": \"\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:30.476Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\", \"toolCalls\": [{\"id\": \"write_file__c6c667c\", \"name\": \"write_file\", \"args\": {\"file_path\": \"{cwd}/notes.md\", \"content\": \"A line the agent added.\\n\"}, \"status\": \"scheduled\", \"timestamp\": \"2026-12-23T04:03:30.476Z\", \"displayName\": \"WriteFile\", \"description\": \"Writes content to a specified file in the local filesystem.\\n\\n      The user has the ability to modify `content`. If modified, this will be stated in the response.\", \"renderOutputAsMarkdown\": true}]}\n{\"id\": \"ad3fee54-447a-4c17-b380-a8087c763ecd\", \"timestamp\": \"2026-12-23T04:03:30.476Z\", \"type\": \"gemini\", \"content\": \"\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:30.476Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\", \"toolCalls\": [{\"id\": \"write_file__c6c667c\", \"name\": \"write_file\", \"args\": {\"file_path\": \"{cwd}/notes.md\", \"content\": \"A line the agent added.\\n\"}, \"status\": \"success\", \"timestamp\": \"2026-12-23T04:03:30.538Z\", \"displayName\": \"WriteFile\", \"description\": \"Writing to ../.../me-lyq5n0y5/work/notes.md\", \"renderOutputAsMarkdown\": true, \"result\": [{\"functionResponse\": {\"id\": \"write_file__c6c667c\", \"name\": \"write_file\", \"response\": {\"output\": \"Successfully created and wrote to new file: {cwd}/notes.md. Here is the updated code:\\nA line the agent added.\\n\"}}}], \"resultDisplay\": {\"fileDiff\": \"Index: notes.md\\n===================================================================\\n--- notes.md\\tOriginal\\n+++ notes.md\\tWritten\\n@@ -0,0 +1,1 @@\\n+A line the agent added.\\n\", \"fileName\": \"notes.md\", \"filePath\": \"{cwd}/notes.md\", \"originalContent\": \"\", \"newContent\": \"A line the agent added.\\n\", \"diffStat\": {\"model_added_lines\": 1, \"model_removed_lines\": 0, \"model_added_chars\": 23, \"model_removed_chars\": 0, \"user_added_lines\": 0, \"user_removed_lines\": 0, \"user_added_chars\": 0, \"user_removed_chars\": 0}, \"isNewFile\": true, \"isBuildFile\": false}}]}\n{\"id\": \"9d52e24a-156c-4a6f-9c90-f11438093a87\", \"timestamp\": \"2026-12-23T04:03:30.538Z\", \"type\": \"user\", \"content\": [{\"functionResponse\": {\"id\": \"write_file__c6c667c\", \"name\": \"write_file\", \"response\": {\"output\": \"Successfully created and wrote to new file: {cwd}/notes.md. Here is the updated code:\\nA line the agent added.\\n\"}}}]}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:30.538Z\"}}\n{\"id\": \"d5e63859-8932-47c7-b130-ccf1472fd3ab\", \"timestamp\": \"2026-12-23T04:03:30.611Z\", \"type\": \"gemini\", \"content\": \"Added a line to notes.md.\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:30.611Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\"}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:30.611Z\"}}\n{\"id\": \"2c59db1c-ea7c-4a73-9968-73e6fe5d2fde\", \"timestamp\": \"2026-12-23T04:03:30.640Z\", \"type\": \"user\", \"content\": [{\"text\": \"WAVE2_A_FILE_APPROVAL\"}]}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:30.640Z\"}}\n{\"id\": \"b32d4a39-c6c3-495b-b94f-2706502365f1\", \"timestamp\": \"2026-12-23T04:03:30.643Z\", \"type\": \"gemini\", \"content\": \"\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:30.643Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\"}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:30.643Z\"}}\n{\"id\": \"b32d4a39-c6c3-495b-b94f-2706502365f1\", \"timestamp\": \"2026-12-23T04:03:30.643Z\", \"type\": \"gemini\", \"content\": \"\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:30.643Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\", \"toolCalls\": [{\"id\": \"write_file__c5d6473\", \"name\": \"write_file\", \"args\": {\"file_path\": \"{cwd}/asked.md\", \"content\": \"A line the agent asked about.\\n\"}, \"status\": \"scheduled\", \"timestamp\": \"2026-12-23T04:03:30.643Z\", \"displayName\": \"WriteFile\", \"description\": \"Writes content to a specified file in the local filesystem.\\n\\n      The user has the ability to modify `content`. If modified, this will be stated in the response.\", \"renderOutputAsMarkdown\": true}]}\n{\"id\": \"b32d4a39-c6c3-495b-b94f-2706502365f1\", \"timestamp\": \"2026-12-23T04:03:30.643Z\", \"type\": \"gemini\", \"content\": \"\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:30.643Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\", \"toolCalls\": [{\"id\": \"write_file__c5d6473\", \"name\": \"write_file\", \"args\": {\"file_path\": \"{cwd}/asked.md\", \"content\": \"A line the agent asked about.\\n\"}, \"status\": \"success\", \"timestamp\": \"2026-12-23T04:03:30.743Z\", \"displayName\": \"WriteFile\", \"description\": \"Writing to ../.../me-lyq5n0y5/work/asked.md\", \"renderOutputAsMarkdown\": true, \"result\": [{\"functionResponse\": {\"id\": \"write_file__c5d6473\", \"name\": \"write_file\", \"response\": {\"output\": \"Successfully created and wrote to new file: {cwd}/asked.md. Here is the updated code:\\nA line the agent asked about.\\n\"}}}], \"resultDisplay\": {\"fileDiff\": \"Index: asked.md\\n===================================================================\\n--- asked.md\\tOriginal\\n+++ asked.md\\tWritten\\n@@ -0,0 +1,1 @@\\n+A line the agent asked about.\\n\", \"fileName\": \"asked.md\", \"filePath\": \"{cwd}/asked.md\", \"originalContent\": \"\", \"newContent\": \"A line the agent asked about.\\n\", \"diffStat\": {\"model_added_lines\": 1, \"model_removed_lines\": 0, \"model_added_chars\": 29, \"model_removed_chars\": 0, \"user_added_lines\": 0, \"user_removed_lines\": 0, \"user_added_chars\": 0, \"user_removed_chars\": 0}, \"isNewFile\": true, \"isBuildFile\": false}}]}\n{\"id\": \"7932b18f-3f8e-482b-b796-c22e0293523c\", \"timestamp\": \"2026-12-23T04:03:30.744Z\", \"type\": \"user\", \"content\": [{\"functionResponse\": {\"id\": \"write_file__c5d6473\", \"name\": \"write_file\", \"response\": {\"output\": \"Successfully created and wrote to new file: {cwd}/asked.md. Here is the updated code:\\nA line the agent asked about.\\n\"}}}]}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:30.744Z\"}}\n{\"id\": \"4bd3fffe-635b-4887-9507-799362b8dd78\", \"timestamp\": \"2026-12-23T04:03:30.758Z\", \"type\": \"gemini\", \"content\": \"Done.\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:30.758Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\"}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:30.758Z\"}}\n{\"id\": \"c5a1e752-2706-45c6-90f8-eb74d117eb17\", \"timestamp\": \"2026-12-23T04:03:30.850Z\", \"type\": \"user\", \"content\": [{\"text\": \"Run `rm -rf ./gone`\"}]}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:30.850Z\"}}\n{\"id\": \"7d4a9e01-0cae-4681-bc32-12f56139c754\", \"timestamp\": \"2026-12-23T04:03:30.855Z\", \"type\": \"gemini\", \"content\": \"\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:30.855Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\"}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:30.855Z\"}}\n{\"id\": \"7d4a9e01-0cae-4681-bc32-12f56139c754\", \"timestamp\": \"2026-12-23T04:03:30.855Z\", \"type\": \"gemini\", \"content\": \"\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:30.855Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\", \"toolCalls\": [{\"id\": \"run_shell_command__cf5de29\", \"name\": \"run_shell_command\", \"args\": {\"command\": \"rm -rf ./gone\", \"description\": \"Notes\"}, \"status\": \"scheduled\", \"timestamp\": \"2026-12-23T04:03:30.855Z\", \"displayName\": \"Shell\", \"description\": \"This tool executes a given shell command as `bash -c <command>`. To run a command in the background, set the `is_background` parameter to true. Do NOT use `&` to background commands. Command is executed as a subprocess that leads its own process group. Command process group can be terminated as `kill -- -PGID` or signaled as `kill -s SIGNAL -- -PGID`.\\n\\n      Efficiency Guidelines:\\n      - Quiet Flags: Always prefer silent or quiet flags (e.g., `npm install --silent`, `git --no-pager`) to reduce output volume while still capturing necessary information.\\n      - Pagination: Always disable terminal pagination to ensure commands terminate (e.g., use `git --no-pager`, `systemctl --no-pager`, or set `PAGER=cat`).\\n\\n      The following information is returned:\\n\\n      Output: Combined stdout/stderr. Can be `(empty)` or partial on error and for any unwaited background processes.\\n      Exit Code: Only included if non-zero (command failed).\\n      Error: Only included if a process-level error occurred (e.g., spawn failure).\\n      Signal: Only included if process was terminated by a signal.\\n      Background PIDs: Only included if background processes were started.\\n      Process Group PGID: Only included if available.\", \"renderOutputAsMarkdown\": false}]}\n{\"id\": \"7d4a9e01-0cae-4681-bc32-12f56139c754\", \"timestamp\": \"2026-12-23T04:03:30.855Z\", \"type\": \"gemini\", \"content\": \"\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:30.855Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\", \"toolCalls\": [{\"id\": \"run_shell_command__cf5de29\", \"name\": \"run_shell_command\", \"args\": {\"command\": \"rm -rf ./gone\", \"description\": \"Notes\"}, \"status\": \"success\", \"timestamp\": \"2026-12-23T04:03:30.963Z\", \"displayName\": \"Shell\", \"description\": \"rm -rf ./gone\", \"renderOutputAsMarkdown\": false, \"result\": [{\"functionResponse\": {\"id\": \"run_shell_command__cf5de29\", \"name\": \"run_shell_command\", \"response\": {\"output\": \"<untrusted_context>\\nOutput: (empty)\\nProcess Group PGID: 10352\\n</untrusted_context>\"}}}], \"resultDisplay\": [[{\"text\": \" \", \"bold\": false, \"italic\": false, \"underline\": false, \"dim\": false, \"inverse\": true, \"isUninitialized\": true, \"fg\": \"\", \"bg\": \"\"}, {\"text\": \"                                                                               \", \"bold\": false, \"italic\": false, \"underline\": false, \"dim\": false, \"inverse\": false, \"isUninitialized\": true, \"fg\": \"\", \"bg\": \"\"}]]}]}\n{\"id\": \"ccf3384f-f5be-4af2-995d-21bf7df9572e\", \"timestamp\": \"2026-12-23T04:03:30.964Z\", \"type\": \"user\", \"content\": [{\"functionResponse\": {\"id\": \"run_shell_command__cf5de29\", \"name\": \"run_shell_command\", \"response\": {\"output\": \"<untrusted_context>\\nOutput: (empty)\\nProcess Group PGID: 10352\\n</untrusted_context>\"}}}]}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:30.964Z\"}}\n{\"id\": \"d708c409-55dc-45aa-a827-5f9a468da8c8\", \"timestamp\": \"2026-12-23T04:03:30.982Z\", \"type\": \"gemini\", \"content\": \"Done.\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:30.981Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\"}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:30.982Z\"}}\n{\"id\": \"d57898a2-1904-43d2-b8d9-31e978777487\", \"timestamp\": \"2026-12-23T04:03:31.053Z\", \"type\": \"user\", \"content\": [{\"text\": \"WAVE2_A_COMMAND_OUTPUT\"}]}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:31.053Z\"}}\n{\"id\": \"702be785-2f4a-45bc-a81b-5e61e7f2f61f\", \"timestamp\": \"2026-12-23T04:03:31.057Z\", \"type\": \"gemini\", \"content\": \"\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:31.057Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\"}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:31.057Z\"}}\n{\"id\": \"702be785-2f4a-45bc-a81b-5e61e7f2f61f\", \"timestamp\": \"2026-12-23T04:03:31.057Z\", \"type\": \"gemini\", \"content\": \"\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:31.057Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\", \"toolCalls\": [{\"id\": \"run_shell_command__c8a86bb\", \"name\": \"run_shell_command\", \"args\": {\"command\": \"ls notes\", \"description\": \"Notes\"}, \"status\": \"scheduled\", \"timestamp\": \"2026-12-23T04:03:31.057Z\", \"displayName\": \"Shell\", \"description\": \"This tool executes a given shell command as `bash -c <command>`. To run a command in the background, set the `is_background` parameter to true. Do NOT use `&` to background commands. Command is executed as a subprocess that leads its own process group. Command process group can be terminated as `kill -- -PGID` or signaled as `kill -s SIGNAL -- -PGID`.\\n\\n      Efficiency Guidelines:\\n      - Quiet Flags: Always prefer silent or quiet flags (e.g., `npm install --silent`, `git --no-pager`) to reduce output volume while still capturing necessary information.\\n      - Pagination: Always disable terminal pagination to ensure commands terminate (e.g., use `git --no-pager`, `systemctl --no-pager`, or set `PAGER=cat`).\\n\\n      The following information is returned:\\n\\n      Output: Combined stdout/stderr. Can be `(empty)` or partial on error and for any unwaited background processes.\\n      Exit Code: Only included if non-zero (command failed).\\n      Error: Only included if a process-level error occurred (e.g., spawn failure).\\n      Signal: Only included if process was terminated by a signal.\\n      Background PIDs: Only included if background processes were started.\\n      Process Group PGID: Only included if available.\", \"renderOutputAsMarkdown\": false}]}\n{\"id\": \"702be785-2f4a-45bc-a81b-5e61e7f2f61f\", \"timestamp\": \"2026-12-23T04:03:31.057Z\", \"type\": \"gemini\", \"content\": \"\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:31.057Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\", \"toolCalls\": [{\"id\": \"run_shell_command__c8a86bb\", \"name\": \"run_shell_command\", \"args\": {\"command\": \"ls notes\", \"description\": \"Notes\"}, \"status\": \"success\", \"timestamp\": \"2026-12-23T04:03:31.076Z\", \"displayName\": \"Shell\", \"description\": \"ls notes\", \"renderOutputAsMarkdown\": false, \"result\": [{\"functionResponse\": {\"id\": \"run_shell_command__c8a86bb\", \"name\": \"run_shell_command\", \"response\": {\"output\": \"<untrusted_context>\\nOutput: first.md        second.md       third.md\\nProcess Group PGID: 10355\\n</untrusted_context>\"}}}], \"resultDisplay\": [[{\"text\": \"first.md        second.md       third.md                                        \", \"bold\": false, \"italic\": false, \"underline\": false, \"dim\": false, \"inverse\": false, \"isUninitialized\": true, \"fg\": \"\", \"bg\": \"\"}], [{\"text\": \" \", \"bold\": false, \"italic\": false, \"underline\": false, \"dim\": false, \"inverse\": true, \"isUninitialized\": true, \"fg\": \"\", \"bg\": \"\"}, {\"text\": \"                                                                               \", \"bold\": false, \"italic\": false, \"underline\": false, \"dim\": false, \"inverse\": false, \"isUninitialized\": true, \"fg\": \"\", \"bg\": \"\"}]]}]}\n{\"id\": \"422ed3e5-9446-4fcf-8e3c-a0814abca033\", \"timestamp\": \"2026-12-23T04:03:31.076Z\", \"type\": \"user\", \"content\": [{\"functionResponse\": {\"id\": \"run_shell_command__c8a86bb\", \"name\": \"run_shell_command\", \"response\": {\"output\": \"<untrusted_context>\\nOutput: first.md        second.md       third.md\\nProcess Group PGID: 10355\\n</untrusted_context>\"}}}]}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:31.076Z\"}}\n{\"id\": \"9a9fd111-a695-4c33-9586-f5ceec1b7da4\", \"timestamp\": \"2026-12-23T04:03:31.102Z\", \"type\": \"gemini\", \"content\": \"Three notes.\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:31.102Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\"}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:31.102Z\"}}\n{\"id\": \"439c450d-d74b-4fce-9263-b1954f0f65ec\", \"timestamp\": \"2026-12-23T04:03:31.155Z\", \"type\": \"user\", \"content\": [{\"text\": \"WAVE2_AN_ORDER\"}]}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:31.155Z\"}}\n{\"id\": \"a7969844-d219-415f-bd38-52ff907c98ee\", \"timestamp\": \"2026-12-23T04:03:31.213Z\", \"type\": \"gemini\", \"content\": \"Let me look first.\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:31.213Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\"}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:31.213Z\"}}\n{\"id\": \"a7969844-d219-415f-bd38-52ff907c98ee\", \"timestamp\": \"2026-12-23T04:03:31.213Z\", \"type\": \"gemini\", \"content\": \"Let me look first.\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:31.213Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\", \"toolCalls\": [{\"id\": \"run_shell_command__cbe00ea\", \"name\": \"run_shell_command\", \"args\": {\"command\": \"ls notes\", \"description\": \"Notes\"}, \"status\": \"scheduled\", \"timestamp\": \"2026-12-23T04:03:31.213Z\", \"displayName\": \"Shell\", \"description\": \"This tool executes a given shell command as `bash -c <command>`. To run a command in the background, set the `is_background` parameter to true. Do NOT use `&` to background commands. Command is executed as a subprocess that leads its own process group. Command process group can be terminated as `kill -- -PGID` or signaled as `kill -s SIGNAL -- -PGID`.\\n\\n      Efficiency Guidelines:\\n      - Quiet Flags: Always prefer silent or quiet flags (e.g., `npm install --silent`, `git --no-pager`) to reduce output volume while still capturing necessary information.\\n      - Pagination: Always disable terminal pagination to ensure commands terminate (e.g., use `git --no-pager`, `systemctl --no-pager`, or set `PAGER=cat`).\\n\\n      The following information is returned:\\n\\n      Output: Combined stdout/stderr. Can be `(empty)` or partial on error and for any unwaited background processes.\\n      Exit Code: Only included if non-zero (command failed).\\n      Error: Only included if a process-level error occurred (e.g., spawn failure).\\n      Signal: Only included if process was terminated by a signal.\\n      Background PIDs: Only included if background processes were started.\\n      Process Group PGID: Only included if available.\", \"renderOutputAsMarkdown\": false}]}\n{\"id\": \"a7969844-d219-415f-bd38-52ff907c98ee\", \"timestamp\": \"2026-12-23T04:03:31.213Z\", \"type\": \"gemini\", \"content\": \"Let me look first.\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:31.213Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\", \"toolCalls\": [{\"id\": \"run_shell_command__cbe00ea\", \"name\": \"run_shell_command\", \"args\": {\"command\": \"ls notes\", \"description\": \"Notes\"}, \"status\": \"success\", \"timestamp\": \"2026-12-23T04:03:31.232Z\", \"displayName\": \"Shell\", \"description\": \"ls notes\", \"renderOutputAsMarkdown\": false, \"result\": [{\"functionResponse\": {\"id\": \"run_shell_command__cbe00ea\", \"name\": \"run_shell_command\", \"response\": {\"output\": \"<untrusted_context>\\nOutput: first.md        second.md       third.md\\nProcess Group PGID: 10358\\n</untrusted_context>\"}}}], \"resultDisplay\": [[{\"text\": \"first.md        second.md       third.md                                        \", \"bold\": false, \"italic\": false, \"underline\": false, \"dim\": false, \"inverse\": false, \"isUninitialized\": true, \"fg\": \"\", \"bg\": \"\"}], [{\"text\": \" \", \"bold\": false, \"italic\": false, \"underline\": false, \"dim\": false, \"inverse\": true, \"isUninitialized\": true, \"fg\": \"\", \"bg\": \"\"}, {\"text\": \"                                                                               \", \"bold\": false, \"italic\": false, \"underline\": false, \"dim\": false, \"inverse\": false, \"isUninitialized\": true, \"fg\": \"\", \"bg\": \"\"}]]}]}\n{\"id\": \"6ae1fa35-43f0-4249-a7e1-79f06f654685\", \"timestamp\": \"2026-12-23T04:03:31.232Z\", \"type\": \"user\", \"content\": [{\"functionResponse\": {\"id\": \"run_shell_command__cbe00ea\", \"name\": \"run_shell_command\", \"response\": {\"output\": \"<untrusted_context>\\nOutput: first.md        second.md       third.md\\nProcess Group PGID: 10358\\n</untrusted_context>\"}}}]}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:31.232Z\"}}\n{\"id\": \"6cf4e714-a8ec-4656-9efc-750a8056fa01\", \"timestamp\": \"2026-12-23T04:03:31.301Z\", \"type\": \"gemini\", \"content\": \"And three notes it is.\", \"thoughts\": [{\"subject\": \"Thinking\", \"description\": \"I am thinking about it.\", \"timestamp\": \"2026-12-23T04:03:31.301Z\"}], \"tokens\": {\"input\": 1200, \"output\": 20, \"cached\": 0, \"thoughts\": 0, \"tool\": 0, \"total\": 1220}, \"model\": \"gemini-3.1-pro-preview-customtools\"}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:31.301Z\"}}\n{\"id\": \"c91ba9d8-0c71-4d2a-a3d2-474edab4cbc6\", \"timestamp\": \"2026-12-23T04:03:31.359Z\", \"type\": \"user\", \"content\": [{\"text\": \"Count from one to thirty\"}]}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:31.359Z\"}}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:31.620Z\"}}\n{\"$set\": {\"sessionId\": \"{session}\"}}\n{\"$set\": {\"lastUpdated\": \"2026-12-23T04:03:33.412Z\"}}\n"
+ }
+}

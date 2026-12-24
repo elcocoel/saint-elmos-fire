@@ -28,9 +28,30 @@ test('only tabs in the current layout become agent cards, including background t
   const cards = rows.flatMap(row => 'chat' in row.entity ? [row.entity] : []);
   assert.deepEqual(cards.map(card => [card.chat, card.pane, card.workspace, card.bucket, card.status, card.active]), [
     ['waiting', 'left', 'worktree', 'attention', 'blocked', true],
-    ['done', 'left', 'worktree', 'done', 'done', false],
-    ['failed', 'left', 'worktree', 'attention', 'failed', false],
+    ['done', 'left', 'worktree', 'idle', 'done', false],
+    ['failed', 'left', 'worktree', 'idle', 'failed', false],
   ]);
   assert.ok(cards.every(card => card.id !== card.chat && card.id !== card.pane));
   assert.notEqual(paneCensus(state, new Map(chats.map(row => [row.sessionId, row])), 'orca', 'window-b')[1]?.ref.id, cards[0]?.id);
+});
+
+const unseen = { attention: { id: 'n', kind: 'turnCompleted', at: 15 } } as const;
+
+test('a finished agent waits in Done until it is seen, as in Orca', () => {
+  const chats = [chat('waiting', 'working'), chat('done', 'done'), chat('failed', 'done', 'failure')].map(row => ({ ...row, ...unseen }));
+  const rows = paneCensus(state, new Map(chats.map(row => [row.sessionId, row])), 'orca', 'window-a');
+  assert.deepEqual(rows.flatMap(row => 'chat' in row.entity ? [[row.entity.chat, row.entity.bucket]] : []),
+    [['waiting', 'working'], ['done', 'done'], ['failed', 'done']]);
+});
+
+test('the page’s own board also lists the agents in no pane that work, wait or finished unseen', () => {
+  const chats = [chat('waiting', 'blocked'), chat('outside', 'working'), chat('asks', 'waiting'), chat('quiet', 'idle'), chat('seen', 'done'),
+    { ...chat('fresh', 'done'), ...unseen }, { ...chat('terminal', 'working'), selectable: false }];
+  const byId = new Map(chats.map(row => [row.sessionId, row]));
+  const agents = (everywhere: boolean) => paneCensus(state, byId, 'orca', 'window-a', everywhere)
+    .flatMap(row => 'chat' in row.entity ? [row.entity] : []);
+  assert.deepEqual(agents(false).map(card => card.chat), ['waiting']);
+  assert.deepEqual(agents(true).map(card => [card.chat, card.pane, card.bucket]), [
+    ['waiting', 'left', 'attention'], ['outside', null, 'working'], ['asks', null, 'attention'], ['fresh', null, 'done']]);
+  assert.equal(new Set(agents(true).map(card => card.id)).size, 4);
 });

@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote, unquote, urlparse
 
-from saint_elmo_kit import registry
+from saint_elmo_kit import registry, usage as shape
 from saint_elmo_kit.host import (
     ALREADY_EXISTS, CONFLICT, INVALID_PARAMS, NOT_FOUND, PERMISSION_DENIED, ROOT, SESSION_EXISTS, Conn, Host, RpcError,
     extension_error,
@@ -675,8 +675,8 @@ class FixtureHome:
         return {"session": copy.session, "title": copy.title}
 
     async def x_account_usage(self, conn: Conn, params: dict) -> dict:
-        """The usage meter: one provider, set up but not read yet (the fixture has no plan)."""
-        return {"rateLimits": {PROVIDER: None}, "configured": {f"{PROVIDER}Configured": True}, "readAt": int(time.time() * 1000)}
+        """The usage meter: one made-up plan, a fifth of its week used."""
+        return shape.account(shape.limits(PROVIDER, name="Fixture", weekly=shape.window(20, shape.WEEK_MINUTES)))
 
     async def x_crew(self, conn: Conn, params: dict) -> dict:
         """Who runs whom (Orca's crew shape): the fixture's chats run on their own, so every section is empty."""

@@ -82,6 +82,8 @@ CHANGE_CHECK_S = 2.0
 #: listed again at most every FIRST_DIAL_STEP_S, without the "not answering" line; after it, today's retry and line.
 FIRST_DIAL_S = 10.0
 FIRST_DIAL_STEP_S = 0.5
+#: What Orca says as it refuses a chat stream (code ``runtime_error``) while its chat host hasn't started.
+HOST_ASLEEP = "structured_agent_session_unsupported"
 #: How long a disconnect waits for a start of Orca's server that is under way, so it can stop that one too.
 STARTING_S = 30.0
 SSE_KEEPALIVE_S = 15.0
@@ -1426,12 +1428,15 @@ class OrcaLive:
         elif kind == "no-offer":
             self.say(f"the pairing offer at {self.offer} is missing or unusable; polling only", level=logging.WARNING)
         elif kind == "down" and event.get("key") == "status":
+            asleep = event.get("message") == HOST_ASLEEP  # Orca serves, with nothing to have started its chat host
             if not self.connected and self._first_dial_left() > 0:
-                self._wake_again()  # the server Fire just started serves; its chats may not be up yet
+                self._wake_again(asleep)  # the server Fire just started serves; its chats may not be up yet
             else:
                 if self.connected or self.said is None or not self.said.startswith("Orca's server"):
                     self.say("Orca's server is not answering; retrying, polling carries on", level=logging.WARNING)
                 self.revive()  # nothing serving the profile: Fire starts Orca's server
+                if asleep:
+                    self._wake_again(asleep, listing=False, step=self.restart_s[-1])
             self.connected = False
         elif kind == "frame" and event.get("key") == "status":
             if not self.connected:
@@ -1463,14 +1468,18 @@ class OrcaLive:
             return 0.0
         return max(0.0, FIRST_DIAL_S - (asyncio.get_running_loop().time() - started))
 
-    def _wake_again(self) -> None:
-        """List Orca's chats again (it starts them on a listing), at most every FIRST_DIAL_STEP_S."""
+    def _wake_again(self, asleep: bool, *, listing: bool = True, step: float = FIRST_DIAL_STEP_S) -> None:
+        """List Orca's chats again (it starts them on a listing), at most every ``step`` seconds. Only where Orca said its
+        chat host is ``asleep``, also ask the read that always starts it; that one also where Fire keeps no server."""
         if self.closing or (self.waking is not None and not self.waking.done()):
             return
 
         async def run() -> None:
-            await self.keeper.wake()
-            await asyncio.sleep(FIRST_DIAL_STEP_S)
+            if listing:
+                await self.keeper.wake()
+            if asleep:
+                await (self.keeper or OrcaKeeper(self.offer)).wake_host()
+            await asyncio.sleep(step)
 
         self.waking = asyncio.get_running_loop().create_task(run(), name="fire-orca-first-dial")
 

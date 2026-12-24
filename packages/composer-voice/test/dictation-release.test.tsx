@@ -194,12 +194,13 @@ async function open() {
       field().props.onSelect({ currentTarget: node });
     }),
     /** The user changes the text as a field does: `text` whole, the caret after what was typed. */
-    edit: (text: string, caret: number) => act(async () => {
+    press(text: string, caret: number) {
       const node = [...fields].at(-1) as unknown as HTMLTextAreaElement;
       node.value = text;
       node.setSelectionRange(caret, caret);
       field().props.onChange({ currentTarget: node, target: node });
-    }),
+    },
+    edit: (text: string, caret: number) => act(async () => { page.press(text, caret); }),
     /** The engine's word that a stretch wasn't heard: the words that were, for the chat's box (none in dictation). */
     unheard: (session: Session, text: string, pane = 0, utterance = 'voice-input:a') => act(async () => {
       session.wire!.decodeInbound!({ event: 'utterance', correlationKey: utterance, chat: PANES[pane]!.sessionId, outcome: 'draft', text, reason: UNHEARD });
@@ -212,8 +213,9 @@ async function open() {
     type: (text: string) => act(async () => {
       field().props.onChange({ currentTarget: { value: text, selectionStart: text.length, selectionEnd: text.length }, target: { value: text } });
     }),
+    enter() { field().props.onKeyDown({ key: 'Enter', shiftKey: false, preventDefault() {}, stopPropagation() {}, nativeEvent: {}, currentTarget: {} }); },
     async send() {
-      await act(async () => { field().props.onKeyDown({ key: 'Enter', shiftKey: false, preventDefault() {}, stopPropagation() {}, nativeEvent: {}, currentTarget: {} }); });
+      await act(async () => { page.enter(); });
       await settle();
     },
     async update() { await act(async () => { renderer.update(tree()); }); await settle(); },
@@ -354,6 +356,44 @@ scenario('an edit mid-sentence: the next words follow it, and the ones before it
   assert.deepEqual(page.boxes(), ['One, two three', '', '']);
   await page.hear(voice, 'one two three four', true);
   assert.deepEqual(page.boxes(), ['One, two three four', '', '']);
+});
+
+// The final comes, and before the box has written it a key is pressed: both in one go, as the page has them then.
+/** The final of 'voice-input:a' and, before the page has drawn it, the field changed to `text` with its caret there. */
+const finalUnderAKey = (page: Awaited<ReturnType<typeof open>>, final: string, text: string, caret: number) => act(async () => {
+  page.voice.callbacks.onText!('operator', final, true, { correlationKey: 'voice-input:a' });
+  page.press(text, caret);
+});
+scenario('a key as the final comes: the words stand once, with the letter where it was typed', async (page) => {
+  await page.hear(page.voice, 'the hall lamp');
+  await finalUnderAKey(page, 'The hall lamp.', 'the hall lampX', 14);
+  assert.equal(page.boxes()[0], 'the hall lampX');
+  await page.hear(page.voice, 'and then', true, 'voice-input:b');
+  assert.equal(page.boxes()[0], 'the hall lampX and then', 'the next sentence is whole');
+});
+scenario('a key as the final comes, inside the words: the same', async (page) => {
+  await page.hear(page.voice, 'the hall lamp');
+  await finalUnderAKey(page, 'the hall lamp', 'the Xhall lamp', 5);
+  assert.equal(page.boxes()[0], 'the Xhall lamp');
+});
+scenario('a key as a final with more words comes: only the ones after those shown are added', async (page) => {
+  await page.hear(page.voice, 'the hall');
+  await finalUnderAKey(page, 'the hall lamp on', 'the hall, ', 10);
+  assert.equal(page.boxes()[0], 'the hall, lamp on');
+});
+scenario('a key as the final comes, beside live words: they settle in their place, and the ones before them stand', async (page) => {
+  await page.live(page.voice, 'one two', 'there for');
+  await finalUnderAKey(page, 'One two. Therefore we go.', '1 two there for', 1);
+  assert.equal(page.boxes()[0], '1 two Therefore we go.');
+});
+scenario('Send as the final comes: nothing of it is left in the box', async (page) => {
+  await page.hear(page.voice, 'the hall lamp');
+  await act(async () => {
+    page.voice.callbacks.onText!('operator', 'the hall lamp', true, { correlationKey: 'voice-input:a' });
+    page.enter();
+  });
+  await settle();
+  assert.deepEqual([page.voice.sent, page.boxes()[0]], [['the hall lamp'], '']);
 });
 
 scenario('a sentence that never got its final keeps its words when the next one begins', async (page) => {
@@ -578,6 +618,63 @@ scenario('push to talk: a typed send right after the release leaves the hold alo
   await page.key('keyup');
   assert.deepEqual(voice.log, ['flush', 'flush']);
 });
+
+// ── a hold begun while a finished dictation still waits for its line ────────
+// Tapping a dictation finished turns the voice off once the engine has the last words. On a slow line that is late.
+async function holdAfterDictation(page: Awaited<ReturnType<typeof open>>) {
+  const { voice } = page;
+  await page.hear(voice, 'the note', true);
+  await act(async () => { vm.toggleComposerDictation(); });
+  assert.deepEqual(voice.log, ['flush'], 'asked for its last words');
+  const answer = voice.flushed!; // the hold's own release asks again
+  await act(async () => { vm.setVoiceMode('push-to-talk'); });
+  await page.key('keydown');
+  voice.log.length = 0;
+  return { voice, late: () => act(async () => { answer(); }) };
+}
+
+scenario('push to talk right after a dictation, on a slow line: the hold goes on, and its words are sent', async (page) => {
+  const { voice, late } = await holdAfterDictation(page);
+  await late();
+  await settle();
+  assert.equal(vm.isListening, true, 'the hold is still being held');
+  assert.deepEqual(voice.log, [], 'nothing discarded, nothing stopped');
+  await page.key('keyup');
+  assert.deepEqual(voice.log, ['flush'], 'released: sent, as any hold');
+  await page.hear(voice, 'held words', true, 'voice-input:b');
+  await page.flushed(voice);
+  await settle();
+  assert.equal(vm.isListening, true, 'and the voice stays, as after any hold');
+  assert.deepEqual(voice.log, ['flush']);
+  assert.deepEqual(page.boxes(), ['the note', '', ''], 'the held words went to the chat, the note stayed');
+  await page.key('keydown');
+  await page.key('keyup');
+  assert.deepEqual(voice.log, ['flush', 'flush'], 'the next hold works too');
+});
+
+scenario('push to talk right after a dictation: let go before the slow line answers, it is sent, and the late answer stops nothing', async (page) => {
+  const { voice, late } = await holdAfterDictation(page);
+  await page.key('keyup');
+  assert.deepEqual(voice.log, ['flush']);
+  await late();
+  await settle();
+  assert.deepEqual(voice.log, ['flush']);
+  assert.equal(vm.isListening, true);
+});
+
+for (const [when, first] of [['before', false], ['after', true]] as const) {
+  scenario(`push to talk right after a dictation: cancelled ${when} the slow line answers, it is discarded and the voice goes off`, async (page) => {
+    const { voice, late } = await holdAfterDictation(page);
+    if (first) await late();
+    await page.key('blur');
+    if (!first) await late();
+    await settle();
+    assert.ok(!voice.log.includes('flush'), 'nothing sent');
+    assert.equal(voice.log[0], 'abortMic');
+    assert.equal(voice.log.at(-1), 'stop');
+    assert.equal(vm.isListening, false, 'the dictation was finished: the voice goes off, as without a hold');
+  });
+}
 
 // ── a stretch that wasn't heard ─────────────────────────────────────────────
 for (const mode of ['conversation', 'push-to-talk'] as const) {

@@ -218,4 +218,4 @@ def project_inventory(kind, data):
     if radius := next((item for item in data if item["id"] == "radius" and item["oauth"]), None):
         values["radius"] = {"state": "read-only", "value": "Stored credential" if radius.get("stored") else "Not configured"}
     digest = hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
-    return [row("pi~auth", label="Select authentication method", revision=digest, access="read-only", values=values)]
+    return [row("pi~auth", label="Sign in with /login in Pi’s terminal", revision=digest, access="read-only", values=values)]

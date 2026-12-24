@@ -1,3 +1,5 @@
+import { formatMeasure } from '@elmo/side-pane/usage-format';
+
 type Metric = { id: string; name: string; value?: number; display?: string; unit?: string };
 type Activity = { date: string; count: number };
 type Ref = { home: string; kind: string; id: string };
@@ -7,6 +9,8 @@ export type UsageSource = {
   home: string;
   metrics: Metric[];
   activity: Activity[];
+  /** What the days count: tokens, messages, steps, dollars. */
+  activityUnit?: string;
   range: string | null;
   breakdown: { id: string; title: string; metrics: Metric[] }[];
 };
@@ -24,7 +28,7 @@ function showingMetrics(value: unknown): Metric[] {
     const value = amount(item.value);
     const display = typeof item.display === 'string' ? item.display : undefined;
     return value === undefined && display === undefined ? [] : [{
-      id: item.id, name: item.id === 'tokens' ? 'Total tokens' : item.name, value, display, unit: typeof item.unit === 'string' ? item.unit : undefined,
+      id: item.id, name: item.name, value, display, unit: typeof item.unit === 'string' ? item.unit : undefined,
     }];
   });
 }
@@ -64,24 +68,11 @@ export function activityGrid(activity: readonly Activity[]): { date: string; cou
 export function usageHeadlines(metrics: readonly Metric[]): Metric[] {
   return [
     ['tokens'], ['cost', 'agentUsd'], ['otherUsd'], ['activeDays'],
-    ['read', 'cacheReadTokens'], ['write', 'cacheWriteTokens'], ['cacheWrite1hTokens'],
+    ['cacheReadTokens'], ['cacheWriteTokens'], ['cacheWrite1hTokens'],
   ].flatMap(keys => {
     const metric = keys.map(key => metrics.find(item => item.id === key)).find(Boolean);
     return metric ? [metric] : [];
   });
-}
-
-function laneMetrics(row: Entity): Metric[] {
-  const result: Metric[] = [];
-  for (const [key, name] of [
-    ['inputTokens', 'Input tokens'], ['outputTokens', 'Output tokens'], ['cacheReadTokens', 'Cache read'],
-    ['cacheWriteTokens', 'Cache write'], ['cacheWrite1hTokens', 'Cache write (1 hour)'],
-    ['agentUsd', 'Agent cost'], ['otherUsd', 'Other cost'],
-  ] as const) {
-    const value = amount(row[key]);
-    if (value !== undefined) result.push({ id: key, name, value, ...(key.endsWith('Usd') && { unit: 'USD' }) });
-  }
-  return result;
 }
 
 export function usageSources(readings: readonly UsageReading[]): UsageSource[] {
@@ -92,61 +83,32 @@ export function usageSources(readings: readonly UsageReading[]): UsageSource[] {
     sources.set(row.ref.home, existing);
   }
   return [...sources].flatMap(([home, items]) => {
-    const overview = items.find(row => row.ref.kind === 'usageReport' && row.ref.id === 'overview')?.entity;
-    const totals = items.find(row => row.ref.kind === 'usageReport' && row.ref.id === 'totals')?.entity;
+    const overview = items.find(row => row.ref.id === 'overview')?.entity;
+    const totals = items.find(row => row.ref.id === 'totals')?.entity;
     const combined = [...showingMetrics(overview?.metrics), ...showingMetrics(totals?.metrics)];
     const metrics = [...new Map(combined.map(metric => [metric.id, metric])).values()];
-    const routeMetrics = new Map<string, Metric>();
-    const breakdown = [];
-    for (const { ref, entity } of items) {
-      if (ref.kind === 'workUsage' && entity.scope === 'lane') {
-        const measures = laneMetrics(entity);
-        if (!measures.length) continue;
-        breakdown.push({ id: ref.id, title: typeof entity.name === 'string' ? entity.name : 'Lane', metrics: measures });
-        for (const metric of measures) {
-          const current = routeMetrics.get(metric.id)?.value ?? 0;
-          routeMetrics.set(metric.id, { ...metric, value: current + (metric.value ?? 0) });
-        }
-      } else if (ref.kind === 'usageReport' && !['overview', 'totals'].includes(ref.id)) {
-        const measures = showingMetrics(entity.metrics);
-        if (measures.length && typeof entity.title === 'string') {
-          breakdown.push({ id: ref.id, title: entity.title, metrics: measures });
-        }
-      }
-    }
-    // A lane may already contribute to an app's reported totals. Take one total per metric.
-    for (const [key, metric] of routeMetrics) if (!metrics.some(item => item.id === key)) metrics.push(metric);
-    const input = routeMetrics.get('inputTokens')?.value;
-    const output = routeMetrics.get('outputTokens')?.value;
-    if ((input !== undefined || output !== undefined) && !metrics.some(metric => metric.id === 'tokens')) {
-      metrics.unshift({ id: 'tokens', name: 'Total tokens', value: (input ?? 0) + (output ?? 0) });
-    }
+    const breakdown = items.flatMap(({ ref, entity }) => {
+      const measures = ['overview', 'totals'].includes(ref.id) ? [] : showingMetrics(entity.metrics);
+      return measures.length && typeof entity.title === 'string' ? [{ id: ref.id, title: entity.title, metrics: measures }] : [];
+    });
     const activity = days(overview?.activity);
-    const { startDate, endDate } = overview ?? {};
+    const { startDate, endDate, activityUnit } = overview ?? {};
     const range = typeof startDate === 'string' && typeof endDate === 'string'
       ? `${startDate} – ${endDate}` : null;
-    return metrics.length || activity.length || breakdown.length ? [{ home, metrics, activity, range, breakdown }] : [];
+    return metrics.length || activity.length || breakdown.length ? [{ home, metrics, activity, range, breakdown,
+      ...(typeof activityUnit === 'string' && { activityUnit }) }] : [];
   });
 }
 
 export function showMetric(metric: Metric): string {
   if (metric.display !== undefined) return metric.display;
   if (metric.value === undefined) return '—';
-  if (metric.unit === 'USD') return new Intl.NumberFormat(undefined, {
-    style: 'currency', currency: 'USD', maximumFractionDigits: 4,
-  }).format(metric.value);
-  return [metric.value.toLocaleString(), metric.unit].filter(Boolean).join(' ');
-}
-
-export function duration(ms: number): string {
-  const minutes = Math.floor(ms / 60_000);
-  const hours = Math.floor(minutes / 60);
-  return hours ? `${hours}h ${minutes % 60}m` : minutes ? `${minutes}m` : `${Math.floor(ms / 1000)}s`;
+  return formatMeasure(metric.value, metric.unit);
 }
 
 export async function readUsage(signal: AbortSignal, run: typeof fetch = fetch): Promise<UsageSnapshot> {
   const [inventory, summary] = await Promise.allSettled([
-    run('/api/world?kind=usageReport,workUsage', { signal }).then(async response => {
+    run('/api/world?kind=usageReport', { signal }).then(async response => {
       if (!response.ok) throw new Error('Usage reports are unavailable.');
       return await response.json() as { entities: UsageReading[]; unavailable?: unknown[] };
     }),

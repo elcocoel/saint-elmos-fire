@@ -14,7 +14,7 @@ import type { PaneTab } from '@elmo/transcript/orca/components/tab-bar/SortableT
 import { isAgentTab, isChatTab, isFileTab } from '@elmo/transcript/orca/store/split-model';
 import { agentName, rowState, STATE_WORDS, type PlacedChat } from '@elmo/orca-client/orca-tree';
 import { chatTitleText } from '@elmo/orca-client/chat-title';
-import { appAgentOf, appNameOf } from '@elmo/orca-client/homes';
+import { appAgentOf, appNameOf, useNoTerminalReason } from '@elmo/orca-client/homes';
 import { ChatTabGlyph } from '@elmo/side-pane/ChatRowContent';
 import { BotAvatar } from '@elmo/side-pane/bot-page/BotAvatar';
 import { PaneTabMarks } from '@elmo/side-pane/PaneTabMarks';
@@ -64,20 +64,23 @@ export function closeAsking(tabs: readonly PaneTab[], close: ((tabId: string) =>
  *  "Continue in chat" in the terminal view (terminal-agents.tsx). */
 export type ViewSwitch = { view: 'chat' | 'terminal'; onSwitch: () => void };
 
-/** Orca's "Continue in terminal" (NativeChatResumeInCliButton): the chat's conversation forked into its CLI in a terminal. */
+/** Orca's "Continue in terminal" (NativeChatResumeInCliButton): the chat's conversation forked into its CLI in a terminal.
+ *  Where it can't work it stays in its place, greyed, and says why. */
 export type ForkSource = { chat: string; workspace: string };
 
 function ContinueInTerminalButton({ source, groupId }: { source: ForkSource; groupId: string }) {
   const lifecycle = useChatLifecycle();
   const label = 'Continue in terminal';
+  const reason = useNoTerminalReason(source.chat);
   const pending = lifecycle?.launching?.has(`fork:${source.chat}`) ?? false;
   if (!lifecycle?.continueInTerminal) return null;
   return (
-    <Tooltip label={label} side="bottom">
+    <Tooltip label={reason ?? label} side="bottom">
       <button type="button" className="fm-handoff-trigger" aria-label={label} data-continue-in-terminal
+        aria-disabled={reason ? true : undefined} aria-description={reason ?? undefined}
         disabled={pending} aria-busy={pending || undefined}
         onPointerDown={(event) => event.stopPropagation()}
-        onClick={(event) => { event.stopPropagation(); lifecycle?.continueInTerminal?.(source.chat, source.workspace, groupId); }}>
+        onClick={(event) => { event.stopPropagation(); if (!reason) lifecycle?.continueInTerminal?.(source.chat, source.workspace, groupId); }}>
         <TerminalWindow aria-hidden />
       </button>
     </Tooltip>

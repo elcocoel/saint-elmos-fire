@@ -272,6 +272,8 @@ async def snapshot(app, kinds: set[str] | None, at: int, projections: list[tuple
         result, runtime_id = results[method]
         if result is not None:
             for entity in project(result, spec, screen_app=screen_app):
+                if kind == "skill" and workspace:
+                    entity["workspace"] = workspace  # the one it was looked up from: a project's skill is found only there
                 add(kind, entity, method, runtime_id)
     return entities, failures
 

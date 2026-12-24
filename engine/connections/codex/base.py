@@ -40,7 +40,7 @@ _find_kit()
 
 from saint_elmo_kit import registry  # noqa: E402
 from saint_elmo_kit.host import ROOT, Conn, Host  # noqa: E402
-from saint_elmo_kit.tool_facts import changes_meta, output  # noqa: E402
+from saint_elmo_kit.tool_facts import ASKED_BECAUSE, changes_meta, output  # noqa: E402
 
 logger = logging.getLogger("bridge")
 
@@ -240,12 +240,14 @@ class Bridge:
         """Your app's events for one turn, as AHP actions on the chat channel."""
         emit = lambda action: self.host.emit(live.channel, {**action, "turnId": turn_id})  # noqa: E731
         part = None
+        ended = "chat/turnComplete"
+        thinking = set()  # the reasoning parts already shown: their next words are added to them
         started = time.monotonic()
 
         async def ask(tool: dict):
             future = asyncio.get_running_loop().create_future()
             live.waiting[tool["tool"]] = future
-            meta = changes_meta(tool.get("changes") or [])
+            meta = {**changes_meta(tool.get("changes") or []), **({ASKED_BECAUSE: tool["reason"]} if tool.get("reason") else {})}
             emit({"type": "chat/toolCallReady", "toolCallId": tool["tool"], "invocationMessage": tool["input"],
                   **({"_meta": meta} if meta else {}), "toolInput": tool["input"], "confirmationTitle": tool.get("title") or f"Run {tool['input']}?",
                   "options": tool.get("options",self.app.approval_choices)})
@@ -271,12 +273,24 @@ class Bridge:
                     # what fills the window and how large it is, in the shared names (homes/chat.py _context_of)
                     room={k:v for k,v in {"contextTokens":u.get("totalTokens"),"contextWindow":told.get("modelContextWindow")}.items() if v is not None}
                     emit({"type":"chat/usage","usage":{"inputTokens":u.get("inputTokens",0),"outputTokens":u.get("outputTokens",0),"cacheReadTokens":u.get("cachedInputTokens",0),"model":self.app.configs[live.chat.id]["model"],"_meta":{**told,**room}}})
+                elif "interrupted" in event:
+                    ended = "chat/turnCancelled"
+                elif "steered" in event:
+                    self.queue.taken_in(live, turn_id, event["steered"])
+                elif "reasoning" in event:
+                    known = event["partId"] in thinking
+                    thinking.add(event["partId"])
+                    emit({"type": "chat/reasoning", "partId": event["partId"], "content": event["reasoning"]} if known else
+                         {"type": "chat/responsePart", "part": {"kind": "reasoning", "id": event["partId"],
+                                                                "content": event["reasoning"], "startedAt": now_iso()}})
                 elif "retry" in event:
                     emit({"type": "chat/responsePart", "part": event["retry"]})
                 elif "text" in event:
                     if part is None or (event.get("partId") and part != event["partId"]):
                         part = event.get("partId") or f"{turn_id}-text-{uuid.uuid4().hex[:6]}"
-                        emit({"type": "chat/responsePart", "part": {"kind": "markdown", "id": part, "content": event["text"]}})
+                        # said to the user while it goes on (a question it doesn't wait for): stays in view when the turn is over
+                        emit({"type": "chat/responsePart", "part": {"kind": "markdown", "id": part, "content": event["text"],
+                              **({"_meta": {"saint-elmo/delivery": "async"}} if event.get("delivery") == "async" else {})}})
                     else:
                         emit({"type": "chat/delta", "partId": part, "content": event["text"]})
                 elif event.get("state") == "running":
@@ -294,7 +308,7 @@ class Bridge:
                     emit({"type": "chat/toolCallComplete", "toolCallId": event["tool"], **({"_meta": meta} if meta else {}),
                           "result": {"success": done, "pastTenseMessage": (event.get("result") or "")[:300],
                                      "content": content}})
-            emit({"type": "chat/turnComplete", "duration": int((time.monotonic() - started) * 1000)})
+            emit({"type": ended, "duration": int((time.monotonic() - started) * 1000)})
         except asyncio.CancelledError:
             return  # stopped: the bridge already said so (chat/turnCancelled)
         except Exception as exc:  # noqa: BLE001 - the app failed: say so in the chat

@@ -1,4 +1,5 @@
 """Windows and Linux paths shared by bootstrap, recipe receipts and model workers."""
+import contextlib
 import functools
 import locale
 import os
@@ -201,6 +202,39 @@ def replace(source, target):
                 raise
         time.sleep(pause)
         pause = min(pause * 2, 0.2)
+
+
+@contextlib.contextmanager
+def locked_file(path, *, wait=2.0):
+    """The operating system's own lock on ``path`` (flock; on Windows a locked first byte), as an app that keeps its lock
+    in a file takes it. The file is made if it isn't there and stays, as the app leaves it. ``BlockingIOError`` when
+    another program holds it for longer than ``wait`` seconds."""
+    deadline = time.monotonic() + wait
+    with open(path, "a+b") as file:
+        while True:
+            try:
+                if platform.system() == "Windows":
+                    import msvcrt
+
+                    file.seek(0)
+                    msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+
+                    fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise BlockingIOError(f"{path} is locked.") from None
+                time.sleep(0.05)
+        try:
+            yield
+        finally:
+            if platform.system() == "Windows":
+                file.seek(0)
+                msvcrt.locking(file.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(file, fcntl.LOCK_UN)
 
 
 def mlx_runtimes():

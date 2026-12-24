@@ -1,11 +1,13 @@
-import { SettingsPicker } from '@elmo/side-pane/SettingsPicker';
-import { useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type CSSProperties } from 'react';
 import { BookmarkSimple, CaretRight, Minus, Plugs, Plus } from '@phosphor-icons/react';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
 import { Tooltip } from '@elmo/ui/Tooltip';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
 import { McpProjectConfigs } from './McpProjectConfigs';
-import { SettingsRow } from '@elmo/ui/SettingsPage';
+import { reasonForPeople } from '@elmo/orca-client/request-error';
+import { postCommand, refusal } from '@elmo/side-pane/view-command';
+import { SettingsButton, SettingsControls, SettingsField, SettingsNote, SettingsPage, SettingsRow } from '@elmo/ui/settings/parts';
+import { SettingsGroups, SettingsRows, type SettingRow } from '@elmo/ui/settings/described';
 
 type Rule = string[] | { except: string[] };
 type Picks = Record<string, Rule>;
@@ -273,12 +275,6 @@ function ServerRow({ group, apps, filter, appNames, projects, managedApps, prefe
   </article>;
 }
 
-function Control({ hint, children, onClick, busy }: { hint?: string; children: ReactNode; onClick: () => void; busy: boolean }) {
-  return <Tooltip label={hint}>
-    <button type="button" className="fm-overlay-control" disabled={busy} onClick={onClick}>{children}</button>
-  </Tooltip>;
-}
-
 export function McpSettings({ registrationApp, onCodexToolsVisibility }: {
   registrationApp?: string;
   onCodexToolsVisibility?: (visible: boolean | undefined) => void;
@@ -331,17 +327,11 @@ export function McpSettings({ registrationApp, onCodexToolsVisibility }: {
     setError('');
     setNotice('');
     try {
-      const response = await fetch('/api/commands', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ operation: 'invoke', action: 'settings.mcp.update', arguments: value }),
-      });
-      const answer = await response.json();
-      if (!response.ok || answer.ok !== true) throw new Error();
-      setPreferences(answer.result.view);
+      setPreferences((await postCommand<Preferences>({ operation: 'invoke', action: 'settings.mcp.update', arguments: value }))!);
       if ('default' in value) setName(null);
       setNotice('Saved');
-    } catch {
-      setError('Fire couldn’t save this tool selection.');
+    } catch (refused) {
+      setError(refusal(refused, 'Fire couldn’t save this tool selection.'));
     } finally {
       setBusy(false);
     }
@@ -372,7 +362,7 @@ export function McpSettings({ registrationApp, onCodexToolsVisibility }: {
       });
       const answer = await response.json();
       if (!response.ok || answer.ok !== true) {
-        setError(answer.message || 'Fire couldn’t verify the MCP configuration.');
+        setError(reasonForPeople(answer.message) ?? 'Fire couldn’t verify the MCP configuration.');
         return;
       }
       const view = answer.result.view;
@@ -403,10 +393,10 @@ export function McpSettings({ registrationApp, onCodexToolsVisibility }: {
   }, [showCodexTools, onCodexToolsVisibility]);
 
   if (!preferences) return error
-    ? <p className="fm-mcp-empty" role="alert">{error}</p>
-    : <p className="fm-mcp-empty" role="status">Loading connected apps…</p>;
+    ? <SettingsNote tone="error">{error}</SettingsNote>
+    : <SettingsNote live>Loading connected apps…</SettingsNote>;
 
-  if (registrationApp && !app) return <p className="fm-mcp-empty" role="status">MCP configuration is unavailable.</p>;
+  if (registrationApp && !app) return <SettingsNote live>MCP configuration is unavailable.</SettingsNote>;
   const managedApps = new Set(apps.filter(row => row.editable).map(row => row.id));
   const projects = new Map(apps.flatMap(app => {
     const project = app.registrationProjects?.find(row => row.id === projectChoices[app.id]);
@@ -443,83 +433,53 @@ export function McpSettings({ registrationApp, onCodexToolsVisibility }: {
     } } });
   }
 
-  return <div className="fm-mcp-settings" data-surface-human-only="">
-    {!registrationApp && <section className="fm-settings-page-group fm-mcp-default" aria-labelledby="fm-mcp-default">
-      <h2 id="fm-mcp-default">Default tool selection</h2>
-      <div className="fm-settings-page-card fm-settings-section-card">
-        <SettingsRow label="Default tools" description={`What an app uses when it has no selection of its own. Now: ${defaultLabel}.`}>
-          <span className="fm-mcp-controls">
-            {preferences.default.mode === 'set' && <Control busy={busy} onClick={() => void save({ default: { mode: 'all' } })}>
-              Use all tools
-            </Control>}
-            <Control busy={busy} onClick={() => setName(name === null ? preferences.default.mode === 'set' ? defaultLabel : '' : null)}>
-              {preferences.default.mode === 'set' ? 'Update named set' : 'Save a named set'}
-            </Control>
-          </span>
-        </SettingsRow>
-        {name !== null && <form className="fm-setting-row fr-row fm-mcp-name" onSubmit={event => {
+  const branch = (project: { name: string; branch: string }) => [project.name, project.branch].filter(Boolean).join(' · ');
+  const chosen = app && preferences.apps[app.id]?.mode;
+  const named = preferences.default.mode === 'set';
+  const filters: (SettingRow | false | undefined)[] = [
+    !registrationApp && { kind: 'picker', name: 'App', called: 'Filter by app', help: 'Show one app’s servers, or all of them.', value: app?.id ?? '',
+      options: [{ value: '', label: 'All apps' }, ...apps.map(row => ({ value: row.id, label: row.name }))], set: id => { setFilter(id); setNotice(''); } },
+    inspectionProjects.length > 0 && { kind: 'picker', name: 'Project config', called: 'Orca project', help: 'Also show the servers a project’s own MCP config adds.',
+      value: inspectedProject?.id ?? '', options: [{ value: '', label: 'None' }, ...inspectionProjects.map(project => ({ value: project.id, label: branch(project) }))], set: setWorkspaceChoice },
+    ...(registrationApp ? visibleApps.filter(row => row.registrationProjects?.length) : []).map((row): SettingRow => {
+      const project = projects.get(row.id);
+      return { kind: 'picker', id: row.id, name: row.name + ' project', called: row.name + ' registration project', off: busy,
+        help: project ? project.path : 'Where ' + row.name + ' MCP changes for a project go.', value: project?.id ?? '',
+        options: [{ value: '', label: 'None' }, ...(row.registrationProjects ?? []).map(option => ({ value: option.id, label: branch(option) }))],
+        set: id => { setProjectChoices({ ...projectChoices, [row.id]: id }); setNotice(''); setError(''); } };
+    }),
+    showCodexTools && { kind: 'action', name: 'Codex tools', help: 'Starts Codex’s configured MCP servers to list their tools.', verb: 'List', off: busy, run: async () => {
+      setBusy(true); setError(''); setNotice('');
+      try { await load(true); } finally { setBusy(false); }
+    } },
+    !registrationApp && app?.editable && { kind: 'actions', name: app.name + ' tools',
+      help: app.name + ' uses ' + (chosen === 'some' ? 'a custom selection.' : chosen === 'all' ? 'all native tools.' : 'the default.'), actions: [
+        !!chosen && { verb: 'Use default', off: busy, run: () => void save({ app: app.id, choice: { mode: 'inherit' } }) },
+        chosen !== 'all' && { verb: 'Use all tools', off: busy, run: () => void save({ app: app.id, choice: { mode: 'all' } }) },
+      ] },
+  ];
+  return <>
+    <SettingsGroups groups={[!registrationApp && { title: 'Default tool selection', userOnly: true, rows: [
+      { kind: 'actions', name: 'Default tools', help: `What an app uses when it has no selection of its own. Now: ${defaultLabel}.`, actions: [
+        named && { verb: 'Use all tools', off: busy, run: () => void save({ default: { mode: 'all' } }) },
+        { verb: named ? 'Update named set' : 'Save a named set', off: busy, run: () => setName(name === null ? named ? defaultLabel : '' : null) },
+      ] },
+      name !== null && { kind: 'own', id: 'name', piece: <SettingsRow label="Set name" htmlFor="fm-mcp-set-name"
+        description="Saves the current selections in apps Fire can manage." onSubmit={event => {
           event.preventDefault();
-          if (!busy && name.trim()) void save({ default: { mode: 'set', name: name.trim(),
-            tools: defaultSnapshot(servers, apps, preferences) } });
-        }}>
-          <span className="fr-row-text"><label className="fr-row-name" htmlFor="fm-mcp-set-name">Set name</label>
-            <span className="fr-row-detail">Saves the current selections in apps Fire can manage.</span></span>
-          <span className="fm-mcp-controls">
-            <input id="fm-mcp-set-name" className="fm-setting-field" type="text" value={name} maxLength={80}
-              aria-label="Tool set name" placeholder="Tool set name" onChange={event => setName(event.target.value)} />
-            <button type="submit" className="fm-overlay-control" disabled={busy || !name.trim()}>Save</button>
-          </span>
-        </form>}
-      </div>
-    </section>}
-    <section className="fm-settings-page-group" aria-labelledby="fm-mcp-servers">
-      <h2 id="fm-mcp-servers">{registrationApp ? 'Server registrations' : 'MCP servers'}</h2>
-      <p>Most used first in transcripts loaded by Fire.</p>
-      <div className="fm-settings-page-card fm-settings-section-card">
-        {!registrationApp && <SettingsRow label="App" description="Show one app’s servers, or all of them.">{({ helpId }) =>
-          <SettingsPicker label="Filter by app" describedBy={helpId} display={app?.name ?? 'All apps'}
-            options={[{ id: '', name: 'All apps' }, ...apps].map(row => ({ label: row.name, checked: (app?.id ?? '') === row.id,
-              action: () => { setFilter(row.id); setNotice(''); },
-            }))} />}</SettingsRow>}
-        {inspectionProjects.length > 0 && <SettingsRow label="Project config" description="Also show the servers a project’s own MCP config adds.">{({ helpId }) =>
-          <SettingsPicker label="Orca project" describedBy={helpId}
-            display={inspectedProject ? [inspectedProject.name, inspectedProject.branch].filter(Boolean).join(' · ') : 'None'}
-            options={[{ label: 'None', checked: !inspectedProject, action: () => setWorkspaceChoice('') },
-              ...inspectionProjects.map(project => ({ label: [project.name, project.branch].filter(Boolean).join(' · '),
-                checked: project.id === inspectedProject?.id, action: () => setWorkspaceChoice(project.id) }))]} />}</SettingsRow>}
-        {registrationApp && visibleApps.filter(row => row.registrationProjects?.length).map(row => {
-          const project = projects.get(row.id);
-          return <SettingsRow key={row.id} label={row.name + ' project'} description={project ? project.path : 'Where ' + row.name + ' MCP changes for a project go.'}>
-            <SettingsPicker label={row.name + ' registration project'} editable={!busy}
-              display={project ? [project.name, project.branch].filter(Boolean).join(' · ') : 'None'}
-              options={[{ id: '', name: 'None', branch: '' }, ...(row.registrationProjects ?? [])].map(option => ({
-                label: [option.name, option.branch].filter(Boolean).join(' · '), checked: (project?.id ?? '') === option.id,
-                action: () => { setProjectChoices({ ...projectChoices, [row.id]: option.id }); setNotice(''); setError(''); },
-              }))} />
-          </SettingsRow>;
-        })}
-        {showCodexTools && <SettingsRow label="Codex tools" description="Starts Codex’s configured MCP servers to list their tools.">
-          <Control busy={busy} onClick={async () => {
-            setBusy(true); setError(''); setNotice('');
-            try { await load(true); } finally { setBusy(false); }
-          }}>List</Control>
-        </SettingsRow>}
-        {!registrationApp && app?.editable && <SettingsRow label={app.name + ' tools'} description={app.name + ' uses ' + (preferences.apps[app.id]?.mode === 'some'
-          ? 'a custom selection.' : preferences.apps[app.id]?.mode === 'all' ? 'all native tools.' : 'the default.')}>
-          <span className="fm-mcp-controls">
-            {preferences.apps[app.id] && <Control busy={busy} onClick={() => void save({ app: app.id, choice: { mode: 'inherit' } })}>
-              Use default
-            </Control>}
-            {preferences.apps[app.id]?.mode !== 'all' && <Control busy={busy} onClick={() => void save({ app: app.id, choice: { mode: 'all' } })}>
-              Use all tools
-            </Control>}
-          </span>
-        </SettingsRow>}
-        {inspectedProject && <McpProjectConfigs key={`${inspectedProject.id}:${inspectionApps}`} workspace={inspectedProject.id}
-          apps={inspectionApps} revision={configRevision} />}
-        {visibleApps.some(row => row.incomplete) && <p className="fm-mcp-incomplete">{visibleApps.filter(row => row.incomplete)
-          .map(row => row.incompleteReason ? `${row.name}: ${row.incompleteReason}.` : `${row.name}: some configurations or workspaces couldn’t be read.`).join(' ')}</p>}
-        {error && <p className="fm-mcp-incomplete" role="alert">{error}</p>}
+          if (!busy && name.trim()) void save({ default: { mode: 'set', name: name.trim(), tools: defaultSnapshot(servers, apps, preferences) } });
+        }}><SettingsControls>
+        <SettingsField id="fm-mcp-set-name" label="Tool set name" placeholder="Tool set name" value={name} maxLength={80} onChange={event => setName(event.target.value)} />
+        <SettingsButton type="submit" disabled={busy || !name.trim()}>Save</SettingsButton>
+      </SettingsControls></SettingsRow> },
+    ] }]} />
+    <SettingsPage title={registrationApp ? 'Server registrations' : 'MCP servers'} description="Most used first in transcripts loaded by Fire." humanOnly card>
+      <SettingsRows rows={filters} />
+      {inspectedProject && <McpProjectConfigs key={`${inspectedProject.id}:${inspectionApps}`} workspace={inspectedProject.id}
+        apps={inspectionApps} revision={configRevision} />}
+      {visibleApps.some(row => row.incomplete) && <SettingsNote>{visibleApps.filter(row => row.incomplete)
+        .map(row => row.incompleteReason ? `${row.name}: ${row.incompleteReason}.` : `${row.name}: some configurations or workspaces couldn’t be read.`).join(' ')}</SettingsNote>}
+      {error && <SettingsNote tone="error">{error}</SettingsNote>}
       {rows.length ? <div className="fm-mcp-servers" data-registration={!!registrationApp || undefined}
         style={{ '--mcp-app-count': registrationApp ? visibleApps.length : apps.length } as CSSProperties}>
         <div className="fm-mcp-row fm-mcp-columns" aria-hidden="true">
@@ -532,15 +492,14 @@ export function McpSettings({ registrationApp, onCodexToolsVisibility }: {
             if (next.has(group.id)) next.delete(group.id); else next.add(group.id);
             return next;
           })} />)}
-      </div> : <p className="fm-mcp-empty">{app ? 'No MCP servers found for ' + app.name + '.' : 'No MCP servers found.'}</p>}
-      </div>
-    </section>
+      </div> : <SettingsNote>{app ? 'No MCP servers found for ' + app.name + '.' : 'No MCP servers found.'}</SettingsNote>}
+    </SettingsPage>
     {pending && <ActionConfirm pending={pending} destructive={pending.registration.remove === true}
       portal={pending.trigger.closest('dialog') ?? undefined} onClose={() => setPending(null)} onConfirm={() => {
         setPending(null);
         pending.trigger.focus({ preventScroll: true });
         void applyRegistration(pending.registration, pending.trigger, pending.action.label, pending.question, pending.preview, pending.confirmation);
       }} />}
-    <span className={apps.some(app => app.addedNotice === notice) ? "fm-mcp-incomplete" : "sr-only"} role="status">{notice}</span>
-  </div>;
+    {apps.some(app => app.addedNotice === notice) ? <SettingsNote live>{notice}</SettingsNote> : <span className="sr-only" role="status">{notice}</span>}
+  </>;
 }

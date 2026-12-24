@@ -11,6 +11,7 @@ from conftest import run
 from fire_engine import companion_projection
 from fire_engine.chat_lifecycle import ChatLifecycle
 from fire_engine.companion_projection import CompanionProjection
+from fire_engine.heard import HeardMarks
 from fire_engine.homes.chat import HomesChat
 from fire_engine.homes.layers import Layers
 from fire_engine.homes.supervisor import Homes
@@ -48,7 +49,7 @@ def _homes(tmp_path, apps: dict[str, Client], chats=("a", "b", "c")) -> Homes:
         homes._meet(home_id)
         home = homes.homes[home_id]
         home.state, home.entry = "connected", {"name": home_id.title(), "agent": home_id}
-        home.link = SimpleNamespace(client=client, sessions={
+        home.link = SimpleNamespace(client=client, room=200, sought={}, sessions={
             f"ahp-session:/{name}": _summary(name, n) for n, name in enumerate(chats)})
     return homes
 
@@ -70,9 +71,9 @@ class Orca:
 def _owner(tmp_path, homes, orca) -> CompanionProjection:
     chat = HomesChat(SimpleNamespace(), homes)
     owner = CompanionProjection(orca=orca, homes=homes, layers=Layers(homes), chat=chat, lifecycle=ChatLifecycle(),
-                                roles=SimpleNamespace(view=dict), hidden=None, heard=None, allowed=None)
+                                roles=SimpleNamespace(view=dict), hidden=None, heard=HeardMarks(tmp_path), allowed=None)
     owner.crew = SimpleNamespace(read=lambda **_: {"managers": {}, "coordinators": {}, "talks": {}})
-    owner.usage = SimpleNamespace(view=lambda _: None, invalidate_apps=lambda: None, close=lambda: asyncio.sleep(0))
+    owner.usage = SimpleNamespace(view=lambda _: None, apps=None, close=lambda: asyncio.sleep(0))
     homes.tree_listeners.add(owner._home_changed)
     for home_id in homes.homes:
         owner._home_changed(home_id, True)
@@ -182,7 +183,7 @@ def test_after_the_first_questions_go_unanswered_an_app_is_not_asked_again_on_th
         assert len([r for r in caplog.records if "who runs whom" in r.message or "crew" in r.message]) == 1
         # a new connection is asked
         again = Client()
-        homes.homes["mute"].link = SimpleNamespace(client=again, sessions=homes.homes["mute"].link.sessions)
+        homes.homes["mute"].link = SimpleNamespace(client=again, room=200, sought={}, sessions=homes.homes["mute"].link.sessions)
         chat.invalidate_crew("mute")
         assert len(await chat.home_crews("mute")) == 50
         # it answered on this one: a busy moment keeps its last answer and doesn't end the questions

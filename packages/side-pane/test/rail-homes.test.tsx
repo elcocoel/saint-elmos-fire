@@ -197,6 +197,11 @@ test('an app on its way: its logo is in the rail at once, with a ring; its card 
     assert.match(progress(), /Not answering/);
     assert.match(progress(), /My App didn’t start/);
 
+    // A connection that comes with Fire says what to do, with the button that does it.
+    answer = { homes: [ORCA, { id: 'myapp', name: 'My App', agent: 'codex', state: 'unreachable', reason: 'My App didn’t start. Try again.', action: 'retry' }], setup: { message: MESSAGE } };
+    await act(async () => { viewFeed.emit('homes'); });
+    assert.match(progress(), /My App didn’t start\. Try again\.Try again$/);
+
     // Connected: no ring, and a click picks its tree.
     answer = { homes: [ORCA, { id: 'myapp', name: 'My App', agent: 'codex', state: 'connected', reason: '' }], setup: { message: MESSAGE } };
     await act(async () => { viewFeed.emit('homes'); });
@@ -481,6 +486,20 @@ test('Orca closed: the panel says that it is not open, beside its own button', a
   }
 });
 
+test('an app that waits for its sign-in is named, so its line is not read with the button above it', async () => {
+  store.clear();
+  answer = { homes: [
+    { id: 'one', name: 'One', agent: 'one', state: 'available', reason: 'Use this agent in Fire.', action: 'connect', builtIn: true },
+    { id: 'two', name: 'Two', agent: 'two', state: 'available', reason: 'Finish signing in to connect this account.', action: 'signing-in', builtIn: true },
+  ] };
+  const r = await mount();
+  try {
+    assert.match(textOf(r.root.findByProps({ className: 'fm-empty' })), /Connect One.*TwoFinish signing in to connect this account\./);
+  } finally {
+    act(() => r.unmount());
+  }
+});
+
 test('no app connected at all: the panel says so, and the + opens the card when there is one', async () => {
   store.clear();
   pickHome('orca');
@@ -489,7 +508,7 @@ test('no app connected at all: the panel says so, and the + opens the card when 
   try {
     const empty = r.root.findAll((n) => n.props.className === 'fm-empty');
     assert.equal(empty.length, 1);
-    assert.equal(textOf(empty[0]), 'No app is connectedConnect one with the + on the rail.');
+    assert.equal(textOf(empty[0]), 'No app is connectedConnect one with Setup on the rail.');
     assert.equal(r.root.findAll((n) => n.type === 'button' && n.props['data-home']).length, 0, 'no app icons');
     assert.equal(addButton(r), undefined, 'homes off and nothing to connect: no +');
     assert.equal(pickedHome(), 'orca', 'nothing to fall back to: the pick stays (per-app stores never meet an empty app)');
@@ -576,6 +595,19 @@ test('SectionHead: actions absent draws the button alone; present, after the but
   assert.equal((kids[1] as TestRenderer.ReactTestInstance).props['data-test'], 'a');
 });
 
+test('PanelHead: every connected app\'s page has the one head, its name and its buttons; Orca\'s page keeps its own', async () => {
+  const { PanelHead } = await import('../src/PanelHead.tsx');
+  const draw = (id: string) => TestRenderer.create(<PanelHead home={{ id }} title="Files" note="3 files" own={<i data-test="own" />}><button>Refresh</button></PanelHead>);
+  const app = draw('an-app-nobody-knows');
+  assert.equal(app.root.findByProps({ className: 'fm-panel-head' }).findByType('h2').children[0], 'Files');
+  assert.equal(app.root.findByType('p').children[0], '3 files');
+  assert.equal(app.root.findAllByType('button').length, 1);
+  assert.equal(app.root.findAllByProps({ 'data-test': 'own' }).length, 0);
+  const orca = draw('orca');
+  assert.equal(orca.root.findAllByProps({ className: 'fm-panel-head' }).length, 0);
+  assert.equal(orca.root.findAllByProps({ 'data-test': 'own' }).length, 1);
+});
+
 test('the picked home declares its section order and each button opens its view in the side panel', async () => {
   pickHome('orca');
   answer = { homes: [
@@ -608,15 +640,15 @@ test('the picked home declares its section order and each button opens its view 
   const host = () => r.root.findAllByProps({ 'data-home-section-view': 'tasks' })[0];
   try {
     assert.deepEqual(railButtons(r).slice(0, 4).map((node) => node.props['aria-label']),
-      ['Show panel', 'Workspaces', 'Tasks', "Orca's chats"]);
-    assert.equal(button('Workspaces').props['aria-pressed'], true);
+      ['Show panel', "Orca's chats", "My App's chats", 'Tasks'], 'the logos first, then the picked app’s pages');
+    assert.equal(button('Workspaces'), undefined, 'the logo opens the list: no button of its own');
     act(() => button('Tasks').props.onClick());
     assert.equal(button('Hide panel').props['aria-pressed'], true);
     assert.equal(button('Tasks').props['aria-pressed'], true);
     assert.match(textOf(host()), /Orca \/ Tasks/);
     assert.equal(button('Agents'), undefined);
-    act(() => button('Workspaces').props.onClick());
-    assert.equal(host(), undefined);
+    act(() => button('Tasks').props.onClick());
+    assert.equal(host(), undefined, 'pressed again: back to the list');
     assert.ok(r.root.findByProps({ 'aria-label': 'Orca chats' }));
 
     act(() => button("My App's chats").props.onClick());
@@ -624,11 +656,11 @@ test('the picked home declares its section order and each button opens its view 
     act(() => button('My Tasks').props.onClick());
     assert.equal(host().props['data-home'], 'myapp');
     act(() => button("Orca's chats").props.onClick());
-    assert.equal(button('Workspaces').props['aria-pressed'], true);
+    assert.ok(button('Tasks'));
     assert.equal(host(), undefined);
 
     act(() => r.update(fixture()));
-    assert.equal(button('Workspaces'), undefined, 'other doors do not opt in to the section slot');
+    assert.equal(button('Tasks'), undefined, 'other doors do not opt in to the section slot');
   } finally {
     act(() => r.unmount());
     answer = { homes: [ORCA] };
@@ -668,7 +700,7 @@ test('Orca separates project controls, global navigation, and the right workspac
   pickHome('orca');
   answer = { homes: [{ ...ORCA, sections: [
     { id: 'workspaces', label: 'Workspaces', icon: 'folders', view: 'workspace-tree' },
-    { id: 'search', label: 'Search', icon: 'search', view: 'search' },
+    { id: 'search', label: 'Search', icon: 'search', view: 'search', placement: 'top' },
     { id: 'tasks', label: 'Tasks', icon: 'list', view: 'tasks' },
     { id: 'automations', label: 'Automations', icon: 'calendar', view: 'automations' },
     { id: 'agent-dashboard', label: 'Agent dashboard', icon: 'dashboard', view: 'agent-dashboard' },
@@ -694,9 +726,13 @@ test('Orca separates project controls, global navigation, and the right workspac
   const button = (label: string) => r.root.find((n) => n.type === 'button' && n.props['aria-label'] === label);
   const projects = () => r.root.findByProps({ 'aria-label': 'Orca chats' });
   try {
-    // Tasks, Automations and the Agent dashboard are not offered until Fire opens Orca's own screens for them
-    // (CompanionShell AWAITING_ORCA_ENTRY). Search and the chat filter stay: the user finds chats with them.
-    assert.deepEqual(sectionButtons(r.root.findByProps({ className: 'fm-rail' })), ['Search']);
+    // Every page this Fire has a view for, in Orca's order; one it has no view for (Skills and Artifacts here) is not offered.
+    assert.deepEqual(sectionButtons(r.root.findByProps({ className: 'fm-rail' })),
+      ['Search', 'Tasks', 'Automations', 'Agent dashboard']);
+    // Search above the logos, the other pages under them.
+    const order = r.root.findByProps({ className: 'fm-rail' })
+      .findAll((n) => n.type === 'button' && (n.props['data-home-section'] || n.props['data-home'])).map((n) => n.props['aria-label']);
+    assert.deepEqual(order, ['Search', "Orca's chats", 'Tasks', 'Automations', 'Agent dashboard']);
     assert.equal(r.root.findAllByProps({ 'aria-label': 'Filter chats' }).length, 1);
     assert.equal(r.root.findAllByProps({ 'aria-label': 'Switch worktree' }).length, 0);
     assert.equal(projects().findAllByProps({ id: 'fm-section-now' }).length, 0);
@@ -736,4 +772,61 @@ test('Orca separates project controls, global navigation, and the right workspac
     act(() => r.unmount());
     answer = { homes: [ORCA] };
   }
+});
+
+test('a page above the logos stays there whichever app is picked, and opens in its own app', async () => {
+  store.set('fire.panel-open', 'open');
+  pickHome('other');
+  answer = { homes: [{ ...ORCA, sections: [
+    { id: 'workspaces', label: 'Workspaces', icon: 'folders', view: 'workspace-tree' },
+    { id: 'find', label: 'Find', icon: 'search', view: 'find', placement: 'top' },
+  ] }, { ...ORCA, id: 'other', name: 'Other', sections: [{ id: 'jobs', label: 'Jobs', icon: 'list', view: 'jobs' }] }] };
+  const View = ({ home, section }: HomeSectionViewProps) => <p>{home.name} {section.label} view</p>;
+  const r = TestRenderer.create(
+    <CompanionShell tree={{ capturedAt: 0, selected: null, projects: [] }}
+      treeError={null} selectedId={null} onSelect={() => {}} refreshTree={async () => {}}
+      homeSectionViews={{ orca: { find: View }, other: { jobs: View } }}>
+      <div />
+    </CompanionShell>,
+    { createNodeMock: () => ({ style: { setProperty() {}, removeProperty() {} }, getBoundingClientRect: () => ({ width: 1440 }), addEventListener() {}, removeEventListener() {} }) },
+  );
+  await settle();
+  const rail = () => r.root.findByProps({ className: 'fm-rail' })
+    .findAll((n) => n.type === 'button' && (n.props['data-home-section'] || n.props['data-home']));
+  try {
+    assert.deepEqual(rail().map((n) => n.props['aria-label']), ['Find', "Orca's chats", "Other's chats", 'Jobs']);
+    act(() => rail()[0]!.props.onClick());
+    await settle();
+    assert.match(textOf(r.root.findByProps({ 'aria-label': 'Orca · Find' })), /Orca Find view/);
+    assert.deepEqual(rail().map((n) => n.props['aria-label']), ['Find', "Orca's chats", "Other's chats"]);
+  } finally {
+    act(() => r.unmount());
+    pickHome('orca');
+    answer = { homes: [ORCA] };
+  }
+});
+
+test('on a phone, a tap on the row of the chat already open puts the sheet over it away', async () => {
+  store.clear();
+  pickHome('orca');
+  answer = { homes: [ORCA] };
+  const wide = scope.matchMedia;
+  scope.matchMedia = (query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+  const chat = { sessionId: 'codex_open', title: 'The open chat', agent: 'codex', state: 'done', background: false, selectable: true, lastActiveAt: 1 };
+  const tree = { capturedAt: 1, selected: null, projects: [{ id: 'p', name: 'work', workspaces: [{ id: 'p::/w', name: 'work', chats: [chat] }] }] };
+  const picked: string[] = [];
+  let r!: R;
+  act(() => {
+    r = TestRenderer.create(<CompanionShell tree={tree as never} treeError={null} selectedId="codex_open" onSelect={(id) => picked.push(id)}><div /></CompanionShell>,
+      { createNodeMock: () => ({ style: { setProperty() {}, removeProperty() {} }, dataset: {}, blur() {}, getBoundingClientRect: () => ({ width: 390 }), addEventListener() {}, removeEventListener() {}, contains: () => false }) });
+  });
+  await settle();
+  try {
+    const sheet = () => r.root.findAll((node) => typeof node.type === 'string' && 'data-sheet' in node.props)[0].props['data-sheet'];
+    act(() => r.root.findAll((node) => node.type === 'button' && String(node.props.className).includes('fm-phone-sheet-button'))[0].props.onClick({ currentTarget: { blur() {} } }));
+    assert.equal(sheet(), 'open');
+    act(() => r.root.findAll((node) => node.type === 'button' && node.props['data-session-id'] === 'codex_open')[0].props.onClick({ currentTarget: { blur() {} } }));
+    assert.equal(sheet(), 'closed');
+    assert.deepEqual(picked, [], 'the chat is open already');
+  } finally { act(() => r.unmount()); scope.matchMedia = wide; }
 });

@@ -81,3 +81,17 @@ test('what it holds changing gives a new lifecycle: a chat in flight is pending'
     globalThis.fetch = realFetch;
   }
 });
+
+test('a question before an action can be asked without the live tabs', async () => {
+  // A window with only another app connected has no live tabs, and its terminal's ✕ still asks.
+  let life!: ChatLifecycle;
+  function Grab() {
+    life = useContext(LifecycleContext)!;
+    return null;
+  }
+  await act(async () => {
+    TestRenderer.create(<ChatLifecycleProvider chatState={() => 'done'} chatTitle={() => ''} onClosed={() => {}} onOpened={() => {}}
+      refreshTree={async () => {}}><Grab /></ChatLifecycleProvider>);
+  });
+  assert.equal(typeof life.askConfirm, 'function');
+});

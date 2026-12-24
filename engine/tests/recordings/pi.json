@@ -1,0 +1,6896 @@
+{
+ "about": "pi 1.11.0, a real run against a made-up model (engine/tests/fake_apps/acp_tap.py)",
+ "app": "pi",
+ "version": "1.11.0",
+ "replies": {
+  "get_state": {
+   "model": {
+    "id": "fake-1",
+    "name": "fake-1",
+    "provider": "fake",
+    "baseUrl": "http://127.0.0.1:56089/v1",
+    "input": [
+     "text"
+    ],
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "api": "openai-completions",
+    "reasoning": true,
+    "contextWindow": 128000,
+    "maxTokens": 8000
+   },
+   "thinkingLevel": "medium",
+   "isStreaming": false,
+   "isCompacting": false,
+   "steeringMode": "one-at-a-time",
+   "followUpMode": "one-at-a-time",
+   "sessionFile": "{cwd}/{session}.jsonl",
+   "sessionId": "{session}",
+   "autoCompactionEnabled": true,
+   "messageCount": 31,
+   "pendingMessageCount": 0
+  },
+  "get_available_models": {
+   "models": [
+    {
+     "id": "fake-1",
+     "name": "fake-1",
+     "provider": "fake",
+     "baseUrl": "http://127.0.0.1:56089/v1",
+     "input": [
+      "text"
+     ],
+     "cost": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0
+     },
+     "api": "openai-completions",
+     "reasoning": true,
+     "contextWindow": 128000,
+     "maxTokens": 8000
+    },
+    {
+     "id": "fake-2",
+     "name": "fake-2",
+     "provider": "fake",
+     "baseUrl": "http://127.0.0.1:56089/v1",
+     "input": [
+      "text"
+     ],
+     "cost": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0
+     },
+     "api": "openai-completions",
+     "reasoning": false,
+     "contextWindow": 128000,
+     "maxTokens": 8000
+    }
+   ]
+  },
+  "get_session_stats": {
+   "sessionFile": "{cwd}/{session}.jsonl",
+   "sessionId": "{session}",
+   "userMessages": 10,
+   "assistantMessages": 16,
+   "toolCalls": 6,
+   "toolResults": 6,
+   "totalMessages": 33,
+   "tokens": {
+    "input": 18000,
+    "output": 300,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "total": 18300
+   },
+   "cost": 0,
+   "contextUsage": {
+    "tokens": 1220,
+    "contextWindow": 128000,
+    "percent": 0.953125
+   }
+  },
+  "steer": {
+   "disposition": "queued"
+  },
+  "abort": null,
+  "get_commands": {
+   "commands": [
+    {
+     "name": "ask",
+     "description": "Ask two things",
+     "source": "extension",
+     "sourceInfo": {
+      "path": "{home}/.pi/agent/extensions/asks.ts",
+      "source": "auto",
+      "scope": "user",
+      "origin": "top-level",
+      "baseDir": "{home}/.pi/agent"
+     }
+    },
+    {
+     "name": "llama",
+     "description": "Manage llama.cpp router models",
+     "source": "extension",
+     "sourceInfo": {
+      "path": "builtin:llama.cpp",
+      "source": "builtin",
+      "scope": "temporary",
+      "origin": "top-level"
+     }
+    },
+    {
+     "name": "mcp",
+     "description": "Manage MCP servers: sign in, reconnect, enable or disable, and change exposure",
+     "source": "extension",
+     "sourceInfo": {
+      "path": "builtin:mcp",
+      "source": "builtin",
+      "scope": "temporary",
+      "origin": "top-level"
+     }
+    }
+   ]
+  }
+ },
+ "prompts": {
+  "WAVE2_A_FILE_CHANGE": [
+   {
+    "reply": {
+     "disposition": "started"
+    }
+   },
+   {
+    "event": {
+     "type": "agent_start"
+    }
+   },
+   {
+    "event": {
+     "type": "turn_start"
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "system",
+      "content": "",
+      "timestamp": 1798002823914,
+      "toolsAdded": [
+       {
+        "name": "read",
+        "description": "Read the contents of a file. Supports text files and images (jpg, png, gif, webp, bmp). Images are sent as attachments. For text files, output is truncated to 2000 lines or 50KB (whichever is hit first). Use offset/limit for large files. When you need the full file, continue with offset until complete.",
+        "parameters": {
+         "type": "object",
+         "required": [
+          "path"
+         ],
+         "properties": {
+          "path": {
+           "type": "string",
+           "description": "Path to the file to read (relative or absolute)"
+          },
+          "offset": {
+           "type": "number",
+           "description": "Line number to start reading from (1-indexed)"
+          },
+          "limit": {
+           "type": "number",
+           "description": "Maximum number of lines to read"
+          }
+         }
+        },
+        "constrainedSampling": {
+         "type": "json_schema",
+         "strict": "prefer"
+        }
+       },
+       {
+        "name": "bash",
+        "description": "Execute a bash command in the current working directory. Returns stdout and stderr. Output is truncated to last 2000 lines or 50KB (whichever is hit first). If truncated, full output is saved to a temp file. Optionally provide a timeout in seconds.",
+        "parameters": {
+         "type": "object",
+         "required": [
+          "command"
+         ],
+         "properties": {
+          "command": {
+           "type": "string",
+           "description": "Shell command to execute"
+          },
+          "timeout": {
+           "type": "number",
+           "description": "Timeout in seconds (optional, no default timeout)"
+          }
+         }
+        },
+        "constrainedSampling": {
+         "type": "json_schema",
+         "strict": "prefer"
+        }
+       },
+       {
+        "name": "edit",
+        "description": "Edit a single file using exact text replacement. Every edits[].oldText must match a unique, non-overlapping region of the original file. If two changes affect the same block or nearby lines, merge them into one edit instead of emitting overlapping edits. Do not include large unchanged regions just to connect distant changes.",
+        "parameters": {
+         "type": "object",
+         "required": [
+          "path",
+          "edits"
+         ],
+         "properties": {
+          "path": {
+           "type": "string",
+           "description": "Path to the file to edit (relative or absolute)"
+          },
+          "edits": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "oldText",
+             "newText"
+            ],
+            "properties": {
+             "oldText": {
+              "type": "string",
+              "description": "Exact text for one targeted replacement. It must be unique in the original file and must not overlap with any other edits[].oldText in the same call."
+             },
+             "newText": {
+              "type": "string",
+              "description": "Replacement text for this targeted edit."
+             }
+            }
+           },
+           "description": "One or more targeted replacements. Each edit is matched against the original file, not incrementally. Do not include overlapping or nested edits. If two changes touch the same block or nearby lines, merge them into one edit instead."
+          }
+         }
+        },
+        "constrainedSampling": {
+         "type": "json_schema",
+         "strict": "prefer"
+        }
+       },
+       {
+        "name": "write",
+        "description": "Write content to a file. Creates the file if it doesn't exist, overwrites if it does. Automatically creates parent directories.",
+        "parameters": {
+         "type": "object",
+         "required": [
+          "path",
+          "content"
+         ],
+         "properties": {
+          "path": {
+           "type": "string",
+           "description": "Path to the file to write (relative or absolute)"
+          },
+          "content": {
+           "type": "string",
+           "description": "Content to write to the file"
+          }
+         }
+        },
+        "constrainedSampling": {
+         "type": "json_schema",
+         "strict": "prefer"
+        }
+       },
+       {
+        "name": "question",
+        "description": "Ask the user",
+        "parameters": {
+         "type": "object",
+         "required": [
+          "questions"
+         ],
+         "properties": {
+          "questions": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "system",
+      "content": "",
+      "timestamp": 1798002823914,
+      "toolsAdded": [
+       {
+        "name": "read",
+        "description": "Read the contents of a file. Supports text files and images (jpg, png, gif, webp, bmp). Images are sent as attachments. For text files, output is truncated to 2000 lines or 50KB (whichever is hit first). Use offset/limit for large files. When you need the full file, continue with offset until complete.",
+        "parameters": {
+         "type": "object",
+         "required": [
+          "path"
+         ],
+         "properties": {
+          "path": {
+           "type": "string",
+           "description": "Path to the file to read (relative or absolute)"
+          },
+          "offset": {
+           "type": "number",
+           "description": "Line number to start reading from (1-indexed)"
+          },
+          "limit": {
+           "type": "number",
+           "description": "Maximum number of lines to read"
+          }
+         }
+        },
+        "constrainedSampling": {
+         "type": "json_schema",
+         "strict": "prefer"
+        }
+       },
+       {
+        "name": "bash",
+        "description": "Execute a bash command in the current working directory. Returns stdout and stderr. Output is truncated to last 2000 lines or 50KB (whichever is hit first). If truncated, full output is saved to a temp file. Optionally provide a timeout in seconds.",
+        "parameters": {
+         "type": "object",
+         "required": [
+          "command"
+         ],
+         "properties": {
+          "command": {
+           "type": "string",
+           "description": "Shell command to execute"
+          },
+          "timeout": {
+           "type": "number",
+           "description": "Timeout in seconds (optional, no default timeout)"
+          }
+         }
+        },
+        "constrainedSampling": {
+         "type": "json_schema",
+         "strict": "prefer"
+        }
+       },
+       {
+        "name": "edit",
+        "description": "Edit a single file using exact text replacement. Every edits[].oldText must match a unique, non-overlapping region of the original file. If two changes affect the same block or nearby lines, merge them into one edit instead of emitting overlapping edits. Do not include large unchanged regions just to connect distant changes.",
+        "parameters": {
+         "type": "object",
+         "required": [
+          "path",
+          "edits"
+         ],
+         "properties": {
+          "path": {
+           "type": "string",
+           "description": "Path to the file to edit (relative or absolute)"
+          },
+          "edits": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "oldText",
+             "newText"
+            ],
+            "properties": {
+             "oldText": {
+              "type": "string",
+              "description": "Exact text for one targeted replacement. It must be unique in the original file and must not overlap with any other edits[].oldText in the same call."
+             },
+             "newText": {
+              "type": "string",
+              "description": "Replacement text for this targeted edit."
+             }
+            }
+           },
+           "description": "One or more targeted replacements. Each edit is matched against the original file, not incrementally. Do not include overlapping or nested edits. If two changes touch the same block or nearby lines, merge them into one edit instead."
+          }
+         }
+        },
+        "constrainedSampling": {
+         "type": "json_schema",
+         "strict": "prefer"
+        }
+       },
+       {
+        "name": "write",
+        "description": "Write content to a file. Creates the file if it doesn't exist, overwrites if it does. Automatically creates parent directories.",
+        "parameters": {
+         "type": "object",
+         "required": [
+          "path",
+          "content"
+         ],
+         "properties": {
+          "path": {
+           "type": "string",
+           "description": "Path to the file to write (relative or absolute)"
+          },
+          "content": {
+           "type": "string",
+           "description": "Content to write to the file"
+          }
+         }
+        },
+        "constrainedSampling": {
+         "type": "json_schema",
+         "strict": "prefer"
+        }
+       },
+       {
+        "name": "question",
+        "description": "Ask the user",
+        "parameters": {
+         "type": "object",
+         "required": [
+          "questions"
+         ],
+         "properties": {
+          "questions": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "WAVE2_A_FILE_CHANGE"
+       }
+      ],
+      "timestamp": 1798002823914
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "WAVE2_A_FILE_CHANGE"
+       }
+      ],
+      "timestamp": 1798002823914
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "assistant",
+      "content": [],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "totalTokens": 0,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+       }
+      },
+      "stopReason": "pending",
+      "timestamp": 1798002823923
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_start",
+      "contentIndex": 0
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_delta",
+      "contentIndex": 0,
+      "delta": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "toolcall_start",
+      "contentIndex": 1,
+      "id": "call_07784b60",
+      "toolName": "write"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "toolcall_delta",
+      "contentIndex": 1,
+      "delta": "{\"path\": \"{cwd}/notes.md\", \"content\": \"A line the agent added.\\n\"}"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_end",
+      "contentIndex": 0,
+      "content": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "toolcall_end",
+      "contentIndex": 1,
+      "toolCall": {
+       "type": "toolCall",
+       "id": "call_07784b60",
+       "name": "write",
+       "arguments": {
+        "path": "{cwd}/notes.md",
+        "content": "A line the agent added.\n"
+       }
+      }
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": "I am thinking about it.",
+        "thinkingSignature": "reasoning_content"
+       },
+       {
+        "type": "toolCall",
+        "id": "call_07784b60",
+        "name": "write",
+        "arguments": {
+         "path": "{cwd}/notes.md",
+         "content": "A line the agent added.\n"
+        }
+       }
+      ],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 1200,
+       "output": 20,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "reasoning": 0,
+       "totalTokens": 1220,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0,
+        "totalFromProvider": false
+       }
+      },
+      "stopReason": "toolUse",
+      "timestamp": 1798002823923,
+      "responseId": "chatcmpl-018b521e",
+      "rawStopReason": "tool_calls",
+      "durationMs": 14,
+      "thinkingLevel": "medium"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "tool_execution_start",
+     "toolCallId": "call_07784b60",
+     "toolName": "write",
+     "args": {
+      "path": "{cwd}/notes.md",
+      "content": "A line the agent added.\n"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "tool_execution_end",
+     "toolCallId": "call_07784b60",
+     "toolName": "write",
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "Successfully wrote to {cwd}/notes.md"
+       }
+      ]
+     },
+     "isError": false,
+     "durationMs": 1
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "toolResult",
+      "toolCallId": "call_07784b60",
+      "toolName": "write",
+      "content": [
+       {
+        "type": "text",
+        "text": "Successfully wrote to {cwd}/notes.md"
+       }
+      ],
+      "isError": false,
+      "durationMs": 1,
+      "timestamp": 1798002823939
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "toolResult",
+      "toolCallId": "call_07784b60",
+      "toolName": "write",
+      "content": [
+       {
+        "type": "text",
+        "text": "Successfully wrote to {cwd}/notes.md"
+       }
+      ],
+      "isError": false,
+      "durationMs": 1,
+      "timestamp": 1798002823939
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "turn_start"
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "assistant",
+      "content": [],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "totalTokens": 0,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+       }
+      },
+      "stopReason": "pending",
+      "timestamp": 1798002823940
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_start",
+      "contentIndex": 0
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_delta",
+      "contentIndex": 0,
+      "delta": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_start",
+      "contentIndex": 1
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "Added a "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "line to "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "notes.md."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_end",
+      "contentIndex": 0,
+      "content": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_end",
+      "contentIndex": 1,
+      "content": "Added a line to notes.md."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": "I am thinking about it.",
+        "thinkingSignature": "reasoning_content"
+       },
+       {
+        "type": "text",
+        "text": "Added a line to notes.md."
+       }
+      ],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 1200,
+       "output": 20,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "reasoning": 0,
+       "totalTokens": 1220,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0,
+        "totalFromProvider": false
+       }
+      },
+      "stopReason": "stop",
+      "timestamp": 1798002823940,
+      "responseId": "chatcmpl-2099d815",
+      "rawStopReason": "stop",
+      "durationMs": 69,
+      "thinkingLevel": "medium"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "agent_settled",
+     "aborted": false
+    }
+   }
+  ],
+  "WAVE2_A_FILE_APPROVAL": [
+   {
+    "reply": {
+     "disposition": "started"
+    }
+   },
+   {
+    "event": {
+     "type": "agent_start"
+    }
+   },
+   {
+    "event": {
+     "type": "turn_start"
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "WAVE2_A_FILE_APPROVAL"
+       }
+      ],
+      "timestamp": 1798002824223
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "WAVE2_A_FILE_APPROVAL"
+       }
+      ],
+      "timestamp": 1798002824223
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "assistant",
+      "content": [],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "totalTokens": 0,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+       }
+      },
+      "stopReason": "pending",
+      "timestamp": 1798002824228
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_start",
+      "contentIndex": 0
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_delta",
+      "contentIndex": 0,
+      "delta": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "toolcall_start",
+      "contentIndex": 1,
+      "id": "call_e52e6acf",
+      "toolName": "write"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "toolcall_delta",
+      "contentIndex": 1,
+      "delta": "{\"path\": \"{cwd}/asked.md\", \"content\": \"A line the agent asked about.\\n\"}"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_end",
+      "contentIndex": 0,
+      "content": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "toolcall_end",
+      "contentIndex": 1,
+      "toolCall": {
+       "type": "toolCall",
+       "id": "call_e52e6acf",
+       "name": "write",
+       "arguments": {
+        "path": "{cwd}/asked.md",
+        "content": "A line the agent asked about.\n"
+       }
+      }
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": "I am thinking about it.",
+        "thinkingSignature": "reasoning_content"
+       },
+       {
+        "type": "toolCall",
+        "id": "call_e52e6acf",
+        "name": "write",
+        "arguments": {
+         "path": "{cwd}/asked.md",
+         "content": "A line the agent asked about.\n"
+        }
+       }
+      ],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 1200,
+       "output": 20,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "reasoning": 0,
+       "totalTokens": 1220,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0,
+        "totalFromProvider": false
+       }
+      },
+      "stopReason": "toolUse",
+      "timestamp": 1798002824228,
+      "responseId": "chatcmpl-35169f0c",
+      "rawStopReason": "tool_calls",
+      "durationMs": 13,
+      "thinkingLevel": "medium"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "tool_execution_start",
+     "toolCallId": "call_e52e6acf",
+     "toolName": "write",
+     "args": {
+      "path": "{cwd}/asked.md",
+      "content": "A line the agent asked about.\n"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "tool_execution_end",
+     "toolCallId": "call_e52e6acf",
+     "toolName": "write",
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "Successfully wrote to {cwd}/asked.md"
+       }
+      ]
+     },
+     "isError": false,
+     "durationMs": 1
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "toolResult",
+      "toolCallId": "call_e52e6acf",
+      "toolName": "write",
+      "content": [
+       {
+        "type": "text",
+        "text": "Successfully wrote to {cwd}/asked.md"
+       }
+      ],
+      "isError": false,
+      "durationMs": 1,
+      "timestamp": 1798002824244
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "toolResult",
+      "toolCallId": "call_e52e6acf",
+      "toolName": "write",
+      "content": [
+       {
+        "type": "text",
+        "text": "Successfully wrote to {cwd}/asked.md"
+       }
+      ],
+      "isError": false,
+      "durationMs": 1,
+      "timestamp": 1798002824244
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "turn_start"
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "assistant",
+      "content": [],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "totalTokens": 0,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+       }
+      },
+      "stopReason": "pending",
+      "timestamp": 1798002824245
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_start",
+      "contentIndex": 0
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_delta",
+      "contentIndex": 0,
+      "delta": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_start",
+      "contentIndex": 1
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "Done."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_end",
+      "contentIndex": 0,
+      "content": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_end",
+      "contentIndex": 1,
+      "content": "Done."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": "I am thinking about it.",
+        "thinkingSignature": "reasoning_content"
+       },
+       {
+        "type": "text",
+        "text": "Done."
+       }
+      ],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 1200,
+       "output": 20,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "reasoning": 0,
+       "totalTokens": 1220,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0,
+        "totalFromProvider": false
+       }
+      },
+      "stopReason": "stop",
+      "timestamp": 1798002824245,
+      "responseId": "chatcmpl-689ae39d",
+      "rawStopReason": "stop",
+      "durationMs": 15,
+      "thinkingLevel": "medium"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "agent_settled",
+     "aborted": false
+    }
+   }
+  ],
+  "Run": [
+   {
+    "reply": {
+     "disposition": "started"
+    }
+   },
+   {
+    "event": {
+     "type": "agent_start"
+    }
+   },
+   {
+    "event": {
+     "type": "turn_start"
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Run `rm -rf ./gone`"
+       }
+      ],
+      "timestamp": 1798002824424
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Run `rm -rf ./gone`"
+       }
+      ],
+      "timestamp": 1798002824424
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "assistant",
+      "content": [],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "totalTokens": 0,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+       }
+      },
+      "stopReason": "pending",
+      "timestamp": 1798002824430
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_start",
+      "contentIndex": 0
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_delta",
+      "contentIndex": 0,
+      "delta": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "toolcall_start",
+      "contentIndex": 1,
+      "id": "call_d830a7a6",
+      "toolName": "bash"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "toolcall_delta",
+      "contentIndex": 1,
+      "delta": "{\"command\": \"rm -rf ./gone\"}"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_end",
+      "contentIndex": 0,
+      "content": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "toolcall_end",
+      "contentIndex": 1,
+      "toolCall": {
+       "type": "toolCall",
+       "id": "call_d830a7a6",
+       "name": "bash",
+       "arguments": {
+        "command": "rm -rf ./gone"
+       }
+      }
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": "I am thinking about it.",
+        "thinkingSignature": "reasoning_content"
+       },
+       {
+        "type": "toolCall",
+        "id": "call_d830a7a6",
+        "name": "bash",
+        "arguments": {
+         "command": "rm -rf ./gone"
+        }
+       }
+      ],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 1200,
+       "output": 20,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "reasoning": 0,
+       "totalTokens": 1220,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0,
+        "totalFromProvider": false
+       }
+      },
+      "stopReason": "toolUse",
+      "timestamp": 1798002824430,
+      "responseId": "chatcmpl-ca8936b1",
+      "rawStopReason": "tool_calls",
+      "durationMs": 13,
+      "thinkingLevel": "medium"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "tool_execution_start",
+     "toolCallId": "call_d830a7a6",
+     "toolName": "bash",
+     "args": {
+      "command": "rm -rf ./gone"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "tool_execution_update",
+     "toolCallId": "call_d830a7a6",
+     "toolName": "bash",
+     "args": {
+      "command": "rm -rf ./gone"
+     },
+     "partialResult": {
+      "content": []
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "tool_execution_end",
+     "toolCallId": "call_d830a7a6",
+     "toolName": "bash",
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "(no output)"
+       }
+      ],
+      "structuredContent": {
+       "output": "",
+       "truncated": false,
+       "exit_code": 0,
+       "wall_time_seconds": 0
+      }
+     },
+     "isError": false,
+     "durationMs": 6
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "toolResult",
+      "toolCallId": "call_d830a7a6",
+      "toolName": "bash",
+      "content": [
+       {
+        "type": "text",
+        "text": "(no output)"
+       }
+      ],
+      "isError": false,
+      "durationMs": 6,
+      "timestamp": 1798002824451
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "toolResult",
+      "toolCallId": "call_d830a7a6",
+      "toolName": "bash",
+      "content": [
+       {
+        "type": "text",
+        "text": "(no output)"
+       }
+      ],
+      "isError": false,
+      "durationMs": 6,
+      "timestamp": 1798002824451
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "turn_start"
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "assistant",
+      "content": [],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "totalTokens": 0,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+       }
+      },
+      "stopReason": "pending",
+      "timestamp": 1798002824452
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_start",
+      "contentIndex": 0
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_delta",
+      "contentIndex": 0,
+      "delta": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_start",
+      "contentIndex": 1
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "Done."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_end",
+      "contentIndex": 0,
+      "content": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_end",
+      "contentIndex": 1,
+      "content": "Done."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": "I am thinking about it.",
+        "thinkingSignature": "reasoning_content"
+       },
+       {
+        "type": "text",
+        "text": "Done."
+       }
+      ],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 1200,
+       "output": 20,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "reasoning": 0,
+       "totalTokens": 1220,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0,
+        "totalFromProvider": false
+       }
+      },
+      "stopReason": "stop",
+      "timestamp": 1798002824452,
+      "responseId": "chatcmpl-ab68a3c9",
+      "rawStopReason": "stop",
+      "durationMs": 17,
+      "thinkingLevel": "medium"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "agent_settled",
+     "aborted": false
+    }
+   }
+  ],
+  "WAVE2_A_COMMAND_OUTPUT": [
+   {
+    "reply": {
+     "disposition": "started"
+    }
+   },
+   {
+    "event": {
+     "type": "agent_start"
+    }
+   },
+   {
+    "event": {
+     "type": "turn_start"
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "WAVE2_A_COMMAND_OUTPUT"
+       }
+      ],
+      "timestamp": 1798002824739
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "WAVE2_A_COMMAND_OUTPUT"
+       }
+      ],
+      "timestamp": 1798002824739
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "assistant",
+      "content": [],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "totalTokens": 0,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+       }
+      },
+      "stopReason": "pending",
+      "timestamp": 1798002824744
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_start",
+      "contentIndex": 0
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_delta",
+      "contentIndex": 0,
+      "delta": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "toolcall_start",
+      "contentIndex": 1,
+      "id": "call_51aae6d7",
+      "toolName": "bash"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "toolcall_delta",
+      "contentIndex": 1,
+      "delta": "{\"command\": \"ls notes\"}"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_end",
+      "contentIndex": 0,
+      "content": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "toolcall_end",
+      "contentIndex": 1,
+      "toolCall": {
+       "type": "toolCall",
+       "id": "call_51aae6d7",
+       "name": "bash",
+       "arguments": {
+        "command": "ls notes"
+       }
+      }
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": "I am thinking about it.",
+        "thinkingSignature": "reasoning_content"
+       },
+       {
+        "type": "toolCall",
+        "id": "call_51aae6d7",
+        "name": "bash",
+        "arguments": {
+         "command": "ls notes"
+        }
+       }
+      ],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 1200,
+       "output": 20,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "reasoning": 0,
+       "totalTokens": 1220,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0,
+        "totalFromProvider": false
+       }
+      },
+      "stopReason": "toolUse",
+      "timestamp": 1798002824744,
+      "responseId": "chatcmpl-d04a1642",
+      "rawStopReason": "tool_calls",
+      "durationMs": 15,
+      "thinkingLevel": "medium"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "tool_execution_start",
+     "toolCallId": "call_51aae6d7",
+     "toolName": "bash",
+     "args": {
+      "command": "ls notes"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "tool_execution_update",
+     "toolCallId": "call_51aae6d7",
+     "toolName": "bash",
+     "args": {
+      "command": "ls notes"
+     },
+     "partialResult": {
+      "content": []
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "tool_execution_update",
+     "toolCallId": "call_51aae6d7",
+     "toolName": "bash",
+     "args": {
+      "command": "ls notes"
+     },
+     "partialResult": {
+      "content": [
+       {
+        "type": "text",
+        "text": "first.md\nsecond.md\nthird.md\n"
+       }
+      ],
+      "details": {}
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "tool_execution_end",
+     "toolCallId": "call_51aae6d7",
+     "toolName": "bash",
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "first.md\nsecond.md\nthird.md\n"
+       }
+      ],
+      "structuredContent": {
+       "output": "first.md\nsecond.md\nthird.md\n",
+       "truncated": false,
+       "exit_code": 0,
+       "wall_time_seconds": 0
+      }
+     },
+     "isError": false,
+     "durationMs": 7
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "toolResult",
+      "toolCallId": "call_51aae6d7",
+      "toolName": "bash",
+      "content": [
+       {
+        "type": "text",
+        "text": "first.md\nsecond.md\nthird.md\n"
+       }
+      ],
+      "isError": false,
+      "durationMs": 7,
+      "timestamp": 1798002824767
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "toolResult",
+      "toolCallId": "call_51aae6d7",
+      "toolName": "bash",
+      "content": [
+       {
+        "type": "text",
+        "text": "first.md\nsecond.md\nthird.md\n"
+       }
+      ],
+      "isError": false,
+      "durationMs": 7,
+      "timestamp": 1798002824767
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "turn_start"
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "assistant",
+      "content": [],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "totalTokens": 0,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+       }
+      },
+      "stopReason": "pending",
+      "timestamp": 1798002824768
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_start",
+      "contentIndex": 0
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_delta",
+      "contentIndex": 0,
+      "delta": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_start",
+      "contentIndex": 1
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "Three "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "notes."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_end",
+      "contentIndex": 0,
+      "content": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_end",
+      "contentIndex": 1,
+      "content": "Three notes."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": "I am thinking about it.",
+        "thinkingSignature": "reasoning_content"
+       },
+       {
+        "type": "text",
+        "text": "Three notes."
+       }
+      ],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 1200,
+       "output": 20,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "reasoning": 0,
+       "totalTokens": 1220,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0,
+        "totalFromProvider": false
+       }
+      },
+      "stopReason": "stop",
+      "timestamp": 1798002824768,
+      "responseId": "chatcmpl-8db33907",
+      "rawStopReason": "stop",
+      "durationMs": 32,
+      "thinkingLevel": "medium"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "agent_settled",
+     "aborted": false
+    }
+   }
+  ],
+  "WAVE2_AN_ORDER": [
+   {
+    "reply": {
+     "disposition": "started"
+    }
+   },
+   {
+    "event": {
+     "type": "agent_start"
+    }
+   },
+   {
+    "event": {
+     "type": "turn_start"
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "WAVE2_AN_ORDER"
+       }
+      ],
+      "timestamp": 1798002825041
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "WAVE2_AN_ORDER"
+       }
+      ],
+      "timestamp": 1798002825041
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "assistant",
+      "content": [],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "totalTokens": 0,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+       }
+      },
+      "stopReason": "pending",
+      "timestamp": 1798002825046
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_start",
+      "contentIndex": 0
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_delta",
+      "contentIndex": 0,
+      "delta": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_start",
+      "contentIndex": 1
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "Let me "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "look first."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "toolcall_start",
+      "contentIndex": 2,
+      "id": "call_9f9ef179",
+      "toolName": "bash"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "toolcall_delta",
+      "contentIndex": 2,
+      "delta": "{\"command\": \"ls notes\"}"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_end",
+      "contentIndex": 0,
+      "content": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_end",
+      "contentIndex": 1,
+      "content": "Let me look first."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "toolcall_end",
+      "contentIndex": 2,
+      "toolCall": {
+       "type": "toolCall",
+       "id": "call_9f9ef179",
+       "name": "bash",
+       "arguments": {
+        "command": "ls notes"
+       }
+      }
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": "I am thinking about it.",
+        "thinkingSignature": "reasoning_content"
+       },
+       {
+        "type": "text",
+        "text": "Let me look first."
+       },
+       {
+        "type": "toolCall",
+        "id": "call_9f9ef179",
+        "name": "bash",
+        "arguments": {
+         "command": "ls notes"
+        }
+       }
+      ],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 1200,
+       "output": 20,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "reasoning": 0,
+       "totalTokens": 1220,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0,
+        "totalFromProvider": false
+       }
+      },
+      "stopReason": "toolUse",
+      "timestamp": 1798002825046,
+      "responseId": "chatcmpl-8aa09d62",
+      "rawStopReason": "tool_calls",
+      "durationMs": 70,
+      "thinkingLevel": "medium"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "tool_execution_start",
+     "toolCallId": "call_9f9ef179",
+     "toolName": "bash",
+     "args": {
+      "command": "ls notes"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "tool_execution_update",
+     "toolCallId": "call_9f9ef179",
+     "toolName": "bash",
+     "args": {
+      "command": "ls notes"
+     },
+     "partialResult": {
+      "content": []
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "tool_execution_update",
+     "toolCallId": "call_9f9ef179",
+     "toolName": "bash",
+     "args": {
+      "command": "ls notes"
+     },
+     "partialResult": {
+      "content": [
+       {
+        "type": "text",
+        "text": "first.md\nsecond.md\nthird.md\n"
+       }
+      ],
+      "details": {}
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "tool_execution_end",
+     "toolCallId": "call_9f9ef179",
+     "toolName": "bash",
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "first.md\nsecond.md\nthird.md\n"
+       }
+      ],
+      "structuredContent": {
+       "output": "first.md\nsecond.md\nthird.md\n",
+       "truncated": false,
+       "exit_code": 0,
+       "wall_time_seconds": 0
+      }
+     },
+     "isError": false,
+     "durationMs": 7
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "toolResult",
+      "toolCallId": "call_9f9ef179",
+      "toolName": "bash",
+      "content": [
+       {
+        "type": "text",
+        "text": "first.md\nsecond.md\nthird.md\n"
+       }
+      ],
+      "isError": false,
+      "durationMs": 7,
+      "timestamp": 1798002825125
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "toolResult",
+      "toolCallId": "call_9f9ef179",
+      "toolName": "bash",
+      "content": [
+       {
+        "type": "text",
+        "text": "first.md\nsecond.md\nthird.md\n"
+       }
+      ],
+      "isError": false,
+      "durationMs": 7,
+      "timestamp": 1798002825125
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "turn_start"
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "assistant",
+      "content": [],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "totalTokens": 0,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+       }
+      },
+      "stopReason": "pending",
+      "timestamp": 1798002825126
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_start",
+      "contentIndex": 0
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_delta",
+      "contentIndex": 0,
+      "delta": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_start",
+      "contentIndex": 1
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "And three "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "notes it "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "is."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_end",
+      "contentIndex": 0,
+      "content": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_end",
+      "contentIndex": 1,
+      "content": "And three notes it is."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": "I am thinking about it.",
+        "thinkingSignature": "reasoning_content"
+       },
+       {
+        "type": "text",
+        "text": "And three notes it is."
+       }
+      ],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 1200,
+       "output": 20,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "reasoning": 0,
+       "totalTokens": 1220,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0,
+        "totalFromProvider": false
+       }
+      },
+      "stopReason": "stop",
+      "timestamp": 1798002825126,
+      "responseId": "chatcmpl-cc1acf28",
+      "rawStopReason": "stop",
+      "durationMs": 73,
+      "thinkingLevel": "medium"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "agent_settled",
+     "aborted": false
+    }
+   }
+  ],
+  "WAVE2_A_QUESTION": [
+   {
+    "reply": {
+     "disposition": "started"
+    }
+   },
+   {
+    "event": {
+     "type": "agent_start"
+    }
+   },
+   {
+    "event": {
+     "type": "turn_start"
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "WAVE2_A_QUESTION"
+       }
+      ],
+      "timestamp": 1798002825456
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "WAVE2_A_QUESTION"
+       }
+      ],
+      "timestamp": 1798002825456
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "assistant",
+      "content": [],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "totalTokens": 0,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+       }
+      },
+      "stopReason": "pending",
+      "timestamp": 1798002825462
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_start",
+      "contentIndex": 0
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_delta",
+      "contentIndex": 0,
+      "delta": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "toolcall_start",
+      "contentIndex": 1,
+      "id": "call_d9950501",
+      "toolName": "question"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "toolcall_delta",
+      "contentIndex": 1,
+      "delta": "{\"questions\": [{\"question\": \"How should the notes be delivered?\", \"header\": \"Delivery\", \"options\": [{\"label\": \"Summary\", \"description\": \"Send the short version\"}, {\"label\": \"Transcript\", \"description\": \"Send the full text\"}]}, {\"question\": \"What heading should the notes use?\", \"header\": \"Heading\", \"options\": []}]}"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_end",
+      "contentIndex": 0,
+      "content": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "toolcall_end",
+      "contentIndex": 1,
+      "toolCall": {
+       "type": "toolCall",
+       "id": "call_d9950501",
+       "name": "question",
+       "arguments": {
+        "questions": [
+         {
+          "question": "How should the notes be delivered?",
+          "header": "Delivery",
+          "options": [
+           {
+            "label": "Summary",
+            "description": "Send the short version"
+           },
+           {
+            "label": "Transcript",
+            "description": "Send the full text"
+           }
+          ]
+         },
+         {
+          "question": "What heading should the notes use?",
+          "header": "Heading",
+          "options": []
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": "I am thinking about it.",
+        "thinkingSignature": "reasoning_content"
+       },
+       {
+        "type": "toolCall",
+        "id": "call_d9950501",
+        "name": "question",
+        "arguments": {
+         "questions": [
+          {
+           "question": "How should the notes be delivered?",
+           "header": "Delivery",
+           "options": [
+            {
+             "label": "Summary",
+             "description": "Send the short version"
+            },
+            {
+             "label": "Transcript",
+             "description": "Send the full text"
+            }
+           ]
+          },
+          {
+           "question": "What heading should the notes use?",
+           "header": "Heading",
+           "options": []
+          }
+         ]
+        }
+       }
+      ],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 1200,
+       "output": 20,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "reasoning": 0,
+       "totalTokens": 1220,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0,
+        "totalFromProvider": false
+       }
+      },
+      "stopReason": "toolUse",
+      "timestamp": 1798002825462,
+      "responseId": "chatcmpl-a09a10cc",
+      "rawStopReason": "tool_calls",
+      "durationMs": 14,
+      "thinkingLevel": "medium"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "tool_execution_start",
+     "toolCallId": "call_d9950501",
+     "toolName": "question",
+     "args": {
+      "questions": [
+       {
+        "question": "How should the notes be delivered?",
+        "header": "Delivery",
+        "options": [
+         {
+          "label": "Summary",
+          "description": "Send the short version"
+         },
+         {
+          "label": "Transcript",
+          "description": "Send the full text"
+         }
+        ]
+       },
+       {
+        "question": "What heading should the notes use?",
+        "header": "Heading",
+        "options": []
+       }
+      ]
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "extension_ui_request",
+     "id": "75cc03a6-02cf-4428-9009-1b68d7c1d38d",
+     "method": "input",
+     "title": "How should the notes be delivered?"
+    }
+   },
+   {
+    "event": {
+     "type": "extension_ui_request",
+     "id": "940d69b3-eeaf-4ba4-9c13-08d855c4bf64",
+     "method": "input",
+     "title": "What heading should the notes use?"
+    }
+   },
+   {
+    "event": {
+     "type": "tool_execution_end",
+     "toolCallId": "call_d9950501",
+     "toolName": "question",
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "[\"Summary\",\"Meeting notes\"]"
+       }
+      ],
+      "details": {}
+     },
+     "isError": false,
+     "durationMs": 73
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "toolResult",
+      "toolCallId": "call_d9950501",
+      "toolName": "question",
+      "content": [
+       {
+        "type": "text",
+        "text": "[\"Summary\",\"Meeting notes\"]"
+       }
+      ],
+      "details": {},
+      "isError": false,
+      "durationMs": 73,
+      "timestamp": 1798002825550
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "toolResult",
+      "toolCallId": "call_d9950501",
+      "toolName": "question",
+      "content": [
+       {
+        "type": "text",
+        "text": "[\"Summary\",\"Meeting notes\"]"
+       }
+      ],
+      "details": {},
+      "isError": false,
+      "durationMs": 73,
+      "timestamp": 1798002825550
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "turn_start"
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "assistant",
+      "content": [],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "totalTokens": 0,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+       }
+      },
+      "stopReason": "pending",
+      "timestamp": 1798002825552
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_start",
+      "contentIndex": 0
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_delta",
+      "contentIndex": 0,
+      "delta": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_start",
+      "contentIndex": 1
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "Both "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "answers "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "received."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_end",
+      "contentIndex": 0,
+      "content": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_end",
+      "contentIndex": 1,
+      "content": "Both answers received."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": "I am thinking about it.",
+        "thinkingSignature": "reasoning_content"
+       },
+       {
+        "type": "text",
+        "text": "Both answers received."
+       }
+      ],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 1200,
+       "output": 20,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "reasoning": 0,
+       "totalTokens": 1220,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0,
+        "totalFromProvider": false
+       }
+      },
+      "stopReason": "stop",
+      "timestamp": 1798002825552,
+      "responseId": "chatcmpl-73a0310a",
+      "rawStopReason": "stop",
+      "durationMs": 47,
+      "thinkingLevel": "medium"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "agent_settled",
+     "aborted": false
+    }
+   }
+  ],
+  "WAVE2_A_STEER": [
+   {
+    "reply": {
+     "disposition": "started"
+    }
+   },
+   {
+    "event": {
+     "type": "agent_start"
+    }
+   },
+   {
+    "event": {
+     "type": "turn_start"
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "WAVE2_A_STEER"
+       }
+      ],
+      "timestamp": 1798002825814
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "WAVE2_A_STEER"
+       }
+      ],
+      "timestamp": 1798002825814
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "assistant",
+      "content": [],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "totalTokens": 0,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+       }
+      },
+      "stopReason": "pending",
+      "timestamp": 1798002825820
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_start",
+      "contentIndex": 0
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_delta",
+      "contentIndex": 0,
+      "delta": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_start",
+      "contentIndex": 1
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "Working "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "on "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "it "
+     }
+    }
+   },
+   {
+    "wait": "steer"
+   },
+   {
+    "event": {
+     "type": "queue_update",
+     "steering": [
+      "ADDED_WORDS for you"
+     ],
+     "followUp": []
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "slowly. Working on it slowly. Working on it slowly. Working "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "on it slowly. Working on it slowly. Working on it "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "slowly. Working on it slowly. Working on it slowly. "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_end",
+      "contentIndex": 0,
+      "content": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_end",
+      "contentIndex": 1,
+      "content": "Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": "I am thinking about it.",
+        "thinkingSignature": "reasoning_content"
+       },
+       {
+        "type": "text",
+        "text": "Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. "
+       }
+      ],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 1200,
+       "output": 20,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "reasoning": 0,
+       "totalTokens": 1220,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0,
+        "totalFromProvider": false
+       }
+      },
+      "stopReason": "stop",
+      "timestamp": 1798002825820,
+      "responseId": "chatcmpl-3b1d5b54",
+      "rawStopReason": "stop",
+      "durationMs": 5208,
+      "thinkingLevel": "medium"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "turn_start"
+    }
+   },
+   {
+    "event": {
+     "type": "queue_update",
+     "steering": [],
+     "followUp": []
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "ADDED_WORDS for you"
+       }
+      ],
+      "timestamp": 1798002826176
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "ADDED_WORDS for you"
+       }
+      ],
+      "timestamp": 1798002826176
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "assistant",
+      "content": [],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "totalTokens": 0,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+       }
+      },
+      "stopReason": "pending",
+      "timestamp": 1798002831031
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_start",
+      "contentIndex": 0
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_delta",
+      "contentIndex": 0,
+      "delta": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_start",
+      "contentIndex": 1
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "The added "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "words arrived."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_end",
+      "contentIndex": 0,
+      "content": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_end",
+      "contentIndex": 1,
+      "content": "The added words arrived."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": "I am thinking about it.",
+        "thinkingSignature": "reasoning_content"
+       },
+       {
+        "type": "text",
+        "text": "The added words arrived."
+       }
+      ],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 1200,
+       "output": 20,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "reasoning": 0,
+       "totalTokens": 1220,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0,
+        "totalFromProvider": false
+       }
+      },
+      "stopReason": "stop",
+      "timestamp": 1798002831031,
+      "responseId": "chatcmpl-9e279735",
+      "rawStopReason": "stop",
+      "durationMs": 61,
+      "thinkingLevel": "medium"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "agent_settled",
+     "aborted": false
+    }
+   }
+  ],
+  "Count": [
+   {
+    "reply": {
+     "disposition": "started"
+    }
+   },
+   {
+    "event": {
+     "type": "agent_start"
+    }
+   },
+   {
+    "event": {
+     "type": "turn_start"
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Count from one to thirty"
+       }
+      ],
+      "timestamp": 1798002831346
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Count from one to thirty"
+       }
+      ],
+      "timestamp": 1798002831346
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "assistant",
+      "content": [],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "totalTokens": 0,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+       }
+      },
+      "stopReason": "pending",
+      "timestamp": 1798002831352
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_start",
+      "contentIndex": 0
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_delta",
+      "contentIndex": 0,
+      "delta": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_start",
+      "contentIndex": 1
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "One, "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "two, "
+     }
+    }
+   },
+   {
+    "wait": "abort"
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_end",
+      "contentIndex": 0,
+      "content": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_end",
+      "contentIndex": 1,
+      "content": "One, two, "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": "I am thinking about it.",
+        "thinkingSignature": "reasoning_content"
+       },
+       {
+        "type": "text",
+        "text": "One, two, "
+       }
+      ],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "totalTokens": 0,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+       }
+      },
+      "stopReason": "aborted",
+      "timestamp": 1798002831352,
+      "responseId": "chatcmpl-5d22e148",
+      "errorMessage": "Request was aborted",
+      "durationMs": 244,
+      "thinkingLevel": "medium"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "agent_settled",
+     "aborted": true
+    }
+   }
+  ],
+  "Hello": [
+   {
+    "reply": {
+     "disposition": "started"
+    }
+   },
+   {
+    "event": {
+     "type": "agent_start"
+    }
+   },
+   {
+    "event": {
+     "type": "turn_start"
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Hello again"
+       }
+      ],
+      "timestamp": 1798002832690
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Hello again"
+       }
+      ],
+      "timestamp": 1798002832690
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_start",
+     "message": {
+      "role": "assistant",
+      "content": [],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "totalTokens": 0,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+       }
+      },
+      "stopReason": "pending",
+      "timestamp": 1798002832695
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_start",
+      "contentIndex": 0
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_delta",
+      "contentIndex": 0,
+      "delta": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_start",
+      "contentIndex": 1
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "Here is "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "a short "
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_delta",
+      "contentIndex": 1,
+      "delta": "answer."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "thinking_end",
+      "contentIndex": 0,
+      "content": "I am thinking about it."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_update",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "assistantMessageEvent": {
+      "type": "text_end",
+      "contentIndex": 1,
+      "content": "Here is a short answer."
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "message_end",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "thinking",
+        "thinking": "I am thinking about it.",
+        "thinkingSignature": "reasoning_content"
+       },
+       {
+        "type": "text",
+        "text": "Here is a short answer."
+       }
+      ],
+      "api": "openai-completions",
+      "provider": "fake",
+      "model": "fake-1",
+      "usage": {
+       "input": 1200,
+       "output": 20,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "reasoning": 0,
+       "totalTokens": 1220,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0,
+        "totalFromProvider": false
+       }
+      },
+      "stopReason": "stop",
+      "timestamp": 1798002832695,
+      "responseId": "chatcmpl-f9b686ae",
+      "rawStopReason": "stop",
+      "durationMs": 81,
+      "thinkingLevel": "medium"
+     }
+    }
+   },
+   {
+    "event": {
+     "type": "agent_settled",
+     "aborted": false
+    }
+   }
+  ]
+ },
+ "header": [
+  {
+   "type": "session",
+   "version": 3,
+   "id": "{session}",
+   "timestamp": "2026-12-23T05:13:43.885Z",
+   "cwd": "{cwd}"
+  },
+  {
+   "type": "model_change",
+   "id": "c098a8d0",
+   "parentId": null,
+   "timestamp": "2026-12-23T05:13:43.909Z",
+   "provider": "fake",
+   "modelId": "fake-1"
+  },
+  {
+   "type": "thinking_level_change",
+   "id": "80f33816",
+   "parentId": "c098a8d0",
+   "timestamp": "2026-12-23T05:13:43.909Z",
+   "thinkingLevel": "medium"
+  },
+  {
+   "type": "message",
+   "id": "fc21edb0",
+   "parentId": "80f33816",
+   "timestamp": "2026-12-23T05:13:43.915Z",
+   "message": {
+    "role": "system",
+    "content": "",
+    "timestamp": 1798002823914,
+    "toolsAdded": [
+     {
+      "name": "read",
+      "description": "Read the contents of a file. Supports text files and images (jpg, png, gif, webp, bmp). Images are sent as attachments. For text files, output is truncated to 2000 lines or 50KB (whichever is hit first). Use offset/limit for large files. When you need the full file, continue with offset until complete.",
+      "parameters": {
+       "type": "object",
+       "required": [
+        "path"
+       ],
+       "properties": {
+        "path": {
+         "type": "string",
+         "description": "Path to the file to read (relative or absolute)"
+        },
+        "offset": {
+         "type": "number",
+         "description": "Line number to start reading from (1-indexed)"
+        },
+        "limit": {
+         "type": "number",
+         "description": "Maximum number of lines to read"
+        }
+       }
+      },
+      "constrainedSampling": {
+       "type": "json_schema",
+       "strict": "prefer"
+      }
+     },
+     {
+      "name": "bash",
+      "description": "Execute a bash command in the current working directory. Returns stdout and stderr. Output is truncated to last 2000 lines or 50KB (whichever is hit first). If truncated, full output is saved to a temp file. Optionally provide a timeout in seconds.",
+      "parameters": {
+       "type": "object",
+       "required": [
+        "command"
+       ],
+       "properties": {
+        "command": {
+         "type": "string",
+         "description": "Shell command to execute"
+        },
+        "timeout": {
+         "type": "number",
+         "description": "Timeout in seconds (optional, no default timeout)"
+        }
+       }
+      },
+      "constrainedSampling": {
+       "type": "json_schema",
+       "strict": "prefer"
+      }
+     },
+     {
+      "name": "edit",
+      "description": "Edit a single file using exact text replacement. Every edits[].oldText must match a unique, non-overlapping region of the original file. If two changes affect the same block or nearby lines, merge them into one edit instead of emitting overlapping edits. Do not include large unchanged regions just to connect distant changes.",
+      "parameters": {
+       "type": "object",
+       "required": [
+        "path",
+        "edits"
+       ],
+       "properties": {
+        "path": {
+         "type": "string",
+         "description": "Path to the file to edit (relative or absolute)"
+        },
+        "edits": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "required": [
+           "oldText",
+           "newText"
+          ],
+          "properties": {
+           "oldText": {
+            "type": "string",
+            "description": "Exact text for one targeted replacement. It must be unique in the original file and must not overlap with any other edits[].oldText in the same call."
+           },
+           "newText": {
+            "type": "string",
+            "description": "Replacement text for this targeted edit."
+           }
+          }
+         },
+         "description": "One or more targeted replacements. Each edit is matched against the original file, not incrementally. Do not include overlapping or nested edits. If two changes touch the same block or nearby lines, merge them into one edit instead."
+        }
+       }
+      },
+      "constrainedSampling": {
+       "type": "json_schema",
+       "strict": "prefer"
+      }
+     },
+     {
+      "name": "write",
+      "description": "Write content to a file. Creates the file if it doesn't exist, overwrites if it does. Automatically creates parent directories.",
+      "parameters": {
+       "type": "object",
+       "required": [
+        "path",
+        "content"
+       ],
+       "properties": {
+        "path": {
+         "type": "string",
+         "description": "Path to the file to write (relative or absolute)"
+        },
+        "content": {
+         "type": "string",
+         "description": "Content to write to the file"
+        }
+       }
+      },
+      "constrainedSampling": {
+       "type": "json_schema",
+       "strict": "prefer"
+      }
+     },
+     {
+      "name": "question",
+      "description": "Ask the user",
+      "parameters": {
+       "type": "object",
+       "required": [
+        "questions"
+       ],
+       "properties": {
+        "questions": {
+         "type": "array",
+         "items": {
+          "type": "object"
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "journal": {
+  "WAVE2_A_FILE_CHANGE": [
+   {
+    "type": "message",
+    "id": "f31a4c62",
+    "parentId": "fc21edb0",
+    "timestamp": "2026-12-23T05:13:43.915Z",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "WAVE2_A_FILE_CHANGE"
+      }
+     ],
+     "timestamp": 1798002823914
+    }
+   },
+   {
+    "type": "message",
+    "id": "bf1b4419",
+    "parentId": "f31a4c62",
+    "timestamp": "2026-12-23T05:13:43.937Z",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "I am thinking about it.",
+       "thinkingSignature": "reasoning_content"
+      },
+      {
+       "type": "toolCall",
+       "id": "call_07784b60",
+       "name": "write",
+       "arguments": {
+        "path": "{cwd}/notes.md",
+        "content": "A line the agent added.\n"
+       }
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "fake",
+     "model": "fake-1",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "toolUse",
+     "timestamp": 1798002823923,
+     "responseId": "chatcmpl-018b521e",
+     "rawStopReason": "tool_calls",
+     "durationMs": 14,
+     "thinkingLevel": "medium"
+    }
+   },
+   {
+    "type": "message",
+    "id": "357973fc",
+    "parentId": "bf1b4419",
+    "timestamp": "2026-12-23T05:13:43.939Z",
+    "message": {
+     "role": "toolResult",
+     "toolCallId": "call_07784b60",
+     "toolName": "write",
+     "content": [
+      {
+       "type": "text",
+       "text": "Successfully wrote to {cwd}/notes.md"
+      }
+     ],
+     "isError": false,
+     "durationMs": 1,
+     "timestamp": 1798002823939
+    }
+   },
+   {
+    "type": "message",
+    "id": "c7768f9f",
+    "parentId": "357973fc",
+    "timestamp": "2026-12-23T05:13:44.009Z",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "I am thinking about it.",
+       "thinkingSignature": "reasoning_content"
+      },
+      {
+       "type": "text",
+       "text": "Added a line to notes.md."
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "fake",
+     "model": "fake-1",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "stop",
+     "timestamp": 1798002823940,
+     "responseId": "chatcmpl-2099d815",
+     "rawStopReason": "stop",
+     "durationMs": 69,
+     "thinkingLevel": "medium"
+    }
+   }
+  ],
+  "WAVE2_A_FILE_APPROVAL": [
+   {
+    "type": "message",
+    "id": "ab72f1e6",
+    "parentId": "c7768f9f",
+    "timestamp": "2026-12-23T05:13:44.224Z",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "WAVE2_A_FILE_APPROVAL"
+      }
+     ],
+     "timestamp": 1798002824223
+    }
+   },
+   {
+    "type": "message",
+    "id": "2ec7298f",
+    "parentId": "ab72f1e6",
+    "timestamp": "2026-12-23T05:13:44.242Z",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "I am thinking about it.",
+       "thinkingSignature": "reasoning_content"
+      },
+      {
+       "type": "toolCall",
+       "id": "call_e52e6acf",
+       "name": "write",
+       "arguments": {
+        "path": "{cwd}/asked.md",
+        "content": "A line the agent asked about.\n"
+       }
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "fake",
+     "model": "fake-1",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "toolUse",
+     "timestamp": 1798002824228,
+     "responseId": "chatcmpl-35169f0c",
+     "rawStopReason": "tool_calls",
+     "durationMs": 13,
+     "thinkingLevel": "medium"
+    }
+   },
+   {
+    "type": "message",
+    "id": "de580a74",
+    "parentId": "2ec7298f",
+    "timestamp": "2026-12-23T05:13:44.244Z",
+    "message": {
+     "role": "toolResult",
+     "toolCallId": "call_e52e6acf",
+     "toolName": "write",
+     "content": [
+      {
+       "type": "text",
+       "text": "Successfully wrote to {cwd}/asked.md"
+      }
+     ],
+     "isError": false,
+     "durationMs": 1,
+     "timestamp": 1798002824244
+    }
+   },
+   {
+    "type": "message",
+    "id": "ec60b963",
+    "parentId": "de580a74",
+    "timestamp": "2026-12-23T05:13:44.259Z",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "I am thinking about it.",
+       "thinkingSignature": "reasoning_content"
+      },
+      {
+       "type": "text",
+       "text": "Done."
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "fake",
+     "model": "fake-1",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "stop",
+     "timestamp": 1798002824245,
+     "responseId": "chatcmpl-689ae39d",
+     "rawStopReason": "stop",
+     "durationMs": 15,
+     "thinkingLevel": "medium"
+    }
+   }
+  ],
+  "Run": [
+   {
+    "type": "message",
+    "id": "f32b66ba",
+    "parentId": "ec60b963",
+    "timestamp": "2026-12-23T05:13:44.425Z",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "Run `rm -rf ./gone`"
+      }
+     ],
+     "timestamp": 1798002824424
+    }
+   },
+   {
+    "type": "message",
+    "id": "52702153",
+    "parentId": "f32b66ba",
+    "timestamp": "2026-12-23T05:13:44.443Z",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "I am thinking about it.",
+       "thinkingSignature": "reasoning_content"
+      },
+      {
+       "type": "toolCall",
+       "id": "call_d830a7a6",
+       "name": "bash",
+       "arguments": {
+        "command": "rm -rf ./gone"
+       }
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "fake",
+     "model": "fake-1",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "toolUse",
+     "timestamp": 1798002824430,
+     "responseId": "chatcmpl-ca8936b1",
+     "rawStopReason": "tool_calls",
+     "durationMs": 13,
+     "thinkingLevel": "medium"
+    }
+   },
+   {
+    "type": "message",
+    "id": "375ed2a8",
+    "parentId": "52702153",
+    "timestamp": "2026-12-23T05:13:44.451Z",
+    "message": {
+     "role": "toolResult",
+     "toolCallId": "call_d830a7a6",
+     "toolName": "bash",
+     "content": [
+      {
+       "type": "text",
+       "text": "(no output)"
+      }
+     ],
+     "isError": false,
+     "durationMs": 6,
+     "timestamp": 1798002824451
+    }
+   },
+   {
+    "type": "message",
+    "id": "7e1607f4",
+    "parentId": "375ed2a8",
+    "timestamp": "2026-12-23T05:13:44.468Z",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "I am thinking about it.",
+       "thinkingSignature": "reasoning_content"
+      },
+      {
+       "type": "text",
+       "text": "Done."
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "fake",
+     "model": "fake-1",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "stop",
+     "timestamp": 1798002824452,
+     "responseId": "chatcmpl-ab68a3c9",
+     "rawStopReason": "stop",
+     "durationMs": 17,
+     "thinkingLevel": "medium"
+    }
+   }
+  ],
+  "WAVE2_A_COMMAND_OUTPUT": [
+   {
+    "type": "message",
+    "id": "3d1b6a51",
+    "parentId": "7e1607f4",
+    "timestamp": "2026-12-23T05:13:44.740Z",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "WAVE2_A_COMMAND_OUTPUT"
+      }
+     ],
+     "timestamp": 1798002824739
+    }
+   },
+   {
+    "type": "message",
+    "id": "70e3b637",
+    "parentId": "3d1b6a51",
+    "timestamp": "2026-12-23T05:13:44.759Z",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "I am thinking about it.",
+       "thinkingSignature": "reasoning_content"
+      },
+      {
+       "type": "toolCall",
+       "id": "call_51aae6d7",
+       "name": "bash",
+       "arguments": {
+        "command": "ls notes"
+       }
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "fake",
+     "model": "fake-1",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "toolUse",
+     "timestamp": 1798002824744,
+     "responseId": "chatcmpl-d04a1642",
+     "rawStopReason": "tool_calls",
+     "durationMs": 15,
+     "thinkingLevel": "medium"
+    }
+   },
+   {
+    "type": "message",
+    "id": "1cfd0c70",
+    "parentId": "70e3b637",
+    "timestamp": "2026-12-23T05:13:44.767Z",
+    "message": {
+     "role": "toolResult",
+     "toolCallId": "call_51aae6d7",
+     "toolName": "bash",
+     "content": [
+      {
+       "type": "text",
+       "text": "first.md\nsecond.md\nthird.md\n"
+      }
+     ],
+     "isError": false,
+     "durationMs": 7,
+     "timestamp": 1798002824767
+    }
+   },
+   {
+    "type": "message",
+    "id": "dff4b1a2",
+    "parentId": "1cfd0c70",
+    "timestamp": "2026-12-23T05:13:44.800Z",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "I am thinking about it.",
+       "thinkingSignature": "reasoning_content"
+      },
+      {
+       "type": "text",
+       "text": "Three notes."
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "fake",
+     "model": "fake-1",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "stop",
+     "timestamp": 1798002824768,
+     "responseId": "chatcmpl-8db33907",
+     "rawStopReason": "stop",
+     "durationMs": 32,
+     "thinkingLevel": "medium"
+    }
+   }
+  ],
+  "WAVE2_AN_ORDER": [
+   {
+    "type": "message",
+    "id": "9af6f194",
+    "parentId": "dff4b1a2",
+    "timestamp": "2026-12-23T05:13:45.042Z",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "WAVE2_AN_ORDER"
+      }
+     ],
+     "timestamp": 1798002825041
+    }
+   },
+   {
+    "type": "message",
+    "id": "5751a143",
+    "parentId": "9af6f194",
+    "timestamp": "2026-12-23T05:13:45.117Z",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "I am thinking about it.",
+       "thinkingSignature": "reasoning_content"
+      },
+      {
+       "type": "text",
+       "text": "Let me look first."
+      },
+      {
+       "type": "toolCall",
+       "id": "call_9f9ef179",
+       "name": "bash",
+       "arguments": {
+        "command": "ls notes"
+       }
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "fake",
+     "model": "fake-1",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "toolUse",
+     "timestamp": 1798002825046,
+     "responseId": "chatcmpl-8aa09d62",
+     "rawStopReason": "tool_calls",
+     "durationMs": 70,
+     "thinkingLevel": "medium"
+    }
+   },
+   {
+    "type": "message",
+    "id": "b9c3dd0e",
+    "parentId": "5751a143",
+    "timestamp": "2026-12-23T05:13:45.125Z",
+    "message": {
+     "role": "toolResult",
+     "toolCallId": "call_9f9ef179",
+     "toolName": "bash",
+     "content": [
+      {
+       "type": "text",
+       "text": "first.md\nsecond.md\nthird.md\n"
+      }
+     ],
+     "isError": false,
+     "durationMs": 7,
+     "timestamp": 1798002825125
+    }
+   },
+   {
+    "type": "message",
+    "id": "d845d07a",
+    "parentId": "b9c3dd0e",
+    "timestamp": "2026-12-23T05:13:45.199Z",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "I am thinking about it.",
+       "thinkingSignature": "reasoning_content"
+      },
+      {
+       "type": "text",
+       "text": "And three notes it is."
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "fake",
+     "model": "fake-1",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "stop",
+     "timestamp": 1798002825126,
+     "responseId": "chatcmpl-cc1acf28",
+     "rawStopReason": "stop",
+     "durationMs": 73,
+     "thinkingLevel": "medium"
+    }
+   }
+  ],
+  "WAVE2_A_QUESTION": [
+   {
+    "type": "message",
+    "id": "d6861925",
+    "parentId": "d845d07a",
+    "timestamp": "2026-12-23T05:13:45.457Z",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "WAVE2_A_QUESTION"
+      }
+     ],
+     "timestamp": 1798002825456
+    }
+   },
+   {
+    "type": "message",
+    "id": "b44aed21",
+    "parentId": "d6861925",
+    "timestamp": "2026-12-23T05:13:45.476Z",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "I am thinking about it.",
+       "thinkingSignature": "reasoning_content"
+      },
+      {
+       "type": "toolCall",
+       "id": "call_d9950501",
+       "name": "question",
+       "arguments": {
+        "questions": [
+         {
+          "question": "How should the notes be delivered?",
+          "header": "Delivery",
+          "options": [
+           {
+            "label": "Summary",
+            "description": "Send the short version"
+           },
+           {
+            "label": "Transcript",
+            "description": "Send the full text"
+           }
+          ]
+         },
+         {
+          "question": "What heading should the notes use?",
+          "header": "Heading",
+          "options": []
+         }
+        ]
+       }
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "fake",
+     "model": "fake-1",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "toolUse",
+     "timestamp": 1798002825462,
+     "responseId": "chatcmpl-a09a10cc",
+     "rawStopReason": "tool_calls",
+     "durationMs": 14,
+     "thinkingLevel": "medium"
+    }
+   },
+   {
+    "type": "message",
+    "id": "f56e3dc8",
+    "parentId": "b44aed21",
+    "timestamp": "2026-12-23T05:13:45.550Z",
+    "message": {
+     "role": "toolResult",
+     "toolCallId": "call_d9950501",
+     "toolName": "question",
+     "content": [
+      {
+       "type": "text",
+       "text": "[\"Summary\",\"Meeting notes\"]"
+      }
+     ],
+     "details": {},
+     "isError": false,
+     "durationMs": 73,
+     "timestamp": 1798002825550
+    }
+   },
+   {
+    "type": "message",
+    "id": "3e6d6e41",
+    "parentId": "f56e3dc8",
+    "timestamp": "2026-12-23T05:13:45.599Z",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "I am thinking about it.",
+       "thinkingSignature": "reasoning_content"
+      },
+      {
+       "type": "text",
+       "text": "Both answers received."
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "fake",
+     "model": "fake-1",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "stop",
+     "timestamp": 1798002825552,
+     "responseId": "chatcmpl-73a0310a",
+     "rawStopReason": "stop",
+     "durationMs": 47,
+     "thinkingLevel": "medium"
+    }
+   }
+  ],
+  "WAVE2_A_STEER": [
+   {
+    "type": "message",
+    "id": "a5ab69d7",
+    "parentId": "3e6d6e41",
+    "timestamp": "2026-12-23T05:13:45.815Z",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "WAVE2_A_STEER"
+      }
+     ],
+     "timestamp": 1798002825814
+    }
+   },
+   {
+    "type": "message",
+    "id": "fef37a90",
+    "parentId": "a5ab69d7",
+    "timestamp": "2026-12-23T05:13:51.028Z",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "I am thinking about it.",
+       "thinkingSignature": "reasoning_content"
+      },
+      {
+       "type": "text",
+       "text": "Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. Working on it slowly. "
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "fake",
+     "model": "fake-1",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "stop",
+     "timestamp": 1798002825820,
+     "responseId": "chatcmpl-3b1d5b54",
+     "rawStopReason": "stop",
+     "durationMs": 5208,
+     "thinkingLevel": "medium"
+    }
+   },
+   {
+    "type": "message",
+    "id": "12f6c486",
+    "parentId": "fef37a90",
+    "timestamp": "2026-12-23T05:13:51.030Z",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "ADDED_WORDS for you"
+      }
+     ],
+     "timestamp": 1798002826176
+    }
+   },
+   {
+    "type": "message",
+    "id": "fd32d042",
+    "parentId": "12f6c486",
+    "timestamp": "2026-12-23T05:13:51.091Z",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "I am thinking about it.",
+       "thinkingSignature": "reasoning_content"
+      },
+      {
+       "type": "text",
+       "text": "The added words arrived."
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "fake",
+     "model": "fake-1",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "stop",
+     "timestamp": 1798002831031,
+     "responseId": "chatcmpl-9e279735",
+     "rawStopReason": "stop",
+     "durationMs": 61,
+     "thinkingLevel": "medium"
+    }
+   }
+  ],
+  "Count": [
+   {
+    "type": "message",
+    "id": "cf56ecb9",
+    "parentId": "fd32d042",
+    "timestamp": "2026-12-23T05:13:51.347Z",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "Count from one to thirty"
+      }
+     ],
+     "timestamp": 1798002831346
+    }
+   },
+   {
+    "type": "message",
+    "id": "4dd7516b",
+    "parentId": "cf56ecb9",
+    "timestamp": "2026-12-23T05:13:51.597Z",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "I am thinking about it.",
+       "thinkingSignature": "reasoning_content"
+      },
+      {
+       "type": "text",
+       "text": "One, two, "
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "fake",
+     "model": "fake-1",
+     "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0
+      }
+     },
+     "stopReason": "aborted",
+     "timestamp": 1798002831352,
+     "responseId": "chatcmpl-5d22e148",
+     "errorMessage": "Request was aborted",
+     "durationMs": 244,
+     "thinkingLevel": "medium"
+    }
+   }
+  ],
+  "Hello": [
+   {
+    "type": "message",
+    "id": "2715f103",
+    "parentId": "4dd7516b",
+    "timestamp": "2026-12-23T05:13:52.691Z",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "Hello again"
+      }
+     ],
+     "timestamp": 1798002832690
+    }
+   },
+   {
+    "type": "message",
+    "id": "d058b8b0",
+    "parentId": "2715f103",
+    "timestamp": "2026-12-23T05:13:52.777Z",
+    "message": {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "I am thinking about it.",
+       "thinkingSignature": "reasoning_content"
+      },
+      {
+       "type": "text",
+       "text": "Here is a short answer."
+      }
+     ],
+     "api": "openai-completions",
+     "provider": "fake",
+     "model": "fake-1",
+     "usage": {
+      "input": 1200,
+      "output": 20,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 1220,
+      "cost": {
+       "input": 0,
+       "output": 0,
+       "cacheRead": 0,
+       "cacheWrite": 0,
+       "total": 0,
+       "totalFromProvider": false
+      }
+     },
+     "stopReason": "stop",
+     "timestamp": 1798002832695,
+     "responseId": "chatcmpl-f9b686ae",
+     "rawStopReason": "stop",
+     "durationMs": 81,
+     "thinkingLevel": "medium"
+    }
+   }
+  ]
+ }
+}

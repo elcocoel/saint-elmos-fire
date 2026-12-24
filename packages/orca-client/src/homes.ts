@@ -19,9 +19,11 @@ export type HomeSection = Readonly<{
   icon: string;
   headerIcon?: string;
   view: string;
-  openOnPick?: true;
+  /** The app's search: the chat panel, its filter ready to type in. */
+  filter?: true;
   unavailable?: string;
-  placement?: 'project-header' | 'project-footer' | 'right';
+  /** Where the page belongs: the left strip unless it says otherwise. */
+  placement?: 'top' | 'left' | 'project-header' | 'project-footer' | 'right' | 'settings';
   scope?: 'folder' | 'source-control' | 'git' | 'ssh';
   setting?: Readonly<{ key: string; default: boolean }>;
   railVisible?: boolean;
@@ -200,6 +202,19 @@ export function useAppOfChat(id: string | null): { name: string; connected: bool
   if (!id || !loaded) return null;
   const app = homeOfId(id) ?? ORCA_HOME;
   return { name: appNameOf(id), connected: homes.some((home) => home.id === app && home.state === 'connected') };
+}
+
+/** Why a chat can't "Continue in terminal", in one sentence; null when it can. Orca does it, and only for its own
+ *  chats: another app's chat never can, and Orca's own not while Orca isn't there (the app row's own reason). */
+export function noTerminalReason(id: string, homes: readonly Home[]): string | null {
+  if ((homeOfId(id) ?? ORCA_HOME) !== ORCA_HOME) return 'Continue in terminal works only in Orca’s own chats.';
+  const orca = homes.find((home) => home.id === ORCA_HOME);
+  return !orca || orca.state === 'connected' ? null : orca.reason || 'Orca isn’t connected.';
+}
+
+/** The same, as the apps stand now. */
+export function useNoTerminalReason(id: string): string | null {
+  return noTerminalReason(id, useHomes().homes);
 }
 
 let shownApps: readonly string[] = [];

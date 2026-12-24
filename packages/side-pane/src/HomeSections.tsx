@@ -5,13 +5,16 @@ import { Archive, Bell, BookOpen, Brain, CalendarDots, ChartPieSlice, ChatCircle
   Lightning, Link, List, ListChecks, MagnifyingGlass, PaperPlaneTilt, Plugs, PuzzlePiece, Shapes, ShieldCheck,
   SquaresFour, TerminalWindow, TreeStructure, Vault, Wrench, type Icon } from '@phosphor-icons/react';
 import sectionIconPaths from './section-icon-paths.json';
+import { PanelHead } from './PanelHead';
 import { PanelBody, PanelSurface } from './panel-parts';
+import { SurfaceHead } from '@elmo/ui/SurfaceHead';
 import { Tooltip, type TooltipSide } from '@elmo/ui/Tooltip';
 import type { TreeChat, TreeWorkspace } from '@elmo/orca-client/orca-tree';
 import type { Home, HomeSection } from '@elmo/orca-client/homes';
 import { memo, useCallback, useRef, type ComponentType } from 'react';
 import type { ListEntity, WorkspaceLocation } from './list-with-details';
 import type { TerminalPaneTarget } from './TerminalPane';
+import type { SettingsDescription } from './settings-form';
 
 export const WORKSPACE_TREE_VIEW = 'workspace-tree';
 
@@ -24,12 +27,16 @@ export type HomeSectionViewProps = {
   workspaceLocations?: readonly WorkspaceLocation[];
   refreshSectionTree?: () => void | Promise<void>;
   centerDetail?: HTMLDivElement | null;
+  /** The section fills the main area as a page: it draws its own head and details there. */
+  page?: boolean;
   keyboardAction?: { id: string; handled: () => void };
   projectName?: string;
   chatId?: string | null;
   homeChats?: readonly Pick<TreeChat, 'sessionId' | 'title' | 'selectable'>[];
   onOpenChat: (sessionId: string) => void;
   onOpenTerminal?: (target: TerminalPaneTarget) => void;
+  /** A file on this machine, by its whole path, in the window's file viewer. */
+  onOpenFile?: (path: string) => void;
   onOpenSettings?: (destination: string) => void;
   onCloseSection?: () => void;
   onActivateWorkspace: (workspaceId: string) => void;
@@ -50,7 +57,10 @@ export function sectionVisible(section: HomeSection, workspace: Pick<TreeWorkspa
     default: return true;
   }
 }
-type SectionView = ComponentType<HomeSectionViewProps> & { ownsHeader?: true; centerDetail?: true; centerSurface?: true };
+/** `page`: the section opens as a page over the chats, the panel staying as it is (SectionPage.tsx). `form`: it is only
+ *  settings, so Settings draws it from this description as it draws the app's own settings. */
+type SectionView = ComponentType<HomeSectionViewProps> & { ownsHeader?: true; centerDetail?: true; centerSurface?: true; page?: true;
+  form?: SettingsDescription };
 type SectionComponents = Readonly<Partial<Record<string, SectionView>>>;
 export type HomeSectionViews = Readonly<Partial<Record<string, SectionComponents>>>;
 
@@ -169,7 +179,7 @@ export const UnavailableHomeSection: SectionView = ({ section }) => {
   return <p className="fm-world-note">{section.unavailable}</p>;
 };
 
-type SectionHostProps = HomeSectionViewProps & { view: SectionView };
+export type SectionHostProps = HomeSectionViewProps & { view: SectionView };
 
 export function HomeSectionBody({ view: View, ...props }: SectionHostProps) {
   return <PanelBody ownsHeader={View.ownsHeader}><View {...props} /></PanelBody>;
@@ -178,8 +188,9 @@ export function HomeSectionBody({ view: View, ...props }: SectionHostProps) {
 export function HomeSectionHost({ contextual, ...props }: SectionHostProps & { contextual?: boolean }) {
   const { home, section } = props;
   return (
-    <PanelSurface contextual={contextual} label={`${home.name} · ${section.label}`} home={home.id} section={section.id}
-      title={props.view.ownsHeader ? undefined : section.label} icon={<SectionGlyph icon={section.headerIcon ?? section.icon} />}>
+    <PanelSurface contextual={contextual} label={`${home.name} · ${section.label}`} home={home.id} section={section.id}>
+      {!props.view.ownsHeader && <PanelHead home={home} title={section.label}
+        own={<SurfaceHead icon={<SectionGlyph icon={section.headerIcon ?? section.icon} />} title={section.label} />} />}
       <HomeSectionBody {...props} />
     </PanelSurface>
   );

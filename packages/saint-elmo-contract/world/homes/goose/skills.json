@@ -1,0 +1,81 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1,
+  "home": "goose",
+  "section": "skills",
+  "kind": "list-with-details",
+  "families": [
+    "chats"
+  ],
+  "source": "https://github.com/aaif-goose/goose/blob/v1.64.0/ui/desktop/src/components/skills/SkillsView.tsx",
+  "header": {
+    "title": "Skills",
+    "search": {
+      "label": "Find a skill",
+      "fields": [
+        "name",
+        "description"
+      ]
+    }
+  },
+  "collections": [
+    {
+      "id": "skills",
+      "family": "chats",
+      "entity": "agentSkill",
+      "scope": "workspace",
+      "row": {
+        "title": "name",
+        "titleMark": true,
+        "fallback": "Skill",
+        "excerpt": "description",
+        "meta": [
+          {
+            "field": "origin",
+            "format": "text",
+            "label": "Source"
+          }
+        ]
+      }
+    }
+  ],
+  "detail": {
+    "placement": "center",
+    "fields": [
+      {
+        "field": "origin",
+        "format": "text",
+        "label": "Source"
+      },
+      {
+        "field": "path",
+        "format": "mark",
+        "label": "Folder"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "description",
+        "label": "Description",
+        "kind": "text",
+        "field": "description"
+      },
+      {
+        "id": "content",
+        "label": "SKILL.md",
+        "kind": "text",
+        "field": "content",
+        "mark": true
+      }
+    ]
+  },
+  "actions": [],
+  "states": {
+    "empty": "No skills found.",
+    "noMatches": "No matching skills.",
+    "loading": "Loading skills…",
+    "unavailable": "Goose could not load its skills.",
+    "previewEmpty": "No skill details.",
+    "actionFailed": "Goose could not load this skill."
+  }
+}

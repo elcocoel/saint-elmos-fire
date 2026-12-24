@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from fire_engine import connection_features
 from fire_engine.connections import AVAILABLE, LIBRARY_DIR, SHIPPED, Library, Shipped
 from fire_engine.homes.supervisor import Homes
 
@@ -212,8 +213,8 @@ def test_the_shipped_codex_bridge_starts_against_a_fake_codex_and_answers(root):
             _with_env(root, "codex", FAKE_LOG=str(fake_log), HOME=str(root))
             await _until(lambda: homes.connected("codex"), 60, "Codex connected")
             row = {h["id"]: h for h in homes.listing()}["codex"]
-            features = json.loads((LIBRARY_DIR / "codex" / "features.json").read_text())
-            assert set(features) <= set(row["switchedOn"]), "what its bridge declares is on"
+            features = connection_features.load(LIBRARY_DIR / "codex" / "features.json")
+            assert set(connection_features.offers(features)["capabilities"]) <= set(row["switchedOn"]), "what its bridge declares is on"
             assert "reveal" in row["notOffered"]
             await _until(lambda: "codex~thread-from-the-app" in _chats(homes, "codex"), 20, "the app's own chat")
             assert _chats(homes, "codex") == ["codex~thread-from-the-app"], "the person's own chats only"
@@ -319,7 +320,8 @@ def test_a_codex_chat_held_by_another_program_says_so_in_codexs_words(root):
     asyncio.run(asyncio.wait_for(run(), 120))
 
 
-def test_codex_chats_start_on_the_users_own_codex_model_and_effort(root):
+@pytest.mark.parametrize("model", ["fake-small", "from-my-own-provider"])  # Codex lists only its own
+def test_codex_chats_start_on_the_users_own_codex_model_and_effort(root, model):
     """As Codex itself: the config's model and reasoning effort, not the model list's default or a fixed 'low'."""
     from fire_engine.homes.chat import HomesChat
 
@@ -332,7 +334,7 @@ def test_codex_chats_start_on_the_users_own_codex_model_and_effort(root):
         try:
             assert library.connect("codex")[0] == 200
             _with_env(root, "codex", FAKE_LOG=str(fake_log), HOME=str(root),
-                      FAKE_CODEX_CONFIG=json.dumps({"model": "fake-small", "model_reasoning_effort": "high"}))
+                      FAKE_CODEX_CONFIG=json.dumps({"model": model, "model_reasoning_effort": "high"}))
             await _until(lambda: homes.connected("codex"), 60, "Codex connected")
             assert (await HomesChat(object(), homes).send(await _new_chat(homes, "codex", root), "hello")).ok
             await _until(lambda: any(m.get("method") == "turn/start" for m in _log(fake_log)), 20, "the turn")
@@ -341,7 +343,7 @@ def test_codex_chats_start_on_the_users_own_codex_model_and_effort(root):
 
     asyncio.run(asyncio.wait_for(run(), 120))
     turn = next(m["params"] for m in _log(fake_log) if m.get("method") == "turn/start")
-    assert (turn["model"], turn["effort"]) == ("fake-small", "high")
+    assert (turn["model"], turn["effort"]) == (model, "high")
 
 
 def test_claude_code_chats_start_on_the_users_own_permission_default(root):
@@ -382,6 +384,60 @@ def test_claude_code_chats_start_on_the_users_own_permission_default(root):
             assert (await value("chosen"))["permission"]["value"] == "ask", "the new-chat dialog's choice"
         finally:
             await homes.close()
+
+    asyncio.run(asyncio.wait_for(run(), 120))
+
+
+def test_fire_closed_in_the_middle_of_claudes_answer_keeps_the_message_and_the_queue(root):
+    from fire_engine.homes.chat import HomesChat
+
+    library = Library(root, shipped=_shipped("claude-code", _program(root, "claude", "fake_claude.py")))
+    chat = "claude-code~cut"
+
+    homes_began = []
+
+    async def fire(play, *, first=False):
+        homes_began.append(time.time() * 1000)
+        homes = Homes(root, root / "engine-state", tick_s=0.2)
+        await homes.start()
+        try:
+            if first:
+                assert library.connect("claude-code")[0] == 200
+                _with_env(root, "claude-code", FAKE_LOG=str(root / "calls.jsonl"), HOME=str(root),
+                          CLAUDE_CONFIG_DIR=str(root / ".claude"), FAKE_CLAUDE_TRANSCRIPTS="1")
+            home = await _until(lambda: homes.connected("claude-code"), 60, "Claude Code connected")
+            await play(homes, HomesChat(object(), homes), home.link.client)
+        finally:
+            await homes.close()
+
+    async def page_with(chats, words):
+        async with asyncio.timeout(20):
+            while words not in json.dumps(page := await chats.history(chat, 0)):
+                await asyncio.sleep(0.1)
+        return page
+
+    async def before(homes, chats, client):
+        await client.request("createSession", {"channel": "ahp-session:/cut", "workingDirectories": [root.as_uri()]})
+        await _until(lambda: chat in _chats(homes, "claude-code"), 20, "the new chat")
+        assert (await chats.send(chat, "Count to ten")).ok
+        await page_with(chats, "One, two, three")
+        assert (await chats.send(chat, "next", queue=True)).queued
+
+    async def after(homes, chats, _client):
+        opened = homes_began[-1]
+        await _until(lambda: chat in _chats(homes, "claude-code"), 20, "the chat again")
+        page = await page_with(chats, "Count to ten")
+        turns = [item["body"] for item in page["items"] if item["body"]["kind"] == "turn"]
+        assert [(turn["state"], turn["outcome"]) for turn in turns] == [("interrupted", "cancellation")]
+        assert len(page["queuedMessages"]) == 1 and page["queuePause"], "nothing goes by itself"
+        row = next(row for p in homes.tree("claude-code")["projects"] for w in p["workspaces"] for row in w["chats"] if row["sessionId"] == chat)
+        assert row["lastActiveAt"] < opened, "the list says when it was used, not when Fire opened"
+        await chats.queued_message(chat, "resume", "")
+        assert not (await page_with(chats, "ok: next"))["queuedMessages"]
+
+    async def run():
+        await fire(before, first=True)
+        await fire(after)
 
     asyncio.run(asyncio.wait_for(run(), 120))
 
@@ -898,6 +954,94 @@ def test_live_connections_move_over_at_engine_start_with_their_chats(root, monke
     assert json.loads((root / "homes" / "codex.json").read_text())["setup"] == {"chat": "setup-thread"}
 
 
+# ── one list, answered by every connection ─────────────────────────────────────────────────────────────────────
+
+CONTRACT = json.loads((LIBRARY_DIR.parents[1] / "packages" / "saint-elmo-contract" / "contract.json").read_text())
+FEATURES = sorted(path.parent / "features.json" for path in LIBRARY_DIR.glob("*/bridge.py"))
+
+
+def unanswered(path: Path) -> list[str]:
+    """What is wrong with a connection's features.json: a name with no answer or one the contract doesn't have, an
+    ``app-cant`` that doesn't say where and when it was seen, a gap with no reason."""
+    raw = json.loads(path.read_text())
+    wrong = [f"{name}: not a section" for name in raw if name not in (*connection_features.SECTIONS, "told", "apps", "messageBox", "notPlayed", "helperChats", "halfwayInFiles")]
+    for app in (None, *(raw.get("apps") or {})):
+        found = connection_features.load(path, app=app)
+        for section in connection_features.SECTIONS:
+            names, wanted = found[section], CONTRACT[section]
+            wrong += [f"{name}: no answer" for name in wanted if name not in names]
+            wrong += [f"{name}: not one of the contract's {section}" for name in names if name not in wanted]
+            for name, (answer, said) in names.items():
+                if answer == "app-cant":
+                    said = said if isinstance(said, dict) else {}
+                    wrong += [f"{name}: app-cant without its {part}" for part in ("reason", "interface", "version", "checked")
+                              if not str(said.get(part) or "").strip()]
+                    if not re.fullmatch(r"20\d\d-[01]\d-[0-3]\d", str(said.get("checked"))):
+                        wrong.append(f"{name}: app-cant without a date")
+                    if "not known" in str(said.get("reason")).lower():
+                        wrong.append(f"{name}: not known is not-built, never app-cant")
+                elif answer == "not-built" and not (isinstance(said, str) and said.strip()):
+                    wrong.append(f"{name}: not-built without a reason")
+        wrong += [f"{name}: told, but it is offered or no capability" for name in found["told"]
+                  if found["capabilities"].get(name, ("yes",))[0] == "yes"]
+    return wrong
+
+
+@pytest.mark.parametrize("path", FEATURES, ids=lambda path: path.parent.name)
+def test_every_connection_answers_every_behaviour(path):
+    assert path.is_file(), "a connection says what it offers in its features.json"
+    assert unanswered(path) == []
+
+
+def test_a_blank_and_an_app_cant_without_its_proof_fail(tmp_path):
+    good = json.loads((LIBRARY_DIR / "gemini-cli" / "features.json").read_text())
+    path = tmp_path / "features.json"
+
+    def wrong(change):
+        changed = json.loads(json.dumps(good))
+        change(changed)
+        path.write_text(json.dumps(changed))
+        return unanswered(path)
+
+    assert wrong(lambda f: None) == []
+    assert wrong(lambda f: f["behaviours"]["yes"].remove("order")) == ["order: no answer"]
+    assert wrong(lambda f: f["capabilities"]["yes"].append("teleport")) == ["teleport: not one of the contract's capabilities"]
+    for part in ("interface", "version", "checked"):
+        assert f"steer: app-cant without its {part}" in wrong(lambda f: f["capabilities"]["app-cant"]["steer"].pop(part))
+    assert wrong(lambda f: f["capabilities"]["app-cant"].update(steer="It can't.")), "a bare reason is no proof"
+    assert wrong(lambda f: f["behaviours"]["not-built"].update(goal="")) == ["goal: not-built without a reason"]
+    with pytest.raises(ValueError, match="two answers"):
+        wrong(lambda f: f["capabilities"]["yes"].append("steer"))
+
+
+def test_the_contract_names_each_behaviour_once():
+    names = [name for section in connection_features.SECTIONS for name in CONTRACT[section]]
+    assert len(names) == len(set(names))
+
+
+def test_what_the_app_says_wins_over_the_file_and_a_difference_is_named():
+    gemini = connection_features.load(LIBRARY_DIR / "gemini-cli" / "features.json")
+    assert "steer" not in connection_features.offers(gemini, {"steer": False})["capabilities"]
+    assert "steer" in connection_features.offers(gemini, {"steer": True})["capabilities"], "an app that got better"
+    assert connection_features.mismatches(gemini, {"steer": True, "resume": True}) == [
+        "steer: the app says it has it, and features.json says app-cant"]
+    opencode = connection_features.load(LIBRARY_DIR / "opencode" / "features.json")
+    assert "steer" not in connection_features.offers(opencode, {"steer": False})["capabilities"], "an older OpenCode"
+    assert connection_features.mismatches(opencode, {"steer": False}) == [
+        "steer: the app says it does not have it, and features.json says yes"]
+
+
+def test_the_page_is_told_only_the_reasons_it_was_told_before():
+    """A reason on the page greys a row or adds a line (offers.ts, ConnectCard.tsx): a new one is a choice, never a side effect."""
+    told = {path.parent.name: list(connection_features.offers(connection_features.load(path))["notOffered"]) for path in FEATURES}
+    assert {name: names for name, names in told.items() if names} == {
+        "claude-code": ["items"], "codex": ["reveal"], "hermes": ["continue"],
+        "nod": ["start", "steer", "queueEdit", "rename", "olderHistory"]}
+    # The line under the message box is 14rem wide (native-chat.css, .fm-where-part): more words than this are cut.
+    line = "Read-only here. " + connection_features.offers(connection_features.load(LIBRARY_DIR / "hermes" / "features.json"))["notOffered"]["continue"]
+    assert line == "Read-only here. Hermes runs it elsewhere." and len(line) <= 42
+
+
 # ── a clean install ────────────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -906,31 +1050,35 @@ def test_the_shipped_bridges_hold_nothing_of_one_mac():
     files = [p for p in LIBRARY_DIR.rglob("*") if p.is_file() and "__pycache__" not in p.parts]
     names = sorted(str(p.relative_to(LIBRARY_DIR)) for p in files)
     assert names == [
-        "acp/agents.json", "acp/bridge.py",
+        "acp/agents.json", "acp/bridge.py", "acp/features.json",
         "claude-code/MAPPING.md", "claude-code/bridge.py", "claude-code/claude_cli.py",
-        "claude-code/claude_mcp.py", "claude-code/claude_sections.py", "claude-code/claude_world.py", "claude-code/file_changes.py", "claude-code/transcript.py",
-        "codex/MAPPING.md", "codex/background.py", "codex/base.py", "codex/bridge.py", "codex/features.json",
-        "codex/files.py", "codex/helper-chats.json", "codex/lifecycle.py", "codex/native.py", "codex/navigation.py", "codex/permissions.py",
+        "claude-code/claude_mcp.py", "claude-code/claude_sections.py", "claude-code/claude_settings.py", "claude-code/claude_usage.py", "claude-code/claude_world.py", "claude-code/features.json",
+        "claude-code/file_changes.py", "claude-code/transcript.py",
+        "codex/MAPPING.md", "codex/background.py", "codex/base.py", "codex/bridge.py", "codex/codex_usage.py", "codex/features.json",
+        "codex/files.py", "codex/lifecycle.py", "codex/native.py", "codex/navigation.py", "codex/permissions.py",
         "codex/queue_control.py", "codex/rows.py", "codex/section_settings.py", "codex/world.py",
-        "copilot/bridge.py", "copilot/diff.py", "copilot/mcp.py", "copilot/sections.json", "copilot/timeline.py", "copilot/world.py",
-        "gemini-cli/bridge.py", "gemini-cli/gemini_inventory.py", "gemini-cli/gemini_mcp.py", "gemini-cli/gemini_schema.mjs",
+        "copilot/bridge.py", "copilot/copilot_settings.py", "copilot/diff.py", "copilot/features.json", "copilot/mcp.py", "copilot/sections.json", "copilot/timeline.py", "copilot/world.py",
+        "gemini-cli/bridge.py", "gemini-cli/features.json", "gemini-cli/gemini_inventory.py", "gemini-cli/gemini_mcp.py", "gemini-cli/gemini_schema.mjs",
         "gemini-cli/gemini_schema.py", "gemini-cli/gemini_sections.py",
         "gemini-cli/gemini_settings.py", "gemini-cli/sections.json", "gemini-cli/store.py",
+        "goose/bridge.py", "goose/features.json", "goose/pages.json", "goose/sections.json",
         "hermes/bridge.py", "hermes/capability_api.py", "hermes/catalogue.py", "hermes/cron_api.py", "hermes/desktop_api.py",
-        "hermes/hermes_mcp.py", "hermes/hermes_schema.py", "hermes/kanban_api.py", "hermes/mcp_api.py", "hermes/sections.json", "hermes/world.py",
-        "nod/MAPPING.md", "nod/apps.py", "nod/bridge.py", "nod/channels.py", "nod/ideas.py", "nod/native.py",
+        "hermes/features.json", "hermes/gateway_client.py",
+        "hermes/hermes_mcp.py", "hermes/hermes_schema.py", "hermes/hermes_settings.py", "hermes/hermes_usage.py", "hermes/kanban_api.py", "hermes/live_chats.py", "hermes/mcp_api.py", "hermes/native_python.py", "hermes/sections.json", "hermes/world.py",
+        "nod/MAPPING.md", "nod/apps.py", "nod/bridge.py", "nod/channels.py", "nod/features.json", "nod/ideas.py", "nod/native.py",
         "nod/projection.py", "nod/rules.py", "nod/scheduled.py", "nod/sections.json", "nod/settings.py",
         "nod/timing.py", "nod/usage.py",
-        "opencode/bridge.py", "opencode/mcp.py", "opencode/native.py", "opencode/preferences.py", "opencode/sections.json",
+        "opencode/bridge.py", "opencode/chat_forms.py", "opencode/features.json", "opencode/mcp.py", "opencode/native.py",
+        "opencode/preferences.py", "opencode/sections.json", "opencode/server_chats.py", "opencode/server_client.py",
         "opencode/world.py", "orca/inspect.cjs", "orca/mcp.py", "orca/mcp_inspection.cjs",
-        "pi/bridge.py", "pi/mcp.py", "pi/pi_native.py", "pi/pi_rpc.py", "pi/pi_schema.py", "pi/pi_world.py", "pi/sections.json",
+        "pi/bridge.py", "pi/features.json", "pi/mcp.py", "pi/pi_native.py", "pi/pi_rpc.py", "pi/pi_schema.py", "pi/pi_world.py", "pi/sections.json",
     ]
     personal = PERSONAL
     for path in files:
         text = path.read_text()
         assert not personal.search(text), f"{path.relative_to(LIBRARY_DIR)}: {personal.search(text).group(0)}"
     size = sum(p.stat().st_size for p in files)
-    assert size < 1_000_000, f"{size} bytes"
+    assert size < 1_400_000, f"{size} bytes"
 
 
 @pytest.mark.parametrize("home_id", ["hermes", "cursor", "opencode"])
@@ -1002,8 +1150,9 @@ def test_acp_home_connects_lists_an_existing_chat_and_can_start_a_new_one(root, 
     asyncio.run(asyncio.wait_for(run(), 20))
 
 
-def test_an_acp_apps_threads_are_followed_new_ones_and_changes_made_in_the_app(root):
-    """The same chat, live in both places. ACP sends nothing for writes made in the app itself, so its
+@pytest.mark.parametrize("opens_once", [False, True])
+def test_an_acp_apps_threads_are_followed_new_ones_and_changes_made_in_the_app(root, opens_once):
+    """The same chat, live in both places, also for an app that opens a thread only once (Copilot). ACP sends nothing for writes made in the app itself, so its
     thread list is read again: a thread made there later shows, and one it changed while open here loads again."""
     store = root / "store.json"
     store.write_text(json.dumps({"sessions": [{"sessionId": "mine", "title": "Mine", "cwd": str(root), "updatedAt": "1"}],
@@ -1013,7 +1162,7 @@ def test_an_acp_apps_threads_are_followed_new_ones_and_changes_made_in_the_app(r
     adapter.parent.mkdir(parents=True)
     adapter.write_text(f"import runpy, sys\nsys.path.insert(0, {str(LIBRARY_DIR.parent)!r})\n"
                        f"sys.path.insert(0, {str(LIBRARY_DIR / 'opencode')!r})\n"
-                       "from fire_engine import acp_home\nacp_home.LIST_EVERY_S = 0.1\n"
+                       "from saint_elmo_kit import chat_list\nchat_list.EVERY_S = 0.1\n"
                        f"runpy.run_path({str(LIBRARY_DIR / 'opencode/bridge.py')!r}, run_name='__main__')\n")
     library = Library(root, shipped=_shipped("opencode", _program(root, "opencode", "fake_acp.py")), library_dir=bridges)
 
@@ -1025,7 +1174,7 @@ def test_an_acp_apps_threads_are_followed_new_ones_and_changes_made_in_the_app(r
         await homes.start()
         try:
             assert (await setup.act("opencode", "connect"))[0] == 200
-            _with_env(root, "opencode", FAKE_ACP_STORE=str(store))
+            _with_env(root, "opencode", FAKE_ACP_STORE=str(store), **({"FAKE_ACP_CLOSE": "1"} if opens_once else {}))
             home = await _until(lambda: homes.connected("opencode"), 10, "ACP connected")
             client = home.link.client
             row = await _until(lambda: next((r for r in home.link.sessions.values() if r["title"] == "Mine"), None),
@@ -1313,3 +1462,28 @@ def test_codex_chats_start_from_the_users_own_permissions_and_missions_only_wide
     assert (update["approvalPolicy"], update["approvalsReviewer"]) == ("on-request", "auto_review"), "Approve for me"
     assert update["sandboxPolicy"]["type"] == "workspaceWrite", "the sandbox changes with it"
     assert str(mission.resolve()) in update["sandboxPolicy"]["writableRoots"], "the mission's folders still added"
+
+
+def test_an_app_taken_off_the_machine_says_so_and_asks_to_be_installed(root, monkeypatch):
+    from fire_engine.connection_setup import ConnectionSetup
+
+    monkeypatch.setenv("FIRE_ACP_TRY", "all")
+    program = Path(_program(root, "copilot", "recorded_acp.py"))
+    (root / "script.json").write_text(json.dumps({"initialize": {"protocolVersion": 1, "agentCapabilities": {}}, "launch": ["--acp"]}))
+
+    async def run():
+        library = Library(root, shipped=_shipped("copilot", str(program)))
+        assert library.connect("copilot")[0] == 200
+        program.unlink()
+        homes = Homes(root, root / "engine-state", tick_s=0.05, library=Library(root, shipped=_shipped("copilot", None)))
+        await homes.start()
+        try:
+            def said():
+                row = next((row for row in ConnectionSetup(homes).rows(homes.listing()) if row["id"] == "copilot"), None)
+                return row if row and row["state"] == "unreachable" else None
+            row = await _until(said, 30, "Copilot missing")
+            assert (row["action"], row["reason"]) == ("install", "GitHub Copilot isn’t on this computer. Install it to bring its chats back.")
+        finally:
+            await homes.close()
+
+    asyncio.run(asyncio.wait_for(run(), 60))

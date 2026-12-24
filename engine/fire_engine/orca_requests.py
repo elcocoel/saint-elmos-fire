@@ -211,6 +211,35 @@ def mount(app: FastAPI, lane: ChatLane, *, orca: bool = True) -> None:
             return refusal(409, STALE_REQUEST, "stale_request")
         return await write(chat, "agentSession.cancel", {"prompt": {"itemId": item_id, **body.model_dump()}})
 
+    @app.get("/api/chats/{chat}/commands")
+    async def commands(chat: str, request: Request):
+        home = split_chat_id(chat) is not None
+        denied = access(request, chat, home=home)
+        if denied is not None:
+            return denied
+        if home:
+            if "authorization" in request.headers:  # a list may start the app: Pi runs its extensions for it
+                return refusal(403, "This action is available from Fire's window.")
+            if lane.layers is None:
+                return refusal(404, "The app is not connected.")
+            try:
+                return await lane.layers.commands(chat)
+            except OrcaCallError as exc:
+                return refusal(409, str(exc))
+        fields: dict = {"sessionId": chat}
+        if chat in lane._chat._picks:
+            # Orca's composer lists the picked agent's commands (use-native-chat-picked-agent-commands.ts), where
+            # Orca says it can (agent-session.picked-agent-commands.v1).
+            _, picked = await lane._chat.live_agent_pick(chat)
+            try:
+                lists = agent_pick.PICKED_COMMANDS_CAPABILITY in await lane._chat.runtime_capabilities()
+            except (OrcaUnavailable, OrcaCallError):
+                lists = False
+            if picked is not None and lists:
+                fields["pickedAgent"] = {"agent": picked["agent"], **(
+                    {"permissionMode": picked["permissionMode"]} if picked.get("permissionMode") else {})}
+        return await read("agentSession.commands", fields)
+
     if not orca:
         return
 
@@ -287,25 +316,6 @@ def mount(app: FastAPI, lane: ChatLane, *, orca: bool = True) -> None:
                    for entry in held if isinstance(entry, dict)):
             return refusal(409, STALE_REQUEST, "approval_not_open")
         return await orchestration("orchestration.approvalAnswer", body.model_dump(exclude_none=True), person=True)
-
-    @app.get("/api/chats/{chat}/commands")
-    async def commands(chat: str, request: Request):
-        denied = access(request, chat)
-        if denied is not None:
-            return denied
-        fields: dict = {"sessionId": chat}
-        if chat in lane._chat._picks:
-            # Orca's composer lists the picked agent's commands (use-native-chat-picked-agent-commands.ts), where
-            # Orca says it can (agent-session.picked-agent-commands.v1).
-            _, picked = await lane._chat.live_agent_pick(chat)
-            try:
-                lists = agent_pick.PICKED_COMMANDS_CAPABILITY in await lane._chat.runtime_capabilities()
-            except (OrcaUnavailable, OrcaCallError):
-                lists = False
-            if picked is not None and lists:
-                fields["pickedAgent"] = {"agent": picked["agent"], **(
-                    {"permissionMode": picked["permissionMode"]} if picked.get("permissionMode") else {})}
-        return await read("agentSession.commands", fields)
 
     # Agent switching (Orca 1.4.309 use-native-chat-harness-switch.ts): the chat's agent, the agent picked for its next
     # message, and the agents the chat's workspace can switch to. Picks live in the engine (OrcaChat.set_agent_pick);

@@ -15,6 +15,8 @@ BEFORE = re.compile(
     r"|(?:HTTP\s*)?[45]\d\d\s*[-:]\s*|(?:HTTP\s*)?[45]\d\d\s+(?=(?-i:[A-Z{\[])))", re.IGNORECASE)
 #: What comes after or inside one: the address it was asked at, the request's number, the status again.
 AROUND = re.compile(r"\s+for url \(\S+\)|,?\s*\b(?:url|request[ _-]id|cf-ray):\s*\S+|\s*\((?:HTTP|status(?: code)?)\s*\d{3}\)|\bHTTP \d{3}:\s*|\[Errno -?\d+\]\s*", re.IGNORECASE)
+#: What a JavaScript app's own web request says when nothing answered: no network, or the service is away.
+UNREACHED, UNREACHED_WORDS = re.compile(r"(?:exception )?(?:TypeError: )?fetch failed\b.*", re.IGNORECASE), "Could not connect to the model service."
 #: One word a person can read ("Overloaded"); any other single word is a code ("billing", "model_not_found", "429").
 WORD = re.compile(r"[A-Z][a-z]+[.!]?")
 
@@ -57,6 +59,32 @@ def plain_error(words) -> str:
     while (cut := BEFORE.sub("", text, count=1)) != text:
         text = cut
     text = AROUND.sub("", text).strip()
+    if UNREACHED.fullmatch(text):
+        return UNREACHED_WORDS
     if text.startswith(("{", "[")) or not re.search(r"[^\W\d_]", text) or (" " not in text and text.isascii() and not WORD.fullmatch(text)):
         return NO_REASON
     return text
+
+
+#: Words that belong in a log, as the page's own ``reasonForPeople`` has them (packages/orca-client/src/request-error.ts):
+#: code marks, a protocol's phrases, an exception's or a method's name, a field, an id, an address in memory.
+TECHNICAL = tuple(re.compile(mark) for mark in (
+    r"^HTTP \d{3}\b|[{}<>`]|::|=>|\b0x[0-9a-f]+\b",
+    r"(?i)\b(?:internal|parse) error\b|\binvalid (?:request|params)\b|\bunknown (?:variant|field|method)\b|\bmethod not found\b|\bmissing field\b|\berrno\b",
+    r"\b[A-Za-z]+(?:Error|Exception)\b|\b[a-z]{2,}[A-Z][a-z]{2,}",
+    r"\b[a-z][\w-]*/[a-zA-Z]\w*|\b[a-z]+_[a-z_]+\b|\b[a-z]+_[0-9a-f]{6,}\b|\b[0-9a-f]{8}-[0-9a-f]{4}-",
+))
+_PATH = re.compile(r"(^|[\s\"'“‘(])(?:~|[A-Za-z]:)?[\\/]\S*")
+
+
+#: A reason that ends in a list ("Use:" and one form per line) reads as one line.
+_LIST, _LISTED = re.compile(r"(:)[ \t]*\n\s*[-*•] "), re.compile(r"\s*\n\s*[-*•] ")
+
+
+def app_reason(words, general: str) -> str:
+    """Why an app refused, in its own words; ``general`` when it said nothing a person can read. Every connection that passes a
+    refusal on asks this, so an app's reason is never replaced by a fixed sentence."""
+    line = plain_error(_LISTED.sub("; ", _LIST.sub(r"\1 ", words)) if isinstance(words, str) else words)
+    if line == NO_REASON or len(line) > 300 or any(mark.search(_PATH.sub(r"\1", line)) for mark in TECHNICAL):
+        return general
+    return line

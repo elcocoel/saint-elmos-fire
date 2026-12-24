@@ -1,0 +1,50 @@
+{
+  "capabilities": {
+    "yes": ["start", "models", "queuePause", "queueEdit", "attachments", "attachmentUpload", "where", "steer", "questions",
+            "usage", "agentRef", "accountUsage"],
+    "app-cant": {},
+    "not-built": {
+      "closeReopen": "The app can close a session; the bridge doesn't ask it to.",
+      "handoff": "Not built in the shared bridge.",
+      "reveal": "Not known.",
+      "olderHistory": "The whole chat comes at once, not in pages.",
+      "outline": "Fire reads the outline from the chat itself.",
+      "files": "Not built in the shared bridge.",
+      "search": "Not built in the shared bridge.",
+      "git": "Not built in the shared bridge.",
+      "backgroundWork": "Not known.",
+      "workspaces": "Fire places the chats by their folder.",
+      "statusWords": "Fire reads the word from AHP's own status.",
+      "items": "The chats are shown from AHP's own parts.",
+      "homeState": "Not built in the shared bridge.",
+      "pace": "Not built in the shared bridge.",
+      "crew": "Not built in the shared bridge.",
+      "rename": "Copilot renames through its own runtime; Fire uses its ACP.",
+      "continue": "No connection carries a read-only chat on yet."
+    }
+  },
+  "behaviours": {
+    "yes": ["reply", "order", "reasoning", "toolOutput", "changes", "approvals", "stop", "queue", "modes",
+            "commands", "titles", "resume", "toolsInOldChats", "subagents", "errors", "find", "convertFiles", "messageTools",
+            "unheardReplies", "spokenAnswers"],
+    "app-cant": {},
+    "not-built": {
+      "subagentChats": "The rows show; their own chat doesn't open.",
+      "live": "The list is read again every two minutes; a chat open in the app itself isn't followed.",
+      "rewind": "Copilot lists the points; fire has no shared form for it yet.",
+      "goal": "Not known.",
+      "effort": "Copilot has it; its ACP (1.0.129) sent no effort setting."
+    }
+  },
+  "helperChats": {
+    "orca": "ai-vault/scanners/copilot/session-scanner-copilot-parser.ts",
+    "noRule": "Orca leaves out a subagent's lines inside a chat, and no chat. ACP's session/list says of none who began it, or how many messages it has."
+  },
+  "metrics": {
+    "yes": ["limits", "context", "chatTokens", "chatTime", "history"],
+    "app-cant": {
+      "chatCost": {"reason": "Copilot writes 0 with the word \"unavailable\" beside it.", "interface": "Copilot's SDK server and its chats' event files", "version": "1.0.129", "checked": "2026-12-23"}
+    },
+    "not-built": {}
+  }
+}

@@ -387,9 +387,10 @@ textarea { resize: none; }
 
 /* ── Rule 7, sharper: fields and badges read by fill ─────────────────────────────────────────────────────
  * A field one can type into is an action space by its fill (a little darker or lighter than its surface), no outline;
- * badges and chips by fill or colour; a selected state is a highlight fill, never an outline. */
+ * badges and chips by fill or colour; a selected state is a highlight fill, never an outline. The list weighs as much as
+ * its heaviest part, and no more than the rule for a field in use (below): a heavier one leaves that field grey. */
 :is(.fm-popover, .fm-menu, .fm-window, .fr-panel, .se-floating-surface, .fm-usage-panel, .fm-models-panel)
-  :is(input[type='search'], input[type='text'], input:not([type]), textarea, .fm-model-search, .fr-language-search, [class*='search']:has(> input)) {
+  :is(input[type='search'], input[type='text'], input:not([type]), textarea, .fm-model-search, .fr-language-search, [class*='search']:has(> input), :where(.fm-world-toolbar) > label:has(> input)) {
   border-color: transparent !important;
   background: var(--overlay-item-hover);
 }
@@ -451,7 +452,7 @@ textarea { resize: none; }
   background: var(--overlay-item-selected);
 }
 /* a field has one fill: the input inside a search box is transparent on it */
-.fm-model-search input, .fm-model-search input:focus-visible { background: transparent !important; }
+:is(.fm-model-search, .fm-world-toolbar > label) > input, :is(.fm-model-search, .fm-world-toolbar > label) > input:focus-visible { background: transparent !important; }
 /* the last strokes inside surfaces: the image toolbar, the agent card's icon disc, setup's theme swatches and preview */
 .fm-pz-toolbar { border-color: transparent !important; }
 .fm-agent-card-avatar { border-color: transparent !important; background: var(--overlay-item-hover); }

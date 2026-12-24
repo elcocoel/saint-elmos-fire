@@ -3,9 +3,20 @@
   "provider": "gemini-cli",
   "version": "0.71.1",
   "nativeContract": "https://geminicli.com/docs/reference/configuration/",
+  "offers": {
+    "startedByName": true,
+    "commands": ["attachments.abort", "attachments.append", "attachments.commit", "attachments.readImage", "attachments.start",
+      "chats.approve", "chats.history", "chats.options", "chats.send", "chats.start", "chats.stop", "queue.remove",
+      "queue.resume"],
+    "rows": ["agentSkill", "appSettings", "authScope", "hookScope", "mcpServer", "memorySource", "modelChoice",
+      "nativeCommand", "permissionScope", "plugin", "profile", "project", "sessionCheckpoint", "settingsForm",
+      "settingsScope", "vaultRecord", "workspace", "workspaceDirectory"],
+    "chatRows": ["modelChoice", "nativeCommand", "recordedTool", "sessionCheckpoint", "sessionPlan", "sessionUsage"],
+    "traits": ["modeIsPermission"]
+  },
   "families": {
     "files": {"entities":["MemorySource"],"commands":["files.gemini.readMemory"],"source":["Gemini CLI /memory list","Gemini CLI GEMINI.md"]},
-    "chats": {"entities": ["ModelChoice"], "commands": ["chats.setOption"], "source": ["Gemini CLI ACP session configuration", "Gemini CLI /model and user settings model.name"]},
+    "chats": {"entities": ["ModelChoice"], "commands": ["chats.setOption", "chats.commands"], "source": ["Gemini CLI ACP session configuration", "Gemini CLI /model and user settings model.name"]},
     "plugins": {
       "entities": ["Plugin"],
       "commands": ["plugins.gemini.setEnabled"],

@@ -38,6 +38,7 @@ import subprocess
 import threading
 import time
 import uuid
+from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -46,13 +47,15 @@ from urllib.parse import unquote, urlparse
 
 from saint_elmo_kit import old_name, registry
 from saint_elmo_kit.ahp_reducers import IS_ARCHIVED
+from saint_elmo_kit.chat_list import BATCH, FIND, OLDER, WALK, matches
 from saint_elmo_kit.helper_chats import is_helper, under
+from saint_elmo_kit.start_reason import START_SAID
 
 from fire_engine import acp_agents, desktop_platform, window_mcp, worker_process
 from fire_engine.fire_folder import fire_folder
-from fire_engine.home_sections import live_sections, read_sections
+from fire_engine.home_sections import read_sections
 from fire_engine.homes import handoff, said
-from fire_engine.homes.at_work import at_work
+from fire_engine.homes.at_work import at_work, reads_files
 from fire_engine.homes.client import HomeRpcError
 from fire_engine.homes.order import ORCA_ID, ConnectOrder
 from fire_engine.orca_home import ROW
@@ -77,6 +80,9 @@ BUSY = ("working", "blocked", "waiting")
 SWAP_QUIET_S = 10.0
 #: A home's tree in the panel: its newest chats only (a home can list thousands), titles as short as Orca's.
 TREE_MAX_CHATS = 200
+#: How many more pages of what a bridge has listed are read behind the first, and where they are asked for.
+REST_PAGES = 10
+ROOT = "ahp-root://"
 TITLE_MAX = 100
 ERROR_MAX = 400
 
@@ -119,22 +125,34 @@ ERROR_WORDS = re.compile(r"(Error|Exception|error:|Errno|failed|refused|denied|n
 HEX = re.compile(r"[0-9a-fA-F]{32,}")
 
 
-def last_log_line(log: str | Path, limit: int = 240) -> str:
-    """The last line with words in a bridge's log (what it stopped on), for the app's card. A long run of hex, which
+def last_log_line(log: str | Path, since: int = 0, limit: int = 240) -> str:
+    """The last line with words in a bridge's log from ``since`` on (what this start stopped on, never what an earlier
+    one did), for the app's card. A long run of hex, which
     could be a token, is never shown."""
     try:
         with open(log, "rb") as handle:
             handle.seek(0, os.SEEK_END)
             size = handle.tell()
-            handle.seek(max(0, size - 8192))
+            handle.seek(max(since if since <= size else 0, size - 8192))
             tail = handle.read().decode("utf-8", errors="replace")
     except OSError:
         return ""
-    lines = [l.strip() for l in tail.splitlines() if l.strip() and not set(l.strip()) <= set("^~ ")]
+    lines = [l.strip() for l in tail.splitlines() if l.strip() and not l.startswith(START_SAID) and not set(l.strip()) <= set("^~ ")]
     # A dying program's buffered output can land after its error: the last line that reads as one, else the last line.
     erring = [l for l in lines if ERROR_WORDS.search(l) and not l.startswith(("File ", "Traceback"))]
     line = HEX.sub("…", (erring or lines or [""])[-1])
     return line if len(line) <= limit else line[:limit - 1] + "…"
+
+
+def start_said(log: str | Path, since: int) -> str:
+    """The app's own reason for not starting, which its bridge left in the log from ``since`` on; "" when it left none."""
+    try:
+        with open(log, "rb") as handle:
+            handle.seek(max(since, os.fstat(handle.fileno()).st_size - 65536))
+            lines = handle.read().decode("utf-8", errors="replace").splitlines()
+    except OSError:
+        return ""
+    return next((line.removeprefix(START_SAID).strip() for line in reversed(lines) if line.startswith(START_SAID)), "")
 
 
 def fire_dir(env: dict | None = None) -> Path | None:
@@ -192,10 +210,11 @@ def _folder(summary: dict) -> str:
 
 
 def tree_state(summary: dict) -> tuple[str, str | None]:
-    """(the panel's state, its outcome) from the status word, else AHP's status bits."""
+    """(the panel's state, its outcome) from the status word, else AHP's status bits. The words are Orca's, as its own tree
+    has them: a chat that failed is ``done`` with the outcome ``failure``, and the page marks it by that."""
     word = ((summary.get("_meta") or {}).get("saint-elmo/status"))
     if word == "failed":
-        return "done", "failed"
+        return "done", "failure"
     if word in TREE_STATES:
         return word, None
     bits = int(summary.get("status") or 0)
@@ -204,7 +223,7 @@ def tree_state(summary: dict) -> tuple[str, str | None]:
     if bits & 8:
         return "working", None
     if bits & 2:
-        return "done", "failed"
+        return "done", "failure"
     return "idle", None
 
 
@@ -224,13 +243,18 @@ def others_can_change(path: Path) -> str:
 # ── the engine's link to one connected home ──────────────────────────────────
 
 
+def is_closed(summary: dict) -> bool:
+    return bool(int(summary.get("status") or 0) & IS_ARCHIVED)
+
+
 class HomeLink:
     """The engine's client to one home, with the home's session list kept current, and what its bridge refuses heard."""
 
     def __init__(self, home_id: str, live: dict, *, on_error: Callable[[str], None] | None = None,
                  on_summary: Callable[[str, str, dict, dict, str], None] | None = None,
                  on_tree: Callable[[str, bool], None] | None = None,
-                 on_setup: Callable[[str], None] | None = None) -> None:
+                 on_setup: Callable[[str], None] | None = None,
+                 on_usage: Callable[[str, object], None] | None = None) -> None:
         from fire_engine.homes.client import HomeClient
 
         self.home_id = home_id
@@ -243,15 +267,104 @@ class HomeLink:
         self.on_summary = on_summary
         self.on_tree = on_tree
         self.on_setup = on_setup
+        self.on_usage = on_usage
         self.setup_channels: set[str] = set()
         self.summary_revision = 0
         self.summary_epoch = uuid.uuid4().hex
+        self.room = TREE_MAX_CHATS  # how many the tree shows, and as many closed ones; more once the user went further down
+        self.below: str | None = None  # where the bridge's own list goes on, when it was too long to read whole
+        self.sought: OrderedDict[str, None] = OrderedDict()  # what the user looked for: shown however old it is
+        self._rest: asyncio.Task | None = None
 
     async def open(self) -> None:
         await self.client.connect()
         self.client.listeners.append(self._heard)
-        listed = await self.client.request("listSessions", {"channel": "ahp-root://"})
-        self.sessions = {s["resource"]: s for s in (listed or {}).get("items") or [] if isinstance(s, dict) and s.get("resource")}
+        listed = await self.client.request("listSessions", {"channel": ROOT, "limit": TREE_MAX_CHATS}) or {}
+        self._put(listed.get("items"))
+        if listed.get("nextCursor"):
+            self._rest = asyncio.create_task(self._read_rest(listed["nextCursor"]), name=f"homes-rest-{self.home_id}")
+
+    def _put(self, items) -> list[str]:
+        """Rows of ``listSessions`` whose chat isn't here yet (one that is came later, as a notification)."""
+        rows = {s["resource"]: s for s in items or [] if isinstance(s, dict) and isinstance(s.get("resource"), str)}
+        new = [resource for resource in rows if resource not in self.sessions]
+        self.sessions.update({resource: rows[resource] for resource in new})
+        return new
+
+    async def _read_rest(self, cursor: str) -> None:
+        """What the bridge has listed below the first page: the chats that work or wait among them, however old they are.
+        Its own list is as long as what it shows; an app that hands over every chat it ever had is not read to the end."""
+        for _ in range(REST_PAGES):
+            try:
+                listed = await self.client.request("listSessions", {"channel": ROOT, "limit": TREE_MAX_CHATS, "cursor": cursor}) or {}
+            except (ConnectionError, TimeoutError, HomeRpcError) as exc:
+                logger.info("homes: %s's older chats didn't read (%s)", self.home_id, exc)
+                return
+            if self._put(listed.get("items")) and self.on_tree:
+                self.on_tree(self.home_id, True)
+            if not listed.get("nextCursor") or listed["nextCursor"] == cursor:
+                self.below = None
+                return
+            self.below = cursor = listed["nextCursor"]
+
+    async def look_further(self) -> bool:
+        """The user goes looking in this app's old chats, a batch further down. What comes is in the tree from then on.
+        True: there is more below."""
+        answer = await self.client.request("listSessions", {"channel": ROOT, "limit": TREE_MAX_CHATS, "_meta": {OLDER: True}}) or {}
+        found = self._found(answer.get("items"))
+        if self.below and len(self.sessions) < self.room + TREE_MAX_CHATS:
+            await self._read_rest(self.below)
+        # What is here already and wasn't shown (chats begun in Fire are, however many) comes with it.
+        self.room += max(len(found), BATCH if self._waiting() else 0)
+        if self.on_tree:
+            self.on_tree(self.home_id, True)
+        return bool(answer.get("nextCursor")) or self._waiting()
+
+    def _waiting(self) -> bool:
+        """There are more here than the tree shows, of the open ones or the closed ones."""
+        chats = [summary for summary in self.sessions.values() if not is_helper(summary)]
+        closed = sum(1 for summary in chats if is_closed(summary))
+        return max(closed, len(chats) - closed) > self.room
+
+    async def find(self, words: str) -> list[str]:
+        """The app's chats with these words, the ones it found itself among them."""
+        answer = await self.client.request("listSessions", {"channel": ROOT, "limit": TREE_MAX_CHATS, "_meta": {FIND: words}}) or {}
+        items = answer.get("items") or []
+        if FIND not in (answer.get("_meta") or {}):  # a bridge that doesn't know the question answers with all it lists
+            items = [s for s in items if isinstance(s, dict) and matches(str(s.get("title") or ""), words)]
+        return self._found(items)
+
+    def _found(self, items) -> list[str]:
+        """What the user looked for is in the tree, however old it is, until as much was looked for after it."""
+        rows = [s for s in items or [] if isinstance(s, dict) and isinstance(s.get("resource"), str)][:TREE_MAX_CHATS]
+        self._put(rows)
+        for summary in rows:
+            self.sought[summary["resource"]] = None
+            self.sought.move_to_end(summary["resource"])
+        while len(self.sought) > TREE_MAX_CHATS:
+            self.sought.popitem(last=False)
+        if rows and self.on_tree:
+            self.on_tree(self.home_id, True)
+        return [summary["resource"] for summary in rows]
+
+    async def walk(self, step: str = "") -> tuple[list[dict], str]:
+        """Every chat the app has, a batch at a time and newest first, none of it shown: the batch at ``step`` and the next."""
+        answer = await self.client.request("listSessions", {"channel": ROOT, "limit": TREE_MAX_CHATS, "_meta": {WALK: step}}) or {}
+        return ([s for s in answer.get("items") or [] if isinstance(s, dict) and isinstance(s.get("resource"), str)],
+                str(answer.get("nextCursor") or ""))
+
+    async def reach(self, session: str) -> bool:
+        """A chat somebody opens, or has open, that isn't among the listed ones: its bridge asks the app for that one. False:
+        the app doesn't have it. An app that can't say raises."""
+        if session not in self.sessions:
+            try:
+                await self.client.subscribe(session)
+            except HomeRpcError as exc:
+                logger.info("homes: %s doesn't have %s (%s)", self.home_id, session, exc)
+        if session not in self.sessions:
+            return False
+        self._found([self.sessions[session]])
+        return True
 
     def _heard(self, message: dict) -> None:
         method = message.get("method")
@@ -272,6 +385,7 @@ class HomeLink:
                 self.on_summary(self.home_id, session, before, summary, f"{self.summary_epoch}:{self.summary_revision}")
         elif method == "root/sessionRemoved":
             self.sessions.pop(params.get("session"), None)
+            self.sought.pop(params.get("session"), None)
         elif method == "action" and params.get("rejectionReason") and self.on_error is not None \
                 and (params.get("origin") or {}).get("clientId") == self.client.client_id:
             self.on_error(str(params["rejectionReason"]))  # what the bridge said back, in its own words
@@ -281,6 +395,8 @@ class HomeLink:
                 error = (action.get("part") or {}).get("error") or {}
                 if isinstance(error, dict) and error.get("message"):
                     self.on_error(" ".join(str(error.get(k) or "") for k in ("errorType", "message")).strip())
+        elif method == "x-saint-elmo/usageChanged" and self.on_usage is not None:
+            self.on_usage(self.home_id, params.get("usage"))
         membership = closed_or_back or method in ("root/sessionAdded", "root/sessionRemoved")
         root_action = method == "action" and params.get("channel") == "ahp-root://"
         config = method == "action" and (params.get("action") or {}).get("type") in (
@@ -299,6 +415,8 @@ class HomeLink:
 
     async def close(self) -> None:
         self.closed = True
+        if self._rest is not None:
+            self._rest.cancel()
         with contextlib.suppress(Exception):
             await self.client.close()
 
@@ -313,6 +431,7 @@ class Home:
     state: str = "waiting"  # waiting · starting · connected · unreachable · leaving
     reason: str = ""  # what the user reads, when something is in the way (said.py)
     cause: str = ""  # its name there
+    own: str = ""  # the app's own reason for not starting, until it connects
     failed: str = ""  # what went wrong the last time, until it connects: kept in view while Fire tries again
     detail: str = ""  # what went wrong exactly, for the log
     # A bridge the engine started. A plain Popen, not an asyncio subprocess: closing an asyncio subprocess transport
@@ -359,17 +478,15 @@ class Home:
                "notOffered": {cap: str(why) for cap, why in reasons.items() if isinstance(cap, str) and why},
                "setupChat": self.setup_session is not None}
         if connected:
-            sections = profile.get("sections")
-            if self.id in ("claude-code", "gemini", "hermes", "opencode", "pi") and profile.get("world") == 1:
-                if declared := read_sections(sections):
-                    out["sections"] = declared
-            else:
-                out.update(live_sections(sections))
+            if declared := read_sections(profile.get("sections")):  # what its bridge says, whatever Orca does
+                out["sections"] = declared
             version = (profile.get("home") or {}).get("version")
             if isinstance(version, str):
                 out["version"] = version
         if self.cause:
             out["cause"] = self.cause  # which step it needs (connection_setup.py's button)
+        if self.own:
+            out["own"] = self.own
         if self.last_error:
             out["lastError"] = dict(self.last_error)
         return out
@@ -390,6 +507,7 @@ class Homes:
         self.homes: dict[str, Home] = {}
         self.summary_listeners: set[Callable[[str, str, dict, dict, str], None]] = set()
         self.tree_listeners: set[Callable[[str, bool], None]] = set()
+        self.usage_listeners: set[Callable[[str, object], None]] = set()
         self.on_change: Callable[[], None] = lambda: None
         self.on_setup: Callable[[str], None] = lambda _: None
         self._task: asyncio.Task | None = None
@@ -540,15 +658,16 @@ class Homes:
     async def _at_work(self, home: Home, link: HomeLink, *, only_busy: bool = False) -> bool | None:
         """Whether this older bridge has a turn or a waiting message to finish, from its chats themselves (at_work.py).
         ``only_busy``: only those its list has at work. None: it can't be known."""
-        codex = ((home.entry or {}).get("library") or home.id) == "codex"
+        library = (home.entry or {}).get("library") or home.id
+        from_files = self.library is not None and library in self.library and reads_files(self.library.bridge(library))
         busy = {session for session, summary in link.sessions.items() if tree_state(summary)[0] in BUSY}
-        if busy and not codex:
+        if busy and not from_files:
             return True
         live = self._live(home.id)
         began = _ms((home.adopted or {}).get("at"))
         if live is None or began is None:
             return True if busy else None
-        return await at_work(live, dict(link.sessions), busy, codex=codex, began=began, ms=_ms, only_busy=only_busy)
+        return await at_work(live, dict(link.sessions), busy, from_files=from_files, began=began, ms=_ms, only_busy=only_busy)
 
     async def _swap_when_idle(self, home: Home) -> None:
         """A bridge on older code, once none of its chats has been in a turn for SWAP_QUIET_S and none has a message
@@ -781,8 +900,9 @@ class Homes:
                            said if isinstance(said, str) and said else
                            "its bridge doesn't say windowTools (the contract's windowTools)")
 
-    def _show(self, home: Home, state: str, why: str = "", detail: str = "") -> None:
-        """Where an app stands. ``why`` names the sentence the user reads (said.py); ``detail`` is for the log only."""
+    def _show(self, home: Home, state: str, why: str = "", detail: str = "", own: str = "") -> None:
+        """Where an app stands. ``why`` names the sentence the user reads (said.py), ``own`` the app's own reason in it;
+        ``detail`` is for the log only."""
         if home.state == "leaving" and not (self.homes_dir / f"{home.id}.json").exists():
             return  # disconnected while its attempt was under way: it stays off the rail
         sentence = said.ICON[why] if why else ""
@@ -790,7 +910,8 @@ class Homes:
             why, sentence = home.failed, said.trying(home.failed)
         elif state != "starting":
             home.failed = why if state == "unreachable" else ""
-        reason = sentence.format(name=home.name)
+            home.own = own if why == "start" else ""
+        reason = said.because(sentence.format(name=home.name), home.own if why == "start" else "")
         if home.state != state or home.detail != detail:
             logger.info("homes: %s %s%s", home.id, state, f": {detail or reason}" if detail or reason else "")
         home.detail = detail
@@ -931,6 +1052,7 @@ class Homes:
             env.setdefault(handoff.ORPHAN_ENV, str(handoff.ORPHAN_EXIT_S))
             env[handoff.ENGINE_ENV] = str(os.getpid())
             env[handoff.OWNER_ENV] = str(handoff.owner_path(self.homes_dir, home.id))
+        begun = os.fstat(log).st_size
         try:
             home.proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, env=env,
                                          start_new_session=worker_process.process_groups())
@@ -963,15 +1085,16 @@ class Homes:
             pass
         finally:
             self._bridge_ready.pop(home.id, None)
-        last = last_log_line(log_path)
+        last = last_log_line(log_path, begun)
         after = f": {last}" if last else ""
         if home.proc.poll() is None and self._live(home.id) is None:
             await self._stop_bridge(home)
             self._show(home, "unreachable", "silent",
                        f"Its bridge wrote no live file within {START_WAIT_S:.0f} s{after} (see {log_path})")
         elif home.proc is not None and home.proc.returncode is not None:
-            self._show(home, "unreachable", "old" if "mini_elmo" in last.lower() else said.cause(last, "start"),
-                       f"Its bridge exited with code {home.proc.returncode}{after} (see {log_path})")
+            gone = self.library is not None and self.library.program_gone(home.id, home.entry or {})
+            self._show(home, "unreachable", "old" if "mini_elmo" in last.lower() else "missing" if gone else said.cause(last, "start"),
+                       f"Its bridge exited with code {home.proc.returncode}{after} (see {log_path})", start_said(log_path, begun))
             handoff.remove_owner(self.homes_dir, home.id, home.proc.pid)
             home.proc = None
             home.exited = None
@@ -1120,6 +1243,10 @@ class Homes:
         for listener in self.tree_listeners:
             listener(home_id, membership)
 
+    def _usage_changed(self, home_id: str, usage: object) -> None:
+        for listener in self.usage_listeners:
+            listener(home_id, usage)
+
     async def _ensure_link(self, home: Home, live: dict) -> None:
         if home.link is not None and home.link.alive and home.link.pid == live.get("pid"):
             return
@@ -1127,7 +1254,8 @@ class Homes:
         if time.monotonic() < home.next_link:
             return
         link = HomeLink(home.id, live, on_error=lambda text, home_id=home.id: self.note_error(home_id, text),
-                        on_summary=self._summary_changed, on_tree=self._tree_changed, on_setup=self.on_setup)
+                        on_summary=self._summary_changed, on_tree=self._tree_changed, on_setup=self.on_setup,
+                        on_usage=self._usage_changed)
         try:
             await link.open()
         except Exception as exc:  # noqa: BLE001
@@ -1262,6 +1390,8 @@ class Homes:
                    "selectable": True, "home": home_id}
             if tree_meta.get("composerPrompts") is True:
                 row["composerPrompts"] = True
+            if isinstance(resume := meta.get("saint-elmo/resume"), dict) and isinstance(resume.get("sessionBranch"), str):
+                row["branch"] = resume["sessionBranch"]  # the panel's filter finds a chat by it
             if FOLDER_PATH.match(folder):
                 row["folder"] = folder  # where the chat runs: a door scoped to one folder shows it by this (tree-scope.ts)
             under_it = below.pop(summary["resource"], [])[:room]
@@ -1316,7 +1446,12 @@ class Homes:
                 or _ms(summary.get("modifiedAt")) or 0
         listed.sort(key=lambda summary: -newest(summary))
         listed, helpers = [s for s in listed if not is_helper(s)], [s for s in listed if is_helper(s)]
-        shown = listed[:TREE_MAX_CHATS]
+        room, sought = home.link.room, home.link.sought
+
+        def first(kind: list[dict]) -> list[dict]:
+            return kind[:room] + [s for s in kind[room:] if s["resource"] in sought or tree_state(s)[0] in BUSY]
+        # no closed one takes an open one's place
+        shown = first([s for s in listed if not is_closed(s)]) + first([s for s in listed if is_closed(s)])
         projects = self._placed(home_id, agent, shown, [s for s in helpers if under(s)])
         # An app's own agents (Hermes' profiles) are workspaces even before they hold a chat: the bridge names them in
         # its root agent (``saint-elmo/workspaces``, under ``saint-elmo/workspaceProject``), so each gets its row and +.
@@ -1345,7 +1480,7 @@ class Homes:
         if len(listed) > len(shown):
             tree["more"] = len(listed) - len(shown)  # older chats left out of the panel
         if helpers:
-            tree["helpers"] = self._ordered(self._placed(home_id, agent, helpers[:TREE_MAX_CHATS]))
+            tree["helpers"] = self._ordered(self._placed(home_id, agent, first(helpers)))
         return tree
 
 

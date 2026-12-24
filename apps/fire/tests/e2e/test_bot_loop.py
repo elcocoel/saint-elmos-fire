@@ -214,14 +214,14 @@ def main(shots: Path) -> int:
         page("click", sel=f"[data-bot-id='{bot_id}']")
         page("wait", sel=panel(bot_id))
         while page("count", sel="[data-bot-settings]"):
-            page("click", sel="[data-bot-settings-back]")
+            page("click", sel="[data-settings-leave]")
         page("click", sel=f"{panel(bot_id)} [data-bot-tab={tab}]")
 
     def open_settings(bot_id: str, page_id: str):
         open_bot(bot_id)
         page("click", sel=f"{panel(bot_id)} [data-bot-panel-gear]")
         page("wait", sel="[data-bot-settings]")
-        page("click", sel=f"[data-settings-row='{page_id}'] .fm-bot-settings-row-open")
+        page("click", sel=f"[data-setting='{page_id}'] .fm-settings-open")
         until(lambda: page("attr", sel="[data-bot-settings]", name="data-bot-settings") == page_id, f"the {page_id} page is open")
 
     def fresh(keep: dict | None = None):
@@ -241,6 +241,7 @@ def main(shots: Path) -> int:
 
     made: dict[str, dict] = {}
     try:
+        e2e_chats.close(e2e_chats.launch("codex"))  # a new Orca starts its chat host, and with it its live streams, on its first chat
         until(lambda: engine.poll() is None and http("GET", "/api/tree")[1].get("live") is True
               or (engine.poll() is not None and kit._raise(f"the engine ended; see {state / 'engine.log'}")),
               "the engine's live connection to Orca", 90)
@@ -281,9 +282,9 @@ def main(shots: Path) -> int:
                 open_settings(bot["id"], "soul")
                 page("click", sel="[data-soul-edit-start]")
                 page("fill", sel="[data-soul-edit]", value=f"# {spec['name']}\n\n{spec['purpose']}\n\n{spec['soul']}", blur=False)
-                page("click", sel="[data-soul-save]")
+                page("click", sel="[data-soul-save] [type=submit]")
                 until(lambda: spec["soul"] in read_file(bot, "SOUL.md"), "Orca's SOUL.md has the instructions written in Fire")
-                page("click", sel="[data-bot-settings-back]")
+                page("click", sel="[data-settings-leave]")
                 open_settings(bot["id"], "memory")
                 page("fill", sel="[data-memory-add]", value=spec["fact"], enter=True)
                 until(lambda: spec["fact"] in read_file(bot, "MEMORY.md"), "Orca's MEMORY.md has the fact added in Fire")

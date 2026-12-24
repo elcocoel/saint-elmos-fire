@@ -1,7 +1,7 @@
 {
   "version":1,"home":"opencode","section":"stats","kind":"checks-and-status","families":["agents"],
   "source":"https://github.com/anomalyco/opencode/blob/c0ad18b402eb2827fc1ee71c171b1177b3fc02d1/packages/tui/src/feature-plugins/system/stats.tsx",
-  "header":{"title":"Stats","refresh":"Refresh stats","scopeLabel":"OpenCode","revisionLabel":"Revision"},
+  "header":{"title":"Usage","refresh":"Refresh usage","scopeLabel":"OpenCode","revisionLabel":"Revision"},
   "collections":[{"family":"agents","entity":"usageReport","scope":"home","scopeKind":"home","mode":"metrics","items":"metrics",
     "fields":{"title":"title","category":"category","state":"state","machineTitle":"machineTitle"},
     "headline":{"primary":"tokens","supporting":["streak","activeDays","sessions"]},
@@ -9,8 +9,8 @@
       "range":{"start":"startDate","end":"endDate"}},
     "row":{"id":["id"],"title":"name","value":{"field":"value","unit":"","unitField":"unit"},"display":"display"}}],
   "vocabulary":{"statuses":{},"totals":[]},
-  "states":{"noTarget":{"title":"No OpenCode stats available."},"empty":{"title":"No activity recorded."},
-    "refreshing":{"title":"Gathering your stats…"},"failed":{"title":"Could not load stats."},"stale":{"title":"Stats may be out of date."},
-    "unavailable":{"title":"Stats are unavailable."},"detailLoading":{"title":"Loading details…"},
+  "states":{"noTarget":{"title":"No usage available."},"empty":{"title":"No activity recorded."},
+    "refreshing":{"title":"Loading usage…"},"failed":{"title":"Usage could not be refreshed."},"stale":{"title":"These numbers may be out of date."},
+    "unavailable":{"title":"Usage is unavailable."},"detailLoading":{"title":"Loading details…"},
     "detailEmpty":{"title":"No details."},"detailFailed":{"title":"Details are unavailable."}}
 }

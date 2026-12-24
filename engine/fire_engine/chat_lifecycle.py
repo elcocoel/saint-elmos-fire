@@ -8,8 +8,8 @@ The rule and the facts (tested live against Orca):
   ``interrupted``). So Fire asks: a close of a working chat is refused (``CloseNeedsConfirm``)
   unless the caller says ``stop``. History is kept.
 * **Reopen** is ``agentSession.reveal`` (the tab comes back, history intact, not running).
-* **Closed chats** come from ``aiVault.listSessions`` (Orca chats carry ``structuredSession``), minus
-  the open ones. The vault is a scan and lags, so a chat closed here is remembered until it shows up.
+* **Closed chats** come from ``aiVault.listSessions``, all of them (``orca_saved.py``), minus the open ones. The vault is
+  a scan and lags, so a chat closed here is remembered until it shows up.
 * **Hidden in Orca:** chats Orca still runs whose workspace its sidebar does not show: archived
   worktrees and worktrees ``worktree.detectedList`` marks ``visible: false`` (plus, in the tree,
   workspaces Orca no longer lists at all).
@@ -29,13 +29,13 @@ import asyncio
 import logging
 import os
 import time
-from datetime import datetime
 from typing import Any, Awaitable, Callable
 
 from fire_engine import terminal_agents
 from fire_engine.handoff import HandoffChatMissing, launchable_agents
 from fire_engine.orca_chat import OrcaCallError, _frame_result, client_operation_id
 from fire_engine.orca_rpc import OrcaUnavailable
+from fire_engine.orca_saved import ANSWER_S, EVERY, SavedChats, ms as _ms
 
 logger = logging.getLogger(__name__)
 
@@ -93,18 +93,6 @@ def _workspace_answer(worktree: dict, path: str, name: str, added: str) -> dict:
     return {"ok": True, "worktreeId": str(worktree.get("id")), "name": name, "path": folder, "added": added}
 
 
-def _ms(value: Any) -> int | None:
-    """The vault's ISO timestamps (or numbers) as epoch milliseconds."""
-    if isinstance(value, (int, float)):
-        return int(value)
-    if isinstance(value, str) and value:
-        try:
-            return int(datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp() * 1000)
-        except ValueError:
-            return None
-    return None
-
-
 def closed_view(entry: dict, allowed: set[str] | None) -> dict:
     session_id = str((entry.get("structuredSession") or {}).get("sessionId") or entry.get("sessionId") or "")
     return {
@@ -124,8 +112,8 @@ class ChatLifecycle:
         self._now = now
         self._open_orca = opener or _open_orca_app
         self._open_link = link_opener or _open_orca_link
-        self._vault: tuple[float, list[dict]] | None = None
-        self._vault_last: list[dict] = []  # the last answer, also once forgotten: shown until the next one
+        self.saved = SavedChats()  # what was read stays shown until Orca says otherwise
+        self._vault_read: float | None = None  # when Orca last answered; None: ask again
         self._vault_asked: float | None = None  # when the background last asked; None: ask again
         self._vault_ask: asyncio.Task | None = None
         self._hidden_rows: dict[str, list[dict]] = {}  # project -> the worktrees Orca hides in it, as last answered
@@ -139,11 +127,18 @@ class ChatLifecycle:
 
     async def _vault_sessions(self, rpc) -> list[dict]:
         now = self._now()
-        if self._vault is None or now - self._vault[0] > VAULT_CACHE_S:
-            result = await _call(rpc, "aiVault.listSessions", {"unlimited": True}, timeout_s=20.0)
-            self._vault = (now, [s for s in result.get("sessions") or [] if s.get("structuredSession")])
-            self._vault_last = self._vault[1]
-        return self._vault[1]
+        if self._vault_read is None or now - self._vault_read > VAULT_CACHE_S:
+            self.saved.take(await _call(rpc, "aiVault.listSessions", EVERY, timeout_s=ANSWER_S))
+            self._vault_read = now
+        return list(self.saved.rows.values())
+
+    async def saved_chat(self, rpc, session_id: str) -> dict:
+        """What Orca keeps of one chat, however old it is; {} when it lists none."""
+        await self._vault_sessions(rpc)
+        if session_id not in self.saved.rows:
+            self.forget_vault()
+            await self._vault_sessions(rpc)
+        return self.saved.rows.get(session_id) or {}
 
     async def closed_by_workspace(self, rpc, open_ids: set[str], allowed: set[str] | None) -> dict[str, list[dict]]:
         """Orca chats that exist but have no open tab, per workspace (worktree key), newest first."""
@@ -158,17 +153,17 @@ class ChatLifecycle:
         if self._vault_ask is None and (self._vault_asked is None or now - self._vault_asked > VAULT_CACHE_S):
             self._vault_asked = now
             self._vault_ask = asyncio.create_task(self._ask_vault(rpc, changed), name="fire-orca-closed-chats")
-        return self._closed_in(self._vault_last, open_ids, allowed)
+        return self._closed_in(list(self.saved.rows.values()), open_ids, allowed)
 
     async def _ask_vault(self, rpc, changed: Callable[[], None]) -> None:
-        before = self._vault_last
+        before = self.saved.version
         try:
             await self._vault_sessions(rpc)
         except (OrcaUnavailable, OrcaCallError) as exc:
             logger.info("the closed chats didn't read (%s)", exc)
         finally:
             self._vault_ask = None
-        if self._vault_last != before or self._vault_asked is None:  # None: a chat closed while Orca was answering
+        if self.saved.version != before or self._vault_asked is None:  # None: a chat closed while Orca was answering
             changed()
 
     async def close_reads(self) -> None:
@@ -257,7 +252,7 @@ class ChatLifecycle:
         return [w for rows in self._hidden_rows.values() for w in rows if not w.get("isArchived")]
 
     def forget_vault(self) -> None:
-        self._vault = None
+        self._vault_read = None
         self._vault_asked = None
 
     def forget_visibility(self) -> None:

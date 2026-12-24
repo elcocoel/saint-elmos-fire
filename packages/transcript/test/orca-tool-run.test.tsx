@@ -340,6 +340,20 @@ test('OrcaToolRun: the sentence and a chevron, collapsed by default; opening sho
   assert.match(texts(byClass(root, 'fm-tool-thought')[0]!), /Thought/);
 });
 
+test("OrcaToolRun: a thought's words are drawn with the host's markdown, and as they are without it", () => {
+  const items = [tool('Read', { file_path: '/a.ts' }), message('reasoning', '**Looking**\nThe folder.', { state: 'completed' })];
+  const open = (element: React.ReactElement) => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => { renderer = TestRenderer.create(element); });
+    act(() => renderer.root.findByProps({ className: 'fm-tool-thought-button' }).props.onClick());
+    assert.doesNotMatch(texts(renderer.root.findByProps({ className: 'fm-tool-thought-headline' })), /\*/);
+    return renderer.root.findByProps({ className: 'fm-tool-thought-body' });
+  };
+  const drawn = open(<OrcaToolRun items={items} defaultOpen renderMarkdown={(markdown) => <b data-markdown={markdown} />} />);
+  assert.equal(drawn.findByType('b').props['data-markdown'], '**Looking**\nThe folder.');
+  assert.match(texts(open(<OrcaToolRun items={items} defaultOpen />)), /\*\*Looking\*\*\nThe folder\./);
+});
+
 test('OrcaToolRun: a run of one command reads as the command, with failures counted', () => {
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {

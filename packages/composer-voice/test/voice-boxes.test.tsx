@@ -160,7 +160,7 @@ test('the downloads: a start the engine refuses is said on its row', async () =>
   let renderer!: TestRenderer.ReactTestRenderer;
   await act(async () => { renderer = TestRenderer.create(<Harness />); });
   await act(async () => { await hook.start('nope'); });
-  assert.equal(hook.errors.nope, "Starting the download (POST /api/voice-boxes/nope/download): there is no voice box 'nope'", 'the request is named, the engine\'s words kept');
+  assert.equal(hook.errors.nope, "Starting the download: there is no voice box 'nope'", 'the request is named, the engine\'s words kept');
   assert.deepEqual(hook.downloads, []);
   await act(async () => renderer.unmount());
 });

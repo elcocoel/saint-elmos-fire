@@ -146,9 +146,9 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: calc(var(--space-1) * 1.5);
+  gap: var(--space-2);
 }
-.fm-permission-name svg { width: var(--icon-menu); height: var(--icon-menu); flex: none; }
+.fm-permission-name svg { width: var(--icon-sm); height: var(--icon-sm); flex: none; }
 .fm-menu-radio[data-mode='full-access'] .fm-permission-name { color: var(--status-warning); }
 .fm-menu-radio-description { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
 
@@ -642,6 +642,9 @@ html[data-chat-width='full'] .compact-transcript-content { max-width: none; }
 .compact-transcript-content { overflow-wrap: anywhere; }
 .compact-transcript-content table { overflow-wrap: normal; }
 .fm-transcript-viewport { overflow-x: hidden; overscroll-behavior-x: none; }
+
+/* A checklist in another app's reply: its boxes stand where the bullets would, not after them. Orca's chats keep Orca's. */
+[data-other-app] ul.list-disc:has(> li > input[type='checkbox']) { list-style: none; padding-inline-start: 0; }
 
 /* ── the model's voice off (VoiceOutputMute.tsx) ──────────────────────── */
 /* Fire's own output mute, above the gear in the voice bay, in the ID control's shape

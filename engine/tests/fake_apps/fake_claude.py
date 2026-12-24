@@ -4,19 +4,27 @@ requests (initialize, interrupt, set_model, set_permission_mode) answered, and a
 streamed as partial-message events, then the whole assistant message and a result. A message "ask" first asks
 permission for a Bash call (can_use_tool) and the PreToolUse hook (hook_callback), and says what came back. "question"
 asks the user two questions (AskUserQuestion) and says the answers; "write" asks before it writes notes.md, then says it
-did (nothing is written); "run" runs a command that printed two lines.
+did (nothing is written); "run" runs a command that printed two lines; "Count …" counts until it is stopped.
+
+With ``$FAKE_CLAUDE_TRANSCRIPTS`` it keeps each chat as Claude Code does, in ``$CLAUDE_CONFIG_DIR/projects``.
 
 Its command line, its environment's SDK markers and every message it reads go to ``$FAKE_LOG``, one JSON line each."""
 
 import json
 import os
+import re
 import sys
 import uuid
+from datetime import datetime, timezone
+from pathlib import Path
 
 LOG = os.environ.get("FAKE_LOG")
 SESSION = next((a.split("=", 1)[1] for a in sys.argv if a.startswith(("--session-id=", "--resume="))), "fake-session")
 MODELS = [{"value": "default", "displayName": "Default"}, {"value": "haiku", "displayName": "Haiku"},
           {"value": "fake-opus", "displayName": "Fake Opus"}]
+
+COMMANDS = [{"name": "review", "description": "Review the changes", "argumentHint": "<path>"},
+            {"name": "init", "description": "Write a CLAUDE.md", "argumentHint": ""}]
 
 
 def send(message: dict) -> None:
@@ -55,6 +63,30 @@ def ask_cli(request: dict) -> dict:
             return message["response"]
 
 
+def keep(kind: str, message: dict, **more) -> None:
+    """One line of the chat's own file, as Claude Code writes it."""
+    if not os.environ.get("FAKE_CLAUDE_TRANSCRIPTS"):
+        return
+    path = Path(os.environ["CLAUDE_CONFIG_DIR"], "projects", re.sub(r"[^A-Za-z0-9]", "-", os.getcwd()), f"{SESSION}.jsonl")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as handle:
+        handle.write(json.dumps({"type": kind, "uuid": str(uuid.uuid4()), "timestamp": datetime.now(timezone.utc).isoformat(),
+                                 "entrypoint": "sdk-py", "cwd": os.getcwd(), "sessionId": SESSION, "message": message, **more}) + "\n")
+
+
+def refuse(uuids: list[str]) -> None:
+    """A turn the model refused: Claude Code answers with the error as its own words, and says the turn failed."""
+    import refused  # beside this file; a copy of it alone is never asked for this
+
+    words = f"API Error: 400 {refused.ENVELOPE}"
+    message = {"id": str(uuid.uuid4()), "model": "<synthetic>", "role": "assistant", "content": [{"type": "text", "text": words}]}
+    send({"type": "assistant", "uuid": str(uuid.uuid4()), "session_id": SESSION, "parent_tool_use_id": None, "message": message,
+          "error": "invalid_request"})
+    keep("assistant", message, isApiErrorMessage=True)
+    send({"type": "result", "subtype": "success", "duration_ms": 10, "duration_api_ms": 5, "is_error": True, "num_turns": 1,
+          "session_id": SESSION, "result": words, "total_cost_usd": 0.0, "uuid": str(uuid.uuid4()), "user_message_uuids": uuids})
+
+
 def reply(text: str, uuids: list[str]) -> None:
     message_id = "msg_" + uuid.uuid4().hex[:8]
     base = {"session_id": SESSION, "parent_tool_use_id": None}
@@ -64,9 +96,10 @@ def reply(text: str, uuids: list[str]) -> None:
         send({"type": "stream_event", "uuid": str(uuid.uuid4()), **base, "event": {
             "type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": word + " "}}})
     usage = {"input_tokens": 3, "output_tokens": 5, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
-    send({"type": "assistant", "uuid": str(uuid.uuid4()), **base, "message": {
-        "id": message_id, "model": "fake-opus", "role": "assistant", "stop_reason": "end_turn", "usage": usage,
-        "content": [{"type": "text", "text": text}]}})
+    message = {"id": message_id, "model": "fake-opus", "role": "assistant", "stop_reason": "end_turn", "usage": usage,
+               "content": [{"type": "text", "text": text}]}
+    send({"type": "assistant", "uuid": str(uuid.uuid4()), **base, "message": message})
+    keep("assistant", message)
     send({"type": "result", "subtype": "success", "duration_ms": 10, "duration_api_ms": 5, "is_error": False,
           "num_turns": 1, "session_id": SESSION, "result": text, "usage": usage, "total_cost_usd": 0.0,
           "modelUsage": {"fake-opus": {"contextWindow": 200000}}, "uuid": str(uuid.uuid4()),
@@ -106,6 +139,7 @@ def main() -> None:
         "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "CLAUDE_CODE_SESSION_ID")}
         | {"hasOAuth": bool(os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"))}})
     hooks: list[str] = []
+    counting = False
     while (message := read()) is not None:
         kind = message.get("type")
         if kind == "control_request":
@@ -115,15 +149,22 @@ def main() -> None:
                 for matchers in (request.get("hooks") or {}).values():
                     for matcher in matchers:
                         hooks += matcher.get("hookCallbackIds") or []
-                response = {"models": MODELS, "claude_code_version": "2.1.999", "commands": []}
+                response = {"models": MODELS, "claude_code_version": "2.1.999", "commands": COMMANDS}
             send({"type": "control_response", "response": {
                 "subtype": "success", "request_id": message["request_id"], "response": response}})
+            if counting and request.get("subtype") == "interrupt":
+                counting = False
+                send({"type": "result", "subtype": "error_during_execution", "duration_ms": 10, "duration_api_ms": 5, "is_error": True,
+                      "num_turns": 1, "session_id": SESSION, "uuid": str(uuid.uuid4())})
         elif kind == "user":
             content = message["message"]["content"]
             text = content if isinstance(content, str) else " ".join(
                 b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
             uuids = [message["uuid"]] if message.get("uuid") else []
-            if text.strip() == "ask":
+            keep("user", {"role": "user", "content": text})
+            if "MODEL_REFUSES" in text:
+                refuse(uuids)
+            elif text.strip() == "ask":
                 said = []
                 for hook in hooks:
                     out = ask_cli({"subtype": "hook_callback", "callback_id": hook, "tool_use_id": "tu-1",
@@ -140,7 +181,7 @@ def main() -> None:
                 tool, out = call("AskUserQuestion", {"questions": QUESTIONS}, ask=True)
                 called(tool, "answered")
                 reply("answers " + json.dumps((out.get("updatedInput") or {}).get("answers")), uuids)
-            elif text.strip() == "write":
+            elif text.strip() in ("write", "WAVE2_A_FILE_APPROVAL"):
                 given = {"file_path": os.path.join(os.getcwd(), "notes.md"), "content": "one\ntwo\n"}
                 tool, out = call("Write", given, ask=True)
                 called(tool, "File written" if out.get("behavior") == "allow" else "refused")
@@ -149,6 +190,16 @@ def main() -> None:
                 tool, _ = call("Bash", {"command": "ls notes"}, ask=False)
                 called(tool, "first.md\nsecond.md")
                 reply("two notes", uuids)
+            elif text.strip() == "WAVE2_A_COMMAND_OUTPUT":
+                tool, _ = call("Bash", {"command": "ls notes"}, ask=False)
+                called(tool, "first.md\nsecond.md\nthird.md")
+                reply("Three notes.", uuids)
+            elif text.startswith("Count "):
+                counting = True
+                base = {"session_id": SESSION, "parent_tool_use_id": None, "uuid": str(uuid.uuid4())}
+                send({"type": "stream_event", **base, "event": {"type": "message_start", "message": {"id": "msg_count"}}})
+                send({"type": "stream_event", **base, "event": {"type": "content_block_delta", "index": 0,
+                                                                "delta": {"type": "text_delta", "text": "One, two, three"}}})
             else:
                 reply("ok: " + text.strip(), uuids)
 

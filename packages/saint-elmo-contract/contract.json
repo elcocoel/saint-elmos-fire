@@ -87,6 +87,42 @@
     "continue":         {"checkedBy": "The test chat is carried on in a chat the bridge runs: the copy holds the same turns, is tagged _meta saint-elmo/continues, takes a turn, and is closed after; the test chat is unchanged.", "uses": ["x-saint-elmo/continue", "_meta saint-elmo/continues"]}
   },
 
+  "behaviours": {
+    "reply":          {"what": "The reply grows word by word.", "uses": ["chat/responsePart (markdown)", "chat/delta"]},
+    "order":          {"what": "Words, tool, words stay in that order: one part per message.", "uses": ["chat/responsePart", "chat/toolCallStart"]},
+    "reasoning":      {"what": "The app's reasoning, on its own fold.", "uses": ["chat/responsePart (reasoning)", "chat/reasoning"]},
+    "toolOutput":     {"what": "A command or tool with what it printed.", "uses": ["chat/toolCallStart", "chat/toolCallReady", "chat/toolCallComplete (result.content)"]},
+    "changes":        {"what": "A file change as a diff.", "uses": ["_meta saint-elmo/changes"]},
+    "approvals":      {"what": "The app asks before a command or a change, with its own choices.", "uses": ["chat/toolCallReady (options)", "chat/toolCallConfirmed"]},
+    "stop":           {"what": "Stop ends the running turn.", "uses": ["chat/turnCancelled"]},
+    "queue":          {"what": "A message sent during a turn waits, shows, and can be taken back.", "uses": ["chat/pendingMessageSet", "chat/pendingMessageRemoved"]},
+    "effort":         {"what": "The chat's effort, in the effort control.", "uses": ["config effort"]},
+    "modes":          {"what": "The app's own modes and permissions.", "uses": ["config (mode, permissions, ...)"]},
+    "commands":       {"what": "The app's own \"/\" commands, in the \"/\" list.", "uses": ["x-saint-elmo/composerPrompts", "_meta saint-elmo/tree composerPrompts"]},
+    "titles":         {"what": "The app's own chat titles, never over a name the user gave.", "uses": ["session/titleChanged"]},
+    "resume":         {"what": "A chat goes on after the app was started again.", "uses": ["subscribe (snapshot)"]},
+    "toolsInOldChats": {"what": "An old chat comes back with its tools and their output, and the file changes and reasoning the app kept.", "uses": ["ChatState.turns"]},
+    "subagents":      {"what": "The agents a chat runs, as rows with where they stand.", "uses": ["_meta saint-elmo/childWork", "x-saint-elmo/crew"]},
+    "subagentChats":  {"what": "A sub-agent's own chat, to read.", "uses": ["_meta saint-elmo/childWork"]},
+    "live":           {"what": "A chat used in the app itself is followed here as it happens.", "uses": ["the same actions, from the app's own events"]},
+    "errors":         {"what": "What went wrong, in the app's words.", "uses": ["chat/error"]},
+    "rewind":         {"what": "Back to an earlier message.", "uses": []},
+    "goal":           {"what": "The chat's goal, and how far it is.", "uses": []},
+    "find":           {"what": "Find in this chat. Fire's own, over the chat's messages.", "uses": ["ChatState.turns"]},
+    "convertFiles":   {"what": "An attached file the agent can't see (HEIC, TIFF, RAW) is offered as a JPEG or PNG. Fire's own, over the app's attachment store.", "uses": ["x-saint-elmo/attachmentUpload*", "resourceRead"]},
+    "messageTools":   {"what": "Copy a message, a picture or an error, close an error, fold a long message. Fire's own, over the chat's messages.", "uses": ["ChatState.turns"]},
+    "unheardReplies": {"what": "A reply that ended out of view while the voice was on has a dot, and is spoken when its chat is opened. Fire's own, from when the chat stops working.", "uses": ["root/sessionSummaryChanged (status)"]},
+    "spokenAnswers":  {"what": "A spoken yes allows what the app asks this one time, a spoken no refuses it this one time, and neither ever chooses \"always\".", "uses": ["_meta saint-elmo/acpKind (on an option of chat/toolCallReady)"]}
+  },
+
+  "metrics": {
+    "limits": {"what": "What is used of the account's or plan's limits, and when each starts again: the strip and its Usage panel.", "uses": ["x-saint-elmo/accountUsage", "x-saint-elmo/usageChanged"]},
+    "context": {"what": "How full the chat's context is, and the model's limit: the ring in the message box.", "uses": ["chat/usage", "_meta saint-elmo/context"]},
+    "chatTokens": {"what": "The chat's tokens: the app's own Usage page.", "uses": ["world sessionUsage"]},
+    "chatCost": {"what": "What the chat cost, as the app says it; never an estimate.", "uses": ["world sessionUsage"]},
+    "chatTime": {"what": "How long the chat worked, or was open.", "uses": ["world sessionUsage"]},
+    "history": {"what": "The app's own count over its chats, per day or by model: Settings, Stats & Usage.", "uses": ["world usageReport"]}
+  },
   "levels": {
     "description": "The guide groups capabilities by Talk, All chats and the layers. Each capability belongs to one group and is on when the bridge declares it.",
     "talk": {"label": "Talk", "what": "Talking to a chat by voice: the core, and a new chat with its agent and model, and each chat's model and effort.", "capabilities": ["start", "models"], "gives": "the transcript live, send, the queue, stop, approvals, a chat's settings, unread marks, a new chat with its agent and model, each chat's model and effort"},
@@ -139,20 +175,27 @@
       "x-saint-elmo/queue": {"channel": "chat", "def": "QueueAction", "direction": "server", "capability": "queuePause", "today": "the chat_queue frame's queuePause and nextQueuedMessageId", "note": "AHP has no chat action that changes ChatState._meta, so the queue's extra state changes through this one"}
     },
     "notifications": {
-      "x-saint-elmo/homeState": {"channel": "root", "def": "HomeStateNotification", "capability": "homeState", "today": "the lane's 'Orca is not reachable' notice"}
+      "x-saint-elmo/homeState": {"channel": "root", "def": "HomeStateNotification", "capability": "homeState", "today": "the lane's 'Orca is not reachable' notice"},
+      "x-saint-elmo/usageChanged": {"channel": "root", "def": "UsageChangedNotification", "capability": "accountUsage", "today": "Orca's accounts frame"}
     },
     "meta": {
       "saint-elmo/profile":   {"on": ["InitializeParams", "InitializeResult"], "def": ["ProfileRequest", "ProfileResult"]},
       "saint-elmo/tree":      {"on": ["SessionSummary", "SessionState"], "def": "TreeMeta", "capability": "workspaces"},
       "saint-elmo/status":    {"on": ["SessionSummary", "ChatState"], "def": "StatusWord", "capability": "statusWords"},
+      "saint-elmo/lastTurn": {"on": ["SessionSummary"], "def": "LastTurnMeta", "note": "put there by the kit: how the newest turn ended, so a stopped one isn't told as finished"},
       "saint-elmo/queue":     {"on": ["ChatState"], "def": "QueueMeta", "capability": "queuePause", "note": "in snapshots; changed live by the x-saint-elmo/queue action"},
       "saint-elmo/origin":    {"on": ["Message"], "def": "OriginMeta"},
       "saint-elmo/turn":      {"on": ["chat/turnStarted"], "def": "TurnMeta"},
       "saint-elmo/pace":      {"on": ["SubscribeParams"], "def": "PaceMeta", "capability": "pace"},
+      "saint-elmo/row":       {"on": ["SubscribeParams"], "def": "RowMeta", "note": "read for the chat's row in the list; a bridge that doesn't know it opens the chat, as ever"},
       "saint-elmo/retry":     {"on": ["SystemNotificationResponsePart"], "def": "RetryMeta"},
       "saint-elmo/agentRef":  {"on": ["SessionSummary"], "def": "AgentRefMeta", "capability": "agentRef"},
       "saint-elmo/check":     {"on": ["SessionSummary"], "def": "CheckMeta"},
-      "saint-elmo/continues": {"on": ["SessionSummary"], "def": "ContinuesMeta", "capability": "continue"}
+      "saint-elmo/context":   {"on": ["SessionSummary"], "def": "ContextMeta"},
+      "saint-elmo/continues": {"on": ["SessionSummary"], "def": "ContinuesMeta", "capability": "continue"},
+      "saint-elmo/older":     {"on": ["ListSessionsParams"], "def": "OlderMeta", "note": "the user goes further down in old chats; a bridge that doesn't know it answers with its list, as ever"},
+      "saint-elmo/find":      {"on": ["ListSessionsParams", "ListSessionsResult"], "def": "FindMeta", "note": "the user looks for words among all the app's chats"},
+      "saint-elmo/walk":      {"on": ["ListSessionsParams"], "def": "WalkMeta", "note": "Fire's own search copy goes through every chat, a batch at a time; nothing of it is shown"}
     },
     "config": {
       "saint-elmo/queueFollowUps": {"on": "RootState.config.values", "def": "QueueFollowUpsConfig"}

@@ -1,4 +1,4 @@
-"""Use Hermes's existing profile-specific ACP viewers for interactive chats."""
+"""Hermes' profiles, chats and inventory in Fire: its chats on its own gateway, or its ACP where it has none."""
 import asyncio
 from contextlib import aclosing, suppress
 import json
@@ -14,27 +14,36 @@ from urllib.parse import quote, unquote
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from fire_engine import mcp_inventory, mcp_registration
-from fire_engine.acp_home import AcpHome, main
+from fire_engine.acp_home import main, started
 from fire_engine.cli_launch import launch
 from fire_engine.homes.supervisor import chat_id
 from fire_engine.store_watch import OpenFileChanges, store_changes
+from saint_elmo_kit import schedule_form
 from saint_elmo_kit.host import RpcError, INVALID_PARAMS
+from saint_elmo_kit.plain_error import app_reason
 from catalogue import PAGE_SIZE, browse, download, install_offer
+from gateway_client import MODELS_KEPT_S, HermesClient
 from hermes_mcp import native_config, selected_profile, valid_name
 from hermes_schema import hermes_form
+from hermes_settings import settings_rows
+import hermes_usage
+import native_python
+from live_chats import GatewayChats
 from world import (BLUEPRINT_PREFIX, JOB_PREFIX, KANBAN_KINDS, artifact_rows, blueprint_rows, capability_rows, capability_target, children_for, cron_runs, data_root,
                    inventory, job_target, kanban_arguments, kanban_target, messaging_rows, profile_folder, profile_rows,
-                   project_tree_rows, row, search_rows, session_navigation_rows, SETTINGS_TOGGLE, settings_rows, skill_target)
+                   project_tree_rows, row, search_rows, session_navigation_rows, skill_target)
 
 
+#: How long a chat that opens, or ends a turn, waits for its helpers' rows.
+CHILDREN_S = 1.0
 CRON_OPERATIONS = {"schedule", "setEnabled", "remove", "trigger", "runs", "instantiate"}
 
 
-class HermesHome(AcpHome):
+class HermesHome(GatewayChats):
     def __init__(self, host, *args, **kwargs):
-        super().__init__(host, *args, **kwargs)
         self.data_root = data_root()
         self.child_state = {}
+        super().__init__(host, *args, **kwargs)
         self.child_lock = asyncio.Lock()
         host.requests["x-saint-elmo/world"] = self.read_inventory
         host.requests["x-saint-elmo/cron"] = self.cron
@@ -45,6 +54,7 @@ class HermesHome(AcpHome):
         host.requests[mcp_registration.NATIVE_METHOD] = self.register_mcp
         self.settings_lock = asyncio.Lock()
         self.settings_schema = None
+        self.settings_model_lists = {}
         self.native_runtime = None
         self.native_runtime_lock = asyncio.Lock()
         self.capability_reviews = {}
@@ -68,7 +78,11 @@ class HermesHome(AcpHome):
                 if proc.returncode is None:
                     proc.kill()
                     await proc.wait()
-            native = json.loads(stdout)
+            try:
+                native = json.loads(stdout)
+            except ValueError:  # a Hermes from pip has no launcher of its own to answer this
+                self.native_runtime = await native_python.runtime(argv[0])
+                return self.native_runtime
             entry = "runpy.run_module('hermes_cli.main', run_name='__main__', alter_sys=True)"
             if (proc.returncode or not isinstance(native, list) or len(native) != 4
                     or not all(isinstance(arg, str) for arg in native) or native[1:3] != ["-I", "-c"]
@@ -95,12 +109,15 @@ class HermesHome(AcpHome):
         try:
             if operation == "schedule":
                 if (not isinstance(profile, str) or profile not in profiles
-                        or not all(isinstance(args.get(key), str) and args[key].strip()
-                                   for key in ("name", "schedule", "prompt"))
-                        or args.keys() - {"profile", "name", "schedule", "prompt", "paused"}
+                        or not all(isinstance(args.get(key), str) and args[key].strip() for key in ("name", "prompt"))
+                        or args.keys() - {"profile", "name", "prompt", "paused"} - schedule_form.FIELDS
                         or not isinstance(args.get("paused", False), bool)):
                     raise ValueError("Choose a profile and enter a name, schedule and prompt.")
-                args = {key: value for key, value in args.items() if key != "profile"}
+                # What isn't one of the form's presets is Hermes' to read: it knows more than cron ("every 2h").
+                schedule = schedule_form.cron(args, custom=str.strip)
+                if not schedule:
+                    raise ValueError("Choose a profile and enter a name, schedule and prompt.")
+                args = {**{key: args[key] for key in ("name", "prompt", "paused") if key in args}, "schedule": schedule}
             elif operation == "instantiate":
                 profile, native = job_target(params.get("target"), profiles, BLUEPRINT_PREFIX)
                 values = args.get("values")
@@ -152,12 +169,14 @@ class HermesHome(AcpHome):
                     proc.kill()
                     await proc.wait()
             answer = json.loads(output)
+        except native_python.NotFound as exc:
+            raise RpcError(-32603, str(exc)) from exc
         except (OSError, ValueError) as exc:
             raise RpcError(-32603, f"Hermes could not supply its {api.title()} API.") from exc
         except TimeoutError as exc:
             raise RpcError(-32603, f"Hermes did not confirm the {api.title()} outcome.", {"status": 504}) from exc
         if "status" in answer:
-            raise RpcError(INVALID_PARAMS, answer["message"], {"status": answer["status"]})
+            raise RpcError(INVALID_PARAMS, app_reason(answer.get("said"), answer["message"]), {"status": answer["status"]})
         return answer["result"]
 
     async def register_mcp(self, _connection, params):
@@ -197,17 +216,36 @@ class HermesHome(AcpHome):
     async def settings(self, _connection, params):
         target, args = params.get("target"), params.get("arguments")
         profile = target.removeprefix("hermes~settings/") if isinstance(target, str) and target.startswith("hermes~settings/") else ""
-        if (params.get("operation") != "update" or profile not in self.profiles() or not isinstance(args, dict)
+        changes = args.get("changes") if isinstance(args, dict) else None
+        if (params.get("operation") != "update" or profile not in self.profiles() or not isinstance(changes, dict)
                 or args.keys() != {"revision", "changes"} or not isinstance(args["revision"], str)
-                or len(args["revision"]) != 64 or not isinstance(args["changes"], dict)
-                or args["changes"].keys() != {SETTINGS_TOGGLE} or not isinstance(args["changes"][SETTINGS_TOGGLE], bool)):
-            raise RpcError(INVALID_PARAMS, "Choose a connected profile and a valid Show Reasoning value.")
+                or len(args["revision"]) != 64 or not 0 < len(changes) <= 1000 or not all(isinstance(key, str) for key in changes)):
+            raise RpcError(INVALID_PARAMS, "Choose a connected profile and its settings.")
         try:
             self.desktop_profile_folder(profile, "config.yaml", ".env")
         except (OSError, ValueError) as exc:
             raise RpcError(INVALID_PARAMS, "The Hermes profile configuration is unavailable.") from exc
+        if "model" in changes:
+            chosen = next((model for model in await self.settings_models(profile, wait=20)
+                           if model["value"] == changes["model"]), None)
+            if chosen is None:
+                raise RpcError(INVALID_PARAMS, "Choose a model Hermes offers.")
+            changes = {**changes, "model": {key: chosen[key] for key in ("provider", "model", "baseUrl") if key in chosen}}
         async with self.settings_lock:
-            return await self.native_call("desktop", "updateSettings", profile, None, args)
+            return await self.native_call("desktop", "updateSettings", profile, None, {**args, "changes": changes}, timeout=40)
+
+    async def settings_models(self, profile, wait=4):
+        """The models Hermes offers this profile, kept a while. Hermes may ask its providers for them, so the page
+        waits a moment at most: the list is there the next time it is read."""
+        kept = self.settings_model_lists.get(profile)
+        if kept is None or monotonic() - kept[0] > MODELS_KEPT_S or (
+                kept[1].done() and (kept[1].cancelled() or kept[1].exception())):
+            kept = (monotonic(), asyncio.ensure_future(self.native_call("desktop", "models", profile, None, {}, timeout=60)))
+            self.settings_model_lists[profile] = kept
+        try:
+            return (await asyncio.wait_for(asyncio.shield(kept[1]), wait))["models"]
+        except (RpcError, TimeoutError, KeyError, TypeError):
+            return []
 
     async def profile_detail(self, _connection, params):
         target = params.get("target")
@@ -385,6 +423,15 @@ class HermesHome(AcpHome):
                                                                   projects, hosted.get(profile, {})))
         if "capabilityListing" in kinds:
             await self.catalogue_inventory(result, params, profiles)
+        if "usageReport" in kinds:
+            counted = []
+            for profile in profiles:
+                try:
+                    if (self.desktop_profile_folder(profile, "state.db") / "state.db").is_file():
+                        counted.append(await self.native_call("desktop", "usage", profile, None, {}))
+                except (RpcError, OSError, ValueError, KeyError, TypeError):
+                    result["unavailable"].append({"source": f"Usage · {profile}", "reason": "Hermes could not count this profile's usage."})
+            result["rows"].extend(row("usageReport", ident, **fields) for ident, fields in hermes_usage.reports(counted))
         if "capability" in kinds:
             await self.desktop_inventory(result, params, profiles, "Capabilities", "capabilities", capability_rows)
         if "messagingPlatform" in kinds:
@@ -395,11 +442,14 @@ class HermesHome(AcpHome):
         if "settingsScope" in kinds or "settingsForm" in kinds:
             ordered = dict(sorted(profiles.items(), key=lambda item: item[0] != "default"))
 
+            lists = dict(zip(ordered, await asyncio.gather(*(self.settings_models(profile) for profile in ordered)))
+                         ) if "settingsScope" in kinds else {}
+
             def remember(profile, facts):
                 # Hermes's own list of settings comes with the values: the settingsForm row is the default profile's.
                 if profile == next(iter(ordered)):
                     self.settings_schema = facts
-                return settings_rows(profile, profiles[profile], facts)
+                return settings_rows(profile, profiles[profile], facts, lists.get(profile, ()))
 
             if "settingsScope" in kinds:
                 await self.desktop_inventory(result, params, ordered, "Settings", "settings", remember)
@@ -455,6 +505,17 @@ class HermesHome(AcpHome):
                 result["unavailable"].append({"source": f"{label} · {profile}",
                                               "reason": f"Hermes could not load {label.lower()} for this profile."})
 
+    async def natives_with(self, profile, words):
+        """The chats with these words in their messages, by Hermes' own search of them."""
+        try:
+            folder = self.desktop_profile_folder(profile, "state.db")
+            if not (folder / "state.db").is_file():
+                return []
+            found = await self.native_call("desktop", "search", profile, None, {"query": words})
+            return list(dict.fromkeys(match.get("lineage_root") or match["session_id"] for match in found["results"]))
+        except (RpcError, OSError, ValueError, KeyError, TypeError):  # a Hermes without that search finds by title
+            return []
+
     async def search_inventory(self, result, profiles, hosted, query):
         terms = query.casefold().split()
         local = [row for row in result["rows"] if row["kind"] != "vaultRecord" or all(
@@ -479,33 +540,32 @@ class HermesHome(AcpHome):
     def summary_metadata(self, chat, writable):
         return {"saint-elmo/agentRef": {"agent": "hermes", "id": chat.vendor_id, "transport": "acp",
                                       "accountScope": chat.lane or "default"},
-                "saint-elmo/interactivity": "full" if writable else "read-only"}
+                "saint-elmo/interactivity": "full" if writable and not self.read_only(chat) else "read-only"}
 
     def _readable(self, path):
         return not path.resolve().is_relative_to(self.data_root) and super()._readable(path)
 
     async def read_children(self, chat, *, active=False):
-        await self._read_children(chat.lane or "default", [(chat, active)])
+        """A chat never waits long for its helpers: they come when Hermes' store has answered."""
+        await asyncio.wait({self.host.spawn(self._read_children(chat.lane or "default", [(chat, active)]))}, timeout=CHILDREN_S)
 
     async def _read_children(self, profile, chats):
         async with self.child_lock:
             try:
-                found = await asyncio.to_thread(children_for, self.data_root, profile,
-                                                {chat.vendor_id: active for chat, active in chats})
+                found = await self.disk.run("helpers", children_for, self.data_root, profile,
+                                            {chat.vendor_id: active for chat, active in chats})
             except (OSError, ValueError, sqlite3.Error):
                 return
             for chat, _ in chats:
                 children = found[chat.vendor_id]
+                with suppress(OSError, ValueError, sqlite3.Error):
+                    await self.join_helpers(chat, children)
                 if chat.session in self.host.sessions and children != self.child_state.get(chat.key, {}):
                     self.child_state[chat.key] = children
                     self.host.update_session(chat.session, {"_meta": {"saint-elmo/childWork": children}})
 
-    async def follow_lists(self):
-        async with asyncio.TaskGroup() as tasks:
-            tasks.create_task(super().follow_lists())
-            tasks.create_task(self.follow_store())
-
-    async def follow_store(self):
+    async def follow_app(self):
+        """Hermes' own store: what another program writes there."""
         root = self.data_root
         profiles = root / "profiles"
         databases = {"state.db", "state.db-wal"}
@@ -548,6 +608,9 @@ class HermesHome(AcpHome):
                 if (paths is None or any(path.name not in databases for path in paths)) and self.grouped:
                     self.groups_changed.set()
                 touched = {path.parent for path in paths or () if path.name in databases}
+                for lane in tuple(self.lanes.values()):
+                    if lane.alive and (paths is None or folders.get(lane.key or "default") in touched):
+                        self.store_changed(lane)
                 groups = {}
                 for chat in tuple(self.chats.values()):
                     previous = self.child_state.get(chat.key, {})
@@ -578,7 +641,12 @@ class HermesHome(AcpHome):
             await self.read_children(chat, active=chat.task is not None)
 
 
+async def connect(program, **which):
+    return await started(HermesClient(), program, **which)
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     sections = json.loads(Path(__file__).with_name("sections.json").read_text(encoding="utf-8"))
-    asyncio.run(main(home_type=HermesHome, profile={"world": 1, "userWritesOnly": True, "sections": sections}))
+    asyncio.run(main(home_type=HermesHome, connect=connect, profile={"world": 1, "userWritesOnly": True, "sections": sections},
+                     features=Path(__file__).with_name("features.json")))

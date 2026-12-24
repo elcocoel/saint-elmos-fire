@@ -1,0 +1,23 @@
+{
+ "about": "The message box's control row, written down once. Read by engine/tests/test_message_box_row.py (what Fire's engine gives the row, for every connection) and apps/fire/tests/e2e/test_message_box_row.py (what the page draws).",
+ "pieces": [
+  {"name": "attach", "at": ".se-composer-attach"},
+  {"name": "permission", "at": ".fm-permission-trigger", "place": "permission"},
+  {"name": "model", "at": ".fm-composer-pickers-centre", "places": ["ring", "model", "effort"]},
+  {"name": "voice", "at": ".fm-voice-chip"},
+  {"name": "send", "at": ".se-composer-send"}
+ ],
+ "places": {
+  "permission": {"feature": "modes", "option": "permission", "at": ".fm-permission-trigger"},
+  "ring": {"feature": "usage", "option": "context", "at": ".fm-context-wheel", "notIn": {"new": "Nothing is used before the first message."}},
+  "model": {"feature": "models", "option": "model", "at": ".fm-model-trigger"},
+  "effort": {"feature": "effort", "option": "effort", "at": ".fm-model-trigger small", "notAt": ["Compact", "Folded"]}
+ },
+ "steps": ["Full", "Trimmed", "Compact", "Folded"],
+ "moments": {
+  "new": "a new chat before its first message",
+  "after": "after its first turn",
+  "during": "while its second turn runs",
+  "old": "the chat opened again, after Fire and the app started afresh and without Fire's own copy of it"
+ }
+}

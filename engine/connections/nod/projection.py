@@ -7,10 +7,11 @@ from collections import defaultdict
 from connections.nod.channels import channels_inventory
 from connections.nod.native import NodError, uuid_text
 from connections.nod.scheduled import epoch, run_fields, schedule_rows, task_fields
-from connections.nod.usage import usage_inventory
+from connections.nod.usage import counted, usage_inventory
 from connections.nod.ideas import idea_rows
 from connections.nod.rules import PREFERENCES, rule_rows
 from connections.nod.settings import model_readings, settings_scope
+from saint_elmo_kit.tool_facts import ACP_KIND
 
 BUSY = {"queued", "running"}
 SETTLED = {"succeeded": "complete", "failed": "error", "cancelled": "cancelled", "waiting": "complete"}
@@ -18,16 +19,20 @@ TASKS = {"queued": "waiting", "working": "working", "needs_you": "blocked", "wai
          "scheduled": "waiting", "done": "done", "failed": "done", "cancelled": "done"}
 
 
+#: A card is one act, asked once: Nod keeps no rule from its answer. So its yes allows once, and its no refuses once.
+ONCE, NOT_NOW = {ACP_KIND: "allow_once"}, {ACP_KIND: "reject_once"}
+
+
 def approval_options(card, task):
     title = card["title"]
     if task and "fields" not in card:
-        return [{"id": "approve", "label": title, "kind": "approve", "group": 0},
-                {"id": "decline", "label": "Skip this step", "kind": "deny", "group": 0},
+        return [{"id": "approve", "label": title, "kind": "approve", "group": 0, "_meta": ONCE},
+                {"id": "decline", "label": "Skip this step", "kind": "deny", "group": 0, "_meta": NOT_NOW},
                 {"id": "stop-task", "label": "Stop the task", "kind": "deny", "group": 0}]
     decline = card.get("decline") or ("No" if title.lower().split()[:1] == ["cancel"] else "Cancel")
     label = (title.split() or ["Approve"])[0] if "fields" in card else title
-    return [{"id": "approve", "label": label, "kind": "approve", "group": 0},
-            {"id": "decline", "label": decline, "kind": "deny", "group": 0}]
+    return [{"id": "approve", "label": label, "kind": "approve", "group": 0, "_meta": ONCE},
+            {"id": "decline", "label": decline, "kind": "deny", "group": 0, "_meta": NOT_NOW}]
 
 
 def assistant_parts(message):
@@ -208,12 +213,9 @@ async def inventory_rows(native, state, instance, kinds):
             for item in data.get("runs") or []:
                 row(kind, "nod~" + item["id"], **{key: value for key, value in run_fields(item).items() if value is not None})
         if kind == "workUsage" and isinstance(data, dict):
-            metrics = {"input": "inputTokens", "output": "outputTokens", "cacheRead": "cacheReadTokens",
-                       "cacheWrite": "cacheWriteTokens", "cacheWrite1h": "cacheWrite1hTokens",
-                       "agentUsd": "agentUsd", "otherUsd": "otherUsd", "models": "models"}
             for group, scope in (("lanes", "lane"), ("tasks", "task"), ("schedules", "schedule")):
                 for ident, usage in (data.get(group) or {}).items():
                     row(kind, f"{scope}:{ident}", scope=scope,
                         **({"name": ident.capitalize()} if scope == "lane" else {"subject": ident}),
-                        **{field: usage[key] for key, field in metrics.items() if key in usage})
+                        **counted(usage), **({"models": usage["models"]} if "models" in usage else {}))
     return {"rows": rows, "unavailable": unavailable}

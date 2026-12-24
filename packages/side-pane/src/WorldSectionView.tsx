@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowClockwise, CaretRight, DotsThree, File, Folder, MagnifyingGlass } from '@phosphor-icons/react';
 import { WorldCommandConfirm } from './WorldCommandConfirm';
+import { postCommand, refusal } from './view-command';
 import { asksBeforeAction } from '@elmo/ui/deletion-preferences';
 import type { HomeSectionViewProps } from './HomeSections';
 
@@ -17,7 +18,6 @@ type Binding = {
 };
 type Command = { name: string; family: string; target: string; effect: 'read' | 'write' | 'destructive';
   confirm: 'none' | 'human'; support: { state: string }; subscribe?: unknown };
-type Result = { ok: boolean; result?: { view?: { chat?: string }; status?: number }; code?: string };
 type Row = { item: Entity; title: string; detail?: string; path?: string[]; group?: string };
 
 export type WorldSectionSpec = {
@@ -247,18 +247,16 @@ export function WorldSectionView(props: HomeSectionViewProps & { spec: WorldSect
     setConfirming(null);
     setMessage(null);
     try {
-      const response = await json<Result>('/api/commands', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ operation: 'invoke', action: action.command.name, arguments: action.arguments, target: action.target }) });
-      if (!response.ok) throw new Error('Refused');
+      const view = await postCommand<{ chat?: string }>({ operation: 'invoke', action: action.command.name, arguments: action.arguments, target: action.target });
       if (action.command.name === 'workspaces.activate' && action.target) {
         props.onActivateWorkspace(action.target.id);
-        const chat = response.result?.view?.chat;
+        const chat = view?.chat;
         if (chat) props.onOpenChat(chat);
       }
       setMessage('Done');
       refresh((before) => before + 1);
-    } catch {
-      setMessage(home.id === 'orca' ? 'Orca could not complete that action.' : `${home.name} could not complete that action.`);
+    } catch (refused) {
+      setMessage(refusal(refused, home.id === 'orca' ? 'Orca could not complete that action.' : `${home.name} could not complete that action.`));
     } finally {
       setBusy(false);
     }

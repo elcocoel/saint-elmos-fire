@@ -3,13 +3,19 @@
   "provider": "pi",
   "version": "1.6.1",
   "nativeContract": "@earendil-works/pi-coding-agent/dist/core/session-manager.d.ts",
+  "offers": {
+    "startedByName": true,
+    "rows": ["agentSkill", "appSettings", "authScope", "mcpServer", "nativeCommand", "plugin", "project", "settingsForm",
+      "settingsScope", "vaultRecord", "workspace"],
+    "traits": ["launchFolder", "sessionIndex", "listedAt", "itemIdsByChat"]
+  },
   "families": {
     "homes": {"entities": ["Home"], "source": ["Shipped connection profile"]},
     "workspaces": {"entities": ["Project", "Workspace"], "source": ["Pi session cwd"]},
     "chats": {
       "entities": ["Chat", "Turn", "Item", "SessionTreeNode", "SessionContext", "SessionTasks", "AgentSkill", "NativeCommand"],
       "commands": ["chats.start", "chats.send", "chats.stop", "chats.approve", "chats.history", "chats.options",
-        "chats.setOption", "chats.pi.listPrompts", "chats.previewSessionBranch", "chats.piSubagentOutput", "queue.remove", "queue.resume", "attachments.readImage"],
+        "chats.setOption", "chats.commands", "chats.previewSessionBranch", "chats.piSubagentOutput", "queue.remove", "queue.resume", "attachments.readImage"],
       "source": ["Pi RPC", "Pi session journal parent links and label entries"]
     },
     "agents": {"entities": ["SessionUsage"], "source": ["Pi get_session_stats RPC"]},

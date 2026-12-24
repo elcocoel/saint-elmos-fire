@@ -5,6 +5,7 @@ import re
 import yaml
 
 from gemini_settings import config_value, native_workspace_settings, native_system_file, system_paths
+from saint_elmo_kit import usage as shape
 from store import read_object
 
 
@@ -71,12 +72,8 @@ def agents(config, folder):
                      "enabled": boolean(("agents", "overrides", name, "enabled"), True)}
 
 
-TOKEN_FIELDS = (("input", "Input Tokens"), ("cached", "Cached Tokens"), ("output", "Output Tokens"),
-                ("thoughts", "Thoughts"), ("tool", "Tool Tokens"), ("total", "Total Tokens"))
-
-
-def metric(identity, label, value):
-    return {"id": identity, "name": label, "value": value}
+#: Its own name for a count -> the kit's. Its input holds what was read from the cache; its output leaves the thoughts out.
+TOKENS = {"input": "input", "cached": "cache_read", "output": "output", "thoughts": "reasoning", "total": "total"}
 
 
 def usage_groups(messages):
@@ -87,9 +84,9 @@ def usage_groups(messages):
             continue
         model, tokens = message.get("model"), message.get("tokens")
         if isinstance(model, str) and model and isinstance(tokens, dict):
-            values = models.setdefault(model, {})
-            values["replies"] = values.get("replies", 0) + 1
-            for key, _ in TOKEN_FIELDS:
+            values = models.setdefault(model, {"replies": 0})
+            values["replies"] += 1
+            for key in (*TOKENS, "tool"):
                 token = tokens.get(key)
                 if type(token) is int and token >= 0:
                     values[key] = values.get(key, 0) + token
@@ -98,24 +95,25 @@ def usage_groups(messages):
             if isinstance(call, dict) and all(isinstance(call.get(key), str) and call[key] for key in ("id", "name")):
                 calls[call["id"]] = call
 
-    if not (models or calls):
-        return
+    def counted(values):
+        return [*shape.tokens(**{kit: values.get(own) for own, kit in TOKENS.items()}, cache_in_input=True, reasoning_in_output=False),
+                *shape.metrics(toolTokens=values.get("tool"), replies=values.get("replies"))]
 
-    def tool_metrics(records):
-        return [metric("calls", "Tool Calls", len(records)),
-                metric("success", "Successful", sum(call.get("status") == "success" for call in records)),
-                metric("failed", "Failed", sum(call.get("status") == "error" for call in records))]
+    def tools(records):
+        return shape.metrics(toolCalls=len(records), toolsSucceeded=sum(call.get("status") == "success" for call in records),
+                             toolsFailed=sum(call.get("status") == "error" for call in records)) if records else []
 
-    yield {"id": "session", "title": "Session Stats", "metrics": tool_metrics(list(calls.values()))}
-    for model, values in models.items():
-        metrics = [metric("replies", "Recorded model replies", values["replies"])]
-        metrics.extend(metric(key, label, values[key]) for key, label in TOKEN_FIELDS if key in values)
-        yield {"id": "model:" + model, "title": model, "category": "Model Usage", "machineTitle": True, "metrics": metrics}
+    chat = {}
+    for values in models.values():
+        for key, value in values.items():
+            chat[key] = chat.get(key, 0) + value
+    reports = [("session", shape.report("This chat", [*counted(chat), *tools(list(calls.values()))]))]
+    reports.extend((f"model:{model}", shape.report(model, counted(values), category="Models", machineTitle=True)) for model, values in models.items())
     by_tool = {}
     for call in calls.values():
         by_tool.setdefault(call["name"], []).append(call)
-    for name, records in by_tool.items():
-        yield {"id": "tool:" + name, "title": name, "category": "Tool Stats", "machineTitle": True, "metrics": tool_metrics(records)}
+    reports.extend((f"tool:{name}", shape.report(name, tools(records), category="Tools", machineTitle=True)) for name, records in by_tool.items())
+    yield from ({"id": ident, **found} for ident, found in reports if found)
 
 
 EXTENSION_NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]*\Z")

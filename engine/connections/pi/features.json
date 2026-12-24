@@ -1,0 +1,55 @@
+{
+  "capabilities": {
+    "yes": ["start", "models", "queuePause", "queueEdit", "attachments", "attachmentUpload", "where", "agentRef",
+            "steer", "questions", "rename", "usage", "continue"],
+    "app-cant": {
+      "accountUsage": {"reason": "Pi has none in its interface or on its screens.", "interface": "Pi's RPC (pi --mode rpc)", "version": "1.11.0", "checked": "2026-12-23"}
+    },
+    "not-built": {
+      "closeReopen": "Not known.",
+      "handoff": "Not known.",
+      "reveal": "Not known.",
+      "olderHistory": "The whole chat comes at once, not in pages.",
+      "outline": "Fire reads the outline from the chat itself.",
+      "files": "Not known.",
+      "search": "Not built in the Pi bridge.",
+      "git": "Not known.",
+      "backgroundWork": "Not known.",
+      "workspaces": "Fire places the chats by their folder.",
+      "statusWords": "Fire reads the word from AHP's own status.",
+      "items": "The chats are shown from AHP's own parts.",
+      "homeState": "Not known.",
+      "pace": "Not known.",
+      "crew": "Not known."
+    }
+  },
+  "behaviours": {
+    "yes": ["reply", "order", "reasoning", "toolOutput", "changes", "effort", "toolsInOldChats", "stop", "queue", "commands",
+            "resume", "errors", "subagents", "find", "convertFiles", "messageTools", "unheardReplies",
+            "titles"],
+    "app-cant": {
+      "modes": {"reason": "Pi has queue modes and thinking levels, no permission mode. A known exception, to look into later.", "interface": "Pi's RPC (pi --mode rpc)", "version": "1.11.0", "checked": "2026-12-23"},
+      "approvals": {"reason": "Pi runs its tools without asking; what an extension asks shows on the cards.", "interface": "Pi's RPC (pi --mode rpc)", "version": "1.11.0", "checked": "2026-12-23"}
+    },
+    "not-built": {
+      "spokenAnswers": "Pi asks before no tool. What an extension asks has buttons with words of its own, and Pi doesn't say which of them allows once.",
+      "subagentChats": "The rows show; their own chat doesn't open.",
+      "live": "The list is followed; a chat open in Pi itself is read-only.",
+      "rewind": "Pi has fork points; fire has no shared form for it yet.",
+      "goal": "Not known."
+    }
+  },
+  "helperChats": {
+    "orca": "ai-vault/scanners/omp/session-scanner-omp-subagent-transcripts.ts",
+    "never": "A helper's file is in a folder named as its session's file is (<time>_<id>), and Fire doesn't go into those."
+  },
+  "metrics": {
+    "yes": ["context", "chatTokens", "chatCost"],
+    "app-cant": {
+      "limits": {"reason": "Pi has none in its interface or on its screens.", "interface": "Pi's RPC (pi --mode rpc)", "version": "1.11.0", "checked": "2026-12-23"},
+      "chatTime": {"reason": "Its interface has no time for a chat.", "interface": "Pi's RPC (pi --mode rpc)", "version": "1.11.0", "checked": "2026-12-23"},
+      "history": {"reason": "Pi keeps no count over its chats.", "interface": "Pi's RPC (pi --mode rpc)", "version": "1.11.0", "checked": "2026-12-23"}
+    },
+    "not-built": {}
+  }
+}

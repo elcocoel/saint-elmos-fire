@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { DisclosureSummary } from '@elmo/ui/DisclosureSummary';
-import { SettingsFoldLabel, SettingsRow, SettingsSwitchRow } from '@elmo/ui/SettingsPage';
+import { useEffect, useRef, useState } from 'react';
+import {
+  SettingsButton, SettingsChoice, SettingsControls, SettingsField, SettingsFold, SettingsNote, SettingsRow,
+} from '@elmo/ui/settings/parts';
+import { SettingsRows, type SettingRow } from '@elmo/ui/settings/described';
 import { Trash } from '@phosphor-icons/react';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
-import { EffortSegments } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
 import { readWorkspaceDefaults, watchWorkspaceDefaults, WORKSPACE_DEFAULTS, workspaceDefaultsSaved, type Visibility, type WorkspaceDefaults, type WorktreeSource } from '@elmo/side-pane/workspace-preferences';
 
 const sources = [
@@ -12,21 +13,6 @@ const sources = [
 ] as const;
 
 const sourceVisibility = [{ value: 'show', label: 'Show' }, { value: 'hide', label: 'Hide' }] as const;
-
-function SourceRow({ label, path, value, busy, choose, action }: {
-  label: string; path: string; value: Visibility; busy: boolean; choose: (value: Visibility) => void; action?: ReactNode;
-}) {
-  return <SettingsRow label={label} description={path}>{({ labelId }) =>
-    <span className="fm-worktree-source-actions">{action}
-      <EffortSegments efforts={sourceVisibility} current={value} labelledBy={labelId} disabled={busy}
-        onChoose={next => { if (next !== value) choose(next as Visibility); }} />
-    </span>}
-  </SettingsRow>;
-}
-
-function SwitchRow({ label, description, active, busy, change }: { label: string; description?: string; active: boolean; busy: boolean; change: () => void }) {
-  return <SettingsSwitchRow label={label} description={description} checked={active} disabled={busy} onToggle={change} />;
-}
 
 export default function WorkspaceDefaultSettings({ area = 'sources' }: { area?: 'sources' | 'nesting' | 'artifacts' }) {
   const [settings, setSettings] = useState<WorkspaceDefaults>();
@@ -58,17 +44,13 @@ export default function WorkspaceDefaultSettings({ area = 'sources' }: { area?: 
   }
 
   if (!settings) return null;
-  if (area === 'artifacts') return <section aria-label="Artifacts" data-surface-human-only="">
-    <SwitchRow label="Allow publishing public artifact links" description="Fire may share or publish an artifact at a public link."
-      active={settings.allowArtifactPublishing} busy={busy}
-      change={() => void save({ allowArtifactPublishing: !settings.allowArtifactPublishing })} />
-    {error && <p role="alert">{error}</p>}
-  </section>;
-  if (area === 'nesting') return <section aria-label="Workspace creation" data-surface-human-only="">
-    <SwitchRow label="Nest workspaces" description="Orca workspaces made from Fire go in a folder named after their repo."
-      active={settings.nestWorkspaces} busy={busy} change={() => void save({ nestWorkspaces: !settings.nestWorkspaces })} />
-    {error && <p role="alert">{error}</p>}
-  </section>;
+  const failure = !!error && { kind: 'own' as const, id: 'error', piece: <SettingsNote tone="error">{error}</SettingsNote> };
+  if (area === 'artifacts') return <SettingsRows rows={[{ kind: 'switch', name: 'Allow publishing public artifact links', userOnly: true,
+    help: 'Fire may share or publish an artifact at a public link.', on: settings.allowArtifactPublishing, off: busy,
+    set: allowArtifactPublishing => void save({ allowArtifactPublishing }) }, failure]} />;
+  if (area === 'nesting') return <SettingsRows rows={[{ kind: 'switch', name: 'Nest workspaces', userOnly: true,
+    help: 'Orca workspaces made from Fire go in a folder named after their repo.', on: settings.nestWorkspaces, off: busy,
+    set: nestWorkspaces => void save({ nestWorkspaces }) }, failure]} />;
 
   const visibility = settings.worktreeVisibilityDefaults;
   const { sourcePreferences, external, customSources } = visibility;
@@ -78,39 +60,33 @@ export default function WorkspaceDefaultSettings({ area = 'sources' }: { area?: 
   const visibilities = [external, ...sources.map(source => sourcePreferences.builtIn[source.id] ?? external),
     ...customSources.map(source => sourcePreferences.custom[source.id] ?? external)];
   const summary = visibilities.every(value => value === 'hide') ? 'All hidden' : visibilities.every(value => value === 'show') ? 'All shown' : 'Custom';
-  return <details className="fm-worktree-sources" aria-label="Workspace" data-surface-human-only="">
-    <DisclosureSummary><SettingsFoldLabel label="Worktrees from other tools" description="Show or hide worktrees made by Claude Code, GSD and others." value={summary} /></DisclosureSummary>
-    {sources.map(({ id, label, path }) => <SourceRow key={id} label={label} path={path}
-      value={sourcePreferences.builtIn[id] ?? external} busy={busy}
-      choose={next => void saveVisibility({ sourcePreferences: {
-        ...sourcePreferences, builtIn: { ...sourcePreferences.builtIn, [id]: next },
-      } })} />)}
-    {customSources.map(source => {
-      const label = source.rootPath.split(/[\\/]+/).filter(Boolean).at(-1) || 'Custom location';
-      return <SourceRow key={source.id} label={label} path={`${source.rootPath.replace(/[\\/]+$/, '')}/*`}
-        value={sourcePreferences.custom[source.id] ?? external} busy={busy}
-        choose={next => void saveVisibility({ sourcePreferences: {
-          ...sourcePreferences, custom: { ...sourcePreferences.custom, [source.id]: next },
-        } })} action={<button type="button" className="fm-overlay-control" aria-label={`Remove ${label}`} disabled={busy}
-          onClick={event => setRemove({ source, trigger: event.currentTarget })}><Trash aria-hidden /></button>} />;
-    })}
-    <SourceRow label="Other locations" path="Outside listed sources" value={external} busy={busy}
-      choose={next => void saveVisibility({ external: next })} />
-    <form className="fm-setting-row fr-row fm-worktree-root" onSubmit={async event => {
+  /** One place worktrees come from: shown or hidden, and a place the user added can go again. */
+  const source = (id: string, name: string, path: string, value: Visibility, set: (value: Visibility) => void, custom?: WorktreeSource): SettingRow =>
+    ({ kind: 'control', id, name, help: path, control: ({ labelId }) => <SettingsControls>
+      {custom && <SettingsButton icon={<Trash aria-hidden />} label={`Remove ${name}`} disabled={busy}
+        onClick={event => setRemove({ source: custom, trigger: event.currentTarget })} />}
+      <SettingsChoice labelledBy={labelId} options={sourceVisibility} value={value} disabled={busy} onChange={next => { if (next !== value) set(next as Visibility); }} />
+    </SettingsControls> });
+  return <SettingsFold label="Worktrees from other tools" description="Show or hide worktrees made by Claude Code, GSD and others." value={summary} humanOnly>
+    <SettingsRows rows={[
+      ...sources.map(({ id, label, path }) => source(id, label, path, sourcePreferences.builtIn[id] ?? external, next =>
+        void saveVisibility({ sourcePreferences: { ...sourcePreferences, builtIn: { ...sourcePreferences.builtIn, [id]: next } } }))),
+      ...customSources.map(custom => source(custom.id, custom.rootPath.split(/[\\/]+/).filter(Boolean).at(-1) || 'Custom location',
+        `${custom.rootPath.replace(/[\\/]+$/, '')}/*`, sourcePreferences.custom[custom.id] ?? external, next =>
+          void saveVisibility({ sourcePreferences: { ...sourcePreferences, custom: { ...sourcePreferences.custom, [custom.id]: next } } }), custom)),
+      source('other', 'Other locations', 'Outside listed sources', external, next => void saveVisibility({ external: next })),
+    ]} />
+    <SettingsRow label="Worktree root" description="Another folder of worktrees to list here." htmlFor="fm-worktree-root-input" onSubmit={async event => {
       event.preventDefault();
+      if (busy || !sourcePath.trim() || customSources.length >= 32) return;
       const id = crypto.randomUUID();
       if (await saveVisibility({ customSources: [...customSources, { id, rootPath: sourcePath }],
         sourcePreferences: { ...sourcePreferences, custom: { ...sourcePreferences.custom, [id]: 'hide' } } })) setSourcePath('');
-    }}>
-      <span className="fr-row-text"><label className="fr-row-name" htmlFor="fm-worktree-root-input">Worktree root</label>
-        <span className="fr-row-detail">Another folder of worktrees to list here.</span></span>
-      <div>
-        <input id="fm-worktree-root-input" className="fm-setting-field" ref={addLocation} value={sourcePath}
-          onChange={event => setSourcePath(event.target.value)} required maxLength={4096} />
-        <button className="fm-overlay-control" type="submit" disabled={busy || !sourcePath.trim() || customSources.length >= 32}>Add</button>
-      </div>
-    </form>
-    {error && <p role="alert">{error}</p>}
+    }}><SettingsControls>
+      <SettingsField id="fm-worktree-root-input" ref={addLocation} value={sourcePath} required maxLength={4096} onChange={event => setSourcePath(event.target.value)} />
+      <SettingsButton type="submit" disabled={busy || !sourcePath.trim() || customSources.length >= 32}>Add</SettingsButton>
+    </SettingsControls></SettingsRow>
+    {error && <SettingsNote tone="error">{error}</SettingsNote>}
     {remove && <ActionConfirm pending={{ action: { label: 'Remove' }, trigger: remove.trigger, title: remove.source.rootPath, cancelLabel: 'Cancel' }}
       portal={remove.trigger.closest('dialog') ?? undefined} onClose={() => setRemove(undefined)} onConfirm={() => {
         const { [remove.source.id]: _, ...custom } = sourcePreferences.custom;
@@ -119,5 +95,5 @@ export default function WorkspaceDefaultSettings({ area = 'sources' }: { area?: 
           requestAnimationFrame(() => addLocation.current?.focus({ preventScroll: true })));
         setRemove(undefined);
       }} />}
-  </details>;
+  </SettingsFold>;
 }

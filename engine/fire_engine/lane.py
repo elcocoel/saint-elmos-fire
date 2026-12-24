@@ -45,6 +45,7 @@ from fire_engine.orca_chat import (
 )
 from fire_engine.homes.chat import ASKING_KEYS
 from fire_engine.homes.client import HomeWriteRefused, agent_request
+from fire_engine.homes.layers import NotOffered
 from fire_engine.homes.supervisor import split_chat_id
 from fire_engine.orca_rpc import OrcaUnavailable
 from fire_engine.handoff import default_agent, default_surfaces, launch_handoff, launchable_agents, read_handoff
@@ -67,6 +68,10 @@ HISTORY_LIMIT = 30
 BASELINE_LIMIT = 50
 SYNTHETIC_TURN_QUIET_S = 1.5
 UNREACHABLE_TEXT = "Orca is not reachable (runtime socket)."
+#: What a message without a chat to go to is told, whichever apps this machine has.
+NO_CHAT = "No chat is selected."
+#: What a typed message, or its stop, for a chat that isn't the one in view is told.
+ANOTHER_CHAT = "That chat is not the selected chat."
 APPROVAL_IS_THE_USERS = "Only the user answers an approval. Ask the user to answer it in Fire."
 ASKING_IS_THE_USERS = "Only the user changes what a chat may do without asking. Ask the user to change it in Fire."
 
@@ -230,6 +235,7 @@ class _Selection:
     live: bool = False  # the live journal feeds this chat (orca_live); the poller does not read its history
     live_requests: bool = False
     journal_epoch: str | None = None
+    telling: int | None = None  # an app's chat: which telling its items are from (homes/chat.py)
 
 
 LIVE_FIELDS = ("working", "latestTurn", "actionablePromptIds", "queuedMessages", "queuePause", "nextQueuedMessageId")
@@ -439,6 +445,10 @@ class ChatLane:
         return await self._chat.chat_where(session_id)
 
     # ── The chat navigator's reads (fire_engine/navigator.py) ──
+
+    def app_name(self, session_id: str) -> str:
+        """The name of the app this chat is in, for a message about it."""
+        return self.layers.app_name(session_id) if self.layers is not None and self.layers.names_home(session_id) else "Orca"
 
     async def chat_outline(self, session_id: str) -> dict:
         """Every user message of the chat, oldest first (agentSession.conversationOutline, read-only)."""
@@ -699,6 +709,15 @@ class ChatLane:
             raise OrcaUnavailable("Orca's live connection is off, so Fire can't change Orca's bots.")
         return _frame_result(await live.owner_call(method, shaped))
 
+    async def look_further(self, home: str, words: str | None = None) -> dict:
+        """The user goes looking in one app's old chats: the ones with these words, or a batch further down. They come into
+        the tree, where Orca's all are. ``more``: there is more below; ``found``: another app's chats with the words."""
+        if home == "orca":
+            return {"more": False}
+        if self.layers is None:
+            raise OrcaCallError(f"{home} is not connected.")
+        return await self.layers.look_further(home, words)
+
     async def session_history(self) -> list[dict]:
         """Orca's indexed sessions (aiVault.listSessions, kept as the closed folds keep it) as the Agent Session
         History pop up lists them."""
@@ -792,6 +811,8 @@ class ChatLane:
             return self._sel.chat
         chats = await self.list_chats()
         chat = next((c for c in chats if c.session_id == session_id), None)
+        if chat is None and self.layers is not None and self.layers.names_home(session_id) and await self.layers.reach(session_id):
+            chat = next((c for c in await self.list_chats() if c.session_id == session_id), None)
         if chat is None:
             raise ChatNotFound(f"no Orca chat {session_id}")
         page = await self._chat.history(session_id, BASELINE_LIMIT)
@@ -848,6 +869,7 @@ class ChatLane:
             self.on_view_change()
         sel.live = live
         sel.journal_epoch = journal_epoch
+        sel.telling = page.get("telling")
         logger.info("lane: selected %s (%s), baseline %d items", chat.session_id, chat.agent, len(sel.baseline))
         self._emit(ChatSelected(chat=chat, items=self.snapshot_items()))
         self._emit(ChatState(chat.session_id, sel.working, sel.actionable, self.current_turn_item_id()))
@@ -939,6 +961,8 @@ class ChatLane:
         try:
             copy = await self.layers.carry_on(session_id)
             await self.select(copy["sessionId"])
+        except NotOffered:
+            return None
         except (OrcaUnavailable, OrcaCallError, ChatNotFound) as exc:  # the app couldn't: said in its words, nothing sent
             logger.warning("lane: %s couldn't carry on (%s)", session_id, exc)
             return SendReceipt(ok=False, client_operation_id="", user_item_id="",
@@ -960,7 +984,7 @@ class ChatLane:
         Orca's composer sends them (``OrcaChat.send``)."""
         sel = self._sel
         if sel is None:
-            return SendReceipt(ok=False, client_operation_id="", user_item_id="", error="No Orca chat is selected.")
+            return SendReceipt(ok=False, client_operation_id="", user_item_id="", error=NO_CHAT)
         carried = await self._carry_on(sel, text, origin=origin, queue=queue, attachments=attachments)
         if carried is not None:
             return carried
@@ -1251,6 +1275,8 @@ class ChatLane:
                 continue
             try:
                 page = await self._chat.history(sel.chat.session_id, HISTORY_LIMIT)
+                if (retold := page.get("telling") != sel.telling):  # its app started again: the same turns, other ids
+                    page = await self._chat.history(sel.chat.session_id, max(BASELINE_LIMIT, len(sel.items)))
             except OrcaUnavailable:
                 live = orca_live.hub()
                 if orca_connection.available(live) and split_chat_id(sel.chat.session_id) is None:
@@ -1273,6 +1299,9 @@ class ChatLane:
             unreachable = False
             if epoch == self._epoch and self._sel is sel and not sel.live and self._has_owner():
                 try:
+                    if retold:
+                        self._replace_selection(sel.chat, page, live=False, journal_epoch=None)
+                        continue
                     self.apply_page(page)
                     await self.refresh_stale_turns()
                 except Exception:
@@ -1542,7 +1571,7 @@ class ChatLane:
             title=str(body.get("title") or ""),
             detail=body.get("detail"),
             options=tuple(
-                {"id": o.get("id"), "label": o.get("label")}
+                {"id": o.get("id"), "label": o.get("label"), **({"acpKind": o["acpKind"]} if o.get("acpKind") else {})}
                 for o in body.get("options") or []
                 if isinstance(o, dict)
             ),

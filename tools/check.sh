@@ -31,6 +31,12 @@ step tokens;            node packages/tokens/src/emit.ts --check
 step literals;          node tools/ui-gate/check-literals.mjs --diff --base "$base"
 step spacing;           node tools/check-spacing.mjs
 step waste;             node tools/check-waste.mjs
+step settings;          node tools/check-settings.mjs
+# What Fire does for Orca's chats alone, against its record (an export may leave it out).
+if [[ -f tools/check-orca-only.mjs ]]; then step orca-only; node tools/check-orca-only.mjs; fi
+# An app's own version of something Fire has a shared part for, against the record of the known ones, which only gets
+# shorter (an export may leave it out).
+if [[ -f tools/check-one-solution.mjs ]]; then step one-solution; node tools/check-one-solution.mjs; fi
 # An app kept outside the public set carries its own checks in tools/gate.sh; each one here runs, in its own folder.
 for gate in apps/*/tools/gate.sh; do
     [[ -f "$gate" ]] || continue

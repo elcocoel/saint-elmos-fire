@@ -120,6 +120,24 @@ test('layout: the bar under its prompt; a settled turn folds to prompt, notices 
   assert.deepEqual(shape(open), ['row:u1', 'bar:T1:open', 'reasoning:r1', 'row:a1', 'tools:k1+k2', 'notice:s1', 'row:a2', 'row:u2', 'bar:T2', 'tools:k3']);
 });
 
+test('layout: words sent to the user while the turn went on (a question it does not wait for) stay when it settles', () => {
+  const sent = ITEMS.map((i) => (i.itemId === 'a1' ? { ...i, orca: { ...i.orca, body: { kind: 'message', role: 'assistant', delivery: 'async' } } } as ItemView : i));
+  const folded = orcaTranscriptLayout(TURNS, sent, { expanded: new Set(), classify });
+  assert.deepEqual(shape(folded).slice(0, 5), ['row:u1', 'bar:T1:folded', 'row:a1', 'notice:s1', 'row:a2']);
+});
+
+test('layout: a turn that ended before a word of an answer says so under its prompt', () => {
+  const user = (id: string, seq: number, turn: string) => item(id, seq, 'message', { role: 'user', text: id, turnItemId: turn });
+  const items = [
+    turnItem('T1', 1, { state: 'interrupted', outcome: 'cancellation', startedAt: 10_000, completedAt: 12_000 }), user('u1', 2, 'T1'),
+    turnItem('T2', 3, { state: 'completed', outcome: 'success', startedAt: 20_000, completedAt: 21_000 }), user('u2', 4, 'T2'),
+    turnItem('T3', 5, { state: 'running', startedAt: 30_000 }), user('u3', 6, 'T3'),
+  ];
+  const turns = ['T1', 'T2', 'T3'].map((turnId, index) => ({ id: `u${index + 1}`, createdAt: 'a', turnId, speaker: 'operator', content: 'do it', complete: true })) as Turn[];
+  assert.deepEqual(shape(orcaTranscriptLayout(turns, items, { expanded: new Set(), classify, unansweredBars: true })), ['row:u1', 'bar:T1', 'row:u2', 'row:u3']);
+  assert.deepEqual(shape(orcaTranscriptLayout(turns, items, { expanded: new Set(), classify })), ['row:u1', 'row:u2', 'row:u3'], "Orca's chats stay as they are");
+});
+
 test('layout: Fire rows with no Orca item stay Fire rows; a turn that hides nothing offers no toggle', () => {
   const heard: Turn = { id: 'heard-1', createdAt: 'c', speaker: 'operator', content: 'spoken', complete: true } as Turn;
   const items: ItemView[] = [

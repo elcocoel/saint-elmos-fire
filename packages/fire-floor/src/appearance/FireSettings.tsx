@@ -22,33 +22,33 @@ import WorkspaceDefaultSettings from './WorkspaceDefaultSettings';
 import { SettingsFormView } from '@elmo/side-pane/SettingsFormView';
 import { BotsSettingsPane } from '@elmo/side-pane/bot-page/settings/BotsSettingsPane';
 import { openInOrca } from '@elmo/orca-client/chat-lifecycle-api';
-import { WORKSPACE_TREE_VIEW } from '@elmo/side-pane/HomeSections';
+import { HomeSectionBody, WORKSPACE_TREE_VIEW, type SectionHostProps } from '@elmo/side-pane/HomeSections';
+import { HomeSectionPage } from '@elmo/side-pane/SectionPage';
+import { SECTION_PAGE, sectionSettingsPage } from '@elmo/side-pane/section-places';
 import type { SettingsDescription } from '@elmo/side-pane/settings-form';
 import projectSettings from '../../../../packages/saint-elmo-contract/world/homes/orca/project-settings.json';
-import { SettingsFoldLabel, SettingsPage, SettingsRow, SettingsSections, SettingsSwitchRow } from '@elmo/ui/SettingsPage';
+import { SettingsFold, SettingsNavigation, SettingsNote, SettingsPage, SettingsPicker, SettingsSections } from '@elmo/ui/settings/parts';
+import { SettingsGroups, SettingsRows, type SettingRow } from '@elmo/ui/settings/described';
 import { settingsCategories, settingsCategory, type SettingsCategory } from './settings-organization';
 import { appSettings, nearSameName, useAppSettings } from './app-settings';
 // Settings rows adapted from stablyai/orca @ ccd4592: appearance/{LeftSidebarAppearanceSetting,
 // chat/AppearanceChatSection,chat/ChatFontFamilySetting}, sidebar/SidebarSettingsHelpMenu.
 // MIT, Copyright (c) 2026 Lovecast Inc. Fire owns the values and the window.
-import { DisclosureSummary } from '@elmo/ui/DisclosureSummary';
-import { RangeSlider } from '@elmo/ui/RangeSlider';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
 import { SettingsSearch, type SettingsTab } from './SettingsSearch';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowSquareOut, SlidersHorizontal } from '@phosphor-icons/react';
+import { SlidersHorizontal } from '@phosphor-icons/react';
 import { desktopWindows, FirstRunOverlay, FirstRunPanel } from '@elmo/first-run/FirstRunPanel';
 import '@elmo/first-run/first-run.css';
-import { SettingsPicker } from '@elmo/side-pane/SettingsPicker';
 import { appleKeyboard } from '@elmo/ui/client-platform';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { DELETION_PREFERENCES, DELETION_PREFERENCES_KEY, readDeletionPreferences, saveDeletionPreference } from '@elmo/ui/deletion-preferences';
 import { loadShortcutState, shortcutsEnabled } from '@elmo/ui/shortcuts';
-import { EffortSegments } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
 import { useChatWidth } from '@elmo/orca-client/chat-settings';
 import { connectedHomes, type HomeSection } from '@elmo/orca-client/homes';
 import type { RailSettings } from '@elmo/side-pane/CompanionShell';
+import { postCommand, refusal } from '@elmo/side-pane/view-command';
 import { usePhoneState } from '@elmo/side-pane/PhonePair';
 import { usePhoneWidth } from '@elmo/side-pane/phone';
 import type { WorkspaceSettings } from '@elmo/side-pane/workspace-sidebar';
@@ -84,47 +84,17 @@ const pageWords = (description: SettingsDescription, groups: readonly string[]) 
   .filter(group => groups.includes(group.id))
   .flatMap(group => [group.label, ...group.fields.flatMap(field => [field.label, field.help])]).join(' ');
 const tabOrders = [{ value: 'mru', label: 'Recently used' }, { value: 'strip', label: 'Tab strip order' }];
+const iconThemes = [{ value: 'built-in', label: 'App icons' }, { value: 'file-types', label: 'File type icons' }];
 const sidebarModes = [{ value: 'default', label: 'Default' }, { value: 'tinted', label: 'Tinted' }];
 const isMac = () => appleKeyboard();
 type Update = (changes: Partial<FireAppearance>) => void;
 
-function FontField({ label, description, value, placeholder, onSave, onPreview }: {
-  label: string; description?: string; value: string; placeholder: string; onSave: (font: string) => void; onPreview?: (font: string) => void;
-}) {
-  const [draft, setDraft] = useState(value);
-  const editing = useRef(false);
-  // The stored value follows the text as it is typed (so closing Settings keeps it and the window shows it at once);
-  // while typing, the stored, trimmed value doesn't overwrite the text.
-  useEffect(() => { if (!editing.current) setDraft(value); }, [value]);
-  const keep = (text: string) => {
-    const font = normalizeAppearance({ chatFont: text }).chatFont;
-    if (font === text.trim() && font !== value) onSave(font);
-  };
-  return <SettingsRow label={label} description={description}>{({ helpId }) => <input className="fm-setting-field" type="text" maxLength={100}
-    aria-label={label} aria-describedby={helpId} value={draft} placeholder={placeholder} onFocus={() => { editing.current = true; }}
-    onChange={e => { setDraft(e.target.value); onPreview?.(e.target.value); if (!(e.nativeEvent as InputEvent).isComposing) keep(e.target.value); }}
-    onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur(); }}
-    onBlur={() => { editing.current = false; const font = normalizeAppearance({ chatFont: draft }).chatFont; setDraft(font); onSave(font); onPreview?.(''); }} />}</SettingsRow>;
-}
-
-function SizeField({ label, description, value, min, max, onSave }: {
-  label: string; description?: string; value: number | null; min: number; max: number; onSave: (size: number | null) => void;
-}) {
-  const [draft, setDraft] = useState(value?.toString() ?? '');
-  useEffect(() => setDraft(value?.toString() ?? ''), [value]);
-  return <SettingsRow label={label} description={description}>{({ helpId }) => <span className="fm-settings-edit" data-unit="">
-    <input type="number" aria-label={label} aria-describedby={helpId} className="fm-setting-number" placeholder="Auto" value={draft} min={min} max={max}
-      onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-      onBlur={() => { const next = draft ? Math.min(max, Math.max(min, Math.round(Number(draft)))) : null;
-        setDraft(next?.toString() ?? ''); onSave(next); }} /><span className="fm-settings-field-unit">px</span></span>}</SettingsRow>;
-}
-
-// General navigation rows follow Orca's GeneralPane and RecentTabOrderControl.
-function TabConfirmations({ value, update }: { value: NonNullable<ChatLifecycle['liveTabs']>; update: NonNullable<ChatLifecycle['setTabPreferences']> }) {
-  return <>
-    <SettingsSwitchRow label="Closing a pinned tab" checked={value.confirmPinned} onToggle={() => update({ ...value, confirmPinned: !value.confirmPinned })} />
-    <SettingsSwitchRow label="Closing an active chat or terminal" checked={value.confirmActive} onToggle={() => update({ ...value, confirmActive: !value.confirmActive })} />
-  </>;
+/** A font named by the user. The stored value follows the text as it is typed (so closing Settings keeps it and the
+ *  window shows it at once). */
+function fontRow(row: { name: string; help: string; value: string; empty: string }, save: (font: string) => void, preview?: (font: string) => void): SettingRow {
+  const font = (text: string) => normalizeAppearance({ chatFont: text }).chatFont;
+  return { ...row, kind: 'text', max: 100, set: save, parse: font, leave: () => preview?.(''),
+    live: text => { preview?.(text); if (font(text) === text.trim() && font(text) !== row.value) save(font(text)); } };
 }
 
 function DeletionRows() {
@@ -149,66 +119,41 @@ function DeletionRows() {
     return () => controller.abort();
   }, []);
   return <>
-    {(['workspace', 'automation', ...(artifactDelete ? ['artifact'] as const : [])] as const).map(kind =>
-      <SettingsSwitchRow key={kind} label={DELETION_PREFERENCES[kind]} checked={prefs[kind]} onToggle={() => {
-        try { setPrefs(saveDeletionPreference(kind, !prefs[kind])); setFailed(false); }
+    <SettingsRows rows={(['workspace', 'automation', ...(artifactDelete ? ['artifact'] as const : [])] as const).map(kind =>
+      ({ kind: 'switch', name: DELETION_PREFERENCES[kind], on: prefs[kind], set: on => {
+        try { setPrefs(saveDeletionPreference(kind, on)); setFailed(false); }
         catch { setFailed(true); }
-      }} />)}
-    {failed && <p role="alert">Delete preferences couldn’t be saved.</p>}
+      } }))} />
+    {failed && <SettingsNote tone="error">Delete preferences couldn’t be saved.</SettingsNote>}
   </>;
 }
 
-function InterfaceRows({ prefs, update }: { prefs: FireAppearance; update: Update }) {
-  return <>
-    <AppThemeSettings />
-    <FontField label="App font" description="The font of Fire’s own text. Empty follows the theme." value={prefs.ideFont}
-      placeholder="Theme default" onSave={ideFont => update({ ideFont })} />
-    <SettingsSwitchRow label="Reduce visual effects" description="No blur, window material or settle motion."
-      checked={prefs.reduceEffects} onToggle={() => update({ reduceEffects: !prefs.reduceEffects })} />
-    <SettingsRow label="Sidebar appearance" description="Tinted gives the sidebar a colour of its own.">{({ labelId }) =>
-      <EffortSegments labelledBy={labelId} efforts={sidebarModes} current={prefs.tinted ? 'tinted' : 'default'}
-        onChoose={mode => update({ tinted: mode === 'tinted' })} />}</SettingsRow>
-    {prefs.tinted && <>
-      <SettingsRow label="Sidebar tint" description="The colour, as a hex code.">
-        <input className="fm-setting-field" aria-label="Sidebar tint" key={prefs.tint} defaultValue={prefs.tint} maxLength={7}
-          onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-          onBlur={event => { const tint = event.currentTarget.value.trim(); if (/^#[a-f0-9]{6}$/i.test(tint)) update({ tint }); else event.currentTarget.value = prefs.tint; }} />
-      </SettingsRow>
-      <SettingsRow label="Tint strength"><span className="fm-settings-slider"><RangeSlider label="Tint strength" min={0} max={35} value={prefs.strength}
-        valueText={prefs.strength + '%'} change={strength => update({ strength })} /><output>{prefs.strength}%</output></span></SettingsRow>
-    </>}
-    <SettingsSwitchRow label="Show status bar" description="The bar along the bottom of the window."
-      checked={prefs.statusBar} onToggle={() => update({ statusBar: !prefs.statusBar })} />
-  </>;
-}
+const interfaceRows = (prefs: FireAppearance, update: Update, query?: string): (SettingRow | false)[] => [
+  { kind: 'own', id: 'theme', piece: <AppThemeSettings /> },
+  fontRow({ name: 'App font', help: 'The font of Fire’s own text. Empty follows the theme.', value: prefs.ideFont, empty: 'Theme default' }, ideFont => update({ ideFont })),
+  { kind: 'switch', name: 'Reduce visual effects', help: 'No blur, window material or settle motion.', on: prefs.reduceEffects, set: reduceEffects => update({ reduceEffects }) },
+  { kind: 'choice', name: 'Sidebar appearance', help: 'Tinted gives the sidebar a colour of its own.', value: prefs.tinted ? 'tinted' : 'default',
+    options: sidebarModes, set: mode => update({ tinted: mode === 'tinted' }) },
+  prefs.tinted && { kind: 'text', name: 'Sidebar tint', help: 'The colour, as a hex code.', value: prefs.tint, max: 7, set: tint => update({ tint }),
+    parse: text => /^#[a-f0-9]{6}$/i.test(text.trim()) ? text.trim() : undefined },
+  prefs.tinted && { kind: 'range', name: 'Tint strength', value: prefs.strength, min: 0, max: 35, text: prefs.strength + '%', set: strength => update({ strength }) },
+  { kind: 'switch', name: 'Show status bar', help: 'The bar along the bottom of the window.', on: prefs.statusBar, set: statusBar => update({ statusBar }) },
+  { kind: 'fold', name: 'File explorer', help: 'File icons and Git-ignored files.', rows: [
+    { kind: 'picker', name: 'File icons', help: 'Icons beside files in the file explorer.', value: prefs.iconTheme, options: iconThemes,
+      set: iconTheme => update({ iconTheme: iconTheme as FireAppearance['iconTheme'] }) },
+    { kind: 'own', id: 'git-ignored', piece: <GitIgnoredFilesSetting query={query} /> },
+  ] },
+];
 
 // Which panel draws Orca's workspaces.
 const sidebarOrganizers = [{ value: 'orca', label: 'Orca’s organization' }, { value: 'fire', label: 'Fire’s earlier one' }];
 
 const pinsLabel = 'Show pinned workspaces in their original lists';
-function WorkspaceRows({ settings }: { settings: NonNullable<RailSettings['workspacePreferences']> }) {
-  const { organizer, setOrganizer } = settings;
-  return <>
-    {organizer && setOrganizer && <SettingsRow label="Sidebar" description="How the panel orders and folds Orca’s workspaces.">{({ labelId }) =>
-      <EffortSegments labelledBy={labelId} efforts={sidebarOrganizers} current={organizer}
-        onChoose={value => setOrganizer(value === 'fire' ? 'fire' : 'orca')} />}</SettingsRow>}
-    <SettingsSwitchRow label={pinsLabel} description="A pinned workspace also stays in its project’s list."
-      checked={settings.duplicatePins} onToggle={() => settings.setDuplicatePins(!settings.duplicatePins)} />
-  </>;
-}
-
-function ProjectName({ name, save }: { name: string; save: (value: string) => Promise<boolean> }) {
-  const [draft, setDraft] = useState(name);
-  useEffect(() => { setDraft(name); }, [name]);
-  return <SettingsRow label="Display name"><input type="text" className="fm-setting-field" aria-label="Display name" maxLength={200} value={draft}
-    onChange={(event) => setDraft(event.target.value)}
-    onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur(); }}
-    onBlur={() => {
-      const next = draft.trim();
-      if (next && next !== name) void save(next).then((saved) => { if (!saved) setDraft(name); });
-      else setDraft(name);
-    }} /></SettingsRow>;
-}
+const workspaceRows = ({ organizer, setOrganizer, duplicatePins, setDuplicatePins }: NonNullable<RailSettings['workspacePreferences']>): SettingRow[] => [
+  ...(organizer && setOrganizer ? [{ kind: 'choice', name: 'Sidebar', help: 'How the panel orders and folds Orca’s workspaces.', value: organizer,
+    options: sidebarOrganizers, set: value => setOrganizer(value === 'fire' ? 'fire' : 'orca') } satisfies SettingRow] : []),
+  { kind: 'switch', name: pinsLabel, help: 'A pinned workspace also stays in its project’s list.', on: duplicatePins, set: setDuplicatePins },
+];
 
 const orcaHome = { id: 'orca' };
 
@@ -230,16 +175,16 @@ function ProjectSettings({ settings, leave, onPendingChange }: {
   }, []);
   const projects = [...(settings?.projects ?? []), ...registered.filter(row => !settings?.projects.some(item => item.repo === row.repo))];
   const project = projects.find(item => item.repo === (choice || settings?.selectedRepo)) ?? projects.find(item => item.repo);
-  if (!project?.repo) return <p className="fm-world-note" role="status">No projects.</p>;
+  if (!project?.repo) return <SettingsNote live>No projects.</SettingsNote>;
   return <>
-    <SettingsPage title="Project" card>
-      <SettingsRow label="Project" description="The project whose settings show below."><SettingsPicker label="Project" display={project.name} options={projects.flatMap(item => item.repo ? [{
-        label: item.name, checked: item.repo === project.repo, action: () => leave(() => choose(item.repo!)),
-      }] : [])} /></SettingsRow>
-      {settings && <ProjectName name={project.name} save={name => settings.renameProject(project.repo!, name)} />}
-    </SettingsPage>
+    <SettingsGroups groups={[{ title: 'Project', rows: [
+      { kind: 'picker', name: 'Project', help: 'The project whose settings show below.', value: project.repo,
+        options: projects.flatMap(item => item.repo ? [{ value: item.repo, label: item.name }] : []), set: repo => leave(() => choose(repo)) },
+      settings && { kind: 'text', name: 'Display name', value: project.name, max: 200, parse: text => text.trim() || undefined,
+        set: name => settings.renameProject(project.repo!, name) },
+    ] }]} />
     <SettingsFormView key={project.repo} home={orcaHome} description={projectSettings as SettingsDescription} repo={project.repo}
-      pageNavigation={null} hidePageNavigation scopeTitle={project.name} onPendingChange={onPendingChange}
+      embedded onPendingChange={onPendingChange}
       openProject={repo => leave(() => choose(repo))} />
   </>;
 }
@@ -258,74 +203,76 @@ function ChatRows({ prefs, update, items }: { prefs: FireAppearance; update: Upd
     };
   }, [items]);
   const previewFont = normalizeAppearance({ chatFont: preview }).chatFont || prefs.chatFont || prefs.ideFont;
-  return <>
-    <SettingsSwitchRow label="Use terminal colours in chat" description="Chat takes the terminal theme’s text and background." humanOnly
-      checked={prefs.chatMatchTerminal} onToggle={() => update({ chatMatchTerminal: !prefs.chatMatchTerminal })} />
-    <SettingsRow label="Contrast" description="Chat text against its background. 100 is the theme’s own.">
-      <span className="fm-settings-slider"><RangeSlider label="Contrast" min={50} max={150} value={prefs.contrast} change={contrast => update({ contrast })} /><output>{prefs.contrast}</output></span>
-    </SettingsRow>
-    <FontField label="Font family" description="The font of chat text." value={prefs.chatFont} onSave={chatFont => update({ chatFont })} onPreview={setPreview}
-      placeholder={prefs.ideFont ? SAME_AS_IDE : 'Theme default'} />
-    <SizeField label="Text size" description="Chat text. Empty follows the theme." min={12} max={20} value={prefs.textSize} onSave={textSize => update({ textSize })} />
-    <SizeField label="Code text size" description="Code in chat. Empty follows the theme." min={10} max={18} value={prefs.codeSize} onSave={codeSize => update({ codeSize })} />
-    <SettingsSwitchRow label="Show changed files below replies" description="The files a reply changed, listed under it."
-      checked={prefs.turnDiffs} onToggle={() => update({ turnDiffs: !prefs.turnDiffs })} />
-    <SettingsRow label="Width" description="How wide the transcript runs.">{({ labelId }) =>
-      <EffortSegments labelledBy={labelId} efforts={getChatWidthOptions()} current={width} onChoose={w => setWidth(w as NativeChatWidth)} />}</SettingsRow>
-    {excerpt && <aside className="fm-font-preview" aria-label="Current conversation preview"
+  return <SettingsRows rows={[
+    { kind: 'switch', name: 'Use terminal colours in chat', help: 'Chat takes the terminal theme’s text and background.', userOnly: true,
+      on: prefs.chatMatchTerminal, set: chatMatchTerminal => update({ chatMatchTerminal }) },
+    { kind: 'range', name: 'Contrast', help: 'Chat text against its background. 100 is the theme’s own.', value: prefs.contrast, min: 50, max: 150, set: contrast => update({ contrast }) },
+    fontRow({ name: 'Font family', help: 'The font of chat text.', value: prefs.chatFont, empty: prefs.ideFont ? SAME_AS_IDE : 'Theme default' },
+      chatFont => update({ chatFont }), setPreview),
+    { kind: 'number', name: 'Text size', help: 'Chat text. Empty follows the theme.', value: prefs.textSize, min: 12, max: 20, unit: 'px', empty: 'Auto', set: textSize => update({ textSize }) },
+    { kind: 'number', name: 'Code text size', help: 'Code in chat. Empty follows the theme.', value: prefs.codeSize, min: 10, max: 18, unit: 'px', empty: 'Auto', set: codeSize => update({ codeSize }) },
+    { kind: 'switch', name: 'Show changed files below replies', help: 'The files a reply changed, listed under it.', on: prefs.turnDiffs, set: turnDiffs => update({ turnDiffs }) },
+    { kind: 'choice', name: 'Width', help: 'How wide the transcript runs.', value: width, options: getChatWidthOptions(), set: next => setWidth(next as NativeChatWidth) },
+    excerpt && { kind: 'own', id: 'preview', piece: <aside className="fm-font-preview" aria-label="Current conversation preview"
       style={{ maxWidth: nativeChatContentMaxWidth(width), fontFamily: previewFont && previewFont !== SAME_AS_IDE ? `"${previewFont}", var(--font-sans)` : undefined }}>
       <span>{excerpt.slice(0, 280)}</span>{code && <code>{code.split('\n').slice(0, 3).join('\n')}</code>}
       {diff && prefs.turnDiffs && <OrcaTurnDiffCard diff={diff} />}
-    </aside>}
-    <SettingsRow label="Reset chat appearance" description="Every chat setting above back to its default.">
-      <button type="button" className="fm-overlay-control" aria-label="Reset chat appearance" onClick={() => {
-        update(CHAT_DEFAULTS); setWidth('comfortable'); setPreview('');
-      }}>Reset</button></SettingsRow>
-  </>;
+    </aside> },
+    { kind: 'action', name: 'Reset chat appearance', help: 'Every chat setting above back to its default.', verb: 'Reset', called: 'Reset chat appearance', run: () => {
+      update(CHAT_DEFAULTS); setWidth('comfortable'); setPreview('');
+    } },
+  ]} />;
 }
 
 function RailSwitch({ home, section, refresh }: { home: string; section: HomeSection; refresh: RailSettings['refresh'] }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string>();
   const visible = section.railVisible === true;
   const label = ['artifacts', 'automations', 'skills'].includes(section.id) ? `${section.label} button` : section.label;
   async function toggle() {
     if (busy) return;
     setBusy(true);
-    setError(false);
+    setError(undefined);
     try {
-      const response = await fetch('/api/commands', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          operation: 'invoke', action: 'settings.rail.setVisibility',
-          arguments: { home, section: section.id, visible: !visible },
-        }),
-      });
-      if (!response.ok || (await response.json()).ok !== true) throw new Error();
+      await postCommand({ operation: 'invoke', action: 'settings.rail.setVisibility', arguments: { home, section: section.id, visible: !visible } });
       await refresh();
-    } catch {
-      setError(true);
+    } catch (refused) {
+      setError(refusal(refused, `Fire couldn’t update ${section.label}.`));
     } finally {
       setBusy(false);
     }
   }
   return <>
-    <SettingsSwitchRow label={label} checked={visible} busy={busy} humanOnly onToggle={() => void toggle()} />
-    {error && <p className="fm-setting-rail-help" role="alert">Fire couldn’t update {section.label}.</p>}
+    <SettingsRows rows={[{ kind: 'switch', name: label, on: visible, busy, userOnly: true, set: () => void toggle() }]} />
+    {error && <SettingsNote tone="error">{error}</SettingsNote>}
   </>;
 }
 
 // A view the rail can show or hide. The workspace tree is the side panel itself, which Orca never hides either: no switch.
-const railChoice = (section: HomeSection) => section.railVisible !== undefined && section.view !== WORKSPACE_TREE_VIEW;
+// An app's own settings pages always stand in its list here: nothing to hide.
+const railChoice = (section: HomeSection) => section.railVisible !== undefined && section.view !== WORKSPACE_TREE_VIEW
+  && !(section.placement === 'settings' && section.id === APP_SETTINGS);
 
-// One section per app: which of its views have a button in the rail.
+/** The section of an app that is its own settings: here, the app's own pages. */
+const APP_SETTINGS = 'settings';
+
+/** A page of an app that isn't a list of the app's own settings (skills, hooks, accounts): only settings are drawn as the
+ *  app's settings are, a list with its details as a page, anything else under the page's title. */
+function SectionPage({ page, onPendingChange }: { page: SectionHostProps; onPendingChange: (dirty: boolean, busy: boolean) => void }) {
+  const { form } = page.view;
+  const description = useMemo(() => form && { ...form, defaultPage: page.section.id, pages: [{ id: page.section.id, label: page.section.label,
+    groups: form.groups.map(group => group.id), description: form.note ?? '', category: '', icon: 'general' as const }] }, [form, page.section.id, page.section.label]);
+  if (description) return <SettingsFormView home={page.home} workspace={page.workspace} description={description} page={page.section.id}
+    embedded onPendingChange={onPendingChange} />;
+  if (page.section.unavailable && !page.view.ownsHeader) return <SettingsNote>{page.section.unavailable}</SettingsNote>;
+  return page.view.ownsHeader ? <HomeSectionPage {...page} page /> : <HomeSectionBody {...page} />;
+}
+
+// One section per app: which of its views have a button in the rail, or a page here.
 function RailSections({ homes, refresh }: RailSettings) {
-  return <>{homes.map(home => <SettingsPage key={home.id} title={homes.length > 1 ? `${home.name} in the rail` : 'Rail'} card
-    description={<p>Which of {home.name}’s views have a button in the rail.</p>}>
-    {home.sections?.map(section =>
-      <RailSwitch key={section.id} home={home.id} section={section} refresh={refresh} />)}
-  </SettingsPage>)}</>;
+  return <SettingsGroups groups={homes.map(home => ({ id: home.id, title: homes.length > 1 ? `${home.name} in the rail` : 'Rail',
+    help: `Which of ${home.name}’s views have a button in the rail, or a page in Settings.`,
+    rows: home.sections?.map(section => ({ kind: 'own' as const, id: section.id, piece: <RailSwitch home={home.id} section={section} refresh={refresh} /> })) ?? [] }))} />;
 }
 
 function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, rail, initialSection, notifications }: {
@@ -360,9 +307,10 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
   const editor = useEditorSettings();
   const tabPrefs = lifecycle?.liveTabs;
   const setTabPreferences = lifecycle?.setTabPreferences;
-  const [selectedSection, setSection] = useState(() => initialSection === 'Orca' ? appTab('orca', orcaDefaultPage)
+  const destination = (initialSection?: string) => initialSection === 'Orca' ? appTab('orca', orcaDefaultPage)
     : initialSection === 'Orca Agents' ? appTab('orca', ORCA_AGENTS)
-    : initialSection === 'Projects' ? appTab('orca', PROJECTS) : settingsCategory(initialSection));
+    : initialSection === 'Projects' ? appTab('orca', PROJECTS) : settingsCategory(initialSection);
+  const [selectedSection, setSection] = useState(() => destination(initialSection));
   const showOrca = orcaSettingsEnabled && (selectedSection.startsWith(appTab('orca', '')) || workspaceSettings
     || rail.homes.some(home => home.id === 'orca' && home.state === 'connected'));
   const railHomes = rail.homes.flatMap(home => {
@@ -385,10 +333,19 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
     // registration first; Fire adds its own page only when the app has none, so no list has two of one name.
     const mcpPage = registration ? own?.pages.find(page => nearSameName(page.label, 'MCP servers'))?.id : undefined;
     const mcpWords = 'MCP servers connectors registration tools';
-    const tabs: SettingsTab[] = [
-      ...(own?.pages.map(page => ({ value: appTab(home.id, page.id), label: page.label, owner,
+    const sectionPages = rail.pages?.(home, close) ?? [];
+    const sectionLabels = sectionPages.filter(page => page.section.id !== APP_SETTINGS).map(page => page.section.label);
+    const ownTabs: SettingsTab[] = own?.pages.map(page => ({ value: appTab(home.id, page.id), owner,
+        // the app keeps a list of one name and settings of the same name: two pages, two names
+        label: sectionLabels.some(label => nearSameName(label, page.label)) ? page.label + ' settings' : page.label,
         keywords: pageWords(own.description, page.groups) + (page.id === mcpPage ? ' ' + mcpWords : ''),
-        settings: own.description.groups.filter(group => page.groups.includes(group.id)).flatMap(group => group.fields.map(field => field.label)) })) ?? []),
+        settings: own.description.groups.filter(group => page.groups.includes(group.id)).flatMap(group => group.fields.map(field => field.label)) })) ?? [];
+    const sectionTab = ({ section, view }: SectionHostProps): SettingsTab => ({ value: sectionSettingsPage(home.id, section.id), label: section.label, owner,
+      keywords: section.id, settings: view.form?.groups.flatMap(group => group.fields.map(field => field.label)) });
+    // The app's own pages stand where it put its settings among the pages it keeps here; before them when it doesn't say.
+    const listed = sectionPages.flatMap(page => own && page.section.id === APP_SETTINGS ? ownTabs : [sectionTab(page)]);
+    const tabs: SettingsTab[] = [
+      ...(sectionPages.some(page => page.section.id === APP_SETTINGS) ? listed : [...ownTabs, ...listed]),
       // Orca's Settings › Bots (BotsSettingsPane), read from and written to Orca as its own page is; directly above Projects, as
       // Orca's own list has it (settings-navigation-foundations.ts).
       ...(own && home.id === 'orca' && connected ? [{ value: appTab(home.id, BOTS), label: 'Bots', owner,
@@ -399,23 +356,19 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
       ...(registration && !mcpPage ? [{ value: appTab(home.id, MCP), label: 'MCP servers', owner, keywords: mcpWords }] : []),
     ];
     const landing = own?.description.defaultPage && appTab(home.id, own.description.defaultPage);
-    return tabs.length ? [{ home, owner, own, tabs, mcpPage, landing: tabs.find(tab => tab.value === landing) ?? tabs[0] }] : [];
+    return tabs.length ? [{ home, owner, own, tabs, mcpPage, sectionPages, landing: tabs.find(tab => tab.value === landing) ?? tabs[0] }] : [];
   });
   // These are Fire preferences even when the corresponding app has no native page or isn't connected.
   const connected = connectedHomes(rail.homes).filter(home => !home.settingsOnly);
   const appPreferences = [
-    { id: 'orca', body: <details key="orca" className="fm-reading-advanced">
-      <DisclosureSummary><SettingsFoldLabel label="Orca" description="Workspaces, floating terminal and artifact links." /></DisclosureSummary>
+    { id: 'orca', body: <SettingsFold key="orca" label="Orca" description="Workspaces, floating terminal and artifact links.">
       <WorkspaceDefaultSettings area="nesting" />
       <WorkspaceDefaultSettings />
-      {sidebar && <WorkspaceRows settings={sidebar} />}
+      {sidebar && <SettingsRows rows={workspaceRows(sidebar)} />}
       <FloatingWorkspaceSettings />
       <WorkspaceDefaultSettings area="artifacts" />
-    </details> },
-    { id: 'claude-code', body: <details key="claude-code" className="fm-reading-advanced" data-surface-human-only="">
-      <DisclosureSummary><SettingsFoldLabel label="Claude Code" description="Terminal theme sync." /></DisclosureSummary>
-      <ClaudeCodeThemeSyncRow />
-    </details> },
+    </SettingsFold> },
+    { id: 'claude-code', body: <SettingsFold key="claude-code" label="Claude Code" description="Terminal theme sync." humanOnly><ClaudeCodeThemeSyncRow /></SettingsFold> },
   ];
   const current = appPreferences.filter(item => connected.some(home => home.id === item.id));
   const others = appPreferences.filter(item => !current.includes(item));
@@ -458,12 +411,15 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
   const fireTabs: SettingsTab[] = settingsCategories.filter(category => category.id !== 'connections' || phone)
     .map(category => ({ value: category.id, label: category.label, keywords: conditionalWords[category.id], rows: fireRows[category.id] }));
   const tabs = [...fireTabs, ...appGroups.flatMap(group => group.tabs)];
-  const active = tabs.find(tab => tab.value === selectedSection) ?? fireTabs[0];
+  // An app's Settings button opens its own first page (`@section-settings`, and `app:<app>:` from a link).
+  const asked = appGroups.find(group => [appTab(group.home.id, ''), sectionSettingsPage(group.home.id, APP_SETTINGS)].includes(selectedSection));
+  const active = tabs.find(tab => tab.value === selectedSection) ?? asked?.landing ?? fireTabs[0];
   const section = active.value;
   const owner = active.owner ?? 'Fire Settings';
   const appGroup = appGroups.find(group => group.tabs.some(tab => tab.value === section));
   const category = (appGroup ? '' : section) as SettingsCategory;
   const appPage = appGroup ? section.slice(appTab(appGroup.home.id, '').length) : '';
+  const sectionPage = appPage.startsWith(SECTION_PAGE) ? appGroup?.sectionPages.find(page => SECTION_PAGE + page.section.id === appPage) : undefined;
   const pageLine = appGroup ? undefined : settingsCategories.find(item => item.id === category)?.description;
   const choose = (next: string, trigger?: HTMLElement, query?: string) => {
     if (next === section && query === initialQuery) {
@@ -472,6 +428,14 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
     }
     leave(() => { setInitialQuery(query); setSection(next); }, trigger);
   };
+
+  // Asked for another page while open (an app's page by its command): there, once what waits here is settled.
+  const askedFor = useRef(initialSection);
+  useEffect(() => {
+    if (askedFor.current === initialSection) return;
+    askedFor.current = initialSection;
+    if (initialSection) choose(destination(initialSection));
+  }, [initialSection]); // eslint-disable-line react-hooks/exhaustive-deps -- once per destination
 
   useLayoutEffect(() => {
     const app = document.getElementById('root');
@@ -525,48 +489,49 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
         label: tab.label, checked: section === tab.value, action: () => choose(tab.value) }))} />}
     </nav>
     <SettingsSearch tabs={tabs} pick={choose} />
-    {!oneColumn && <nav className="fm-settings-page-links" aria-label={appGroup?.owner ?? 'Fire sections'}>
-      {(appGroup?.tabs ?? fireTabs).map(tab => <button type="button" key={tab.value} className="fm-overlay-item"
-        aria-current={section === tab.value ? 'page' : undefined}
-        onClick={event => choose(tab.value, event.currentTarget)}>{tab.label}</button>)}
-    </nav>}
+    {!oneColumn && <SettingsNavigation label={appGroup?.owner ?? 'Fire sections'} items={(appGroup?.tabs ?? fireTabs).map(tab => ({
+      value: tab.value, label: tab.label, current: section === tab.value, open: trigger => choose(tab.value, trigger) }))} />}
   </>;
   return createPortal(<FirstRunOverlay windowKind="settings" onOutside={closeSettings}>
     <FirstRunPanel title="Settings" icon={<SlidersHorizontal aria-hidden />} aside={<span className="fm-section-label">{owner}</span>} onClose={closeSettings}>
     <div className="fm-connected-settings fm-settings-root" ref={setMounted} role="region" aria-label={owner} tabIndex={-1}
       data-mcp={(category === 'agents' && showMcp) || appPage === MCP || (!!appGroup?.mcpPage && appPage === appGroup.mcpPage) || undefined}>
       <div className="fm-settings-content">
-        <SettingsPage key={section} title={active.label} navigation={navigation} description={pageLine && <p>{pageLine}</p>}>
+        {sectionPage?.view.ownsHeader && !sectionPage.view.form ? <SettingsPage key={section} title={active.label} navigation={navigation} fill>
+          <SectionPage page={sectionPage} onPendingChange={reporter(section)} />
+        </SettingsPage> : <SettingsPage key={section} title={active.label} navigation={navigation} description={pageLine}>
           <SettingsSections>
-            {appGroup ? <>
+            {sectionPage ? <SectionPage page={sectionPage} onPendingChange={reporter(section)} /> : appGroup ? <>
               {appPage === PROJECTS ? <ProjectSettings settings={workspaceSettings} leave={leave} onPendingChange={reporter('project')} />
                 : appPage === BOTS ? <BotsSettingsPane openOrca={() => void openInOrca('settings').catch(() => undefined)} />
                 : appPage === COMMAND_LINE ? <CommandLineTools app={appGroup.home.id} setup={() => { close(); openSetup(); }} />
                 : appPage === MCP ? <McpSettings registrationApp={appGroup.home.id} />
                 : appGroup.own && <SettingsFormView home={{ id: appGroup.home.id, state: appGroup.home.state }} description={appGroup.own.description}
-                  page={appPage} pageNavigation={null} hidePageNavigation onPendingChange={reporter(appGroup.home.id)}
+                  workspace={appGroup.sectionPages.find(page => page.section.id === APP_SETTINGS)?.workspace} page={appPage} embedded onPendingChange={reporter(appGroup.home.id)}
                   firstCard={appPage === appGroup.mcpPage ? <McpSettings registrationApp={appGroup.home.id} /> : undefined}
                   afterCards={appGroup.home.id === 'orca' && appPage === ORCA_AGENTS ? <OrcaChatHistorySetting /> : undefined} />}
             </> : <>
               {category === 'daily' && <>
                 <MessageBoxSetting />
-                <SettingsPage title="Tabs" card>
-                  {tabPrefs && setTabPreferences && <SettingsRow label="Tab switching order" description="Where Switch Recent Tab goes next.">
-                    {({ helpId }) => <SettingsPicker label="Tab switching order" describedBy={helpId}
-                      display={tabOrders.find(option => option.value === tabPrefs.order)?.label ?? tabOrders[0].label}
-                      options={tabOrders.map(option => ({ label: option.label, checked: tabPrefs.order === option.value,
-                        action: () => setTabPreferences({ ...tabPrefs, order: option.value === 'strip' ? 'strip' : 'mru' }) }))} />}</SettingsRow>}
-                  <SettingsSwitchRow label="Reuse a tab when opening files" description="Files open in one preview tab. Double-click the tab to keep it."
-                    checked={editor.reusePreview} onToggle={() => saveEditorSettings({ reusePreview: !editor.reusePreview })} />
-                </SettingsPage>
-                <SettingsPage title="Workspaces" card><OpenInSettings /></SettingsPage>
-                <SettingsPage title="Confirmations" card description={<p>Fire asks before each of these.</p>}>
-                  {tabPrefs && setTabPreferences && <TabConfirmations value={tabPrefs} update={setTabPreferences} />}
-                  <DeletionRows />
-                </SettingsPage>
-                {!shortcutsEnabled && <SettingsPage title="Keyboard shortcuts" card>
-                  <SettingsSwitchRow label={'Open Settings with ' + (isMac() ? '⌘,' : 'Ctrl+,')} checked={prefs.settingsKey} onToggle={() => update({ settingsKey: !prefs.settingsKey })} />
-                </SettingsPage>}
+                <SettingsGroups groups={[
+                  { title: 'Tabs', rows: [
+                    tabPrefs && setTabPreferences && { kind: 'picker', name: 'Tab switching order', help: 'Where Switch Recent Tab goes next.', value: tabPrefs.order,
+                      options: tabOrders, set: order => setTabPreferences({ ...tabPrefs, order: order === 'strip' ? 'strip' : 'mru' }) },
+                    { kind: 'switch', name: 'Reuse a tab when opening files', help: 'Files open in one preview tab. Double-click the tab to keep it.',
+                      on: editor.reusePreview, set: reusePreview => saveEditorSettings({ reusePreview }) },
+                  ] },
+                  { title: 'Workspaces', rows: [{ kind: 'own', id: 'open-in', piece: <OpenInSettings /> }] },
+                  { title: 'Confirmations', help: 'Fire asks before each of these.', rows: [
+                    tabPrefs && setTabPreferences && { kind: 'switch', name: 'Closing a pinned tab', on: tabPrefs.confirmPinned,
+                      set: confirmPinned => setTabPreferences({ ...tabPrefs, confirmPinned }) },
+                    tabPrefs && setTabPreferences && { kind: 'switch', name: 'Closing an active chat or terminal', on: tabPrefs.confirmActive,
+                      set: confirmActive => setTabPreferences({ ...tabPrefs, confirmActive }) },
+                    { kind: 'own', id: 'deletion', piece: <DeletionRows /> },
+                  ] },
+                  !shortcutsEnabled && { title: 'Keyboard shortcuts', rows: [
+                    { kind: 'switch', name: 'Open Settings with ' + (isMac() ? '⌘,' : 'Ctrl+,'), on: prefs.settingsKey, set: settingsKey => update({ settingsKey }) },
+                  ] },
+                ]} />
                 <ReadingSettings section="Input" navigation={null} query={initialQuery} area="daily" />
                 <ReadingSettings section="Editor" navigation={null} query={initialQuery} area="daily" />
                 <TerminalSettings workspace={workspaceSettings?.workspace} area="daily" closeSettings={close} />
@@ -575,19 +540,10 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
                 {shortcutsEnabled && <AfterFirstPaint><KeyboardShortcuts navigation={null} onPendingChange={reporter('shortcuts')} /></AfterFirstPaint>}
               </>}
               {category === 'appearance' && <>
-                <SettingsPage title="Interface" card>
-                  <InterfaceRows prefs={prefs} update={update} />
-                  <details className="fm-reading-advanced"><DisclosureSummary><SettingsFoldLabel label="File explorer"
-                    description="File icons and Git-ignored files." /></DisclosureSummary>
-                    <SettingsRow label="File icons" description="Icons beside files in the file explorer.">{({ helpId }) =>
-                      <SettingsPicker label="File icons" describedBy={helpId} display={prefs.iconTheme === 'file-types' ? 'File type icons' : 'App icons'}
-                        options={([{ value: 'built-in', label: 'App icons' }, { value: 'file-types', label: 'File type icons' }] as const)
-                          .map(option => ({ label: option.label, checked: prefs.iconTheme === option.value, action: () => update({ iconTheme: option.value }) }))} />}
-                    </SettingsRow>
-                    <GitIgnoredFilesSetting query={initialQuery} />
-                  </details>
-                </SettingsPage>
-                <SettingsPage title="Chat" card><ChatRows prefs={prefs} items={chatItems} update={update} /></SettingsPage>
+                <SettingsGroups groups={[
+                  { title: 'Interface', rows: interfaceRows(prefs, update, initialQuery) },
+                  { title: 'Chat', rows: [{ kind: 'own', id: 'chat', piece: <ChatRows prefs={prefs} items={chatItems} update={update} /> }] },
+                ]} />
                 <ReadingSettings section="Editor" navigation={null} area="appearance" />
                 <TerminalSettings workspace={workspaceSettings?.workspace} area="appearance" />
                 <WindowSettings area="appearance" />
@@ -598,10 +554,7 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
                 {showMcp && <McpSettings onCodexToolsVisibility={setCodexToolsVisible} />}
                 <SettingsPage title="App preferences in Fire" card>
                   {current.map(item => item.body)}
-                  {others.length > 0 && <details className="fm-reading-advanced">
-                    <DisclosureSummary><SettingsFoldLabel label="Other apps" /></DisclosureSummary>
-                    {others.map(item => item.body)}
-                  </details>}
+                  {others.length > 0 && <SettingsFold label="Other apps">{others.map(item => item.body)}</SettingsFold>}
                 </SettingsPage>
               </>}
               {category === 'connections' && phone && <PhoneSettings state={phone} area="connections" />}
@@ -611,17 +564,13 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
               </>}
               {category === 'support' && <>
                 {updatesEnabled && <ConnectedUpdates navigation={null} />}
-                <SettingsPage title="Help" card><SupportSettings leave={closeSettings} />
-                  <SettingsRow label="Changelog" description="What changed in each release.">
-                    <a className="fm-overlay-control" href="https://github.com/elcocoel/fire-releases/releases" target="_blank" rel="noopener noreferrer">Open<ArrowSquareOut aria-hidden="true" /></a>
-                  </SettingsRow>
-                </SettingsPage>
+                <SupportSettings leave={closeSettings} />
                 <StatsUsage navigation={null} labels={Object.fromEntries(rail.homes.map(home => [home.id, home.name]))} />
                 <WindowSettings area="support" />
               </>}
             </>}
           </SettingsSections>
-        </SettingsPage>
+        </SettingsPage>}
       </div>
       {leaving && <ActionConfirm
         pending={{ action: { label: 'Discard Changes' }, trigger: leaving.trigger, question: 'Discard unsaved settings?', cancelLabel: 'Cancel' }}

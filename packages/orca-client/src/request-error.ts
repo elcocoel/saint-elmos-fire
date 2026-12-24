@@ -1,7 +1,8 @@
-// One way for a page request to fail in words: which request it was, and the reason when the engine gave one.
+// One way for a page request to fail in words: what Fire was doing, and the reason when the engine gave one.
 //
 // "The companion answered 500." said neither what Fire was doing nor why. A failed request now reads
-// "<what Fire was doing> (<METHOD> <route>): <reason>", for example
+// "<what Fire was doing>: <reason>" when the route said why, and names the request when nothing did:
+//   Setting up the app: The app couldn’t finish this step.
 //   Reading the setup plan (GET /api/first-run): the engine answered 500 and gave no reason. Its log has the details.
 //
 // The reason, in order: the route's own `error` (the engine's JSON), FastAPI's `detail` (a string, or the 422 list as
@@ -63,10 +64,11 @@ function validationLines(rows: readonly unknown[]): string | null {
 
 /** Words that belong in a log: code marks, a protocol's phrases, an exception's or a method's name, a field, an id. */
 const TECHNICAL = [
-  /[{}<>`]|::|=>/,
+  /^HTTP \d{3}\b/,
+  /[{}<>`]|::|=>|\b0x[0-9a-f]+\b/,
   /\b(internal|parse) error\b|\binvalid (request|params)\b|\bunknown (variant|field|method)\b|\bmethod not found\b|\bmissing field\b|\berrno\b/i,
   /\b[A-Za-z]+(Error|Exception)\b|\b[a-z]{2,}[A-Z][a-z]{2,}/,
-  /\b[a-z][\w-]*\/[a-zA-Z]\w*|\b[a-z]+_[a-z_]+\b|\b[0-9a-f]{8}-[0-9a-f]{4}-/,
+  /\b[a-z][\w-]*\/[a-zA-Z]\w*|\b[a-z]+_[a-z_]+\b|\b[a-z]+_[0-9a-f]{6,}\b|\b[0-9a-f]{8}-[0-9a-f]{4}-/,
 ];
 
 /** An app's or the engine's own words for a line in the window, or null when they are not for a person. The folder or file
@@ -111,7 +113,9 @@ function join(label: string, line: string, reason: string): string {
 /** The error for a response that wasn't ok (or whose body said no). Reads the body once; pass `body` if it is read already. */
 export async function failedRequest(label: string, line: string, response: Response, body?: unknown): Promise<RequestError> {
   const parsed = body !== undefined ? body : await response.json().catch(() => null);
-  const reason = reasonFromBody(parsed) ?? (response.ok ? 'the engine said no and gave no reason.' : reasonFromStatus(response.status));
+  const said = reasonFromBody(parsed);
+  if (said) return new RequestError(`${label}: ${said}`, response.status, said);
+  const reason = response.ok ? 'the engine said no and gave no reason.' : reasonFromStatus(response.status);
   return new RequestError(join(label, line, reason), response.status, reason);
 }
 

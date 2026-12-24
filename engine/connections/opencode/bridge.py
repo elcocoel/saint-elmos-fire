@@ -1,7 +1,8 @@
-"""OpenCode world reads beside Fire's proven ACP chat and permission path."""
+"""OpenCode in Fire: its chats over its own server (``server_client``, ``server_chats``; over ACP for a version whose server
+doesn't carry one), and what stands beside them: its lists, folders, terminals and settings."""
 import asyncio
-from collections import defaultdict
-from contextlib import aclosing
+from collections import OrderedDict, defaultdict
+from contextlib import aclosing, suppress
 from datetime import datetime, timezone
 import json
 import logging
@@ -9,22 +10,28 @@ import os
 import re
 from pathlib import Path
 import sys
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from saint_elmo_kit import registry
+from saint_elmo_kit import helper_chats, registry
+from saint_elmo_kit import usage as usage_shape
+from saint_elmo_kit.chat_list import BATCH, ROOM
 from saint_elmo_kit.host import CONFLICT, INVALID_PARAMS, NOT_FOUND, RpcError
+from saint_elmo_kit.plain_error import app_reason
 
-from fire_engine.acp_home import AcpHome, LIST_EVERY_S, main
+from fire_engine.acp_client import AcpError
+from fire_engine.acp_home import main
 from connections.opencode import mcp
 from fire_engine.mcp_registration import NATIVE_METHOD
 from fire_engine.fire_folder import fire_folder
 from fire_engine.homes.supervisor import chat_id
-from preferences import cli_preferences
+import preferences
 from native import NativeError, NativeHttpError, companion, records
-from world import (TERMINAL_ID, child_rows, command_rows, config_scopes, file_rows, integration_rows, iso, mcp_rows, model_ref, model_scopes, permission_scopes, relative_path, plugin_rows, profile_rows, settings_rows,
-                   skill_details, skills_rows, task_rows, terminal_rows, usage_rows, vault_rows, workspace_rows)
+from server_chats import ServerChats
+from server_client import connect
+from world import (TERMINAL_ID, child_rows, command_rows, config_readings, file_rows, integration_rows, iso, mcp_rows, model_choices, model_ref, model_scopes, permission_scopes, plan_limits, relative_path, plugin_rows, profile_rows, settings_rows,
+                   settings_scope, skill_details, skills_rows, task_rows, terminal_rows, usage_rows, vault_rows, workspace_rows)
 
 SECTIONS = json.loads(Path(__file__).with_name("sections.json").read_text(encoding="utf-8"))
 PROFILE = {"world": 1, "userWritesOnly": True, "sections": SECTIONS}
@@ -41,19 +48,68 @@ CATALOG = {
 READ_ERRORS = (NativeError, OSError, TimeoutError, ValueError)
 
 
-class OpenCodeHome(AcpHome):
+class OpenCodeHome(ServerChats):
     def __init__(self, host, *args, **kwargs):
         super().__init__(host, *args, **kwargs)
-        self.native = None
-        self.census_lock = asyncio.Lock()
+        self.reader = None
         self.removing = set()
+        self.orphans = OrderedDict()  # sessions of a parent no batch had yet
         self.workspace_paths = set()
         host.requests["x-saint-elmo/world"] = self.world
         host.requests["x-saint-elmo/opencodeFiles"] = self.read_file
         host.requests["x-saint-elmo/opencodeWorktrees"] = self.create_worktree
         host.requests["x-saint-elmo/opencodeSession"] = self.edit_session
         host.requests["x-saint-elmo/opencodeTerminal"] = self.terminal
+        host.requests["x-saint-elmo/settings"] = self.update_settings
+        host.requests["x-saint-elmo/accountUsage"] = self.account_usage
         host.requests[NATIVE_METHOD] = self.register_mcp
+        self.settings_lock = asyncio.Lock()
+
+    async def configuration_files(self, client, entries, workspace):
+        """The configuration files OpenCode reads for a workspace, with what it offers for their choices."""
+        location = {"location[directory]": str(workspace)}
+
+        async def offered(route, rows):
+            with suppress(*READ_ERRORS):
+                return rows(records(await client.get(route, **location), envelope=True))
+            return []
+
+        models, agents = await asyncio.gather(
+            offered("/api/model", model_choices),
+            offered("/api/agent", lambda found: [{"value": item["id"], "label": item.get("name") or item["id"]} for item in found
+                                                 if isinstance(item.get("id"), str) and item.get("mode") in ("primary", "all")
+                                                 and not item.get("hidden")]))
+        readings = list(config_readings(entries))
+        sources = list(dict.fromkeys(source for source, _ in readings if source))
+        return await asyncio.to_thread(preferences.config_files, sources, workspace,
+                                       {"model": models, "defaultAgent": agents}), readings
+
+    async def update_settings(self, _connection, params):
+        """The user's own change to a setting. An agent never reaches this (settings.opencode.update is `userOnly`)."""
+        if params.get("operation") != "update":
+            raise RpcError(INVALID_PARAMS, "Choose an editable settings scope.")
+        async with self.settings_lock:
+            files = [await asyncio.to_thread(preferences.cli_files)]
+            if str(params.get("target")).startswith("opencode~config:"):
+                source = Path(str(params["target"]).removeprefix("opencode~config:"))
+                # The workspace whose configuration this is; the user's own file is the same from every one.
+                folders = [self.workspace_folder(None), *sorted(self.workspace_paths)]
+                folder = next((folder for folder in folders if folder and source.is_relative_to(folder)), folders[0])
+                client = self.native
+                try:
+                    if client is None:
+                        raise NativeError("OpenCode's configuration service is unavailable.")
+                    entries = records(await client.get("/api/config", **{"location[directory]": str(folder)}))
+                except READ_ERRORS as exc:
+                    raise RpcError(INVALID_PARAMS, app_reason(getattr(exc, "said", None), "OpenCode did not say which files it reads."),
+                                   {"status": 503}) from None
+                files.append((await self.configuration_files(client, entries, folder))[0])
+            return await asyncio.to_thread(preferences.update, files, params)
+
+    @property
+    def native(self):
+        """Fire's own OpenCode server, which the lists are read from: the chats' too, or one beside their ACP."""
+        return self.server.own if self.server else self.reader
 
     async def register_mcp(self, _conn, params):
         workspaces = params.get("workspaces", [])
@@ -78,15 +134,17 @@ class OpenCodeHome(AcpHome):
                 "saint-elmo/tree": {"workspace": str(chat.folder), "workspaceKind": "cwd"},
                 "saint-elmo/interactivity": "full" if writable else "read-only"}
 
-    async def follow_lists(self, every=LIST_EVERY_S):
-        changed = asyncio.Event()
+    async def follow_app(self):
+        """Without its own server for the chats: one beside their ACP, for the lists and what stands beside the chats."""
+        if self.server:  # its events move the lists
+            return
 
         async def inventory(client):
             while True:
                 try:
                     async with aclosing(client.inventory_events()) as stream:
                         async for _ in stream:
-                            changed.set()
+                            self.lists_changed()
                 except NativeHttpError as exc:
                     if exc.status in (404, 405):
                         return
@@ -98,10 +156,10 @@ class OpenCodeHome(AcpHome):
             while True:
                 try:
                     async with companion(os.environ["OPENCODE_CLI"]) as (client, process):
-                        self.native = client
+                        self.reader = client
                         watcher = asyncio.create_task(inventory(client))
                         try:
-                            changed.set()
+                            self.lists_read_anew()
                             await process.wait()
                         finally:
                             watcher.cancel()
@@ -110,38 +168,110 @@ class OpenCodeHome(AcpHome):
                     # ACP continues to work with an older CLI, or while the HTTP listener is unavailable.
                     pass
                 finally:
-                    self.native = None
+                    self.reader = None
                 await asyncio.sleep(30)
 
-        async with asyncio.TaskGroup() as tasks:
-            tasks.create_task(native_reader())
-            tasks.create_task(super().follow_lists(every, changed=changed))
+        await native_reader()
 
-    async def list_lane(self, lane):
-        async with self.census_lock:
+    def can_list(self, lane):
+        return True  # over its server, or its ACP
+
+    def list_lane(self, lane):
+        """The sessions, last changed first: a page of ``/api/session`` at a time, the archived ones after the others; over
+        ACP's ``session/list`` while there is no server to ask."""
+        acp = super().list_lane(lane)[0] if super().can_list(lane) else None
+
+        async def page(archived, cursor=None, **filters):
+            edits = self.edits
+            sessions, below = await self.native.session_page(cursor, limit=BATCH, archived=str(archived).lower(), **filters)
+            # A server that doesn't know the filter answers with all of them.
+            return [self.session_row(lane, session, edits) for session in sessions if isinstance(session.get("id"), str)
+                    and ((session.get("time") or {}).get("archived") is not None) == archived], below
+
+        async def read(cursor):
+            if cursor is not None and cursor[0] != (self.native is not None):
+                raise AcpError("OpenCode's list is read another way now.")
+            if self.native is not None:
+                rows, below = await page(False, cursor and cursor[1])
+            else:
+                rows, below = await acp.read(cursor and cursor[1]) if acp else ([], None)
+            return rows, below and (self.native is not None, below)
+
+        async def read_archived(cursor):
+            return await page(True, cursor) if self.native is not None else ([], None)
+
+        async def show(items):
+            listed = [item for item in items if isinstance(item, dict)]
+            later = acp.show(listed) if listed else []
+            sessions = [item for item in items if not isinstance(item, dict)]
+            later += [item for item in sessions if item[0] != self.edits]
+            for item in (item for item in sessions if item[0] == self.edits):
+                session = item[1]
+                directory, updated = (session.get("location") or {}).get("directory"), (session.get("time") or {}).get("updated")
+                if not self.remember_session(lane, session["id"], directory, session.get("title"), iso(updated)):
+                    later.append(item)
+            self.remember_children([session for edits, session in sessions if edits == self.edits])
+            if self.server:
+                await self.follow_running()
+            if any(not isinstance(item, dict) and item[0] != self.edits for item in later):
+                self.lists_changed()
+            return later
+
+        async def search(words, limit):
+            if self.native is None:
+                return await lane.list.through(words, limit)
+            return [row for archived in (False, True) for row in (await page(archived, search=words))[0]][:limit]
+
+        async def nothing(*_):  # the first list looks among the archived ones too
+            return []
+
+        async def one(key):
+            sid = next((chat.vendor_id for chat in self.chats.values() if chat.key == key), key.removeprefix("acp-"))
             client = self.native
-            if client is not None:
-                try:
-                    sessions, partial = await client.sessions()
-                except READ_ERRORS:
-                    pass
-                else:
-                    self.remember_census(lane, sessions, partial)
-                    return
-            await super().list_lane(lane)
+            if client is None:
+                return await lane.list.passing(key)
+            try:
+                return self.session_row(lane, (await client.get(f"/api/session/{quote(unquote(sid), safe='')}"))["data"], self.edits)
+            except NativeHttpError as exc:
+                if exc.status == 404:
+                    return None
+                raise
 
-    def remember_census(self, lane, sessions, partial):
-        groups = defaultdict(list)
+        marks = helper_chats.marks(Path(__file__).with_name("features.json"))
+        chats = self.chat_list(lane, read, show, search=search, one=one, marks=marks)
+        return chats, self.chat_list(lane, read_archived, show, search=nothing, after=chats, marks=marks)
+
+    def lists_read_anew(self):
+        for chats in self.primary.lists:
+            chats.again()
+
+    def session_row(self, lane, session, edits):
+        times = session.get("time") or {}
+        updated, parent = times.get("updated"), session.get("parentID")
+        return self.listed_row(lane, session["id"], updated if type(updated) in (int, float) else 0, session.get("title"),
+                               (edits, session), marks={"parentID": parent}, parent=self.key_of(lane, parent) if parent else None)
+
+    def remember_children(self, sessions):
+        """The sessions a batch says belong to another: they stand under it. A batch never says that one is gone."""
         for session in sessions:
-            sid = session.get("id")
-            directory = (session.get("location") or {}).get("directory")
-            updated = iso((session.get("time") or {}).get("updated"))
-            self.remember_session(lane, sid, directory, session.get("title"), updated)
             if parent := session.get("parentID"):
-                groups[parent].append(session)
-        hosted = {chat.vendor_id: chat.session for chat in self.chats.values()}
-        for native_id, session in hosted.items():
-            self.set_children(native_id, session, groups.get(native_id, ()), hosted, partial)
+                self.orphans[session["id"]] = session
+                self.orphans.move_to_end(session["id"])
+                if self.server:
+                    self.server.knows_child(session["id"], parent, session.get("title"))
+        groups, hosted = defaultdict(list), {chat.vendor_id: chat.session for chat in self.chats.values()} if self.orphans else {}
+        for sid, session in list(self.orphans.items()):
+            if session["parentID"] in hosted:
+                groups[session["parentID"]].append(self.orphans.pop(sid))
+        for native_id, children in groups.items():
+            self.set_children(native_id, hosted[native_id], children, hosted, True)
+        while len(self.orphans) > ROOM:
+            self.orphans.popitem(last=False)
+
+    def drop(self, chat):
+        super().drop(chat)
+        if self.server:
+            self.server.forget(chat.vendor_id)
 
     def set_children(self, native_id, resource, sessions, hosted, partial):
         summary = self.host.sessions.get(resource)
@@ -233,7 +363,7 @@ class OpenCodeHome(AcpHome):
         except NativeHttpError as exc:
             if exc.status == 404:
                 raise RpcError(NOT_FOUND, "OpenCode no longer lists this session or terminal.", {"status": 404}) from exc
-            raise RpcError(CONFLICT, "OpenCode did not confirm the terminal action.", {"status": 502}) from exc
+            raise RpcError(CONFLICT, app_reason(exc.said, "OpenCode did not confirm the terminal action."), {"status": 502}) from exc
         except (*READ_ERRORS, KeyError, TypeError, AttributeError) as exc:
             raise RpcError(CONFLICT, "OpenCode did not confirm the terminal action.", {"status": 502}) from exc
 
@@ -246,7 +376,7 @@ class OpenCodeHome(AcpHome):
                                             or not title.strip() or len(title) > 300)) or
                 (operation == "delete" and arguments)):
             raise RpcError(INVALID_PARAMS, "Choose a session and a valid operation.")
-        client = self.native
+        client = self.server.server if self.server else self.native  # where the chat is open, so its windows see it
         if client is None:
             raise RpcError(CONFLICT, "OpenCode's session API is unavailable.", {"status": 503})
         async with self.census_lock:
@@ -259,26 +389,19 @@ class OpenCodeHome(AcpHome):
                 if info.get("parentID") or (info.get("time") or {}).get("archived") is not None:
                     raise RpcError(CONFLICT, "Open an active root session to manage it.", {"status": 409})
                 if operation == "rename":
-                    await client.rename_session(route, title.strip())
-                    new_title = (await client.get(route))["data"]["title"]
-                    chat.title = new_title
-                    self.host.emit(chat.session, {"type": "session/titleChanged", "title": new_title})
-                    self.host.emit(chat.session, {"type": "session/chatUpdated", "chat": chat.channel, "changes": {"title": new_title}})
-                    self.host.update_session(chat.session, {"title": new_title})
-                    if chat.key in self.saved:
-                        self.save(chat)
+                    new_title = await self.name_in_app(chat, title.strip())
+                    self.edits += 1
+                    self.set_title(chat, new_title)
                     return {"title": new_title}
-                sessions, partial = await client.sessions()
-                if partial:
-                    raise RpcError(CONFLICT, "OpenCode could not confirm this session's family.", {"status": 503})
-                children = defaultdict(list)
-                for item in sessions:
-                    if item.get("parentID") and isinstance(item.get("id"), str):
-                        children[item["parentID"]].append(item["id"])
                 deleted = {chat.vendor_id}
                 pending = [chat.vendor_id]
                 while pending:
-                    descendants = set(children[pending.pop()]) - deleted
+                    parent = pending.pop()
+                    sessions, partial = await client.sessions(parentID=parent)
+                    if partial:
+                        raise RpcError(CONFLICT, "OpenCode could not confirm this session's family.", {"status": 503})
+                    descendants = {item["id"] for item in sessions if item.get("parentID") == parent
+                                   and isinstance(item.get("id"), str)} - deleted
                     pending.extend(descendants)
                     deleted.update(descendants)
                 hosted = [item for item in self.chats.values() if item.vendor_id in deleted]
@@ -288,9 +411,12 @@ class OpenCodeHome(AcpHome):
                 self.removing.update(channels)
                 try:
                     await client.delete_session(route)
+                    self.edits += 1
                     saved = any(item.key in self.saved for item in hosted)
                     for item in hosted:
                         self.saved.pop(item.key, None)
+                        for chats in self.primary.lists:
+                            chats.forget(item.key)
                         self.drop(item)
                     if saved:
                         registry.write_private_json(self.state_file, self.saved)
@@ -298,10 +424,20 @@ class OpenCodeHome(AcpHome):
                     self.removing.difference_update(channels)
                 return {"deleted": True}
             except NativeHttpError as exc:
-                status = 404 if exc.status == 404 else 502
-                raise RpcError(NOT_FOUND if status == 404 else CONFLICT, str(exc), {"status": status}) from exc
+                if exc.status == 404:
+                    raise RpcError(NOT_FOUND, app_reason(exc.said, "OpenCode no longer lists this session."), {"status": 404}) from exc
+                raise RpcError(CONFLICT, app_reason(exc.said, "OpenCode did not confirm the session change."), {"status": 502}) from exc
             except (*READ_ERRORS, KeyError, TypeError) as exc:
                 raise RpcError(CONFLICT, "OpenCode did not confirm the session change.", {"status": 502}) from exc
+
+    async def name_in_app(self, chat, title):
+        client = self.server.server if self.server else self.native
+        if client is None:
+            raise NativeError("OpenCode's session API is unavailable.")
+        route = f"/api/session/{quote(chat.vendor_id, safe='')}"
+        await client.rename_session(route, title)
+        chat.named = True
+        return (await client.get(route))["data"]["title"]
 
     async def create_worktree(self, _conn, params):
         folder = self.workspace_folder(params.get("target"), default=False)
@@ -316,14 +452,14 @@ class OpenCodeHome(AcpHome):
             location = await client.get("/api/location", **{"location[directory]": str(folder)})
             project = location["project"]["id"]
             if project == "global":
-                raise NativeError("Choose a Git project")
+                raise RpcError(INVALID_PARAMS, "OpenCode makes worktrees in Git projects only. Choose one.")
             created = await client.post("/api/worktree", {"projectID": project, "name": name})
             directory = created.get("directory")
             entries = records(await client.get("/api/worktree", projectID=project))
             if not directory or not any(entry.get("directory") == directory for entry in entries):
                 raise NativeError("Worktree unavailable")
-        except READ_ERRORS + (KeyError,):
-            raise RpcError(-32000, "OpenCode could not confirm the worktree.") from None
+        except READ_ERRORS + (KeyError,) as exc:
+            raise RpcError(-32000, app_reason(getattr(exc, "said", None), "OpenCode could not confirm the worktree.")) from None
         return {"directory": directory}
 
     async def read_file(self, _conn, params):
@@ -345,6 +481,16 @@ class OpenCodeHome(AcpHome):
         except READ_ERRORS:
             raise RpcError(INVALID_PARAMS, "OpenCode could not preview this file as UTF-8 text.") from None
         return {"entries": [{"role": "file", "text": content}]}
+
+    async def account_usage(self, _conn, _params):
+        """The limits of the workspace's Go plan. An OpenCode without this route, or nobody signed in: none."""
+        if (client := self.native) is None:
+            return usage_shape.account(refused="OpenCode's own server isn't running yet.")
+        try:
+            said = await client.get("/api/experimental/usage/limits", **{"location[directory]": str(fire_folder())})
+        except NativeHttpError as exc:
+            return usage_shape.account(refused=f"OpenCode gave no limits: {exc}")
+        return usage_shape.account(plan_limits(said.get("data")))
 
     async def world(self, _conn, params):
         rows, unavailable = [], []
@@ -460,7 +606,14 @@ class OpenCodeHome(AcpHome):
             if value is None:
                 return []
             entries = records(value)
-            result = [*(await asyncio.to_thread(cli_preferences)), *config_scopes(entries, context)] if "settingsScope" in kinds else []
+            result = []
+            if "settingsScope" in kinds:
+                files, readings = await self.configuration_files(client, entries, context)
+                result = await asyncio.to_thread(lambda: [
+                    *preferences.cli_preferences(),
+                    *preferences.config_rows(files, {str(source): values for source, values in readings if source}),
+                    *(settings_scope("settingsScope", f"opencode~default:{index}", "OpenCode defaults", values)
+                      for index, (source, values) in enumerate(readings) if not source and values)])
             if "permissionScope" in kinds:
                 location = await read("/api/location", client.get("/api/location", **{"location[directory]": str(context)}))
                 project = (location or {}).get("project") or {}
@@ -484,7 +637,8 @@ class OpenCodeHome(AcpHome):
         if kinds & {"settingsScope", "permissionScope"}:
             calls.append(read("OpenCode configuration", configuration()))
         if wants_workspace or "vaultRecord" in kinds:
-            calls.append(read("/api/session", client.sessions()))
+            words = str(params.get("query") or "").strip()[:512]
+            calls.append(read("/api/session", client.sessions(**({"search": words} if words and not wants_workspace else {}))))
         if wants_workspace:
             calls.append(read("/api/project", projects()))
         answers = list(await asyncio.gather(*calls))
@@ -508,4 +662,5 @@ class OpenCodeHome(AcpHome):
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    asyncio.run(main(home_type=OpenCodeHome, profile=PROFILE))
+    asyncio.run(main(home_type=OpenCodeHome, profile=PROFILE, features=Path(__file__).with_name("features.json"),
+                     connect=connect))

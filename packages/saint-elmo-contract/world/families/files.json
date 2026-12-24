@@ -11,6 +11,7 @@
   ],
   "entities": [
     {"name": "Artifact", "schema": "world.schema.json#/$defs/Artifact"},
+    {"name": "SharedArtifact", "schema": "world.schema.json#/$defs/SharedArtifact"},
     {"name": "MemorySource", "schema": "world.schema.json#/$defs/MemorySource"},
     {"name": "Workspace", "schema": "world.schema.json#/$defs/Workspace", "orca": {"streams": ["files.watch"]}, "note": "file changes are events on a workspace, not entities"},
     {"name": "FileChange", "schema": "world.schema.json#/$defs/FileChange", "orca": {"streams": ["files.watch"]}, "from": [{"stream": "files.watch", "records": {"changed": "events[]"}, "fields": {"kind": "kind", "absolutePath": "absolutePath", "oldAbsolutePath": "oldAbsolutePath", "isDirectory": "isDirectory"}}]},
@@ -22,6 +23,8 @@
     {"name": "GitHistory", "schema": "world.schema.json#/$defs/GitHistory", "orca": {"reads": ["git.history"]}, "from": [{"stream": "git.history", "records": {"result": ""}, "const": {"home": "orca"}, "context": {"id": "worktreeId", "workspace": "worktreeId"}, "fields": {"items": "items", "hasMore": "hasMore", "currentRef": "currentRef", "remoteRef": "remoteRef", "baseRef": "baseRef", "mergeBase": "mergeBase", "hasIncomingChanges": "hasIncomingChanges", "hasOutgoingChanges": "hasOutgoingChanges"}}], "note": "Recent commits for one selected worktree. git.history also supports ref selection and pagination."}
   ],
   "commands": [
+    {"name": "artifacts.list", "authority": "home", "target": "none", "effect": "read", "orca": {"method": "artifacts.list"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "timeoutSeconds": 15, "params": "integration-arguments.schema.json#/$defs/NoArguments", "userOnly": true},
+    {"name": "artifacts.delete", "authority": "home", "target": "sharedArtifact", "effect": "destructive", "orca": {"method": "artifacts.delete"}, "engine": "POST /api/commands", "orcaCall": true, "status": "partial", "timeoutSeconds": 30, "targetArgument": "id", "params": "integration-arguments.schema.json#/$defs/NoArguments", "confirm": "human", "agency": false, "agencyRule": "R5"},
     {"name":"files.claude.readMemory","home":"claude-code","homeMethod":"x-saint-elmo/memory read","authority":"home","target":"memorySource","effect":"read","engine":"POST /api/commands","status":"done","userOnly":true,"timeoutSeconds":10,"params":"memory-arguments.schema.json#/$defs/Read","result":"memory-arguments.schema.json#/$defs/Preview"},
     {"name":"files.opencode.read","home":"opencode","homeMethod":"x-saint-elmo/opencodeFiles read","authority":"home","target":"workspace",
       "effect":"read","engine":"POST /api/commands","status":"done","userOnly":true,"timeoutSeconds":10,
@@ -151,18 +154,16 @@
     "git.undoLocalBaseBranchSync": "Later, feature git-additions: Git blame, local base-branch sync with undo, rebase continue and autostash. New since Orca 1.4.255; Fire maps it when that feature lands."
   },
   "out": {
-    "artifacts.list": "Orcad returns sharing_unavailable_on_host for the cloud artifact service. Desktop sign-in and a desktop Orca host are required.",
     "artifacts.publish": "Orcad returns sharing_unavailable_on_host for the cloud artifact service. Desktop sign-in and a desktop Orca host are required.",
     "artifacts.update": "Orcad returns sharing_unavailable_on_host for the cloud artifact service. Desktop sign-in and a desktop Orca host are required.",
-    "artifacts.unshare": "Orcad returns sharing_unavailable_on_host for the cloud artifact service. Desktop sign-in and a desktop Orca host are required.",
-    "artifacts.delete": "Orcad returns sharing_unavailable_on_host for the cloud artifact service. Desktop sign-in and a desktop Orca host are required."
+    "artifacts.unshare": "Orcad returns sharing_unavailable_on_host for the cloud artifact service. Desktop sign-in and a desktop Orca host are required."
   },
   "notes": [
     "GET /api/world?home=orca&workspace=<id>&kind=fileRoot,file,editorTab,reviewNote reads one workspace. The unscoped world never crawls files. File inventory keeps Orca's root, count and truncation; readDir supplies paged directories, and browseServerDir supplies host roots.",
     "Wave 3 leaves Explorer roots and mutation permissions, editor conflict presentation and review behavior, and media isolation to the UI review. Calls take Orca's native arguments and return its native data. File paths, preview roots, staged bytes and version fences remain under Orca's authority.",
     "Existing chat-scoped file commands keep their viewer and AHP behavior. workspaceRead, workspaceStat, workspaceList and workspaceSearch are their native Orca workspace counterparts.",
     "Existing placement and chat commands cover tab lifecycle and note delivery. The renderer's editor shortcuts, recent-tab stack, file-operation undo/redo, viewer modes, clipboard, local insertion and native shell actions have no headless Orca RPC. Copy paths, diff sides, Markdown data, file revisions and raw preview payloads are available as data.",
-    "Host directory browsing and terminal path grants outside a workspace require a user call. The cloud artifact service is absent in the shipped headless runtime. Terminal artifacts are a different facility and require a grant from Orca's terminal path/media authority.",
+    "Host directory browsing and terminal path grants outside a workspace require a user call. The library of shared artifacts (artifacts.list, artifacts.delete) needs an Orca account signed in on the host; a headless Orca without one answers reconnect-required or unconfigured. Terminal artifacts are a different facility and require a grant from Orca's terminal path/media authority.",
     "The pinned Files and Markdown result schemas document Orca's wire results. Fire preserves additional fields and native refusals.",
     "Wave 2 left the source-control surface and its write, diff/review, conflict, AI dispatch and confirmed-push UX decisions open. Data calls use Orca’s worktree selector and preserve area, revision and remote parameters.",
     "Orca has no RPC for desktop hunk/selection patching, renderer diff presentation, or review-note copy/collapse. Workspace-shared notes use worktree.set. Source-control AI actions can use agent.launch or agentSession.send with a selected target."

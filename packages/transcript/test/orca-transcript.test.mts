@@ -277,3 +277,16 @@ test('a held one-word reply is never settled by another message with its words (
   const sending = { ...yeah, heard: { state: 'sent', finishedAt: Date.parse('2026-11-18T09:05:09.000Z') } } as Turn;
   assert.deepEqual(matchHeardRows([sending], [typed], seenAt).kept, []);
 });
+
+test("another app's message keeps its files beside its picture, and a reply its error repeats is shown without it", () => {
+  const body = (blocks: unknown[], more = {}) => ({ body: { kind: 'message', blocks, ...more } }) as ItemView['orca'];
+  const items: ItemView[] = [
+    { itemId: 'u1', sequence: 1, kind: 'message', role: 'user', text: 'Look', orca: body([{ type: 'text', text: 'Look' },
+      { type: 'image-ref', path: '/s/a.png', alt: 'a.png' }, { type: 'file-ref', path: '/s/notes.md', name: 'notes.md' }]) },
+    { itemId: 'a1', sequence: 2, kind: 'message', role: 'assistant', text: 'Half. Error: Too low.', orca: body([], { shown: 'Half.' }) },
+    { itemId: 'a2', sequence: 3, kind: 'message', role: 'assistant', text: 'Error: Too low.', orca: body([], { shown: '' }) },
+  ];
+  const rows = orcaTranscript(items, EP, { working: false, seenAt });
+  assert.deepEqual(rows.map((row) => [row.id, row.content, row.images?.length ?? 0, row.files ?? []]),
+    [['u1', 'Look', 1, ['/s/notes.md']], ['a1', 'Half.', 0, []]]);
+});

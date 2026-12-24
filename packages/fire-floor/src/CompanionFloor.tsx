@@ -63,7 +63,7 @@
 //                 working fact, the one that row showed, so the sign comes at once; every other chat its listed state.
 //   - terminals: a terminal is a tab in a pane (terminal-tabs.tsx), opened from the "+" menu's New Terminal,
 //                 ⌘T or Search, in the focused pane and its workspace; the layout stays as it was. Search's terminal rows
-//                 open there too (CompanionShell's terminalHost), and Search closes after, as after its other jumps.
+//                 and a terminal of any app's page open there too (CompanionShell's terminalHost), and Search closes after, as after its other jumps.
 //   - the window from a file: the frame's arrangement is a layout, Fire's own being
 //                 @elmo/layout's layouts/fire.json, drawn pixel for pixel as before. A personal layout (a file in the
 //                 Fire folder, made by layout.clone) may put the parts elsewhere; a broken one keeps the last good
@@ -142,12 +142,14 @@ import { ChatTabGroup, chatPaneTab } from '@elmo/composer-voice/ChatTabGroup';
 import { paneNewChatTarget, useNewChatShortcut } from '@elmo/chat-lifecycle/orca/components/tab-bar/TabBarNewChat';
 import type { NewChatTarget } from '@elmo/chat-lifecycle/NewChatDialog';
 import { ChatLifecycleProvider, useChatLifecycle } from '@elmo/chat-lifecycle/ChatLifecycle';
-import { deselectChat } from '@elmo/orca-client/companion-api';
+import { deselectChat, useEngineStartedAgain } from '@elmo/orca-client/companion-api';
 import { voiceAfterHide } from '@elmo/chat-lifecycle/voice-after-hide';
 import { carriedOnTo, carryOnStep } from '@elmo/chat-lifecycle/carry-on';
 import { WorkspaceTabDragLayer } from '@elmo/transcript/orca/components/tab-group/WorkspaceTabDragLayer';
 import type { PaneTab } from '@elmo/transcript/orca/components/tab-bar/SortableTab';
 import '@elmo/transcript/orca/orca-theme.css';
+import './appearance/settings.css'; // a section's page wears Settings' parts
+import '@elmo/side-pane/section-page.css';
 import { FireSurface, type FireSnap } from './FireSurface';
 import type { DoorKit } from '@elmo/surface/door-actions';
 import type { SurfaceAction } from '@elmo/surface/actions';
@@ -155,11 +157,12 @@ import { newSurfaceTabId } from '@elmo/surface/bridge';
 import { paneCensus } from './pane-census';
 import { chatWorking } from '@elmo/composer-voice/chat-working';
 import { CrewContext, mergeLiveCrew, useCrewPoll } from '@elmo/orca-client/crew';
-import { appNameOf, appsOnScreen, ORCA_HOME, pickHome, usePickedHome } from '@elmo/orca-client/homes';
+import { appNameOf, appsOnScreen, ORCA_HOME, pickHome, useAppOfChat, usePickedHome } from '@elmo/orca-client/homes';
+import { useKeptPanes } from '@elmo/orca-client/older-chats';
 import { useTreeScope } from '@elmo/orca-client/tree-scope';
 import { ScopeEmpty, useScopeAdmits } from './scope-empty';
 import { useMeetsApp, Welcome } from './welcome';
-import { homeOfId } from '@elmo/orca-client/offers';
+import { homeOfId, useOffers } from '@elmo/orca-client/offers';
 import { useFireSetup } from '@elmo/composer-voice/FireSetup';
 import { SetupRailButton } from '@elmo/first-run/SetupRailButton';
 import { useSetupOpen } from '@elmo/first-run/setup-store';
@@ -361,7 +364,7 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
   }), []);
   // Asked when the census runs: steady, reading the window as it is then.
   const censusNow = useRef(() => [] as ReturnType<typeof paneCensus>);
-  censusNow.current = () => treeHome === pickedApp ? paneCensus(split, chatsById, pickedApp, windowId) : [];
+  censusNow.current = () => treeHome === pickedApp ? paneCensus(split, chatsById, pickedApp, windowId, true) : [];
   const windowRows = useCallback(() => censusNow.current(), []);
   // The layout on screen: Fire's own, or the one the person (or their agent) switched to.
   const layouts = door.layouts();
@@ -373,7 +376,7 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
   laneChatRef.current = selectedOrcaChatId;
   const laneReady = !liveEnabled || live.connected === true;
   useLaneFollowsPane({ connected, lane: selectedOrcaChatId, listed: !!connected && chatsById.has(connected), ready: laneReady,
-    select: selectOrcaChat });
+    app: useAppOfChat(connected)?.connected !== false, startedAgain: useEngineStartedAgain(), select: selectOrcaChat });
   // Fire opens on its splash until this window works (opening.ts).
   const focusedChat = connected && isChatTab(connected) && !isAgentTab(connected) ? connected : null;
   const laneHasWords = useFloorVMSelector((vm) => vm.selectedOrcaItems.length > 0);
@@ -398,19 +401,24 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
     if (!connectedTab(useSplitStore.getState()) && laneChatRef.current) void deselectChat();
   }, [pickedApp]);
 
-  // A pane keeps only chats this instance can still open.
+  // A pane keeps only chats this instance can still open: the ones listed, and an older one its app still has.
+  const openInPanes = useMemo(() => [...new Set([split.groups, ...Object.values(split.others).map((layout) => layout.groups)]
+    .flatMap((groups) => Object.values(groups)).flatMap(leafChatIds).filter(isChatTab))], [split.groups, split.others]);
+  const listedIds = useMemo(() => new Set([...allChats(tree), ...allHiddenChats(tree), ...allHelperChats(tree)].map((chat) => chat.sessionId)), [tree]);
+  const keptPanes = useKeptPanes(treeHome === pickedApp ? treeHome : null, openInPanes, listedIds);
   const pruneSplit = split.prune;
   useEffect(() => {
     // Only against the picked app's own tree: while its first tree is on its way the last app's still shows, and
     // pruning the restored panes against that would drop them all.
     if (!tree || treeHome !== pickedApp) return;
     // A file tab stays while the chat that names it is listed, hidden or not (its files stay readable).
-    const owners = new Set([...allChats(tree), ...allHiddenChats(tree)].map((chat) => chat.sessionId));
+    // One opened from an app's page belongs to no chat ('').
+    const owners = new Set([...listedIds, ...keptPanes, '']);
     if (treeHome === ORCA_HOME) {
       for (const { workspace } of browseWorkspaces(tree.projects)) owners.add(workspaceFileOwner(workspace.id));
     }
-    pruneSplit(new Set([...allChats(tree), ...allHelperChats(tree)].filter((chat) => chat.selectable).map((chat) => chat.sessionId)), owners);
-  }, [tree, treeHome, pickedApp, pruneSplit]);
+    pruneSplit(new Set([...[...allChats(tree), ...allHelperChats(tree)].filter((chat) => chat.selectable).map((chat) => chat.sessionId), ...keptPanes]), owners);
+  }, [tree, treeHome, pickedApp, pruneSplit, listedIds, keptPanes]);
 
   // Orca Bots: a bot's chats open in the bot's own pane (bot-space.ts), and chats Orca opens for a bot join that pane.
   const syncBots = split.syncBots;
@@ -561,7 +569,7 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
   const workspaceEditor = useEditorSettings();
   const [clipboard, setClipboard] = useState<ExplorerClipboard | null>(null);
   const openExplorerFile = (file: ExplorerOpen) => {
-    const tab = fileTabId(workspaceFileOwner(file.workspace), file.path);
+    const tab = fileTabId(file.workspace && workspaceFileOwner(file.workspace), file.path);
     setExplorerOpen((previous) => ({ ...file, tab, revision: (previous?.revision ?? 0) + 1 }));
     if (workspaceEditor.reusePreview && file.mode !== 'preview') split.openPreview(tab, split.focusedGroupId, true);
     else if (split.focusedGroupId) split.openFileInPane(tab, split.focusedGroupId);
@@ -570,6 +578,8 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
   // A file link opened in a terminal (Orca's "Open file") shows in the file viewer, at its line.
   const openTerminalFile = useRef(openExplorerFile);
   openTerminalFile.current = openExplorerFile;
+  /** A file from an app's page, by its whole path. */
+  const openAppFile = useCallback((path: string) => openTerminalFile.current({ workspace: '', path }), []);
   useEffect(() => {
     const open = (event: Event) => {
       const { workspace, path, line, column } = (event as CustomEvent<TerminalOpenFile>).detail;
@@ -680,10 +690,11 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
     initialSection={settingsDestination} notifications={notifications} onClose={closeSettingsDestination} />,
   [connected, settingsOpen, openSettingsHome, settingsDestination, notifications, closeSettingsDestination]);
   const floorOrcaFiles = treeHome === ORCA_HOME && pickedApp === ORCA_HOME;
-  // Terminals are Orca's, live: as tabs in these panes (terminal-tabs.tsx). A phone gets none (one pane, a soft keyboard).
+  // New terminals are Orca's, live (the "+", ⌘T). A phone gets none (one pane, a soft keyboard).
   const terminalsOffered = liveEnabled && floorOrcaFiles && !phone;
   const sidebarWorkspace = tree?.sidebar?.activeWorkspace ?? null;
-  const terminalHost = useMemo<TerminalHost | undefined>(() => liveEnabled && floorOrcaFiles ? {
+  // One an app's own page opens is a tab in these panes too, whichever app it is (terminal-tabs.tsx).
+  const terminalHost = useMemo<TerminalHost>(() => ({
     open: (target) => {
       // Search names a new one by its action ("New Terminal Tab"); the tab is the terminal's, as Orca's is.
       const title = /^New Terminal/i.test(target.title) ? 'Terminal' : target.title;
@@ -692,7 +703,7 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
       useSplitStore.getState().openTerminal(id);
     },
     toggle: () => toggleTerminal((id) => continuityNow.current.chats.get(id)),
-  } : undefined, [liveEnabled, floorOrcaFiles]);
+  }), []);
   const floorCrewDraft = liveEnabled ? crewDraft.project : undefined;
   // Each workspace group's header names the workspace (or bot) as the sidebar's block does; the same map while the names
   // are the same, so a poll that changes no name does not draw the floor.
@@ -728,7 +739,7 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
             notificationHomes={pendingHomes} workspaceNavigator={WORKSPACE_NAVIGATOR}
             windowRows={windowRows}
             phonePairPlacement={PHONE_PAIR_PLACEMENT}
-            frame={frame} blocks={door.blocks} terminalHost={terminalHost}
+            frame={frame} blocks={door.blocks} terminalHost={terminalHost} onOpenFile={openAppFile}
             contextRailFoot={railFoot}>
             {floor}
           </CompanionShell>
@@ -750,12 +761,12 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
 /** The composer's @-mentions of files and skills, on the selected draft's words. It reads them itself, and only while
  *  they hold a mention's mark (`@`, `$`, `/skill:`; FileMentions' trigger needs one), so other keystrokes don't render it. */
 const MENTION_MARK = /[@$]|\/skill:/;
-function DraftFileMentions({ vm, chat, agent, onOpen }: {
+function DraftFileMentions({ vm, chat, agent, skills, onOpen }: {
   vm: Pick<FloorViewModel, 'drafts' | 'draftScope' | 'setSelectedDraft'>;
-  chat: string; agent: string; onOpen: (hit: FileMatch) => void;
+  chat: string; agent: string; skills: boolean; onOpen: (hit: FileMatch) => void;
 }) {
   const value = useSelectedDraft(vm, (draft) => (MENTION_MARK.test(draft.value) ? draft.value : ''));
-  return <FileMentions chat={chat} agent={agent} value={value} onOpen={onOpen} replace={(expected, next) =>
+  return <FileMentions chat={chat} agent={agent} skills={skills} value={value} onOpen={onOpen} replace={(expected, next) =>
     vm.setSelectedDraft(draft => !draft.pendingSubmission && draft.value === expected ? {...draft, value: next} : draft)}/>;
 }
 
@@ -839,6 +850,7 @@ function paneAgentTarget(group: SplitGroup | undefined, chats: ChatsById): NewCh
   if (!workspace) return null;
   const sibling = [...chats.values()].find((chat) => chat.workspace.id === workspace && !chat.workspace.unregistered);
   if (sibling) return paneNewChatTarget(group.id, sibling);
+  if (homeOfId(workspace)) return null;
   const path = workspace.split('::')[1] ?? null;
   return { worktreeId: workspace, name: path?.split(/[\\/]/).filter(Boolean).pop() ?? workspace, path, groupId: group.id };
 }
@@ -1006,7 +1018,7 @@ const PaneLeaf = memo(function PaneLeaf({ groupId, group, isFocused, hasSplitGro
             line={(explorer ?? reveal)?.line}
             column={(explorer ?? reveal)?.column}
             onNotice={actions.notify}
-            openIn={hasOpenIn && !fileChat?.workspace.railSsh ? (facts, anchor) => {
+            openIn={hasOpenIn && file.sessionId && !fileChat?.workspace.railSsh ? (facts, anchor) => {
               const workspace = workspaceOfFileOwner(file.sessionId) ??
                 (!homeOfId(file.sessionId) && facts.inWorkspace ? fileChat?.workspace.id : undefined);
               if (facts.watch && !workspace) { actions.notify('Workspace unavailable.'); return; }
@@ -1224,8 +1236,11 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
   };
   const focusedOwner = focusedGroup?.activeTabId && parseFileTab(focusedGroup.activeTabId);
   const searchChat = focusedChat ?? (focusedOwner ? chatsById.get(focusedOwner.sessionId) : undefined);
+  // Go to File, Open Markdown and @file: an Orca chat's workspace, and the folder of a chat whose app finds files.
+  const finds = useOffers(searchChat?.sessionId, 'search');
+  const findsFiles = homeOfId(searchChat?.sessionId) === null ? orcaFiles : finds;
   const fileTarget = useRef('');
-  fileTarget.current = orcaFiles && searchChat ? searchChat.sessionId : '';
+  fileTarget.current = findsFiles && searchChat ? searchChat.sessionId : '';
   const openMatch = async (item: FileMatch, current = () => true) => {
     if (!searchChat || !focusedGroup) return;
     const chat = searchChat.sessionId;
@@ -1248,11 +1263,11 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
       }
     }
   };
-  useEffect(() => { setPickerMode(null); }, [searchChat?.sessionId, orcaFiles]);
+  useEffect(() => { setPickerMode(null); }, [searchChat?.sessionId, findsFiles]);
   // The same changes as named commands (floor-commands.ts): the keys below and an agent's chats_panes_act.
   const floorHost = useRef<FloorHost>(null!);
   floorHost.current = {
-    fileChat: orcaFiles && searchChat ? searchChat.sessionId : null,
+    fileChat: findsFiles && searchChat ? searchChat.sessionId : null,
     picker: pickerMode,
     setPicker: setPickerMode,
     fileTabs: orcaFiles ? Object.values(split.groups).reduce((n, g) => n + g.tabOrder.filter(isFileTab).length, 0) : 0,
@@ -1434,11 +1449,11 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
                 <TabGroupSplitNodeTree layout={shownLayout!} renderLeaf={renderLeaf} onRatioChange={split.setRatio} rootTouchesBottomEdge />
               </div>
             )}
-            {orcaFiles && searchChat && pickerMode && <FilePicker key={searchChat.sessionId + pickerMode} chat={searchChat.sessionId}
+            {findsFiles && searchChat && pickerMode && <FilePicker key={searchChat.sessionId + pickerMode} chat={searchChat.sessionId}
               workspace={searchChat.workspace.id} initialMode={pickerMode} onPick={openMatch} onClose={() => setPickerMode(null)}/>}
             {orcaFiles && preferences && <EditorPreferences onClose={() => setPreferences(false)}/>}
-            {orcaFiles && searchChat && canAdd && !pickerMode && <DraftFileMentions key={searchChat.sessionId} vm={draftSource} chat={searchChat.sessionId}
-              agent={searchChat.agent} onOpen={hit => { void openMatch(hit).catch(() => lifecycle?.notify?.('Unable to open skill')); }}/>}
+            {findsFiles && searchChat && canAdd && !pickerMode && <DraftFileMentions key={searchChat.sessionId} vm={draftSource} chat={searchChat.sessionId}
+              agent={searchChat.agent} skills={orcaFiles} onOpen={hit => { void openMatch(hit).catch(() => lifecycle?.notify?.('Unable to open skill')); }}/>}
             {fileMenu ? (
               <FileTabMenu
                 request={fileMenu}

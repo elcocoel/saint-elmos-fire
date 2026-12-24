@@ -1,0 +1,74 @@
+{
+  "capabilities": {
+    "yes": ["start", "models", "queuePause", "queueEdit", "attachments", "attachmentUpload", "where"],
+    "app-cant": {},
+    "not-built": {
+      "closeReopen": "Not known.",
+      "handoff": "Not built in the shared bridge.",
+      "reveal": "Not known.",
+      "olderHistory": "The whole chat comes at once, not in pages.",
+      "outline": "Fire reads the outline from the chat itself.",
+      "files": "Not built in the shared bridge.",
+      "search": "Not built in the shared bridge.",
+      "git": "Not built in the shared bridge.",
+      "backgroundWork": "Not known.",
+      "workspaces": "Fire places the chats by their folder.",
+      "statusWords": "Fire reads the word from AHP's own status.",
+      "items": "The chats are shown from AHP's own parts.",
+      "homeState": "Not built in the shared bridge.",
+      "pace": "Not built in the shared bridge.",
+      "crew": "Not built in the shared bridge.",
+      "rename": "Not known.",
+      "accountUsage": "Not over ACP.",
+      "continue": "No connection carries a read-only chat on yet.",
+      "usage": "Not known: shown when the app sends it.",
+      "steer": "Not known: used when the app says it has it.",
+      "questions": "Not known: shown when the app asks over ACP.",
+      "agentRef": "Not built for an app of which only its ACP is known."
+    }
+  },
+  "behaviours": {
+    "yes": ["reply", "order", "reasoning", "toolOutput", "changes", "approvals", "stop", "queue", "modes",
+            "effort", "titles", "resume", "toolsInOldChats", "errors", "find", "convertFiles", "commands", "messageTools",
+            "unheardReplies", "spokenAnswers"],
+    "app-cant": {},
+    "not-built": {
+      "subagentChats": "Not known.",
+      "live": "The list is read again every two minutes; a chat open in the app itself isn't followed.",
+      "rewind": "Not known.",
+      "goal": "Not known.",
+      "subagents": "Not known."
+    }
+  },
+  "metrics": {
+    "yes": [],
+    "app-cant": {},
+    "not-built": {
+      "limits": "Not over ACP.",
+      "context": "Not known: shown when the app sends it.",
+      "chatTokens": "Not over ACP.",
+      "chatCost": "Not over ACP.",
+      "chatTime": "Not over ACP.",
+      "history": "Not over ACP."
+    }
+  },
+  "apps": {
+    "cursor": {
+      "helperChats": {
+        "orca": "ai-vault/scanners/cursor",
+        "noRule": "Orca hides no chat of Cursor. ACP's session/list says of none who began it, or how many messages it has."
+      },
+      "capabilities": {
+        "yes": [
+          "questions"
+        ]
+      },
+      "metrics": {
+        "not-built": {
+          "limits": "Not over ACP. Cursor's own screen asks Cursor's service with the user's login, which Fire doesn't touch.",
+          "context": "Not known: shown when Cursor sends it. Signed out, it opens no chat, so nobody has seen it."
+        }
+      }
+    }
+  }
+}

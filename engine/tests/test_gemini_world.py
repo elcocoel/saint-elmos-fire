@@ -69,6 +69,7 @@ def test_native_store_catalogue_replays_rewind_and_session_checkpoint(tmp_path):
         metadata, {"$set": {"messages": [{**message, "content": "<session_context>internal"}]}},
         message, {**message, "id": "rewind"}, {"$rewindTo": "rewind"},
         {**message, "id": "answer-1", "type": "gemini", "content": "Scratch reply"},
+        {**message, "id": "user-2", "content": [{"text": "Stopped at once"}]},
     ])
     write_journal(chats / SESSION / f"{CHILD}.jsonl", [
         {**metadata, "sessionId": CHILD, "kind": "subagent"},
@@ -79,11 +80,45 @@ def test_native_store_catalogue_replays_rewind_and_session_checkpoint(tmp_path):
         str(folder): "project", "/foreign": "../outside",
     }}))
     store = Store(config)
-    sessions = store.sessions()
-    assert [session.id for session in sessions] == [SESSION]
-    assert [(turn["id"], turn["message"]["text"], turn["responseParts"][0]["content"])
-            for turn in sessions[0].turns()] == [("user-1", "Scratch prompt", "Scratch reply")]
-    assert [child.id for child in store.children(sessions[0])] == [CHILD]
+    [(session, children)] = store.sessions([Path(path) for _, path in store.walk()])
+    assert session.id == SESSION
+    answered, stopped = session.turns()
+    assert (answered["id"], answered["message"]["text"], answered["responseParts"][0]["content"]) == ("user-1", "Scratch prompt", "Scratch reply")
+    assert (answered["state"], stopped["state"], stopped["responseParts"]) == ("complete", "cancelled", []), "it says it was stopped"
+    assert [child.id for child in children] == [CHILD]
+
+
+def test_gemini_is_not_asked_for_a_chat_of_its_own_files_that_is_only_looked_at(tmp_path, monkeypatch):
+    """Gemini writes a chat's file anew when it opens it: every old chat in the list would read as used just now."""
+    import asyncio
+
+    from fire_engine import acp_home
+    from saint_elmo_kit.host import FOR_ROW
+
+    monkeypatch.setenv("GEMINI_CLI_HOME", str(tmp_path))
+    monkeypatch.syspath_prepend(str(CONNECTION))
+    home_of = runpy.run_path(str(CONNECTION / "bridge.py"))["GeminiHome"]
+    asked = []
+
+    class App:
+        capabilities = {"loadSession": True}
+
+        async def call(self, method, params, **_kwargs):
+            asked.append((method, params.get("sessionId")))
+            return {}
+
+    async def run():
+        host = acp_home.AcpHost(token="t", server_info={}, profile={})
+        home = home_of(host, App(), "gemini", tmp_path / "sessions.json")
+        for name in ("old", "here"):
+            home.add(acp_home.Chat(name, name, tmp_path, "Chat", listed=name == "old"), modified="2026-11-01T10:00:00.000Z")
+        monkeypatch.setattr(acp_home.Host, "_dispatch_request", lambda *_: asyncio.sleep(0))
+        for name in ("old", "here"):
+            for meta in ({FOR_ROW: True}, {}):
+                await host._dispatch_request(None, "subscribe", {"channel": home.by_vendor[("", name)].channel, "_meta": meta})
+
+    asyncio.run(run())
+    assert {session for _method, session in asked} == {"here"}
 
 
 def test_agent_transport_cannot_dispatch_or_create_a_gemini_chat():
@@ -216,8 +251,9 @@ def test_usage_retains_observed_token_counters_and_deduplicates_tools(monkeypatc
          "toolCalls": [tool]},
     ])}
     tokens = {item["id"]: item["value"] for item in result["model:gemini-test"]["metrics"]}
-    assert tokens == {"replies": 2, "input": 25, "cached": 3, "output": 3, "total": 28}
-    assert result["session"]["metrics"][0]["value"] == 1
+    assert tokens == {"replies": 2, "inputTokens": 22, "cacheReadTokens": 3, "outputTokens": 3, "tokens": 28}
+    assert {item["id"]: item["value"] for item in result["session"]["metrics"]} == {
+        **tokens, "toolCalls": 1, "toolsSucceeded": 1, "toolsFailed": 0}
     assert result["tool:read_file"]["metrics"][0]["value"] == 1
     assert "private" not in str(result)
 

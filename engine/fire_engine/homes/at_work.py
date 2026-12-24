@@ -11,8 +11,10 @@ a turn there for ever. Such a turn carries the file's own name for it and a date
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import re
+from pathlib import Path
 
 from fire_engine.homes.client import ROOT, HomeClient, HomeRpcError
 
@@ -27,7 +29,16 @@ TOGETHER = 32
 FROM_THE_FILE = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|stored-\d+|history")
 
 
-def keeps(state: dict, *, codex: bool, began: int, listed_busy: bool, ms) -> bool:
+def reads_files(bridge: Path) -> bool:
+    """Whether this app's bridge has chats of the app's own from their files, turns that stopped halfway included: its
+    connection says it (``halfwayInFiles`` in features.json)."""
+    try:
+        return bool(json.loads(bridge.with_name("features.json").read_text(encoding="utf-8")).get("halfwayInFiles"))
+    except (OSError, ValueError):
+        return False
+
+
+def keeps(state: dict, *, from_files: bool, began: int, listed_busy: bool, ms) -> bool:
     """Whether this chat, as the bridge has it, keeps the bridge."""
     if state.get("queuedMessages") or state.get("steeringMessage"):
         return True
@@ -35,7 +46,7 @@ def keeps(state: dict, *, codex: bool, began: int, listed_busy: bool, ms) -> boo
     if not turn:
         return listed_busy  # at work without a turn: something it started still runs
     started = ms(turn.get("startedAt"))
-    return not (codex and FROM_THE_FILE.fullmatch(str(turn.get("id"))) and started is not None and started < began)
+    return not (from_files and FROM_THE_FILE.fullmatch(str(turn.get("id"))) and started is not None and started < began)
 
 
 def only_a_file(session: str, summary: dict) -> bool:
@@ -47,10 +58,10 @@ def only_a_file(session: str, summary: dict) -> bool:
         and (meta.get("saint-elmo/agentRef") or {}).get("id") == session.split(":/", 1)[-1]
 
 
-async def at_work(live: dict, sessions: dict[str, dict], busy: set[str], *, codex: bool, began: int, ms,
+async def at_work(live: dict, sessions: dict[str, dict], busy: set[str], *, from_files: bool, began: int, ms,
                   only_busy: bool = False) -> bool | None:
     """Whether any of these chats keeps the bridge; None when it can't be known. ``busy``: those its list has at work."""
-    asked = [s for s in sessions if s in busy or not only_busy and not (codex and only_a_file(s, sessions[s]))]
+    asked = [s for s in sessions if s in busy or not only_busy and not (from_files and only_a_file(s, sessions[s]))]
     asked.sort(key=lambda s: (s in busy, ms(sessions[s].get("modifiedAt")) or 0), reverse=True)
     if not asked:
         return False
@@ -78,7 +89,7 @@ async def at_work(live: dict, sessions: dict[str, dict], busy: set[str], *, code
                         raise state
                     if not isinstance(state, dict):
                         unknown = True
-                    elif keeps(state, codex=codex, began=began, listed_busy=session in busy, ms=ms):
+                    elif keeps(state, from_files=from_files, began=began, listed_busy=session in busy, ms=ms):
                         return True
             return None if unknown else False
     except Exception as exc:  # noqa: BLE001 - no answer is no proof that it is idle

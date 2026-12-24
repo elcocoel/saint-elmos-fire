@@ -4,7 +4,7 @@
   "title": "Settings form",
   "type": "object",
   "required": ["version", "home", "section", "kind", "families", "title", "source", "groups"],
-  "not": {"anyOf": [{"required": ["inventory", "commit"]}, {"required": ["inventory", "batch"]}]},
+  "not": {"required": ["inventory", "batch"]},
   "if": {"required": ["fieldsFrom"]},
   "then": {"properties": {"groups": {"maxItems": 0}}},
   "else": {"properties": {"groups": {"minItems": 1}}},
@@ -22,7 +22,6 @@
     "categoryLabel": {"type": "string"},
     "navigationLabel": {"type": "string", "minLength": 1},
     "defaultPage": {"type": "string", "minLength": 1},
-    "titleFromScope": {"const": true},
     "pages": {"type": "array", "minItems": 1, "items": {
       "type": "object", "additionalProperties": false,
       "required": ["id", "label", "description", "icon", "category", "groups"],
@@ -129,6 +128,8 @@
         "allowEmpty": {"type": "boolean"},
         "confirm": {"type": "string", "minLength": 1},
         "scopes": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
+        "merged": {"const": true, "description": "A list every one of the app's files adds to: each file shows and changes its own part."},
+        "appKey": {"type": "string", "minLength": 1, "description": "The app keeps this one in a store it writes for itself: Fire asks the app to set it, by this name of its own, and never writes the store."},
         "instruction": {"type": "string"},
         "launch": {"type":"object","additionalProperties":false,"required":["command","label"],
                    "properties":{"command":{"type":"string","minLength":1},"label":{"type":"string","minLength":1}}}
@@ -136,7 +137,9 @@
       "allOf": [
         {"if": {"properties": {"kind": {"const": "choice"}}},
          "then": {"oneOf": [{"required": ["options"]}, {"required": ["optionsFromReading"]}]},
-         "else": {"not": {"anyOf": [{"required": ["options"]}, {"required": ["optionsFromReading"]}, {"required": ["optionSearch"]}]}}},
+         "else": {"not": {"required": ["options"]}}},
+        {"if": {"anyOf": [{"required": ["optionsFromReading"]}, {"required": ["optionSearch"]}]},
+         "then": {"properties": {"kind": {"enum": ["choice", "list"]}}}},
         {"if": {"required": ["presentation"], "properties": {"presentation": {"enum": ["shell-arguments", "development-folders", "host-locations"]}}},
          "then": {"properties": {"kind": {"const": "list"}}}},
         {"if": {"properties": {"kind": {"const": "handoff"}}}, "then": {"required": ["instruction"], "not": {"required": ["default"]}}, "else": {"not": {"anyOf":[{"required":["instruction"]},{"required":["launch"]}]}}}

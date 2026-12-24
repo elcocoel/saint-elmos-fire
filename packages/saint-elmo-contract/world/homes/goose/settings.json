@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "home": "goose",
+  "section": "settings",
+  "kind": "settings-form",
+  "families": [
+    "settings"
+  ],
+  "title": "Settings",
+  "source": "https://github.com/aaif-goose/goose/blob/v1.64.0/ui/desktop/src/components/settings/SettingsView.tsx",
+  "categoryLabel": "Settings",
+  "resetLabel": "Use default",
+  "commit": {
+    "command": "settings.goose.update",
+    "mode": "immediate",
+    "label": "Save"
+  },
+  "groups": [
+    {
+      "id": "chat",
+      "label": "Chat",
+      "fields": [
+        {
+          "id": "GOOSE_MODE",
+          "label": "Default mode",
+          "help": "For new chats.",
+          "kind": "choice",
+          "default": "auto",
+          "options": [
+            {
+              "value": "auto",
+              "label": "Autonomous"
+            },
+            {
+              "value": "approve",
+              "label": "Manual"
+            },
+            {
+              "value": "smart_approve",
+              "label": "Smart"
+            }
+          ]
+        },
+        {
+          "id": "SECURITY_PROMPT_ENABLED",
+          "label": "Prompt injection detection",
+          "help": "",
+          "kind": "toggle",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "label": "Agent",
+      "fields": [
+        {
+          "id": "GOOSE_SLASH_COMMANDS_ENABLED",
+          "label": "Slash commands",
+          "help": "",
+          "kind": "toggle",
+          "default": true
+        },
+        {
+          "id": "GOOSE_MAX_TURNS",
+          "label": "Max turns",
+          "help": "Stops and asks before continuing.",
+          "kind": "number",
+          "default": 1000,
+          "minimum": 1,
+          "maximum": 10000,
+          "integer": true
+        },
+        {
+          "id": "GOOSE_AUTO_COMPACT_THRESHOLD",
+          "label": "Compact at",
+          "help": "Part of the context window that is full.",
+          "kind": "number",
+          "default": 0.8,
+          "minimum": 0.01,
+          "maximum": 0.99
+        },
+        {
+          "id": "GOOSE_AUTO_COMPACT_TOKEN_LIMIT",
+          "label": "Compact at tokens",
+          "help": "",
+          "kind": "number",
+          "default": 225000,
+          "minimum": 1000,
+          "maximum": 10000000,
+          "integer": true
+        },
+        {
+          "id": "GOOSE_TOOL_PAIR_SUMMARIZATION",
+          "label": "Tool pair compaction",
+          "help": "Summarizes older tool requests and responses.",
+          "kind": "toggle",
+          "default": false
+        },
+        {
+          "id": "GOOSE_RECIPE_RETRY_TIMEOUT_SECONDS",
+          "label": "Recipe retry timeout",
+          "help": "Seconds.",
+          "kind": "number",
+          "default": 300,
+          "minimum": 1,
+          "maximum": 3600,
+          "integer": true
+        },
+        {
+          "id": "GOOSE_RECIPE_ON_FAILURE_TIMEOUT_SECONDS",
+          "label": "Recipe failure timeout",
+          "help": "Seconds.",
+          "kind": "number",
+          "default": 600,
+          "minimum": 1,
+          "maximum": 3600,
+          "integer": true
+        },
+        {
+          "id": "GOOSE_STOP_HOOK_BLOCK_CAP",
+          "label": "Stop hook block limit",
+          "help": "",
+          "kind": "number",
+          "default": 8,
+          "minimum": 1,
+          "maximum": 100,
+          "integer": true
+        }
+      ]
+    },
+    {
+      "id": "privacy",
+      "label": "Privacy",
+      "fields": [
+        {
+          "id": "GOOSE_TELEMETRY_ENABLED",
+          "label": "Anonymous usage data",
+          "help": "",
+          "kind": "toggle",
+          "default": false
+        }
+      ]
+    }
+  ]
+}

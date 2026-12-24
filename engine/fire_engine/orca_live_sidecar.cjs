@@ -298,7 +298,7 @@ function subscribe(method, params, key, { handles = [], finite = false, scoped =
       if (entry.closed || ended) return
       ended = true
       entry.stopRequests()
-      emit({ t: kind, stream: method, key, code, ...(finite ? { message } : {}) })
+      emit({ t: kind, stream: method, key, code, ...(finite || key === 'status' ? { message } : {}) })  // status: why Orca refuses (its chat host is asleep)
       if (scoped) {
         unsubscribe(key)
       } else {

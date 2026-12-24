@@ -14,7 +14,7 @@ import { ArrowSquareOut } from '@phosphor-icons/react';
 import { useBotsChanged } from '@elmo/orca-client/orca-live';
 import { readBotsGlobal, writeBot, type BotsGlobal } from '@elmo/orca-client/bot-settings';
 import { accountRows, globalRows, label, type GlobalRow } from '@elmo/orca-bots/generated/bot-settings';
-import { SettingsPage, SettingsRow, SettingsSwitchRow } from '@elmo/ui/SettingsPage';
+import { SettingsButton, SettingsNote, SettingsPage, SettingsRow, SettingsSwitchRow } from '@elmo/ui/settings/parts';
 
 const ASK_KEY = 'fire.orca.bots.askRemoveAccess';
 
@@ -35,7 +35,7 @@ export function BotsSettingsPane({ openOrca }: { openOrca: () => void }) {
     readBotsGlobal().then((next) => { if (live) { setRead(next); setFailed(null); } }, (error: Error) => { if (live) setFailed(error.message); });
     return () => { live = false; };
   }, [changes, again]);
-  if (!read) return <SettingsPage title="Bots" card><p className="fm-bot-note" role="status">{failed ?? 'Loading…'}</p></SettingsPage>;
+  if (!read) return <SettingsPage title="Bots" card><SettingsNote live>{failed ?? 'Loading…'}</SettingsNote></SettingsPage>;
   const toggle = (row: GlobalRow) => {
     if (row.local) {
       setAsk(!ask);
@@ -55,7 +55,7 @@ export function BotsSettingsPane({ openOrca }: { openOrca: () => void }) {
         {rows.filter((row) => row !== cleanup).map((row) => (
           <SettingsSwitchRow key={row.id} label={row.title} description={row.detail} checked={row.on} busy={busy} onToggle={() => toggle(row)} />
         ))}
-        {said ? <p className="fm-bot-note" role="alert" data-bots-settings-refused="">{said}</p> : null}
+        {said ? <SettingsNote tone="error" data-bots-settings-refused="">{said}</SettingsNote> : null}
       </SettingsPage>
       {cleanup ? (
         <SettingsPage title={label('components.settings.workspaceCleanup.automatic.title')} card>
@@ -66,15 +66,11 @@ export function BotsSettingsPane({ openOrca }: { openOrca: () => void }) {
         <SettingsPage title="This computer" card>
           {accountRows(read).map((row) => (
             <SettingsRow key={row.id} label={row.title} description={row.line}>
-              <button type="button" className="fm-overlay-control" data-bots-account={row.id} onClick={openOrca}>
-                Open in Orca<ArrowSquareOut aria-hidden="true" />
-              </button>
+              <SettingsButton data-bots-account={row.id} onClick={openOrca}>Open in Orca<ArrowSquareOut aria-hidden="true" /></SettingsButton>
             </SettingsRow>
           ))}
           <SettingsRow label={label('settings.bots.composioKey')} description={label('settings.bots.composioKeyDescription')}>
-            <button type="button" className="fm-overlay-control" data-bots-account="composio" onClick={openOrca}>
-              Open in Orca<ArrowSquareOut aria-hidden="true" />
-            </button>
+            <SettingsButton data-bots-account="composio" onClick={openOrca}>Open in Orca<ArrowSquareOut aria-hidden="true" /></SettingsButton>
           </SettingsRow>
         </SettingsPage>
       ) : null}

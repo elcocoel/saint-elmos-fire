@@ -133,7 +133,7 @@ export function ProviderPanel({
     return <span className="fm-usage-muted">No data available</span>
   }
 
-  const name = title ?? getProviderDisplayName(p.provider)
+  const name = title ?? getProviderDisplayName(p)
 
   if (p.status === 'unavailable') {
     return (

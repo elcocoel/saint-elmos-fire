@@ -59,8 +59,8 @@ try {
   const toggle = page.locator(`[role="switch"][aria-label="${CHAT_HISTORY_COPY.title}"]`);
   const shown = await waitFor(async () => (await toggle.count()) === 1 && await toggle.isEnabled(), 60000, 500);
   check("Settings › Orca › Agents holds Orca's row", shown);
-  const row = page.locator('.fm-setting-row', { has: toggle });
-  const badges = (await row.locator('.fm-setting-badge').allTextContents()).map(text);
+  const row = page.locator('.fm-settings-row', { has: toggle });
+  const badges = (await row.locator('.fm-settings-badge').allTextContents()).map(text);
   const size = before.usage.bytes > 0 ? `Chat history: ${formatBytes(before.usage.bytes)}` : null;
   check("its badges are Orca's Recommended and the history's size, as Orca words it",
     badges[0] === CHAT_HISTORY_COPY.recommended && (size ? badges[1] === size : badges.length === 1), JSON.stringify(badges));

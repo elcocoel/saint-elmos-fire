@@ -33,6 +33,13 @@ def test_edit_preserves_existing_json_and_uses_starter_formatting():
     assert mcp.edit(mcp.edit('{"mcpServers":{}}', "new", config), "new", None) == '{"mcpServers":{}}'
 
 
+@pytest.mark.parametrize("raw", ["{}", '{"other": 1}', '{\n  "other": 1\n}\n'])
+def test_a_file_without_servers_gets_its_server_where_orca_reads_it(raw):
+    config = {"command": "new"}
+    added = json.loads(mcp.edit(raw, "new", config))
+    assert added == {**json.loads(raw), "mcpServers": {"new": config}}
+
+
 @pytest.mark.parametrize("raw", [
     '{"url":"https://user:secret@example.com/mcp"}',
     '{"url":"https://example.com/mcp","headers":{"Authorization":"secret"}}',

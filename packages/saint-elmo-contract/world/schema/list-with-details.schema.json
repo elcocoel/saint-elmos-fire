@@ -102,7 +102,8 @@
             "facets": {"type": "array", "minItems": 1, "items": {
               "type": "object", "additionalProperties": false, "required": ["id", "label", "all", "field"],
               "properties": {"id": {"$ref": "#/$defs/id"}, "label": {"$ref": "#/$defs/label"},
-                "all": {"$ref": "#/$defs/label"}, "field": {"$ref": "#/$defs/field"}, "tab": {"$ref": "#/$defs/label"}}
+                "all": {"$ref": "#/$defs/label"}, "field": {"$ref": "#/$defs/field"}, "tab": {"$ref": "#/$defs/label"},
+                "values": {"type": "object", "additionalProperties": {"$ref": "#/$defs/label"}}}
             }},
             "workspace": {"type": "object", "additionalProperties": false, "required": ["label", "source"],
               "properties": {"label": {"$ref": "#/$defs/label"}, "source": {"$ref": "#/$defs/optionSource"}}},
@@ -143,14 +144,17 @@
             "unavailable": {"$ref": "#/$defs/label"}
           }
         },
+        "placement": {"const": "page", "description": "Opens as a page over the chats, its details in the list's place."},
         "detail": {
           "type": "object",
           "additionalProperties": false,
           "required": ["blocks"],
           "properties": {
+            "groups": {"$ref": "#/$defs/fieldGroups"},
             "blocks": {"type": "array", "items": {"$ref": "#/$defs/detailBlock"}},
             "actions": {"const": "before"},
             "initial": {"const": "first"},
+            "blocksFirst": {"const": true, "description": "On a page: the blocks stand before the groups."},
             "fieldsLayout": {"const": "grid"},
             "placement": {"const": "center"},
             "data": {"type": "object", "additionalProperties": false, "required": ["command", "unavailable"],
@@ -176,6 +180,7 @@
             "variants": {"type": "object", "additionalProperties": {
               "type": "object", "additionalProperties": false, "required": ["blocks"],
               "properties": {
+                "groups": {"$ref": "#/$defs/fieldGroups"},
                 "fields": {"type": "array", "items": {"$ref": "#/$defs/display"}},
                 "blocks": {"type": "array", "items": {"$ref": "#/$defs/detailBlock"}}
               }
@@ -201,6 +206,8 @@
             "unavailable": {"$ref": "#/$defs/label"},
             "previewEmpty": {"$ref": "#/$defs/label"},
             "noChat": {"$ref": "#/$defs/label"},
+            "byStatus": {"type": "object", "additionalProperties": false, "patternProperties": {"^[45][0-9][0-9]$": {"$ref": "#/$defs/label"}},
+              "description": "What unavailable says for one of the engine's statuses."},
             "actionFailed": {"$ref": "#/$defs/label"}
           }
         },
@@ -323,6 +330,12 @@
         "recent": {"type": "object", "additionalProperties": false, "required": ["label", "field", "direction", "limit"],
           "properties": {"label": {"$ref": "#/$defs/label"}, "field": {"$ref": "#/$defs/field"},
             "direction": {"enum": ["asc", "desc"]}, "limit": {"type": "integer", "minimum": 1, "maximum": 50}}},
+        "group": {"type": "object", "additionalProperties": false, "required": ["field", "order"],
+          "properties": {"field": {"$ref": "#/$defs/field"}, "order": {"type": "array", "items": {"$ref": "#/$defs/label"}, "minItems": 1, "uniqueItems": true}}},
+        "sort": {"type": "object", "additionalProperties": false, "required": ["field", "format", "direction"],
+          "description": "The order of this collection's rows, whatever the header's sort is.",
+          "properties": {"field": {"$ref": "#/$defs/field"}, "fallback": {"$ref": "#/$defs/field"},
+            "format": {"enum": ["text", "time", "count"]}, "direction": {"enum": ["asc", "desc"]}}},
         "row": {"$ref": "#/$defs/row"}
       }
     },
@@ -433,6 +446,7 @@
           }
         },
         "galleryOnly": {"const": true},
+        "needs": {"$ref": "#/$defs/condition", "description": "Shown greyed while this isn't so."},
         "review": {"type": "object", "additionalProperties": false, "required": ["command"],
           "properties": {"command": {"$ref": "commands.schema.json#/$defs/CommandName"}}},
         "confirmContext": {"type": "object", "additionalProperties": false, "required": ["label", "field"],
@@ -458,10 +472,22 @@
         "onResult": {"enum": ["refresh", "open-chat", "open-workspace", "open-terminal", "open-browser"]}
       }
     },
+    "fieldGroups": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["id", "label", "fields"],
+      "properties": {"id": {"$ref": "#/$defs/id"}, "label": {"$ref": "#/$defs/label"},
+        "fields": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/display"}}}
+    }},
     "optionSource": {
-      "type": "object", "additionalProperties": false, "required": ["entity", "label", "value"],
+      "type": "object", "additionalProperties": false, "required": ["label", "value"],
+      "oneOf": [{"required": ["entity"]}, {"required": ["command", "items"]}], "dependentRequired": {"send": ["command"]},
       "properties": {
-        "entity": {"$ref": "#/$defs/field"}, "label": {"$ref": "#/$defs/field"},
+        "entity": {"$ref": "#/$defs/field"},
+        "command": {"$ref": "commands.schema.json#/$defs/CommandName"}, "items": {"$ref": "#/$defs/field"},
+        "send": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/field"},
+          "description": "What the command is told of the form: its argument, then the form field. It is asked once that field is filled."},
+        "match": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/field"},
+          "description": "Only the rows that go with the form's other fields: a field of the row, then the form field it must equal."},
+        "label": {"$ref": "#/$defs/field"},
         "value": {"$ref": "#/$defs/field"},
         "preferred": {"$ref": "#/$defs/field"},
         "where": {
@@ -473,7 +499,9 @@
     "form": {
       "type": "object", "additionalProperties": false, "required": ["submitLabel", "fields"],
       "properties": {
-        "submitLabel": {"$ref": "#/$defs/label"}, "inline": {"type": "boolean"}, "markdown": {"type": "boolean"},
+        "submitLabel": {"$ref": "#/$defs/label"},
+        "uses": {"const": "automation", "description": "Drawn by the shared automation form, the one Orca's own page has."},
+        "title": {"$ref": "#/$defs/label"}, "inline": {"type": "boolean"}, "markdown": {"type": "boolean"},
         "preview": {
           "type": "object", "additionalProperties": false,
           "required": ["command", "arguments", "required", "field", "label", "loading", "empty", "unavailable"],
@@ -496,6 +524,7 @@
             "id": {"$ref": "#/$defs/field"}, "label": {"$ref": "#/$defs/label"},
             "kind": {"enum": ["text", "textarea", "checkbox", "select", "date", "clock", "timezone"]},
             "defaultField": {"$ref": "#/$defs/field"}, "default": {"type": "string"},
+            "help": {"$ref": "#/$defs/label"}, "hidden": {"const": true},
             "required": {"type": "boolean"}, "placeholder": {"$ref": "#/$defs/label"},
             "when": {"$ref": "#/$defs/condition"},
             "source": {"$ref": "#/$defs/optionSource"}, "menu": {"type": "boolean"},
@@ -508,7 +537,8 @@
                 "max": {"type": "integer", "minimum": 0, "maximum": 99}}}
           },
           "if": {"properties": {"kind": {"const": "select"}}},
-          "then": {"oneOf": [{"required": ["source"]}, {"required": ["options"]}, {"required": ["range"]}]},
+          "then": {"anyOf": [{"required": ["source"]}, {"required": ["options"]}, {"required": ["range"]}],
+            "not": {"anyOf": [{"required": ["range", "options"]}, {"required": ["range", "source"]}]}},
           "else": {"not": {"anyOf": [{"required": ["source"]}, {"required": ["options"]}, {"required": ["range"]}]}}
         }}
       }
@@ -531,7 +561,7 @@
             "items": {"$ref": "#/$defs/field"}, "key": {"$ref": "#/$defs/field"}, "title": {"$ref": "#/$defs/field"},
             "fields": {"type": "array", "items": {"$ref": "#/$defs/display"}},
             "leading": {"$ref": "#/$defs/display"}, "titleFallback": {"$ref": "#/$defs/field"},
-            "layout": {"const": "line"},
+            "layout": {"const": "line"}, "opens": {"$ref": "#/$defs/id"},
             "disclosure": {"type": "object", "additionalProperties": false,
               "properties": {"text": {"$ref": "#/$defs/field"}, "firstOpen": {"type": "boolean"},
                 "fields": {"type": "array", "items": {"$ref": "#/$defs/display"}}}},

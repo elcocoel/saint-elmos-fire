@@ -1,0 +1,213 @@
+"""An ACP app that plays a script: a recording of a real app (engine/tests/recordings/acp/) or one a test writes.
+
+``RECORDED_ACP`` names the script, a JSON file:
+
+    {"launch": ["acp"], "initialize": {...}, "new": [steps], "load": [steps], "list": {...}, "options": {"<id>=<value>": {...}},
+     "prompts": {"<first word>": [steps]}, "chats": {"<another session>": [load steps]},
+     "own": {"<method>": {"asked": <its answer to no params>, "answers": [{"params": {...}, "result": {...}}]}}, "files": {"{home}/<path>": "<what the app keeps there from the first message on>"}}
+
+``"trust": {"launch": [...], "error": {...}}``: the app opens no chat in a folder it wasn't started in with those arguments.
+
+A step is one of:
+
+    {"update": {...}}                      a session/update for this session
+    {"ask": "<method>", "params": {...}}   a request to Fire, waited for; ``answer``: what Fire must say (else the turn fails)
+    {"withdraw": true}                     on an ``ask``: taken back at once, as an app does when it stops waiting
+    {"wait": "<method>", "reply": {...}}   until Fire calls that method; ``then``: steps before its reply
+    {"pause": seconds}
+    {"exit": code}                         the app dies here
+    {"error": {...}}, {"result": {...}}    the answer to the request the steps belong to; the last step
+
+``{session}``, ``{cwd}``, ``{home}`` and, after an ``ask``, ``{answer}`` are filled in. ``RECORDED_ACP_LOG`` gets every message Fire
+sent, one JSON line each. A stop ends a turn that isn't waiting for one, as every app here does.
+"""
+import asyncio
+import json
+import os
+import sys
+import threading
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # it may be run from another file
+import many_chats  # noqa: E402
+import refused  # noqa: E402
+
+USED = Path(os.environ.get("HOME", "/tmp"), ".recorded-acp-used")
+OTHER = USED.with_name(".recorded-acp-other")  # the chat began with words the recording doesn't have
+SCRIPT = json.loads(open(os.environ["RECORDED_ACP"], encoding="utf-8").read())
+if said := json.loads(os.environ.get("RECORDED_ACP_SAYS", "{}")).get(" ".join(sys.argv[1:])):  # a command that isn't a chat
+    sys.exit(print(said.replace("{home}", os.environ.get("HOME", "")), end=""))
+TRUST = SCRIPT.get("trust")
+TRUSTED = USED.with_name(".recorded-acp-trusted")
+if TRUST and sys.argv[1:] == TRUST["launch"]:
+    with open(TRUSTED, "a", encoding="utf-8") as told:
+        told.write(os.path.realpath(os.getcwd()) + "\n")
+elif [arg for arg in sys.argv[1:] if arg != "--no-auto-update"] != SCRIPT.get("launch", ["acp"]):
+    sys.exit(f"unknown command: {' '.join(sys.argv[1:])}")
+
+
+def send(**message):
+    sys.stdout.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
+    sys.stdout.flush()
+
+
+def filled(value, names):
+    if isinstance(value, str):
+        for name, words in names.items():
+            value = value.replace("{" + name + "}", words)
+        return value
+    if isinstance(value, list):
+        return [filled(item, names) for item in value]
+    if isinstance(value, dict):
+        return {filled(key, names): filled(item, names) for key, item in value.items()}
+    return value
+
+
+class App:
+    def __init__(self):
+        self.asked, self.waiting, self.turns, self.count, self.cwds, self.made = {}, {}, {}, 0, {}, 0
+
+    async def play(self, steps, request, names, params):
+        """Run the steps and answer ``request``. Fire's stop ends it, unless a step waits for that stop."""
+        for step in steps:
+            if "update" in step:
+                if names["session"].startswith("many-") and step["update"].get("sessionUpdate") == "session_info_update":
+                    continue  # a made-up old chat keeps its own name (many_chats.py)
+                send(method="session/update", params={"sessionId": names["session"], "update": filled(step["update"], names)})
+            elif "ask" in step:
+                self.count += 1
+                ident = f"ask-{self.count}"
+                future = self.asked[ident] = asyncio.get_running_loop().create_future()
+                send(id=ident, method=step["ask"], params=filled(step["params"], names))
+                if step.get("withdraw"):
+                    await asyncio.sleep(0.3)
+                    send(method="$/cancel_request", params={"requestId": ident})
+                answer = await future
+                names["answer"] = json.dumps(answer.get("result", answer.get("error")), sort_keys=True)
+                if "answer" in step and answer.get("result") != step["answer"]:
+                    return send(id=request, error={"code": -32603, "message": f"Fire answered {names['answer']}"})
+            elif "wait" in step:
+                future = asyncio.get_running_loop().create_future()
+                self.waiting.setdefault(step["wait"], []).append(future)
+                message = await future
+                if "id" in message:
+                    await self.play([*step.get("then", []), {"result": step.get("reply", {})}], message["id"], names, message["params"])
+            elif "pause" in step:
+                await asyncio.sleep(step["pause"])
+            elif "exit" in step:
+                sys.stdout.flush()
+                os._exit(step["exit"])
+            elif "error" in step:
+                return send(id=request, error=filled(step["error"], names))
+            elif "result" in step:
+                return send(id=request, result=filled(step["result"], names))
+
+    async def turn(self, steps, message, names):
+        try:
+            await self.play(steps, message["id"], names, message["params"])
+        except asyncio.CancelledError:
+            send(id=message["id"], result={"stopReason": "cancelled"})
+        finally:
+            self.turns.pop(names["session"], None)
+
+    def names(self, params):
+        session = params.get("sessionId")
+        if session is None:  # a new chat: the recording's own id, and one of its own for each further chat
+            self.made += 1
+            session = SCRIPT.get("session", "session-1") + (f"-{self.made}" if self.made > 1 else "")
+        self.cwds[session] = params.get("cwd") or self.cwds.get(session, "")
+        return {"session": session, "cwd": self.cwds[session], "home": os.environ.get("HOME", "")}
+
+    def heard(self, message):
+        if path := os.environ.get("RECORDED_ACP_LOG"):
+            with open(path, "a", encoding="utf-8") as log:
+                log.write(json.dumps(message) + "\n")
+        method, params = message.get("method"), message.get("params") or {}
+        if method is None:
+            if (future := self.asked.pop(message.get("id"), None)) and not future.done():
+                future.set_result(message)
+            return
+        if waiting := self.waiting.get(method):
+            return waiting.pop(0).set_result(message)
+        run = asyncio.ensure_future
+        if method == "initialize":
+            send(id=message["id"], result=SCRIPT["initialize"])
+        elif method == "session/cancel":
+            if turn := self.turns.get(params.get("sessionId")):
+                turn.cancel()
+        elif method in ("session/new", "session/load") and TRUST and not (
+                TRUSTED.exists() and os.path.realpath(params["cwd"]) in TRUSTED.read_text(encoding="utf-8").splitlines()):
+            send(id=message["id"], error=TRUST["error"])
+        elif method == "session/new":
+            self.tasks.add(run(self.play(SCRIPT.get("new", [{"result": {"sessionId": "{session}"}}]), message["id"], self.names(params), params)))
+        elif method == "session/load":
+            steps = SCRIPT.get("chats", {}).get(params.get("sessionId")) or SCRIPT.get("load", [{"result": {}}])
+            if OTHER.exists():  # its chat isn't the recorded one: nothing of that is told again
+                steps = [step for step in steps if "result" in step or "error" in step]
+            self.tasks.add(run(self.play(steps, message["id"], self.names(params), params)))
+        elif method == "session/list" and many_chats.asked_for():
+            if not many_chats.silent():
+                found, below = many_chats.page(None, params.get("cursor"), words=str((params.get("_meta") or {}).get("query") or ""))
+                send(id=message["id"], result={"sessions": [self.old(n) for n in found], **({"nextCursor": below} if below else {})})
+        elif method == "session/list" and "list" in SCRIPT:
+            # a recording's one chat is in the app's list once it was used, as it was for the real app
+            listed = {"sessions": []} if "session" in SCRIPT and not USED.exists() else SCRIPT["list"]
+            send(id=message["id"], result=filled(listed, {"cwd": os.environ.get("RECORDED_ACP_CWD", "/tmp"), "session": SCRIPT.get("session", "")}))
+        elif method == "session/set_config_option":
+            send(id=message["id"], result=SCRIPT.get("options", {}).get(f"{params['configId']}={params['value']}", {}))
+        elif method in ("session/set_model", "session/set_mode"):
+            send(id=message["id"], result={})
+        elif method == "session/prompt":
+            names = self.names(params)
+            word = next((block["text"] for block in params["prompt"] if block.get("type") == "text"), "").split(" ")[0]
+            if "session" in SCRIPT:
+                if word not in SCRIPT["prompts"] and not USED.exists():
+                    OTHER.touch()
+                USED.touch()
+            # what the app keeps of its chats, where Fire reads that: the recorded chat's, so not of one that said other words
+            for path, text in (SCRIPT.get("files", {}) if word in SCRIPT["prompts"] else {}).items():
+                file = Path(filled(path, names))
+                if not file.exists():
+                    file.parent.mkdir(parents=True, exist_ok=True)
+                    file.write_text(filled(text, names), encoding="utf-8")
+            steps = SCRIPT["prompts"].get(word) or word == refused.ASKED and [
+                {"error": {"code": -32603, "message": f"400 {refused.ENVELOPE}"}}] or [
+                {"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": f"Heard {word}"}}},
+                {"result": {"stopReason": "end_turn"}}]
+            self.turns[names["session"]] = run(self.turn(steps, message, names))
+        elif own := SCRIPT.get("own", {}).get(method):
+            self.answer_own(own, message, params)
+        elif "id" in message:
+            send(id=message["id"], error={"code": -32601, "message": f"Method not found: {method}"})
+
+    @staticmethod
+    def old(n):
+        return {"sessionId": many_chats.ident(n), "cwd": os.environ.get("RECORDED_ACP_CWD", "/tmp"), "title": many_chats.title(n),
+                "updatedAt": many_chats.stamp(n)}
+
+    def answer_own(self, own, message, params):
+        """A method of the app's own, as it answered when it was recorded."""
+        session = str(params.get("sessionId") or "")
+        if session.startswith("many-") and message["method"].endswith("/info"):
+            return send(id=message["id"], result={"session": self.old(int(session.removeprefix("many-")))})
+        names = {"session": SCRIPT.get("session", ""), "cwd": os.environ.get("RECORDED_ACP_CWD", "/tmp"), "home": os.environ.get("HOME", "")}
+        if not params:
+            return send(id=message["id"], **filled(own["asked"], names))
+        said = next((row for row in own["answers"] if filled(row["params"], names) == params), {"result": {}})
+        send(id=message["id"], **{key: filled(value, names) for key, value in said.items() if key != "params"})
+
+    async def main(self):
+        self.tasks = set()
+        loop = asyncio.get_running_loop()
+        lines = asyncio.Queue()
+
+        def read():
+            for line in sys.stdin:
+                loop.call_soon_threadsafe(lines.put_nowait, line)
+            loop.call_soon_threadsafe(lines.put_nowait, None)
+        threading.Thread(target=read, daemon=True).start()
+        while (line := await lines.get()) is not None:
+            self.heard(json.loads(line))
+
+
+asyncio.run(App().main())

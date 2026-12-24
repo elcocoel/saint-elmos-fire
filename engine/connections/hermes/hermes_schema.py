@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 from fire_engine.settings_schema import acronyms, settings_form
+from hermes_settings import secret_setting, writable
 
 
 def pretty(text: str) -> str:
@@ -56,10 +57,15 @@ def entries(facts: dict) -> dict:
                                 for option in options if type(option) in (str, int, float, bool)]
         if key in defaults:
             entry["default"] = defaults[key]
+        if key == "model":
+            # Hermes's own model page picks it from the models its providers offer; they come with the value.
+            entry.update(optionsFromReading=True)
+        if field.get("type") == "string":
+            entry["allowEmpty"] = True
+        if secret_setting(key, field):
+            entry["lockReason"] = "Hermes keeps this secret. Set it with hermes config set."
         if field.get("type") == "list":
-            default = defaults.get(key)
-            plain = not isinstance(default, list) or all(isinstance(item, str) for item in default)
-            entry["items"] = {"type": "string" if plain else "object"}
+            entry["items"] = {"type": "string" if writable(key, field, defaults.get(key)) else "object"}
         out[key] = entry
     return out
 

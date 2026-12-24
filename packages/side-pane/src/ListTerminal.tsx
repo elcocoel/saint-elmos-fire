@@ -7,7 +7,7 @@ import { fail, ok } from '@elmo/surface/command-kit';
 import type { CallContext } from '@elmo/surface/actions';
 import { TERMINAL_PASTE_USER_ONLY } from './terminal-words';
 import { WorldCommandConfirm } from './WorldCommandConfirm';
-import { invokeViewCommand } from './view-command';
+import { invokeViewCommand, refusal } from './view-command';
 import { readField, type TerminalResultBinding } from './list-with-details';
 
 export function ListTerminal({ home, handle: initialHandle, binding, title, canSplit, onStopped, dismiss }: {
@@ -99,8 +99,8 @@ export function ListTerminal({ home, handle: initialHandle, binding, title, canS
       if (readField(answer, 'send.accepted') === false) throw new Error('Input locked');
       form.reset();
       setRefresh(value => value + 1);
-    } catch {
-      setError('Could not send terminal input.');
+    } catch (refused) {
+      setError(refusal(refused, 'Could not send terminal input.'));
     } finally {
       setBusy(false);
     }
@@ -116,8 +116,8 @@ export function ListTerminal({ home, handle: initialHandle, binding, title, canS
       if (readField(answer, 'close.ptyKilled') !== true) throw new Error('Stop was not acknowledged');
       setStatus('stopped');
       onStopped();
-    } catch {
-      setError('Could not stop the terminal.');
+    } catch (refused) {
+      setError(refusal(refused, 'Could not stop the terminal.'));
     } finally {
       setBusy(false);
     }
@@ -141,8 +141,8 @@ export function ListTerminal({ home, handle: initialHandle, binding, title, canS
       if (typeof created !== 'string' || !created) throw new Error('No terminal handle');
       setHandles(before => [...new Set([...before, created])]);
       focus(created);
-    } catch {
-      setError('Could not split the terminal.');
+    } catch (refused) {
+      setError(refusal(refused, 'Could not split the terminal.'));
     } finally {
       setBusy(false);
     }

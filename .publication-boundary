@@ -50,6 +50,7 @@ tools/tests/
 tools/ui-gate/
 tools/check-boundary.mjs
 tools/check-generic.mjs
+tools/check-settings.mjs
 tools/check-spacing.mjs
 tools/check-waste.mjs
 tools/check.sh
@@ -57,6 +58,7 @@ tools/engine_env.py
 tools/generic-baseline.json
 tools/scratch-orca.md
 tools/scratch-orca.sh
+tools/settings-allowlist.json
 tools/spacing-allowlist.json
 tools/spacing-guarded.json
 tools/surface.mjs

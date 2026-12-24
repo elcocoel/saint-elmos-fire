@@ -23,17 +23,21 @@ export function TreeTool({ label, disabled, onClick, children }: {
 }
 
 export type TreeToolSpec = { id: string; label: string; icon: TreeIcon };
-export function TreeHeader({ title, subtitle, tools, run, disabled }: {
-  title: string; subtitle?: string; tools?: readonly TreeToolSpec[];
-  run?: (id: string, event: MouseEvent<HTMLButtonElement>) => void;
-  disabled?: (id: string) => boolean;
-}) {
+type TreeToolsProps = { tools?: readonly TreeToolSpec[]; run?: (id: string, event: MouseEvent<HTMLButtonElement>) => void;
+  disabled?: (id: string) => boolean };
+
+/** The tools of a tree's head, in the panel's head or a page's. */
+export function TreeTools({ tools, run, disabled }: TreeToolsProps) {
+  return <>{tools?.map(({ id, label, icon }) => <TreeTool key={id} label={label} disabled={disabled?.(id)}
+    onClick={(event) => run?.(id, event)}><TreeGlyph icon={icon} /></TreeTool>)}</>;
+}
+
+export function TreeHeader({ title, subtitle, ...tools }: TreeToolsProps & { title: string; subtitle?: string }) {
   return <div className="fm-explorer-head">
     {subtitle ? <div className="fm-tree-root-summary">
       <h3 title={title}>{title}</h3><small>{subtitle}</small>
     </div> : <h3 title={title}>{title}</h3>}
-    {tools?.map(({ id, label, icon }) => <TreeTool key={id} label={label} disabled={disabled?.(id)}
-      onClick={(event) => run?.(id, event)}><TreeGlyph icon={icon} /></TreeTool>)}
+    <TreeTools {...tools} />
   </div>;
 }
 
@@ -98,6 +102,8 @@ export type TreeRowPresentation = {
   dot?: { label: string; tone: Tone };
   selected?: boolean; current?: boolean; onPath?: boolean; tag?: string; tagMark?: boolean; indent?: number; button?: TreeButtonProps;
   actions?: ReactNode;
+  /** Pressing the row does nothing: it is drawn as a row, not as a button. */
+  still?: boolean;
 };
 
 export function TreeNodes<T>({ rows, present, states, choose, toggle, activateKey, onMenu, legacy, toggleOnChevron }: {
@@ -114,14 +120,15 @@ export function TreeNodes<T>({ rows, present, states, choose, toggle, activateKe
   const tabStop = rows.some(row => row.key === focused) ? focused : rows[0]?.key;
   return <>{rows.map(row => {
     const { key, depth, branch, open, childState } = row;
-    const { label, caption, captionMark, title, icon, glyph, mark, dot, selected, current, onPath, tag, tagMark, indent, button, actions } = present(row);
-    const control = <button {...button} ref={node => { if (node) refs.current.set(key, node); else refs.current.delete(key); }}
-        type="button" className="fm-world-row fm-explorer-row" data-selected={selected || undefined} data-tree-path={onPath || undefined}
+    const { label, caption, captionMark, title, icon, glyph, mark, dot, selected, current, onPath, tag, tagMark, indent, button, actions, still } = present(row);
+    const Row = (still ? 'div' : 'button') as 'button';
+    const control = <Row {...button} ref={node => { if (node) refs.current.set(key, node); else refs.current.delete(key); }}
+        type={still ? undefined : 'button'} className="fm-world-row fm-explorer-row" data-selected={selected || undefined} data-tree-path={onPath || undefined} data-still={still || undefined}
         tabIndex={legacy ? undefined : key === tabStop ? 0 : -1} onFocus={legacy ? undefined : () => setFocused(key)}
         role={legacy ? undefined : 'treeitem'} aria-level={legacy ? undefined : depth + 1}
         aria-selected={legacy ? undefined : !!selected} aria-current={current || undefined} aria-expanded={branch ? open : undefined}
         title={title} style={{ paddingInlineStart: `calc(var(--space-2) + ${indent ?? depth} * var(--space-3))` }}
-        onClick={event => {
+        onClick={still ? undefined : event => {
           if (toggleOnChevron && branch && (event.target as Element).closest('.fm-explorer-chevron')) toggle(key);
           else choose(row, event);
         }} onContextMenu={onMenu ? event => onMenu(row, event) : undefined}
@@ -144,7 +151,7 @@ export function TreeNodes<T>({ rows, present, states, choose, toggle, activateKe
         <span>{tag && (tagMark ? <code className="fm-tree-tag">{tag} </code> : <b className="fm-tree-tag">[{tag}] </b>)}{label}{caption &&
           <small>{captionMark ? <code aria-label={captionMark + ' ' + caption}>{caption}</code> : caption}</small>}</span>
         {mark && <abbr title={mark.label} aria-label={mark.label}>{mark.text}</abbr>}
-      </button>;
+      </Row>;
     return <div key={key} role={legacy ? undefined : 'presentation'}>
       {actions ? <div className="fm-tree-action-row">{control}{actions}</div> : control}
       {childState === 'empty' && <TreeNotice>{states.emptyBranch}</TreeNotice>}

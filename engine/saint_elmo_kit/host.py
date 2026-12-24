@@ -12,7 +12,9 @@ actions, and emits actions as its app changes. The kit does the rest, the same w
 - **State:** every channel's state is the reduction of the host's own actions through AHP's reducers, so a snapshot
   always equals what a client builds from the actions. ``serverSeq`` rises by one per action; a replay buffer serves
   ``reconnect``; past it, fresh snapshots.
-- **The catalogue:** ``listSessions`` and the ``root/session*`` notifications from one table of summaries.
+- **The catalogue:** ``listSessions`` (newest first, AHP's ``limit`` and ``cursor``) and the ``root/session*`` notifications
+  from one table of summaries. A bridge reads its app's old chats through ``chat_list.py``, so the table holds the newest ones
+  and what the user went looking for, however many the app has.
 """
 
 from __future__ import annotations
@@ -34,13 +36,16 @@ from typing import Any, Awaitable, Callable
 from websockets.asyncio.server import Server, ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 
-from saint_elmo_kit import old_name
+from saint_elmo_kit import chat_list, helper_chats, old_name
 from saint_elmo_kit.extension import reduce_any
 from saint_elmo_kit.negotiate import InvalidVersion, negotiate
+from saint_elmo_kit.start_reason import start_reason
 
 logger = logging.getLogger(__name__)
 
 ROOT = "ahp-root://"
+#: What Fire adds to AHP's ``subscribe`` (``_meta``) to read a chat for its row in the list: nobody opened it.
+FOR_ROW = "saint-elmo/row"
 # AHP error codes (types/common/errors.ts)
 PARSE_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, INVALID_PARAMS, INTERNAL_ERROR = -32700, -32600, -32601, -32602, -32603
 SESSION_NOT_FOUND, SESSION_EXISTS, UNSUPPORTED_VERSION = -32001, -32003, -32005
@@ -108,6 +113,7 @@ class Host:
         self.requests: dict[str, Handler] = {}
         self.on_dispatch: DispatchHandler | None = None
         self.on_connected: Callable[[Conn], None] | None = None
+        self.lists: chat_list.Lists | None = None  # the app's old chats, read a batch at a time
         self.snapshot_view: Callable[[Conn, str, dict, dict], dict] | None = None
         self._server: Server | None = None
         self._socket_path: Path | None = None
@@ -314,11 +320,21 @@ class Host:
             await self._notification(conn, method, params)
             return
         request_id = message["id"]
-        if method in ("ping", "initialize", "reconnect", "subscribe", "listSessions"):
+        if method in ("ping", "initialize", "reconnect", "subscribe", "listSessions") and not self._looks_further(method, params):
             await self._answer(conn, request_id, method, params)  # in order with the actions around them
             return
         task = self.spawn(self._answer(conn, request_id, method, params))
         task.set_name(f"ahp-{method}")
+
+    def _looks_further(self, method: str, params: dict) -> bool:
+        """The app has to be asked for this one: a chat that isn't in the catalogue, older chats, or a search. Nothing on the
+        connection waits for that."""
+        if self.lists is None:
+            return False
+        if method == "subscribe":
+            return params.get("channel") not in self.states or params["channel"] in self.lists.unread
+        meta = params.get("_meta")
+        return method == "listSessions" and isinstance(meta, dict) and any(ask in meta for ask in chat_list.ASKS)
 
     async def _answer(self, conn: Conn, request_id, method: str, params: dict) -> None:
         try:
@@ -332,21 +348,31 @@ class Host:
             conn.send({"jsonrpc": "2.0", "id": request_id, "error": exc.as_json()})
         except asyncio.CancelledError:
             raise
-        except Exception:  # noqa: BLE001 - one bad request never takes the bridge down
+        except Exception as exc:  # noqa: BLE001 - one bad request never takes the bridge down
             logger.exception("request %s failed", method)
-            conn.send({"jsonrpc": "2.0", "id": request_id, "error": {"code": INTERNAL_ERROR, "message": "Internal error"}})
+            # a chat the app itself would not start (its error is a RuntimeError in every bridge): the user reads why
+            why = start_reason(str(exc)) if method == "createSession" and isinstance(exc, RuntimeError) else ""
+            conn.send({"jsonrpc": "2.0", "id": request_id, "error": {"code": INTERNAL_ERROR, "message": why or "Internal error"}})
 
     async def _dispatch_request(self, conn: Conn, method: str, params: dict):
         if method == "ping":
             return {}
+        if self.lists is not None and self.lists.unread and (read := self.lists.unread.get(params.get("channel"))):
+            await read()
         if method == "initialize":
             return self._initialize(conn, params)
         if method == "reconnect":
             return self._reconnect(conn, params)
         if method == "subscribe":
+            if self.lists is not None and isinstance(params.get("channel"), str) and params["channel"] not in self.states:
+                await self.lists.reach(params["channel"])
             return self._subscribe(conn, params)
         if method == "listSessions" and "listSessions" not in self.requests:
-            return {"items": list(self.sessions.values())}
+            if self._looks_further(method, params):
+                return await self.lists.answer(params["_meta"])
+            limit, cursor = params.get("limit"), params.get("cursor")
+            return chat_list.page(self.sessions, limit if type(limit) is int and limit > 0 else None,
+                                  cursor if isinstance(cursor, str) else None)
         handler = self.requests.get(method)
         if handler is None:
             if method.startswith("x-saint-elmo/") and self.profile is not None:
@@ -367,6 +393,8 @@ class Host:
             client_seq = params.get("clientSeq")
             if channel not in self.states or not isinstance(action, dict):
                 return  # AHP: an action on a channel that doesn't exist is silently ignored
+            if self.lists is not None and channel in self.lists.unread:
+                await self.lists.unread[channel]()
             if self.on_dispatch is None:
                 self.reject(conn, channel, action, client_seq, "This host takes no client actions.")
                 return
@@ -485,7 +513,14 @@ class Host:
 
     # the catalogue
 
+    def in_use(self, *channels: str) -> bool:
+        """Somebody has one of these open, or a turn runs in it: it stays in the catalogue, however old it is."""
+        return any(channel in conn.subscriptions for conn in self.conns for channel in channels) or any(
+            (self.states.get(channel) or {}).get("activeTurn") for channel in channels)
+
     def add_session(self, summary: dict) -> None:
+        if self.lists is not None and summary["resource"] in self.lists.helpers:
+            summary = {**summary, "_meta": {**(summary.get("_meta") or {}), helper_chats.MARK: self.lists.helpers[summary["resource"]]}}
         self.sessions[summary["resource"]] = summary
         self.emit(ROOT, {"type": "root/activeSessionsChanged", "activeSessions": len(self.sessions)})
         self.notify("root/sessionAdded", {"channel": ROOT, "summary": summary})
@@ -503,7 +538,7 @@ class Host:
         # A stopped turn and a successful turn can have the same AHP activity bits. Carry
         # the actual outcome beside status so a consumer of the root catalogue can tell.
         meta = merged.get("_meta") or {}
-        chat = self.states.get(merged.get("defaultChat")) or {}
+        chat = self.states.get(merged.get("defaultChat") or (self.states.get(resource) or {}).get("defaultChat")) or {}
         turns = chat.get("turns") or []
         if meta.get("saint-elmo/status") in ("done", "failed") and turns:
             turn = turns[-1]
@@ -518,6 +553,8 @@ class Host:
         self.notify("root/sessionSummaryChanged", {"channel": ROOT, "session": resource, "changes": changes})
 
     def remove_session(self, resource: str) -> None:
+        if self.lists is not None:
+            self.lists.helpers.pop(resource, None)
         if self.sessions.pop(resource, None) is not None:
             self.emit(ROOT, {"type": "root/activeSessionsChanged", "activeSessions": len(self.sessions)})
             self.notify("root/sessionRemoved", {"channel": ROOT, "session": resource})

@@ -966,6 +966,13 @@ def check_tree_description(reg, families, spec, commands, problems):
         predicates(mode.get("where", []), node_entity, node_kind)
 
     opening = spec.get("open")
+    if opening and opening["placement"] == "file":  # the window's file viewer opens the row's path; the app is asked nothing
+        need(set(opening["slots"]) <= nodes.keys(), "tree file rows need a declared node kind")
+        node_field(opening["path"], {"string"})
+        if folder := opening.get("folder"):
+            need(roots, "a file inside a folder needs the tree's root")
+            field(folder, {"string"}, entity(root_kind), root_kind)
+        opening = None
     opens_workspace = opening and opening["placement"] == "workspace"
     opens_chat = opening and opening["placement"] == "chat"
     targets = {"root": root_kind, "node": node_kind, "none": "none", "workspace": "workspace"}
@@ -1013,12 +1020,16 @@ def check_tree_description(reg, families, spec, commands, problems):
                      f"{name}: invalid literal for argument {argument}")
             supplied.add(argument)
         if form := action.get("form"):
-            argument = form["argument"]
             need(in_header and entry.get("effect") == "write" and entry.get("confirm", "none") == "none",
                  f"{name}: forms require a direct header write")
-            need(argument in properties and argument not in supplied
-                 and "string" in field_types(reg, [properties[argument]]), f"{name}: invalid form argument {argument}")
-            supplied.add(argument)
+            need(form.keys() <= {"submitLabel", "title", "fields"}, f"{name}: a tree's form has fields and nothing else")
+            unique(form["fields"], "form field")
+            for item in form["fields"]:
+                argument = item["id"]
+                need(argument in properties and argument not in supplied and ("boolean" if item["kind"] == "checkbox" else "string")
+                     in field_types(reg, [properties[argument]]), f"{name}: invalid form argument {argument}")
+                need(argument not in schema.get("required", []) or item.get("required"), f"{name}: form field {argument} must be required")
+                supplied.add(argument)
         if action.get("dialog") == "add-project":  # Fire's own dialog asks for the folder
             need(in_header and target == "none" and "form" not in action and "folder" in properties,
                  f"{name}: Add a project is a header action without a form, and its command takes a folder")
@@ -1173,7 +1184,20 @@ def check_board_description(reg, families, spec, commands, problems):
     return problems
 
 
-def check_option_source(reg, families, declared, source, label):
+def check_option_source(reg, families, declared, source, label, commands=None, form_fields=()):
+    unknown = [f"{label}: options follow an unknown form field {key}" for key in (*source.get("match", {}).values(), *source.get("send", {}).values()) if key not in form_fields]
+    if name := source.get("command"):
+        command = (commands or {}).get(name, {})
+        pointer = command.get("result") or ""
+        if (command.get("effect") != "read" or command.get("target") != "none" or command.get("family") not in declared
+                or command.get("subscribe") or not pointer):
+            return [*unknown, f"{label}: {name} is not a typed read command without a target"]
+        prefix = source["items"] + "[]."
+        taken = (resolve(reg, command.get("params") or "") or {}).get("properties", {})
+        unknown += [f"{label}: {name} takes no argument {key}" for key in source.get("send", {}) if key not in taken]
+        return [*unknown, *(f"{label}: unsafe option field {path}" for path in
+                            (source["label"], source["value"], *source.get("match", {}))
+                            if "string" not in field_types(reg, schema_at(reg, resolve(reg, pointer) or {}, pointer.split("#")[0], prefix + path)))]
     entity = next((entry for family in declared for entry in families.get(family, {}).get("entities", [])
                    if entry["name"][:1].lower() + entry["name"][1:] == source["entity"]), {})
     schema = entity.get("schema", "")
@@ -1184,7 +1208,8 @@ def check_option_source(reg, families, declared, source, label):
     if where := source.get("where"):
         literal_types = {str: "string", bool: "boolean", int: "integer", float: "number"}
         fields.append((where["field"], literal_types[type(where["equals"])]))
-    problems = []
+    fields += [(path, "string") for path in source.get("match", {})]
+    problems = unknown
     for path, expected in fields:
         found = [] if path.split(".")[0] in {"raw", "source"} else schema_at(reg, values, schema.split("#")[0], path)
         if expected not in field_types(reg, found):
@@ -1444,8 +1469,8 @@ def check_collection_description(reg, families, spec, commands, collection, acti
     def field(path, types=None):
         return typed_field(path, types, root, base, kind)
 
-    def option_source(source, label):
-        problems.extend(check_option_source(reg, families, declared, source, label))
+    def option_source(source, label, form_fields=()):
+        problems.extend(check_option_source(reg, families, declared, source, label, commands, form_fields))
 
     formats = {"text": {"string"}, "mark": {"string"}, "provider": {"string"}, "project": {"string"}, "location": {"string"}, "folder-mark": {"string"},
                "time": {"string", "number", "integer"}, "date": {"string", "number", "integer"},
@@ -1460,7 +1485,7 @@ def check_collection_description(reg, families, spec, commands, collection, acti
         if "suffix" in item:
             need(item["format"] == "count", "display suffix requires count format")
         if "values" in item:
-            need(item["format"] == "text-list", "display values require a text list")
+            need(item["format"] in ("text-list", "text"), "display values require text")
         if item.get("format") == "text-list":
             read(item["field"] + "[]", {"string"})
             if fallback := item.get("fallback"):
@@ -1591,7 +1616,7 @@ def check_collection_description(reg, families, spec, commands, collection, acti
         return field(path, types)
 
     if heading := detail.get("heading"):
-        need(detail.get("placement") == "center", "detail heading requires center placement")
+        need(detail.get("placement") == "center" or spec.get("placement") == "page", "detail heading requires center or page placement")
         if "mark" in heading:
             detail_field(heading["mark"], {"string"})
         if attribution := heading.get("attribution"):
@@ -1601,8 +1626,15 @@ def check_collection_description(reg, families, spec, commands, collection, acti
             detail_field(link["field"], {"string"})
             if fallback := link.get("fallback"):
                 detail_field(fallback, {"string"})
-    for item in detail.get("fields", []):
+    if groups := detail.get("groups"):
+        need(spec.get("placement") == "page", "grouped fields require page placement")
+        unique(groups, "field group")
+    for item in [*detail.get("fields", []), *(field for group in groups or [] for field in group["fields"])]:
         display(item, detail_field)
+    if own_group := collection.get("group"):
+        field(own_group["field"], {"string"})
+    if own_sort := collection.get("sort"):
+        field(own_sort["field"], {"string"} if own_sort["format"] == "text" else {"string", "number", "integer"} if own_sort["format"] == "time" else {"number", "integer"})
     badges = detail.get("badges", [])
     unique(badges, "detail badge")
     for badge in badges:
@@ -1659,6 +1691,8 @@ def check_collection_description(reg, families, spec, commands, collection, acti
                 record_field(block[name], {"string"})
             if fallback := block.get("titleFallback"):
                 record_field(fallback, {"string"})
+            need(block.get("opens") is None or any(item["id"] == block["opens"] for item in spec["collections"]),
+                 f"{block['id']}: records open a declared collection")
             if leading := block.get("leading"):
                 display(leading, record_field)
             for item in block["fields"]:
@@ -1725,7 +1759,7 @@ def check_collection_description(reg, families, spec, commands, collection, acti
             need(action["slot"] == "detail" and ("area" in position or any(
                 field["label"] == position["field"] for field in detail.get("fields", []))),
                 f"{name}: detail action must name a field or the footer")
-        for predicate in action.get("when", []):
+        for predicate in [*action.get("when", []), *([action["needs"]] if "needs" in action else [])]:
             action_field(predicate["field"], {"number", "integer"} if "greaterThan" in predicate else None)
         bindings = action.get("arguments", {})
         for value in bindings.values():
@@ -1846,6 +1880,8 @@ def check_collection_description(reg, families, spec, commands, collection, acti
             confirm = "human" if form.get("inline") else "none"
             need(not action.get("dialog") and command["effect"] == "write" and command.get("confirm", "none") == confirm,
                  f"{name}: a form needs a matching write command")
+            need(not form.get("uses") or name.startswith("automations.") and not form.get("inline"),
+                 f"{name}: the automation form is for a scheduled job")
             if form.get("inline"):
                 need(action.get("detailPosition", {}).get("area") == "footer" and not form.get("rowFields")
                      and len(form["fields"]) == 1 and form["fields"][0]["kind"] == "textarea",
@@ -1871,10 +1907,10 @@ def check_collection_description(reg, families, spec, commands, collection, acti
                      f"{name}: form field {key} must be required")
                 supplied.add(key)
                 if path := item.get("defaultField"):
-                    need(item["kind"] != "checkbox" and action["slot"] != "header", f"{name}: defaults require a row field")
-                    action_field(path, {"string"})
+                    need(action["slot"] != "header", f"{name}: defaults require a row field")
+                    action_field(path, {expected_type})
                 if source := item.get("source"):
-                    option_source(source, name)
+                    option_source(source, name, {field["id"] for field in form["fields"]})
                 if bounds := item.get("range"):
                     need(bounds["min"] <= bounds["max"], f"{name}: invalid select bounds")
             for item in form["fields"]:

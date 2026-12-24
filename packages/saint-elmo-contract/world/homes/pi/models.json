@@ -11,11 +11,12 @@
     ]},
     {"id":"thinking","label":"Thinking","fields":[
       {"id":"defaultThinkingLevel","kind":"choice","label":"Default thinking level","help":"Thinking level for new Pi sessions. The model determines which levels it supports.","options":[
-        {"label":"off","value":"off"},{"label":"minimal","value":"minimal"},{"label":"low","value":"low"},
-        {"label":"medium","value":"medium"},{"label":"high","value":"high"},{"label":"xhigh","value":"xhigh"}]}
+        {"label":"Off","value":"off"},{"label":"Minimal","value":"minimal"},{"label":"Low","value":"low"},
+        {"label":"Medium","value":"medium"},{"label":"High","value":"high"},{"label":"Extra high","value":"xhigh"},
+        {"label":"Max","value":"max"}]}
     ]},
     {"id":"scoped","label":"Scoped Models","fields":[
-      {"id":"enabledModels","kind":"list","label":"Model cycling order","help":"Model patterns, ordered as Pi cycles them. Use provider/model IDs or glob patterns."}
+      {"id":"enabledModels","kind":"list","label":"Model cycling order","help":"The models Pi cycles through, in order. None chosen: all of them.","optionsFromReading":true,"optionSearch":"Search models"}
     ]}
   ]
 }

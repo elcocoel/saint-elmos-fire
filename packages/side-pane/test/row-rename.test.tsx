@@ -45,10 +45,11 @@ const TREE: OrcaTree = {
     ],
   }],
 };
+let focused = 0; // the field takes the focus and selects its whole title, once
 const NODES = {
   createNodeMock: () => ({
     getBoundingClientRect: () => ({ top: 4, bottom: 28, left: 0, right: 200, width: 200, height: 24 }),
-    querySelector: () => null, querySelectorAll: () => [], focus() {}, select() {}, blur() {}, contains: () => false,
+    querySelector: () => null, querySelectorAll: () => [], focus() { focused += 1; }, select() {}, blur() {}, contains: () => false,
     value: '', setSelectionRange() {}, scrollLeft: 0,
     addEventListener() {}, removeEventListener() {}, scrollIntoView() {},
   }),
@@ -91,7 +92,10 @@ test('a panel row: its menu\'s "Change title" opens the field in the row; Enter 
     assert.equal(editing.props.className, 'fm-row');
     assert.equal(textOf(editing.find((n) => n.props.className === 'fm-trail')), '1m');
     assert.equal(editing.findAll((n) => n.props.className === 'fm-glyph').length, 1);
+    const opened = focused;
+    act(() => field.props.onChange({ target: { value: 'B' } }));
     act(() => field.props.onChange({ target: { value: 'Better name' } }));
+    assert.equal(focused, opened, 'a letter does not select the title again: the next one would replace it');
     act(() => {
       r.root.find((n) => n.type === 'input' && n.props['data-row-rename-input'] === 'true').props.onKeyDown({
         key: 'Enter', preventDefault() {}, stopPropagation() {}, nativeEvent: { isComposing: false } });

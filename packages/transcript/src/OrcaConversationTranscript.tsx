@@ -377,6 +377,9 @@ type PaneProps = {
   onDiscardHeard?: (rowId: string) => Promise<unknown>;
 };
 
+/** Right at the foot: the part pixels a browser rounds a scroll by. */
+const VIEW_FOOT_PX = 4;
+
 /**
  * Fire: keep a reader who was at the foot there when the transcript grows without a row change.
  *
@@ -386,6 +389,10 @@ type PaneProps = {
  * growth and the effect reads "scrolled away" and disengages the follow, so a freshly opened chat stopped
  * 70-150 px short of its newest reply. This observes the content and, when the viewport was at the foot
  * BEFORE the growth (the height it had then), puts it back at the foot. A reader who scrolled up is left alone.
+ * The view itself changes too: the message box arrives after the chat and takes 160-180 px from it, and grows with what is
+ * typed. That hid the newest lines, an approval among them, in the same way; so the view's own height is watched as well.
+ * There only a reader right at the foot is kept at it: one who pulled the chat up a little, as a finger does while the
+ * phone's keyboard goes, keeps the place it was pulled to.
  * The assignment fires a scroll at the foot, which re-engages Fire's policy.
  */
 function useStayAtFootOnGrowth<T extends HTMLElement>(threshold = FOOT_THRESHOLD_PX): {
@@ -395,7 +402,7 @@ function useStayAtFootOnGrowth<T extends HTMLElement>(threshold = FOOT_THRESHOLD
 } {
   const detach = useRef<(() => void) | null>(null);
   const viewportRef = useRef<HTMLElement | null>(null);
-  const before = useRef(0);
+  const before = useRef({ content: 0, view: 0 });
   const ref = useCallback(
     (content: T | null) => {
       detach.current?.();
@@ -403,20 +410,23 @@ function useStayAtFootOnGrowth<T extends HTMLElement>(threshold = FOOT_THRESHOLD
       const viewport = content?.parentElement ?? null;
       viewportRef.current = viewport;
       if (!content || !viewport || typeof ResizeObserver === 'undefined') return;
-      before.current = viewport.scrollHeight;
-      const observer = new ResizeObserver(() => {
+      before.current = { content: viewport.scrollHeight, view: viewport.clientHeight };
+      const observer = new ResizeObserver((changed) => {
         const after = viewport.scrollHeight;
-        const wasAtFoot = before.current - viewport.scrollTop - viewport.clientHeight <= threshold;
-        before.current = after;
+        const slack = changed.some((entry) => entry.target === content) ? threshold : VIEW_FOOT_PX;
+        const wasAtFoot = before.current.content - viewport.scrollTop - before.current.view <= slack;
+        before.current = { content: after, view: viewport.clientHeight };
         if (wasAtFoot && !viewport.parentElement?.hasAttribute('data-chat-find-open')) viewport.scrollTop = after;
       });
       observer.observe(content);
+      observer.observe(viewport);
       detach.current = () => observer.disconnect();
     },
     [threshold],
   );
   const rebase = useCallback(() => {
-    if (viewportRef.current) before.current = viewportRef.current.scrollHeight;
+    const viewport = viewportRef.current;
+    if (viewport) before.current = { content: viewport.scrollHeight, view: viewport.clientHeight };
   }, []);
   return { ref, rebase };
 }
@@ -591,6 +601,7 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
     [runtimeBySpeaker, anchorByEndpoint, turns],
   );
 
+  const otherApp = homeOfId(chatId) !== null;
   const botChat = useSyncExternalStore(subscribeBotRegistry, () => isBotChat(chatId), () => false);
   // Orca 1.4.309: while another saved account may take a usage-limit turn over, that turn is held (no bar, no limit
   // row) and the switching line says so where Orca's turn activity goes (NativeChatMessageList.tsx :384-386).
@@ -602,8 +613,8 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
   }), [switchTurn, items, latestTurn]);
   const heldTurn = switchHold?.turnItemId ?? null;
   const layout = useMemo(
-    () => orcaTranscriptLayout(turns, items, { expanded, classify: ORCA_CLASSIFIERS, botChat, heldTurn }),
-    [turns, items, expanded, botChat, heldTurn],
+    () => orcaTranscriptLayout(turns, items, { expanded, classify: ORCA_CLASSIFIERS, botChat, heldTurn, unansweredBars: otherApp }),
+    [turns, items, expanded, botChat, heldTurn, otherApp],
   );
   useEffect(() => {
     const viewport = floatingViewport();
@@ -622,6 +633,8 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
 
   // A3: Orca's image strip for a message's images, read through the engine for this chat.
   const lifecycle = useChatLifecycle();
+  // The small tools on a message and a notice (copy, fold, dismiss) are the window's, for any app's chat.
+  const toolsChat = lifecycle ? chatId : null;
   const notify = lifecycle?.notify;
   const imageSrc = useMemo<ImageSourceOf | null>(() => (chatId ? (block) => {
     const path = block.path ?? (block.url?.startsWith('file://') ? fileUrlPath(block.url) : undefined);
@@ -638,8 +651,8 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
     [chatId, notify],
   );
   // A6: Orca's buttons for the stored files an operator's words name.
-  const filesFor = (content: string) =>
-    hasNativeChatTextAttachments(content) ? <NativeChatTextAttachments content={content} sessionId={chatId ?? null} onNotice={notify} /> : null;
+  const filesFor = (content: string, files: readonly string[] | undefined) =>
+    files?.length || hasNativeChatTextAttachments(content) ? <NativeChatTextAttachments content={content} files={files} sessionId={chatId ?? null} onNotice={notify} /> : null;
 
   const stopTask = chatId && journal && childWork?.supportsTaskStop === true
     ? (task: OrcaBackgroundTaskRun) => {
@@ -685,7 +698,7 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
           </NativeChatFilePathLinks>
         );
       case 'tool-run':
-        return <OrcaToolRun key={entry.key} items={entry.items} activeTurnIsWorking={entry.live} trailing={entry.trailing} renderViewedImages={viewedImagesFor} composerChat={composerChat} hostedChat={chatId} />;
+        return <OrcaToolRun key={entry.key} items={entry.items} activeTurnIsWorking={entry.live} trailing={entry.trailing} renderMarkdown={renderMarkdown} renderViewedImages={viewedImagesFor} composerChat={composerChat} hostedChat={chatId} />;
       case 'notice': {
         const event = noticeOfItem(entry.item, { childWork });
         const source = lifecycle?.liveTabs && event?.forkedFrom?.sourceName;
@@ -711,8 +724,8 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
         return (
           <NativeChatFilePathLinks key={entry.key}>
             <OrcaNoticeRow notice={notice} renderBody={renderMarkdown} actions={continueAction} stopTask={stopTask}
-              onDismiss={journal && notice.look === 'line' && notice.tone && !canContinue ? () => setDismissed((before) => new Set([...before, noticeKey])) : undefined}
-              onCopy={journal && notice.look === 'line' && notice.tone === 'error' ? async () => {
+              onDismiss={toolsChat && notice.look === 'line' && notice.tone && !canContinue ? () => setDismissed((before) => new Set([...before, noticeKey])) : undefined}
+              onCopy={toolsChat && notice.look === 'line' && notice.tone === 'error' ? async () => {
                 try {
                   await navigator.clipboard.writeText([notice.text, notice.detail].filter(Boolean).join('\n'));
                   notify?.('Error copied');
@@ -773,7 +786,7 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
             {live && turn.runtime ? <SessionHint notices={live.notices} progress={null} /> : null}
           </>
         ) : null;
-        const files = endpoint === null ? filesFor(turn.content) : null;
+        const files = endpoint === null ? filesFor(turn.content, (turn as OrcaTurn).files) : null;
         // A spoken row's life (heard, sending, answered, not sent) in its eyebrow and its words'
         // tone; Orca's row that settles it has none and keeps its key (the same element: no remount).
         const heard = endpoint === null ? heardOf(turn) : undefined;
@@ -795,7 +808,7 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
             attachments={files}
             renderProse={endpoint === null ? (markdown) => (
               <HeardTail tail={heard?.state === 'listening' ? heard.tentative : undefined}>
-                {composerChat ? <UserMessageFold text={withoutStoreAttachmentRefs(turn.content)}>{markdown}</UserMessageFold> : markdown}
+                {toolsChat ? <UserMessageFold text={withoutStoreAttachmentRefs(turn.content)}>{markdown}</UserMessageFold> : markdown}
               </HeardTail>
             ) : visuals}
             status={heard ? HEARD_STATUS[heard.state] : null}
@@ -804,11 +817,11 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
         // The chat navigator (ChatNavigator.tsx): the rail finds each user message by this mark. A
         // plain wrapper (no padding or border), so SpeakerTurn's margin and the layout are unchanged.
         // Path links: an agent's words link their paths (Orca's linkifyFilePaths), once its text has settled.
-        const copy = composerChat && turn.complete && turn.content && !turn.activity && !heard
-          ? <MessageCopy text={turn.content} chat={composerChat} item={turn.id} onNotice={notify} /> : null;
+        const copy = toolsChat && turn.complete && turn.content && !turn.activity && !heard
+          ? <MessageCopy text={turn.content} chat={toolsChat} item={turn.id} onNotice={notify} /> : null;
         return endpoint === null ? (
           <div key={entry.key} className={[copy ? 'fm-message-row' : '', heard ? 'fm-heard-row' : ''].join(' ').trim() || undefined}
-            data-heard={heard?.state} data-rail-item={turn.id} data-chat-find-item={journal ? turn.id : undefined}>
+            data-heard={heard?.state} data-rail-item={turn.id} data-chat-find-item={turn.id}>
             {row}{copy}
             {heard?.state === 'unsent' ? (
               <HeardUnsent reason={heard.reason} held={!!heard.held}
@@ -821,8 +834,8 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
           </div>
         ) : (
           <NativeChatFilePathLinks key={entry.key} streaming={!turn.complete}>
-            {journal || copy
-              ? <div className={copy ? 'fm-message-row' : undefined} data-chat-find-item={journal ? turn.id : undefined}>{row}{copy}</div>
+            {lifecycle // the window's; the HUD draws the row alone
+              ? <div className={copy ? 'fm-message-row' : undefined} data-chat-find-item={turn.id}>{row}{copy}</div>
               : row}
           </NativeChatFilePathLinks>
         );
@@ -835,7 +848,7 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
     <NativeChatMarkdownImageOwnerContext.Provider value={markdownImageOwner}>
     <MarkdownViewHostContext.Provider value={NATIVE_CHAT_MARKDOWN_IMAGE_HOST}>
     <NativeChatFileLinkExistenceProvider sessionId={chatId ?? null} busy={replying}>
-    <section ref={viewportRef} className="fm-transcript-viewport flex-1 overflow-y-auto bg-[var(--background)]">
+    <section ref={viewportRef} data-other-app={otherApp ? '' : undefined} className="fm-transcript-viewport flex-1 overflow-y-auto bg-[var(--background)]">
       {showOlderHistory ? <NativeChatOlderHistoryRow olderHistory={olderHistory} loadingEarlier={loadEarlier.loading} /> : null}
       <div ref={contentRef} className="compact-transcript-content mx-auto max-w-reading px-6 py-10 sm:px-8 lg:py-14">
         {handoffProgress ? <OrcaNoticeRow notice={handoffProgress} /> : null}

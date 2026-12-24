@@ -106,10 +106,11 @@ export function FileTabMenu({
       {tools && item('Copy relative path', () => relative('copy'), !relativePath)}
       {tools?.addPath && item('Add path to chat', () => relative('add'), !relativePath)}
       {tools && item('Editor settings', tools.preferences)}
-      <button type="button" role="menuitem" className="fm-overlay-item" onClick={() => run(reveal)}>
+      {/* the action goes through the chat or workspace the file belongs to (files-api fileAction) */}
+      {request.sessionId ? <button type="button" role="menuitem" className="fm-overlay-item" onClick={() => run(reveal)}>
         <FolderOpen aria-hidden />
         <span className="fm-overlay-item-name">Show in folder</span>
-      </button>
+      </button> : null}
     </div>,
     document.body,
   );

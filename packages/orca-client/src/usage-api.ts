@@ -11,7 +11,9 @@ export type UsageView<Limits = unknown> = Readonly<{
   readAt: number;
   /** Orca is switched off, not on this Mac, or closed (fire_engine/orca_home.py): no meter, and nothing wrong. */
   off?: boolean;
-  /** Other apps' meters only (Orca gave nothing): nothing here is Orca's to set up. */
+  /** The readings a connected app gave itself: its key above -> the app. The others are Orca's. */
+  apps?: Readonly<Record<string, string>>;
+  /** Connected apps' readings only (Orca gave nothing): nothing here is Orca's to set up. */
   orcaOff?: boolean;
 }>;
 
@@ -29,6 +31,7 @@ async function answer<Limits>(response: Response): Promise<UsageView<Limits>> {
     rateLimits: (parsed.rateLimits && typeof parsed.rateLimits === 'object' ? parsed.rateLimits : {}) as UsageView<Limits>['rateLimits'],
     configured: (parsed.configured && typeof parsed.configured === 'object' ? parsed.configured : {}) as UsageView['configured'],
     readAt: typeof parsed.readAt === 'number' ? parsed.readAt : Date.now(),
+    ...(parsed.apps && typeof parsed.apps === 'object' ? { apps: parsed.apps as UsageView['apps'] } : {}),
     ...(parsed.orcaOff === true ? { orcaOff: true } : {}),
   };
 }

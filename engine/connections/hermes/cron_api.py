@@ -37,6 +37,9 @@ def output_previews(runs, profile, native):
             pass
 
 
+REFUSED = "Hermes could not confirm the scheduled job change."
+
+
 def invoke(operation, profile, native, arguments):
     if operation == "blueprints":
         return {"blueprints": _blueprint_catalog_sync(profile)}
@@ -99,8 +102,7 @@ if __name__ == "__main__":
         try:
             result = {"result": invoke(**json.load(sys.stdin))}
         except HTTPException as exc:
-            message = exc.detail if isinstance(exc.detail, str) else "Hermes could not register this schedule."
-            result = {"status": exc.status_code, "message": message}
+            result = {"status": exc.status_code, "message": REFUSED, "said": exc.detail}
         except ValueError as exc:
-            result = {"status": 400, "message": str(exc)}
+            result = {"status": 400, "message": REFUSED, "said": str(exc)}
     print(json.dumps(result), file=output)

@@ -1,20 +1,32 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from fire_engine.world_routes import load_commands
 from test_world_routes import AGENT, served  # noqa: F401
 
 
-def test_catalogue_setting_writes_require_user(served):
-    home = "gemini"
+def _saving_commands():
+    """Every settings page's own save, from the pages themselves: a page added later is covered too."""
+    homes = Path(__file__).resolve().parents[2] / "packages/saint-elmo-contract/world/homes"
+    pages = {path: json.loads(path.read_text()) for path in sorted(homes.glob("*/*.json"))}
+    return sorted({(path.parent.name, page["commit"]["command"]) for path, page in pages.items() if "commit" in page})
+
+
+def test_an_agent_can_change_no_app_setting(served):
     client, *_ = served
-    action = f"settings.{home}.update"
-    answer = client.post("/api/commands", headers=AGENT, json={
-        "operation": "invoke", "action": action,
-        "target": {"home": home, "kind": "settingsScope", "id": home + "~user"},
-        "arguments": {"revision": "old", "changes": {"quietStartup": True}},
-    }).json()
-    assert answer.get("code") == "action_unavailable"
-    assert load_commands()[action]["userOnly"]
+    saving = _saving_commands()
+    assert {home for home, _ in saving} >= {"claude-code", "codex", "copilot", "gemini", "hermes", "opencode", "pi"}
+    for home, action in saving:
+        command = load_commands()[action]
+        answer = client.post("/api/commands", headers=AGENT, json={
+            "operation": "invoke", "action": action,
+            "target": {"home": home, "kind": command["target"], "id": home + "~user"},
+            "arguments": {"revision": "old", "changes": {"quietStartup": True}},
+        }).json()
+        assert answer.get("code") == "action_unavailable", action
+        assert command.get("userOnly") or command.get("agency") is False, action
 
 
 def test_edit_preserves_other_bytes_and_blocks_stale_or_managed_edits(tmp_path):

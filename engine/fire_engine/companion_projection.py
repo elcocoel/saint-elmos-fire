@@ -328,7 +328,6 @@ class CompanionProjection:
         self._option_homes.add(home_id)
         if membership:
             self._home_memberships.add(home_id)
-            self.usage.invalidate_apps()
         self.projection.invalidate()
 
     def _door_changed(self) -> None:
@@ -391,6 +390,9 @@ class CompanionProjection:
         orca_live.add_hook(self._orca_frame)
         if self.homes is not None:
             self.homes.tree_listeners.add(self._home_changed)
+            if self.usage.apps is not None:
+                self.homes.usage_listeners.add(self.usage.apps.heard)
+            self.homes.summary_listeners.add(self.heard.home_changed)
         self.orca.home.on_change(lambda _: self.projection.invalidate())
         self.orca.home.health_listeners.add(self.projection.invalidate)
         self._repair = asyncio.create_task(self._reconcile(), name="fire-companion-repair")
@@ -401,6 +403,9 @@ class CompanionProjection:
         orca_live.remove_hook(self._orca_frame)
         if self.homes is not None:
             self.homes.tree_listeners.discard(self._home_changed)
+            if self.usage.apps is not None:
+                self.homes.usage_listeners.discard(self.usage.apps.heard)
+            self.homes.summary_listeners.discard(self.heard.home_changed)
         self.orca.home.health_listeners.discard(self.projection.invalidate)
         for task in (self._repair, self._files, self._unpaired):
             if task is not None:
@@ -428,7 +433,7 @@ class CompanionProjection:
                     trees[home] = None
                     continue
                 tree = _door_tree(tree, selected, self.hidden.hidden_in(lane.door) if home == "orca" else set())
-                trees[home] = self.heard.annotate(tree) if home == "orca" else tree
+                trees[home] = self.heard.annotate(tree, home)
             return {key: value for key, value in {**frame, "trees": trees}.items() if key != "doorRevision"}
 
         @app.get("/api/companion-projection")

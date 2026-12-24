@@ -33,11 +33,15 @@ import { BotFolderContext } from './bot-page/bot-folder';
 import { botHomes } from '@elmo/orca-client/bot-space-facts';
 import { BotOpenContext } from './bot-page/bot-open';
 import { HomeSectionBody, HomeSectionButton, HomeSectionHost, HomeSectionRail, sectionVisible,
-  UnavailableHomeSection, WORKSPACE_TREE_VIEW, type HomeSectionViews, type HomeSectionViewProps } from './HomeSections';
+  UnavailableHomeSection, WORKSPACE_TREE_VIEW, type HomeSectionViews, type HomeSectionViewProps, type SectionHostProps } from './HomeSections';
+import { sectionPlaces, sectionSettingsPage } from './section-places';
+import { HomeSectionPage, usePageEscape } from './SectionPage';
+import { LeavePageContext } from './leave-page';
 import { browseWorkspaces, type WorkspaceSettings } from './workspace-sidebar';
 import { useSidebarOrganizer } from './orca-organizer';
 import { readSidebarPreferences, saveSidebarPreferences, useSidebarPreferences, useWorkspaceVisibility } from './workspace-preferences';
 import type { WorkspaceNavigatorDescription } from './WorkspaceNavigatorAction';
+import { chatOfApp } from '@elmo/orca-client/offers';
 import { workspaceCommand } from '@elmo/orca-client/workspace-api';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { readLastChat, readPanelState, writeLastChat, writePanelOpen } from './last-chat';
@@ -142,12 +146,6 @@ function AppearanceMenu({ trigger, onClose, onPairPhone, onSettings }: { trigger
 }
 
 /** A section's button runs its command (one function: the rail's buttons stay memoised). */
-/** Orca's sidebar entries whose screen in Fire is not yet Orca's own (lifted from Orca, with Orca's way back): in
- *  Orca's organization they are not offered until it is, rather than opening a screen that can't do what Orca's does.
- *  Each leaves this list when its lifted screen lands. Search stays reachable by its keys
- *  (its quick actions, such as a new workspace, return where they came from); its entry waits with the others. */
-const AWAITING_ORCA_ENTRY: ReadonlySet<string> = new Set(['tasks', 'automations', 'agent-dashboard']);
-const AWAITING_ORCA_SCREEN: ReadonlySet<string> = new Set(['tasks', 'automations', 'agent-dashboard']);
 const runSection = (section: HomeSection) => { void runCommand('sections.toggle', { section: section.id }); };
 
 /** The window's shell: the rail, the panel, the frame. Memoised: it draws again only when one of its props changes (the
@@ -181,6 +179,7 @@ export const CompanionShell = memo(function CompanionShell({
   frame = FIRE_FRAME,
   blocks,
   terminalHost,
+  onOpenFile,
   contextRailFoot,
   orcaOrganizer = false,
   children,
@@ -225,6 +224,8 @@ export const CompanionShell = memo(function CompanionShell({
   /** A door whose panes hold terminals as tabs (Fire's floor): Search's terminals open there, never over the window,
    *  and Switch between Chat UI and terminal is theirs. Left out: the terminal shows over the window. */
   terminalHost?: TerminalHost;
+  /** A door whose panes hold files as tabs (Fire's floor): a file on an app's page opens there, by its whole path. */
+  onOpenFile?: (path: string) => void;
   /** A door's own place at the foot of the right rail (Fire's floating workspace button), below its sections. */
   contextRailFoot?: ReactNode;
   /** A bot's page is drawn in the bot's own workspace group (bot-page/BotGroupSurface.tsx), not in the window's right
@@ -315,7 +316,14 @@ export const CompanionShell = memo(function CompanionShell({
   const showChats = useCallback(() => {
     if (phone) leaveBotPage(botHomes(treeNow.current).flatMap((home) => (home.bot ? [home.bot.id] : [])));
   }, [phone]);
+  // Closes the page open over the chats (SectionPage.tsx), if one is: picking a chat, a bot or a workspace goes to it.
+  const leavePage = useRef<() => boolean>(() => false);
+  const leaveOpenPage = useCallback((toChat?: boolean) => {
+    if (toChat) { showChats(); setSheet(false); }
+    return leavePage.current();
+  }, [showChats]);
   const select = (sessionId: string) => {
+    leavePage.current();
     setTerminal(undefined);
     writeLastChat(sessionId);
     showChats();
@@ -323,7 +331,7 @@ export const CompanionShell = memo(function CompanionShell({
     setSheet(false);
   };
   // A bot's row puts the phone's sheet away, as a chat's row does.
-  const openBot = useMemo(() => (onOpenBot ? (botId: string) => { showChats(); onOpenBot(botId); setSheet(false); } : null), [onOpenBot, showChats]);
+  const openBot = useMemo(() => (onOpenBot ? (botId: string) => { leavePage.current(); showChats(); onOpenBot(botId); setSheet(false); } : null), [onOpenBot, showChats]);
   const needs = needsYou([...allChats(tree), ...hiddenNeedingYou(tree)]); // a hidden chat that needs you counts
   // One icon per connected home, Orca always; the picked home fills the panel and carries the "needs you"
   // dot that Now carried. The rail and the "+" card follow the engine's home updates; the card rescans when it opens.
@@ -436,6 +444,7 @@ export const CompanionShell = memo(function CompanionShell({
     : undefined;
   const [workspacePick, setWorkspacePick] = useState<{ home: string; before: string | null; id: string } | null>(null);
   const activateWorkspace = (id: string) => {
+    leavePage.current();
     setWorkspacePick({ home, before: selectedId, id });
     if (home === ORCA_HOME) onShowWorkspace?.(id);
   };
@@ -446,26 +455,25 @@ export const CompanionShell = memo(function CompanionShell({
     const id = explicit ?? selected?.id ?? tree?.sidebar?.activeWorkspace;
     return id === selected?.id ? selected : workspaceEntries.find((entry) => entry.workspace.id === id)?.workspace;
   })() : undefined;
-  const sectionViews = featureHome && homeSectionViews && Object.hasOwn(homeSectionViews, home)
-    ? homeSectionViews[home] : undefined;
-  const sectionView = (section: HomeSection) => {
-    if (section.openOnPick && (sectionPick?.home !== home || sectionPick.id !== section.id)) return undefined;
+  const sectionView = (section: HomeSection, app = home) => {
+    const sectionViews = homeSectionViews && Object.hasOwn(homeSectionViews, app) ? homeSectionViews[app] : undefined;
     if (sectionViews && Object.hasOwn(sectionViews, section.id)) return sectionViews[section.id];
     if (section.view !== WORKSPACE_TREE_VIEW && sectionViews && Object.hasOwn(sectionViews, section.view)) return sectionViews[section.view];
     return section.unavailable ? UnavailableHomeSection : undefined;
   };
-  const organized = featureHome?.id === ORCA_HOME && featureHome.sections?.some((section) => section.placement === 'right');
   const visibleSections = featureHome?.sections?.filter((section) =>
     (section.view === WORKSPACE_TREE_VIEW || sectionView(section))
-    && !(organized && AWAITING_ORCA_SCREEN.has(section.id))
     && sectionVisible(section, railWorkspace, tree?.sidebar?.railSettings)) ?? [];
-  const paneTools = organized && !!findBlock(frame.layout, 'panes');
+  // Each page stands where its app's bridge says it belongs, by one rule for every app (section-places.ts).
+  const { top: topSections, left: globalSections, right: rightSections, settings: settingsSections, header: projectHeader, footer: projectFooter }
+    = sectionPlaces(visibleSections, { settings: !!renderSettings && !!onOpenSettings });
+  // What stands above the logos stands there whichever app is picked, so picking one moves no logo.
+  const topPages = homeSectionViews && homesPick && panelNode && panelOverride == null
+    ? homes.filter((app) => app.state === 'connected' || app.state === 'reconnecting')
+      .flatMap((app) => sectionPlaces((app.sections ?? []).filter((section) => sectionView(section, app.id)), { settings: true }).top
+        .map((section) => ({ app, section }))) : [];
+  const paneTools = !!featureHome?.sections?.some((section) => section.placement === 'right') && !!findBlock(frame.layout, 'panes');
   const desktopTools = paneTools && !phone;
-  const globalSections = organized
-    ? visibleSections.filter((section) => !section.placement && section.view !== WORKSPACE_TREE_VIEW
-      && !AWAITING_ORCA_ENTRY.has(section.id))
-    : visibleSections;
-  const rightSections = organized ? visibleSections.filter((section) => section.placement === 'right') : [];
   const [rightByHome, setRightByHome] = useState<Record<string, string | null>>(() => {
     try { return JSON.parse(localStorage.getItem(RIGHT_SIDEBAR_STORAGE) ?? '{}') || {}; }
     catch { return {}; }
@@ -479,18 +487,38 @@ export const CompanionShell = memo(function CompanionShell({
   };
   const rightSection = desktopTools ? rightSections.find((section) => section.id === rightPick) : undefined;
   const activeSection = visibleSections.find((section) => sectionPick?.home === home && sectionPick.id === section.id
-    && (!desktopTools || section.placement !== 'right'))
+    && (!desktopTools || section.placement !== 'right') && !settingsSections.includes(section))
     ?? visibleSections.find((section) => section.view === WORKSPACE_TREE_VIEW);
   // What the rail showed before a quick action's key opened Search: Search's jump puts it back (Orca's palette closes).
   const searchReturn = useRef<{ home: string; pick: typeof sectionPick; visible: boolean } | null>(null);
+  // A page opens over the chats, so the panel (and the phone's sheet over it) has no part in showing it.
+  const opensAsPage = (section: HomeSection | undefined): boolean =>
+    !!section && !panelOverride && !!findBlock(frame.layout, 'panes') && !!sectionView(section)?.page;
+  const pageSection = opensAsPage(activeSection) ? activeSection : undefined;
+  leavePage.current = () => { if (pageSection) setSectionPick(null); return !!pageSection; };
+  usePageEscape(!!pageSection, () => leavePage.current());
+  // Another chat on screen (a link, a command, a notice) is the person's next place too.
+  const chatBefore = useRef(selectedId);
+  useEffect(() => {
+    if (chatBefore.current === selectedId) return;
+    chatBefore.current = selectedId;
+    leavePage.current();
+  }, [selectedId]);
   const selectSection = (section: HomeSection) => {
     searchReturn.current = null;
-    const usingTreePicker = section.openOnPick && sectionView(section);
-    setSectionPick(usingTreePicker || (organized && panelVisible && activeSection?.id === section.id) ? null : { home, id: section.id });
+    if (opensAsPage(section)) {
+      setSectionPick(pageSection?.id === section.id ? null : { home, id: section.id });
+      setSheet(false);
+      return;
+    }
+    setSectionPick(panelVisible && activeSection?.id === section.id ? null : { home, id: section.id });
     setVisible(true);
+    if (section.filter) setFilterAsked((times) => times + 1);
   };
+  const [filterAsked, setFilterAsked] = useState(0);
   const openTerminal = (target: TerminalPaneTarget) => {
-    if (terminalHost) { terminalHost.open({ ...target, workspace: target.workspace ?? railWorkspace?.id }); return; }
+    leavePage.current();
+    if (terminalHost) { setSheet(false); terminalHost.open({ ...target, workspace: target.workspace ?? railWorkspace?.id }); return; }
     const index = terminalTabs.current.findIndex(row => row.home === target.home && row.handle === target.handle);
     const known = terminalTabs.current[index];
     const focused = { ...target, workspace: railWorkspace?.id, memory: known?.memory ?? {} };
@@ -515,11 +543,16 @@ export const CompanionShell = memo(function CompanionShell({
     const section = visibleSections.find((row) => row.id === id)
       ?? (id === 'workspace-search' ? visibleSections.find((row) => row.id === 'search') : undefined);
     if (!section) return;
-    if (desktopTools && section.placement === 'right') setRightPick((before) => (before === section.id ? null : section.id));
+    if (settingsSections.includes(section)) { if (phone) setSheet(false); onOpenSettings?.(sectionSettingsPage(home, section.id)); return; }
+    if (desktopTools && section.placement === 'right') {
+      // the tools stand beside the chats: from a page, back to them with this one open
+      if (pageSection) { leavePage.current(); setRightPick(section.id); } else setRightPick((before) => (before === section.id ? null : section.id));
+    }
     else selectSection(section);
   };
   const toggleTools = () => {
     if (!rightSections.length) return;
+    leavePage.current();
     if (rightSection) { lastRight.current[home] = rightSection.id; setRightPick(null); }
     else setRightPick(rightSections.find((section) => section.id === lastRight.current[home])?.id ?? rightSections[0].id);
   };
@@ -561,18 +594,20 @@ export const CompanionShell = memo(function CompanionShell({
       return ok({ said: 'The terminal shows.' });
     } },
   }, { anywhere: true });
-  const sectionProps = (section: HomeSection | undefined, at = railWorkspace) => {
-    const view = section && sectionView(section);
-    return featureHome && section && view ? {
-      home: featureHome, section, view, windowRows, workspace: at, chatId: selectedId,
+  const sectionProps = (section: HomeSection | undefined, at = railWorkspace, app = featureHome) => {
+    const view = app && section && sectionView(section, app.id);
+    return app && section && view ? {
+      home: app, section, view, windowRows, workspace: at, chatId: chatOfApp(app.id, selectedId),
       homeChats: treeHome === undefined || treeHome === home ? allChats(tree) : [],
       projectName: workspaceEntries.find(({ workspace }) => workspace.id === at?.id)?.project.name,
       onOpenChat: (id: string) => {
+        leavePage.current();
         setTerminal(undefined);
         if (lifecycle && closedInItsApp(tree, id)) lifecycle.reopen(id);
         else onSelect(id);
       }, onOpenSettings, onActivateWorkspace: activateWorkspace,
       onOpenTerminal: liveTerminals && findBlock(frame.layout, 'panes') ? openTerminal : undefined,
+      onOpenFile: onOpenFile && ((path: string) => { leavePage.current(); setTerminal(undefined); setSheet(false); onOpenFile(path); }),
       keyboardAction: section.id === 'search' ? keyboardAction : undefined,
       onCloseSection: () => {
         if (desktopTools && section.placement === 'right') { setRightPick(null); return; }
@@ -594,7 +629,23 @@ export const CompanionShell = memo(function CompanionShell({
       } : {}),
     } : null;
   };
-  const leftView = sectionProps(activeSection);
+  // The pages an app keeps in Settings, for any connected app; the picked one's read the workspace and chat on screen.
+  const settingsPages: RailSettings['pages'] = (app, close) => {
+    const picked = app.id === featureHome?.id;
+    if (!['connected', 'reconnecting'].includes(app.state)) return [];
+    const shown = (app.sections ?? []).filter((section) => sectionVisible(section, picked ? railWorkspace : undefined));
+    return sectionPlaces(shown, { settings: true }).settings.flatMap((section) => {
+      const drawn = sectionProps(section, picked ? railWorkspace : undefined, app);
+      return drawn ? [{ ...drawn, homeChats: picked ? drawn.homeChats : [], onCloseSection: undefined, keyboardAction: undefined,
+        ...(picked ? {} : { workspaceLocations: [], startWorkspace: undefined }),
+        onOpenChat: (id: string) => { close(); drawn.onOpenChat(id); },
+        onOpenTerminal: drawn.onOpenTerminal && ((target: TerminalPaneTarget) => { close(); drawn.onOpenTerminal?.(target); }),
+        onOpenFile: drawn.onOpenFile && ((path: string) => { close(); drawn.onOpenFile?.(path); }),
+        onActivateWorkspace: (id: string) => { close(); activateWorkspace(id); } }] : [];
+    });
+  };
+  const pageView = sectionProps(pageSection);
+  const leftView = pageView ? null : sectionProps(activeSection);
   const rightView = sectionProps(rightSection);
   // Orca Bots: a bot's pane has the bot's page on the right, as Orca's bot page has (bot-page/BotPagePanel.tsx).
   const pageBot = desktopTools && home === ORCA_HOME && !botPagesInGroups ? railWorkspace?.bot ?? null : null;
@@ -613,7 +664,7 @@ export const CompanionShell = memo(function CompanionShell({
       return found?.bot ? { ...found, bot: found.bot } : null;
     },
     current: selectedId,
-    openChat: (id) => { setTerminal(undefined); showChats(); onSelect(id); },
+    openChat: (id) => { leavePage.current(); setTerminal(undefined); showChats(); onSelect(id); },
     listed: (id) => allChats(tree).some((chat) => chat.sessionId === id),
     openTerminal: openAgentTerminal,
     files: (at) => {
@@ -639,10 +690,9 @@ export const CompanionShell = memo(function CompanionShell({
     watch.observe(centerDetail, { childList: true });
     return () => { watch.disconnect(); main.removeAttribute('data-section-detail'); };
   }, [centerDetail]);
-  const dockedView = organized && leftView &&
-    (leftView.section.placement === 'project-header' || leftView.section.placement === 'project-footer') ? leftView : null;
+  const dockedView = leftView && (leftView.section === projectHeader || leftView.section === projectFooter) ? leftView : null;
   const projectButton = (placement: 'project-header' | 'project-footer') => {
-    const section = visibleSections.find((item) => item.placement === placement);
+    const section = placement === 'project-header' ? projectHeader : projectFooter;
     return section ? <HomeSectionButton section={section} compact active={activeSection?.id === section.id}
       onSelect={runSection} tooltipSide={placement === 'project-header' ? 'bottom' : 'top'} /> : null;
   };
@@ -676,10 +726,21 @@ export const CompanionShell = memo(function CompanionShell({
     setProgressFor(null);
     selectApp(awaited);
   }, [arrived]); // eslint-disable-line react-hooks/exhaustive-deps -- the moment it connects, once
+  // Another app's page above the logos: that app, with the page open. One function, so the rail's buttons stay memoised.
+  const topPageNow = useRef<(section: HomeSection) => void>(() => {});
+  topPageNow.current = (section) => {
+    const app = topPages.find((row) => row.section.id === section.id && row.app.id !== home)?.app.id;
+    if (!app) return;
+    selectApp(app);
+    setSectionPick({ home: app, id: section.id });
+  };
+  const openTopPage = useCallback((section: HomeSection) => topPageNow.current(section), []);
+  // A window without the right strip has its pages on the left one: with the app's own top page, or under its others.
+  const contextTools = !desktopTools && rightSections.length
+    ? <HomeSectionRail label={rightLabel} sections={rightSections} active={activeSection} onSelect={runSection} tooltipSide="right" /> : null;
   // The parts, by the names a layout places them with (@elmo/layout's BLOCKS); the layout says where each goes.
   const rail = (
-      <nav className="fm-rail" aria-label="Fire"
-        data-sections={featureHome && globalSections.length || !desktopTools && rightSections.length ? '' : undefined}>
+      <nav className="fm-rail" aria-label="Fire">
         {/* a layout without the panel has no panel to show or hide */}
         {panelNode ? (
         <Tooltip label={panelVisible ? 'Hide panel' : 'Show panel'} side="right">
@@ -695,13 +756,12 @@ export const CompanionShell = memo(function CompanionShell({
         </Tooltip>
         ) : null}
         {phonePairPlacement === 'top' ? pairButton : null}
-        {featureHome && globalSections.length ? (
-          <HomeSectionRail label={`${featureHome.name} features`} sections={globalSections} active={activeSection}
-            onSelect={runSection} tooltipSide={organized ? 'right' : undefined} />
-        ) : null}
-        {!desktopTools && rightSections.length ? (
-          <HomeSectionRail label={rightLabel} sections={rightSections} active={activeSection} onSelect={runSection} tooltipSide="right" />
-        ) : null}
+        {topPages.map(({ app, section }) => (
+          <HomeSectionRail key={`${app.id}:${section.id}`} label={`${app.name} features`} sections={[section]}
+            active={app.id === home ? activeSection : undefined} tooltipSide="right"
+            onSelect={app.id === home ? runSection : openTopPage} />
+        ))}
+        {topSections.length ? contextTools : null}
         {railLead}
         <div className="fm-rail-homes" role="group" aria-label="Homes">
           {homes.map((h) => {
@@ -740,7 +800,7 @@ export const CompanionShell = memo(function CompanionShell({
                   {...(homesPick ? commandButton('apps.select', { app: h.id }) : {})}
                 >
                   <AgentIcon agent={h.agent} size={18} />
-                  {homesPick && h.id === home && needs ? <span className="fm-icon-badge" aria-label={`${needs} need you`} />
+                  {homesPick && h.id === home && needs ? <span className="fm-icon-badge" aria-label={`${needs} ${needs === 1 ? 'needs' : 'need'} you`} />
                     : notificationHomes?.has(h.id) ? <span className="fm-icon-badge" role="img" aria-label="Unread notifications" /> : null}
                 </button>
               </Tooltip>
@@ -777,6 +837,12 @@ export const CompanionShell = memo(function CompanionShell({
             </Tooltip>
           ) : null}
         </div>
+        {/* The picked app's own pages come under the logos and scroll there: nothing an app declares moves a logo. */}
+        {featureHome && globalSections.length ? (
+          <HomeSectionRail label={`${featureHome.name} features`} sections={globalSections} active={activeSection}
+            onSelect={runSection} tooltipSide="right" />
+        ) : null}
+        {topSections.length ? null : contextTools}
         {connectOpen && available.length ? (
           <ConnectCard available={available} onClose={() => setConnectOpen(false)} />
         ) : null}
@@ -824,16 +890,17 @@ export const CompanionShell = memo(function CompanionShell({
       render: () => (
       panelOverride ?? (leftView && !dockedView && !centerSurface ? (
         <HomeSectionHost key={`${home}:${leftView.section.id}:${railWorkspace?.id ?? ''}`} {...leftView} centerDetail={leftUsesCenter ? centerDetail : undefined} />
-      ) : <BotOpenContext.Provider value={openBot}><OrcaPanel tree={tree} error={treeError} selectedId={selectedId} onSelect={select}
+      ) : <BotOpenContext.Provider value={openBot}><LeavePageContext.Provider value={leaveOpenPage}><OrcaPanel tree={tree} error={treeError} selectedId={selectedId} onSelect={select}
         deleteWorkspaces={!!renderSettings && home === ORCA_HOME}
+        filterAsked={activeSection?.filter ? filterAsked : 0}
         onOpenInWorkspace={onOpenInWorkspace}
         onOpenAgentTerminal={openAgentTerminal}
         orcaOrder={orcaOrganizer && sidebarOrganizer === 'orca' && home === ORCA_HOME}
-        projectNavigation={organized ? {
+        projectNavigation={projectHeader || projectFooter ? {
           navigator: workspaceNavigator?.home === featureHome?.id ? workspaceNavigator : undefined,
           header: projectButton('project-header'), footer: projectButton('project-footer'),
-          // Orca's SidebarNav: the same features the rail carries, listed at the top of the list as Orca's sidebar lists them.
-          nav: featureHome ? { sections: globalSections, active: activeSection?.id ?? null, onSelect: runSection } : undefined,
+          // Orca's SidebarNav: what the rail carries above the logos, listed at the top of the list too, as Orca's sidebar lists it.
+          nav: featureHome ? { sections: topSections, active: activeSection?.id ?? null, onSelect: runSection } : undefined,
           activityOpen: dockedView?.section.id === 'activity',
           view: dockedView && !centerSurface ? <HomeSectionBody key={dockedView.section.id} {...dockedView}
             centerDetail={leftUsesCenter ? centerDetail : undefined} /> : undefined,
@@ -845,7 +912,7 @@ export const CompanionShell = memo(function CompanionShell({
         empty={loaded && !allHomes.some((h) => ['connected', 'reconnecting', 'starting', 'waiting', 'unreachable'].includes(h.state))} available={available}
         stuck={allHomes.find((h) => h.id === home && (['unreachable', 'waiting', 'not connected'].includes(h.state) || (h.state === 'starting' && !!h.cause)))}
         centerSurface={centerSurface && centerDetail
-          ? <HomeSectionBody key={centerSurface.section.id} {...centerSurface} centerDetail={centerDetail} /> : null} /></BotOpenContext.Provider>)
+          ? <HomeSectionBody key={centerSurface.section.id} {...centerSurface} centerDetail={centerDetail} /> : null} /></LeavePageContext.Provider></BotOpenContext.Provider>)
       ),
     },
     panes: {
@@ -863,7 +930,8 @@ export const CompanionShell = memo(function CompanionShell({
               <Sidebar aria-hidden="true" focusable="false" />
             </button>
           ) : null}
-          <main className="fm-main" ref={mainRef} data-terminal-open={terminal ? '' : undefined}>
+          <main className="fm-main" ref={mainRef} data-terminal-open={terminal ? '' : undefined} data-section-page={pageView ? '' : undefined}>
+            {pageView && <HomeSectionPage key={`${home}:${pageView.section.id}`} {...pageView} page />}
             <BotSurfaceContext.Provider value={botSurface}>{children}</BotSurfaceContext.Provider>
             {(rightView?.view.centerDetail || leftUsesCenter) && <div className="fm-section-detail" ref={setCenterDetail} />}
             {terminal && <div className="fm-section-detail fm-terminal-slot">
@@ -957,7 +1025,8 @@ export const CompanionShell = memo(function CompanionShell({
     resize: panelSize.commit,
     tools: !!desktopTools,
     sections: visibleSections.map((section) => ({ id: section.id, label: section.label,
-      side: desktopTools && section.placement === 'right' ? 'right' as const : 'panel' as const })),
+      side: settingsSections.includes(section) ? 'settings' as const
+        : desktopTools && section.placement === 'right' ? 'right' as const : 'panel' as const })),
     openSection: activeSection && activeSection.view !== WORKSPACE_TREE_VIEW ? activeSection.id : null,
     openTool: rightSection?.id ?? null,
     sectionState: () => ({ sectionPick, rightPick, visible: panelVisible }),
@@ -1040,12 +1109,15 @@ export const CompanionShell = memo(function CompanionShell({
         ...(phone ? phoneSheet.root : {}),
         style: sizingStyle,
       }} />
-    {renderSettings?.(settings, { workspacePreferences, homes: [...connectedHomes(homes), ...allHomes.filter((h) => h.settingsOnly)], refresh: refreshHomes })}
+    {renderSettings?.(settings, { workspacePreferences, homes: [...connectedHomes(homes), ...allHomes.filter((h) => h.settingsOnly)], refresh: refreshHomes, pages: settingsPages })}
   </>);
 });
 
 export type RailSettings = {
   homes: readonly Home[];
   refresh: () => Promise<void>;
+  /** The pages an app keeps in Settings (`placement: 'settings'`), with what draws each; `close` puts Settings away when one
+   *  opens a chat, a workspace or a terminal. */
+  pages?: (app: Home, close: () => void) => readonly SectionHostProps[];
   workspacePreferences?: Pick<WorkspaceSettings, 'duplicatePins' | 'setDuplicatePins' | 'organizer' | 'setOrganizer'>;
 };

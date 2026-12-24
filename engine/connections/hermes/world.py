@@ -1,7 +1,8 @@
 """Read Hermes's per-profile inventory without starting or joining a session writer."""
-from contextlib import closing, contextmanager
-from datetime import datetime
+from contextlib import closing, contextmanager, suppress
+from datetime import UTC, datetime
 import hashlib
+import inspect
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,25 @@ JOB_PREFIX = "hermes~cron/"
 BLUEPRINT_PREFIX = "hermes~blueprint/"
 CAPABILITY_PREFIX = "hermes~capability/"
 DELIVERY_LABELS = {"local": "This desktop", "telegram": "Telegram", "discord": "Discord", "slack": "Slack", "email": "Email"}
+
+
+def call(handler, *args, **kwargs):
+    """One of Hermes's own dashboard handlers, called without its server: what the server would fill in is filled in here
+    (the request, where this version's handler takes one, and each option's own default), and its answer comes as data."""
+    from fastapi import Request, Response
+    from fastapi.params import Param
+
+    asked = inspect.signature(handler)
+    given = asked.bind_partial(*args, **kwargs).arguments
+    for name, parameter in asked.parameters.items():
+        if name in given:
+            continue
+        if name == "request":
+            kwargs[name] = Request({"type": "http", "method": "GET", "path": "/", "query_string": b"", "headers": []})
+        elif isinstance(parameter.default, Param):
+            kwargs[name] = parameter.default.get_default(call_default_factory=True)
+    answer = handler(*args, **kwargs)
+    return json.loads(answer.body) if isinstance(answer, Response) else answer
 
 
 def data_root() -> Path:
@@ -110,6 +130,173 @@ def sessions(path, profile, hosted):
             fields["chat"] = hosted[native]
         rows.append(row("vaultRecord", f"{profile}:{native}", **fields))
     return rows, len(records) > SESSION_LIMIT
+
+
+#: Where a chat of the user's own on this machine began. Any other place is a conversation with somebody or something else.
+LOCAL_SOURCES = {"acp", "cli", "tui", "gui", "desktop", "local"}
+#: Hermes' own bookkeeping: helpers, scheduled runs, boards and other programs' calls.
+NOT_CHATS = ("subagent", "cron", "kanban", "tool", "oneshot", "api_server")
+
+
+#: How a session ended whose next one is a chat of its own, the same person's in the same place.
+RESETS = ("session_reset", "session_switch", "idle", "daily", "suspended", "resume_pending_expired")
+
+
+def helper_marks(conn, cols, native, source):
+    """What tells one of Hermes' helpers, as Orca reads it (v1.4.310, ai-vault/scanners/hermes/hermes-state-db-conversations.ts):
+    ``child`` is the session it was begun from, unless it is a branch of that one or came after its reset."""
+    fields = ", ".join(f"{table}.{name} AS {table}_{name}" if name in cols else f"NULL AS {table}_{name}" for table, name in (
+        ("c", "parent_session_id"), ("c", "model_config"), ("c", "session_key"), ("c", "started_at"),
+        ("p", "end_reason"), ("p", "ended_at"), ("p", "session_key")))
+    joined = "LEFT JOIN sessions p ON p.id = c.parent_session_id" if "parent_session_id" in cols else "LEFT JOIN sessions p ON 0"
+    row = conn.execute(f"SELECT {fields} FROM sessions c {joined} WHERE c.id = ?", (native,)).fetchone()
+    config = {}
+    with suppress(ValueError, TypeError):
+        config = json.loads(row["c_model_config"])
+    config = config if isinstance(config, dict) else {}
+    branch = config.get("_branched_from") is not None or row["p_end_reason"] == "branched" and (
+        row["p_ended_at"] is not None and row["c_started_at"] >= row["p_ended_at"])
+    reset = config.get("_reset_from") is not None or row["p_end_reason"] in RESETS and (
+        bool(row["c_session_key"]) and row["c_session_key"] == row["p_session_key"])
+    return {"child": None if branch or reset else row["c_parent_session_id"], "delegateFrom": config.get("_delegate_from"), "source": source}
+
+
+def begun_with(conn, native):
+    """The first words of the user in a chat, and how many messages are the user's and how many there are."""
+    from saint_elmo_kit.helper_chats import RUN_MESSAGES, may_be_a_run  # here: Hermes' own Python reads this file too, and has no kit
+    if not columns(conn, "messages"):
+        return "", None
+    first = conn.execute("SELECT substr(content, 1, 200) AS words FROM messages WHERE session_id = ? AND role = 'user' ORDER BY id LIMIT 1", (native,)).fetchone()
+    words = str(first["words"] or "").strip()[:60] if first else ""
+    if not may_be_a_run(words):
+        return "", None
+    said = [row["role"] for row in conn.execute("SELECT role FROM messages WHERE session_id = ? AND role IN ('user', 'assistant') LIMIT ?",
+                                                (native, RUN_MESSAGES + 1))]
+    return words, (said.count("user"), len(said))
+
+
+def chat_page(root, profile, before=None, limit=50, *, archived=False, words="", natives=None):
+    """Some of the profile's chats, newest first, and where the next ones begin (None: there are none). Each is under the id its
+    first part has: a chat Hermes compressed, or reset, goes on in a new row, and is one chat, told by its newest part.
+    ``before``: where the last page ended. ``words``: only those with these in the title, the folder's name or the name of the
+    Hermes project the folder is in. ``natives``: these chats, whatever their age.
+    ``local``: the user's own on this machine; False for one with Telegram and the like."""
+    path = profile_folder(root, profile) / "state.db"
+    if not path.is_file():
+        return [], None
+    with database(path) as conn:
+        cols = columns(conn, "sessions")
+        fields = select(cols, "title cwd model message_count created_source archived hidden end_reason")
+        activity = "COALESCE(last_activity_at, started_at)" if "last_activity_at" in cols else "started_at"
+        marks = ",".join("?" for _ in NOT_CHATS)
+        shown = [f"source NOT IN ({marks})", *(["message_count > 0"] if "message_count" in cols else ["0"]),
+                 *(["NOT COALESCE(hidden, 0)"] if "hidden" in cols else []),
+                 *([f"COALESCE(created_source, '') NOT IN ({marks})"] if "created_source" in cols else [])]
+        values = [*NOT_CHATS, *(NOT_CHATS if "created_source" in cols else ())]
+        parts = "end_reason" in cols and "parent_session_id" in cols
+
+        def newer(ids):
+            """Those of the rows whose chat goes on in another one that would be listed: the row -> the one after it."""
+            if not parts or not ids:
+                return {}
+            return {row["parent"]: row["id"] for row in conn.execute(
+                "SELECT sessions.id AS id, p.id AS parent FROM sessions JOIN (SELECT id, end_reason AS ended FROM sessions WHERE id IN "
+                f"({','.join('?' for _ in ids)})) p ON p.id = sessions.parent_session_id WHERE {' AND '.join(shown)} "
+                "AND (p.ended = 'compression' OR p.ended = 'session_reset' AND p.id LIKE 'local-%')", (*ids, *values))}
+
+        def first(native):
+            begun, seen = native, set()
+            while parts and begun not in seen:
+                seen.add(begun)
+                row = conn.execute("SELECT p.id AS id, p.end_reason AS reason FROM sessions c JOIN sessions p ON p.id = c.parent_session_id "
+                                   "WHERE c.id = ? AND p.end_reason IN ('compression', 'session_reset')", (begun,)).fetchone()
+                if row is None or row["reason"] == "session_reset" and not row["id"].startswith("local-"):
+                    break  # an old chat's reset began another chat
+                begun = row["id"]
+            return begun
+
+        where, given = list(shown), list(values)
+        if natives is not None:
+            last = {native: native for native in natives}
+            ends = dict(last)
+            for _ in range(1000):
+                onward = {begun: after[end] for after in [newer(list(ends.values()))] for begun, end in ends.items() if end in after}
+                if not onward:
+                    break
+                ends = onward
+                last.update(onward)
+            limit = len(last)
+            where.append(f"id IN ({','.join('?' for _ in last)})")
+            given += last.values()
+        else:
+            if "archived" in cols:
+                where.append("COALESCE(archived, 0)" if archived else "NOT COALESCE(archived, 0)")
+            elif archived:
+                return [], None
+            named = project_folders(profile_folder(root, profile)) if words.split() else {}
+            conn.create_function("folder_name", 1, lambda cwd: Path(cwd or "").name, deterministic=True)
+            for word in words.split():
+                inside = [folder for folder, name in named.items() if word.casefold() in name.casefold()]
+                where.append("(" + " OR ".join(["title LIKE ? ESCAPE '\\'", *(["folder_name(cwd) LIKE ? ESCAPE '\\'"] if "cwd" in cols else []),
+                                                *(["cwd = ? OR substr(cwd, 1, ?) = ?"] * len(inside) if "cwd" in cols else [])]) + ")")
+                given += ["%" + re.sub(r"([\\%_])", r"\\\1", word) + "%"] * (2 if "cwd" in cols else 1)
+                if "cwd" in cols:
+                    given += [value for folder in inside for value in (folder, len(folder) + 1, folder + "/")]
+            if before is not None:
+                where.append(f"({activity} < ? OR {activity} = ? AND id > ?)")
+                given += (before[0], before[0], before[1])
+        records = list(conn.execute(f"SELECT id, source, {fields}, {activity} AS activity FROM sessions WHERE {' AND '.join(where)} "
+                                    "ORDER BY activity DESC, id LIMIT ?", (*given, limit)))
+        onward = newer([record["id"] for record in records])
+        found = []
+        for record in records:
+            if record["id"] in onward:
+                continue  # its newest part is the chat's row
+            origin, begun = record["created_source"] or record["source"], first(record["id"])
+            words, spoken = begun_with(conn, record["id"])
+            found.append({"id": begun, "marks": helper_marks(conn, cols, begun, record["source"]), "first": words, "spoken": spoken, "title": record["title"], "cwd": record["cwd"], "source": origin,
+                          "local": record["source"] in LOCAL_SOURCES and origin in LOCAL_SOURCES,
+                          "archived": bool(record["archived"]), "updated": datetime.fromtimestamp(record["activity"], UTC).isoformat()})
+    end = records[-1] if natives is None and len(records) == limit else None
+    return found, (end["activity"], end["id"]) if end is not None else None
+
+
+def helpers(root, profile, natives):
+    """Each helper of a chat's agent, by its session: the name Hermes gives it while it works (its chat is asked for by that),
+    and what it was asked to do."""
+    path = profile_folder(root, profile) / "state.db"
+    found = {}
+    if not natives or not path.is_file():
+        return found
+    with database(path) as conn:
+        for start in range(0, len(natives), 500):
+            batch = natives[start:start + 500]
+            for record in conn.execute(
+                    "SELECT id, model_config, (SELECT content FROM messages WHERE session_id = sessions.id AND role = 'user' "
+                    f"ORDER BY id LIMIT 1) AS goal FROM sessions WHERE id IN ({','.join('?' for _ in batch)})", batch):
+                with suppress(ValueError, TypeError):
+                    if name := json.loads(record["model_config"]).get("_subagent_id"):
+                        found[record["id"]] = {"name": name, "goal": " ".join(str(record["goal"] or "").split())[:200]}
+    return found
+
+
+def project_folders(home):
+    """The folders of the profile's own projects: folder -> the project's name."""
+    path = home / "projects.db"
+    if not path.is_file():
+        return {}
+    with suppress(sqlite3.Error, ValueError), database(path) as conn:
+        return {row["path"].rstrip("/"): row["name"] or "" for row in conn.execute(
+            "SELECT f.path AS path, p.name AS name FROM project_folders f JOIN projects p ON p.id = f.project_id") if row["path"]}
+    return {}
+
+
+def title_taken(root, profile, title):
+    path = profile_folder(root, profile) / "state.db"
+    if not path.is_file():
+        return False
+    with database(path) as conn:
+        return conn.execute("SELECT 1 FROM sessions WHERE title = ? LIMIT 1", (title,)).fetchone() is not None
 
 
 def search_rows(profile, matches, hosted):
@@ -380,37 +567,6 @@ def artifact_rows(profile, items, hosted):
     return sorted(records.values(), key=lambda record: record["fields"]["at"], reverse=True)
 
 
-SETTINGS_TOGGLE = "display.show_reasoning"
-#: A Hermes schema type and the values Fire passes on for it; anything else (a credentials object under "model") stays.
-SCHEMA_VALUE_TYPES = {"string": (str,), "number": (int, float), "boolean": (bool,), "select": (str, int, float, bool),
-                      "list": (list,)}
-
-
-def config_lookup(config, key):
-    value = config
-    for part in key.split("."):
-        if not isinstance(value, dict) or part not in value:
-            return None
-        value = value[part]
-    return value
-
-
-def schema_values(fields, config):
-    """The config's value for each setting in Hermes's own schema (`GET /api/config/schema`), where the value has the
-    schema's type: a credentials object where the schema says string never leaves Hermes."""
-    values = {}
-    for key, field in fields.items():
-        value = config_lookup(config, key)
-        kinds = SCHEMA_VALUE_TYPES.get(field.get("type") if isinstance(field, dict) else None, ())
-        if value is not None and type(value) in kinds and not (type(value) is bool and bool not in kinds):
-            try:
-                json.dumps(value)
-            except (TypeError, ValueError):
-                continue
-            values[key] = value
-    return values
-
-
 def category_labels(root):
     """Hermes's dashboard names for its settings categories ("tts" → "Text-to-Speech"): `config.categories` in its
     English strings (web/src/i18n/en.ts under Hermes's checkout), or {} when this Hermes doesn't carry them."""
@@ -421,19 +577,6 @@ def category_labels(root):
     config = re.search(r"^  config: \{", text, re.M)
     block = config and re.search(r"^    categories: \{\n(.*?)^    \}", text[config.end():], re.M | re.S)
     return dict(re.findall(r'^\s+([a-z_]+): "([^"\n]+)",?$', block.group(1), re.M)) if block else {}
-
-
-def settings_revision(values):
-    return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
-
-
-def settings_rows(profile, name, facts):
-    values = facts["values"]
-    readings = {key: {"state": "set" if key == SETTINGS_TOGGLE else "read-only", "value": value}
-                for key, value in values.items()}
-    readings.update({key: {"state": "read-only"} for key in facts.get("fields", ()) if key not in readings})
-    return [row("settingsScope", f"hermes~settings/{profile}", label=name, access="editable",
-                revision=settings_revision(values), values=readings)]
 
 
 def job_target(address, profiles, prefix=JOB_PREFIX):

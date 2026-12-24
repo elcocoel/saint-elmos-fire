@@ -9,7 +9,7 @@ import { TerminalQuickCommands } from './TerminalQuickCommands';
 import { TerminalEmulator, type TerminalPaneMenu } from './TerminalEmulator';
 import { WorldCommandConfirm } from './WorldCommandConfirm';
 import { readField, type TerminalResultBinding } from './list-with-details';
-import { invokeViewCommand } from './view-command';
+import { invokeViewCommand, refusal } from './view-command';
 import { clearTerminalAttention, useTerminalAttention } from './terminal-attention';
 import { readTerminalAppearance, terminalDisplaySlot, terminalSlot, watchTerminalAppearance } from './terminal-appearance';
 import type { TerminalLive, TerminalSplit } from './terminal-tabs';
@@ -119,7 +119,7 @@ export default function TerminalPane({ target, dismiss, stepTab, chrome = 'windo
       const answer = await invokeViewCommand(binding.stop, commandTarget, {});
       if (readField(answer, 'close.ptyKilled') !== true) throw new Error('Stop was not acknowledged');
       stopNotice(active, false);
-    } catch { setError('Could not stop the terminal.'); }
+    } catch (refused) { setError(refusal(refused, 'Could not stop the terminal.')); }
     finally { setBusy(false); }
   }
 
@@ -133,7 +133,7 @@ export default function TerminalPane({ target, dismiss, stepTab, chrome = 'windo
       if (typeof created !== 'string' || !created) throw new Error('Missing terminal handle');
       changeLayout(current => ({ ...current, direction: nextDirection, expanded: undefined, active: created,
         handles: [...new Set([...current.handles, created])] }));
-    } catch { setError('Could not split the terminal.'); }
+    } catch (refused) { setError(refusal(refused, 'Could not split the terminal.')); }
     finally { setBusy(false); }
   }
 
@@ -288,7 +288,7 @@ export default function TerminalPane({ target, dismiss, stepTab, chrome = 'windo
       changeLayout(current => ({ ...current, paneTitles: { ...current.paneTitles, [active]: name } }));
       setTitleEdit(undefined);
     }}>
-      <label>Pane Title<input className="fm-setting-field" value={titleEdit} maxLength={100}
+      <label>Pane Title<input value={titleEdit} maxLength={100}
         autoFocus onChange={event => setTitleEdit(event.target.value)} /></label>
       <button type="submit" className="fm-overlay-control">Save</button>
       <button type="button" className="fm-overlay-control" onClick={() => setTitleEdit(undefined)}>Cancel</button>

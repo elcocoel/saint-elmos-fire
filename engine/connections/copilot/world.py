@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import suppress
-from datetime import datetime
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -12,12 +12,16 @@ from uuid import UUID
 import yaml
 
 from fire_engine.cli_launch import launch
+from connections.copilot.copilot_settings import SECTIONS, scope_rows
 from fire_engine.fire_folder import fire_folder
-from fire_engine.settings_files import DESCRIPTIONS
+from saint_elmo_kit import usage as shape
 
 
 class NativeError(RuntimeError):
-    pass
+    """``said``: Copilot's own words, when it was Copilot that refused."""
+    def __init__(self, message, said=None):
+        super().__init__(message)
+        self.said = said
 
 
 TOOLS_DISABLED = ("--disable-builtin-mcps", "--disable-client-telemetry")
@@ -51,10 +55,8 @@ async def native_inventory(program: str, methods: dict[str, dict]) -> dict:
                 process.stdin.write(b"Content-Length: %d\r\n\r\n" % len(reply) + reply)
                 await process.stdin.drain()
             elif "method" not in frame and frame.get("id") == ident:
-                if method == "user.settings.set" and "result" in frame and frame["result"] is None:
-                    return {}
                 if not isinstance(frame.get("result"), dict):
-                    raise NativeError(f"Copilot did not supply {method}.")
+                    raise NativeError(f"Copilot did not supply {method}.", (frame.get("error") or {}).get("message"))
                 return frame["result"]
 
     try:
@@ -159,71 +161,81 @@ def plugin_rows(result):
     return rows
 
 
-def usage_rows(result):
+#: Copilot's name for a monthly allowance -> its own words for it
+def _moment(value):
+    """A date the way GitHub writes it, in epoch milliseconds."""
+    with suppress(ValueError, TypeError, AttributeError, OverflowError):
+        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return int((stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)).timestamp() * 1000)
+    return None
+
+
+ALLOWANCES = {"premium_interactions": "Premium requests", "chat": "Chat", "completions": "Completions"}
+
+
+def plan_limits(result):
+    """What is left of the month's allowances, each a share; none for one without a limit or that the plan doesn't have."""
     windows = []
     for name, quota in (result.get("quotaSnapshots") or {}).items():
-        remaining = quota.get("remainingPercentage")
-        if quota.get("isUnlimitedEntitlement") or type(remaining) not in (int, float) or not 0 <= remaining <= 100:
+        remaining = shape.number(quota.get("remainingPercentage"))
+        if quota.get("isUnlimitedEntitlement") or remaining is None or remaining > 100 or quota.get("entitlementRequests") == 0:
             continue
-        reset = quota.get("resetDate")
-        windows.append({"name": name, "usedPercent": 100 - remaining,
-                        "resetsAt": reset if isinstance(reset, str) else None})
-    return [row("usagePool", "plan", provider="copilot", account="active", windows=windows)] if windows else []
+        reset = _moment(quota.get("resetDate"))
+        windows.append({**shape.window(100 - remaining, shape.MONTH_MINUTES, reset), "name": ALLOWANCES.get(name, name)})
+    alone = {key: value for key, value in windows[0].items() if key != "name"} if len(windows) == 1 else None
+    return shape.limits("copilot", name="GitHub Copilot", monthly=alone, **({"buckets": windows} if len(windows) > 1 else {}))
 
 
-def usage_metrics(chat, models, quota, *, summary, activity):
-    def group(ident, category, *, title="", metrics=(), **fields):
-        return row("sessionUsage", f"{chat}:{ident}", chat=chat, title=title, category=category,
-                   state="ready", metrics=list(metrics), **fields)
+def usage_rows(result):
+    """The same limits as the world's row."""
+    if (found := plan_limits(result)) is None:
+        return []
+    windows = found.get("buckets") or [{**found["monthly"], "name": "Monthly"}]
+    return [row("usagePool", "plan", provider="copilot", account="active", windows=windows, readAt=found["updatedAt"])]
 
-    rows = []
+
+def usage_metrics(chat, models, *, summary, activity):
+    def tokens(counts):
+        return shape.tokens(input=counts.get("inputTokens"), output=counts.get("outputTokens"), cache_read=counts.get("cacheReadTokens"),
+                            cache_write=counts.get("cacheWriteTokens"), reasoning=counts.get("reasoningTokens"), cache_in_input=True)
+
+    totals = {}
+    for counts in models.values():
+        for key, value in counts.items():
+            totals[key] = totals.get(key, 0) + value
+    reports = [("session", shape.report("This chat", [
+        *tokens(totals), *shape.metrics(modelTime=totals.get("duration"), openTime=summary.get("openTime"), requests=totals.get("requests"),
+                                        linesAdded=summary.get("linesAdded"), linesRemoved=summary.get("linesRemoved"))]))]
+    reports.extend((f"model:{model}", shape.report(model, [
+        *tokens(counts), *shape.metrics(modelTime=counts.get("duration"), requests=counts.get("requests"))],
+        category="Models", machineTitle=True)) for model, counts in models.items())
     if activity is not None:
-        rows.append(group("activity", "Local CLI activity · this device", activity=activity))
-    if quota is not None:
-        windows = [window for pool in quota["rows"] for window in pool["fields"]["windows"]]
-        if not windows:
-            rows.append(group("quota", "Active account (credentials & quota) unavailable"))
-        for window in windows:
-            rows.append(group(f"quota:{window['name']}", "Active account (credentials & quota)",
-                              title=window["name"], machineTitle=True,
-                              note=f"Resets {window['resetsAt']}" if window["resetsAt"] else None,
-                              metrics=[{"id": "used", "name": "Quota used (%)", "value": window["usedPercent"]}]))
+        reports.append(("activity", shape.report("", [], category="All chats on this machine", activity=activity)))
+    return [row("sessionUsage", f"{chat}:{ident}", chat=chat, **found) for ident, found in reports if found]
 
-    metrics = []
-    if "linesAdded" in summary and "linesRemoved" in summary:
-        metrics.append({"id": "changes", "name": "Changes", "display": f"+{summary['linesAdded']:,} −{summary['linesRemoved']:,}"})
-    if (duration := summary.get("durationSeconds")) is not None:
-        hours, rest = divmod(duration, 3600)
-        minutes, seconds = divmod(rest, 60)
-        display = " ".join(word for word in (f"{hours}h" if hours else "", f"{minutes}m" if minutes else "", f"{seconds}s") if word)
-        metrics.append({"id": "duration", "name": "Duration", "display": display})
-    if models:
-        def tokens(counts):
-            return f"↑ {counts.get('inputTokens', 0):,} · ↓ {counts.get('outputTokens', 0):,}"
 
-        totals = {key: sum(counts.get(key, 0) for counts in models.values()) for key in ("inputTokens", "outputTokens")}
-        metrics.append({"id": "tokens", "name": "Tokens", "display": tokens(totals)})
-        metrics.extend({"id": f"model:{model}", "name": model, "display": tokens(counts), "machineTitle": True}
-                       for model, counts in models.items())
-    if metrics:
-        rows.append(group("session", "Current session · all accounts used", metrics=metrics))
-    return rows
+def usage_reports(activity):
+    """The user's messages per day, from Copilot's own files of its chats."""
+    counted = [day["count"] for day in activity if day["count"]]
+    if not counted:
+        return []
+    return [row("usageReport", "overview", **shape.report(
+        "Overview", shape.metrics(prompts=sum(counted), activeDays=len(counted)), activity=activity, activityUnit="messages",
+        startDate=activity[0]["date"], endDate=activity[-1]["date"]))]
 
 
 def context_metrics(chat, context):
     if not context:
         return []
-    labels = (("currentTokens", "Tokens used"), ("systemTokens", "System Prompt and Custom Instructions"),
-              ("toolDefinitionsTokens", "System Tools and MCP Tools"), ("conversationTokens", "Messages"))
-    total = context.get("maxPromptTokens")
-    metrics = [
-        {"id": key, "name": label, "value": context[key],
-         **({"total": total} if type(total) is int and total > 0 and key == "currentTokens" else {})}
-        for key, label in labels if type(context.get(key)) is int and context[key] >= 0
-    ]
+    labels = (("systemTokens", "System Prompt and Custom Instructions"), ("toolDefinitionsTokens", "System Tools and MCP Tools"),
+              ("conversationTokens", "Conversation"))
+    total = shape.number(context.get("maxPromptTokens"))
+    metrics = [shape.metric("contextTokens", context.get("currentTokens"), **({"total": total} if total else {})), *(
+        {"id": key, "name": label, "value": context[key], "unit": "tokens"}
+        for key, label in labels if shape.number(context.get(key)) is not None)]
     model = context.get("currentModel")
     return [row("sessionContext", chat, chat=chat, category="Last recorded context", state="ready",
-                title=model if isinstance(model, str) else "", machineTitle=bool(model), metrics=metrics)]
+                title=model if isinstance(model, str) else "", machineTitle=bool(model), metrics=[metric for metric in metrics if metric])]
 
 
 def origin_label(value):
@@ -292,39 +304,9 @@ def lsp_rows(result):
     return rows
 
 
-SETTING_SECTIONS = {"settings": "settingsScope", "permissions": "permissionScope", "memory": "memoryScope"}
-THEMES = ("default", "github", "dim", "high-contrast", "colorblind")
-
-
 def settings_scope(kind, label, values, *, ident="user", access="read-only"):
     revision = hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
     return row(kind, f"copilot~{ident}", label=label, access=access, revision=revision, values=values)
-
-
-def setting_scopes(result):
-    settings = result.get("settings") or {}
-    scopes = []
-    for section, kind in SETTING_SECTIONS.items():
-        spec = json.loads((DESCRIPTIONS / "copilot" / f"{section}.json").read_text(encoding="utf-8"))
-        values = {}
-        for field in (field for group in spec["groups"] for field in group["fields"]):
-            key = field["id"]
-            top, *members = key.split(".")
-            native = settings.get(top) or {}
-            value = native.get("value")
-            for member in members:
-                value = value.get(member) if isinstance(value, dict) else None
-            set_value = value if type(value) in (bool, str, int) else None
-            if isinstance(value, list) and all(isinstance(item, str) for item in value):
-                set_value = value[:100]
-            if set_value is None and "default" in field:
-                set_value = field["default"]
-            if key == "theme":
-                values[key] = {"state": "set", "value": set_value, "stored": native.get("isDefault") is False}
-            elif set_value is not None:
-                values[key] = {"state": "read-only", "value": set_value}
-        scopes.append(settings_scope(kind, "User Settings", values, access="editable" if section == "settings" else "read-only"))
-    return scopes
 
 
 def account_scope_rows(result):
@@ -370,7 +352,7 @@ SOURCES = {
     "session.list": ({"project", "workspace"}, workspace_rows),
     "auth.getStatus": ({"account", "authScope"}, account_scope_rows),
     "account.getQuota": ({"usagePool"}, usage_rows),
-    "user.settings.get": ({"appSettings", *SETTING_SECTIONS.values()}, lambda result: [*settings_rows(result), *setting_scopes(result)]),
+    "user.settings.get": ({"appSettings", *SECTIONS.values()}, settings_rows),
     "plugins.list": ({"plugin"}, plugin_rows),
     "plugins.marketplaces.list": ({"plugin"}, marketplace_rows),
     "mcp.config.list": ({"mcpServer"}, mcp_rows),
@@ -382,7 +364,7 @@ SOURCES = {
 }
 
 
-async def inventory(program: str, params: dict, *, workspace: Path | None = None) -> dict:
+async def inventory(program: str, params: dict, *, workspace: Path | None = None, profile: Path, models=()) -> dict:
     kinds = set(params.get("kinds") or [])
     scope = {
         "agents.discover": {"projectPaths": [str(workspace)]} if workspace else {},
@@ -401,7 +383,10 @@ async def inventory(program: str, params: dict, *, workspace: Path | None = None
         if isinstance(answer, Exception):
             unavailable.append({"source": method, "reason": f"Copilot did not supply {method}."})
         else:
-            rows.extend(record for record in SOURCES[method][1](answer) if record["kind"] in kinds)
+            found = SOURCES[method][1](answer)
+            if method == "user.settings.get" and kinds & set(SECTIONS.values()):
+                found = [*found, *await asyncio.to_thread(scope_rows, answer, profile, models)]
+            rows.extend(record for record in found if record["kind"] in kinds)
     return {"rows": rows, "unavailable": unavailable}
 
 

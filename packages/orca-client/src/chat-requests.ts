@@ -1,4 +1,5 @@
 import type { ItemView } from './companion-api';
+import { appNameOf } from './homes';
 
 /** The revisioned request snapshot is separate from the transcript's paged journal. */
 export type LiveRequest = Readonly<{
@@ -106,7 +107,7 @@ export async function chatAction<T>(chat: string, path: string, body?: object, s
   const value = await result.json().catch(() => null);
   if (!result.ok || value?.ok === false || !value || typeof value !== 'object') {
     // Orca's own error code rides along when the engine passed one on (orca_requests.py `refusal`).
-    throw Object.assign(new Error(typeof value?.error === 'string' ? value.error : 'Orca did not complete the action.'),
+    throw Object.assign(new Error(typeof value?.error === 'string' ? value.error : `${appNameOf(chat)} did not complete the action.`),
       typeof value?.code === 'string' ? { code: value.code } : {});
   }
   return ('value' in value ? value.value : value) as T;

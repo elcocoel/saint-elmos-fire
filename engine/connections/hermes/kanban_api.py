@@ -8,7 +8,7 @@ from hermes_cli import kanban_db as db
 from hermes_cli.kanban_workflow import DEFAULT_WORKFLOW as WORKFLOW
 from plugins.kanban.dashboard import plugin_api as dashboard
 
-from world import database, row
+from world import call, database, row
 
 PREFIX = "hermes~kanban/"
 LIMIT = 2000
@@ -141,7 +141,7 @@ def execute(query):
     if operation == "detail":
         return detail(path, task_id)
     if operation == "create":
-        result = dashboard.create_task(dashboard.CreateTaskBody(
+        result = call(dashboard.create_task, dashboard.CreateTaskBody(
             title=args["title"], body=args.get("body") or None, assignee=args.get("assignee") or None,
             tenant=args.get("tenant") or None, idempotency_key=args.get("requestId"), triage=True), board=slug)
         return {"id": card_address(slug, result["task"]["id"])}
@@ -156,7 +156,7 @@ def execute(query):
                 raise HTTPException(409, "Hermes does not allow that move from the current status.")
         status = args["status"]
         payload = dashboard.UpdateTaskBody(status=status, result=task.result if status == "done" else None)
-        updated = dashboard.update_task(task_id, payload, board=slug)
+        updated = call(dashboard.update_task, task_id, payload, board=slug)
         return {"status": updated["task"]["status"]}
     raise ValueError("Unknown Kanban operation.")
 
@@ -167,6 +167,7 @@ if __name__ == "__main__":
             result = execute(json.load(sys.stdin))
         answer = {"result": result}
     except HTTPException as exc:
-        # Native error details can contain raw task IDs or file paths.
-        answer = {"status": exc.status_code, "message": "Hermes could not complete the board action."}
+        # Hermes' own words. The bridge drops one with a task's id in it; one with a file's path stays here.
+        said = exc.detail if isinstance(exc.detail, str) and "/" not in exc.detail else None
+        answer = {"status": exc.status_code, "message": "Hermes could not complete the board action.", "said": said}
     print(json.dumps(answer))

@@ -387,6 +387,76 @@ def test_after_the_first_dial_a_refused_stream_is_today_s_retry_and_line(tmp_pat
     assert len(revived) >= 2  # the supervisor's own, then today's after the first dial
 
 
+def _asked(monkeypatch, answer):
+    """What the keeper asks Orca, with ``answer`` to each question."""
+    from fire_engine import orca_keeper
+
+    asked = []
+
+    class Rpc:
+        def __init__(self, _runtime):
+            pass
+
+        async def call(self, method, _params, **_):
+            asked.append(method)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+    monkeypatch.setattr(orca_keeper, "OrcaRpc", Rpc)
+    return asked
+
+
+LISTING, READ = "aiVault.listSessions", "agentSession.restartResumable"
+
+
+def test_waking_orca_is_one_listing_of_its_chats_and_nothing_else(tmp_path, monkeypatch):
+    from fire_engine.orca_rpc import OrcaUnavailable
+
+    keeper = OrcaKeeper(tmp_path / "serve.out", runtime_json=tmp_path / "none.json")
+    for answer, woke in (({"ok": True}, True), ({"ok": False}, False), (OrcaUnavailable("gone"), False)):
+        asked = _asked(monkeypatch, answer)
+        assert asyncio.run(keeper.wake()) is woke and asked == [LISTING]
+
+
+def _refused_three_times(live, message):
+    async def run():
+        live.revive = lambda **_: None
+        for _ in range(3):
+            live.on_event({"t": "down", "key": "status", "stream": "agentSession.subscribeStatus",
+                           "code": "runtime_error", "message": message})
+            await asyncio.sleep(0.01)
+        await live.close()
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("message, methods", [("Orca is stopping.", [LISTING]), (None, [LISTING]),
+                                              (orca_live.HOST_ASLEEP, [LISTING, READ])])
+def test_the_first_dial_asks_the_read_that_starts_the_chat_host_only_where_orca_said_it_is_asleep(
+        tmp_path, monkeypatch, message, methods):
+    """A new Orca with no chats: its list starts nothing (from 1.4.315), and Orca says so on the status stream."""
+    asked = _asked(monkeypatch, {"ok": True})
+    offer = tmp_path / "serve.out"
+    live = orca_live.OrcaLive(offer, keeper=OrcaKeeper(offer, runtime_json=tmp_path / "none.json"))
+    live._first_dial_left = lambda: 5.0
+    _refused_three_times(live, message)
+    assert asked == methods
+
+
+@pytest.mark.parametrize("kept", [True, False])
+def test_an_orca_already_running_with_no_chats_is_woken_once_when_it_refuses(tmp_path, monkeypatch, kept):
+    """Fire started no server here, so there is no first dial: Orca's own refusal says its chat host is asleep. Also where
+    Fire keeps no server of Orca's (Windows and Linux). Another failure of the stream asks nothing."""
+    asked = _asked(monkeypatch, {"ok": True})
+    offer = tmp_path / "serve.out"
+    keeper = OrcaKeeper(offer, runtime_json=tmp_path / "none.json") if kept else None
+    _refused_three_times(orca_live.OrcaLive(offer, keeper=keeper), "Orca is stopping.")
+    assert asked == []
+    _refused_three_times(orca_live.OrcaLive(offer, keeper=keeper), orca_live.HOST_ASLEEP)
+    assert asked == [READ]
+
+
 def test_failed_node_start_offers_try_again_and_open_orca_in_the_orca_row(monkeypatch, tmp_path):
     from fire_engine import orca_home
     from fire_engine.orca_home import OrcaHome

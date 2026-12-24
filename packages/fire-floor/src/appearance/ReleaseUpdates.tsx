@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { SettingsPage, SettingsRow } from '@elmo/ui/SettingsPage';
-import { ArrowClockwise } from '@phosphor-icons/react';
+import { useEffect, useState } from 'react';
+import { SettingsNote } from '@elmo/ui/settings/parts';
+import { SettingsGroups, type SettingRow } from '@elmo/ui/settings/described';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
 import { applyUpdate, readyKind } from '@elmo/side-pane/update-link';
 import { UpdatingLine } from '@elmo/side-pane/UpdatingLine';
@@ -26,27 +26,6 @@ function support(method: string) {
 async function shell<T>(method: string, fields: Record<string, unknown> = {}) {
   if (!support(method)) throw new Error('Requires a newer Fire desktop app.');
   return await window.fireShell?.send({ type: method, ...fields }) as T;
-}
-function Row({ label, description, children }: { label: string; description?: ReactNode; children: ReactNode }) {
-  return <SettingsRow label={label} description={description}><span className="fm-update-actions">{children}</span></SettingsRow>;
-}
-function Action({ children, label, disabled, onClick }: {
-  children: string; label?: string; disabled?: boolean; onClick: (button: HTMLButtonElement) => void;
-}) {
-  return <button type="button" className="fm-overlay-control" aria-label={label} disabled={disabled}
-    onClick={event => { if (event.nativeEvent.isTrusted) onClick(event.currentTarget); }}>{children}</button>;
-}
-function Choices({ name, description, options, value, busy, choose }: {
-  name: string; description?: string; options: { value: string; label: string }[]; value?: string; busy: boolean;
-  choose: (value: string, button: HTMLButtonElement, label: string) => void;
-}) {
-  return <SettingsRow label={name} description={description}>{({ labelId }) =>
-    <div className="fm-segmented" role="radiogroup" aria-labelledby={labelId}>
-      {options.map(option => <button type="button" role="radio" key={option.value} aria-checked={option.value === value}
-        disabled={busy || value === undefined} onClick={event => {
-          if (event.nativeEvent.isTrusted && option.value !== value) choose(option.value, event.currentTarget, option.label);
-        }}>{option.label}</button>)}
-    </div>}</SettingsRow>;
 }
 function statusLine(status: ReleaseStatus) {
   if (status.frame || status.restart) return status.page && !status.frame ? 'Ready to reload' : 'Ready to restart';
@@ -132,54 +111,59 @@ export function ReleaseUpdates() {
       : host.send(message) }, ready, undefined, undefined, undefined, setUpdating);
     if (problem) throw new Error(problem);
   }
+  /** A button of a row here: only the user's own press counts, and most ask first. */
+  const press = (verb: string, off: boolean, run: (trigger: HTMLButtonElement) => void, called?: string) =>
+    ({ verb, called, off: busy || off, trusted: true, run: (event: { currentTarget: HTMLButtonElement }) => run(event.currentTarget) });
+  const choose = (name: string, help: string, options: { value: string; label: string }[], value: string | undefined, label: string,
+    fields: (value: string) => Record<string, unknown>): SettingRow => ({ kind: 'choice', name, help, options, value, off: busy || value === undefined,
+      set: (next, event) => {
+        if (event.nativeEvent.isTrusted && next !== value) request(label, event.currentTarget, () => save(fields(next)), options.find(option => option.value === next)?.label);
+      } });
+  const release = status?.release, short = release?.slice(0, 12);
+  const fire: (SettingRow | false | '' | undefined)[] = [
+    { kind: 'actions', name: `Version ${prefs?.version?.slice(0, 12) || '—'}`,
+      help: status && !status.availableAt ? statusLine(status) + (prefs?.shell ? ` · App ${prefs.shell}` : '') : 'Reading…', actions: [
+        press('Check', false, trigger => request('Check for updates', trigger, () => control('check')), 'Check for updates'),
+        press('Release notes', false, trigger => request('Release notes', trigger, () => control('releaseNotes'))),
+      ] },
+    choose('Update delay', 'How long a release waits before Fire installs it.', delays, prefs && String(prefs.delayDays), 'Set update delay',
+      value => ({ setting: 'delay', days: Number(value) })),
+    status?.availableAt && { kind: 'actions', name: `Release ${short ?? ''}`, help: statusLine(status), actions: [
+      !!release && press('Skip delay once', !status.releaseIdentity, trigger => request('Skip delay once', trigger,
+        () => control('skipDelay', release, status.releaseIdentity), short)),
+    ] },
+    choose('Release channel', 'Which releases Fire installs.', Object.entries(channels).map(([value, label]) => ({ value, label })), prefs?.channel,
+      'Change release channel', channel => ({ setting: 'channel', channel })),
+    !!(staged || (release && !status?.availableAt)) && { kind: 'actions', name: 'Release build', help: (staged ?? release)?.slice(0, 12), actions: [
+      !!ready && press(ready === 'page' ? 'Reload to update' : 'Restart to update', !staged || !status?.stagedIdentity,
+        trigger => request(ready === 'page' ? 'Reload to update' : 'Restart to update', trigger, apply, staged?.slice(0, 12))),
+      !ready && !!release && !status?.needsShell && !status?.shellRelease && press('Download', !status?.releaseIdentity,
+        trigger => request('Download', trigger, () => control('download', release, status?.releaseIdentity), short)),
+    ] },
+  ];
+  const managed = servers.filter(server => server.managed);
+  const paired: SettingRow[] = [
+    ...servers.map((server): SettingRow => {
+      const row = statuses[server.id];
+      return { kind: 'status', id: server.id, name: server.name, help: !server.managed ? 'Outside Fire’s control'
+        : row?.outcome ? row.outcome.replaceAll('-', ' ').replace(/^./, letter => letter.toUpperCase()) : row ? 'Checked' : 'Unchecked',
+        value: row?.activeVersion, code: true };
+    }),
+    { kind: 'actions', name: 'All paired servers', help: 'Check each server, or update the ones Fire manages.', actions: [
+      press('Check', !managed.length, trigger => request('Check for server updates', trigger, () => checkServers(managed, false)), 'Check for server updates'),
+      press('Update all', !updateable.length, trigger => request('Update all paired servers', trigger,
+        () => checkServers(updateable, true), updateable.map(row => row.name).join(', ')), 'Update all paired servers'),
+    ] },
+  ];
   return <>
-    {desktop && <SettingsPage title="Fire updates" humanOnly card>
-      <Row label={`Version ${prefs?.version?.slice(0, 12) || '—'}`} description={status && !status.availableAt ? statusLine(status) + (prefs?.shell ? ` · App ${prefs.shell}` : '') : 'Reading…'}>
-        <Action disabled={busy} label="Check for updates" onClick={trigger => request('Check for updates', trigger, () => control('check'))}>Check</Action>
-        <Action disabled={busy} onClick={trigger => request('Release notes', trigger, () => control('releaseNotes'))}>Release notes</Action>
-      </Row>
-      <Choices name="Update delay" description="How long a release waits before Fire installs it." options={delays} value={prefs && String(prefs.delayDays)}
-        busy={busy} choose={(value, trigger, label) => request('Set update delay', trigger,
-          () => save({ setting: 'delay', days: Number(value) }), label)} />
-      {status?.availableAt && <Row label={`Release ${status.release?.slice(0, 12) ?? ''}`} description={statusLine(status)}>
-        {status.release && <Action disabled={busy || !status.releaseIdentity} onClick={trigger => request('Skip delay once', trigger,
-          () => control('skipDelay', status.release, status.releaseIdentity), status.release?.slice(0, 12))}>Skip delay once</Action>}
-      </Row>}
-      <Choices name="Release channel" description="Which releases Fire installs." options={Object.entries(channels).map(([value, label]) => ({ value, label }))}
-        value={prefs?.channel} busy={busy} choose={(channel, trigger, label) => request('Change release channel', trigger,
-          () => save({ setting: 'channel', channel }), label)} />
-      {(staged || (status?.release && !status.availableAt)) && <Row label="Release build" description={(staged ?? status?.release)?.slice(0, 12)}>
-        {ready && <Action disabled={busy || !staged || !status?.stagedIdentity} onClick={trigger => request(ready === 'page' ? 'Reload to update' : 'Restart to update',
-          trigger, apply, staged?.slice(0, 12))}>
-          {ready === 'page' ? 'Reload to update' : 'Restart to update'}
-        </Action>}
-        {!ready && status?.release && !status.needsShell && !status.shellRelease &&
-          <Action disabled={busy || !status.releaseIdentity} onClick={trigger => request('Download', trigger,
-            () => control('download', status.release, status.releaseIdentity), status.release?.slice(0, 12))}>Download</Action>}
-      </Row>}
-    </SettingsPage>}
-
-    {app && <SettingsPage title="Fire updates" card>
-      <SettingsRow label="Fire for iPad and iPhone" description={app.build ? `Build ${app.build}` : 'Build 5 or earlier'} />
-    </SettingsPage>}
-
-    {servers.length > 0 && <SettingsPage title="Paired server updates" humanOnly card>
-      {servers.map(server => {
-        const row = statuses[server.id];
-        return <Row key={server.id} label={server.name} description={!server.managed ? 'Outside Fire’s control'
-          : row?.outcome ? row.outcome.replaceAll('-', ' ').replace(/^./, letter => letter.toUpperCase()) : row ? 'Checked' : 'Unchecked'}>
-          {row?.activeVersion && <code>{row.activeVersion}</code>}
-        </Row>;
-      })}
-      <Row label="All paired servers" description="Check each server, or update the ones Fire manages.">
-        <Action disabled={busy || !servers.some(server => server.managed)} label="Check for server updates" onClick={trigger => request('Check for server updates', trigger,
-          () => checkServers(servers.filter(server => server.managed), false))}>Check</Action>
-        <Action disabled={busy || !updateable.length} label="Update all paired servers" onClick={trigger => request('Update all paired servers', trigger,
-          () => checkServers(updateable, true), updateable.map(row => row.name).join(', '))}>Update all</Action>
-      </Row>
-    </SettingsPage>}
+    <SettingsGroups groups={[
+      desktop && { id: 'desktop', title: 'Fire updates', userOnly: true, rows: fire },
+      !!app && { id: 'app', title: 'Fire updates', rows: [{ kind: 'status', name: 'Fire for iPad and iPhone',
+        help: app.build ? `Build ${app.build}` : 'Build 5 or earlier' }] },
+      servers.length > 0 && { title: 'Paired server updates', userOnly: true, rows: paired },
+    ]} />
     {updating && <UpdatingLine />}
-    {notice && <p role="status"><ArrowClockwise size={14} aria-hidden /> {notice}</p>}
+    {notice && <SettingsNote live>{notice}</SettingsNote>}
     {pending && <ActionConfirm pending={{ action: { label: pending.label }, trigger: pending.trigger,
       title: pending.detail, cancelLabel: 'Cancel' }} destructive={false} onClose={() => setPending(undefined)}
       onConfirm={event => {

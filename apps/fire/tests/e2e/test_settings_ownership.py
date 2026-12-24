@@ -9,6 +9,11 @@ def test_settings_share_the_setup_surface():
                    check=True, timeout=90)
 
 
+def test_every_settings_screen_is_drawn_alike():
+    subprocess.run(["node", str(Path(__file__).with_name("settings_standard_e2e.mjs"))],
+                   check=True, timeout=420)
+
+
 def test_settings_do_not_disappear_while_a_section_loads(engine):
     subprocess.run(["node", str(Path(__file__).with_name("settings_loading_e2e.mjs")), BASE],
                    check=True, timeout=45)

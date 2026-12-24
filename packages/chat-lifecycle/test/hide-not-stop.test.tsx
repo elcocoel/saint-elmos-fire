@@ -133,7 +133,7 @@ test('the side panel: each workspace has a "hidden" fold with live dots; a click
   const nowSection = all((n) => n.props.id === 'fm-section-now')[0];
   const nowRows = nowSection.findAll((n) => n.type === 'button' && typeof n.props['data-session-id'] === 'string');
   assert.deepEqual(nowRows.map((r) => r.props['data-session-id']), ['codex_alone']);
-  assert.match(textOf(nowSection.findByProps({ className: 'fm-shead-count' })), /^1 need you · 1$/);
+  assert.match(textOf(nowSection.findByProps({ className: 'fm-shead-count' })), /^1 needs you · 1$/);
   click(nowRows[0]);                                                                     // answering starts by showing it
   assert.deepEqual(calls.splice(0), ['show:codex_alone']);
   const heads = all((n) => n.type === 'button' && /fm-row--hidden-head/.test(n.props.className ?? ''));

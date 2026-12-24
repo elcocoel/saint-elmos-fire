@@ -1,0 +1,52 @@
+{
+  "capabilities": {
+    "yes": ["start", "models", "queuePause", "attachments", "attachmentUpload", "where", "steer", "questions",
+            "usage", "agentRef", "rename", "accountUsage"],
+    "app-cant": {
+      "queueEdit": {"reason": "OpenCode's queue takes a waiting message back or into the turn, and can't edit or reorder one.", "interface": "Server API v2", "version": "2.6.7", "checked": "2026-12-23"}
+    },
+    "not-built": {
+      "closeReopen": "The app can close a session; the bridge doesn't ask it to.",
+      "handoff": "Not built in the shared bridge.",
+      "reveal": "Not known.",
+      "olderHistory": "The whole chat comes at once, not in pages.",
+      "outline": "Fire reads the outline from the chat itself.",
+      "files": "Not built in the shared bridge.",
+      "search": "Not built in the shared bridge.",
+      "git": "Not built in the shared bridge.",
+      "backgroundWork": "Not known.",
+      "workspaces": "Fire places the chats by their folder.",
+      "statusWords": "Fire reads the word from AHP's own status.",
+      "items": "The chats are shown from AHP's own parts.",
+      "homeState": "Not built in the shared bridge.",
+      "pace": "Not built in the shared bridge.",
+      "crew": "Not built in the shared bridge.",
+      "continue": "No connection carries a read-only chat on yet."
+    }
+  },
+  "behaviours": {
+    "yes": ["reply", "order", "reasoning", "toolOutput", "changes", "approvals", "stop", "queue", "effort",
+            "modes", "commands", "titles", "resume", "toolsInOldChats", "subagents", "errors",
+            "subagentChats", "live", "find", "convertFiles", "messageTools", "unheardReplies", "spokenAnswers"],
+    "app-cant": {},
+    "not-built": {
+      "rewind": "The app has it, with the files put back, and a fork from any message; Fire has no shared form for either yet.",
+      "goal": "OpenCode lists a /goal command; nothing shows the goal."
+    }
+  },
+  "helperChats": {
+    "orca": "ai-vault/scanners/opencode/sqlite/session-scanner-opencode-sqlite-list.ts",
+    "helper": {"parentID": ["*"]},
+    "runs": "Orca takes its own naming and dictation runs out of OpenCode again, and OpenCode's list doesn't say what a chat began with."
+  },
+  "metrics": {
+    "yes": ["limits", "context", "history"],
+    "app-cant": {
+      "chatTime": {"reason": "Its interface has no time for a chat.", "interface": "Server API v2", "version": "2.6.7", "checked": "2026-12-23"}
+    },
+    "not-built": {
+      "chatTokens": "OpenCode gives it; Fire shows one chat's count only on an app's own Usage page, and OpenCode has none.",
+      "chatCost": "OpenCode gives it; Fire shows one chat's count only on an app's own Usage page, and OpenCode has none."
+    }
+  }
+}

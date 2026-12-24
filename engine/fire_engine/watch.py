@@ -53,6 +53,7 @@ class ChatWatch:
         self.error: str | None = None
         self.polled = False
         self.live = False
+        self.telling: int | None = None  # an app's chat: which telling its items are from (homes/chat.py)
         self._wake = asyncio.Event()
         self.subscribers: list[asyncio.Queue] = []
         self.task: asyncio.Task | None = None
@@ -68,6 +69,10 @@ class ChatWatch:
         frames: list[dict] = []
         try:
             page = await self._history(self.session_id, WATCH_LIMIT)
+            if self.polled and page.get("telling") != self.telling:  # its app started again: the same turns, other ids
+                page = await self._history(self.session_id, max(WATCH_LIMIT, len(self.items)))
+                page["removedItemIds"] = list(set(self.items) - {item.get("itemId") for item in page["items"]})
+            self.telling = page.get("telling")
         except OrcaReconnecting:
             return frames  # the shared connection indicator covers this pause
         except (OrcaUnavailable, OrcaCallError) as exc:

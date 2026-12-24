@@ -11,6 +11,8 @@
   "searchLabel": "Search settings",
   "configuredOnly": true,
   "emptyLabel": "No settings are declared in this source.",
+  "commit": {"command": "settings.opencode.update", "mode": "immediate", "label": "Save"},
+  "resetLabel": "Use default",
   "groups": [
     {"id": "appearance", "label": "Appearance", "fields": [
       {"id": "theme.name", "label": "Theme", "kind": "text", "default": "opencode", "help": "", "mark": true},
@@ -69,32 +71,35 @@
     ]},
     {"id": "terminal", "label": "Terminal", "fields": [
       {"id": "terminal.title", "label": "Window title", "kind": "toggle", "default": true, "help": ""},
-      {"id": "terminal.copy", "unified": "terminal", "label": "Copy behavior", "kind": "choice", "default": "select", "help": "", "options": [{"value": "manual", "label": "manual"}, {"value": "select", "label": "select"}]}
+      {"id": "terminal.copy", "unified": "terminal", "label": "Copy behavior", "kind": "choice", "default": "select", "help": "", "options": [{"value": "manual", "label": "manual"}, {"value": "select", "label": "select"},
+        {"value": "primary", "label": "primary selection"}, {"value": "both", "label": "both"}]}
     ]},
     {"id": "debug", "label": "Debug", "fields": [
       {"id": "debug.devtools", "label": "Developer tools", "kind": "toggle", "default": false, "help": ""}
     ]},
     {"id": "source", "label": "Configuration", "fields": [
-      {"id": "configFile", "kind": "path", "label": "Config file", "help": "", "mark": true}
+      {"id": "configFile", "kind": "path", "label": "Config file", "help": "", "mark": true, "access": "read-only", "scopes": ["config"]}
     ]},
     {"id": "general", "label": "General", "fields": [
-      {"id": "shell", "kind": "path", "label": "Shell", "help": "", "mark": true},
-      {"id": "model", "kind": "text", "label": "Model", "help": "", "mark": true},
-      {"id": "defaultAgent", "kind": "text", "label": "Default agent", "help": "", "mark": true},
-      {"id": "update", "kind": "text", "label": "Updates", "help": ""},
-      {"id": "share", "kind": "text", "label": "Sharing", "help": ""},
-      {"id": "username", "kind": "text", "label": "Username", "help": ""},
-      {"id": "timezone", "kind": "text", "label": "Time zone", "help": ""}
+      {"id": "shell", "kind": "path", "label": "Shell", "help": "", "mark": true, "scopes": ["config"]},
+      {"id": "model", "kind": "choice", "optionsFromReading": true, "label": "Model", "help": "", "unsetLabel": "Not set", "scopes": ["config"]},
+      {"id": "defaultAgent", "kind": "choice", "optionsFromReading": true, "label": "Default agent", "help": "", "unsetLabel": "Not set", "scopes": ["config"]},
+      {"id": "update", "kind": "choice", "label": "Updates", "help": "", "default": "notify", "scopes": ["config"],
+        "options": [{"value": "disable", "label": "off"}, {"value": "notify", "label": "notify"}, {"value": "auto", "label": "auto"}]},
+      {"id": "share", "kind": "choice", "label": "Sharing", "help": "", "default": "manual", "scopes": ["config"],
+        "options": [{"value": "manual", "label": "manual"}, {"value": "auto", "label": "auto"}, {"value": "disabled", "label": "disabled"}]},
+      {"id": "username", "kind": "text", "label": "Username", "help": "", "scopes": ["config"]},
+      {"id": "timezone", "kind": "text", "label": "Time zone", "help": "", "scopes": ["config"]}
     ]},
     {"id": "session", "label": "Session", "fields": [
-      {"id": "snapshots", "kind": "toggle", "label": "Snapshots", "help": ""}
+      {"id": "snapshots", "kind": "toggle", "label": "Snapshots", "help": "", "default": true, "scopes": ["config"]}
     ]},
     {"id": "extensions", "label": "Extensions", "fields": [
-      {"id": "mcp", "unified": "mcp", "kind": "list", "label": "MCP servers", "help": "", "mark": true},
-      {"id": "skills", "kind": "list", "label": "Skills", "help": "", "mark": true},
-      {"id": "commands", "kind": "list", "label": "Commands", "help": "", "mark": true},
-      {"id": "instructions", "kind": "list", "label": "Instructions", "help": "", "mark": true},
-      {"id": "providers", "kind": "list", "label": "Providers", "help": "", "mark": true}
+      {"id": "mcp", "unified": "mcp", "kind": "list", "label": "MCP servers", "help": "", "mark": true, "access": "read-only", "scopes": ["config"]},
+      {"id": "skills", "kind": "list", "label": "Skills", "help": "", "mark": true, "access": "read-only", "scopes": ["config"]},
+      {"id": "commands", "kind": "list", "label": "Commands", "help": "", "mark": true, "access": "read-only", "scopes": ["config"]},
+      {"id": "instructions", "kind": "list", "label": "Instructions", "help": "", "mark": true, "scopes": ["config"]},
+      {"id": "providers", "kind": "list", "label": "Providers", "help": "", "mark": true, "access": "read-only", "scopes": ["config"]}
     ]}
   ]
 }

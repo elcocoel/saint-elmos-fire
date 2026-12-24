@@ -12,6 +12,7 @@ import { launchBrowserServer } from '../../../../tools/test-browser.mjs';
 // composer, the live one, with its rung, its voice chip and its +, and the staged attachment still on its own chat.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { audit as auditOf } from './composer_row.mjs';
 
 const base = process.argv[2];
 const [liveChat, otherChat, newChat] = process.argv.slice(3);
@@ -32,42 +33,7 @@ const page = await context.newPage();
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 
-// What the row looks like right now: overlaps, readability, the rung and whether its chips are mixed, the meter and Send,
-// and whether text runs under STOP.
-const audit = () => page.evaluate(() => {
-  const dock = document.querySelector('.se-control-dock');
-  const form = dock.querySelector('.se-text-composer-widget');
-  const visible = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
-  const intersects = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > .5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > .5;
-  const issues = [];
-  const items = ['.fm-permission-trigger', '.fm-context-wheel', '.fm-model-trigger', '.fm-voice-chip', '.se-composer-send', '.se-composer-turn-stop', '.fm-composer-tab']
-    .map(selector => [selector, form.querySelector(selector)]).filter(([, el]) => visible(el));
-  for (let i = 0; i < items.length; i++) {
-    const [name, el] = items[i];
-    for (const [other, node] of items.slice(i + 1)) if (intersects(el.getBoundingClientRect(), node.getBoundingClientRect())) issues.push(`${name} overlaps ${other}`);
-  }
-  const text = form.querySelector('.se-composer-textarea'), tr = text.getBoundingClientRect(), style = getComputedStyle(text);
-  if (tr.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) < parseFloat(style.lineHeight) - .5) issues.push('less than one readable text line');
-  const level = Number(dock.dataset.fmSqueeze), folded = dock.dataset.fmFolded === 'true';
-  if (![0, 1, 2, 3].includes(level) || folded !== (level === 3)) issues.push('not exactly Full, Trimmed, Compact or Folded');
-  if (!folded) {
-    const words = [form.querySelector('.fm-permission-trigger .fm-picker-trigger-label'), form.querySelector('.fm-voice-chip-code'),
-      form.querySelector('.fm-model-label-full'), form.querySelector('.fm-model-trigger small')];
-    const short = form.querySelector('.fm-model-label-short');
-    if (level <= 1 && (!words.every(visible) || visible(short))) issues.push('Full is mixed with Compact');
-    if (level === 2 && (words.some(visible) || !visible(short))) issues.push('Compact is mixed with Full');
-  }
-  const tab = form.querySelector('.fm-composer-tab'), send = form.querySelector('.se-composer-send');
-  if (visible(tab) && visible(send) && tab.getBoundingClientRect().right > send.getBoundingClientRect().left + .01) issues.push('the folded meter runs under Send');
-  const stop = form.querySelector('.se-composer-turn-stop');
-  if (!folded && visible(stop)) {
-    const gap = parseFloat(getComputedStyle(form.querySelector('.se-composer-control-row')).columnGap) || 0;
-    if (tr.right - parseFloat(style.paddingRight) > stop.getBoundingClientRect().left - gap + .5) issues.push('text runs under STOP');
-  }
-  const voice = dock.querySelector('.se-voice-controls-widget');
-  const stacked = visible(voice) && voice.getBoundingClientRect().top >= form.getBoundingClientRect().bottom - .5;
-  return { issues, level, folded, stacked };
-});
+const audit = () => auditOf(page);
 
 try {
   if (liveChat) {

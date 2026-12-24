@@ -3,12 +3,15 @@ import json
 from pathlib import Path
 import runpy
 import sqlite3
+import sys
 
 import pytest
 
 from fire_engine import world_home
 from fire_engine.connections import Library
 from test_world_routes import AGENT, ENTITY, ORIGIN, served  # noqa: F401
+
+sys.path.append(str(Path(__file__).parent / "fake_apps"))  # what the made-up gateway itself reads
 
 
 def test_profile_scopes_native_session_ids():
@@ -252,7 +255,7 @@ def test_messaging_projects_setup_requirements_without_credentials():
 
 
 def test_settings_values_follow_hermes_schema_and_never_project_a_credentials_object():
-    native = runpy.run_path(str(Path(__file__).resolve().parents[1] / "connections/hermes/world.py"))
+    native = runpy.run_path(str(Path(__file__).resolve().parents[1] / "connections/hermes/hermes_settings.py"))
     fields = {"model": {"type": "string", "category": "general"}, "model.default": {"type": "string", "category": "general"},
               "display.show_reasoning": {"type": "boolean", "category": "display"},
               "compression.threshold": {"type": "number", "category": "compression"},
@@ -268,8 +271,10 @@ def test_settings_values_follow_hermes_schema_and_never_project_a_credentials_ob
     assert "secret" not in json.dumps(values)
     rows = native["settings_rows"]("default", "Default", {"values": values, "fields": fields})
     readings = rows[0]["fields"]["values"]
-    assert readings["display.show_reasoning"] == {"state": "set", "value": True}
-    assert readings["model"] == {"state": "read-only"} and readings["compression.threshold"]["state"] == "read-only"
+    assert readings["display.show_reasoning"] == {"state": "unset", "value": True}
+    assert "value" not in readings["model"] and "scratch-model" not in json.dumps(readings["model"])
+    assert readings["compression.threshold"] == {"state": "unset", "value": 0.5}
+    assert rows[0]["fields"]["access"] == "editable"
 
 
 def test_session_navigation_prefers_pins_then_native_projects_then_unassigned():
@@ -428,7 +433,6 @@ def test_installed_plugin_uses_canonical_key_and_native_status():
 
 def test_install_review_is_bound_to_offer_profile_and_single_use(monkeypatch, tmp_path):
     from asyncio import Lock, run
-    import sys
     from saint_elmo_kit.host import RpcError
     from connections.hermes import catalogue, hermes_mcp, world
 
@@ -495,3 +499,69 @@ def test_skill_review_fingerprint_binds_every_script_and_upstream(monkeypatch):
     bundle.files["script.py"] = b"print(1)"
     bundle.metadata["url"] = "https://example.com/two"
     assert bundle_revision(bundle) != revision
+
+
+def test_the_chats_hermes_begins_for_itself_are_marked_as_orca_reads_them(tmp_path):
+    import os
+    os.environ.setdefault("HERMES_HOME", str(tmp_path))  # the stand-in's module asks for one
+    from fake_apps.made_up_gateway import COLUMNS
+    from saint_elmo_kit import helper_chats
+    from saint_elmo_kit.helper_chats import OPENINGS
+    folder = Path(__file__).resolve().parents[1] / "connections/hermes"
+    sessions = [  # id, source, begun from, ended, why, its place, what else Hermes keeps
+        ("chat", "cli", None, 5, "branched", "a", None), ("reset", "cli", None, 5, "session_reset", "a", None),
+        ("branch", "cli", "chat", None, None, None, None), ("branch-marked", "cli", "reset", None, None, None, '{"_branched_from": "reset"}'),
+        ("after-reset", "cli", "reset", None, None, "a", None), ("reset-marked", "cli", "chat-2", None, None, None, '{"_reset_from": "chat-2"}'),
+        ("chat-2", "cli", None, None, None, None, "not json"),
+        ("helper", "cli", "chat-2", None, None, None, None), ("elsewhere", "cli", "reset", None, None, "b", None),
+        ("delegate", "cli", None, None, None, None, '{"_delegate_from": "chat-2"}'), ("tool", "tool", None, None, None, None, None),
+        ("run", "cli", None, None, None, None, None), ("run-went-on", "cli", None, None, None, None, None)]
+    with sqlite3.connect(tmp_path / "state.db") as db:
+        db.execute(f"CREATE TABLE sessions ({COLUMNS}, session_key TEXT)")
+        db.execute("CREATE TABLE messages (id INTEGER PRIMARY KEY, session_id TEXT, role TEXT, content TEXT)")
+        db.executemany("INSERT INTO sessions (id, source, parent_session_id, ended_at, end_reason, session_key, model_config, started_at, "
+                       "message_count) VALUES (?, ?, ?, ?, ?, ?, ?, 10, 2)", sessions)
+        for ident, times in (("run", 1), ("run-went-on", 2)):
+            db.executemany("INSERT INTO messages (session_id, role, content) VALUES (?, ?, ?)",
+                           [(ident, "user", OPENINGS[0] + " Reply."), (ident, "tool", "x"), (ident, "assistant", "Tests")] * times)
+    marks = helper_chats.marks(folder / "features.json")
+    found, _ = runpy.run_path(str(folder / "world.py"))["chat_page"](tmp_path, "default")
+    helpers = {row["id"] for row in found if marks(row["marks"]) or row["spoken"] and helper_chats.is_a_run(row["first"], *row["spoken"])}
+    assert helpers == {"helper", "elsewhere", "delegate", "run"}, "a tool's own were never read"
+    assert {row["id"] for row in found} - helpers == {"chat", "reset", "branch", "branch-marked", "after-reset", "reset-marked", "chat-2", "run-went-on"}
+
+
+def test_the_panels_filter_finds_a_chat_by_its_title_its_folder_and_its_hermes_project(tmp_path):
+    import os
+    os.environ.setdefault("HERMES_HOME", str(tmp_path))  # the stand-in's module asks for one
+    from fake_apps.made_up_gateway import COLUMNS
+    native = runpy.run_path(str(Path(__file__).resolve().parents[1] / "connections/hermes/world.py"))
+    with sqlite3.connect(tmp_path / "state.db") as db:
+        db.execute(f"CREATE TABLE sessions ({COLUMNS})")
+        db.executemany("INSERT INTO sessions (id, source, title, cwd, started_at, message_count) VALUES (?, 'cli', ?, ?, ?, 2)", [
+            ("tides", "Tide table", "/work/harbour", 3), ("deep", "Buoys", "/work/survey/buoys", 2), ("near", "Paint", "/work/surveyor", 1)])
+    with sqlite3.connect(tmp_path / "projects.db") as db:
+        db.executescript("""CREATE TABLE projects (id TEXT, name TEXT);
+            CREATE TABLE project_folders (project_id TEXT, path TEXT, label TEXT);
+            INSERT INTO projects VALUES ('p', 'Coast lights');
+            INSERT INTO project_folders VALUES ('p', '/work/survey', NULL);""")
+
+    def found(words):
+        return [row["id"] for row in native["chat_page"](tmp_path, "default", words=words)[0]]
+    assert found("tide") == found("harbour") == found("tide harbour") == ["tides"]
+    assert found("COAST") == ["deep"], "in the project's folder, not in one that only begins the same"
+    assert found("buoys coast") == ["deep"]
+    assert found("work") == [], "the folders above it are not the chat's own"
+    assert found("100%") == []
+    (tmp_path / "projects.db").unlink()
+    assert found("coast") == [] and found("paint") == ["near"]
+
+
+def test_hermes_own_python_reads_the_file_without_fires_kit():
+    """desktop_api.py and kanban_api.py run inside Hermes, which has nothing of Fire's but this folder."""
+    import subprocess
+
+    folder = Path(__file__).resolve().parents[1] / "connections/hermes"
+    done = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", "import sys; sys.path.append(sys.argv[1]); import world", str(folder)],
+                          capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr

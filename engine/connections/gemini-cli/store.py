@@ -1,15 +1,18 @@
 """Read the Gemini CLI project registry, session journals and extension manifests."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import cached_property
 import hashlib
 import json
 from pathlib import Path
 import re
+from threading import Lock
 from uuid import UUID
 
-from saint_elmo_kit.tool_facts import output
+from saint_elmo_kit.attached import own_words, told_apart
+from saint_elmo_kit.chat_files import listing
+from saint_elmo_kit.tool_facts import changes_meta, output, text_change
 
 
 def read_object(path):
@@ -35,6 +38,34 @@ def message_text(row):
     if not content.lstrip().startswith(("<session_context>", "<hook_context>")):
         return content
     return ""
+
+
+def thoughts(row):
+    """What the model thought before this reply, each thought as the app shows it: its subject, then the words."""
+    said = []
+    for thought in row.get("thoughts") or []:
+        if isinstance(thought, dict):
+            subject, words = text(thought.get("subject")).strip(), text(thought.get("description")).strip()
+            said.append("\n".join(part for part in (subject and f"**{subject}**", words) if part))
+    return "\n\n".join(filter(None, said))
+
+
+def written(display):
+    """The change a file tool kept with its call: the file's text before and after."""
+    if not isinstance(display, dict) or not isinstance(display.get("newContent"), str):
+        return []
+    before = None if display.get("isNewFile") else display.get("originalContent")
+    return [text_change(text(display.get("filePath")) or text(display.get("fileName")), before if isinstance(before, str) else None,
+                        display["newContent"])]
+
+
+def shown(display):
+    """What a tool printed: its text, or the lines of the terminal a command ran in (rows of styled pieces)."""
+    if isinstance(display, str):
+        return display
+    if not isinstance(display, list) or not all(isinstance(row, list) for row in display):
+        return ""
+    return "\n".join("".join(text(piece) for piece in row).rstrip() for row in display).strip("\n")
 
 
 def stamp(value):
@@ -63,6 +94,7 @@ class Session:
     folder: Path
     metadata: dict
     messages: tuple
+    written: tuple = (0, 0, 0)  # the file as it was read: its number, time and size
 
     @property
     def id(self):
@@ -77,7 +109,7 @@ class Session:
         summary = self.metadata.get("summary")
         if isinstance(summary, str) and summary.strip():
             return summary.strip()[:160]
-        return self.first_prompt.strip().splitlines()[0][:160] if self.first_prompt else "Gemini CLI session"
+        return own_words(self.first_prompt).strip().splitlines()[0][:160] if self.first_prompt else "Gemini CLI session"
 
     @cached_property
     def model(self):
@@ -91,18 +123,27 @@ class Session:
                 return content
         return ""
 
+    @property
+    def spoken(self):
+        """How many messages are the user's, and how many there are."""
+        said = [row.get("type") for row in self.messages if row.get("type") in ("user", "gemini") and message_text(row).strip()]
+        return said.count("user"), len(said)
+
     def turns(self):
         turns = []
         for row in self.messages:
             content = message_text(row)
             if row.get("type") == "user" and content.strip():
+                content, files = told_apart(content)
                 turns.append({
                     "id": row["id"], "startedAt": stamp(row.get("timestamp")) or self.updated,
-                    "message": {"text": content, "origin": {"kind": "user"}}, "responseParts": [],
+                    "message": {"text": content, "origin": {"kind": "user"}, **({"attachments": files} if files else {})}, "responseParts": [],
                     "duration": 0, "state": "complete",
                 })
             elif row.get("type") == "gemini" and turns:
                 parts = turns[-1]["responseParts"]
+                if thought := thoughts(row):
+                    parts.append({"kind": "reasoning", "id": f"{row['id']}-thought", "content": thought})
                 if content.strip():
                     parts.append({"kind": "markdown", "id": row["id"], "content": content})
                 for tool in row.get("toolCalls") or []:
@@ -113,17 +154,21 @@ class Session:
                         continue
                     success = tool.get("status") == "success"
                     display = tool.get("resultDisplay")
-                    printed, cut = output(display if isinstance(display, str) else "")
+                    done = text(tool.get("description")).strip() if success else ""  # what was done: the command, the file
+                    title = done.splitlines()[0] if done else name
+                    printed, cut = output(shown(display))
+                    meta = {**cut, **(changes_meta(written(display)) if success else {})}
                     parts.append({"kind": "toolCall", "toolCall": {
                         "toolCallId": tool["id"], "toolName": str(tool.get("name") or name),
                         "displayName": name, "status": "completed" if success else "failed",
-                        "invocationMessage": name, "confirmed": "not-needed",
-                        **({"content": printed} if printed else {}), **({"_meta": cut} if cut else {}),
-                        "result": {"success": success, "pastTenseMessage": display if isinstance(display, str) else name},
+                        "invocationMessage": title, "confirmed": "not-needed",
+                        **({"content": printed} if printed else {}), **({"_meta": meta} if meta else {}),
+                        "result": {"success": success, "pastTenseMessage": display if isinstance(display, str) else title},
                     }})
             elif row.get("type") in ("info", "warning", "error") and content.strip() and turns:
                 turns[-1]["responseParts"].append({"kind": "markdown", "id": row["id"], "content": content})
-        return turns
+        # no answer to it: it was stopped before one came
+        return [turn if turn["responseParts"] else {**turn, "state": "cancelled"} for turn in turns]
 
 
 def _index(messages):
@@ -164,10 +209,14 @@ def _read_session(path, folder):
     return Session(path, folder, metadata, tuple(messages.values()))
 
 
+#: How many files' chats are remembered as they were read; one that isn't is read again.
+REMEMBERED = 400
+
+
 class Store:
     def __init__(self, config):
         self.config = config.resolve()
-        self.cache = {}
+        self.cache, self.lock = {}, Lock()
 
     def scope(self, folder):
         return "local:" + hashlib.sha256(f"{self.config}\0{folder.resolve()}".encode()).hexdigest()
@@ -185,48 +234,76 @@ class Store:
                 found[cwd] = slug
         return found
 
-    def _sessions_in(self, folder, directory, pattern):
-        if directory.resolve() != directory:  # vendor stores its directories and journals directly below the profile
-            return []
-        found = {}
-        for path in directory.glob(pattern):
-            if path.suffix not in (".json", ".jsonl") or path.is_symlink() or not path.is_file():
-                continue
-            try:
-                stat = path.stat()
-                key = (stat.st_ino, stat.st_mtime_ns, stat.st_size)
-                cached = self.cache.get(path)
-                record = cached[1] if cached and cached[0] == key else _read_session(path, folder)
-            except OSError:
-                continue
-            self.cache[path] = key, record
-            if record is None or record.folder != folder:
-                continue
-            other = found.get(record.id)
-            if other is None or (record.updated or "", path.suffix) > (other.updated or "", other.path.suffix):
-                found[record.id] = record
-        return list(found.values())
-
-    def sessions(self, slugs=None):
-        sessions = []
+    def homes(self):
+        """Each project's folder of chats, and the project."""
         for folder, slug in self.projects().items():
-            if slugs is not None and slug not in slugs:
-                continue
             project = self.config / "tmp" / slug
             try:
                 if project.is_symlink() or (project / ".project_root").read_text().strip() != str(folder):
                     continue
             except OSError:
                 continue
-            sessions.extend(record for record in self._sessions_in(folder, project / "chats", "session-*")
-                            if record.metadata.get("kind", "main") == "main")
-        if slugs is None:
-            self.cache = {path: record for path, record in self.cache.items() if path.is_file()}
-        return sorted(sessions, key=lambda record: record.updated or "", reverse=True)
+            chats = project / "chats"
+            if chats.resolve() == chats:  # vendor stores its directories and journals directly below the profile
+                yield chats, folder
+
+    def walk(self):
+        """Every chat's file, and when it was written: nothing of it is read or kept."""
+        for chats, _ in self.homes():
+            yield from listing(chats, lambda name: name.startswith("session-") and name.endswith((".json", ".jsonl")))
+
+    def record(self, path, folder):
+        """What a file says of its chat, read once for each change. None: it isn't one."""
+        try:
+            if path.is_symlink() or not path.is_file():
+                return None
+            stat = path.stat()
+            key = (stat.st_ino, stat.st_mtime_ns, stat.st_size)
+            cached = self.cache.get(path)
+            record = cached[1] if cached and cached[0] == key else _read_session(path, folder)
+            if record is not None and record.written != key:
+                record = replace(record, written=key)
+        except OSError:
+            return None
+        with self.lock:
+            self.cache.pop(path, None)
+            self.cache[path] = key, record
+            while len(self.cache) > REMEMBERED:
+                del self.cache[next(iter(self.cache))]
+        return record if record is not None and record.folder == folder else None
+
+    def sessions(self, paths):
+        """The chats of these files, each with its subagents' records."""
+        folders = dict(self.homes())
+        for path in paths:
+            folder = folders.get(path.parent)
+            record = self.record(path, folder) if folder else None
+            if record is None or record.metadata.get("kind", "main") != "main" or not record.first_prompt:
+                with self.lock:
+                    self.cache.pop(path, None)
+                continue
+            yield record, self.children(record)
 
     def children(self, session):
-        return [record for record in self._sessions_in(session.folder, session.path.parent / session.id, "*")
-                if record.metadata.get("kind") == "subagent"]
+        directory = session.path.parent / session.id
+        if directory.resolve() != directory:
+            return []
+        found = {}
+        for _, path in listing(directory, lambda name: name.endswith((".json", ".jsonl"))):
+            record = self.record(Path(path), session.folder)
+            if record is None or record.metadata.get("kind") != "subagent":
+                continue
+            other = found.get(record.id)
+            if other is None or (record.updated or "", record.path.suffix) > (other.updated or "", other.path.suffix):
+                found[record.id] = record
+        return list(found.values())
+
+    def forget(self, session):
+        """The chat left the screen: what was read of it is let go."""
+        own = session.path.parent / session.id
+        with self.lock:
+            for path in [path for path in self.cache if path == session.path or path.parent == own]:
+                del self.cache[path]
 
     def plugins(self):
         seen = set()
