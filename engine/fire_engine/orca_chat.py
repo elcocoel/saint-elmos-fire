@@ -875,7 +875,8 @@ class OrcaChat:
         self._queue_setting_cache: tuple[float, bool] | None = None
         self._agents: dict[str, str] = {}  # sessionId -> agent, as Orca last recorded it (a switch moves it: chat_agent)
         self._picks: dict[str, dict] = {}  # sessionId -> the agent picked for its next message (agent_pick.py)
-        self._capabilities: tuple[float, object, frozenset[str]] | None = None  # status.get's, per Orca runtime
+        # status.get's capabilities and host system, per Orca runtime
+        self._capabilities: tuple[float, object, frozenset[str], str | None] | None = None
         self._catalogs: dict[tuple[str, str | None], tuple[float, dict]] = {}
         self._catalog_reads: dict[tuple[str, str | None], asyncio.Task] = {}
 
@@ -1341,10 +1342,19 @@ class OrcaChat:
         cached = self._capabilities
         if cached is not None and cached[1] == runtime and time.monotonic() - cached[0] < self.CAPABILITIES_CACHE_S:
             return cached[2]
-        listed = (await self._result("status.get", {})).get("capabilities")
+        status = await self._result("status.get", {})
+        listed, system = status.get("capabilities"), status.get("hostPlatform")
         names = frozenset(str(name) for name in listed if isinstance(name, str)) if isinstance(listed, list) else frozenset()
-        self._capabilities = (time.monotonic(), runtime, names)
+        self._capabilities = (time.monotonic(), runtime, names, system if isinstance(system, str) else None)
         return names
+
+    async def host_system(self) -> str | None:
+        """The system this Orca runs on, as Node names it (status.get's ``hostPlatform``), or None when it doesn't say."""
+        try:
+            await self.runtime_capabilities()
+        except (OrcaUnavailable, OrcaCallError):
+            return None
+        return self._capabilities[3]
 
     async def switch_supported(self) -> bool:
         try:
@@ -1566,7 +1576,7 @@ class OrcaChat:
         if handle := terminal_agents.handle_of(session_id):
             coid = client_operation_id()
             try:
-                await terminal_agents.send(self._result, self._tab_snapshots, handle, text)
+                await terminal_agents.send(self._result, self._tab_snapshots, handle, text, system=self.host_system)
             except terminal_agents.SendRefused as exc:
                 return SendReceipt(ok=False, client_operation_id=coid, user_item_id="", error=str(exc), worded=True,
                                    to_message_box=True)

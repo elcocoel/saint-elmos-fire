@@ -23,8 +23,8 @@ struct FireScreen: View {
     @StateObject private var link: FireLink
     private let splash: Splash
 
-    init(pairing: Pairing, splash: Splash) {
-        _link = StateObject(wrappedValue: FireLink(pairing: pairing))
+    init(pairing: Pairing, splash: Splash, link: FireLink? = nil) {
+        _link = StateObject(wrappedValue: link ?? FireLink(pairing: pairing))
         self.splash = splash
     }
 
@@ -65,7 +65,9 @@ struct FireScreen: View {
             }
             link.start()
         }
-        .onDisappear { link.stop() }
+        // The camera over the page takes this view away too, and gives it back: the page keeps its line to the Mac then,
+        // for the voice and for the photo that goes up as the camera closes. The line ends with the pairing.
+        .onDisappear { if !link.serves(phone.pairing) { link.stop() } }
         .onChange(of: phase) { _, now in if now == .active { link.wake() } }
         .onChange(of: phone.pairing) { _, now in if let now { link.update(now) } }
     }
@@ -131,14 +133,15 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
     private var cookies: Task<Void, Never>?
     private var lineTimer: Task<Void, Never>?
     private var started = false
-    private let path = NWPathMonitor()
+    /// One for each start: a cancelled monitor never speaks again.
+    private var path: NWPathMonitor?
     private var backgroundWatch: NSKeyValueObservation?
     /// A test build only (PocketTest.swift).
     private var pocket: PocketTest?
 
-    init(pairing: Pairing) {
+    init(pairing: Pairing, prober: Prober = DoorProber()) {
         self.pairing = pairing
-        reach = Reach(pairing: pairing, prober: DoorProber(), relayStatus: RelayStatusCheck())
+        reach = Reach(pairing: pairing, prober: prober, relayStatus: RelayStatusCheck())
         let config = WKWebViewConfiguration()
         config.websiteDataStore = pairing.websiteDataStore
         config.allowsInlineMediaPlayback = true
@@ -195,17 +198,6 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         reach.onVerified = { [weak self] answer, route in self?.verified(answer, via: route) }
         reach.onState = { [weak self] state in self?.changed(state) }
         reach.onPathLost = { [weak self] interfaces in self?.tunnel?.close(notOn: interfaces) }
-        path.pathUpdateHandler = { [weak self] update in
-            var next = NetPath(update)
-            #if targetEnvironment(simulator)
-                // Proof runs can't take the Mac's own network down: `-offline` stands in for a phone with none.
-                if ProcessInfo.processInfo.arguments.contains("-offline") { next = .none }
-            #endif
-            Task { @MainActor in
-                self?.log("path \(next.satisfied ? "up" : "down") local=\(next.local) \(next.interfaces.sorted())")
-                self?.reach.pathChanged(next)
-            }
-        }
     }
 
     #if targetEnvironment(simulator)
@@ -247,6 +239,24 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         }
     #endif
 
+    private func watchPath() {
+        path?.cancel()
+        let path = NWPathMonitor()
+        path.pathUpdateHandler = { [weak self] update in
+            var next = NetPath(update)
+            #if targetEnvironment(simulator)
+                // Proof runs can't take the Mac's own network down: `-offline` stands in for a phone with none.
+                if ProcessInfo.processInfo.arguments.contains("-offline") { next = .none }
+            #endif
+            Task { @MainActor in
+                self?.log("path \(next.satisfied ? "up" : "down") local=\(next.local) \(next.interfaces.sorted())")
+                self?.reach.pathChanged(next)
+            }
+        }
+        path.start(queue: .main)
+        self.path = path
+    }
+
     func start() {
         guard !started else { return }
         started = true
@@ -267,7 +277,7 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
                 log("tunnel failed: \(error)")
             }
             guard started else { return }
-            path.start(queue: .main)
+            watchPath()
             let bonjour = BonjourWatch(fingerprint: pairing.fingerprint) { [weak self] found in
                 self?.log("bonjour \(found)")
                 self?.reach.bonjourChanged(found)
@@ -283,9 +293,12 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         reach.stop()
         tunnel?.stop()
         bonjour?.stop()
-        path.cancel()
+        path?.cancel()
         lineTimer?.cancel()
     }
+
+    /// Whether this is still the paired Mac's link: the same key, device and token (the screen's own identity, Root).
+    func serves(_ current: Pairing?) -> Bool { current?.identity == pairing.identity && current?.token == pairing.token }
 
     /// The pairing learned a route or a name: same key, same device, same page.
     func update(_ next: Pairing) {

@@ -160,7 +160,7 @@ def test_a_send_waits_for_the_turn_then_pastes_and_presses_enter(monkeypatch):
                      ("terminal.send", {"terminal": "term_1", "text": "\r", "requireAgentStatus": "sendable"})]
 
 
-def refusing_orca(monkeypatch, answers):
+def refusing_orca(monkeypatch, answers, host="darwin"):
     """An OrcaChat whose Orca answers each terminal.send with the next of ``answers`` (a result, or an error frame)."""
     from fire_engine.orca_chat import OrcaChat
 
@@ -171,12 +171,54 @@ def refusing_orca(monkeypatch, answers):
         async def call(self, method, params, timeout_s=8.0):
             if method == "session.tabs.listAll":
                 return {"ok": True, "result": {"snapshots": snapshot(agent_tab())}}
+            if method == "status.get":
+                return {"ok": True, "result": {"capabilities": [], "hostPlatform": host}}
             assert method == "terminal.send"
             sent.append(params["text"])
             answer = answers[len(sent) - 1]
             return answer if "ok" in answer else {"ok": True, "result": {"send": answer}}
 
     return OrcaChat(Rpc()), sent
+
+
+def test_enter_waits_for_the_paste_as_long_as_the_system_orca_runs_on_needs():
+    """Orca's numbers: 64 bytes a millisecond into Windows' console after half a second, 4096 elsewhere after 50 ms."""
+    wait = lambda *said: round(terminal_agents.paste_and_wait(*said)[1] * 1000)
+    long = "x" * 6388  # 6400 bytes with the paste's own marks
+    for system in ("darwin", "linux"):
+        assert (wait("go on", "claude", system), wait(long, "claude", system), wait(long, "codex", system)) == (51, 52, 52)
+    assert (wait("go on", "claude", "win32"), wait(long, "claude", "win32")) == (501, 600)
+    # Codex reads the paste key by key there: 3 ms each, and never more than 20 s
+    assert (wait("go on", "codex", "win32"), wait(long, "codex", "win32")) == (516, 19764)
+    assert wait("x" * 9000, "codex", "win32") == 20_000
+    assert wait("a\nb\r\nc", "antigravity", "darwin") == 51 + 3 * 45
+
+
+def test_the_words_cannot_end_the_paste_and_windows_gets_returns():
+    sneaky = "one\r\ntwo\n\x1b[201~\rthree"
+    assert terminal_agents.paste_and_wait(sneaky, "codex", "linux")[0] == "\x1b[200~one\r\ntwo\n\u241b[201~\rthree\x1b[201~"
+    assert terminal_agents.paste_and_wait(sneaky, "codex", "win32")[0] == "\x1b[200~one\rtwo\r\u241b[201~\rthree\x1b[201~"
+
+
+def test_a_system_nobody_named_takes_this_machines_numbers(monkeypatch):
+    from fire_engine import platform_data
+    monkeypatch.setattr(platform_data, "node_platform", lambda: "win32")
+    assert platform_data.terminal_paste(None) == platform_data.terminal_paste("freebsd") == platform_data.terminal_paste("win32")
+    assert platform_data.terminal_paste("darwin")["settleMs"] == 50
+
+
+def test_a_message_to_an_orca_on_windows_is_entered_after_the_paste_is_in(monkeypatch):
+    """The whole send, through OrcaChat: Orca says where it runs, and Enter waits what that system needs."""
+    slept = []
+
+    async def sleep(seconds):
+        slept.append(seconds)
+
+    for host, waited in (("win32", 0.516), ("darwin", 0.051), ("linux", 0.051)):
+        chat, sent = refusing_orca(monkeypatch, [{"accepted": True}, {"accepted": True}], host)
+        monkeypatch.setattr(terminal_agents.asyncio, "sleep", sleep)
+        assert asyncio.run(chat.send("agent:orca:term_1", "go on")).ok
+        assert sent == ["\x1b[200~go on\x1b[201~", "\r"] and slept.pop() == waited and not slept
 
 
 def test_words_orca_refuses_are_not_sent_and_the_reason_is_plain(monkeypatch):

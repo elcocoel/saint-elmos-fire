@@ -30,6 +30,10 @@ class ViewChanges:
     def has_readers(self) -> bool:
         return bool(self._readers)
 
+    def here(self, door: str) -> bool:
+        """Is a page of this door connected?"""
+        return any(name == door for name, _, _ in list(self._readers.values()))
+
     def publish(self, topic: str, door: str | None = None, *, value=None) -> None:
         frame = {"topic": topic}
         if value is not None:

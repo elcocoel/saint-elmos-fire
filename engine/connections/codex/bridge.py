@@ -18,6 +18,7 @@ from base import ROOT,AppChat,Bridge,Host,registry,now_iso,file_uri
 from saint_elmo_kit import helper_chats
 from saint_elmo_kit.kit_platform import lock_exclusive,unix_sockets
 from saint_elmo_kit.plain_error import plain_error
+from saint_elmo_kit.retry import retry_part
 from saint_elmo_kit.tool_facts import output,patch_change
 
 #: The Codex chat the user pasted Fire's setup message into, when there was one (the entry's setup.chat): listed
@@ -37,6 +38,8 @@ LOST_CHOICES=[{'id':'new','label':'Start a new one','kind':'approve','group':0},
 
 #: Which threads are Codex's own work and no chat of the user (saint_elmo_kit/helper_chats.py, Orca's rule).
 MARKS=helper_chats.marks(Path(__file__).with_name('helper-chats.json'))
+#: What Codex's list is asked for, in this order: a list with the helpers in it is mostly theirs, and the user's chats came after them.
+BEGUN_BY=(['cli','vscode','exec','appServer','unknown'],['subAgent'])
 #: What Codex only does to a thread it has open.
 NEEDS_THREAD=('chat/configChanged','session/titleChanged','chat/isArchivedChanged')
 
@@ -182,11 +185,12 @@ class CodexApp:
             if not cursor:break
         self.projects=projects
     async def catalogue(self):
-        """The app's own chats, page by page: each page's new ones as soon as it is read, the archived after the others."""
-        for archived in (False,True):
+        """The app's own chats, page by page: each page's new ones as soon as it is read, the subagents after the user's own
+        and the archived after the others."""
+        for archived,kinds in ((archived,kinds) for archived in (False,True) for kinds in BEGUN_BY):
             cursor=None
             while True:
-                r=await self.rpc.call('thread/list',{'limit':100,'archived':archived,'cursor':cursor,'modelProviders':[],'sourceKinds':['cli','vscode','exec','appServer','subAgent','unknown']})
+                r=await self.rpc.call('thread/list',{'limit':100,'archived':archived,'cursor':cursor,'modelProviders':[],'sourceKinds':kinds})
                 yield [chat for t in await self.chats_in(r['data']) if (chat:=self.remember_thread(t,archived))]
                 cursor=r.get('nextCursor')
                 if not cursor:break
@@ -368,6 +372,8 @@ class CodexApp:
                     yield {'tool':item['id'],'state':'done' if item.get('status') not in ('failed','declined') else 'denied','result':tool_output(item),'changes':edits.get(item['id'])}
                 elif m=='thread/tokenUsage/updated':
                     usage=p.get('tokenUsage',{});u=usage.get('last',{});yield {'usage':u,'usageMeta':usage}
+                elif m=='error' and p.get('willRetry') is True and p.get('turnId') in (None,native_turn):
+                    yield {'retry':retry_of(p.get('error'))}
                 elif m=='turn/completed' and p['turn']['id']==native_turn:
                     completed=True
                     if p['turn'].get('status')=='failed':raise RuntimeError(plain_error(p['turn'].get('error')))
@@ -382,6 +388,15 @@ class CodexApp:
                         try:await self.rpc.call('turn/interrupt',{'threadId':tid,'turnId':native_turn});break
                         except Exception:await asyncio.sleep(.05)
             self.turn_ids.pop(chat.id,None)
+
+
+def retry_of(error):
+    """Codex tries its request again (its error with willRetry): the words it says ("Reconnecting... waiting for network",
+    "Reconnecting... 2/5"), what failed, and the HTTP status where its error names one."""
+    error=error if isinstance(error,dict) else {}
+    info=error.get('codexErrorInfo') if isinstance(error.get('codexErrorInfo'),dict) else {}
+    status=next((v['httpStatusCode'] for v in info.values() if isinstance(v,dict) and v.get('httpStatusCode')),None)
+    return retry_part(error.get('message'),status=status,cause=error.get('additionalDetails'))
 
 
 #: Codex's item types in plain words: the names Fire's rows know (a command reads "Ran …", an edit "Edited …").

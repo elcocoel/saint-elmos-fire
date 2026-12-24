@@ -14,8 +14,12 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import math
+import re
 import time
 from typing import Any, AsyncIterator
+
+from fire_engine import platform_data
 
 PREFIX = "agent:orca:"
 #: How often an open chat view reads the transcript again while the stream is open.
@@ -25,6 +29,15 @@ LIMIT = 400
 TREE_STATES = ("working", "waiting", "blocked", "done", "idle")
 #: Fire's composer and voice type into the agent's PTY as one bracketed paste, then Enter, as a paste and a key would.
 PASTE_START, PASTE_END, ENTER, ESC = "\x1b[200~", "\x1b[201~", "\r", "\x1b"
+#: What Orca puts for an ESC in pasted words, so they can't end the paste themselves (sanitizeBracketedPasteText).
+SHOWN_ESC = "\u241b"
+#: Agents whose terminal takes a while over each pasted line (``submitLineSettleMsPerLine``, tui-agent-config.ts).
+LINE_SETTLE_MS = {"antigravity": 45}
+#: Agents that read a paste as single keys on Windows (``windowsInputRecordPasteNewline``): an Enter that comes before the
+#: last key is a line break in the message.
+KEY_READERS = frozenset({"codex", "muse"})
+#: The longest Enter waits for such an agent (MAX_KEY_EVENT_BURST_SUBMIT_DELAY_MS, runtime-terminal-writer.ts).
+KEY_READER_MAX_MS = 20_000
 #: With no status from the agent's hooks, it is ready once its terminal has printed nothing for this long.
 QUIET_S = 1.5
 READY_POLL_S = 0.25
@@ -267,8 +280,8 @@ def chat_fields(tab: dict) -> dict:
             "state": status.get("state"), "is_active": bool(tab.get("isActive"))}
 
 
-async def wait_ready(rpc_call, snapshots, handle: str, *, timeout_s: float = READY_TIMEOUT_S) -> None:
-    """Until the agent can take a message: its hooks say it is not working (Claude Code's and Codex's status, as Orca
+async def wait_ready(rpc_call, snapshots, handle: str, *, timeout_s: float = READY_TIMEOUT_S) -> dict:
+    """The agent's tab, once it can take a message: its hooks say it is not working (Claude Code's and Codex's status, as Orca
     reads them), or, with no status, its terminal has been quiet for QUIET_S. AgentGone when its tab closed; TimeoutError
     after ``timeout_s``."""
     deadline = time.monotonic() + timeout_s
@@ -279,12 +292,12 @@ async def wait_ready(rpc_call, snapshots, handle: str, *, timeout_s: float = REA
         state = (tab.get("agentStatus") or {}).get("state")
         if state:
             if state != "working":
-                return
+                return tab
         else:
             shown = (await rpc_call("terminal.show", {"terminal": handle})).get("terminal") or {}
             last = shown.get("lastOutputAt")
             if not isinstance(last, (int, float)) or time.time() * 1000 - last >= QUIET_S * 1000:
-                return
+                return tab
         if time.monotonic() >= deadline:
             raise TimeoutError("The agent is still working.")
         await asyncio.sleep(READY_POLL_S)
@@ -300,11 +313,31 @@ async def _type(rpc_call, handle: str, text: str, refused: str) -> None:
         raise SendRefused(f"{REFUSED.get(sent.get('refusedReason'), REFUSED_OTHER)}, so your message {refused}.")
 
 
-async def send(rpc_call, snapshots, handle: str, text: str) -> None:
-    """Fire's composer or voice into the agent's PTY: once it is ready, the words as one bracketed paste, then Enter."""
-    await wait_ready(rpc_call, snapshots, handle)
-    await _type(rpc_call, handle, PASTE_START + text + PASTE_END, "was not sent")
-    await asyncio.sleep(0.05)  # a paste, then a key: a TUI that tells a paste burst from typing sees them apart
+def paste_and_wait(text: str, agent: str, system: str | None) -> tuple[str, float]:
+    """The words as one bracketed paste, and the seconds Enter waits after it, on ``system`` (where Orca runs). An Enter
+    that comes while the terminal still takes the paste in becomes part of it, and the message stays typed and unsent:
+    Windows' console takes longer than a Mac's or Linux's, and longer for a longer message. The numbers are Orca's
+    (agent-prompt-injection.ts, runtime-terminal-writer.ts): platform_data.json, ``terminalPaste``."""
+    rules = platform_data.terminal_paste(system)
+    lines = len(re.split(r"\r\n|\r|\n", text))
+    if rules["returnsForNewlines"]:  # as a real paste brings them: its console can read a bare LF as Enter
+        text = re.sub(r"\r?\n", "\r", text)
+    paste = PASTE_START + text.replace(ESC, SHOWN_ESC) + PASTE_END
+    wait = rules["settleMs"] + math.ceil(len(paste.encode("utf-8", "replace")) / rules["bytesPerMs"])
+    wait += lines * LINE_SETTLE_MS.get(agent, 0)
+    if agent in KEY_READERS:
+        wait = max(wait, min(wait + len(text) * rules["keyReaderMsPerCharacter"], KEY_READER_MAX_MS))
+    return paste, wait / 1000
+
+
+async def send(rpc_call, snapshots, handle: str, text: str, *, system=None) -> None:
+    """Fire's composer or voice into the agent's PTY: once it is ready, the words as one bracketed paste, then Enter.
+    ``system``: asks which system Orca runs on, as Node names it. Two writes, not one that holds Enter too: Orca checks
+    the agent (``requireAgentStatus``) at each, and refuses that check on a write with both."""
+    tab = await wait_ready(rpc_call, snapshots, handle)
+    paste, wait = paste_and_wait(text, agent_of(tab), await system() if system else None)
+    await _type(rpc_call, handle, paste, "was not sent")
+    await asyncio.sleep(wait)
     await _type(rpc_call, handle, ENTER, "is typed in its terminal but not sent")
 
 

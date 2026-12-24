@@ -3,11 +3,12 @@ no tokens. JSON-RPC over stdio, one message per line: the requests the bridge ma
 config/read, thread/start, thread/resume, project/list, thread/list) and one turn (turn/start, streamed as deltas). Every request is
 written to ``$FAKE_LOG`` (one JSON line each) so a test can read what the bridge asked for.
 ``$FAKE_CODEX_SILENT`` names a file of methods, one per line, that are not answered while they stand in it
-(they are at the first message after that)."""
+(they are at the first message after that). ``$FAKE_CODEX_ONE_BATCH``: only the first batch of a list is answered."""
 
 import json
 import os
 import sys
+import time
 import uuid
 
 LOG = os.environ.get("FAKE_LOG")
@@ -70,8 +71,10 @@ def answer(method: str, params: dict):
         if method == "thread/read":
             return {"thread": next(thread for thread in threads if thread["id"] == params["threadId"])}
         start = int(params.get("cursor") or 0)
+        kinds = params.get("sourceKinds")
         rows = [] if params.get("archived") else [{**thread, "turns": []} for thread in threads
-                                                 if (params.get("searchTerm") or "").lower() in thread["preview"].lower()]
+                                                 if (params.get("searchTerm") or "").lower() in thread["preview"].lower()
+                                                 and (not kinds or ("subAgent" if isinstance(thread["source"], dict) else thread["source"]) in kinds)]
         return {"data": rows[start:start + 100], "nextCursor": str(start + 100) if start + 100 < len(rows) else None}
     if method == "thread/list":
         mine = [{**FOREIGN, "id": thread, "name": None, "preview": preview, "cwd": os.environ["HOME"]}
@@ -96,6 +99,8 @@ def main() -> None:
         if "id" not in message or "method" not in message:
             continue  # a notification (initialized) or an answer to a request of ours
         method, params = message["method"], message.get("params") or {}
+        if method == "thread/list" and params.get("cursor") and os.environ.get("FAKE_CODEX_ONE_BATCH"):
+            continue  # a slow machine: the first batch of a reading has come, and the next is still on its way
         for late in [held for held in unanswered if not silent(held["method"])]:
             unanswered.remove(late)
             send({"id": late["id"], "result": answer(late["method"], late.get("params") or {})})
@@ -116,6 +121,13 @@ def main() -> None:
         if method == "turn/start":
             thread, turn = params["threadId"], result["turn"]["id"]
             text = " ".join(part.get("text", "") for part in params.get("input") or [] if part.get("type") == "text")
+            if os.environ.get("FAKE_CODEX_NETWORK"):  # no network until this file is there: what Codex 0.179.0 says then
+                for _ in range(2):
+                    send({"method": "error", "params": {"threadId": thread, "turnId": turn, "willRetry": True, "error": {
+                        "message": "Reconnecting... waiting for network", "additionalDetails": "Connection failed: error sending request",
+                        "codexErrorInfo": {"responseStreamDisconnected": {"httpStatusCode": None}}}}})
+                while not os.path.exists(os.environ["FAKE_CODEX_NETWORK"]):
+                    time.sleep(0.05)
             for word in ["ok:", *text.split()]:
                 send({"method": "item/agentMessage/delta",
                       "params": {"threadId": thread, "turnId": turn, "itemId": "msg-" + turn, "delta": word + " "}})

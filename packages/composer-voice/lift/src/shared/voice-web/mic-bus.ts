@@ -10,6 +10,8 @@
 //   default-input check waits for a start too, and runs after every device change.
 //   (7) a track the system keeps muted for 3 s, on a page the user can see, is rebuilt once per muted spell.
 //   (8) an inputDeviceId given is asked for exactly; one that is gone falls back to the default (the relaxed ask).
+//   (9) a rebuild asked for while a start runs is on that start's pipeline: the device change that opening the
+//   microphone makes by itself no longer opens it again.
 'use client';
 
 import { describeError } from "./errors";
@@ -532,7 +534,10 @@ async function ensureMicStarted(opts: MicStartOptions = {}, rebuild = false): Pr
     await startPromise.catch(() => {});
     if (startPromise) return startPromise;
     if (sessionCount === 0) return;
-    if (audioCtx && mediaStream && activeSpeechPipeline === opts.speechPipeline && !captureIsDead()) return;
+    // A rebuild has no pipeline of its own: it keeps the one that start brought. Read before that start was done, it
+    // was the one from before it (none, on a page's first press), and a healthy microphone was thrown away for it.
+    opts = { ...opts, speechPipeline: activeSpeechPipeline };
+    if (audioCtx && mediaStream && !captureIsDead()) return;
   }
   startPromise = (async () => {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {

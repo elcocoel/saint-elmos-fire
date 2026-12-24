@@ -37,6 +37,8 @@ set up ([below](#optional-remote-connection)). No account, no third-party softwa
   status is read with a credential-free GET when its WebSocket fails. Unpaired means 401 `revoked`, or a bare 401 at
   the label's own address. Anywhere else, the relay included, a bare 401 may be an older Mac refusing a label it
   doesn't hold, so it reads "Reconnecting…" and the app keeps looking.
+  Something full-screen over the page stops the link, and its closing starts it again: the state begins at
+  "opening" each time, so the first route that verifies clears the line, the same route as before too (`LineTests`).
 - **Labels the system dials itself.** iOS sends loopback and link-local labels (127.x, ::1, 169.254.x) past any proxy,
   in WebKit and URLSession alike; URLSession also skips it for fe80:: and fd00:: labels, and WebKit for fe80:: on some
   iOS versions (`ProxyReachTests`). Such a pairing reaches only its label's own address. Private IPv4 labels, what the
@@ -50,6 +52,8 @@ set up ([below](#optional-remote-connection)). No account, no third-party softwa
   the record print, with the camera in a square in its middle. The page says where its print and line stand
   (`FireSplash.places`); the app only draws what a page can't:
   the camera, Paste, and the line with its button. Once paired, the same page goes on as the launch screen.
+- **The camera over the page.** Take Photo covers Fire's page, and the page's line to the Mac stays open behind it: the
+  photo goes up as the camera closes (`CoverTests`). The line ends only when the pairing does.
 - **Forget this Mac.** The home-screen quick action (long-press the icon), or Forget in a new-key line. A new
   `firephone://` link, from the Camera app, a paste or `simctl openurl`, pairs again and replaces the old pairing.
 

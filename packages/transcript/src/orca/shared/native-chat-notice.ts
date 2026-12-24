@@ -220,6 +220,8 @@ type FailureFact = Readonly<{
   detail?: Readonly<{ text: string; audience: 'person' | 'log' }>;
   usageLimit?: unknown;
   retry?: ProviderRetry;
+  /** The app's name, on a retry one of Fire's own connections reports. */
+  app?: string;
 }>;
 
 type TextBlock = Readonly<{
@@ -378,7 +380,7 @@ function readFailure(value: unknown): FailureFact | undefined {
     status: optNumber(value.retry.status),
     cause: optString(value.retry.cause),
   } : undefined;
-  return { kind: value.kind, detail, usageLimit: value.usageLimit, retry };
+  return { kind: value.kind, detail, usageLimit: value.usageLimit, retry, app: optString(value.app) };
 }
 
 function readTextBlock(value: Rec): TextBlock {
@@ -650,12 +652,14 @@ function retryNotice(block: TextBlock, context: OrcaNoticeContext): OrcaNotice {
   const attempt = retry?.attempt ?? (match ? Number(match[1]) : undefined);
   const max = retry?.maxRetries ?? (match?.[2] ? Number(match[2]) : undefined);
   const provider = block.providerFrame?.provider;
-  const agent = context.agentName ?? (provider === 'codex' ? 'Codex' : provider === 'claude' ? 'Claude' : 'The agent');
+  const agent = context.agentName ?? block.failure?.app ?? (provider === 'codex' ? 'Codex' : provider === 'claude' ? 'Claude' : 'The agent');
   const number = attempt ? ` (${attempt}${max ? `/${max}` : ''})` : '';
-  const cause = retry?.cause ?? (detail && !counter.test(detail) ? detail : block.text.split('\n')[1]);
+  // What Codex waits for, in its own words ("Reconnecting... waiting for network"), before the call that failed.
+  const waits = /^reconnecting(?:\.{3}|…)?\s+(?!\d)(\S.*)/i.exec(detail ?? '')?.[1];
+  const cause = (waits && waits[0]!.toUpperCase() + waits.slice(1)) ?? retry?.cause ?? (detail && !counter.test(detail) ? detail : block.text.split('\n')[1]);
   const reason = retry?.status === 401 ? 'The provider could not authenticate the request'
     : cause && failureText(cause)?.replace(/\b(?:https?|wss?):\/\/[^\s,]+/gi, '').trim();
-  const text = `${agent} is retrying${number}.${reason ? ` ${reason.replace(/[.,:;]+$/, '')}.` : ''}`;
+  const text = `${agent} is retrying${number}.${reason ? ` ${reason.replace(/[.,:;]+$/, '').replace(/[^?!]$/, '$&.')}` : ''}`;
   return { look: 'line', tone: lineTone(block.tone) ?? 'warning', text };
 }
 

@@ -438,7 +438,11 @@ class Engine:
         from fire_engine.models_on_machine import Models
         from fire_engine.view_changes import ViewChanges
 
+        from fire_engine.voice_staging import Boxes
+
         self.view_changes = ViewChanges()
+        # What waits in every door's message boxes: words heard through one door take a picture waiting in another.
+        self.boxes = Boxes(on_gone=lambda door: self.view_changes.publish("attachments", door))
         self.models = Models(self.resources, self.chat_voices.state_root)
         self._last_orca_row = None
         self.lifecycle = ChatLifecycle()
@@ -554,7 +558,7 @@ class Engine:
             web_dist=door.web_dist, modules=modules, owns_resources=False, name=door.name, lease=self.lease,
             speech_log=self.speech_log, heard=self.heard, chatterbox_voices=self.chatterbox_voices,
             chat_speech=self.chat_speech, surface=self.surface, browser=door.browser,
-            view_changes=self.view_changes, models=self.models,
+            view_changes=self.view_changes, models=self.models, boxes=self.boxes,
         )
         app.state.door = door
         app.state.orca_home = self.orca_home

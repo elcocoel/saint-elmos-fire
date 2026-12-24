@@ -1,19 +1,78 @@
-"""The engine's warm-up (fire_engine/resources.py): a start preloads nothing on a Mac and logs no traceback; what a voice
-uses loads when its socket opens."""
+"""The engine's warm-up (fire_engine/resources.py): a start on a Mac loads turn detection, off the event loop, and nothing
+else; the ears and the voice load when a voice socket opens. The first press never waits for turn detection's library on
+the loop: what the user said meanwhile was lost."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
 
+import pytest
+
+from fire_engine import resources as resources_module
 from fire_engine.boxes import receipts
 from fire_engine.resources import Resources
+from test_app import THROWAWAY, WS, _select, _ws_url, served  # noqa: F401  (the served app on a fake chat)
 
 
-def test_start_up_warms_nothing_on_a_mac_and_logs_no_traceback(monkeypatch, caplog):
-    """What a voice uses loads when its socket opens: start-up preloads no Kokoro, installed or not."""
+@pytest.fixture
+def loads(monkeypatch):
+    """Turn detection's models stood in for: each load, and whether it held the event loop."""
+    from voice import pipeline, vad
+
+    seen: list[tuple[str, bool]] = []
+
+    def stand_in(real, name):
+        class Loaded(real):
+            smoothed_prob = 0.0
+            _session = None
+
+            def __init__(self, *_args, **_settings):
+                try:
+                    asyncio.get_running_loop()
+                    seen.append((name, True))
+                except RuntimeError:
+                    seen.append((name, False))
+
+            def reset(self):
+                pass
+
+        for module in (vad, pipeline):
+            monkeypatch.setattr(module, real.__name__, Loaded)
+
+    stand_in(vad.SileroVAD, "vad")
+    stand_in(vad.EndOfUtteranceDetector, "turn")
+    return seen
+
+
+def test_a_mac_loads_turn_detection_at_start_off_the_loop(loads, monkeypatch):
+    monkeypatch.setattr(resources_module, "mlx_runtimes", lambda: True)
+    monkeypatch.setattr(receipts, "box_status", lambda box_id, layout=None: receipts.Status("ready"))
+    asyncio.run(Resources().warm())
+    assert loads == [("vad", False), ("turn", False)]
+
+
+def test_a_start_with_no_voice_installed_loads_nothing(loads, monkeypatch):
+    monkeypatch.setattr(resources_module, "mlx_runtimes", lambda: True)
+    monkeypatch.setattr(receipts, "box_status", lambda box_id, layout=None: receipts.Status("missing", "not here"))
+    asyncio.run(Resources().warm())
+    assert loads == []
+
+
+def test_the_first_press_loads_turn_detection_off_the_loop(loads, served):  # noqa: F811
+    """A press before the start-up warm is done, or right after the voice was installed."""
+    client, *_ = served
+    _select(client)
+    with client.websocket_connect(_ws_url(THROWAWAY), headers=WS) as ws:
+        assert ws.receive_json()["event"] == "state"
+    assert loads[:2] == [("vad", False), ("turn", False)]
+
+
+def test_start_up_warms_no_voice_on_a_mac_and_logs_no_traceback(loads, monkeypatch, caplog):
+    """A voice loads when its socket opens: start-up preloads no Kokoro, installed or not."""
     from voice import speaker
 
+    monkeypatch.setattr(resources_module, "mlx_runtimes", lambda: True)
     called = []
     monkeypatch.setattr(speaker, "preload", lambda *a: called.append(1))
     monkeypatch.setattr(receipts, "box_status", lambda box_id, layout=None: receipts.Status("ready"))

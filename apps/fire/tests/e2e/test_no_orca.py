@@ -192,6 +192,13 @@ def test_every_layer_works_on_another_app_without_orca(engine):
     assert result.returncode == 0, "layer checks failed (see output above)"
 
 
+def test_the_message_box_keeps_the_cursor_in_every_app(engine):
+    result = subprocess.run(["node", "--max-old-space-size=512", str(HERE / "box_cursor_e2e.mjs"), BASE],
+                            capture_output=True, text=True, timeout=300)
+    print(result.stdout + result.stderr)
+    assert result.returncode == 0, "message box checks failed (see output above)"
+
+
 def test_orca_was_never_asked_anything(engine):
     """Every Orca call stops at the switch (fire_engine/orca_home.py): nothing tried Orca's socket or runtime file."""
     text = engine["log"].read_text(errors="replace")

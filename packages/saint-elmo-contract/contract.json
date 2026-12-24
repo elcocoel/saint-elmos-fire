@@ -149,6 +149,7 @@
       "saint-elmo/origin":    {"on": ["Message"], "def": "OriginMeta"},
       "saint-elmo/turn":      {"on": ["chat/turnStarted"], "def": "TurnMeta"},
       "saint-elmo/pace":      {"on": ["SubscribeParams"], "def": "PaceMeta", "capability": "pace"},
+      "saint-elmo/retry":     {"on": ["SystemNotificationResponsePart"], "def": "RetryMeta"},
       "saint-elmo/agentRef":  {"on": ["SessionSummary"], "def": "AgentRefMeta", "capability": "agentRef"},
       "saint-elmo/check":     {"on": ["SessionSummary"], "def": "CheckMeta"},
       "saint-elmo/continues": {"on": ["SessionSummary"], "def": "ContinuesMeta", "capability": "continue"}

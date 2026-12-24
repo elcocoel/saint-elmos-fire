@@ -51,6 +51,7 @@ import {
   type ComposerSelection,
 } from '@/viewmodels/composer-dictation';
 import { isAtFoot } from '@/shared/web-ui/follow-the-foot';
+import { touchLayout } from '@elmo/ui/client-platform';
 import { drawTentative } from '../../../src/composer-tail';
 import { DictationClaimsContext } from '../../../src/dictation-claims';
 
@@ -385,6 +386,15 @@ export function useComposerController({
     for (const f of files) void uploadFile(f);
   }
 
+  /** Pressing Send takes the cursor out of the field, and the button then goes off with it: back in the field, unless it
+   *  is somewhere else in the window. A phone's keyboard stays as the user has it. */
+  function keepCursor() {
+    const textarea = textareaRef.current;
+    const at = document.activeElement;
+    if (!textarea || touchLayout() || (at && at !== document.body && !textarea.form?.contains(at))) return;
+    textarea.focus({ preventScroll: true });
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const submissionKind = chooseComposerSubmission({
@@ -401,6 +411,7 @@ export function useComposerController({
       steerTarget,
     });
     if (!submissionKind) return;
+    keepCursor();
 
     const content = value;
     const submitted = { value, attachments };

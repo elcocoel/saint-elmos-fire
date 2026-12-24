@@ -68,6 +68,7 @@ from claude_sections import (  # noqa: E402
 from saint_elmo_kit import registry  # noqa: E402
 from saint_elmo_kit.kit_platform import unix_sockets  # noqa: E402
 from saint_elmo_kit.extension import reduce_any  # noqa: E402
+from saint_elmo_kit.retry import retry_part  # noqa: E402
 from saint_elmo_kit.tool_facts import changes_meta, output  # noqa: E402
 from file_changes import done_changes, planned_changes  # noqa: E402
 from transcript import TranscriptReader, epoch, iso, text_of  # noqa: E402
@@ -234,6 +235,16 @@ def describe_tool(name: str, tool_input: dict | None) -> tuple[str, str, str]:
     what = str(what)
     short = what if len(what) <= 300 else what[:297] + "…"
     return display, short or display, f"{past} {short}".strip() if short else past
+
+
+def retry_of(data: dict) -> dict:
+    """Claude Code tries its request again (system/api_retry): its count, and the codes it gives for what failed, worded
+    as Orca words them. With no network it says neither code (``error_status`` null, ``error`` unknown): the count alone."""
+    error, status = data.get("error"), data.get("error_status")
+    named = error.replace("_", " ") if isinstance(error, str) and error != "unknown" else ""
+    codes = " ".join(filter(None, (f"HTTP {status}" if status else "", named)))
+    return retry_part(attempt=data.get("attempt"), limit=data.get("max_retries"), status=status,
+                      cause=f"Last error: {codes}" if codes else None)
 
 
 def result_text(content) -> str:
@@ -1643,6 +1654,9 @@ class ClaudeCodeHome:
         if isinstance(msg, SystemMessage):
             if msg.subtype in ("init", "commands_changed"):
                 observe_catalog(self.host, chat.session, msg.data)
+            elif (msg.subtype == "api_retry" and not msg.data.get("parent_tool_use_id") and chat.turn is not None
+                  and self.state(chat).get("activeTurn")):
+                self._emit(chat, {"type": "chat/responsePart", "turnId": chat.turn.id, "part": retry_of(msg.data)})
             return
         if isinstance(msg, ResultMessage):
             return self._on_result(chat, msg)

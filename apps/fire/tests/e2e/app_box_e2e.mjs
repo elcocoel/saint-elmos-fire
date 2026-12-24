@@ -169,6 +169,74 @@ try {
   }
   console.log('ok files over the box');
 
+  // a photo from the app waits in its box until words carry it, also words heard on the computer
+  {
+    const it = await phone();
+    let feed = null, carried = null;
+    const stages = [];
+    await it.page.routeWebSocket(/\/ws\/view-changes$/, (ws) => { feed = ws; ws.connectToServer(); });
+    await it.page.route(/\/attachments\/stage$/, async (route) => {
+      const says = route.request().postDataJSON(), response = await route.fetch(), answer = await response.json();
+      if (carried) Object.assign(answer, { staged: [], sent: says.paths.filter((path) => path === carried) });
+      stages.push({ says, answer });
+      await route.fulfill({ response, json: answer });
+    });
+    await it.page.reload(); // the feed opens again, through here
+    await it.open(one);
+    await here(it, one);
+    const part = Buffer.alloc(3 * 256 * 1024, 7).toString('base64');
+    const started = performance.now();
+    for (let i = 0; i < 5; i += 1) it.app.say({ word: 'file', id: 'cake', chat: one, name: 'Photo.jpg', type: 'image/jpeg', part, last: i === 4 });
+    const held = () => stages.at(-1)?.answer.staged?.length === 1;
+    await wait(held, () => `the engine has the photo for the next spoken words (${JSON.stringify(stages)})`);
+    console.log(`   a ${(5 * 0.75).toFixed(1)} MB photo: ${Math.round(performance.now() - started)} ms from the app to the engine's hands`);
+    assert.ok(stages.at(-1).says.page, 'the box has a name of its own');
+    assert.equal(await it.page.locator('.fm-attach-strip .fm-chip:not([inert])').count(), 1);
+    [carried] = stages.at(-1).says.paths;
+    feed.send(JSON.stringify({ topic: 'attachments' })); // the computer heard the words, and they took it
+    await wait(async () => await it.page.locator('.fm-attach-strip .fm-chip:not([inert])').count() === 0, 'the photo has left the box');
+    await wait(() => stages.at(-1).says.paths.length === 0, 'and the engine knows');
+    await it.done();
+  }
+  console.log('ok a photo goes with words heard elsewhere');
+
+  // the line drops in the middle of a photo, with a message sent beside it: both go by themselves when it is back
+  {
+    const it = await phone();
+    let down = false, cut = 0;
+    const turns = [];
+    await it.page.route(/\/attachments\/(start|append|commit|abort)$/, async (route) => {
+      if (route.request().url().endsWith('/append')) down ||= cut === 0;
+      if (!down) return route.continue();
+      cut += 1;
+      return route.abort('connectionreset');
+    });
+    await it.page.route(/\/api\/turn$/, async (route) => { turns.push(route.request().postDataJSON()); await route.fulfill({ json: { ok: true } }); });
+    await it.open(one);
+    await here(it, one);
+    const part = Buffer.alloc(3 * 256 * 1024, 7).toString('base64');
+    for (let i = 0; i < 2; i += 1) it.app.say({ word: 'file', id: 'cut', chat: one, name: 'Photo.jpg', type: 'image/jpeg', part, last: i === 1 });
+    await wait(() => cut > 0, 'the line dropped in the middle of the photo');
+    it.app.type('what is this');
+    await same(it, 'words beside the photo');
+    await it.app.press({ word: 'send', doc: it.app.doc.id });
+    await sleep(4000); // past a try of its own
+    assert.equal(turns.length, 0, 'the words wait for their photo');
+    assert.equal(await it.page.getByText("Couldn't attach").count(), 0, 'and nobody is asked for anything');
+    assert.equal(await it.page.locator('.fm-attach-strip .fm-chip--unavailable').count(), 0);
+    down = false;
+    const back = performance.now();
+    await wait(() => turns.length === 1, 'the message went by itself');
+    console.log(`   the line is back: ${Math.round(performance.now() - back)} ms to the photo and its words gone`);
+    assert.equal(turns[0].text, 'what is this');
+    assert.equal(turns[0].attachments?.length, 1, 'with its photo');
+    await sleep(3500);
+    assert.equal(turns.length, 1, 'once');
+    assert.equal(await it.page.locator('.fm-attach-strip .fm-chip:not([inert])').count(), 0);
+    await it.done();
+  }
+  console.log('ok a photo and its words go by themselves once the line is back');
+
   // typing fast, with any wait either way, while a sentence is dictated into the same box
   let crossed = 0;
   for (let seed = 1; seed <= 8; seed++) {

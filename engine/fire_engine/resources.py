@@ -48,6 +48,20 @@ async def run_locked(lock: asyncio.Lock, work: Callable[[], object]):
             raise
 
 
+def _turn_detection() -> None:
+    from voice.vad import EndOfUtteranceDetector, SileroVAD
+
+    SileroVAD()
+    EndOfUtteranceDetector()
+
+
+async def load_turn_detection() -> None:
+    """Load what every voice socket listens with (the VAD and the turn detector), on a thread. The turn detector's
+    library takes seconds to import, once per engine; loaded inside the first socket it held the whole engine, and
+    what the user said meanwhile was lost. Loaded already, this costs nothing; still loading, it waits for that load."""
+    await asyncio.to_thread(_turn_detection)
+
+
 class Resources:
     def __init__(self) -> None:
         self.mlx_lock = asyncio.Lock()
@@ -115,21 +129,21 @@ class Resources:
         self._sibling_warm[key] = asyncio.get_running_loop().create_task(warm(), name=f"fire-warm-{key}")
 
     async def warm(self) -> None:
-        """Warm only what a chat will hear with at start: on a non-Mac, the VAD and the Unified ears. Kokoro loads when a
-        chat actually uses it; a Mac's chosen ears and voice warm when its socket opens."""
+        """Warm only what a chat will hear with at start: the VAD and the turn detector once they are installed, and on
+        a non-Mac the Unified ears. Kokoro loads when a chat actually uses it; a Mac's chosen ears and voice warm when
+        its socket opens."""
         loop = asyncio.get_running_loop()
         self.warm_status["kokoro"] = "idle"
-        if mlx_runtimes():
-            return
         try:
             from fire_engine.boxes.receipts import box_status
 
+            if mlx_runtimes():
+                if (await asyncio.to_thread(box_status, "core")).available:
+                    await load_turn_detection()
+                return
             async with self.mlx_lock:
                 if box_status("core").available:
-                    from voice.vad import SileroVAD, EndOfUtteranceDetector
-
-                    await loop.run_in_executor(None, SileroVAD)
-                    await loop.run_in_executor(None, EndOfUtteranceDetector)
+                    await load_turn_detection()
                 from fire_engine.voice_boxes import library_refusal
 
                 # Linux asks its loader about Unified's library here, off the loop, before anything loads it.

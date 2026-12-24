@@ -84,6 +84,8 @@ def test_fork_makes_a_top_level_worktree_then_the_agent_chat():
     assert answer["worktreeId"] == "repo-1::/work/main-fork" and answer["sessionId"] == "codex_new"
     create = next(params for method, params in rpc.calls if method == "worktree.create")
     assert create["repo"] == "repo-1" and create["baseBranch"] == "main" and create["noParent"] is True
+    # the branch's own setup script: the dialog never asked the user, so Orca is told to leave it
+    assert create["setupDecision"] == "skip"
     assert lifecycle.started == [("repo-1::/work/main-fork", "codex")]
     plain = run(terminal_menu.create_fork(Rpc(), HANDLE, name="n", display_name="d", agent=None, lifecycle=Lifecycle()))
     assert plain["sessionId"] is None  # no agent: the page copies the context, as Orca does

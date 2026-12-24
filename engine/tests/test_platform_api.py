@@ -438,7 +438,10 @@ def test_linux_opens_the_desktops_window_and_a_cancel_is_no_error(linux_picker):
     pick, programs, portal, asked = linux_picker
     programs["zenity"] = (0, "/home/me/my site\n", "Gtk-Message: mapped without a transient parent")
     assert pick() == "/home/me/my site"
-    assert asked == [("zenity", "--file-selection", "--directory", "--filename", "/home/me/")]
+    (*command, name), = asked
+    assert command == ["zenity", "--file-selection", "--directory", "--filename"]
+    # A name that isn't there: zenity opens in /home/me. Given the folder, it opens in /home with that folder selected.
+    assert os.path.dirname(name) == "/home/me" and os.path.basename(name)
     programs["zenity"] = (1, "", "Gtk-WARNING **: Unknown key gtk-modules in settings.ini")
     assert pick() is None and len(asked) == 2
 
@@ -458,6 +461,30 @@ def test_linux_tries_the_next_window_when_one_cannot_open_and_says_so_when_none_
             pick()
     portal[:] = [None]
     assert pick() is None
+
+
+@pytest.mark.parametrize("way", ["zenity", "kdialog", "portal"])
+def test_linux_never_takes_the_whole_home_folder_for_a_choice(linux_picker, monkeypatch, tmp_path, way):
+    """OK with nothing chosen: every Linux window answers the folder it opened in."""
+    _, programs, portal, asked = linux_picker
+    monkeypatch.setattr(dp.Path, "home", lambda: tmp_path)
+    pick = lambda start: asyncio.run(dp.pick_folder(start, "Choose a folder", 1))  # noqa: E731
+
+    def answer(folder):
+        programs.clear()
+        portal[:] = [str(folder)]
+        if way != "portal":
+            programs[way] = (0, f"{folder}\n", "")
+
+    answer(tmp_path)
+    for start in (None, str(tmp_path)):
+        with pytest.raises(dp.PickerFailed, match="^No folder was chosen. For your whole home folder, type its path.$"):
+            pick(start)
+    assert pick(str(tmp_path / "site")) == str(tmp_path)  # gone to from another folder: chosen
+    answer(tmp_path / "site")
+    assert pick(None) == str(tmp_path / "site")
+    answer("/srv/work")
+    assert pick("/srv/work") == "/srv/work"
 
 
 def test_the_portal_is_asked_for_a_folder_and_each_way_it_ends_is_told_apart(monkeypatch):
@@ -507,12 +534,13 @@ def test_the_portal_is_asked_for_a_folder_and_each_way_it_ends_is_told_apart(mon
     assert sent[0].member == "OpenFile" and options["directory"].value is True and options["current_folder"].value == b"/home/me\0"
     assert pick([1, {}]) is None  # cancelled
     assert pick([2, {"uris": Row(value=[])}]) is None  # closed with Escape: Ubuntu 24.04's own answer
+    assert pick([0, {"uris": Row(value=[])}]) is None  # Select in Recent with nothing chosen
     for end in ([3, {}], "refused"):
         with pytest.raises(dp.PickerFailed, match="Type the folder’s path instead"):
             pick(end)
     with pytest.raises(dp.PickerFailed, match="on this computer"):
         pick(chosen("mtp://phone/DCIM"))
-    assert sent.count("closed") == 6
+    assert sent.count("closed") == 7
 
 
 def test_desktop_payload_is_windows_and_linux(system):

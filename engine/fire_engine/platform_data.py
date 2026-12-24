@@ -12,7 +12,8 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from fire_engine.desktop_platform import UnsupportedPlatform, for_system, platform_key
+from fire_engine.desktop_platform import (PLATFORM_KEYS, UnsupportedPlatform, for_system, machine_key, node_platform,
+                                          platform_key)
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "platform_data.json"
@@ -75,6 +76,13 @@ def capture(platform: str | None = None) -> dict:
         return dict(cell(("capture",), platform))
     except (PlatformGap, UnsupportedPlatform):
         return {}
+
+
+def terminal_paste(system: str | None = None) -> dict:
+    """How a message goes into an agent's terminal (``terminalPaste``) on ``system``, as Node names it: where Orca runs,
+    which can be another machine than this one. A system Fire has no build for, or none given, reads this machine's."""
+    named = (machine_key(name, chip) for name in (system, node_platform()) if name for chip in ("arm64", "x86_64"))
+    return cell(("terminalPaste",), next((key for key in named if key in PLATFORM_KEYS), None))
 
 
 def orca_host_switch(platform: str | None = None) -> str | None:

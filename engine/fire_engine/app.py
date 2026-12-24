@@ -55,7 +55,7 @@ from fire_engine import orca_connection
 from fire_engine.orca_rpc import OrcaUnavailable
 from fire_engine.chat_speech import SpeechVoices
 from fire_engine.chat_voices import ChatVoices, UnknownVoice, preview_text_for, voice_catalog
-from fire_engine.resources import Resources
+from fire_engine.resources import Resources, load_turn_detection
 from fire_engine.stacks import (
     DEFAULT, STACKS, catalog, fire_recipe_for, resolve_stack, served_pipeline_catalog, voice_engine_of,
 )
@@ -315,7 +315,7 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
                chat_voices: ChatVoices | None = None, web_dist: Path | None = None, modules=(),
                owns_resources: bool = True, name: str | None = None, lease: MicLease | None = None,
                speech_log=None, heard=None, chatterbox_voices=None, chat_speech=None, surface=None,
-               browser: bool = False, view_changes=None, models=None):
+               browser: bool = False, view_changes=None, models=None, boxes=None):
     """One door's app. ``web_dist``: the page folder (default: Fire's, WEB_DIST). ``modules``: extra
     routes, mounted before the page routes. ``owns_resources=False``: the engine, not this app, warms
     and closes the shared resources. ``name``: the door's name, for the log. ``lease``: the engine's
@@ -326,7 +326,8 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
     door (default: this app's own, beside ``chat_voices``' file). ``chat_speech``: each chat's language and voice
     engine, for the voice picker (``fire_engine.chat_speech``), shared by every door (default: this app's own). ``surface``:
     the engine's relay (``fire_engine.surface``): agents operate the open page, shared by every door (default:
-    this app's own)."""
+    this app's own). ``boxes``: what waits in the message boxes (``fire_engine.voice_staging``), shared by every door
+    (default: this app's own)."""
     lane = lane or ChatLane()
     lease = lease if lease is not None else MicLease()
     door_id = name or "fire"
@@ -458,7 +459,8 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
     # Attachments: Orca's store through the engine, and images and text read back
     # (fire_engine/attachment_routes.py); a local path outside the store only if this chat's history names it.
     from fire_engine import attachment_routes
-    app.state.named_paths = attachment_routes.mount(app, lane, speech_history)
+    app.state.named_paths = attachment_routes.mount(app, lane, speech_history, boxes=boxes, door=door_id,
+                                                        here=lambda: view_changes.here(door_id))
     # Orca's usage meter: its cached rate limits and its refresh (fire_engine/usage_routes.py).
     from fire_engine import usage_routes
     usage_routes.mount(app, lane)
@@ -1546,6 +1548,10 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
             late = LateSend()
             _mark_chosen(resources, chat_speech, conversation_id, requested, stack.id)
             session = await stack.open_session(send_json=late, resources=resources)
+            try:
+                await load_turn_detection()  # a press before the start-up warm is done waits here, off the loop
+            except Exception:  # the pipeline loads the same files next, and says what is wrong with them
+                logger.debug("turn detection did not load ahead of its socket", exc_info=True)
             pipeline = MiniVoicePipeline(
                 _sender(websocket), lane=lane, resources=resources, voice_id=VoiceIdController(send_json=late),
                 conversation_id=conversation_id, stack=stack, stack_session=session, dictation_only=dictation_only,

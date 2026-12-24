@@ -15,6 +15,7 @@ import {
   type VoiceModeOption,
 } from '@/shared/control-dock-widgets';
 import { ResizeHandle, useResizableHeight } from '@/shared/web-ui';
+import { touchLayout } from '@elmo/ui/client-platform';
 import type { AgentView } from '@/lib/domain/types';
 import type { VoiceMode } from '@/lib/voice/audio-session';
 import {
@@ -456,7 +457,9 @@ export function Composer({
               ? DOCK_COPY.queueingPlaceholder
               : `${DOCK_COPY.composerRegionPrefix} ${target.label}`)
           }
-          disabled={sending && !queueing}
+          // Off, a field loses the cursor. A computer's stays on, so the next message can be typed while this one is on
+          // its way (a send that fails puts its words in front); on a phone it puts the keyboard away.
+          disabled={sending && !queueing && touchLayout()}
           textareaRef={textareaRef}
           onValueChange={handleValueChange}
           onSelect={handleComposerSelection}

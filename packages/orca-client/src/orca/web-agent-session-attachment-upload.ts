@@ -7,7 +7,9 @@
 // Changes: Orca's web build sends each call over its paired socket, pinned to the
 // server it started on. Here each call is a POST to this door's engine (engine/fire_engine/attachment_routes.py), which
 // passes it straight to Orca's same four calls; the engine's process is the one server, so no pinning. `signal`
-// lets a removed chip stop its upload (then the engine aborts it in Orca).
+// lets a removed chip stop its upload (then the engine aborts it in Orca). An upload the line cut off (no answer, half an
+// answer, an engine that restarted meanwhile) fails as `AttachmentLineError`, which the same file may be sent again for;
+// a refusal is a plain Error, as before.
 
 /** Orca's limits (agent-session-attachments.ts). */
 export const AGENT_SESSION_ATTACHMENT_MAX_BYTES = 50 * 1024 * 1024;
@@ -41,6 +43,15 @@ export function encodeBase64Bytes(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+/** The line failed, not the file. `reached`: the engine had answered this upload before (else nothing got through). */
+export class AttachmentLineError extends Error {
+  constructor(message: string, readonly reached: boolean) { super(message); }
+}
+/** Orca's words, and this door's, for an upload it no longer holds: the engine or Orca started again, or it lay idle. */
+const UPLOAD_FORGOTTEN = 'Attachment upload was not found';
+/** Orca isn't there yet, or the door's own way to it. */
+const AWAY = new Set([502, 503, 504]);
+
 type AttachmentAppend = { offset: number; contentBase64: string };
 
 // Reads one chunk at a time, so a large file is never held as base64 whole.
@@ -56,15 +67,23 @@ async function* browserFileAppends(file: Blob): AsyncGenerator<AttachmentAppend>
 export type AttachmentUploadOptions = { signal?: AbortSignal; fetchImpl?: typeof fetch };
 
 async function callRoute<T>(sessionId: string, step: string, body: unknown, { signal, fetchImpl = fetch }: AttachmentUploadOptions): Promise<T> {
-  const response = await fetchImpl(`/api/chats/${encodeURIComponent(sessionId)}/attachments/${step}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    ...(signal ? { signal } : {}),
-  });
-  const payload = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string } & T;
-  if (!response.ok || payload.ok === false) throw new Error(payload.error || `Upload ${step} failed (${response.status})`);
-  return payload;
+  const begun = step !== 'start';
+  let response: Response;
+  try {
+    response = await fetchImpl(`/api/chats/${encodeURIComponent(sessionId)}/attachments/${step}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      ...(signal ? { signal } : {}),
+    });
+  } catch (error) {
+    throw new AttachmentLineError(error instanceof Error ? error.message : String(error), begun);
+  }
+  const payload = (await response.json().catch(() => null)) as ({ ok?: boolean; error?: string } & T) | null;
+  if (response.ok && payload && payload.ok !== false) return payload;
+  const reason = payload?.error || `Upload ${step} failed (${response.status})`;
+  if (response.ok && !payload || AWAY.has(response.status) || begun && reason === UPLOAD_FORGOTTEN) throw new AttachmentLineError(reason, true);
+  throw new Error(reason);
 }
 
 /** One file into Orca's store through the engine: start, the appends in byte order, commit; a failure aborts. */
@@ -84,7 +103,8 @@ export async function uploadAgentSessionAttachment(
     return await callRoute<AgentSessionAttachmentUploadCommitResult>(sessionId, 'commit', { uploadId }, options);
   } catch (error) {
     // Abort without the signal: a removed chip still releases its slot in Orca.
-    await callRoute(sessionId, 'abort', { uploadId }, { fetchImpl: options.fetchImpl }).catch(() => {});
+    const aborted = callRoute(sessionId, 'abort', { uploadId }, { fetchImpl: options.fetchImpl }).catch(() => {});
+    if (!(error instanceof AttachmentLineError)) await aborted; // on a lost line it could hang as long as the line does
     throw error;
   }
 }

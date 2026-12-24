@@ -54,6 +54,8 @@ const asked: MediaStreamConstraints[] = [];
 let failures = 0;
 /** While set, getUserMedia waits for it (a slow route switch, a permission prompt). */
 let gate: Promise<void> | null = null;
+/** This many getUserMedia calls report a device change before they answer (iOS: the first press after opening). */
+let changesWhileOpening = 0;
 const deviceWatchers = new Set<() => void>();
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {
   mediaDevices: {
@@ -65,6 +67,7 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {
       }
       const group = defaultGroup;
       if (gate) await gate;
+      if (changesWhileOpening > 0) { changesWhileOpening -= 1; for (const fn of [...deviceWatchers]) fn(); }
       if (failures > 0) {
         failures -= 1;
         throw Object.assign(new Error('device busy'), { name: 'NotReadableError' });
@@ -106,6 +109,7 @@ afterEach(async () => {
   for (let i = 0; i < 10; i += 1) bus.releaseMic();
   failures = 0;
   gate = null;
+  changesWhileOpening = 0;
   worklet = async () => { throw new Error('no worklet here'); };
   defaultGroup = 'built-in';
   hidden = false;
@@ -252,4 +256,71 @@ test('6. an input device asked for is the one opened; one that is gone falls bac
 
   await bus.acquireMic({ speechPipeline: 'x' });
   assert.equal((asked[asked.length - 1].audio as MediaTrackConstraints).deviceId, undefined, 'none asked: the default');
+});
+
+// The first press after opening Fire, on the iPhone. Opening the microphone is itself a device change
+// there: the list of devices grows and the route moves, while that very start is still running. The change found no
+// microphone yet and asked for a rebuild, which held the start's voice pipeline for another one and threw the healthy
+// microphone away. Each reopening moved the route again, so the iPhone went round more than once, deaf meanwhile. Off
+// and on again changed no device, so the second press worked.
+/** The changes a device reports while getUserMedia opens the microphone: `times` openings in a row, then no more. */
+function phoneRoute(times: number) { changesWhileOpening = times; }
+
+for (const [device, changes] of [['iPad', 1], ['iPhone', 3]] as const) {
+  test(`7. the first press opens the microphone once and keeps it (${device}: ${changes} device change(s) while it opens)`, async () => {
+    const before = opened();
+    const pipelines: (string | null)[] = [];
+    const quiet = globalThis.fetch;
+    globalThis.fetch = (async (url: string) => {
+      pipelines.push(new URL(String(url), 'http://fire').searchParams.get('speech_pipeline'));
+      return { ok: false, status: 404, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    try {
+      phoneRoute(changes);
+      await bus.acquireMic({ speechPipeline: 'x' });
+      const first = currentTrack();
+      const heard: number[] = [];
+      const lease = bus.claimMicTarget('chat', (frame) => { heard.push(frame.length); });
+      await pass(10_000);
+      currentContext().processors.at(-1)!.onaudioprocess?.({ inputBuffer: { getChannelData: () => new Float32Array(512) } });
+      bus.releaseMicTarget(lease);
+      assert.deepEqual(pipelines, ['x'], 'one start, on the voice it was asked for');
+      assert.equal(opened(), before + 1, 'one microphone');
+      assert.equal(first.readyState, 'live', 'the one the press opened');
+      assert.equal(heard.length, 1);
+
+      bus.releaseMic();                     // off, and on again: as before
+      await bus.acquireMic({ speechPipeline: 'x' });
+      await pass(10_000);
+      assert.equal(opened(), before + 2, 'the second press opens one too');
+    } finally {
+      globalThis.fetch = quiet;
+    }
+  });
+}
+
+test('7. a first press whose own microphone goes away while it opens still gets a new one, on the same voice', async () => {
+  const before = opened();
+  let once = true;
+  phoneRoute(1);
+  worklet = async () => {
+    if (once) { once = false; currentTrack().endedByPlatform(); }
+    throw new Error('no worklet here');
+  };
+  await bus.acquireMic({ speechPipeline: 'x' });
+  await pass(500);
+  assert.equal(opened(), before + 2);
+  assert.equal(currentTrack().readyState, 'live');
+  await bus.acquireMic({ speechPipeline: 'x' });
+  assert.equal(opened(), before + 2, 'a session that joins on that voice finds it, and opens nothing');
+});
+
+test('7. off while the first press is still opening stays off', async () => {
+  phoneRoute(3);
+  const opening = bus.acquireMic({ speechPipeline: 'x' });
+  await opening;
+  bus.releaseMic();
+  await pass(10_000);
+  assert.equal(bus.isMicRunning(), false);
+  assert.equal(currentTrack().readyState, 'ended');
 });

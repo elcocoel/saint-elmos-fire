@@ -103,6 +103,21 @@ def named_worktree(repo, name) -> dict:
             "noParent": True, "refreshLocalBaseRefOnWorktreeCreate": False}
 
 
+#: What a new worktree's call says about the project's setup script; with none of it Orca's host runs the script a branch
+#: brings, as for a client older than its question (created-worktree-setup-trust.ts).
+SETUP_ANSWERS = ("runHooks", "approvedSetupHash", "approvedSetupHashes")
+#: No script has this hash. The host then leaves the branch's script out and answers with it (``setupTrustMismatch``), for
+#: the user to approve (``worktree.runApprovedSetup``); the user's own script, kept in Orca's settings, still runs.
+NOT_APPROVED = "not-approved"
+
+
+def without_unseen_setup(params: dict) -> dict:
+    """A ``worktree.create`` that runs no script of the branch's the user hasn't approved."""
+    if params.get("setupDecision") in ("run", "skip") or any(params.get(name) for name in SETUP_ANSWERS):
+        return params
+    return {**params, "approvedSetupHash": NOT_APPROVED}
+
+
 async def invoke(rpc, entry: dict, arguments: dict, target: dict | None, *, agent: bool, call_method=None,
                  nest_workspaces: bool | None = None) -> object:
     method = entry["orca"]["method"]
@@ -154,8 +169,10 @@ async def invoke(rpc, entry: dict, arguments: dict, target: dict | None, *, agen
         if set(arguments) != {"enabled"} or not isinstance(arguments["enabled"], bool) or target is None:
             raise CallFailed("Choose an automation and whether it is enabled.", code="invalid_arguments", status=400)
         params = {"id": target["id"], "updates": arguments, "expectedOwner": {"selector": {"kind": "self"}}}
-    if method == "worktree.create" and nest_workspaces is not None:
-        params = {**params, "nestWorkspaces": nest_workspaces}
+    if method == "worktree.create":
+        params = without_unseen_setup(params)
+        if nest_workspaces is not None:
+            params = {**params, "nestWorkspaces": nest_workspaces}
     if call_method is not None:
         value, _ = await call_method(rpc, method, params)
         return value

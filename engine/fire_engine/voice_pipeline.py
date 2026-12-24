@@ -32,6 +32,7 @@ import asyncio
 import logging
 import time
 import uuid
+from contextlib import nullcontext
 from functools import partial
 from typing import Awaitable, Callable
 
@@ -339,7 +340,7 @@ class MiniVoicePipeline:
         self.chat_voices = None
         #: the engine's speech log (``fire_engine.speech_log.SpeechLog``), set by the app; None = no replay identity
         self.speech_log = None
-        #: A7: this door's staged chips (``voice_staging.StagedAttachments``), set by the app; None = words only
+        #: A7: the chips staged for this chat (``voice_staging.StagedAttachments``), set by the app; None = words only
         self.staged_attachments = None
         #: One-word replies held back, per chat (``voice_held.py``): the door's store, set by the app, so a word waits
         #: across the chat's sockets; this socket's own until then.
@@ -959,23 +960,25 @@ class MiniVoicePipeline:
             # A7: words into a running turn take the chips now; any other turn takes them just before its send,
             # after its final words are on the page (an upload still running delays the send, never the words).
             into_turn = not queues and self._selected_here() and self._lane.working
-            staged = await self._staged_for_spoken_turn() if into_turn else []
-            if into_turn and (missing := self._file_missing()):
-                await self._final(input_key, control_text)
-                await self._leave_in_message_box(input_key, control_text, missing)
-                return
-            # the one-word replies waiting in this chat go in front of these words (``voice_held.py``).
-            held = self.held_words.take(self._conversation_id) if into_turn else []
-            spoken = joined_message((words for _, words in held), control_text) if held else control_text
-            steer_notice = await self._deliver_into_the_running_turn(
-                spoken, origin="voice", attachments=staged or None) if into_turn else None
-            if steer_notice is not None:
-                if staged and steer_notice.get("delivered"):
-                    await self._attachments_consumed(staged, input_key)
-                await self._held_joined(input_key, spoken, held)
-                await self._answered(input_key, spoken, steer_notice)
-                return
-            self.held_words.restore(self._conversation_id, held)  # nothing was running after all: they wait on
+            if into_turn:
+                async with self._one_spoken_turn():
+                    staged = await self._staged_for_spoken_turn()
+                    if missing := self._file_missing():
+                        await self._final(input_key, control_text)
+                        await self._leave_in_message_box(input_key, control_text, missing)
+                        return
+                    # the one-word replies waiting in this chat go in front of these words (``voice_held.py``).
+                    held = self.held_words.take(self._conversation_id)
+                    spoken = joined_message((words for _, words in held), control_text) if held else control_text
+                    steer_notice = await self._deliver_into_the_running_turn(
+                        spoken, origin="voice", attachments=staged or None)
+                    if steer_notice is not None:
+                        if staged and steer_notice.get("delivered"):
+                            await self._attachments_consumed(staged, input_key)
+                        await self._held_joined(input_key, spoken, held)
+                        await self._answered(input_key, spoken, steer_notice)
+                        return
+                    self.held_words.restore(self._conversation_id, held)  # nothing was running after all: they wait on
 
         if self._polish_enabled:
             from voice.polisher import apply_processors
@@ -1047,22 +1050,30 @@ class MiniVoicePipeline:
             return
         # THE BOUNDARY IS CROSSED HERE: one agentSession.send into this socket's own chat (the pane it began in).
         # A7: with the chips staged in this chat's composer, as a typed send carries its own.
-        staged = await self._staged_for_spoken_turn()
-        if missing := self._file_missing():
-            await self._leave_in_message_box(input_key, text, missing)
-            return
-        receipt = await self._submit(text, "voice", queue=queues, attachments=staged or None)
-        if receipt.ok and staged:
-            await self._attachments_consumed(staged, input_key)
-        if not receipt.ok and receipt.to_message_box:
-            await self._leave_in_message_box(input_key, text, receipt.error)
-            return
-        if not receipt.ok:
-            # Its row stays, Not sent with Orca's reason, one press from going again (never only a log line).
-            logger.warning("[voice] spoken message not sent (%s): %s", receipt.error, text)
-            await self._resolve(input_key, "unsent", text, reason=str(receipt.error or "Not sent"))
-            return
-        await self._resolve(input_key, "sent", text, queued=bool(receipt.queued))
+        async with self._one_spoken_turn():
+            staged = await self._staged_for_spoken_turn()
+            if missing := self._file_missing():
+                await self._leave_in_message_box(input_key, text, missing)
+                return
+            receipt = await self._submit(text, "voice", queue=queues, attachments=staged or None)
+            if receipt.ok and staged:
+                await self._attachments_consumed(staged, input_key)
+            if not receipt.ok and receipt.to_message_box:
+                await self._leave_in_message_box(input_key, text, receipt.error)
+                return
+            if not receipt.ok:
+                # Its row stays, Not sent with Orca's reason, one press from going again (never only a log line).
+                logger.warning("[voice] spoken message not sent (%s): %s", receipt.error, text)
+                await self._resolve(input_key, "unsent", text, reason=str(receipt.error or "Not sent"))
+                return
+            await self._resolve(input_key, "sent", text, queued=bool(receipt.queued))
+
+    def _one_spoken_turn(self):
+        """This chat's spoken turns go one after another, also when its voice connected anew while one still waits for
+        a file (``voice_staging.py``)."""
+        if self.staged_attachments is None or self._enrolment_only:
+            return nullcontext()
+        return self.staged_attachments.in_turn(self._conversation_id)
 
     async def _staged_for_spoken_turn(self) -> list[str]:
         """A7: the store paths staged for this chat (waiting while some still upload), or none."""

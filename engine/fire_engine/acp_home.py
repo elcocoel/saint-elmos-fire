@@ -28,6 +28,7 @@ from fire_engine.cli_launch import launch
 from fire_engine.fire_folder import fire_folder
 from saint_elmo_kit import registry
 from saint_elmo_kit.host import Host, ROOT, RpcError, INVALID_PARAMS, NOT_FOUND, PERMISSION_DENIED, SESSION_EXISTS
+from saint_elmo_kit.retry import retry_part
 from saint_elmo_kit.tool_facts import changes_meta, output, text_change
 
 
@@ -673,6 +674,17 @@ class AcpHome:
         else:
             turn["responseParts"].append({"kind": "markdown", "id": f"{turn['id']}-reply", "content": text})
 
+    @staticmethod
+    def retry_in(update, text) -> dict | None:
+        """The app tries its request again: the part that says so (saint_elmo_kit/retry.py), else None. ACP has no update
+        for it, so each app says it its own way; an app whose bridge knows its way overrides this. Here OpenCode's, which
+        apps built on it (Kilo) say too: ``opencode/retry``, null once the next try starts."""
+        told = (update.get("_meta") or {}).get("opencode/retry") if update.get("sessionUpdate") == "session_info_update" else None
+        if not isinstance(told, dict):
+            return None
+        error = told.get("error") if isinstance(told.get("error"), dict) else {}
+        return retry_part(error.get("message"), attempt=told.get("attempt"), status=error.get("status"))
+
     def update(self, lane, params):
         chat = self.by_vendor.get((lane.key, params.get("sessionId")))
         update = params.get("update") or {}
@@ -687,7 +699,9 @@ class AcpHome:
         active = self.host.states[chat.channel].get("activeTurn")
         if not active:
             return
-        if kind == "agent_message_chunk" and isinstance(text, str):
+        if retry := self.retry_in(update, text):
+            self.emit(chat, "responsePart", active["id"], part=retry)
+        elif kind == "agent_message_chunk" and isinstance(text, str):
             part_id = active["id"] + "-reply"
             if any(part.get("id") == part_id for part in active["responseParts"]):
                 self.emit(chat, "delta", active["id"], partId=part_id, content=text)

@@ -2,6 +2,7 @@
 // session a wire adapter: the engine's `attachments_consumed` takes those files out of that chat's draft and goes no
 // further; every other frame passes through as it was. The host's stager (voice-staging.ts) posts each change.
 // The harness is queue-vm.test.mts's (a fake fetch, EventSource and AudioSession), copied.
+import { register } from 'node:module';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
@@ -174,16 +175,17 @@ test('voice: the wire adapter takes the consumed chips out of the chat\'s draft 
 });
 
 test('voice: the stager posts what the focused chat holds, once per change', async () => {
-  const { stageChips, stageUrl, stagedKey } = await import('../src/voice-staging.ts');
+  const { boxId, stageChips, stageUrl, stagedKey } = await import('../src/voice-staging.ts');
   const posted: { url: string; body: unknown }[] = [];
   const fake = (async (url: string, init?: RequestInit) => {
     posted.push({ url, body: JSON.parse(String(init?.body)) });
     return new Response('{"ok":true}', { status: 200 });
   }) as typeof fetch;
   assert.equal(stageUrl('codex_1'), '/api/chats/codex_1/attachments/stage');
-  assert.equal(await stageChips('codex_1', { paths: [SHOT.path], pending: 1 }, fake), true);
-  assert.deepEqual(posted, [{ url: '/api/chats/codex_1/attachments/stage', body: { paths: [SHOT.path], pending: 1 } }]);
-  assert.equal(await stageChips('codex_1', { paths: [], pending: 0 }, (async () => { throw new Error('down'); }) as typeof fetch), false);
+  assert.deepEqual(await stageChips('codex_1', { paths: [SHOT.path], pending: 1 }, fake), []);
+  assert.deepEqual(posted, [{ url: '/api/chats/codex_1/attachments/stage', body: { paths: [SHOT.path], pending: 1, page: boxId() } }]);
+  assert.ok(boxId(), 'the page has a name, the same one after a reload');
+  assert.equal(await stageChips('codex_1', { paths: [], pending: 0 }, (async () => { throw new Error('down'); }) as typeof fetch), null);
   assert.notEqual(stagedKey({ paths: [SHOT.path], pending: 1 }), stagedKey({ paths: [SHOT.path], pending: 0 }));
   assert.equal(stagedKey({ paths: [SHOT.path, NOTES.path], pending: 0 }), stagedKey({ paths: [SHOT.path, NOTES.path], pending: 0 }));
 });
@@ -203,11 +205,117 @@ test('voice: the stager posts only once the chips have settled, never the in-bet
   await act(async () => { renderer.update(createElement(Stager, { paths: [SHOT.path], pending: 0 })); });
   await act(async () => { renderer.update(createElement(Stager, { paths: [SHOT.path, NOTES.path], pending: 0 })); });
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
-  const stages = calls.filter((c) => c.url.endsWith('/attachments/stage')).map((c) => c.body);
+  const stages = calls.filter((c) => c.url.endsWith('/attachments/stage')).map((c) => ({ paths: c.body?.paths, pending: c.body?.pending }));
   assert.deepEqual(stages, [{ paths: [SHOT.path], pending: 1 }, { paths: [SHOT.path, NOTES.path], pending: 0 }]);
   renderer.unmount();
 });
 
+
+test('voice: words heard on another device clear the picture here, and a post that was lost is said again', async () => {
+  const { fakeViewFeed } = await import('../../ui/test/view-feed.fixture.ts');
+  const { useVoiceStaging } = await import('../src/voice-staging.ts');
+  const scope = globalThis as Record<string, unknown>;
+  const before = { WebSocket: scope.WebSocket, location: scope.location };
+  scope.location = { ...(before.location as object), href: `${ORIGIN}/` };
+  const feed = fakeViewFeed(scope);
+  const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 40)); });
+  const stages = () => calls.filter((c) => c.url.endsWith('/attachments/stage')).length;
+  let reply: { status: number; body: unknown } = { status: 502, body: {} };
+  calls.length = 0;
+  respond = () => reply;
+  const gone: string[] = [];
+  function Stager({ paths }: { paths: string[] }) {
+    useVoiceStaging(TEST, paths, 0, 0, 10, (path) => gone.push(path));
+    return null;
+  }
+  let renderer!: TestRenderer.ReactTestRenderer;
+  try {
+    await act(async () => { renderer = TestRenderer.create(createElement(Stager, { paths: [SHOT.path] })); });
+    await settle();
+    const lost = stages();
+    reply = { status: 200, body: { ok: true, staged: [SHOT.path], sent: [] } };
+    await act(async () => { feed.emit('attachments'); }); // what a reconnect says too
+    await settle();
+    assert.equal(stages(), lost + 1, 'the engine hears what the box holds');
+    assert.deepEqual(gone, []);
+    reply = { status: 200, body: { ok: true, staged: [], sent: [SHOT.path] } };
+    await act(async () => { feed.emit('attachments'); });
+    await settle();
+    assert.deepEqual(gone, [SHOT.path]);
+    await act(async () => { renderer.update(createElement(Stager, { paths: [] })); });
+    await settle();
+    const quiet = stages();
+    await act(async () => { feed.emit('attachments'); });
+    await settle();
+    assert.equal(stages(), quiet, 'an empty box asks nothing');
+    assert.equal(feed.count(), 0);
+  } finally {
+    await act(async () => { renderer.unmount(); });
+    Object.assign(scope, before);
+  }
+});
+
+test('voice: a post the lost line swallowed goes again by itself, until one arrives', async () => {
+  const { useVoiceStaging } = await import('../src/voice-staging.ts');
+  let arrives = false;
+  calls.length = 0;
+  respond = () => (arrives ? { status: 200, body: { ok: true, staged: [], sent: [] } } : { status: 503, body: {} });
+  function Stager({ paths }: { paths: string[] }) {
+    useVoiceStaging(TEST, paths, 0, 0, 5, undefined, 20);
+    return null;
+  }
+  const settle = (ms = 70) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+  const stages = () => calls.filter((c) => c.url.endsWith('/attachments/stage'));
+  let renderer!: TestRenderer.ReactTestRenderer;
+  await act(async () => { renderer = TestRenderer.create(createElement(Stager, { paths: [SHOT.path] })); });
+  await settle();
+  // The picture is taken out while the line is down: the engine must hear that too, or it goes with the next words.
+  await act(async () => { renderer.update(createElement(Stager, { paths: [] })); });
+  await settle();
+  assert.ok(stages().length > 2);
+  arrives = true;
+  await settle();
+  const told = stages().length;
+  assert.deepEqual(stages().at(-1)?.body?.paths, []);
+  await settle();
+  assert.equal(stages().length, told, 'then it is quiet');
+  arrives = false;
+  await act(async () => { renderer.update(createElement(Stager, { paths: [NOTES.path] })); });
+  await settle(12);
+  await act(async () => { renderer.unmount(); });
+  const left = stages().length;
+  await settle();
+  assert.equal(stages().length, left, 'a box that is gone says nothing');
+});
+
+test('typed words beside a photo the line cut off go by themselves, once, with it', async () => {
+  // The composer module brings stylesheets; here they are empty modules.
+  register('data:text/javascript,' + encodeURIComponent(
+    "export async function load(url, context, next) { return url.endsWith('.css') ? { format: 'module', source: 'export default {};', shortCircuit: true } : next(url, context); }"));
+  const { attachFiles } = await import('../src/ComposerAttachments.tsx');
+  const { clearNativeChatPendingAttachmentsForTests } =
+    await import('../src/orca/components/native-chat/attachments/chips/native-chat-pending-attachment-cache.ts');
+  clearNativeChatPendingAttachmentsForTests();
+  let down = true;
+  const renderer = await mount((call) => {
+    if (call.url === '/api/turn') return { status: 200, body: { ok: true } };
+    if (!/attachments\/(start|append|commit|abort)$/.test(call.url)) return undefined;
+    return down ? { status: 503, body: { ok: false } } : { status: 200, body: { ok: true, uploadId: 'u', path: SHOT.path, name: SHOT.name } };
+  });
+  await chooseTestChat([], true);
+  const said: string[] = [];
+  attachFiles(TEST, [{ blob: new Blob(['pixels']), name: SHOT.name, preview: null }], vm.addDraftAttachment, (text) => said.push(text));
+  let sent: boolean | null = null;
+  await act(async () => { void vm.sendMessage('what is this').then((ok) => { sent = ok; }); await new Promise((resolve) => setTimeout(resolve, 60)); });
+  const turns = () => calls.filter((c) => c.url === '/api/turn');
+  assert.deepEqual([sent, turns().length, said], [null, 0, []], 'the words wait with their photo');
+  down = false;
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 3_300)); }); // the page's own next try
+  assert.equal(sent, true);
+  assert.deepEqual(turns().map((c) => [c.body?.text, c.body?.attachments]), [['what is this', [SHOT.path]]]);
+  assert.deepEqual(vm.selectedDraft.attachments, [], 'and the photo is not left behind to go again');
+  await act(async () => { renderer.unmount(); });
+});
 
 test('a file that failed to upload holds the typed send and the Cmd/Ctrl+Enter one; the words stay', async () => {
   const { addNativeChatPendingAttachment, clearNativeChatPendingAttachmentsForTests, failNativeChatPendingAttachment, removeNativeChatPendingAttachment } =

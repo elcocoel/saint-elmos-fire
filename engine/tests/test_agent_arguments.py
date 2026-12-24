@@ -13,6 +13,7 @@ from fire_engine.app import create_app
 from fire_engine.homes.routes import OrcaOnly
 from fire_engine.lane import ChatLane
 from fire_engine.orca_chat import OrcaChat
+from fire_engine.orca_world import NOT_APPROVED, without_unseen_setup
 from fire_engine.surface import SurfaceRelay
 from test_orca_world_admin import ScratchFrames
 from test_world_routes import BASE, ORIGIN, PORT
@@ -126,6 +127,24 @@ def test_an_agents_new_worktree_runs_no_setup_script_and_the_users_is_asked_as_b
     rpc.calls.clear()
     assert _press(client, "worktree.create", REPO, {"name": "one"})["ok"]
     assert "setupDecision" not in _heard(rpc, "worktree.create")[0]
+
+
+@pytest.mark.parametrize("said", [{}, {"setupDecision": "inherit"}])
+def test_the_users_worktree_never_runs_a_branchs_script_nobody_approved(fire, said):
+    """Orca runs the branch's shared script when a create says nothing. With a hash that matches no script it leaves
+    that script out and answers with it, for the user to approve."""
+    client, rpc = fire
+    for action, target, more in (("worktree.create", REPO, {}), ("workspaces.create", REPO, {})):
+        rpc.calls.clear()
+        _press(client, action, target, {"name": "one", **more, **said})
+        [params] = _heard(rpc, "worktree.create")
+        assert params["approvedSetupHash"] == NOT_APPROVED, (action, params)
+
+
+@pytest.mark.parametrize("said", [{"setupDecision": "run"}, {"setupDecision": "skip"}, {"approvedSetupHash": "a1b2"},
+                                  {"approvedSetupHashes": ["a1b2"]}, {"runHooks": True}])
+def test_what_the_user_answered_about_the_script_goes_as_said(said):
+    assert without_unseen_setup({"repo": "r", **said}) == {"repo": "r", **said}
 
 
 def test_the_file_route_itself_holds_it(fire):

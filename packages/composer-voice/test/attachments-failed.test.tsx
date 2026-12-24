@@ -38,7 +38,7 @@ let sentBytes: string[] = [];
 (globalThis as Record<string, unknown>).fetch = async (url: string, init?: RequestInit) => {
   const step = String(url).split('/').at(-1)!;
   const body = JSON.parse(String(init?.body ?? '{}'));
-  if (down && step === 'start') return new Response(JSON.stringify({ ok: false, error: 'Orca is not answering' }), { status: 502 });
+  if (down && step === 'start') return new Response(JSON.stringify({ ok: false, error: 'Orca is not answering' }), { status: 422 });
   if (step === 'append') sentBytes.push(atob(body.contentBase64));
   return new Response(JSON.stringify({ ok: true, uploadId: 'u', path: `/store/${body.name ?? 'shot.png'}`, name: 'shot.png' }), { status: 200 });
 };

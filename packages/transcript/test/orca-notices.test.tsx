@@ -526,6 +526,20 @@ test('retry copy uses the provider’s reason without the HTTP diagnostic prefix
 });
 
 
+test('retry copy says what the app waits for, in its own words', () => {
+  const retrying = (words: string, retry: object) => noticeOfItem(status({
+    text: words, tone: 'warning', failure: { kind: 'providerRetrying', app: 'Codex', detail: { text: words, audience: 'person' }, retry },
+  }))?.text;
+  const cause = 'Connection failed: error sending request';
+  assert.equal(retrying('Reconnecting... waiting for network', { cause }), 'Codex is retrying. Waiting for network.');
+  assert.equal(retrying('Reconnecting... 2/5', { cause }), 'Codex is retrying (2/5). Connection failed: error sending request.');
+  assert.equal(retrying('Unable to connect. Is the address right?', { attempt: 2 }), 'Codex is retrying (2). Unable to connect. Is the address right?');
+  assert.equal(noticeOfItem(status({ text: 'Retrying.', tone: 'warning',
+    failure: { kind: 'providerRetrying', app: 'Claude Code', retry: { attempt: 3, maxRetries: 10 } } }))?.text,
+  'Claude Code is retrying (3/10).');
+});
+
+
 test('a saved Crew card keeps the message prose and drops the routing payload', () => {
   const mail = item({
     kind: 'message',

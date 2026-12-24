@@ -8,6 +8,7 @@ import logging
 import os
 import subprocess
 from pathlib import Path
+import re
 import sys
 from uuid import UUID
 
@@ -19,10 +20,15 @@ from fire_engine.acp_home import AcpHome, main
 from fire_engine.homes.supervisor import split_chat_id
 from fire_engine.store_watch import store_changes
 from saint_elmo_kit.host import INVALID_PARAMS, RpcError
+from saint_elmo_kit.retry import retry_part
 from diff import changes, file_diff
 from timeline import local_activity, read_session_metrics, task_groups, timeline_page, timeline_tool_detail
 from world import (NativeError, THEMES, context_metrics, inventory, journal_children, local_session_metadata,
                    native_inventory, row, setting_scopes, usage_metrics)
+
+
+#: What Copilot puts in its reply, as a chunk of its own, when it tries its request again.
+RETRY_SAID = re.compile(r"Info: (?P<error>[^\n]+?)\.? Retrying\.\.\.")
 
 
 class CopilotHome(AcpHome):
@@ -42,6 +48,11 @@ class CopilotHome(AcpHome):
         host.requests["x-saint-elmo/tasks"] = self.task_output
         host.requests["x-saint-elmo/timeline"] = self.timeline
         host.requests["x-saint-elmo/toolDetail"] = self.tool_detail
+
+    @staticmethod
+    def retry_in(update, text):
+        said = RETRY_SAID.fullmatch(text) if text and update.get("sessionUpdate") == "agent_message_chunk" else None
+        return retry_part(said["error"]) if said else None
 
     async def register_mcp(self, _connection, params):
         try:

@@ -2,7 +2,7 @@
 
 AGENTS.md: what differs between platforms is data, with an entry for every platform or the reason there is none.
 engine/fire_engine/platform_data.json holds it: each voice box's recipe, each environment's lock and words, the layers'
-locks, the mic's capture switches. For every item and every platform in desktop_platform.PLATFORM_KEYS it needs a
+locks, the mic's capture switches, the wait between a paste and Enter in a terminal. For every item and every platform in desktop_platform.PLATFORM_KEYS it needs a
 cell: its data, or {"reason": code} with the code in "reasons". This reports, one line each:
 
 * a platform left out or added (an item without a cell, a cell for a platform Fire doesn't build for);
@@ -28,6 +28,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 # The capture switches the page's getUserMedia request takes from /api/intake-config.
 CAPTURE_SWITCHES = ("echo_cancellation", "noise_suppression", "auto_gain")
+# How a message goes into an agent's terminal: what terminal_agents.send reads, and each value's type.
+TERMINAL_PASTE = {"settleMs": int, "bytesPerMs": int, "keyReaderMsPerCharacter": int, "returnsForNewlines": bool}
 
 
 def _load(repo: Path):
@@ -428,6 +430,17 @@ class Check:
                     or not all(isinstance(cell[k], bool) for k in CAPTURE_SWITCHES):
                 self.fault(f"{where}: needs exactly {list(CAPTURE_SWITCHES)}, each true or false")
 
+    def terminal_paste(self) -> None:
+        """How a message goes into an agent's terminal (terminal_agents.send): Orca's numbers for each system."""
+        for platform, cell in self.cells("terminalPaste", self.data.get("terminalPaste")).items():
+            where = f"terminalPaste.{platform}"
+            if self.is_gap(where, cell):
+                self.fault(f"{where}: a message is typed on every system, so it needs its numbers, not a reason")
+            elif not isinstance(cell, dict) or {k: type(v) for k, v in cell.items()} != TERMINAL_PASTE \
+                    or cell["bytesPerMs"] < 1 or cell["settleMs"] < 0 or cell["keyReaderMsPerCharacter"] < 0:
+                self.fault(f"{where}: needs exactly {list(TERMINAL_PASTE)}: whole numbers of 0 or more (bytesPerMs 1 or "
+                           "more) and true or false")
+
     def run(self) -> list[str]:
         self.top()
         has = self.runtimes()
@@ -438,6 +451,7 @@ class Check:
         self.orca_host()
         self.gpu_reading()
         self.capture()
+        self.terminal_paste()
         self.updates()
         self.uv()
         self.finish()

@@ -11,6 +11,8 @@
 // native-chat-image-reattach.ts): the wait answers 'failed' at once and tells the chat's composer why (onNativeChatSendHeld).
 // A failed upload keeps its chip here too, marked `failed`, with what starts it again (`retryNativeChatPendingAttachment`),
 // so nothing pasted is lost; it isn't waited for, and holds every send until it uploads or is removed.
+// An upload the line cut off stays pending (`nativeChatAttachmentAwaitsLine`): a waiting send waits on, past its bound,
+// and the bound counts again from when the line is back. So does one whose page was asleep (a locked phone).
 import { useCallback, useSyncExternalStore } from 'react';
 import type { NativeChatComposerImageAttachment } from './native-chat-image-attachment';
 import { nativeChatSendHoldReason } from './native-chat-image-reattach';
@@ -21,6 +23,8 @@ const listeners = new Map<string, Set<() => void>>();
 const aborts = new Map<string, AbortController>();
 /** What uploads a failed chip's file again, by chip. */
 const retries = new Map<string, () => AbortController>();
+/** The pending chips whose upload waits for the line, by chip. */
+const offline = new Set<string>();
 const waiters = new Map<string, Set<() => void>>();
 const failures = new Map<string, number>();
 /** Every file each chat's uploads stored, in order (what a waiting send takes with it). */
@@ -98,6 +102,7 @@ export function settleNativeChatPendingAttachment(
   const chip = current.find((c) => c.id === id && c.pending);
   if (!chip) return false;
   const stored = { path, name: chip.pendingName ?? chip.name ?? path.split('/').at(-1) ?? path };
+  offline.delete(id);
   settle(stored);
   const log = settledLog.get(scopeKey) ?? [];
   log.push(stored);
@@ -107,9 +112,16 @@ export function settleNativeChatPendingAttachment(
   return true;
 }
 
+/** The upload of this pending chip waits for the line (`waits`), or goes on again. */
+export function nativeChatAttachmentAwaitsLine(id: string, waits: boolean): void {
+  if (waits) offline.add(id);
+  else offline.delete(id);
+}
+
 /** The upload failed (the host says why). With `retry` the chip stays, marked failed; without, it goes. */
 export function failNativeChatPendingAttachment(scopeKey: string, id: string, retry?: () => AbortController): void {
   aborts.delete(id);
+  offline.delete(id);
   failures.set(scopeKey, (failures.get(scopeKey) ?? 0) + 1);
   const current = nativeChatPendingAttachmentSnapshot(scopeKey);
   if (retry && current.some((c) => c.id === id)) {
@@ -135,6 +147,7 @@ export function removeNativeChatPendingAttachment(scopeKey: string, id: string):
   const taken = current.find((c) => c.id === id && unstored(c));
   if (!taken) return false;
   retries.delete(id);
+  offline.delete(id);
   aborts.get(id)?.abort();
   aborts.delete(id);
   writePending(scopeKey, trimSettled(current.filter((c) => c !== taken)));
@@ -189,12 +202,25 @@ export function waitForPending(scopeKey: string, timeoutMs: number): Promise<Pen
       const settled = (settledLog.get(scopeKey) ?? []).slice(loggedBefore);
       resolve({ state: (failures.get(scopeKey) ?? 0) > failedBefore ? 'failed' : 'settled', settled });
     };
-    const timer = setTimeout(() => { waiters.get(scopeKey)?.delete(done); resolve({ state: 'timeout', settled: [] }); }, timeoutMs);
+    let timer: ReturnType<typeof setTimeout>;
+    const bound = () => {
+      const due = Date.now() + timeoutMs;
+      timer = setTimeout(() => {
+        const slept = Date.now() - due > SLEPT_MS;
+        if (slept || nativeChatPendingAttachmentSnapshot(scopeKey).some((chip) => offline.has(chip.id))) { bound(); return; }
+        waiters.get(scopeKey)?.delete(done);
+        resolve({ state: 'timeout', settled: [] });
+      }, timeoutMs);
+    };
+    bound();
     const set = waiters.get(scopeKey) ?? new Set();
     set.add(done);
     waiters.set(scopeKey, set);
   });
 }
+
+/** A timer this late means the page was asleep, not that the upload was slow. */
+const SLEPT_MS = 5_000;
 
 const heldListeners = new Set<(scopeKey: string, reason: string) => void>();
 
@@ -211,6 +237,7 @@ export function clearNativeChatPendingAttachmentsForTests(): void {
   aborts.clear();
   retries.clear();
   waiters.clear();
+  offline.clear();
   failures.clear();
   settledLog.clear();
 }

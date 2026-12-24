@@ -31,6 +31,7 @@ from fire_engine.store_watch import store_changes
 from saint_elmo_kit import registry
 from saint_elmo_kit.kit_platform import unix_sockets
 from saint_elmo_kit.host import INVALID_PARAMS, RpcError
+from saint_elmo_kit.retry import retry_part
 from saint_elmo_kit.tool_facts import output
 
 from connections.pi import mcp as pi_mcp
@@ -549,6 +550,9 @@ class PiHome(AcpHome):
                     if message.get("role") == "assistant":
                         error = (message.get("errorMessage") or "Pi could not finish the turn.") \
                             if message.get("stopReason") == "error" else None
+                elif kind == "auto_retry_start":
+                    self.emit(chat, "responsePart", turn, part=retry_part(
+                        event.get("errorMessage"), attempt=event.get("attempt"), limit=event.get("maxAttempts")))
                 elif kind == "tool_execution_start":
                     name = event["toolName"]
                     tool = f"pi-tool:{event['toolCallId']}"

@@ -134,6 +134,17 @@
       "required": ["agent", "id"],
       "properties": {"agent": {"$ref": "#/$defs/AgentId"}, "id": {"type": "string", "minLength": 1}, "key": {"type": "string", "description": "Which id: Orca's providerSession.key (session_id, conversation_id), or the app's own name for its id (threadId, chatId, …)"}}
     },
+    "RetryMeta": {
+      "description": "_meta[\"saint-elmo/retry\"] on a systemNotification part of the running turn: the app tries its request again (no network, a busy service). The page shows it as the chat's retry notice; the part's content is the same in words. Only for an app that reports it.",
+      "type": "object",
+      "properties": {
+        "words": {"type": "string", "description": "What the app says about it, in its own words."},
+        "attempt": {"type": "integer", "minimum": 1},
+        "maxRetries": {"type": "integer", "minimum": 1},
+        "status": {"type": "integer", "minimum": 1, "description": "The HTTP status that failed."},
+        "cause": {"type": "string", "description": "What failed, where the app says that apart from its words."}
+      }
+    },
     "CheckMeta": {"const": true, "description": "_meta[\"saint-elmo/check\"] on a test chat's SessionSummary (the bridge's own, for its self-test): Fire leaves it out of the panel."},
     "QueueFollowUpsConfig": {"type": "boolean", "description": "Root config property saint-elmo/queueFollowUps (RootState.config.values): the home's own setting, do words sent while a turn runs wait as a queued card (Orca: nativeChatQueueFollowUps, on unless explicitly off)."},
 

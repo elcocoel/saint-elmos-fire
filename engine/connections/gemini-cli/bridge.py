@@ -6,6 +6,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -24,6 +25,7 @@ from fire_engine.homes.supervisor import chat_id
 from gemini_sections import advertised_commands, auth_method, checkpoints, hooks, memory_sources, text_file, mcp_servers, model_choices, planned_tasks, readings, recorded_tools, skills
 from gemini_inventory import EXTENSION_NAME, agents, extensions, usage_groups
 from saint_elmo_kit.host import INVALID_PARAMS, RpcError
+from saint_elmo_kit.retry import retry_part
 from store import Store, stamp, uuid
 from fire_engine.store_watch import store_changes
 from gemini_settings import app_form, config_value, native_workspace_settings, permissions, remembered_model, save_model, settings_files, system_paths, workspace_directories
@@ -36,6 +38,10 @@ PROFILE = {"world": 1, "userWritesOnly": True, "sections": SECTIONS, "dialect": 
 
 def row(kind, identity, /, **fields):
     return {"kind": kind, "id": identity, "fields": fields}
+
+
+#: What Gemini CLI says as a thought when it tries its request again (handleRetryAttempt in its ACP session).
+RETRY_SAID = re.compile(r"\[Retry (?P<attempt>\d+)/(?P<limit>\d+)\] (?P<error>.+)\. Retrying in \d+s\.\.\.", re.DOTALL)
 
 
 class GeminiHome(AcpHome):
@@ -190,6 +196,11 @@ class GeminiHome(AcpHome):
                 self.native_commands.pop(next(iter(self.native_commands)))
             return
         super().update(lane, params)
+
+    @staticmethod
+    def retry_in(update, text):
+        said = RETRY_SAID.fullmatch(text) if text and update.get("sessionUpdate") == "agent_thought_chunk" else None
+        return retry_part(said["error"], attempt=int(said["attempt"]), limit=int(said["limit"])) if said else None
 
     def _replay_chunk(self, chat, kind, text):
         if not text.lstrip().startswith(("<session_context>", "<hook_context>")):

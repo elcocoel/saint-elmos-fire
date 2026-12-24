@@ -60,6 +60,8 @@ async def _ask(start):
             return None     # open is refused at the call
         if code:
             raise OSError(f"the portal ended with {code}")
+        if not fields["uris"].value:
+            return None  # Select pressed in Recent, with nothing chosen
         uri = urlsplit(fields["uris"].value[0])
         if uri.scheme != "file" or uri.netloc not in ("", "localhost"):
             raise PickerFailed("Choose a folder on this computer.")

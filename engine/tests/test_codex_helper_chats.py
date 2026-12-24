@@ -122,6 +122,32 @@ def test_codex_lists_the_users_chats_and_none_of_its_helpers(root):  # noqa: F81
     asyncio.run(asyncio.wait_for(run(), 120))
 
 
+def test_the_users_chats_wait_for_no_batch_of_helpers(root):  # noqa: F811
+    """Codex lists the newest first, a hundred at a time, its helpers among them. On a slow machine only the new chat showed,
+    and the older ones came after ten batches of guardian reviews."""
+    threads = Threads(root)
+    mine = {"Plan the tour", "Write to the landlord", "Help me name my new boat"}
+    threads.begin("Plan the tour")
+    threads.begin("Write to the landlord", at=1, source="cli")
+    for n in range(1000):
+        threads.begin(f"Guardian review {n}", at=n + 2, source={"subAgent": {"other": "guardian"}}, said={"source": {"subagent": {"other": "guardian"}}})
+    threads.begin("Help me name my new boat", at=5000)
+    library = Library(root, shipped=_shipped("codex", _program(root, "codex", "fake_codex.py")))
+    assert library.connect("codex")[0] == 200
+    _with_env(root, "codex", HOME=str(root), FAKE_CODEX_THREADS=str(threads.file), FAKE_CODEX_ONE_BATCH="1")
+    homes = Homes(root, root / "engine-state", tick_s=0.05)
+
+    async def run():
+        await homes.start()
+        try:
+            await _until(lambda: "Help me name my new boat" in _titles(homes), 30, "the newest chat")
+            await _until(lambda: set(_titles(homes)) == mine, 5, "the older ones, with the second batch of helpers still on its way")
+        finally:
+            await homes.close()
+
+    asyncio.run(asyncio.wait_for(run(), 60))
+
+
 def test_a_helper_leaves_the_rows_with_its_chat():
     def left(*rows):
         tree = {"projects": [{"workspaces": [{"chats": [{"sessionId": key, **({"under": under} if under else {})} for key, under in rows]}]}]}

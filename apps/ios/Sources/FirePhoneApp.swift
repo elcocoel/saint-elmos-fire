@@ -101,7 +101,7 @@ struct Root: View {
 final class Phone: ObservableObject {
     static let shared = Phone()
 
-    @Published private(set) var pairing: Pairing? = Vault.pairing
+    @Published private(set) var pairing: Pairing?
     /// The pairing screen's one line; nil shows the default.
     @Published var pairLine: String?
     @Published private(set) var pairingInFlight = false
@@ -116,7 +116,10 @@ final class Phone: ObservableObject {
     private var updateChecked: Date?
     private var updateDeclined: Int?
 
-    private init() { updateShortcut() }
+    init(pairing: Pairing? = Vault.pairing) {
+        self.pairing = pairing
+        updateShortcut()
+    }
 
     /// On coming to the front, at most every 30 minutes: the manifest's build against this app's own.
     func checkForUpdate() {

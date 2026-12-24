@@ -1,5 +1,5 @@
 {
- "about": "Per-platform data, one entry for every platform or the reason there is none (AGENTS.md, Mac, Windows and Linux move together). tools/release/check_platform_data.py rejects a missing entry, an unknown or empty reason, a path that points nowhere and a platform left out. platforms: desktop = the Windows and Linux builds (the desktop overlay recipes, locks under locks/desktop/<platform>/, a recipe digest that holds its lock). boxes: each voice box's recipe file (its environment is the recipe's own venv; pins: native programs the box runs, from apps/desktop/scripts/native-pins.json; blocked: why it can't start here). runtimes: each environment's lock (cuda: the lock for a machine with an NVIDIA driver new enough, from desktop_gpu.PROFILES) and the words the receipt uses. layers: the libraries that come later (uvArgs: what uv pip install is given besides the lock; on Windows and Linux Voice ID's torch is the CPU build, from PyTorch's own index). installers: how setup installs an app: scripts = how a vendor's own script is run on each platform (its suffix, the ACP table's family for its address, the command, {script} and {execution-policy} filled by setup); apps = each offered app's cell per platform: kind script (url, or \"acp\": the ACP table's own address) or desktop (the release asset to pick, how to open it), offered: false with a reason where setup doesn't offer it, mb = its measured size where it was measured. source (an app's extra table): a machine Fire ships no build for but runs from source, filed under desktop_platform.machine_key (an Intel Mac keeps Orca's x64 release asset). orcaHost: whether Fire keeps Orca's headless server on the user's profile and hands it to Orca's app when Fire opens the app (keeps: headless), or why not. gpuReading: the GPU readers machine_readings.GpuReader tries on a platform, first that this machine has (mactop; pdh = Windows' own counters, any vendor; nvml = NVIDIA's library; drm = the Linux kernel's per-program figures and AMD's sysfs), and none: the reason it gives when none of them reads here. capture: what the page asks the browser's audio processing for when it opens the mic (/api/intake-config): the Mac's window captures through Apple's voice processing, the Windows and Linux windows through Chromium's, whose auto gain lifts the room's voices in the user's pauses, so there it is off. updates: how Settings › Updates finds each app it lists (connected_updates._discover), per platform: found = app (the desktop app or the copy it carries, through Applications or the platform layer), command (a command on the search path) or hermes (Hermes's own Node folder); or the reason it isn't there. engine/tests/test_connected_updates.py finds each one in a made-up install for every system.",
+ "about": "Per-platform data, one entry for every platform or the reason there is none (AGENTS.md, Mac, Windows and Linux move together). tools/release/check_platform_data.py rejects a missing entry, an unknown or empty reason, a path that points nowhere and a platform left out. platforms: desktop = the Windows and Linux builds (the desktop overlay recipes, locks under locks/desktop/<platform>/, a recipe digest that holds its lock). boxes: each voice box's recipe file (its environment is the recipe's own venv; pins: native programs the box runs, from apps/desktop/scripts/native-pins.json; blocked: why it can't start here). runtimes: each environment's lock (cuda: the lock for a machine with an NVIDIA driver new enough, from desktop_gpu.PROFILES) and the words the receipt uses. layers: the libraries that come later (uvArgs: what uv pip install is given besides the lock; on Windows and Linux Voice ID's torch is the CPU build, from PyTorch's own index). installers: how setup installs an app: scripts = how a vendor's own script is run on each platform (its suffix, the ACP table's family for its address, the command, {script} and {execution-policy} filled by setup); apps = each offered app's cell per platform: kind script (url, or \"acp\": the ACP table's own address) or desktop (the release asset to pick, how to open it), offered: false with a reason where setup doesn't offer it, mb = its measured size where it was measured. source (an app's extra table): a machine Fire ships no build for but runs from source, filed under desktop_platform.machine_key (an Intel Mac keeps Orca's x64 release asset). orcaHost: whether Fire keeps Orca's headless server on the user's profile and hands it to Orca's app when Fire opens the app (keeps: headless), or why not. gpuReading: the GPU readers machine_readings.GpuReader tries on a platform, first that this machine has (mactop; pdh = Windows' own counters, any vendor; nvml = NVIDIA's library; drm = the Linux kernel's per-program figures and AMD's sysfs), and none: the reason it gives when none of them reads here. capture: what the page asks the browser's audio processing for when it opens the mic (/api/intake-config): the Mac's window captures through Apple's voice processing, the Windows and Linux windows through Chromium's, whose auto gain lifts the room's voices in the user's pauses, so there it is off. terminalPaste: how a message goes into an agent's terminal on the system Orca runs on (terminal_agents.send), in Orca's own numbers: how long after the paste Enter waits (settleMs, plus a millisecond for every bytesPerMs, plus keyReaderMsPerCharacter for an agent that reads a paste as keys), and whether its line breaks go as returns. updates: how Settings › Updates finds each app it lists (connected_updates._discover), per platform: found = app (the desktop app or the copy it carries, through Applications or the platform layer), command (a command on the search path) or hermes (Hermes's own Node folder); or the reason it isn't there. engine/tests/test_connected_updates.py finds each one in a made-up install for every system.",
  "platforms": {
   "mac-arm64": {
    "desktop": false
@@ -652,6 +652,32 @@
    "echo_cancellation": true,
    "noise_suppression": true,
    "auto_gain": false
+  }
+ },
+ "terminalPaste": {
+  "mac-arm64": {
+   "settleMs": 50,
+   "bytesPerMs": 4096,
+   "keyReaderMsPerCharacter": 0,
+   "returnsForNewlines": false
+  },
+  "win-x64": {
+   "settleMs": 500,
+   "bytesPerMs": 64,
+   "keyReaderMsPerCharacter": 3,
+   "returnsForNewlines": true
+  },
+  "linux-x64": {
+   "settleMs": 50,
+   "bytesPerMs": 4096,
+   "keyReaderMsPerCharacter": 0,
+   "returnsForNewlines": false
+  },
+  "linux-arm64": {
+   "settleMs": 50,
+   "bytesPerMs": 4096,
+   "keyReaderMsPerCharacter": 0,
+   "returnsForNewlines": false
   }
  },
  "updates": {

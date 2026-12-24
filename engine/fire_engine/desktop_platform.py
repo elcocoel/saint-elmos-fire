@@ -1091,6 +1091,7 @@ class PickerFailed(Exception):
 
 #: Said in the dialog, over its folder field.
 NO_PICKER = "The folder window didn’t open. Type the folder’s path instead."
+HOME_NOT_PICKED = "No folder was chosen. For your whole home folder, type its path."
 
 
 async def pick_folder(start, prompt, timeout):
@@ -1098,7 +1099,13 @@ async def pick_folder(start, prompt, timeout):
     when ``timeout`` seconds pass). PickerFailed says why no window opened."""
     refuse_opening("a folder picker")
     if sys.platform != "darwin":
-        return await folder_dialog(start)
+        chosen = await folder_dialog(start)
+        # Linux's windows answer the folder they opened in when OK is pressed with nothing chosen.
+        home = os.path.realpath(Path.home())
+        if (sys.platform != "win32" and chosen and os.path.realpath(chosen) == home
+                and os.path.realpath(start or home) == home):
+            raise PickerFailed(HOME_NOT_PICKED)
+        return chosen
     import asyncio
     text = lambda value: value.replace("\\", "\\\\").replace('"', '\\"')
     where = f' default location (POSIX file "{text(start)}")' if start else ""
@@ -1173,8 +1180,10 @@ async def folder_dialog(start):
                   "[Console]::WriteLine($p.SelectedPath)}")
         commands = [["powershell.exe","-NoProfile","-STA","-NonInteractive","-Command",script]]
     else:
+        # zenity opens in the parent of a folder it is given, with that folder selected. Given a name that isn't there, it
+        # opens in the folder itself with nothing selected.
         commands = [command for command in (
-            ["zenity","--file-selection","--directory","--filename",start + "/"],
+            ["zenity","--file-selection","--directory","--filename",os.path.join(start, f"new-{os.urandom(8).hex()}")],
             ["kdialog","--getexistingdirectory",start]) if shutil.which(command[0])]
     for command in commands:
         try:

@@ -35,8 +35,9 @@ Local links (``file_links.py``, mounted from here): ``GET /api/chats/{chat}/file
 
 A spoken turn carries the composer's chips (A7, ``voice_staging.py``):
 
-* ``POST /api/chats/{chat}/attachments/stage`` ``{paths, pending}`` → ``{staged}``: what this door's composer holds
-  for the chat (store paths only) and how many are still uploading; the next spoken turn into it takes them.
+* ``POST /api/chats/{chat}/attachments/stage`` ``{paths, pending, failed, page}`` → ``{staged, sent}``: what this page's
+  composer holds for the chat (stored files only) and how many are still uploading; the next spoken turn into it takes
+  them. ``sent``: those of them a spoken turn has carried already, for the page to clear.
 
 Every door is 127.0.0.1 only, behind Fire's Host/Origin guard (POSTs need this door's Origin). Images are
 sent with ``Cross-Origin-Resource-Policy: same-origin`` and a sandboxing CSP, so no other site can embed
@@ -49,6 +50,8 @@ import asyncio
 import base64
 import binascii
 import time
+from collections.abc import Callable
+from functools import partial
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
@@ -60,7 +63,7 @@ from fire_engine.lane import ChatLane, ChatNotAllowed
 from fire_engine.named_paths import NamedPaths, clean, clean_ref, resolve_ref, workspace_folder
 from fire_engine.orca_chat import OrcaCallError
 from fire_engine.orca_rpc import OrcaUnavailable
-from fire_engine.voice_staging import StagedAttachments
+from fire_engine.voice_staging import Boxes, StagedAttachments
 
 OUTSIDE = "That chat is outside FIRE_ALLOWED_CHATS."
 NOT_FOUND = "Attachment upload was not found"  # Orca's own words for an upload it doesn't hold
@@ -94,11 +97,13 @@ def _int(value, *, low: int = 0, high: int | None = None) -> int | None:
     return value
 
 
-def mount(app: FastAPI, lane: ChatLane, history) -> NamedPaths:
-    """Mount the routes; ``history``: the door's whole-history reader (``speech_replay.ChatHistory``)."""
+def mount(app: FastAPI, lane: ChatLane, history, *, boxes: Boxes | None = None, door: str = "fire",
+          here: Callable[[], bool] = lambda: True) -> NamedPaths:
+    """Mount the routes; ``history``: the door's whole-history reader (``speech_replay.ChatHistory``); ``boxes``: every
+    door's message boxes (``voice_staging.py``); ``here``: is a page of this door connected?"""
     named = NamedPaths(history)
-    # A7: this door's staged chips per chat; the door's voice pipeline takes them for a spoken turn.
-    staged = StagedAttachments()
+    # A7: the staged chips per chat; the voice pipeline that hears a spoken turn into the chat takes them.
+    staged = StagedAttachments(boxes, door, here)
     app.state.staged_attachments = staged
     uploads: dict[str, tuple[str, float]] = {}  # uploadId -> (chat, last touched)
 
@@ -351,7 +356,11 @@ if (parent !== window) {
             return _error("A staged set needs its paths.", 400)
         pending = _int(body.get("pending")) if body.get("pending") is not None else 0
         failed = _int(body.get("failed")) if body.get("failed") is not None else 0
-        return {"ok": True, "staged": staged.stage(chat, paths, pending or 0, failed or 0)}
+        page = body.get("page") if isinstance(body.get("page"), str) else ""
+        app = app_of(chat)
+        kept = staged.stage(chat, paths, pending or 0, failed or 0, page=page[:64],
+                            stored=partial(app.is_stored, chat) if app else att.is_store_path)
+        return {"ok": True, "staged": kept, "sent": staged.gone(chat, page[:64])}
 
     # Local links: where a chat's file link points, and Orca's ways to open it (file_links.py).
     file_links.mount(app, lane, named, refused)

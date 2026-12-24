@@ -147,6 +147,11 @@ for line in sys.stdin:
             update(args["sessionId"], "agent_message_chunk", content={"type": "text", "text": "mode:" + modes.get(args["sessionId"], "build")})
             send(id=msg["id"], result={"stopReason": "end_turn"})
             continue
+        if os.getenv("FAKE_ACP_NETWORK"):  # no network until this file is there: what the app says meanwhile
+            for patch in json.loads(os.environ["FAKE_ACP_RETRIES"]):
+                update(args["sessionId"], patch.pop("sessionUpdate"), **patch)
+            while not os.path.exists(os.environ["FAKE_ACP_NETWORK"]):
+                time.sleep(0.05)
         if args["prompt"][0].get("text") == "take your time":  # nothing at all before the first word
             time.sleep(4)
         if args["prompt"][0].get("text") == "think first":  # reasoning before the reply, as Hermes sends it

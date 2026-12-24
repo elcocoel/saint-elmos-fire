@@ -11,7 +11,7 @@ import pytest
 
 from conftest import THROWAWAY, run
 from fire_engine.orca_chat import SendReceipt
-from fire_engine.voice_staging import StagedAttachments
+from fire_engine.voice_staging import Boxes, StagedAttachments
 from test_attachment_routes import ORIGIN, OTHER, UID, AttachChat, served, store  # noqa: F401 (fixtures)
 from test_pipeline import Harness
 from test_voice_origin import OTHER as SPOKEN, Origin
@@ -50,14 +50,69 @@ def test_a_spoken_turn_waits_for_pending_uploads_then_takes_them(store):
     assert bounded == [shot]
 
 
+def test_the_wait_for_an_upload_counts_only_while_the_page_is_there(store, monkeypatch):
+    """A phone that lost its signal, or was locked: its photo goes up by itself once it is back."""
+    shot = f"{store}/{UID}/shot.png"
+    monkeypatch.setattr("fire_engine.voice_staging.AWAY_POLL_S", 0.01, raising=False)
+
+    async def scenario():
+        there = False
+        staged = StagedAttachments(here=lambda: there)
+        staged.stage(THROWAWAY, [], pending=1)
+        waiting = asyncio.create_task(staged.take(THROWAWAY, wait_s=0.1))
+        await asyncio.sleep(0.3)
+        away = waiting.done()
+        there = True
+        await asyncio.sleep(0.04)
+        staged.stage(THROWAWAY, [shot], pending=0)
+        taken = await waiting
+        staged.stage(THROWAWAY, [shot], pending=1)
+        return away, taken, await asyncio.wait_for(staged.take(THROWAWAY, wait_s=0.1), 2)
+
+    away, taken, bounded = run(scenario())
+    assert away is False and taken == [shot]
+    assert bounded == [shot], "with the page there the bound is what it was"
+
+
 def test_the_stage_route(served, store):
     client, chat, lane = served
     shot = f"{store}/{UID}/shot.png"
     ok = client.post(f"/api/chats/{THROWAWAY}/attachments/stage", json={"paths": [shot, "/etc/hosts"], "pending": 2}, headers=ORIGIN)
-    assert ok.status_code == 200 and ok.json() == {"ok": True, "staged": [shot]}
+    assert ok.status_code == 200 and ok.json() == {"ok": True, "staged": [shot], "sent": []}
     assert client.post(f"/api/chats/{OTHER}/attachments/stage", json={"paths": []}, headers=ORIGIN).status_code == 403
     assert client.post(f"/api/chats/{THROWAWAY}/attachments/stage", json={"paths": "x"}, headers=ORIGIN).status_code == 400
     assert client.post(f"/api/chats/{THROWAWAY}/attachments/stage", json={"paths": []}).status_code == 403, "a POST needs this door's Origin"
+
+
+def test_a_box_is_told_what_has_gone_until_it_lets_go_and_a_rewind_may_bring_it_back(store):
+    shot = f"{store}/{UID}/shot.png"
+    told = []
+    boxes = Boxes(on_gone=told.append)
+    phone, mac = StagedAttachments(boxes, "phone"), StagedAttachments(boxes, "fire")
+    phone.stage(THROWAWAY, [shot], page="iphone")
+    assert mac.staged(THROWAWAY) == ([shot], 0)
+    mac.consumed(THROWAWAY, [shot])
+    assert told == ["phone"]
+    for _ in range(2):  # the answer can be lost on its way: it is said until the box no longer holds it
+        assert phone.stage(THROWAWAY, [shot], page="iphone") == [] and phone.gone(THROWAWAY, "iphone") == [shot]
+    assert mac.staged(THROWAWAY) == ([], 0)
+    phone.stage(THROWAWAY, [], page="iphone")
+    assert boxes.by_chat == {}, "an empty box is not kept"
+    phone.stage(THROWAWAY, [shot], page="iphone")  # a rewind puts the message's picture back
+    assert mac.staged(THROWAWAY) == ([shot], 0) and phone.gone(THROWAWAY, "iphone") == []
+
+
+def test_a_picture_in_another_apps_chat_is_staged_as_its_own_store_has_it(served, monkeypatch):
+    client, _, lane = served
+
+    class Layers:
+        names_home = staticmethod(lambda chat: chat == THROWAWAY)
+        is_stored = staticmethod(lambda chat, path: path == "/its/own/store/shot.png")
+
+    monkeypatch.setattr(lane, "layers", Layers(), raising=False)
+    answer = client.post(f"/api/chats/{THROWAWAY}/attachments/stage", headers=ORIGIN,
+                         json={"paths": ["/its/own/store/shot.png", "/etc/hosts"], "pending": 0})
+    assert answer.json()["staged"] == ["/its/own/store/shot.png"]
 
 
 def _consumed(h):
@@ -198,7 +253,7 @@ def test_spoken_words_never_go_without_a_file_that_did_not_upload(store, queues)
 def test_the_stage_route_takes_the_failed_count(served):  # noqa: F811
     client, *_ = served
     assert client.post(f"/api/chats/{THROWAWAY}/attachments/stage", json={"paths": [], "pending": 0, "failed": 1},
-                       headers=ORIGIN).json() == {"ok": True, "staged": []}
+                       headers=ORIGIN).json() == {"ok": True, "staged": [], "sent": []}
 
 
 class Impatient(StagedAttachments):

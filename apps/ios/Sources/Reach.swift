@@ -219,7 +219,7 @@ final class Reach {
             while !Task.isCancelled {
                 guard let self else { return }
                 await self.round()
-                if self.state == .revoked { return }
+                if Task.isCancelled || self.state == .revoked { return }
                 let pause: TimeInterval
                 if self.state.connected {
                     pause = self.timing.connected
@@ -237,6 +237,8 @@ final class Reach {
         loop?.cancel()
         loop = nil
         wakeUp()
+        // Nothing is known until the next start's first round, which then says what it finds, the same route too.
+        state = .searching
     }
 
     private func rest(_ seconds: TimeInterval) async {
@@ -373,7 +375,8 @@ final class Reach {
 
     private func publish(_ tally: Tally, relay: Route?, routes: [Route]) {
         // A round still out when the network went away doesn't speak for the network now.
-        guard path.satisfied else { return }
+        // Nor does one that was stopped.
+        guard path.satisfied, !Task.isCancelled else { return }
         verified = tally.found + (tally.relayOK ? relay.map { [$0] } ?? [] : [])
         book.set(verified: verified, fallback: fallback(routes))
         if let first = verified.first { state = .connected(first) }
@@ -381,6 +384,7 @@ final class Reach {
 
     /// The end of a round: the routes that verified, or what the person is told.
     private func settle(_ tally: Tally, relay: Route?, routes: [Route]) async {
+        guard !Task.isCancelled else { return }
         guard path.satisfied else {
             if !tally.revoked { return }
             verified = []
@@ -398,7 +402,9 @@ final class Reach {
         if tally.newKey {
             state = .newKey
         } else if case .relay(let url) = relay, tally.relayFailure == .unreachable {
-            switch await relayStatus.status(of: url) {
+            let status = await relayStatus.status(of: url)
+            guard !Task.isCancelled else { return }
+            switch status {
             case 530: state = .asleep
             case 502: state = .fireClosed
             default: state = .cantReach

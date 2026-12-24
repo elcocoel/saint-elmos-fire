@@ -30,6 +30,7 @@ from fire_engine.orca_chat import ChatInfo, OptionRefused, OrcaCallError, SendRe
 from fire_engine.orca_rpc import OrcaUnavailable
 from saint_elmo_kit.helper_chats import is_helper
 from saint_elmo_kit.plain_error import plain_error
+from saint_elmo_kit.retry import RETRY
 from saint_elmo_kit.tool_facts import CHANGES, FILES_MAX, OUTPUT_CUT
 
 logger = logging.getLogger(__name__)
@@ -323,7 +324,7 @@ class HomesChat:
         if home is None:
             return await self._orca.history(session_id, limit)
         _, state = await self._chat_state(home, session)
-        return page_of(state, limit, tool_details=self._tool_details(home))
+        return page_of(state, limit, tool_details=self._tool_details(home), app=home.name)
 
     @staticmethod
     def _tool_details(home):
@@ -801,7 +802,18 @@ class HomesChat:
         return {"ok": True, "key": f"default:{key}", "value": value, "options": await self.chat_options(session_id)}
 
 
-def page_of(state: dict, limit: int = 30, *, tool_details: bool = False) -> dict:
+def _retry_body(part: dict, app: str | None) -> dict:
+    """A bridge's retry (saint_elmo_kit/retry.py) as the status item Orca writes for one, so the chat panel shows the
+    notice it has for it; ``app`` is the name it says."""
+    said = str(part.get("content") or "")
+    facts = dict(part["_meta"][RETRY])
+    words = facts.pop("words", None)
+    return {"kind": "status", "type": "text", "text": said, "tone": "warning", "failure": {
+        "kind": "providerRetrying", **({"app": app} if app else {}), **({"detail": {"text": words, "audience": "person"}} if words else {}),
+        **({"retry": facts} if facts else {})}}
+
+
+def page_of(state: dict, limit: int = 30, *, tool_details: bool = False, app: str | None = None) -> dict:
     """A contract chat's state as the history page the lane diffs (Orca's item shapes), newest ``limit`` items."""
     items: list[dict] = []
     actionable: list[str] = []
@@ -831,8 +843,18 @@ def page_of(state: dict, limit: int = 30, *, tool_details: bool = False) -> dict
         native_item = (message.get("_meta") or {}).get("saint-elmo/nativeItemId")
         items.append({"itemId": native_item or f"{turn_id}:{role}", "turnScope": scope, "observedAt": started,
                       "body": {"kind": "message", "role": role, "blocks": [{"type": "text", "text": str(message.get("text") or "")}]}})
-        for part in turn.get("responseParts") or []:
+        retry = None  # the row of the retries going on: one row says the latest, until the app does something else
+        for number, part in enumerate(turn.get("responseParts") or []):
             kind = part.get("kind")
+            if kind == "systemNotification" and isinstance((part.get("_meta") or {}).get(RETRY), dict):
+                if not running:  # over: the turn's own end says how it went
+                    continue
+                if retry is None:
+                    retry = {"itemId": f"{turn_id}:retry-{number}", "turnScope": scope, "observedAt": started}
+                    items.append(retry)
+                retry["body"] = _retry_body(part, app)
+                continue
+            retry = None
             if kind == "markdown":
                 meta = part.get("_meta") or {}
                 items.append({"itemId": f"{turn_id}:{part.get('id')}", "turnScope": scope, "observedAt": started,

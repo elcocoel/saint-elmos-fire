@@ -16,7 +16,10 @@
 //     host CSS; Fire's dormant `+`, menu and uploader stay off (`hasUploadLane` false).
 //   - A7: a spoken turn carries the chips. The focused chat's chips (stored paths, and how many still
 //     upload) are staged with this door's engine after every change (voice-staging.ts); the engine's
-//     `attachments_consumed` clears them from the draft (the VM's wire adapter, modification 14).
+//     `attachments_consumed` clears them from the draft (the VM's wire adapter, modification 14), and the stage's own
+//     answer does when the words were heard on another device.
+//   - An upload the line cut off goes up again by itself when the line is back (upload-again.ts); its chip stays the
+//     uploading one, and the words waiting for it go then.
 //   - A failed upload keeps its chip, with Retry and ×; while one is there no send, typed or spoken, goes without it.
 //   - A9: a reload brings the draft's files back (draft-keeper.ts). A file Orca's store no longer holds is
 //     Orca's dashed chip in its place (native-chat-image-reattach.ts); × removes it; while one is there a send is held
@@ -31,7 +34,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import { SemanticIcon } from '@/shared/control-dock-widgets/SemanticIcon';
 import { chatImageUrl } from '@elmo/orca-client/attachments-api';
-import { agentSessionPastedImageName, agentSessionPastedTextName, uploadAgentSessionAttachment } from '@elmo/orca-client/orca/web-agent-session-attachment-upload';
+import { agentSessionPastedImageName, agentSessionPastedTextName } from '@elmo/orca-client/orca/web-agent-session-attachment-upload';
 import { useOrcaComposer } from '@elmo/orca-client/orca-live';
 import { NativeChatTextAttachmentPreview } from '@elmo/transcript/orca/components/native-chat/media/text/NativeChatTextAttachmentPreview';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
@@ -41,6 +44,7 @@ import {
   addNativeChatPendingAttachment,
   failedUploads,
   failNativeChatPendingAttachment,
+  nativeChatAttachmentAwaitsLine,
   nativeChatImageRow,
   onNativeChatSendHeld,
   removeNativeChatPendingAttachment,
@@ -61,7 +65,8 @@ import {
 } from './orca/components/native-chat/attachments/intake/native-chat-attachment-notices';
 import { clipboardAttachmentPayload, clipboardImageAsPng } from './orca/components/native-chat/attachments/paste/native-chat-clipboard-payload';
 import { nativeChatTextPaste } from './orca/components/native-chat/paste/native-chat-long-paste';
-import { useVoiceStaging } from './voice-staging';
+import { STAGE_SETTLE_MS, useVoiceStaging } from './voice-staging';
+import { uploadUntilStored } from './upload-again';
 import { ConvertOfferCard } from './ConvertOfferCard';
 import { convertOffered, dismissConversion, offerConversion, useOfferedFiles, withdrawConversion } from './attachment-convert';
 import { homeOfId, useOffers } from '@elmo/orca-client/offers';
@@ -155,7 +160,7 @@ export function attachFiles(
     const upload = (): AbortController => {
       const abort = new AbortController();
       void Promise.resolve(file.blob)
-        .then((blob) => uploadAgentSessionAttachment(sessionId, blob, file.name, { signal: abort.signal }))
+        .then((blob) => uploadUntilStored(sessionId, blob, file.name, abort.signal, (waits) => nativeChatAttachmentAwaitsLine(id, waits)))
         .then((stored) => {
           settleNativeChatPendingAttachment(sessionId, id, stored.path, (settled) => {
             onSettled(sessionId, { path: stored.path, name: settled.name });
@@ -220,7 +225,8 @@ export function ComposerAttachments({
   const staged = sessionId !== null && row.length > 0;
   // A7: what the next spoken turn into this chat carries.
   const stagedPaths = useMemo(() => attachments.map((file) => file.path), [attachments]);
-  useVoiceStaging(sessionId, stagedPaths, pending.filter((chip) => chip.pending).length, sessionId ? failedUploads(sessionId) : 0);
+  useVoiceStaging(sessionId, stagedPaths, pending.filter((chip) => chip.pending).length, sessionId ? failedUploads(sessionId) : 0,
+    STAGE_SETTLE_MS, onRemove);
 
   // Find Fire's slot and form, and follow Fire's composer if it re-creates its markup.
   const attach = useCallback(() => {

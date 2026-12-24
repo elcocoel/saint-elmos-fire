@@ -92,6 +92,14 @@ def test_the_command_line_fails_a_catalog_with_a_hole(tmp_path):
     assert done.returncode == 1 and "boxes.kokoro: no entry for linux-arm64" in done.stdout
 
 
+def test_the_wait_before_enter_has_its_numbers_on_every_platform():
+    assert tuple(real()["terminalPaste"]) == PLATFORMS
+    for platform in PLATFORMS:
+        assert said(faults(lambda d, p=platform: d["terminalPaste"].pop(p)), "terminalPaste", platform)
+        assert said(faults(lambda d, p=platform: d["terminalPaste"][p].update(bytesPerMs=0)), f"terminalPaste.{platform}")
+        assert said(faults(lambda d, p=platform: d["terminalPaste"][p].pop("settleMs")), f"terminalPaste.{platform}")
+
+
 # ── recipes ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 

@@ -124,7 +124,9 @@ async def launch_handoff(rpc, terminal: str, agent: str, prompt: str, lifecycle,
 async def create_fork(rpc, terminal: str, *, name: str, display_name: str, agent: str | None, lifecycle) -> dict:
     """startAgentSessionFork: a top-level worktree from the source's branch (getUsableForkBase refuses the floating
     workspace, a branchless, archived or bare one and a folder project), then the agent's chat in it. The page puts the
-    fork prompt in the new chat's composer as a draft, as Orca's launch delivers it ('draft')."""
+    fork prompt in the new chat's composer as a draft, as Orca's launch delivers it ('draft'). The project's setup script
+    stays out: Orca asks the user about the forked branch's script first (confirmWorkspaceSetupDecision), Fire's dialog
+    doesn't, and a create that says nothing runs it ('inherit')."""
     worktree_id, _tab_row = await _tab(rpc, terminal)
     worktree = await _worktree(rpc, worktree_id)
     if worktree is None:
@@ -137,7 +139,7 @@ async def create_fork(rpc, terminal: str, *, name: str, display_name: str, agent
         raise LifecycleRefused("This workspace cannot be forked into a git worktree.")
     created = await _call(rpc, "worktree.create", {
         "repo": worktree["repoId"], "name": name, "baseBranch": branch, "displayName": display_name,
-        "displayNameKind": "user", "noParent": True, "activate": False,
+        "displayNameKind": "user", "noParent": True, "activate": False, "setupDecision": "skip",
     }, timeout_s=120.0)
     fork = created.get("worktree") or {}
     fork_id = fork.get("id")

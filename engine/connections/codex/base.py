@@ -271,6 +271,8 @@ class Bridge:
                     # what fills the window and how large it is, in the shared names (homes/chat.py _context_of)
                     room={k:v for k,v in {"contextTokens":u.get("totalTokens"),"contextWindow":told.get("modelContextWindow")}.items() if v is not None}
                     emit({"type":"chat/usage","usage":{"inputTokens":u.get("inputTokens",0),"outputTokens":u.get("outputTokens",0),"cacheReadTokens":u.get("cachedInputTokens",0),"model":self.app.configs[live.chat.id]["model"],"_meta":{**told,**room}}})
+                elif "retry" in event:
+                    emit({"type": "chat/responsePart", "part": event["retry"]})
                 elif "text" in event:
                     if part is None or (event.get("partId") and part != event["partId"]):
                         part = event.get("partId") or f"{turn_id}-text-{uuid.uuid4().hex[:6]}"
