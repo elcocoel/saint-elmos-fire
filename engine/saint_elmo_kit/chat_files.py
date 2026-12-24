@@ -19,6 +19,8 @@ from saint_elmo_kit.chat_list import BATCH, LOOK_S, matches
 
 #: How many files' names are in memory at a time.
 KEPT = 1000
+#: How many of the newest are looked in for words before the rest, which come in the disk's order for as long as there is time.
+FIRST_LOOKED_IN = 10_000
 #: How much of a file is looked at for words.
 LOOKED_AT = 1024 * 1024
 
@@ -99,7 +101,7 @@ class NewestFiles:
     def _with(self, words, read, title, limit):
         until = monotonic() + LOOK_S - 0.5
         plain = [word.encode() for word in words.casefold().split() if word.isascii() and word.isalnum()]
-        newest = heapq.nlargest(KEPT, self.walk())
+        newest = heapq.nlargest(FIRST_LOOKED_IN, self.walk())
         found, first = [], {path for _, path in newest}
 
         def look(when, path):
@@ -119,7 +121,7 @@ class NewestFiles:
             if len(found) >= limit or monotonic() > until:
                 break
         else:
-            for when, path in () if len(newest) < KEPT else self.walk():
+            for when, path in () if len(newest) < FIRST_LOOKED_IN else self.walk():
                 if path not in first:
                     look(when, path)
                     if monotonic() > until:
