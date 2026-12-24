@@ -242,7 +242,7 @@ def test_any_number_of_chats(root, app, listed, few, monkeypatch):  # noqa: F811
         out["further_s"], at = round(time.monotonic() - at, 2), time.monotonic()
         assert deeper < 1000
         await layers.look_further(app, many_chats.title(5000)[:16])
-        await _until(lambda: 5000 in _old(homes, app), 10, "one found by its words")
+        await _until(lambda: 5000 in _old(homes, app), LIMIT, "one found by its words")
         out["found_s"], at = round(time.monotonic() - at, 2), time.monotonic()
         link = homes.connected(app).link
         like = next(r for r, s in link.sessions.items() if str(s.get("title")).startswith("Oldchat000005000"))

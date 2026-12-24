@@ -14,6 +14,7 @@ import os
 import re
 import secrets
 import signal
+import socketserver
 import sys
 import threading
 import time
@@ -446,6 +447,9 @@ class Listening(ThreadingHTTPServer):
     #: How many may wait to be let in: the real server holds a hundred and more. Python's own 5 turns the sixth away, and
     #: Fire asks six things at once for a new chat.
     request_queue_size = 128
+    #: Python's own looks its address's name up before it listens. Where that lookup is slow, Fire gives the server up first;
+    #: nothing here reads the name.
+    server_bind = socketserver.TCPServer.server_bind
 
 
 def serve(args, recording, home, cwd):
