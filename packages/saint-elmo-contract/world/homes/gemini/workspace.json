@@ -24,6 +24,6 @@
     "unavailable": "Gemini CLI could not load workspace directories.",
     "loading": "Loading workspace directories…",
     "noRoot": "No Gemini CLI workspace selected.",
-    "actionFailed": "Gemini CLI could not complete the action."
+    "actionFailed": "{app} could not complete the action."
   }
 }

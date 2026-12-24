@@ -71,6 +71,7 @@ from fastapi.responses import JSONResponse
 
 from fire_engine import desktop_platform
 from fire_engine import qr
+from fire_engine.paired_device import PairedDevice, is_iphone, paired_device
 from fire_engine.phone_bonjour import Advertiser
 from fire_engine.phone_cert import DoorCert, write_private
 from fire_engine.streams import GUARD
@@ -346,8 +347,10 @@ class PhoneDoor:
 
     def __init__(self, folder: Path, build_app: Callable[[], Any] | None = None, *,
                  settings: PhoneSettings | None = None, name: str | None = None,
-                 clock: Callable[[], float] = time.time, changed: Callable[[], None] = lambda: None) -> None:
+                 clock: Callable[[], float] = time.time, changed: Callable[[], None] = lambda: None,
+                 removed: Callable[[str], None] = lambda device_id: None) -> None:
         self.changed = changed
+        self.removed = removed
         self.folder = Path(folder)
         self.build_app = build_app
         self.settings = settings or PhoneSettings()
@@ -435,6 +438,7 @@ class PhoneDoor:
             return False
         self._save_devices()
         self._drop(device_id)
+        self.removed(device_id)
         logger.info("phone: removed %s", device["name"])
         return True
 
@@ -943,7 +947,11 @@ class PhoneGuard:
             return await self._refuse(scope, receive, send, "path", status=404)
         if scope["type"] == "websocket":  # the stream socket runs each of its streams through this guard again
             scope = {**scope, GUARD: self}
-        await self._run(device["id"], scope, receive, send)
+        asking = paired_device.set(PairedDevice(device["id"], is_iphone(device["name"], headers.get("user-agent", ""))))
+        try:
+            await self._run(device["id"], scope, receive, send)
+        finally:
+            paired_device.reset(asking)
 
     def _session(self, device: dict) -> dict:
         """The Mac's routes, for the phone to keep: its LAN addresses now and its relay."""

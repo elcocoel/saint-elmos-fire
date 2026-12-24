@@ -33,6 +33,7 @@ from pathlib import Path
 from fire_engine.homes.supervisor import ID, Homes, _folder, chat_id, split_chat_id
 from fire_engine.orca_chat import OrcaCallError
 from saint_elmo_kit.ahp_reducers import IS_ARCHIVED
+from saint_elmo_kit.helper_chats import is_helper
 
 logger = logging.getLogger(__name__)
 
@@ -157,7 +158,7 @@ class Layers:
             raise OrcaCallError(text) from None
         except asyncio.TimeoutError:
             self._noted(home_id, f"{method}: no answer in time")
-            raise OrcaCallError(f"{self._name(home_id, home)} didn't answer {method} in time.") from None
+            raise OrcaCallError(f"{self._name(home_id, home)} didn't answer in time.") from None
 
     def _noted(self, home_id: str, text: str) -> None:
         """What the bridge sent back when a layer call failed: the card shows it as the app's last error (zero rules:
@@ -418,6 +419,11 @@ class Layers:
         logger.info("reopen: %s", session_id)
         return {"ok": True, "sessionId": session_id}
 
+    def is_helper(self, session_id: str) -> bool:
+        """One of its app's own helpers, which no list has."""
+        found = self._home(session_id) if self.names_home(session_id) else None
+        return found is not None and is_helper(self._summary(found[1], session_id))
+
     def closed_so_far(self, home_id: str) -> dict[str, list[dict]] | None:
         """The closed chats as the app last gave them, however old; None: it hasn't yet."""
         return self._closed_last.get(home_id)
@@ -446,6 +452,8 @@ class Layers:
                 if not isinstance(row, dict) or not row.get("sessionId"):
                     continue
                 bare = str(row["sessionId"])
+                if is_helper(home.link.sessions.get(f"ahp-session:/{bare}")):
+                    continue
                 out.setdefault(f"{home_id}~{key}", []).append({
                     "sessionId": chat_id(home_id, f"ahp-session:/{bare}"), "title": str(row.get("title") or "Chat"),
                     "agent": agent, "lastActiveAt": _ms(row.get("lastActiveAt")),
@@ -483,12 +491,25 @@ class Layers:
                         if isinstance(source, str) and source.startswith("ahp-session:/"):
                             row["continues"] = chat_id(home_id, source)
         if not closed:
-            return tree
+            return self._none_alone(tree)
         gone = {row["sessionId"] for rows in closed.values() for row in rows}
         for project in tree.get("projects") or []:
             for workspace in project.get("workspaces") or []:
                 workspace["chats"] = [c for c in workspace.get("chats") or [] if c.get("sessionId") not in gone]
                 workspace["closed"] = closed.get(workspace.get("id"), [])
+        return self._none_alone(tree)
+
+    @staticmethod
+    def _none_alone(tree: dict) -> dict:
+        """A helper whose chat left the open rows leaves with it (``under``)."""
+        spaces = [workspace for project in tree.get("projects") or [] for workspace in project.get("workspaces") or []]
+        while any(row.get("under") for workspace in spaces for row in workspace.get("chats") or []):
+            here = {row["sessionId"] for workspace in spaces for row in workspace["chats"]}
+            alone = {row["sessionId"] for workspace in spaces for row in workspace["chats"] if row.get("under") and row["under"] not in here}
+            if not alone:
+                break
+            for workspace in spaces:
+                workspace["chats"] = [row for row in workspace["chats"] if row["sessionId"] not in alone]
         return tree
 
     # ── hand-off ───────────────────────────────────────────────────────────
@@ -629,7 +650,7 @@ class Layers:
                 continue
             for summary in list(home.link.sessions.values()):
                 folder = _folder(summary)
-                if not os.path.isabs(folder) or (summary.get("_meta") or {}).get("saint-elmo/check"):
+                if not os.path.isabs(folder) or (summary.get("_meta") or {}).get("saint-elmo/check") or is_helper(summary):
                     continue
                 key = self._workspace_key(summary)
                 project = summary.get("project") or {}

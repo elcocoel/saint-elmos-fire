@@ -46,11 +46,13 @@ from urllib.parse import unquote, urlparse
 
 from saint_elmo_kit import old_name, registry
 from saint_elmo_kit.ahp_reducers import IS_ARCHIVED
+from saint_elmo_kit.helper_chats import is_helper, under
 
 from fire_engine import acp_agents, desktop_platform, window_mcp, worker_process
 from fire_engine.fire_folder import fire_folder
 from fire_engine.home_sections import live_sections, read_sections
 from fire_engine.homes import handoff, said
+from fire_engine.homes.at_work import at_work
 from fire_engine.homes.client import HomeRpcError
 from fire_engine.homes.order import ORCA_ID, ConnectOrder
 from fire_engine.orca_home import ROW
@@ -535,16 +537,47 @@ class Homes:
             elif proof is False:
                 handoff.remove_owner(self.homes_dir, home_id)
 
+    async def _at_work(self, home: Home, link: HomeLink, *, only_busy: bool = False) -> bool | None:
+        """Whether this older bridge has a turn or a waiting message to finish, from its chats themselves (at_work.py).
+        ``only_busy``: only those its list has at work. None: it can't be known."""
+        codex = ((home.entry or {}).get("library") or home.id) == "codex"
+        busy = {session for session, summary in link.sessions.items() if tree_state(summary)[0] in BUSY}
+        if busy and not codex:
+            return True
+        live = self._live(home.id)
+        began = _ms((home.adopted or {}).get("at"))
+        if live is None or began is None:
+            return True if busy else None
+        return await at_work(live, dict(link.sessions), busy, codex=codex, began=began, ms=_ms, only_busy=only_busy)
+
     async def _swap_when_idle(self, home: Home) -> None:
-        """A bridge on older code, once none of its chats has been in a turn for SWAP_QUIET_S: stopped, and the
-        shipped one started in its place on the next tick (it picks its chats up from disk, as at any start)."""
-        busy = any(tree_state(s)[0] in BUSY for s in home.link.sessions.values())
+        """A bridge on older code, once none of its chats has been in a turn for SWAP_QUIET_S and none has a message
+        waiting: stopped, and the shipped one started in its place on the next tick (it picks its chats up from disk, as
+        at any start). When its chats can't be asked, its list decides."""
+        link = home.link
+
+        def listed() -> bool:
+            return any(tree_state(s)[0] in BUSY for s in link.sessions.values())
+
+        def just_sent() -> bool:  # on its way: the bridge may not have it in a chat yet
+            return link.client.sent_at is not None and time.monotonic() - link.client.sent_at < SWAP_QUIET_S
+
+        busy = just_sent() or await self._at_work(home, link, only_busy=True)
+        busy = listed() if busy is None else busy
         now = time.monotonic()
         if busy or home.idle_since is None:
             home.idle_since = None if busy else now
             return
         if now - home.idle_since < SWAP_QUIET_S:
             return
+        busy = await self._at_work(home, link)
+        if just_sent() or (listed() if busy is None else busy):
+            home.idle_since = None
+            return
+        if home.link is link:  # still the bridge that was asked
+            await self._swap(home)
+
+    async def _swap(self, home: Home) -> None:
         logger.info("homes: %s's bridge runs older code and its chats are idle: starting the shipped one", home.id)
         home.stale, home.idle_since = False, None
         await self._drop_link(home)
@@ -1113,6 +1146,12 @@ class Homes:
             return
         if link.client.old_names and not (home.entry or {}).get("library"):
             home.stale = True  # stopped once idle; its card then says it needs to be made again
+        elif home.stale and home.adopted is not None \
+                and not any((_ms(s.get("modifiedAt")) or 0) > (time.time() - SWAP_QUIET_S) * 1000 for s in link.sessions.values()) \
+                and await self._at_work(home, link) is False:
+            await link.close()  # nothing to finish, for certain: swapped before its list, as the older release made it, is shown
+            await self._swap(home)
+            return
         home.link = link
         home.next_link = 0
         home.link_retries = 0
@@ -1199,21 +1238,15 @@ class Homes:
         home = self.connected(home_id)
         return home is not None and what in offered(home.link.client.profile)
 
-    def tree(self, home_id: str, *, selected: str | None = None) -> dict | None:
-        """The panel's tree for one home, shaped as Orca's (orca_chat.build_tree): projects › workspaces › chats,
-        newest first, a chat its bridge marks as its own test chat (``saint-elmo/check``) left out."""
-        home = self.connected(home_id)
-        if home is None:
-            return None
-        agent = (home.entry or {}).get("agent") or home_id
-        listed = [s for s in home.link.sessions.values() if not (s.get("_meta") or {}).get("saint-elmo/check")]
-        def newest(summary: dict) -> int:
-            tree_meta = (summary.get("_meta") or {}).get("saint-elmo/tree")
-            return (_ms(tree_meta.get("lastActiveAt")) if isinstance(tree_meta, dict) else None) \
-                or _ms(summary.get("modifiedAt")) or 0
-        listed.sort(key=lambda summary: -newest(summary))
-        shown = listed[:TREE_MAX_CHATS]
+    @staticmethod
+    def _placed(home_id: str, agent: str, shown: list[dict], hanging: list[dict] = []) -> dict[str, dict]:
+        """These chats' rows, in their projects and workspaces; and the helpers ``hanging`` under one of them, beside it."""
         projects: dict[str, dict] = {}
+        placed: dict[str, dict] = {}  # session -> its workspace
+        below: dict[str, list[dict]] = {}
+        for summary in hanging:
+            below.setdefault(under(summary) or "", []).append(summary)
+        shown, room = list(shown), TREE_MAX_CHATS
         for summary in shown:
             meta = summary.get("_meta") or {}
             folder = _folder(summary)
@@ -1231,6 +1264,14 @@ class Homes:
                 row["composerPrompts"] = True
             if FOLDER_PATH.match(folder):
                 row["folder"] = folder  # where the chat runs: a door scoped to one folder shows it by this (tree-scope.ts)
+            under_it = below.pop(summary["resource"], [])[:room]
+            room -= len(under_it)
+            shown += under_it
+            if (beside := placed.get(under(summary) or "")) is not None and hanging:
+                row["under"] = chat_id(home_id, under(summary))
+                placed[summary["resource"]] = beside
+                beside["chats"].append(row)
+                continue
             node = projects.setdefault(project_id, {"id": project_id, "name": project_name, "workspaces": {}})
             workspace = node["workspaces"].setdefault(workspace_key, {
                 "id": f"{home_id}~{workspace_key}",
@@ -1241,22 +1282,12 @@ class Homes:
             if tree_meta.get("workspaceKind") == "cwd" and folder:
                 workspace.update(kind="cwd", path=folder)
             workspace["chats"].append(row)
-        # An app's own agents (Hermes' profiles) are workspaces even before they hold a chat: the bridge names them in
-        # its root agent (``saint-elmo/workspaces``, under ``saint-elmo/workspaceProject``), so each gets its row and +.
-        for info in ((home.link.client.states.get("ahp-root://") or {}).get("agents") or []):
-            meta = info.get("_meta") if isinstance(info, dict) and isinstance(info.get("_meta"), dict) else {}
-            spaces, where = meta.get("saint-elmo/workspaces"), meta.get("saint-elmo/workspaceProject")
-            if not isinstance(spaces, dict) or not isinstance(where, dict) or not where.get("uri"):
-                continue
-            project_id = f"{home_id}~{where['uri']}"
-            node = projects.setdefault(project_id, {"id": project_id, "name": str(where.get("displayName") or home_id),
-                                                    "workspaces": {}})
-            for key, space in spaces.items():
-                workspace = node["workspaces"].setdefault(str(key), {
-                    "id": f"{home_id}~{key}", "name": str((space or {}).get("name") or key),
-                    "status": None, "lastActivityAt": None, "unread": False, "pinned": False, "unregistered": False,
-                    "chats": [], "closed": [], "children": []})
-                workspace["keep"] = True
+            placed[summary["resource"]] = workspace
+        return projects
+
+    @staticmethod
+    def _ordered(projects: dict[str, dict]) -> list[dict]:
+        """The projects, their workspaces and their chats, the last used first."""
         ordered = []
         for node in projects.values():
             workspaces = list(node["workspaces"].values())
@@ -1267,7 +1298,45 @@ class Homes:
             ordered.append({"id": node["id"], "name": node["name"], "workspaces": workspaces,
                             "lastActiveAt": max((newest(w) for w in workspaces), default=0)})
         ordered.sort(key=lambda p: -p["lastActiveAt"])
-        tree = {"capturedAt": int(time.time() * 1000), "selected": selected, "home": home_id, "projects": ordered}
+        return ordered
+
+    def tree(self, home_id: str, *, selected: str | None = None) -> dict | None:
+        """The panel's tree for one home, shaped as Orca's (orca_chat.build_tree): projects › workspaces › chats,
+        newest first, a chat its bridge marks as its own test chat (``saint-elmo/check``) left out. The app's helpers are no
+        rows of their own (``saint_elmo_kit/helper_chats.py``): some hang under their chat (``under``), and ``helpers`` has them all
+        in the same shape, so one that is open keeps its name and place."""
+        home = self.connected(home_id)
+        if home is None:
+            return None
+        agent = (home.entry or {}).get("agent") or home_id
+        listed = [s for s in home.link.sessions.values() if not (s.get("_meta") or {}).get("saint-elmo/check")]
+        def newest(summary: dict) -> int:
+            tree_meta = (summary.get("_meta") or {}).get("saint-elmo/tree")
+            return (_ms(tree_meta.get("lastActiveAt")) if isinstance(tree_meta, dict) else None) \
+                or _ms(summary.get("modifiedAt")) or 0
+        listed.sort(key=lambda summary: -newest(summary))
+        listed, helpers = [s for s in listed if not is_helper(s)], [s for s in listed if is_helper(s)]
+        shown = listed[:TREE_MAX_CHATS]
+        projects = self._placed(home_id, agent, shown, [s for s in helpers if under(s)])
+        # An app's own agents (Hermes' profiles) are workspaces even before they hold a chat: the bridge names them in
+        # its root agent (``saint-elmo/workspaces``, under ``saint-elmo/workspaceProject``), so each gets its row and +.
+        # So are the projects an app keeps itself (Codex): ``saint-elmo/projects``, each with its folder.
+        def keep(uri: str, project_name: str, key: str, name: str) -> None:
+            node = projects.setdefault(f"{home_id}~{uri}", {"id": f"{home_id}~{uri}", "name": project_name, "workspaces": {}})
+            node["workspaces"].setdefault(key, {
+                "id": f"{home_id}~{key}", "name": name,
+                "status": None, "lastActivityAt": None, "unread": False, "pinned": False, "unregistered": False,
+                "chats": [], "closed": [], "children": []})["keep"] = True
+        for info in ((home.link.client.states.get("ahp-root://") or {}).get("agents") or []):
+            meta = info.get("_meta") if isinstance(info, dict) and isinstance(info.get("_meta"), dict) else {}
+            for own in meta.get("saint-elmo/projects") or []:
+                keep(own["uri"], own["displayName"], own["folder"], Path(own["folder"]).name or own["folder"])
+            spaces, where = meta.get("saint-elmo/workspaces"), meta.get("saint-elmo/workspaceProject")
+            if not isinstance(spaces, dict) or not isinstance(where, dict) or not where.get("uri"):
+                continue
+            for key, space in spaces.items():
+                keep(where["uri"], str(where.get("displayName") or home_id), str(key), str((space or {}).get("name") or key))
+        tree = {"capturedAt": int(time.time() * 1000), "selected": selected, "home": home_id, "projects": self._ordered(projects)}
         if "start" in offered(home.link.client.profile):
             # Where a new chat starts when the person names no folder (an app with no chat yet has no workspace to
             # start in): the Fire folder, as for every agent this engine starts (fire_engine/fire_folder.py).
@@ -1275,6 +1344,8 @@ class Homes:
             tree["start"] = {"worktreeId": f"{home_id}~{folder}", "name": Path(folder).name or folder, "path": folder}
         if len(listed) > len(shown):
             tree["more"] = len(listed) - len(shown)  # older chats left out of the panel
+        if helpers:
+            tree["helpers"] = self._ordered(self._placed(home_id, agent, helpers[:TREE_MAX_CHATS]))
         return tree
 
 

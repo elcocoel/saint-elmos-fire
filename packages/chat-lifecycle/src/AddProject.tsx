@@ -9,8 +9,9 @@
 //   1. A step inside the New chat dialog, not a dialog of its own: the folder chosen is where the chat starts.
 //   2. "Browse folder" is the Mac's own picker, opened by the engine (POST /api/folders/pick), and a folder can also be
 //      typed. "Clone from URL" and SSH hosts are not ported.
-//   3. Another app's folder needs no add: the app's chat starts there (createSession); "Create new project" makes the
-//      folder. Its words then say "Folder", not "Git repository".
+//   3. The same step for every app, over the same routes: the engine adds the folder to the projects an app keeps itself
+//      (Codex), and an app that keeps none starts its chat there (createSession); "Create new project" makes the
+//      folder first. Its words then say "Folder", not "Git repository".
 //   4. The look is the dialog's own (the hand-off overlay classes), Phosphor icons for lucide's, English labels.
 'use client';
 
@@ -41,7 +42,7 @@ export function AddProject({
   onTitle,
   alternative,
 }: {
-  /** Another app's id (its chat starts in the folder); null for Orca, which adds the folder as a project. */
+  /** Another app's id; null for Orca. The engine knows which apps keep projects. */
   app: string | null;
   /** Where the Mac's picker opens. */
   start: string | null;

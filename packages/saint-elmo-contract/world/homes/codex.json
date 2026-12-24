@@ -3,6 +3,7 @@
   "provider": "codex",
   "version": "0.169.1",
   "nativeContract": "https://learn.chatgpt.com/docs/app-server",
+  "addProject": "projects.codex.add",
   "families": {
     "homes": {"entities": ["Home"], "source": ["Shipped connection profile"]},
     "workspaces": {"entities": ["Project", "Workspace"], "commands": ["projects.codex.add"],

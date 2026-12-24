@@ -5,7 +5,7 @@
 //                 branches deleted. Kept verbatim: the consent WidgetDock,
 //                 the conversation transcript (Fire's binding and pane with Orca's row kinds:
 //                 OrcaConversationTranscript.tsx), TurnLifecycleRow, the attention row, the control-dock
-//                 WidgetDock with AgentConversationComposer, and the empty state (Fire's 'Select an agent.'; here 'Select a chat.').
+//                 WidgetDock with AgentConversationComposer, and the empty state (Fire's 'Select an agent.'; here the welcome, welcome.tsx).
 //                 One addition: the attention row is also drawn above the empty state, so a
 //                 refused chat or an unreachable companion is said before any chat is chosen.
 //                 The FloorView root's surface-control ref (useSurfaceControlActions, Fire's
@@ -105,7 +105,7 @@ import { startChat } from '@elmo/orca-client/chat-lifecycle-api';
 import { startClaudeCodeThemeSync } from '@elmo/side-pane/claude-theme-sync';
 import { useOrcaTree } from '@elmo/orca-client/useOrcaTree';
 import { OrcaLiveContext, liveTree, useOrcaLive } from '@elmo/orca-client/orca-live';
-import { allChats, allHiddenChats, type PlacedChat, type TreeWorkspace } from '@elmo/orca-client/orca-tree';
+import { allChats, allHelperChats, allHiddenChats, type PlacedChat, type TreeWorkspace } from '@elmo/orca-client/orca-tree';
 import { writeLastChat } from '@elmo/side-pane/last-chat';
 import { useLaneFollowsPane } from './lane-follows-pane';
 import { useOpening } from './opening';
@@ -158,6 +158,7 @@ import { CrewContext, mergeLiveCrew, useCrewPoll } from '@elmo/orca-client/crew'
 import { appNameOf, appsOnScreen, ORCA_HOME, pickHome, usePickedHome } from '@elmo/orca-client/homes';
 import { useTreeScope } from '@elmo/orca-client/tree-scope';
 import { ScopeEmpty, useScopeAdmits } from './scope-empty';
+import { useMeetsApp, Welcome } from './welcome';
 import { homeOfId } from '@elmo/orca-client/offers';
 import { useFireSetup } from '@elmo/composer-voice/FireSetup';
 import { SetupRailButton } from '@elmo/first-run/SetupRailButton';
@@ -344,7 +345,7 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
   const polledCrew = useCrewPoll(tree?.capturedAt, legacy);
   const crew = useMemo(() => legacy ? mergeLiveCrew(polledCrew, live.crew) : projectedCrew,
     [legacy, polledCrew, projectedCrew, live.crew]);
-  const chatsMade = useMemo(() => new Map(allChats(tree).map((chat) => [chat.sessionId, chat])), [tree]);
+  const chatsMade = useMemo(() => new Map([...allChats(tree), ...allHelperChats(tree)].map((chat) => [chat.sessionId, chat])), [tree]);
   const chatsKept = useRef<ChatsById>();
   const chatsById: ChatsById = chatsKept.current = steadyChats(chatsKept.current, chatsMade);
   const [windowId] = useState(newSurfaceTabId);
@@ -408,7 +409,7 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
     if (treeHome === ORCA_HOME) {
       for (const { workspace } of browseWorkspaces(tree.projects)) owners.add(workspaceFileOwner(workspace.id));
     }
-    pruneSplit(new Set(allChats(tree).filter((chat) => chat.selectable).map((chat) => chat.sessionId)), owners);
+    pruneSplit(new Set([...allChats(tree), ...allHelperChats(tree)].filter((chat) => chat.selectable).map((chat) => chat.sessionId)), owners);
   }, [tree, treeHome, pickedApp, pruneSplit]);
 
   // Orca Bots: a bot's chats open in the bot's own pane (bot-space.ts), and chats Orca opens for a bot join that pane.
@@ -1140,7 +1141,7 @@ function FireSettingsOfLane({ connected, ...settings }: Omit<ComponentProps<type
 export const FloorConversation = memo(function FloorConversation({ projectCrewDraft, chatsById, onHandedOff, orcaFiles, explorerOpen,
   terminals = false, sidebarWorkspace = null, groupNames, empty }: {
   orcaFiles: boolean;
-  /** A scoped door's empty lane (ScopeEmpty) in place of "Select a chat."; Fire's has none. */
+  /** A scoped door's empty lane (ScopeEmpty) in place of the welcome (welcome.tsx); Fire's has none. */
   empty?: ReactNode;
   /** Each workspace group's header (window-groups.ts): what the sidebar names the workspace or bot it shows, by workspace. */
   groupNames?: ReadonlyMap<string, string>;
@@ -1158,6 +1159,7 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
   // Workspace groups moved by their name strips (window-group-drag.ts).
   const groupDrag = useGroupDrag(split.moveGroup);
   const connected = connectedTab(split); // the chat the voice is on (A11: its tab never shows the unheard dot)
+  useMeetsApp(connected);
   // The lane's own working fact for the chat it holds (what Fire's black "Working" row showed).
   // Read by selector (floor-vm-store.tsx): the strips and pane wrappers draw when these change, not on each commit of
   // the view model; the pane bodies read the rest themselves (FloorPaneBody).
@@ -1356,7 +1358,8 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
   const framed = groupList.length > 1;
   // One group with nothing claimed (another app, or no workspace yet) draws as before, with no header.
   const grouped = framed || !!claimIn(windowGroups, MAIN_GROUP);
-  const emptyLine = <p className="font-body text-sm text-[var(--text-secondary)]">{empty ?? 'Select a chat.'}</p>;
+  const emptyLine = (workspace?: string) => (empty === undefined ? <Welcome workspace={workspace} />
+    : <p className="font-body text-sm text-[var(--text-secondary)]">{empty}</p>);
   const frontOf = (key: string): string | null => {
     const layout = layoutOfGroup(split, key);
     return layout?.focusedGroupId ? layout.groups[layout.focusedGroupId]?.activeTabId ?? null : null;
@@ -1367,6 +1370,7 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
   );
   const groupBody = (key: string, botHome?: string): ReactNode => {
     const inFocus = key === windowGroups.focused;
+    const claim = claimIn(windowGroups, key);
     const layout = layoutOfGroup(split, key);
     const shown = inFocus ? shownLayout : layout && !emptyFloor(layout) ? layout.layout : null;
     if (!layout || !shown) {
@@ -1374,7 +1378,9 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
         <div className="flex flex-1 flex-col">
           {botHome ? <BotGroupPageToggle workspaceId={botHome} around={emptyRow} /> : null}
           {inFocus ? <LaneAttentionRow /> : null}
-          <div className="flex flex-1 items-center justify-center">{emptyLine}</div>
+          <div className="flex flex-1 items-center justify-center p-[var(--space-4)]">{botHome
+            ? <p className="font-body text-sm text-[var(--text-secondary)]">Select a chat.</p>
+            : emptyLine(claim?.kind === 'bot' ? undefined : claim?.workspaceKey)}</div>
         </div>
       );
     }
@@ -1458,8 +1464,8 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
         ) : (
           <div className="flex flex-1 flex-col">
             <LaneAttentionRow />
-            <div className="flex flex-1 items-center justify-center">
-              {emptyLine}
+            <div className="flex flex-1 items-center justify-center p-[var(--space-4)]">
+              {emptyLine()}
             </div>
           </div>
         )}

@@ -3,13 +3,16 @@
 // The engine keeps the Mac window's copy with a stamp that changes whenever it changes (engine/fire_engine/pane_layout.py).
 // The rule, on the iPad, on open: the Mac's arrangement changed since this device last took it (another stamp) -> take
 // it; the same stamp -> keep this device's own, rearranged or not. What the iPad rearranges never goes back to the Mac.
+// A paired iPhone takes the same way, from the Mac or an iPad, whichever the user used last: the engine answers with that
+// one's panes and stamp.
 import { reloadKeptPanes } from './split-store';
 
 export const PANE_PREFIX = 'fire.split-layout';
 /** The stamp of the Mac's arrangement this device last took (outside the prefix: never sent, never taken). */
 export const TAKEN_KEY = 'fire.panes.taken';
 
-export type MacPanes = { mac: boolean; stamp: string | null; keys: Record<string, string> };
+/** What the engine answers. `mac`: this page is the Mac's own window; `keeps`: it sends its panes (the Mac's, an iPad). */
+export type MacPanes = { mac: boolean; keeps?: boolean; stamp: string | null; keys: Record<string, string> };
 
 const isPaneKey = (key: string): boolean => key === PANE_PREFIX || key.startsWith(`${PANE_PREFIX}.`);
 

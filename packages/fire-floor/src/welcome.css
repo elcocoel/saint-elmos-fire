@@ -1,0 +1,25 @@
+/* The empty middle's card (welcome.tsx): Fire's line (overlay.css .fm-line) with its words over its buttons, the words set
+   as the site and the deck set a headline and the sentence under it. */
+.fm-welcome {
+  flex-direction: column;
+  gap: var(--rhythm-section);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--overlay-width-window);
+  padding: var(--space-8);
+  text-align: center;
+}
+.fm-welcome-words { display: grid; gap: var(--space-2); }
+/* The site's headline, and the site's sentence under it. */
+.fm-welcome-title {
+  margin: 0;
+  font: var(--font-weight-medium) var(--heading-large-size)/1.2 var(--font-display);
+  letter-spacing: -0.02em; /* ui-gate-ok: the site's headline, as its 1.2 line height above; no token has either */
+}
+.fm-welcome-sentence {
+  margin: 0;
+  color: var(--text-tertiary);
+  font: var(--font-weight-normal) var(--body-medium-size)/var(--line-height-snug) var(--font-sans);
+  letter-spacing: -0.01em; /* ui-gate-ok: the site's sentence; no token has it */
+}
+.fm-welcome-actions { justify-content: center; }

@@ -13,9 +13,10 @@ Dropped (Fire infrastructure): tenant scope (one local state root,
 the principal is a fixed ``("local", "operator")``, passed through as Fire does, and does
 not change the path) and the voice-experiment telemetry.
 
-The gate is installed once, when the pipeline is built, and again only on this socket
-after an enrolment (as in Fire). ``PUT /api/voice-id`` and an enrolment on another socket
-change the disk only; a live socket keeps its gate until the next voice session.
+The gate is installed when the pipeline is built, and again on this socket after an enrolment
+(as in Fire) and when Voice ID is turned on or off (``PUT /api/voice-id {enabled}``, ``apply_setting``): the
+door's open conversation goes on, its reply, microphone and socket untouched. The threshold and an enrolment on
+another socket change the disk only; a live socket has them from its next voice session.
 
 Voice ID's encoder (SpeechBrain on CPU torch, about 150 MB) is not part of the splash:
 it downloads when someone records their voice. So the
@@ -94,6 +95,17 @@ class VoiceIdController:
         """Once, at pipeline construction."""
         self.detector = detector
         return self._install_voice_id_gate()
+
+    async def apply_setting(self) -> None:
+        """Voice ID was turned on or off: this socket's gate follows at once, and the page is told what is in force.
+
+        The gate only decides who may begin a message, so one already open goes on. Speech the old gate was still
+        listening to (not let in yet) is kept for the new one: turning Voice ID off mid-sentence loses no word."""
+        detector = self.detector
+        waiting = detector._voice_id_candidate, detector._voice_id_candidate_prefix
+        self._install_voice_id_gate()  # set_speaker_gate empties both
+        detector._voice_id_candidate, detector._voice_id_candidate_prefix = waiting
+        await self._send_voice_id_status()
 
     def consumes_audio(self, audio: np.ndarray) -> bool:
         """During enrolment raw frames are buffered, not heard."""

@@ -1,0 +1,8 @@
+{
+  "helperChats": {
+    "orca": "ai-vault/scanners/codex/session-scanner-codex-non-user-origin.ts",
+    "helper": {"source": ["subagent", "internal"], "threadSource": ["subagent", "guardian_review", "memory_consolidation"]},
+    "under": {"work": ["thread_spawn"], "threadSource": ["subagent"]},
+    "user": {"threadSource": ["user"]}
+  }
+}

@@ -54,6 +54,7 @@ SUITES: dict[str, Suite] = {
     "two-door": Suite("apps/fire/tests/e2e/test_two_doors.py", "two Fire doors: the mic lease, panes, the split drag"),
     "replay": Suite("apps/fire/tests/e2e/test_speech_replay.py", "speak a reply, list it, replay it"),
     "voice-carry": Suite("apps/fire/tests/e2e/test_voice_carry.py", "a chat change keeps the voice state; one-word noise"),
+    "voice-id-press": Suite("apps/fire/tests/e2e/test_voice_id_press.py", "Voice ID pressed on and off leaves the reply, the microphone and the connection alone"),
     "voice-input": Suite("apps/fire/tests/e2e/test_voice_input.py",
                          "a click on another pane mid-sentence: the whole sentence goes where it began, then the voice "
                          "moves; the clicked pane's orb stays idle until it does; muted mid-sentence, the words wait at "
@@ -88,6 +89,7 @@ SUITES: dict[str, Suite] = {
     "bot-settings": Suite("apps/fire/tests/e2e/test_bot_settings.py", "a bot's settings and operations, both ways, on a scratch Orca: all 51 rows of packages/orca-bots/rows.json changed in Fire and read back from Orca, changed in Orca and shown in Fire; an agent's press, call or command changes no bot (its own new scratch Orca each run)"),
     "bot-loop": Suite("apps/fire/tests/e2e/test_bot_loop.py", "The whole bot loop from Fire on three made-up bots (a coordinator, a plant seller, a book finder): New bot, instructions and memory edited in Fire, the Home Chat from Fire's composer, the bot's items, Needs you question and worker (Orca's CLI from its chat) shown in Fire, the user's answer from Fire reaching the bot, memory and instructions outliving a new Home Chat (its own new scratch Orca each run)"),
     "group-move": Suite("apps/fire/tests/e2e/test_group_move.py", "a workspace group moved by its name strip: the strip at rest, hovered (a little taller, filled with the accent, nothing under it moves), selected, mid-drag with the drop overlay on the half it lands on, moved right of another and stacked below another, kept after a reload, light and dark; a press on a workspace in the sidebar focuses its group or opens it beside, never replacing one, and every group's workspace is marked in the sidebar, also after a reload; panes.split with a chat of another workspace opens a group beside the asking pane's, and a group opened in a narrow window never hides the others (its own new scratch Orca each run)"),
+    "mac-is-parent": Suite("apps/fire/tests/e2e/test_mac_is_parent.py", "who takes from whom, through the real phone door: the iPad from the Mac, the iPhone from the Mac or the iPad, whichever was used last, nothing from the iPhone; chats closed on the Mac are closed on the iPad when it takes the Mac's panes, groups closed on the iPad bring nothing back once a chat works, and nothing closed on the iPad reaches the Mac (its own new scratch Orca each run)"),
     "bot-item-links": Suite("apps/fire/tests/e2e/test_bot_item_links.py", "a link to a bot's item in its chat, on an item as large as a busy bot's (over a hundred events, pictures of 1 to 9 MB, an open question): it opens from a closed page, another tab, the settings, a side chat, beside another group, on a slow read while the bot works; a failed read and an unknown item say so; the question, the pictures and a reply's own pictures show, and a link to a file in the bot's folder opens it (WebKit, its own new scratch Orca each run)"),
     "bot-create": Suite("apps/fire/tests/e2e/test_bot_create.py", "New bot from Fire step for step as Orca's: the + menu, the empty dialog's Add a name, the picture, Identity, the agent's model, effort, Fast and permission, a project, Create opening the bot's Home; Orca then holds the bot as its own New bot makes it for the same answers; an agent's press, call or command makes no bot (its own new scratch Orca each run)"),
     "streams-pool": Suite("apps/fire/tests/e2e/test_streams_pool.py", "more streams than the browser's six connections (the lease, the events, Orca's live feed, panes, files) on one socket: a send, a read and a pane's close answer, also at once after a relaunch, in Chromium and WebKit (its own new scratch Orca each run)"),
@@ -151,7 +153,7 @@ VOICE = ("conversation", "swedish", "barge", "stop", "ptt", "dictation", "queue_
 QUEUE = ("stop", "steer", "queue", "queue_keys", "queue_voice", "queue_edit")
 COMPOSER = ("load", "stop", "steer", "queue", "queue_keys", "queue_edit", "dictation", "approval")
 TRANSCRIPT = ("load", "conversation", "stop", "steer", "queue", "queue_keys", "queue_edit", "approval")
-VOICE_SUITES = {"voice-carry": (), "voice-input": (), "voice-floor": (), "ptt-hold": (), "replay": (), "two-door": ()}
+VOICE_SUITES = {"voice-carry": (), "voice-id-press": (), "voice-input": (), "voice-floor": (), "ptt-hold": (), "replay": (), "two-door": ()}
 
 # (globs, picks). A pick maps a suite to the fire-e2e scenarios it needs (other suites run whole: ()). The first rule a
 # file matches decides for it, so put narrow rules before broad ones. Globs are fnmatch's: "*" crosses "/".
@@ -185,6 +187,7 @@ RULES: list[tuple[tuple[str, ...], object]] = [
     (("apps/fire/tests/e2e/test_e2e.py", "apps/fire/tests/e2e/browser_e2e.mjs"), {"fire-e2e": SCENARIOS}),
     (("apps/fire/tests/e2e/*two_door*",), {"two-door": ()}),
     (("apps/fire/tests/e2e/*replay*",), {"replay": ()}),
+    (("apps/fire/tests/e2e/*voice_id*",), {"voice-id-press": ()}),
     (("apps/fire/tests/e2e/*voice_carry*", "apps/fire/tests/e2e/noise_row_e2e.mjs"), {"voice-carry": ()}),
     (("apps/fire/tests/e2e/*voice_input*",), {"voice-input": ()}),
     (("apps/fire/tests/e2e/*voice_floor*",), {"voice-floor": ()}),
@@ -250,7 +253,7 @@ RULES: list[tuple[tuple[str, ...], object]] = [
     (("engine/fire_engine/queue_routes.py", "engine/fire_engine/voice_steer.py"), {"fire-e2e": QUEUE}),
     (("engine/fire_engine/turn_speaker.py",), {"fire-e2e": ("conversation", *QUEUE), "replay": (), "voice-floor": ()}),
     (("engine/fire_engine/voice_floor.py",), {"fire-e2e": ("conversation", "barge", "ptt"), "voice-floor": (), "ptt-hold": ()}),
-    (("engine/fire_engine/voice_id_controller.py",), {"fire-e2e": ("enrol",)}),
+    (("engine/fire_engine/voice_id_controller.py",), {"fire-e2e": ("enrol",), "voice-id-press": ()}),
     # Every voice engine in the app: its table, its paired boxes, its worker.
     (("engine/fire_engine/voice_engines.py", "engine/fire_engine/stacks/voiced.py", "engine/tools/tts_worker.py"),
      {"fire-e2e": VOICE, **VOICE_SUITES, "chatterbox": (), "voice-engines": ()}),
@@ -379,6 +382,11 @@ RULES: list[tuple[tuple[str, ...], object]] = [
       "packages/transcript/src/orca/store/split-store.ts",
       "packages/transcript/src/orca/store/window-groups.ts", "packages/side-pane/src/open-beside.tsx", "packages/side-pane/src/OrcaPanel.tsx"),
      {"group-move": ()}),
+    # the Mac's panes and closed chats, taken by a paired device
+    (("apps/fire/tests/e2e/*mac_is_parent*", "engine/fire_engine/hidden_chats.py", "engine/fire_engine/pane_layout.py", "engine/fire_engine/paired_device.py",
+      "packages/fire-floor/src/pane-carry.ts", "packages/transcript/src/orca/store/split-carry.ts",
+      "packages/transcript/src/orca/store/bot-space.ts"),
+     {"mac-is-parent": ()}),
     # terminals in the panes: the terminal's pieces, its tabs, the "+" that opens one, Search's jump, the bell
     (("apps/fire/tests/e2e/*terminal_tabs*", "packages/fire-floor/src/terminal-tabs.tsx", "packages/side-pane/src/terminal-tabs.ts",
       "packages/side-pane/src/TerminalPane.tsx", "packages/side-pane/src/TerminalEmulator.tsx", "packages/side-pane/src/terminal-*",

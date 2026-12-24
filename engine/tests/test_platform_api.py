@@ -407,6 +407,114 @@ def test_other_systems_use_their_dialog(monkeypatch):
     assert asyncio.run(dp.pick_folder("/home/me", "Choose a folder", 1)) == "picked from /home/me"
 
 
+@pytest.fixture
+def linux_picker(monkeypatch):
+    """Linux's folder window with stand-in programs and a stand-in portal: ``programs`` maps a dialog program to what it
+    answers (exit status, output, errors); nothing opens."""
+    from fire_engine import desktop_portal
+
+    asked, programs, portal = [], {}, []
+
+    async def spawn(*argv, **kwargs):
+        asked.append(argv)
+        code, out, err = programs[argv[0]]
+        return _Picker(code, out.encode(), err.encode())
+
+    async def ask(start):
+        asked.append(("portal", start))
+        if isinstance(portal[0], BaseException):
+            raise portal[0]
+        return portal[0]
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(dp, "refuse_opening", lambda what: None)
+    monkeypatch.setattr(dp.shutil, "which", lambda name, **_: f"/usr/bin/{name}" if name in programs else None)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    monkeypatch.setattr(desktop_portal, "_ask", ask)
+    return lambda: asyncio.run(dp.pick_folder("/home/me", "Choose a folder", 1)), programs, portal, asked
+
+
+def test_linux_opens_the_desktops_window_and_a_cancel_is_no_error(linux_picker):
+    pick, programs, portal, asked = linux_picker
+    programs["zenity"] = (0, "/home/me/my site\n", "Gtk-Message: mapped without a transient parent")
+    assert pick() == "/home/me/my site"
+    assert asked == [("zenity", "--file-selection", "--directory", "--filename", "/home/me/")]
+    programs["zenity"] = (1, "", "Gtk-WARNING **: Unknown key gtk-modules in settings.ini")
+    assert pick() is None and len(asked) == 2
+
+
+def test_linux_tries_the_next_window_when_one_cannot_open_and_says_so_when_none_can(linux_picker):
+    pick, programs, portal, asked = linux_picker
+    programs["zenity"] = (1, "", "(zenity:12): Gtk-WARNING **: cannot open display: ")
+    programs["kdialog"] = (127, "", "kdialog: error while loading shared libraries: libQt6Core.so.6")
+    portal[:] = ["/home/me/site"]
+    assert pick() == "/home/me/site"
+    assert [call[0] for call in asked] == ["zenity", "kdialog", "portal"]
+    programs.clear()
+    for trouble in (OSError("the portal refused: org.freedesktop.DBus.Error.ServiceUnknown"), TimeoutError(),
+                    ModuleNotFoundError("dbus_next"), KeyError("uris")):
+        portal[:] = [trouble]
+        with pytest.raises(dp.PickerFailed, match="^The folder window didn’t open. Type the folder’s path instead.$"):
+            pick()
+    portal[:] = [None]
+    assert pick() is None
+
+
+def test_the_portal_is_asked_for_a_folder_and_each_way_it_ends_is_told_apart(monkeypatch):
+    """The portal's own exchange, with a stand-in bus: OpenFile for a directory, then its Response signal."""
+    from types import ModuleType, SimpleNamespace as Row
+
+    from fire_engine import desktop_portal
+
+    sent, ends = [], []
+
+    class Bus:
+        unique_name = ":1.42"
+
+        async def connect(self):
+            return self
+
+        def add_message_handler(self, handler):
+            self.handler = handler
+
+        async def call(self, message):
+            sent.append(message)
+            if ends[0] == "refused":
+                return Row(message_type="error", error_name="org.freedesktop.DBus.Error.ServiceUnknown", body=[])
+            handle = f"/org/freedesktop/portal/desktop/request/1_42/{message.body[2]['handle_token'].value}"
+            asyncio.get_running_loop().call_soon(self.handler, Row(
+                message_type="signal", path=handle, interface="org.freedesktop.portal.Request", member="Response", body=ends[0]))
+            return Row(message_type="return", body=[handle])
+
+        def disconnect(self):
+            sent.append("closed")
+
+    module, aio = ModuleType("dbus_next"), ModuleType("dbus_next.aio")
+    module.Message = lambda **fields: Row(**fields)
+    module.MessageType = Row(SIGNAL="signal", ERROR="error")
+    module.Variant = lambda kind, value: Row(kind=kind, value=value)
+    aio.MessageBus = Bus
+    monkeypatch.setitem(sys.modules, "dbus_next", module)
+    monkeypatch.setitem(sys.modules, "dbus_next.aio", aio)
+
+    def pick(end):
+        ends[:] = [end]
+        return asyncio.run(desktop_portal.pick_folder("/home/me"))
+
+    chosen = lambda uri: [0, {"uris": Row(value=[uri])}]  # noqa: E731
+    assert pick(chosen("file:///home/me/my%20site")) == "/home/me/my site"
+    options = sent[0].body[2]
+    assert sent[0].member == "OpenFile" and options["directory"].value is True and options["current_folder"].value == b"/home/me\0"
+    assert pick([1, {}]) is None  # cancelled
+    assert pick([2, {"uris": Row(value=[])}]) is None  # closed with Escape: Ubuntu 24.04's own answer
+    for end in ([3, {}], "refused"):
+        with pytest.raises(dp.PickerFailed, match="Type the folder’s path instead"):
+            pick(end)
+    with pytest.raises(dp.PickerFailed, match="on this computer"):
+        pick(chosen("mtp://phone/DCIM"))
+    assert sent.count("closed") == 6
+
+
 def test_desktop_payload_is_windows_and_linux(system):
     assert dp.desktop_payload() == (system != "darwin")
 

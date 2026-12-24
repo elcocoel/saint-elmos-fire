@@ -325,6 +325,8 @@ class ChatLane:
         self.hidden_chats = HiddenChats()
         # HUD v1: the chats the user talks in, from every message sent here (fire_engine/user_turns.py).
         self.user_turns = UserTurns()
+        # The user spoke or typed a message here: this window was used (fire_engine/pane_layout.py).
+        self.on_user_turn: Callable[[], None] = lambda: None
         self.door = "fire"
         self._sel: _Selection | None = None
         self._epoch = 0
@@ -946,6 +948,11 @@ class ChatLane:
         logger.info("lane: %s carried on in %s (%s)", session_id, copy["sessionId"], origin)
         return await self.submit(text, origin=origin, queue=queue, attachments=attachments)
 
+    def _users_turn(self, session_id: str) -> None:
+        self.user_turns.mark(session_id)
+        if not agent_request.get():
+            self.on_user_turn()
+
     async def submit(self, text: str, *, origin: Literal["voice", "typed"], queue: bool = False,
                      attachments: list | None = None) -> SendReceipt:
         """Exactly one agentSession.send. Never retried. ``queue``: Orca's
@@ -970,7 +977,7 @@ class ChatLane:
             f" error={receipt.error}" if receipt.error else "",
         )
         if receipt.ok:
-            self.user_turns.mark(sel.chat.session_id)
+            self._users_turn(sel.chat.session_id)
         if receipt.ok and receipt.user_item_id and self._sel is sel:
             self._record_origin(sel, receipt.user_item_id, origin)
         self._last_submit = time.monotonic()
@@ -993,7 +1000,7 @@ class ChatLane:
         else:
             receipt = await self._chat.send(session_id, text, queue=queue)
         if receipt.ok:
-            self.user_turns.mark(session_id)
+            self._users_turn(session_id)
         logger.info(
             "lane: submit origin=%s chat=%s (not selected) ok=%s chars=%d%s%s%s",
             origin, session_id, receipt.ok, len(text),

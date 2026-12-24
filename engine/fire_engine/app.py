@@ -561,6 +561,8 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
                 _vid.set_threshold(state_root, LOCAL_PRINCIPAL, threshold)
             except ValueError as exc:
                 return JSONResponse({"error": str(exc)}, status_code=400)
+        if enabled is not None and voice.pipeline is not None:
+            await voice.pipeline.voice_id_changed()  # the open conversation goes on, with the new setting
         return _vid.status(state_root, LOCAL_PRINCIPAL, encoder=encoder_offered())
 
     # ── the selected Orca chat ─────────────────────────────────────────────
@@ -571,7 +573,9 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
             listed = await lane.list_chats()
         except (OrcaUnavailable, OrcaCallError) as exc:
             return JSONResponse({"error": str(exc), "chats": [], "selected": None}, status_code=503)
-        selected = lane.selected
+        selected, layers = lane.selected, getattr(lane, "layers", None)
+        if layers is not None:
+            listed = [c for c in listed if not layers.is_helper(c.session_id)]
         return {"chats": [c.as_json() for c in listed], "selected": selected.session_id if selected else None}
 
     @app.get("/api/tree")

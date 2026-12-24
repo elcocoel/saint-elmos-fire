@@ -40,7 +40,7 @@ def test_the_mac_writes_and_the_ipad_reads(tmp_path):
     mac, ipad = _door(tmp_path, "fire", relay), _door(tmp_path, "phone", relay)
     with mac, ipad:
         empty = ipad.get("/api/panes/layout").json()
-        assert empty == {"ok": True, "mac": False, "stamp": None, "keys": {}}
+        assert empty == {"ok": True, "mac": False, "keeps": False, "stamp": None, "keys": {}}
         assert mac.get("/api/panes/layout").json()["mac"] is True
 
         first = mac.put("/api/panes/layout", json={"keys": MAC}, headers=ORIGIN).json()

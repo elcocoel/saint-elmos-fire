@@ -51,6 +51,10 @@ function engine(...answers: Array<{ stamp: string; tabs: string[] } | null>) {
   };
   return { read, asked: () => asked, set: (...next: typeof answers) => { answers = next; asked = 0; } };
 }
+/** The arrangements the engine heard this device takes, and what the panes showed as it heard; `hears`: it answers. */
+const told: Array<{ stamp: string; panes: string[] }> = [];
+let hears = true;
+const tell = async (stamp: string) => { told.push({ stamp, panes: tabs() }); return hears; };
 const waits: number[] = [];
 const wait = async (ms: number) => { waits.push(ms); };
 const fire = (name: string, event = {}) => {
@@ -62,11 +66,12 @@ const comeBack = async () => { doc.visibilityState = 'visible'; fire('visibility
 const mac = engine(null, { stamp: 's1', tabs: ['m1', 'm2'] });
 
 test('on open, an engine that does not answer at first: the Mac\'s arrangement is still taken once it does', async () => {
-  await carryPanes(1_500, { read: mac.read, wait });
+  await carryPanes(1_500, { read: mac.read, tell, wait });
   await flush();
   assert.deepEqual(tabs(), ['m1', 'm2']);
   assert.equal(ipad.getItem(TAKEN_KEY), 's1');
   assert.ok(waits.includes(RETRY_MS[0]!), 'it waited, then asked again');
+  assert.deepEqual(told, [{ stamp: 's1', panes: ['a1', 'a2', 'a3'] }], 'the engine hears it before the panes change');
 });
 
 test('the iPad opens its own chats; back from the background with the Mac unchanged, it keeps them', async () => {
@@ -79,6 +84,7 @@ test('the iPad opens its own chats; back from the background with the Mac unchan
   await comeBack();
   assert.equal(mac.asked(), 1);
   assert.deepEqual(tabs(), mine);
+  assert.equal(told.length, 1, 'nothing taken, nothing told: its own closed chats stay too');
 });
 
 test('back from the background after the Mac changed, with no answer at first: the Mac\'s new arrangement comes', async () => {
@@ -112,4 +118,20 @@ test('gone again before the engine answers: nothing is taken behind the user\'s 
   assert.deepEqual(tabs(), ['m4']);
   await comeBack();
   assert.deepEqual(tabs(), ['m5']);
+});
+
+test('the engine did not hear it: the panes stay, and it asks again', async () => {
+  goAway();
+  mac.set({ stamp: 's5', tabs: ['m6'] });
+  hears = false;
+  doc.visibilityState = 'visible';
+  fire('visibilitychange');
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(tabs(), ['m5']);
+  hears = true;
+  await flush();
+  assert.deepEqual(tabs(), ['m6']);
+  assert.ok(mac.asked() > 1);
 });

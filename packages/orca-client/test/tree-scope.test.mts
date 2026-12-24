@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import type { OrcaTree, TreeWorkspace } from '../src/orca-tree';
+import { allHelperChats, type OrcaTree, type TreeWorkspace } from '../src/orca-tree';
 import { scopedTree, scopedTrees, setTreeScope, treeScope, underFolder, workspaceFolder } from '../src/tree-scope';
 import { scopedSnapshot, type ProjectionSnapshot } from '../src/companion-projection';
 
@@ -68,6 +68,16 @@ test('a folder scope keeps only the chats that run in the folder or under it, fr
   assert.deepEqual(ids(theirs).sort(), ['codex~/home/u/.desk', 'codex~b', 'codex~hidden', 'hermes~group/p', 'hermes~in'].sort());
   assert.deepEqual(theirs.start, { worktreeId: 'codex~/home/u/.desk', name: '.desk', path: '/home/u/.desk' }, 'a new chat starts in the folder');
   assert.equal(scopedTree(orca, 'orca'), mine, 'the same object while nothing changed');
+});
+
+test('an app\'s helpers are in no list, are scoped like its chats, and can still be found by id', () => {
+  const helping: OrcaTree = { ...codex, helpers: codex.projects.map((p) => ({ ...p, workspaces: p.workspaces.map((w) => ({
+    ...w, hidden: [], chats: w.chats.map((c) => ({ ...c, sessionId: `${c.sessionId}-helper` })) })) })) };
+  assert.ok(!ids(helping).some((id) => id.endsWith('-helper')));
+  assert.deepEqual(allHelperChats(helping).map((c) => c.sessionId), ['codex~a-helper', 'codex~b-helper', 'hermes~in-helper', 'hermes~out-helper']);
+  assert.deepEqual(allHelperChats(codex), []);
+  setTreeScope({ folder: '/home/u/.desk' });
+  assert.deepEqual(allHelperChats(scopedTree(helping, 'codex')).map((c) => c.sessionId), ['codex~b-helper', 'hermes~in-helper']);
 });
 
 test('while the door reads its folder, no chat shows', () => {

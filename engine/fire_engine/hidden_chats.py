@@ -16,6 +16,12 @@ The set lives in the engine, ``state/hidden_chats.json`` (``$FIRE_STATE``), one 
 share it and, at the contract stage, agents can use it (voice "hide", "show", "undo" come then). Each entry names the
 doors it is hidden in: an unqualified arrangement reaches the current door; naming doors ("do that
 in the other app too") extends it. A route with no ``doors`` acts on the door that served it.
+
+The computer is the parent. Every paired iPad and iPhone keeps its own closed chats (``devices`` in the file, by the
+id it paired with; fire_engine/paired_device.py says which one asks): an iPad's never change an iPhone's, nor the Mac's
+window's (the door ``fire``). A device starts from another's, together with its panes and under the same stamp
+(fire_engine/pane_layout.py says whose): when it takes that arrangement, ``take`` makes its closed chats the same. What
+is closed or brought back on it afterwards is its own until the next take.
 """
 
 from __future__ import annotations
@@ -32,6 +38,8 @@ from typing import Callable, Iterable
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
+from fire_engine.paired_device import paired_device
+
 logger = logging.getLogger(__name__)
 
 STATE_FILE = "hidden_chats.json"
@@ -39,6 +47,8 @@ VERSION = 1
 #: A hidden chat missing from Orca's open tabs this long, on a second read, was closed by Orca.
 GONE_GRACE_S = 10.0
 MAX_DOORS = 16
+#: The computer's window, and the door of the paired devices that branch from it.
+MAC, PHONE = "fire", "phone"
 
 
 class HiddenChats:
@@ -54,51 +64,77 @@ class HiddenChats:
         self._lock = threading.Lock()
         self._entries: dict[str, dict] | None = None
         self._gone_since: dict[str, float] = {}
+        self._devices: dict[str, dict[str, int | None]] = {}  # paired device -> its closed chats: sessionId -> hiddenAt
 
     # ── reads ───────────────────────────────────────────────────────────────
 
     def _load(self) -> dict[str, dict]:
         if self._entries is None:
             entries: dict[str, dict] = {}
+            devices: dict[str, dict[str, int | None]] = {}
             try:
                 saved = json.loads(self.path.read_text())
                 for session_id, entry in (saved.get("hidden") or {}).items():
                     doors = [d for d in entry.get("doors") or [] if isinstance(d, str) and d]
                     if isinstance(session_id, str) and session_id and doors:
                         entries[session_id] = {"doors": sorted(set(doors)), "hiddenAt": entry.get("hiddenAt")}
+                devices = {device: dict(chats) for device, chats in (saved.get("devices") or {}).items()}
             except FileNotFoundError:
                 pass
-            except (OSError, ValueError, AttributeError) as exc:
+            except (OSError, ValueError, AttributeError, TypeError) as exc:
                 logger.warning("hidden chats: %s unreadable (%s); starting empty", self.path, exc)
+            self._devices = devices
             self._entries = entries
         return self._entries
 
+    def _device(self) -> dict[str, int | None]:
+        """The closed chats of the paired device that asks. One seen for the first time starts with those the Mac's
+        window has closed, and those a build before each device had its own kept for the phone door."""
+        entries = self._load()
+        device = paired_device.get().id
+        if device not in self._devices:
+            self._devices[device] = {sid: e.get("hiddenAt") for sid, e in entries.items() if {MAC, PHONE} & set(e["doors"])}
+            self._save()
+        return self._devices[device]
+
+    def _chats(self, door: str) -> dict[str, int | None]:
+        """The door's closed chats, each with when; on the phone door, those of the device that asks."""
+        if door == PHONE and paired_device.get():
+            return self._device()
+        return {sid: e.get("hiddenAt") for sid, e in self._load().items() if door in e["doors"]}
+
+    def _doors_of(self, session_id: str) -> list[str]:
+        doors = set((self._load().get(session_id) or {}).get("doors") or [])
+        if paired_device.get():
+            doors = doors - {PHONE} | ({PHONE} if session_id in self._device() else set())
+        return sorted(doors)
+
     def hidden_in(self, door: str) -> set[str]:
         with self._lock:
-            return {sid for sid, entry in self._load().items() if door in entry["doors"]}
+            return set(self._chats(door))
 
     def invalidate(self) -> bool:
         with self._lock:
-            kept = self._entries
+            kept = None if self._entries is None else (self._entries, self._devices)
             self._entries = None
-            return kept is not None and kept != self._load()
+            self._load()
+            return kept is not None and kept != (self._entries, self._devices)
 
     def doors_of(self, session_id: str) -> list[str]:
         with self._lock:
-            return list((self._load().get(session_id) or {}).get("doors") or [])
+            return self._doors_of(session_id)
 
     def view(self, door: str) -> list[dict]:
         """What GET /api/hidden answers: this door's hidden chats, newest first."""
         with self._lock:
-            rows = [{"sessionId": sid, "doors": list(e["doors"]), "hiddenAt": e.get("hiddenAt")}
-                    for sid, e in self._load().items() if door in e["doors"]]
+            rows = [{"sessionId": sid, "doors": self._doors_of(sid), "hiddenAt": at} for sid, at in self._chats(door).items()]
         return sorted(rows, key=lambda r: -(r["hiddenAt"] or 0))
 
     # ── writes ──────────────────────────────────────────────────────────────
 
     def _save(self) -> None:
         entries = self._entries or {}
-        payload = json.dumps({"version": VERSION, "hidden": entries}, indent=2, sort_keys=True)
+        payload = json.dumps({"version": VERSION, "hidden": entries, "devices": self._devices}, indent=2, sort_keys=True)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         handle, temp = tempfile.mkstemp(prefix=".hidden_chats.", suffix=".tmp", dir=self.path.parent)
         try:
@@ -110,41 +146,96 @@ class HiddenChats:
             raise
 
     def hide(self, session_id: str, doors: Iterable[str]) -> list[str]:
+        doors = set(doors)
+        device = paired_device.get()
         with self._lock:
             entries = self._load()
-            entry = entries.get(session_id)
-            merged = sorted(set((entry or {}).get("doors") or []) | set(doors))
-            entries[session_id] = {"doors": merged, "hiddenAt": int(self._now() * 1000)}
+            before = set((entries.get(session_id) or {}).get("doors") or [])
+            at = int(self._now() * 1000)
+            if PHONE in doors:
+                for chats in self._named_devices():
+                    chats[session_id] = at
+            if named := doors - {PHONE} if device else doors:
+                entries[session_id] = {"doors": sorted(before | named), "hiddenAt": at}
             self._gone_since.pop(session_id, None)
             self._save()
+            merged = self._doors_of(session_id)
             logger.info("hide: %s in %s", session_id, ", ".join(merged))
-            return merged
+        self._changed(MAC in doors - before, PHONE in doors)
+        return merged
 
     def show(self, session_id: str, doors: Iterable[str]) -> list[str]:
         """Show the chat again in ``doors``; answers the doors it is still hidden in."""
+        doors = set(doors)
+        device = paired_device.get()
         with self._lock:
             entries = self._load()
-            entry = entries.get(session_id)
-            if entry is None:
-                return []
-            left = sorted(set(entry["doors"]) - set(doors))
-            if left:
-                entry["doors"] = left
-            else:
-                entries.pop(session_id, None)
+            before = set((entries.get(session_id) or {}).get("doors") or [])
+            if PHONE in doors:
+                for chats in self._named_devices():
+                    chats.pop(session_id, None)
+            if session_id in entries:
+                left = before - (doors - {PHONE} if device else doors)
+                if left:
+                    entries[session_id]["doors"] = sorted(left)
+                else:
+                    entries.pop(session_id)
             self._save()
-            logger.info("show: %s (still hidden in: %s)", session_id, ", ".join(left) or "none")
-            return left
+            still = self._doors_of(session_id)
+            logger.info("show: %s (still hidden in: %s)", session_id, ", ".join(still) or "none")
+        self._changed(MAC in doors & before, PHONE in doors)
+        return still
+
+    def _named_devices(self) -> list[dict[str, int | None]]:
+        """Whose closed chats the door ``phone`` names: the asking device's own; from this machine, every one's."""
+        return [self._device()] if paired_device.get() else list(self._devices.values())
+
+    def _changed(self, mac: bool, phone: bool) -> None:
+        """A chat closed or brought back, in a pane or not: a new stamp for the panes it goes with, so a device that
+        takes them takes it."""
+        from fire_engine import pane_layout
+
+        device = paired_device.get()
+        if mac:
+            pane_layout.store(self.path.parent).changed()
+        if phone and device:
+            pane_layout.store(self.path.parent).changed(device.id)
+
+    def take(self, source: str | None) -> bool:
+        """The device that asks takes an arrangement: its closed chats become those of the Mac's window (None) or of
+        the iPad ``source``. Whether that changed them."""
+        with self._lock:
+            mine = self._device()
+            theirs = dict(self._devices[source] if source in self._devices else self._chats(MAC))
+            if mine == theirs:
+                return False
+            mine.clear()
+            mine.update(theirs)
+            self._save()
+            return True
+
+    def forget_device(self, device_id: str) -> None:
+        with self._lock:
+            self._load()
+            if self._devices.pop(device_id, None) is not None:
+                self._save()
 
     def forget(self, session_id: str) -> bool:
         """Out of the set in every door (Stop and close, a reopen)."""
         with self._lock:
             entries = self._load()
             self._gone_since.pop(session_id, None)
-            if entries.pop(session_id, None) is None:
+            if not self._drop(entries, session_id):
                 return False
             self._save()
             return True
+
+    def _drop(self, entries: dict[str, dict], session_id: str) -> bool:
+        found = entries.pop(session_id, None) is not None
+        for chats in self._devices.values():
+            found = session_id in chats or found
+            chats.pop(session_id, None)
+        return found
 
     def prune(self, open_ids: set[str]) -> list[str]:
         """Drop chats Orca closed on its own side: missing from its open tabs on two reads GONE_GRACE_S apart.
@@ -155,13 +246,13 @@ class HiddenChats:
         dropped: list[str] = []
         with self._lock:
             entries = self._load()
-            for session_id in list(entries):
+            for session_id in {*entries, *(sid for chats in self._devices.values() for sid in chats)}:
                 if session_id in open_ids:
                     self._gone_since.pop(session_id, None)
                     continue
                 first = self._gone_since.setdefault(session_id, now)
                 if now - first >= GONE_GRACE_S:
-                    entries.pop(session_id, None)
+                    self._drop(entries, session_id)
                     self._gone_since.pop(session_id, None)
                     dropped.append(session_id)
             if dropped:
@@ -194,6 +285,12 @@ def mount(app, lane, *, door: str | None) -> None:
     name = door or "fire"
     lane.door = name
 
+    def reaches_out(doors: list[str]) -> JSONResponse | None:
+        """What a paired device closes or brings back stays there: it never names the Mac's window or another app."""
+        if name != PHONE or doors == [PHONE]:
+            return None
+        return JSONResponse({"ok": False, "error": "A phone or iPad closes and shows chats for itself only."}, status_code=403)
+
     @app.get("/api/hidden")
     async def hidden_chats():
         """This door's hidden chats (they keep running in Orca), newest first."""
@@ -206,6 +303,8 @@ def mount(app, lane, *, door: str | None) -> None:
         doors = _doors(await _json_body(request), name)
         if doors is None:
             return JSONResponse({"ok": False, "error": "doors must be a list of door names."}, status_code=400)
+        if (refused := reaches_out(doors)) is not None:
+            return refused
         try:
             return await lane.hide_chat(session_id, doors)
         except ChatNotAllowed as exc:
@@ -221,6 +320,8 @@ def mount(app, lane, *, door: str | None) -> None:
         doors = _doors(await _json_body(request), name)
         if doors is None:
             return JSONResponse({"ok": False, "error": "doors must be a list of door names."}, status_code=400)
+        if (refused := reaches_out(doors)) is not None:
+            return refused
         try:
             return lane.show_chat(session_id, doors)
         except ChatNotAllowed as exc:

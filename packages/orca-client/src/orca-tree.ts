@@ -39,6 +39,8 @@ export type TreeChat = Readonly<{
   folder?: string;
   /** Read-only chats carry on here: a live copy names the chat it continues (another app's, the panel's id). */
   continues?: string;
+  /** One of the app's helpers: the chat it works for, by the panel's id. It shows under that chat and never by itself. */
+  under?: string;
   tab?: ChatTabFacts;
   /** Orca Bots: this chat is its bot's Home Chat (listed first under the bot). */
   botHome?: boolean;
@@ -178,6 +180,9 @@ export type OrcaTree = Readonly<{
   capturedAt: number;
   selected: string | null;
   projects: readonly TreeProject[];
+  /** The app's own helpers that are here for the chat they work for, in their own places, so one that is open in a pane keeps
+   *  its name and place (allHelperChats). In `projects` they are only as rows under their chat (`under`). */
+  helpers?: readonly TreeProject[];
   /** An app that can start chats: where a new one starts (an app with no chat yet has no workspace to start in). */
   start?: TreeStart;
   /** How many older chats the app has that this tree leaves out. */
@@ -245,6 +250,7 @@ export async function fetchTree(fetcher: Fetch = fetch, home?: string): Promise<
     capturedAt: typeof body.capturedAt === 'number' ? body.capturedAt : Date.now(),
     selected: typeof body.selected === 'string' ? body.selected : null,
     projects: Array.isArray(body.projects) ? (body.projects as TreeProject[]) : [],
+    ...(Array.isArray(body.helpers) ? { helpers: body.helpers as TreeProject[] } : {}),
     ...(!elsewhere && body.live === true ? { live: true as const } : {}),
     ...(!elsewhere && body.live === true && body.sidebar && typeof body.sidebar === 'object'
       ? { sidebar: body.sidebar as WorkspaceSidebar } : {}),
@@ -311,7 +317,20 @@ export function allChats(tree: OrcaTree | null): PlacedChat[] {
   for (const project of tree?.projects ?? []) {
     for (const workspace of project.workspaces) visit(project, workspace, []);
   }
-  return out;
+  return withTheirChat(out);
+}
+
+/** These without the helpers whose chat (`under`) isn't among them. The same list when there is none. */
+export function withTheirChat<T extends TreeChat>(chats: T[]): T[] {
+  if (!chats.some((chat) => chat.under)) return chats;
+  const here = new Set(chats.map((chat) => chat.sessionId));
+  const kept = chats.filter((chat) => !chat.under || here.has(chat.under));
+  return kept.length === chats.length ? kept : withTheirChat(kept);
+}
+
+/** The app's own helpers that are here, placed as allChats places them. */
+export function allHelperChats(tree: OrcaTree | null): PlacedChat[] {
+  return tree?.helpers ? allChats({ ...tree, projects: tree.helpers }) : [];
 }
 
 /** Whether an app that isn't Orca lists this chat as closed: opening it opens it again, so it can be written in.
@@ -366,8 +385,7 @@ export function matchesFilter(chat: PlacedChat, query: string): boolean {
 /** Now: every blocked, waiting or working chat; those that need you first, then newest. */
 export function nowChats(chats: readonly PlacedChat[]): PlacedChat[] {
   const order = (c: TreeChat) => LIVE.indexOf(c.state);
-  return chats
-    .filter((c) => LIVE.includes(c.state))
+  return withTheirChat(chats.filter((c) => LIVE.includes(c.state)))
     .sort((a, b) => order(a) - order(b) || (b.lastActiveAt ?? 0) - (a.lastActiveAt ?? 0));
 }
 
@@ -375,13 +393,16 @@ export function needsYou(chats: readonly TreeChat[]): number {
   return chats.filter((c) => c.state === 'blocked' || c.state === 'waiting').length;
 }
 
-/** Done chats older than a day fold into "N earlier"; everything else stays in view. */
+/** Done chats older than a day fold into "N earlier"; everything else stays in view. A helper goes where its chat goes. */
 export function splitEarlier<T extends TreeChat>(chats: readonly T[], now: number): { recent: T[]; earlier: T[] } {
   const recent: T[] = [];
   const earlier: T[] = [];
-  for (const chat of chats) {
+  const byId = new Map(chats.map((chat) => [chat.sessionId, chat]));
+  for (const row of chats) {
+    let chat = row;
+    for (let up = byId.get(chat.under ?? ''), seen = 0; up && seen < chats.length; up = byId.get(chat.under ?? ''), seen += 1) chat = up;
     const old = chat.state === 'done' && now - (chat.lastActiveAt ?? 0) >= DAY_MS;
-    (old ? earlier : recent).push(chat);
+    (old ? earlier : recent).push(row);
   }
   return { recent, earlier };
 }

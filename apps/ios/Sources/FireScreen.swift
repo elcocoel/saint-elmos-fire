@@ -133,6 +133,8 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
     private var started = false
     private let path = NWPathMonitor()
     private var backgroundWatch: NSKeyValueObservation?
+    /// A test build only (PocketTest.swift).
+    private var pocket: PocketTest?
 
     init(pairing: Pairing) {
         self.pairing = pairing
@@ -166,6 +168,16 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         }
         box.bridge?.ours = { [weak self] origin in
             origin.protocol == "https" && self?.ours(host: origin.host, port: origin.port) == true
+        }
+        var pocketed = true
+        #if targetEnvironment(simulator)
+            // Proof runs: `-no-pocket` leaves the page as main has it, to compare.
+            pocketed = !ProcessInfo.processInfo.arguments.contains("-no-pocket")
+        #endif
+        if pocketed {
+            pocket = PocketTest(config.userContentController) { [weak self] origin in
+                origin.protocol == "https" && self?.ours(host: origin.host, port: origin.port) == true
+            }
         }
         webView.navigationDelegate = self
         webView.uiDelegate = self

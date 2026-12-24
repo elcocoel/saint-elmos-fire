@@ -166,7 +166,7 @@
       ]}
   ],
   "commands": [
-    {"name": "projects.codex.add", "home": "codex", "homeMethod": "x-saint-elmo/codexProjects add", "authority": "home", "target": "none", "effect": "write", "engine": "POST /api/commands", "params": "codex-arguments.schema.json#/$defs/AddProject", "result": "codex-arguments.schema.json#/$defs/ProjectAdded", "status": "done", "timeoutSeconds": 10, "agency": true, "agencyRule": "A2"},
+    {"name": "projects.codex.add", "home": "codex", "homeMethod": "x-saint-elmo/codexProjects add", "authority": "home", "target": "none", "effect": "write", "engine": "POST /api/commands", "params": "codex-arguments.schema.json#/$defs/AddProject", "result": "codex-arguments.schema.json#/$defs/ProjectAdded", "status": "done", "timeoutSeconds": 30, "agency": true, "agencyRule": "A2"},
     {"name":"workspaces.opencode.create","home":"opencode","homeMethod":"x-saint-elmo/opencodeWorktrees create","authority":"home",
       "target":"workspace","effect":"write","engine":"POST /api/commands","status":"done","userOnly":true,"timeoutSeconds":15,
       "params":"opencode-arguments.schema.json#/$defs/WorktreeName","result":"opencode-arguments.schema.json#/$defs/WorktreeCreated"},

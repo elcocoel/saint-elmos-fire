@@ -9,16 +9,21 @@ from __future__ import annotations
 
 import json
 import os
+from contextvars import copy_context
 from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
 from fastapi.testclient import TestClient
 
 from conftest import THROWAWAY, FakeResources
+from fire_engine import pane_layout
 from fire_engine.app import create_app
 from fire_engine.chat_lifecycle import ChatLifecycle
 from fire_engine.hidden_chats import GONE_GRACE_S, STATE_FILE, HiddenChats
 from fire_engine.lane import ChatLane
-from fire_engine.orca_chat import OrcaChat, build_tree
+from fire_engine.orca_chat import OrcaChat, SendReceipt, build_tree
+from fire_engine.paired_device import PairedDevice, paired_device
 from test_terminal_agents import agent_tab, plain
 from test_chat_lifecycle import BASE, CLOSED_1, ORIGIN, REAL, WS_A, WS_B, ScriptedOrca, _workspaces
 
@@ -167,6 +172,242 @@ def test_hiding_reaches_the_current_door_only_unless_doors_are_named(tmp_path):
         assert THROWAWAY not in _chat_ids(_workspaces(b.get("/api/tree").json())[WS_A])
         shown = b.post(f"/api/chats/{THROWAWAY}/show", json={}, headers={"Origin": "http://127.0.0.1:8847"})
         assert shown.json()["hidden"] == ["fire"]                                   # shown in the other app, still hidden in Fire
+
+
+# ── who takes from whom: an iPad from the Mac, an iPhone from the Mac or an iPad, whichever was used last; nothing from
+# an iPhone (hidden_chats.take, pane_layout.source). Each device has its own closed chats ──
+
+PHONE_BASE = "http://127.0.0.1:8851"
+
+
+def panes(group: str, front: str = "a") -> dict:
+    return {"fire.split-layout": json.dumps({"layout": {"type": "leaf", "groupId": group}, "focusedGroupId": group,
+                                             "groups": {group: {"tabOrder": ["a", "b"], "activeTabId": front}}})}
+
+
+PANES = panes("g1")
+
+
+class As:
+    """The phone door as one paired device reaches it: its guard names the device (test_phone_door.py)."""
+
+    def __init__(self, app, device: PairedDevice) -> None:
+        self.app, self.device = app, device
+
+    async def __call__(self, scope, receive, send):
+        paired_device.set(self.device)
+        await self.app(scope, receive, send)
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    """The Mac's window and the phone door, with two iPads and two iPhones, on one engine's state."""
+    monkeypatch.setattr("voice.capabilities.DEFAULT_STATE_ROOT", tmp_path)
+    store = HiddenChats(tmp_path)
+    mac, _, mac_lane = make(tmp_path, door="fire", store=store)
+    door, _, lane = make(tmp_path, door="phone", store=store, port=8851)
+    clients = SimpleNamespace(store=store, root=tmp_path, mac_lane=mac_lane, lane=lane, mac=TestClient(mac, base_url=BASE))
+    for name in ("ipad", "ipad2", "iphone", "iphone2"):
+        setattr(clients, name, TestClient(As(door, PairedDevice(name, name.startswith("iphone"))), base_url=PHONE_BASE))
+    with clients.mac, clients.ipad:
+        yield clients
+
+
+def origin(client: TestClient) -> dict:
+    return {"Origin": str(client.base_url).rstrip("/")}
+
+
+def press(client: TestClient, what: str, body: dict | None = None):
+    return client.post(f"/api/chats/{THROWAWAY}/{what}", json=body or {}, headers=origin(client))
+
+
+def stamp(client: TestClient) -> str | None:
+    return client.get("/api/panes/layout").json()["stamp"]
+
+
+def shown(client: TestClient) -> dict:
+    return client.get("/api/panes/layout").json()["keys"]
+
+
+def take(client: TestClient) -> int:
+    return client.post("/api/panes/taken", json={"stamp": stamp(client)}, headers=origin(client)).status_code
+
+
+def send(client: TestClient, keys: dict, used: bool = False):
+    return client.put("/api/panes/layout", json={"keys": keys, "used": used}, headers=origin(client))
+
+
+def use(client: TestClient) -> int:
+    return client.post("/api/panes/used", headers=origin(client)).status_code
+
+
+def lists_it(client: TestClient) -> bool:
+    return THROWAWAY in _chat_ids(_workspaces(client.get("/api/tree").json())[WS_A])
+
+
+def test_a_chat_closed_on_the_mac_is_closed_on_the_ipad_once_it_takes_the_macs_state(world):
+    mac, ipad = world.mac, world.ipad
+    first = send(mac, PANES).json()["stamp"]
+    assert take(ipad) == 200
+    press(mac, "hide")
+    assert stamp(ipad) != first                                            # a close is a change to take, in a pane or not
+    assert lists_it(ipad)                                                  # not before it takes it, as the panes
+    assert take(ipad) == 200 and not lists_it(ipad)
+    press(mac, "show")                                                     # brought back on the Mac: the same way
+    assert not lists_it(ipad)
+    assert take(ipad) == 200 and lists_it(ipad)
+
+
+def test_what_a_device_closes_or_brings_back_reaches_no_other(world):
+    send(world.mac, PANES)
+    others = {"mac": world.mac, "ipad": world.ipad, "ipad2": world.ipad2, "iphone": world.iphone, "iphone2": world.iphone2}
+    for client in list(others.values())[1:]:
+        take(client)
+    kept = world.mac.get("/api/panes/layout").json()
+    for name, client in others.items():
+        if name == "mac":
+            continue
+        assert press(client, "hide").json()["hidden"] == ["phone"]
+        assert {n for n, c in others.items() if not lists_it(c)} == {name}
+        assert HiddenChats(world.root).view("fire") == []                  # also as kept
+        assert press(client, "show").json()["hidden"] == []
+        assert all(lists_it(c) for c in others.values())
+    assert world.mac.get("/api/panes/layout").json() == kept               # the Mac's panes and their stamp as they were
+    press(world.mac, "hide")
+    record = world.mac.get("/api/hidden").json()["hidden"]
+    for client in (world.ipad, world.iphone):
+        take(client)
+        press(client, "show")
+        assert lists_it(client) and not lists_it(world.mac)
+        press(client, "hide")
+        for doors in (["fire"], ["fire", "phone"]):                        # nor by naming the Mac's window
+            assert press(client, "show", {"doors": doors}).status_code == 403
+            assert press(client, "hide", {"doors": doors}).status_code == 403
+    assert world.mac.get("/api/hidden").json()["hidden"] == record
+
+
+def test_a_devices_own_closes_last_until_it_takes_a_newer_state(world):
+    send(world.mac, PANES)
+    take(world.ipad)
+    press(world.ipad, "hide")
+    take(world.ipad2)
+    assert not lists_it(world.ipad) and lists_it(world.ipad2)              # another iPad's take is its own
+    world.store._entries = None                                            # also after a restart
+    assert not lists_it(world.ipad)
+    send(world.mac, panes("g2"))
+    assert not lists_it(world.ipad)
+    take(world.ipad)
+    assert lists_it(world.ipad)                                            # the Mac's state again, where it is open
+
+
+def test_an_iphone_takes_from_the_one_used_last(world):
+    mac, ipad, iphone = world.mac, world.ipad, world.iphone
+    send(mac, PANES)
+    take(ipad)
+    press(ipad, "hide")
+    send(ipad, panes("on-ipad"))
+    assert shown(iphone) == PANES                                          # nothing used yet: the Mac's
+    assert use(ipad) == 200
+    from_ipad = stamp(iphone)
+    assert shown(iphone) == panes("on-ipad") and take(iphone) == 200
+    assert not lists_it(iphone) and lists_it(mac)                          # with the chats closed there
+    assert shown(ipad) == PANES and shown(world.ipad2) == PANES            # an iPad still takes from the Mac alone
+    assert use(mac) == 200
+    assert shown(iphone) == PANES and stamp(iphone) != from_ipad
+    assert take(iphone) == 200 and lists_it(iphone) and not lists_it(ipad)
+    use(ipad)
+    send(world.ipad2, panes("second"))
+    use(world.ipad2)                                                       # of two iPads, the one used last
+    assert shown(iphone) == panes("second")
+    restarted = pane_layout.PaneLayout(world.root)
+    assert restarted.source(PairedDevice("iphone", True))[0] == "ipad2"
+    world.store.forget_device("ipad2")                                     # removed: the one used before it
+    pane_layout.store(world.root).forget_device("ipad2")
+    assert shown(iphone) == panes("on-ipad")
+
+
+def test_an_agent_at_work_or_an_open_app_is_not_use(world):
+    mac, ipad, iphone = world.mac, world.ipad, world.iphone
+    send(mac, PANES)
+    send(ipad, panes("on-ipad"))
+    use(ipad)
+    taken = stamp(iphone)
+    send(mac, panes("moved-by-an-agent"))                                  # the Mac's panes change with nobody there
+    ipad.get("/api/tree"), mac.get("/api/tree")
+    assert mac.post("/api/panes/used", headers={**origin(mac), "Authorization": "Bearer agent"}).status_code in (401, 403)
+    assert stamp(iphone) == taken and shown(iphone) == panes("on-ipad")
+    send(ipad, panes("on-ipad", front="b"))                                # another chat in front, by itself
+    assert stamp(iphone) == taken
+    use(ipad)                                                              # and used there: that chat is the one in front
+    assert stamp(iphone) != taken
+
+
+def test_a_message_the_user_sends_is_use(world):
+    send(world.mac, PANES)
+    send(world.ipad, panes("on-ipad"))
+    body = {"text": "hello", "sessionId": THROWAWAY, "resend": True}
+
+    async def sent(session_id, text, **_):
+        return SendReceipt(ok=True, client_operation_id="op", user_item_id="item", error=None)
+
+    for lane in (world.lane, world.mac_lane):
+        lane._chat.send = sent
+    assert world.ipad.post("/api/turn", json=body, headers=origin(world.ipad)).status_code == 200
+    assert shown(world.iphone) == panes("on-ipad")
+    assert world.mac.post("/api/turn", json=body, headers=origin(world.mac)).status_code == 200
+    assert shown(world.iphone) == PANES
+    world.iphone.post("/api/turn", json=body, headers=origin(world.iphone))
+    assert shown(world.iphone) == PANES and shown(world.iphone2) == PANES
+
+
+def test_the_iphones_chat_in_front_follows_the_users_not_the_ipads_stamp(world):
+    mac, ipad, iphone = world.mac, world.ipad, world.iphone
+    send(mac, PANES)
+    use(mac)
+    for_ipad, for_iphone = stamp(ipad), stamp(iphone)
+    use(mac)                                                               # used with nothing changed: nothing to take
+    assert stamp(iphone) == for_iphone
+    send(mac, panes("g1", front="b"), used=True)
+    assert stamp(ipad) == for_ipad and stamp(iphone) != for_iphone
+
+
+def test_nothing_is_kept_of_an_iphone(world):
+    send(world.mac, PANES)
+    assert send(world.iphone, panes("on-iphone")).status_code == 403 and use(world.iphone) == 403
+    answers = {n: getattr(world, n).get("/api/panes/layout").json() for n in ("mac", "ipad", "iphone")}
+    assert {n: (a["mac"], a["keeps"]) for n, a in answers.items()} == {"mac": (True, True), "ipad": (False, True), "iphone": (False, False)}
+    assert "on-iphone" not in (world.root / pane_layout.FILE).read_text()
+
+
+def test_only_a_paired_device_takes_and_only_the_latest(world):
+    old = send(world.mac, PANES).json()["stamp"]
+    press(world.mac, "hide")
+    for client in (world.ipad, world.iphone):
+        assert client.post("/api/panes/taken", json={"stamp": old}, headers=origin(client)).status_code == 409
+        assert client.post("/api/panes/taken", json={}, headers=origin(client)).status_code == 400
+    assert take(world.mac) == 403
+
+
+def test_a_device_starts_with_the_chats_closed_before_it_had_its_own(tmp_path):
+    (tmp_path / STATE_FILE).write_text(json.dumps({"version": 1, "hidden": {
+        "a": {"doors": ["fire"], "hiddenAt": 1}, "b": {"doors": ["phone"], "hiddenAt": 2},
+        "c": {"doors": ["fire", "phone"], "hiddenAt": 3}, "d": {"doors": ["myapp"], "hiddenAt": 4}}}))
+
+    def on(name, call):
+        def run():
+            paired_device.set(PairedDevice(name))
+            return call(HiddenChats(tmp_path))
+        return copy_context().run(run)
+
+    assert on("ipad", lambda store: store.hidden_in("phone")) == {"a", "b", "c"}
+    on("ipad", lambda store: store.show("a", ["phone"]))                   # brought back on the iPad: it stays back
+    assert on("ipad", lambda store: store.hidden_in("phone")) == {"b", "c"}
+    assert on("iphone", lambda store: store.hidden_in("phone")) == {"a", "b", "c"}
+    HiddenChats(tmp_path).hide("e", ["fire", "phone"])                     # this machine naming the phones: every one
+    assert "e" in on("ipad", lambda store: store.hidden_in("phone")) & on("iphone", lambda store: store.hidden_in("phone"))
+    HiddenChats(tmp_path).forget("b")                                      # stopped and closed: out everywhere
+    assert on("ipad", lambda store: store.hidden_in("phone")) == {"c", "e"}
+    assert HiddenChats(tmp_path).hidden_in("fire") == {"a", "c", "e"} and HiddenChats(tmp_path).hidden_in("myapp") == {"d"}
 
 
 def test_stop_and_close_drops_it_from_the_hidden_set(tmp_path):

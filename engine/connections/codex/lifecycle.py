@@ -6,6 +6,8 @@ from base import AppChat,file_uri,now_iso
 import permissions
 from files import uri_path
 from saint_elmo_kit.host import RpcError,INVALID_PARAMS,PERMISSION_DENIED,NOT_FOUND,SESSION_EXISTS,CONFLICT
+#: A chat begun in Fire is called this until its first message, or a person, names it.
+UNTITLED='New Codex chat'
 class Lifecycle:
  def __init__(self,b):
   self.b=b;self.host=b.host;self.app=b.app;self.created=set()
@@ -57,7 +59,7 @@ class Lifecycle:
   cfg['permissions']=mode or permissions.chosen(r)
   self.app.native[cid]=r['thread']['id'];self.app.rpc.queues[r['thread']['id']]=asyncio.Queue();self.app.configs[cid]=cfg
   if writable:self.app.writable[cid]=writable
-  chat=AppChat(cid,params.get('title') or 'New Codex chat',folder,check=folder==HOME/'scratch/codex')
+  chat=AppChat(cid,params.get('title') or UNTITLED,folder,check=folder==HOME/'scratch/codex')
   self.app.chats.append(chat);self.b.add(chat);self.host.states['ahp-chat:/'+cid]['config']['values']=cfg;self.created.add(cid);self.save_registry()
   return {}
  async def dispose(self,conn,params):

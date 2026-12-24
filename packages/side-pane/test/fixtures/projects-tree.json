@@ -23,8 +23,7 @@
   "nodes": {"project": {"icon": "folder"}, "codex": {}},
   "actions": [
     {"id": "add-project", "label": "Add project", "slots": ["header"], "icon": "add",
-      "command": "projects.codex.add", "target": "none",
-      "form": {"argument": "folder", "label": "Project folder", "submit": "Add project"}},
+      "command": "projects.codex.add", "target": "none", "dialog": "add-project"},
     {"id": "new-chat", "label": "New chat", "slots": ["project"], "icon": "add", "inline": true,
       "command": "chats.start", "target": {"entity": "workspace", "field": "primaryWorkspace"},
       "arguments": {"agent": {"literal": "codex"}}, "resultChat": "sessionId"},
@@ -35,6 +34,6 @@
   "states": {
     "loading": "Loading projects…", "empty": "No projects or chats yet.", "emptyBranch": "No chats yet.",
     "noMatches": "No chats found.", "unavailable": "Projects are unavailable.",
-    "noRoot": "No projects yet.", "actionFailed": "Codex couldn’t complete the project action."
+    "noRoot": "No projects yet.", "actionFailed": "{app} couldn’t complete the project action."
   }
 }

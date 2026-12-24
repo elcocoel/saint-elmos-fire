@@ -1,15 +1,35 @@
-"""Use the session's desktop file chooser on Wayland installations without a dialog CLI."""
+"""The desktop's own folder window through its portal (org.freedesktop.portal.FileChooser), on a Linux machine without a
+dialog program. GNOME, KDE and the others each answer it with their own window."""
 import asyncio
+import logging
 import os
 import secrets
 from urllib.parse import unquote, urlsplit
 
+logger = logging.getLogger(__name__)
+#: The portal answers the request at once (the window's own answer comes later); its service may start first.
+ANSWER_S = 30.0
+OPEN_S = 900.0
+
 
 async def pick_folder(start):
+    """The folder chosen, or None when cancelled; PickerFailed, in plain words, when no portal opened a window."""
+    from fire_engine.desktop_platform import NO_PICKER, PickerFailed
+    try:
+        return await _ask(start)
+    except PickerFailed:
+        raise
+    except Exception as exc:  # no session bus, no portal, no answer: the log has which
+        logger.warning("folder window: %s: %s", type(exc).__name__, exc)
+        raise PickerFailed(NO_PICKER) from exc
+
+
+async def _ask(start):
     from dbus_next import Message, MessageType, Variant
     from dbus_next.aio import MessageBus
+    from fire_engine.desktop_platform import PickerFailed
 
-    bus = await MessageBus().connect()
+    bus = await asyncio.wait_for(MessageBus().connect(), ANSWER_S)
     portal = "org.freedesktop.portal.Desktop"
     root = "/org/freedesktop/portal/desktop"
     token = "fire_" + secrets.token_hex(12)
@@ -26,15 +46,26 @@ async def pick_folder(start):
     try:
         options = {"handle_token": Variant("s", token), "directory": Variant("b", True),
                    "current_folder": Variant("ay", os.fsencode(start) + b"\0")}
-        answer = await bus.call(Message(destination=portal, path=root, interface="org.freedesktop.portal.FileChooser",
-                                        member="OpenFile", signature="ssa{sv}", body=["", "Choose a folder", options]))
+        answer = await asyncio.wait_for(bus.call(Message(
+            destination=portal, path=root, interface="org.freedesktop.portal.FileChooser",
+            member="OpenFile", signature="ssa{sv}", body=["", "Choose a folder", options])), ANSWER_S)
         if answer.message_type == MessageType.ERROR:
-            raise OSError("The desktop could not open its folder picker")
+            raise OSError(f"the portal refused: {answer.error_name}")
         request = answer.body[0]
-        code, fields = await asyncio.wait_for(result, timeout=900)
+        try:
+            code, fields = await asyncio.wait_for(result, timeout=OPEN_S)
+        except TimeoutError:
+            return None  # as a cancel, like the other pickers
+        if code in (1, 2):  # Cancel, or the window closed another way (GNOME's answer to Escape); a window that cannot
+            return None     # open is refused at the call
         if code:
-            return None
+            raise OSError(f"the portal ended with {code}")
         uri = urlsplit(fields["uris"].value[0])
-        return unquote(uri.path) if uri.scheme == "file" and not uri.netloc else None
+        if uri.scheme != "file" or uri.netloc not in ("", "localhost"):
+            raise PickerFailed("Choose a folder on this computer.")
+        return unquote(uri.path)
     finally:
         bus.disconnect()
+
+
+__all__ = ["pick_folder"]

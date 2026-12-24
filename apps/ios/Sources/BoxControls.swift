@@ -11,7 +11,11 @@ final class BoxModes: BoxPlate, BoxPainted {
     var modes: [BoxWord.State.Mode] = [] { didSet { if modes != oldValue { show(rebuilt: modes.map(\.id) != oldValue.map(\.id)) } } }
     /// Each mode's width: narrower than a finger's 44, as people seldom change it; as high as the row.
     static let step: CGFloat = 34
-    var width: CGFloat { CGFloat(max(modes.count, 1)) * Self.step }
+    /// The chosen one's round, and what the row leaves over and under it: it has as much before the plate's round ends.
+    private static let round = step - 4, clear = (BoxDock.Size.round - round) / 2
+    /// From the plate's end to the first step, and from the last.
+    private static let end = clear - (step - round) / 2
+    var width: CGFloat { CGFloat(max(modes.count, 1)) * Self.step + 2 * Self.end }
 
     init() {
         super.init(answers: true)
@@ -60,12 +64,16 @@ final class BoxModes: BoxPlate, BoxPainted {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let step = Self.step
-        for (i, button) in buttons.enumerated() { button.frame = CGRect(x: CGFloat(i) * step, y: 0, width: step, height: bounds.height) }
-        // The chosen one's round, as wide as its step leaves it: within the plate's round ends.
-        let round = step - 4
-        if let i = modes.firstIndex(where: \.chosen) { lit.frame = CGRect(x: CGFloat(i) * step + 2, y: (bounds.height - round) / 2, width: round, height: round) }
+        let (step, round) = (Self.step, Self.round), first = Self.end
+        for (i, button) in buttons.enumerated() { button.frame = CGRect(x: first + CGFloat(i) * step, y: 0, width: step, height: bounds.height) }
+        if let i = modes.firstIndex(where: \.chosen) { lit.frame = CGRect(x: buttons[i].frame.midX - round / 2, y: (bounds.height - round) / 2, width: round, height: round) }
         lit.layer.cornerRadius = lit.frame.height / 2
+    }
+
+    /// A finger on the plate's end is on the mode beside it.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard bounds.contains(point) else { return super.hitTest(point, with: event) }
+        return super.hitTest(CGPoint(x: min(max(point.x, Self.end), bounds.width - Self.end - 1), y: point.y), with: event)
     }
 }
 
@@ -644,6 +652,8 @@ final class BoxAside: UIView, BoxPainted {
     private var look = BoxLook()
     var press: (String) -> Void = { _ in }
     var said: BoxWord.State.Asides? { didSet { if said != oldValue { show() } } }
+    /// What it answers less at the wheel's side; the marks stay in the middle of the whole width.
+    var trim: CGFloat = 0 { didSet { if trim != oldValue { setNeedsLayout() } } }
     /// The Mac's column, from its top: as high as the wheel at most.
     static var high: CGFloat { 2 * Size.small + Size.gear + 2 * Size.gap }
 
@@ -706,12 +716,12 @@ final class BoxAside: UIView, BoxPainted {
         id.frame = CGRect(x: 0, y: 2 * third, width: bounds.width, height: bounds.height - 2 * third)
         // The marks, at Fire's places in the column: centred on the wheel's middle.
         let centres = [top + Size.small / 2, top + Size.small + Size.gap + Size.gear / 2, top + Self.high - Size.small / 2]
-        let middle = bounds.width / 2
+        let middle = (bounds.width + trim) / 2
         speakerMark.frame = CGRect(x: middle - Size.speakerIcon / 2, y: centres[0] - Size.speakerIcon / 2, width: Size.speakerIcon, height: Size.speakerIcon)
         gearMark.frame = CGRect(x: middle - Size.gearIcon / 2, y: centres[1] - third - Size.gearIcon / 2, width: Size.gearIcon, height: Size.gearIcon)
         word.sizeToFit()
         let row = Size.led + Size.gap + word.bounds.width, y = centres[2] - 2 * third
-        led.frame = CGRect(x: (bounds.width - row) / 2, y: y - Size.led / 2, width: Size.led, height: Size.led)
+        led.frame = CGRect(x: middle - row / 2, y: y - Size.led / 2, width: Size.led, height: Size.led)
         word.frame.origin = CGPoint(x: led.frame.maxX + Size.gap, y: y - word.bounds.height / 2)
     }
 }

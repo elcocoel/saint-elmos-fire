@@ -82,11 +82,14 @@ class Orca(FakeOrcaChat):
 
 
 class Home(orca_home.OrcaHome):
+    heard = False  # the engine's own look has found Orca open
+
     def _is_present(self) -> bool:
         return True
 
     async def _probe(self) -> bool:
-        return is_open()
+        Home.heard = is_open()
+        return Home.heard
 
     async def follow_unpaired(self) -> None:
         while True:
@@ -96,5 +99,7 @@ class Home(orca_home.OrcaHome):
 
 orca_chat.OrcaChat = Orca
 orca_home.OrcaHome = Home
-orca_home._kept = lambda: None if MODE == "closed" or is_open() else "starting"
+# "Starting" lasts until the engine has heard that Orca is open, as in Fire (OrcaHome.settling). Ended by the clock, it left up
+# to 0.2 s in which Orca was neither, and a start that looked just then opened its window with "Orca isn't open".
+orca_home._kept = lambda: None if MODE == "closed" or Home.heard else "starting"
 raise SystemExit(main())

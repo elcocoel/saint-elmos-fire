@@ -320,3 +320,54 @@ def test_a_list_of_projects_waits_for_codex_to_name_them_and_for_a_silent_codex_
         assert took[0] >= 0.25 and took[1] < 0.1
 
     asyncio.run(exercise())
+
+
+def test_a_folder_is_one_project_and_what_goes_wrong_is_said_plainly(tmp_path, monkeypatch):
+    """Adding a folder twice made two projects, and a slow or older Codex answered with "Internal error"."""
+    import asyncio
+    import runpy
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    import pytest
+
+    from saint_elmo_kit.host import RpcError
+
+    parts = runpy.run_path(str(Path(__file__).resolve().parents[1] / "connections/codex/world.py"))
+    monkeypatch.setitem(parts["World"].project_command.__globals__, "PROJECTS_S", 0.05)
+    real, link = tmp_path / "site", tmp_path / "link"
+    real.mkdir()
+    link.symlink_to(real)
+    made, fail = [], []
+
+    async def call(method, args, wait=90):
+        await asyncio.sleep(0.01)
+        if fail:
+            raise fail[0]
+        made.append(args)
+        return {"project": {"id": f"p{len(made)}", "name": args["name"], "roots": args["roots"]}}
+
+    async def exercise():
+        app = SimpleNamespace(projects={}, metadata={}, native={}, rpc=SimpleNamespace(call=call))
+        world = parts["World"](SimpleNamespace(home_id="codex", app=app, projects_read=asyncio.Event(),
+                                               host=SimpleNamespace(requests={}, sessions={})))
+
+        async def add(folder):
+            return await world.project_command(None, {"operation": "add", "arguments": {"folder": str(folder)}})
+
+        first = await asyncio.gather(add(real), add(real))
+        assert first[0] == first[1] == {"id": "codex~codex-project:/p1", "path": str(real.resolve())}
+        assert await add(link) == first[0] and len(made) == 1
+        other = tmp_path / "other"
+        other.mkdir()
+        for error, status, words in (
+                (TimeoutError("Codex didn’t answer."), 504, "Codex didn’t answer in time. The project may still appear."),
+                (RuntimeError("Invalid request: unknown variant `project/create`, expected one of …"), 501,
+                 "This Codex keeps no projects. Update Codex to add one."),
+                (RuntimeError("sqlite: disk I/O error at 0x7f"), None, "Codex couldn’t add this folder.")):
+            fail[:] = [error]
+            with pytest.raises(RpcError) as refused:
+                await add(other)
+            assert (refused.value.message, (refused.value.data or {}).get("status")) == (words, status)
+
+    asyncio.run(exercise())

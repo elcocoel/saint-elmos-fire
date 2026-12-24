@@ -2,6 +2,7 @@
 import json
 import os
 import sys
+import time
 
 
 def send(**message):
@@ -146,6 +147,8 @@ for line in sys.stdin:
             update(args["sessionId"], "agent_message_chunk", content={"type": "text", "text": "mode:" + modes.get(args["sessionId"], "build")})
             send(id=msg["id"], result={"stopReason": "end_turn"})
             continue
+        if args["prompt"][0].get("text") == "take your time":  # nothing at all before the first word
+            time.sleep(4)
         if args["prompt"][0].get("text") == "think first":  # reasoning before the reply, as Hermes sends it
             update(args["sessionId"], "agent_thought_chunk", content={"type": "text", "text": "Let me see. "})
             update(args["sessionId"], "agent_thought_chunk", content={"type": "text", "text": "Done."})

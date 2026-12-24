@@ -1086,12 +1086,16 @@ def computer_name():
 
 
 class PickerFailed(Exception):
-    """The Mac's folder picker said why it didn't open (osascript's own words, or a plain line)."""
+    """The folder picker didn't open, and why (osascript's own words, or a plain line)."""
+
+
+#: Said in the dialog, over its folder field.
+NO_PICKER = "The folder window didn’t open. Type the folder’s path instead."
 
 
 async def pick_folder(start, prompt, timeout):
     """The system's folder picker, in front of the page: the folder's path, or None when cancelled (or, on the Mac,
-    when ``timeout`` seconds pass). The Mac's raises PickerFailed; the others raise OSError when they can't open."""
+    when ``timeout`` seconds pass). PickerFailed says why no window opened."""
     refuse_opening("a folder picker")
     if sys.platform != "darwin":
         return await folder_dialog(start)
@@ -1150,29 +1154,46 @@ async def open_terminal(argv, *, env, cwd, exports, run):
     raise OSError("No desktop terminal is available.")
 
 
+#: What a Linux dialog program prints when it could not open its window at all (a cancel prints none of these).
+_NO_WINDOW = re.compile(r"(?i)(cannot|can't|could not|unable to|failed to) (open|connect to|init\w*)[^\n]*(display|server|gtk)"
+                        r"|error while loading shared libraries|symbol lookup error|no such schema|core dumped")
+
+
 async def folder_dialog(start):
+    """Windows and Linux: the folder chosen, or None when cancelled. PickerFailed, in plain words, when no window opened:
+    Linux tries the desktop's dialog program, then its portal, and only then says so."""
     import asyncio
     import shutil
     refuse_opening("a folder picker")
+    start = str(start or Path.home())
     if os.name == "nt":
         script = ("Add-Type -AssemblyName System.Windows.Forms;"
                   "$p=New-Object Windows.Forms.FolderBrowserDialog;$p.SelectedPath=$env:MINI_PICK_START;"
                   "if ($p.ShowDialog() -eq 'OK') {[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
                   "[Console]::WriteLine($p.SelectedPath)}")
-        command = ["powershell.exe","-NoProfile","-STA","-NonInteractive","-Command",script]
-    elif shutil.which("zenity"):
-        command = ["zenity","--file-selection","--directory","--filename",str(start or Path.home()) + "/"]
-    elif shutil.which("kdialog"):
-        command = ["kdialog","--getexistingdirectory",str(start or Path.home())]
+        commands = [["powershell.exe","-NoProfile","-STA","-NonInteractive","-Command",script]]
     else:
-        from fire_engine.desktop_portal import pick_folder
-        return await pick_folder(start or Path.home())
-    child = await asyncio.create_subprocess_exec(*command, env={**os.environ,"MINI_PICK_START":str(start or Path.home())},
-                                                 stdout=asyncio.subprocess.PIPE)
-    try:
-        out, _ = await asyncio.wait_for(child.communicate(), 900)
-    except TimeoutError:
-        child.kill()
-        await child.wait()
-        return None
-    return tool_text(out).strip() or None if child.returncode == 0 else None
+        commands = [command for command in (
+            ["zenity","--file-selection","--directory","--filename",start + "/"],
+            ["kdialog","--getexistingdirectory",start]) if shutil.which(command[0])]
+    for command in commands:
+        try:
+            child = await asyncio.create_subprocess_exec(*command, env={**os.environ,"MINI_PICK_START":start},
+                                                         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        except OSError:
+            continue
+        try:
+            out, err = await asyncio.wait_for(child.communicate(), 900)
+        except TimeoutError:
+            child.kill()
+            await child.wait()
+            return None
+        if child.returncode == 0:
+            return tool_text(out).strip() or None
+        # Both programs answer 1 for a cancel; a missing display is 1 as well, and says so.
+        if os.name != "nt" and child.returncode == 1 and not _NO_WINDOW.search(tool_text(err)):
+            return None
+    if os.name == "nt":
+        raise PickerFailed(NO_PICKER)
+    from fire_engine.desktop_portal import pick_folder
+    return await pick_folder(start)

@@ -41,3 +41,25 @@ test('one feed serves all views and reseeds them after a gap', async () => {
   }
   assert.equal(feed.count(), 0);
 });
+
+test('a topic that changes during every read still shows', async () => {
+  const scope: Record<string, unknown> = {};
+  const feed = fakeViewFeed(scope);
+  const original = globalThis.window;
+  globalThis.window = scope as unknown as Window & typeof globalThis;
+  const homes: number[] = [];
+  let count = 0;
+  const read = watchView('homes', async () => {
+    const revision = ++count;
+    await wait();
+    if (revision < 7) feed.emit('homes');
+    return revision;
+  }, value => homes.push(value));
+  try {
+    await wait(100);
+    assert.deepEqual(homes, [2, 4, 6, 7], 'an overtaken answer is skipped once, never twice in a row');
+  } finally {
+    read.stop();
+    globalThis.window = original;
+  }
+});

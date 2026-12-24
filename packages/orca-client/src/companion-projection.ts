@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { chatOptionStore, type LiveOptionFields } from './chat-option-store';
 import type { ChatSettingsOptions } from './chat-settings';
 import { mergeLiveCrew, type Crew, type LiveCrews } from './crew';
-import { allChats, allHiddenChats, type OrcaTree, type TreeWorkspace } from './orca-tree';
+import { allChats, allHelperChats, allHiddenChats, type OrcaTree, type TreeWorkspace } from './orca-tree';
 import type { UsageView } from './usage-api';
 import { onTreeScope, scopedTrees, treeScope } from './tree-scope';
 
@@ -100,7 +100,7 @@ export function useProjectedWorkspace(sessionId: string | null | undefined) {
     for (const tree of Object.values(snapshot.trees)) {
       let known = placements.get(tree);
       if (!known) {
-        known = new Map([...allChats(tree), ...allHiddenChats(tree)].map(chat => [chat.sessionId, chat.workspace]));
+        known = new Map([...allChats(tree), ...allHiddenChats(tree), ...allHelperChats(tree)].map(chat => [chat.sessionId, chat.workspace]));
         placements.set(tree, known);
       }
       const workspace = known.get(sessionId);

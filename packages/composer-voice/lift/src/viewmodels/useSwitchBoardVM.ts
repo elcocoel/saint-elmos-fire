@@ -34,9 +34,10 @@
 //   7. The heard rows drawn are `liveHeardRows` (Fire v0.1): an utterance the engine
 //      dropped (its empty final, or no final before the next utterance) leaves the
 //      transcript at once instead of staying under every later row.
-//   8. Toggling Voice ID while listening (Fire ends the session: the engine fixes the gate per
-//      socket) opens the session again on the chat selected, once the engine has the new
-//      setting, with the mutes kept (Fire v0.1, coordinator's Q2).
+//   8. Toggling Voice ID while listening leaves the session as it is (Fire ends it: its engine fixes the gate per
+//      socket). The engine applies the setting to the open socket and says on it what is in force, so the reply
+//      being spoken, the microphone and the mutes go on. Ending and reopening the session stopped the reply for good
+//      and let go of the microphone, which on an iPhone or iPad moves the whole device's sound.
 //   9. A Stop sent before the chat's turn item exists (`orca:<chat>`, seen with Codex) is answered by
 //      the terminal of the turn item that arrives after it (Fire v0.1).
 //  10. Orca's queue (Q1.3: queue like Orca, with its Steer): the selected chat's
@@ -1976,28 +1977,20 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
   endCaptureRef.current = stopListening;
 
   // ── Voice ID, mutes, modes, push-to-talk, audio focus ─────
-  const voiceIdRelistenRef = useRef(false); // modification 8
   const toggleVoiceId = useCallback(async () => {
     if (!voiceIdStatus?.enrolled) return;
-    // Modification 8: a session that was listening opens again once the engine has the new setting.
-    const relisten = isListeningRef.current;
-    voiceIdRelistenRef.current = relisten;
-    stopListening();
     try {
-      setVoiceIdStatus(await setVoiceIdEnabled(!voiceIdStatus.active));
+      const saved = await setVoiceIdEnabled(!voiceIdStatus.active);
+      // Modification 8: while listening, the open session says what is in force (onVoiceId).
+      if (!isListeningRef.current) setVoiceIdStatus(saved);
     } catch (error) {
       setSessionError(
         selectedEndpoint,
         activeSessionKey,
         `Voice ID: ${describeError(error, 'Failed to update Voice ID.')}`,
       );
-    } finally {
-      if (relisten && voiceIdRelistenRef.current) {
-        voiceIdRelistenRef.current = false;
-        void openCaptureRef.current();
-      }
     }
-  }, [activeSessionKey, selectedEndpoint, setSessionError, stopListening, voiceIdStatus]);
+  }, [activeSessionKey, selectedEndpoint, setSessionError, voiceIdStatus]);
 
   useEffect(
     () => registerEnrollmentPreparation(() => voiceControls.prepareForEnrollment()),
@@ -2046,9 +2039,8 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
   useEffect(() => {
     if (!isListening) {
       voiceControls.reset();
-      // Modifications 6 and 8: a D3 chat change, or a Voice ID toggle, keeps the operator's mutes
-      // for the session that opens next.
-      if (relistenEndpointRef.current || voiceIdRelistenRef.current) return;
+      // Modification 6: a D3 chat change keeps the operator's mutes for the session that opens next.
+      if (relistenEndpointRef.current) return;
       setMicMuted(false);
       setOutputMuted(false);
       manualOutputMutedRef.current = false;

@@ -152,7 +152,7 @@ def _chat_labels(trees: dict) -> dict:
             visit(workspace.get("children", []))
 
     for tree in trees.values():
-        for project in tree.get("projects", []):
+        for project in [*tree.get("projects", []), *tree.get("helpers", [])]:
             visit(project["workspaces"])
     return labels
 

@@ -218,6 +218,7 @@
                    "properties": {"literal": {"type": ["string", "number", "boolean"]}}}
                 ]}
               },
+              "dialog": {"enum": ["add-project"]},
               "form": {
                 "type": "object", "additionalProperties": false, "required": ["argument", "label", "submit"],
                 "properties": {"argument": {"$ref": "#/$defs/text"}, "label": {"$ref": "#/$defs/text"}, "submit": {"$ref": "#/$defs/text"}}

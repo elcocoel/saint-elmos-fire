@@ -212,6 +212,51 @@ def test_another_app_starts_in_the_folder_and_create_makes_it_first(tmp_path):
     run(scenario())
 
 
+def test_an_app_that_keeps_projects_adds_the_folder_with_the_command_it_declares(tmp_path, monkeypatch):
+    """The same two routes: from the app's own + and from New chat. An app declares the command (``addProject``)."""
+    from fire_engine import world_home
+    from test_layers import ORIGIN as HOME_ORIGIN, fixture_door, run
+
+    sent, answer = [], [(200, {"id": "fx~project:1", "path": "/real/site"})]
+
+    async def home_command(server, entry, target, arguments):
+        sent.append((entry["name"], target, arguments))
+        return answer[0]
+
+    monkeypatch.setattr(world_home, "home_command", home_command)
+    monkeypatch.setattr(world_home, "add_project_command", lambda app: "projects.codex.add" if app == "fx" else None)
+
+    async def scenario():
+        async with fixture_door(tmp_path) as (client, _lane, _fixture, _homes, _orca):
+            async def add(route="add", **body):
+                return await client.post(f"/api/projects/{route}", headers=HOME_ORIGIN, json={"app": "fx", **body})
+
+            folder = tmp_path / "site"
+            added = await add(folder=str(folder))
+            assert added.json() == {"ok": True, "worktreeId": "fx~/real/site", "name": "site", "path": "/real/site",
+                                    "added": "project"}
+            made = await add("create", name="fresh", parent=str(tmp_path))
+            assert made.json()["added"] == "project" and (tmp_path / "fresh").is_dir()
+            assert sent == [("projects.codex.add", None, {"folder": str(folder)}),
+                            ("projects.codex.add", None, {"folder": str(tmp_path / "fresh")})]
+            answer[0] = (400, {"error": "Enter the absolute path of an existing folder."})
+            refused = await add(folder=str(folder))
+            assert (refused.status_code, refused.json()["error"]) == (503, "Enter the absolute path of an existing folder.")
+            answer[0] = (501, {"error": "This Codex keeps no projects."})  # an older app: a chat starts in the folder
+            assert (await add(folder=str(folder))).json()["added"] == "folder"
+
+    run(scenario())
+
+
+def test_codex_declares_its_command_and_an_app_without_one_declares_nothing():
+    from fire_engine import world_home
+    from fire_engine.world_routes import load_commands
+
+    assert world_home.add_project_command("codex") == "projects.codex.add"
+    assert load_commands()["projects.codex.add"]["homeMethod"] == "x-saint-elmo/codexProjects add"
+    assert world_home.add_project_command("opencode") is None and world_home.add_project_command("made-up") is None
+
+
 def test_the_list_cache_is_forgotten_behind_the_lanes_wrappers():
     """The lane's Orca is wrapped (HomesChat › GatedOrcaChat › OrcaChat, each delegating attribute reads): the cache
     that is reset is the real one, not a new attribute on a wrapper."""

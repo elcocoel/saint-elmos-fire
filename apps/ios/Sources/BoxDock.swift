@@ -3,7 +3,7 @@ import UIKit
 /// The message box and the voice controls, over the page's place for them.
 @MainActor
 final class BoxDock: UIView, UITextViewDelegate {
-    private enum Size {
+    enum Size {
         static let side: CGFloat = 12, gap: CGFloat = 8
         /// A finger's size: every button is at least this.
         static let round: CGFloat = 44
@@ -15,6 +15,8 @@ final class BoxDock: UIView, UITextViewDelegate {
         static let column = wheel + 2 * clear
         /// What the voice bay's left column (BoxAside) takes from the rows.
         static let aside: CGFloat = 40
+        /// The same in a phone's layout: the names have the rest.
+        static let slimAside: CGFloat = 30
         static let wave: CGFloat = 96, leastWave: CGFloat = 28
         static let lines: CGFloat = 6
         /// A pane no wider than this has the phone's layout to the point; in a wider one the names keep their own width.
@@ -433,10 +435,12 @@ final class BoxDock: UIView, UITextViewDelegate {
     // MARK: Layout
 
     /// The wheel's column, and the voice bay's left column beside it when the page has one.
-    private var column: CGFloat { Size.column + (state.aside == nil ? 0 : Size.aside) }
+    private func column(_ width: CGFloat) -> CGFloat { Size.column + (state.aside == nil ? 0 : asideRoom(width)) }
+
+    private func asideRoom(_ width: CGFloat) -> CGFloat { width > Size.phone ? Size.aside : Size.slimAside }
 
     private func boxWidth(_ width: CGFloat) -> CGFloat {
-        max(Size.round, width - inset.left - inset.right - Size.side - Size.round - Size.gap - column)
+        max(Size.round, width - inset.left - inset.right - Size.side - Size.round - Size.gap - column(width))
     }
 
     /// What the words leave at the field's end for Send.
@@ -463,13 +467,13 @@ final class BoxDock: UIView, UITextViewDelegate {
     /// Fire's long Stop where the names keep their whole width beside it; the round one where they don't.
     private func stopWidth(_ width: CGFloat) -> CGFloat {
         let long = stop.fullWidth, start = inset.left + Size.side + modes.width + Size.gap
-        return width - inset.right - column - Size.gap - long - start >= names.whole ? long : Size.round
+        return width - inset.right - column(width) - Size.gap - long - start >= names.whole ? long : Size.round
     }
 
     /// Between the modes and Stop, or the wheel's column while there is no Stop.
     private func namesRoom(_ width: CGFloat) -> (x: CGFloat, width: CGFloat) {
         let start = inset.left + Size.side + modes.width + Size.gap
-        let room = max(0, width - inset.right - column - (state.stop == nil ? 0 : Size.gap + stopWidth(width)) - start)
+        let room = max(0, width - inset.right - column(width) - (state.stop == nil ? 0 : Size.gap + stopWidth(width)) - start)
         return (start, pane != nil && width > Size.phone ? min(room, names.whole) : room)
     }
 
@@ -487,7 +491,7 @@ final class BoxDock: UIView, UITextViewDelegate {
             Task { self.grow() }  // the phone was turned, or the pane is another: the words take other lines, after this pass
         }
         // The wheel has a column of its own at the right; both rows end before it.
-        let left = inset.left + Size.side, right = bounds.width - inset.right - column, foot = bounds.height - Size.clear
+        let left = inset.left + Size.side, right = bounds.width - inset.right - column(bounds.width), foot = bounds.height - Size.clear
         guard right - left > 150 else { return }
         group.frame = bounds
         ground.frame = CGRect(x: 0, y: -BoxFade.over, width: bounds.width, height: bounds.height + BoxFade.over)
@@ -507,7 +511,9 @@ final class BoxDock: UIView, UITextViewDelegate {
         // The column stands in the middle between the rows' end and the wheel's disc, and level with the wheel.
         let disc = orb.frame.minX + (Size.orb - FireLook.Wheel.face) / 2 * Size.scale, middle = (right + disc) / 2
         let rest = Size.round + Size.gap + Size.round + 2 * Size.clear  // the box's height at rest: a third of it for each
-        aside.frame = CGRect(x: middle - Size.round / 2, y: orb.center.y - rest / 2, width: Size.round, height: rest)
+        // In a phone's layout it is nearer the wheel, and answers less far to that side: the wheel keeps its own.
+        aside.trim = (Size.aside - asideRoom(bounds.width)) / 2
+        aside.frame = CGRect(x: middle - Size.round / 2, y: orb.center.y - rest / 2, width: Size.round - aside.trim, height: rest)
         plusPlate.frame = CGRect(x: left, y: foot - Size.round, width: Size.round, height: Size.round)
         plus.frame = plusPlate.bounds
         box.frame = CGRect(x: plusPlate.frame.maxX + Size.gap, y: foot - height, width: boxWidth(bounds.width), height: height)

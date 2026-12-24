@@ -61,6 +61,23 @@ function validationLines(rows: readonly unknown[]): string | null {
   return lines.length > DETAIL_ROWS ? `${shown}; and ${lines.length - DETAIL_ROWS} more` : shown;
 }
 
+/** Words that belong in a log: code marks, a protocol's phrases, an exception's or a method's name, a field, an id. */
+const TECHNICAL = [
+  /[{}<>`]|::|=>/,
+  /\b(internal|parse) error\b|\binvalid (request|params)\b|\bunknown (variant|field|method)\b|\bmethod not found\b|\bmissing field\b|\berrno\b/i,
+  /\b[A-Za-z]+(Error|Exception)\b|\b[a-z]{2,}[A-Z][a-z]{2,}/,
+  /\b[a-z][\w-]*\/[a-zA-Z]\w*|\b[a-z]+_[a-z_]+\b|\b[0-9a-f]{8}-[0-9a-f]{4}-/,
+];
+
+/** An app's or the engine's own words for a line in the window, or null when they are not for a person. The folder or file
+ *  a reason names stays in it. */
+export function reasonForPeople(text: unknown): string | null {
+  const line = typeof text === 'string' ? oneLine(text) : null;
+  if (!line || STATUS_NAMES.has(line.replace(/\.$/, '').toLowerCase())) return null;
+  const words = line.replace(/(^|[\s"'“‘(])(~|[A-Za-z]:)?[\\/]\S*/g, '$1');
+  return TECHNICAL.some((mark) => mark.test(words)) ? null : line;
+}
+
 /** A reason a row or card shows that the engine wrote itself (a download's `error`): one plain line, or the log line
  *  when it is a traceback or a dump. */
 export function plainReason(text: string | null | undefined): string {

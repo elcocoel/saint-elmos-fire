@@ -11,6 +11,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from fire_engine import preview_mode, preview_settings
+from fire_engine.homes import said
 from fire_engine.homes.chat import chat_settings_view, page_of
 from fire_engine.homes.client import HomeClient, HomeRpcError
 from fire_engine.homes.supervisor import HomeLink, chat_id, split_chat_id, tree_state
@@ -527,6 +528,14 @@ def _catalog_commands(home: str) -> frozenset[str]:
     return frozenset(name for family in data["families"].values() for name in family.get("commands", []))
 
 
+def add_project_command(home: str) -> str | None:
+    """The command an app declares for adding a folder to the projects it keeps itself (``addProject`` in
+    ``world/homes/<app>.json``); None for an app that keeps none: its chats start in the folder."""
+    path = CATALOGS / f"{home}.json"
+    name = json.loads(path.read_text(encoding="utf-8")).get("addProject") if path.is_file() else None
+    return name if isinstance(name, str) else None
+
+
 for _home_id in ("claude-code", "hermes", "nod", "opencode", "pi"):
     COMMANDS_BY_HOME[_home_id] = _catalog_commands(_home_id)
 
@@ -554,9 +563,9 @@ async def home_command(app, entry, target, arguments):
         details = exc.data if isinstance(exc.data, dict) else {}
         return details.get("status", 400 if exc.code == -32602 else 502), {"error": exc.message}
     except TimeoutError:
-        return 504, {"error": "The home did not confirm the command outcome."}
+        return 504, {"error": f"{said.name_of(owner, attached.entry)} didn’t answer in time. It may still finish."}
     except ConnectionError:
-        return 503, {"error": "The connection to this home closed."}
+        return 503, {"error": f"{said.name_of(owner, attached.entry)} closed its connection to Fire. Try again."}
     return 200, answer
 
 

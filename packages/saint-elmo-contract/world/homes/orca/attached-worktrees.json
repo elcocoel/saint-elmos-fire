@@ -36,6 +36,6 @@
     "noMatches": "No attached worktrees match.",
     "unavailable": "Attached worktrees are unavailable.",
     "noRoot": "Select a folder workspace.",
-    "actionFailed": "Orca could not open this worktree."
+    "actionFailed": "{app} could not open this worktree."
   }
 }

@@ -1019,6 +1019,10 @@ def check_tree_description(reg, families, spec, commands, problems):
             need(argument in properties and argument not in supplied
                  and "string" in field_types(reg, [properties[argument]]), f"{name}: invalid form argument {argument}")
             supplied.add(argument)
+        if action.get("dialog") == "add-project":  # Fire's own dialog asks for the folder
+            need(in_header and target == "none" and "form" not in action and "folder" in properties,
+                 f"{name}: Add a project is a header action without a form, and its command takes a folder")
+            supplied.add("folder")
         for argument in schema.get("required", []):
             need(argument in supplied, f"{name}: missing required argument {argument}")
         pointer = entry.get("result", "")
@@ -1188,7 +1192,39 @@ def check_option_source(reg, families, declared, source, label):
     return problems
 
 
+#: What a form calls a folder it asks for.
+FOLDER_FIELDS = {"folder", "path", "cwd", "directory", "root", "roots", "parent", "parentPath"}
+
+
+def own_project_forms(spec) -> list[str]:
+    """Adding a project or a folder is one dialog for every app (Add a project, chat-lifecycle/AddProject.tsx): the
+    actions of an app's description that ask for one in a form of their own. Orca's New folder workspace is the one
+    exception: it is a step of that dialog."""
+    found = []
+
+    def look(value, command=""):
+        if isinstance(value, dict):
+            command = value["command"] if isinstance(value.get("command"), str) else command
+            if isinstance(form := value.get("form"), dict):
+                fields = {str(form.get("argument"))} | {str(slot.get("id")) for slot in form.get("fields") or []
+                                                        if isinstance(slot, dict)}
+                if fields & FOLDER_FIELDS or command.startswith("projects."):
+                    found.append(f"{command}: a project or folder is added in Fire's own dialog "
+                                 '("dialog": "add-project"), never in a form of the description')
+            for part in value.values():
+                look(part, command)
+        elif isinstance(value, list):
+            for part in value:
+                look(part, command)
+
+    if isinstance(spec, dict) and spec.get("kind") != "workspace-navigator":
+        look(spec)
+    return found
+
+
 def check_description(reg, families, spec, commands) -> list[str]:
+    if forms := own_project_forms(spec):
+        return forms
     kind_name = spec.get("kind") if isinstance(spec, dict) else None
     schemas = {"list-with-details": "list-with-details.schema.json", "changes-and-diff": "changes-and-diff.schema.json",
                "checks-and-status": "checks-and-status.schema.json", "tree": "tree.schema.json",

@@ -39,12 +39,12 @@ const CREW: Crew = {
   codex_w2: snap('worker', [row('claude_lead', 'manager', 'user')], []),
 };
 
-function rows(crew: Crew | null) {
+function rows(crew: Crew | null, tree: OrcaTree = TREE) {
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
     renderer = TestRenderer.create(
       <CrewContext.Provider value={crew}>
-        <OrcaPanel tree={TREE} error={null} selectedId={null} onSelect={() => {}} />
+        <OrcaPanel tree={tree} error={null} selectedId={null} onSelect={() => {}} />
       </CrewContext.Provider>,
     );
   });
@@ -128,4 +128,15 @@ test('ship round: in Now the crew sits where its most urgent member would, its w
   // the waiting worker needs you, so its crew leads Now; inside it, the coordinator, then its workers in Now's order
   assert.deepEqual(rows, ['claude_lead@0', 'codex_w2@1', 'codex_w1@1']);
   act(() => renderer.unmount());
+});
+
+test("an app's helper sits under its chat, one step in, with a crew or without", () => {
+  const under = (of: string, ...chats: TreeChat[]): OrcaTree => ({ ...TREE, projects: [{ ...TREE.projects[0], workspaces: [{
+    ...TREE.projects[0].workspaces[0], chats: [{ ...chat('codex_tests', 500), under: of }, ...chats] }] }] });
+  for (const crew of [null, {}]) {
+    const list = rows(crew, under('claude_lead', chat('claude_other', 2000), chat('claude_lead', 3000)));
+    assert.deepEqual(list.map((r) => r.id), ['claude_other', 'claude_lead', 'codex_tests']);
+    assert.equal(list[2].depth, list[1].depth + 1);
+    assert.deepEqual(rows(crew, under('gone', chat('claude_other', 2000))).map((r) => r.id), ['claude_other']);
+  }
 });

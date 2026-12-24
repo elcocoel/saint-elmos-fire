@@ -28,6 +28,8 @@ from fire_engine.homes.client import HomeRpcError
 from fire_engine.homes.supervisor import Homes, chat_id, short_title, split_chat_id, tree_state, _folder, _ms
 from fire_engine.orca_chat import ChatInfo, OptionRefused, OrcaCallError, SendReceipt, _context_view
 from fire_engine.orca_rpc import OrcaUnavailable
+from saint_elmo_kit.helper_chats import is_helper
+from saint_elmo_kit.plain_error import plain_error
 from saint_elmo_kit.tool_facts import CHANGES, FILES_MAX, OUTPUT_CUT
 
 logger = logging.getLogger(__name__)
@@ -455,7 +457,7 @@ class HomesChat:
                     return uri, None
             return uri, answer
 
-        listed = listed[:CREW_MAX_CHATS]
+        listed = sorted(listed, key=lambda uri: is_helper(link.sessions.get(uri)))[:CREW_MAX_CHATS]  # no chat waits for them
         answers = await asyncio.gather(*(ask(uri) for uri in listed[:CREW_AT_ONCE]))
         if answers and all(answer is silent for _, answer in answers):
             if asked is link:  # it did answer before: busy now, so what it last said stands
@@ -814,9 +816,9 @@ def page_of(state: dict, limit: int = 30, *, tool_details: bool = False) -> dict
         else:
             ended = turn.get("state")
             outcome = (turn.get("_meta") or {}).get("saint-elmo/turnOutcome") or {
-                "complete": "success", "cancelled": "cancellation"}.get(ended, "error")
+                "complete": "success", "cancelled": "cancellation"}.get(ended, "failure")
             finished = (started or 0) + int(turn.get("duration") or 0) or started or 1
-            state_name = {"complete": "completed", "cancelled": "interrupted"}.get(ended, ended or "error")
+            state_name = {"complete": "completed", "cancelled": "interrupted"}.get(ended, "failed")
             body = {"kind": "turn", "state": state_name, "outcome": outcome,
                     "startedAt": started, "completedAt": finished}
         turn_item = {"itemId": turn_id, "body": body, "observedAt": started}
@@ -841,11 +843,13 @@ def page_of(state: dict, limit: int = 30, *, tool_details: bool = False) -> dict
                 items.append({"itemId": f"{turn_id}:{part.get('id')}", "turnScope": scope, "observedAt": started,
                               "body": {"kind": "message", "role": "reasoning", "blocks": [{"type": "text", "text": str(part.get("content") or "")}]}})
             elif kind == "error":  # the app's own words for a failed turn, as Orca draws an error line
-                words = str((part.get("error") or {}).get("message") or "").strip()
-                if words:
-                    items.append({"itemId": f"{turn_id}:{part.get('id') or 'error'}", "turnScope": scope,
-                                  "observedAt": started,
-                                  "body": {"kind": "status", "type": "text", "text": words, "tone": "error"}})
+                said = str((part.get("error") or {}).get("message") or "").strip()
+                if not said:
+                    continue
+                words = plain_error(said)
+                items.append({"itemId": f"{turn_id}:{part.get('id') or 'error'}", "turnScope": scope,
+                              "observedAt": started,
+                              "body": {"kind": "status", "type": "text", "text": words, "tone": "error"}})
             elif kind == "toolCall":
                 call = part.get("toolCall") or {}
                 status = call.get("status")

@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import { CloseButton } from '@elmo/ui/CloseButton';
 import { useCompanionValue } from '@elmo/orca-client/companion-projection';
 import { allChats, type OrcaTree } from '@elmo/orca-client/orca-tree';
+import { reasonForPeople } from '@elmo/orca-client/request-error';
+import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import type { HomeSectionViewProps } from './HomeSections';
 import { readField, relativeAge, type ListCommand, type Tone } from './list-with-details';
 import { commandCatalogue } from './command-catalogue';
@@ -21,6 +23,8 @@ type Actions = TreeActionSpec & {
   arguments?: Record<string, { field: string } | { literal: string | number | boolean }>;
   resultChat?: string;
   form?: { argument: string; label: string; submit: string };
+  /** The command is given its folder by Fire's own Add a project dialog, the same one for every app. */
+  dialog?: 'add-project';
 };
 type Rule = { label?: string; icon?: TreeIcon; titleMark?: boolean };
 export type WorldTreeDescription = {
@@ -53,6 +57,9 @@ export type WorldTreeDescription = {
   states: TreeStates & { actionFailed: string };
 };
 type Bound = { binding: Actions; target?: TreeWorldNode['ref']; arguments: Fields; confirm: boolean };
+
+/** What the app or the engine said, when it is a plain line a person can use. */
+class Reason extends Error {}
 
 async function json<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
@@ -146,6 +153,7 @@ export function WorldTreeView({ home, workspace, chatId, centerDetail, descripti
   description: WorldTreeDescription;
 }) {
   const { source, header, nodes, states, actions, open } = description;
+  const lifecycle = useChatLifecycle();
   const rootPicker = header.root;
   const [revision, setRevision] = useState(0);
   const [rootChoice, setRootChoice] = useState('');
@@ -255,12 +263,13 @@ export function WorldTreeView({ home, workspace, chatId, centerDetail, descripti
     const selected = previewOpen ? { root: rootId, key: keyOf(previewOpen), title: titleOf(previewOpen) } : undefined;
     if (selected) setDetail(selected);
     try {
-      const reply = await json<{ ok: boolean; result?: { view?: Fields } }>('/api/commands', {
+      const response = await fetch('/api/commands', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
         body: JSON.stringify({ operation: 'invoke', action: action.binding.command, target: action.target, arguments: args }),
       });
+      const reply = await response.json() as { ok: boolean; message?: unknown; result?: { view?: Fields } };
       if (controller.signal.aborted) return;
-      if (!reply.ok) throw new Error('Unavailable');
+      if (!response.ok || !reply.ok) throw new Reason(reasonForPeople(reply.message) ?? '');
       if (shouldOpen && open?.placement === 'workspace') {
         if (action.target?.kind !== 'workspace') throw new Error('Unavailable');
         onActivateWorkspace(action.target.id);
@@ -281,9 +290,9 @@ export function WorldTreeView({ home, workspace, chatId, centerDetail, descripti
       } else {
         setRevision(value => value + 1);
       }
-    } catch {
+    } catch (error) {
       if (!controller.signal.aborted) {
-        setNotice(states.actionFailed);
+        setNotice(error instanceof Reason && error.message || states.actionFailed.replace('{app}', () => home.name));
         if (selected) setDetail(undefined);
       }
     } finally {
@@ -295,7 +304,10 @@ export function WorldTreeView({ home, workspace, chatId, centerDetail, descripti
   };
 
   const activate = (action: Bound, trigger: HTMLButtonElement, node?: TreeWorldNode) => {
-    if (action.binding.form) { setValue(''); setForm(action); }
+    if (action.binding.dialog) {
+      setNotice('');
+      lifecycle?.startIn({ worktreeId: '', name: '', path: null, app: home.id, onlyAdd: () => setRevision(value => value + 1) });
+    } else if (action.binding.form) { setValue(''); setForm(action); }
     else if (action.confirm) setPending({ action, trigger, title: node ? read(node, source.title) : undefined });
     else void run(action, node);
   };

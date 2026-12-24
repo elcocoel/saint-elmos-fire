@@ -456,7 +456,7 @@ class Engine:
         self.phone_mounted: MountedDoor | None = None
         if settings is not None and settings.enabled and any(d.kind == "fire" for d in doors):
             self.phone = PhoneDoor(self.chat_voices.state_root / "phone", self._build_phone_app, settings=settings,
-                                   changed=lambda: self.view_changes.publish("phone"))
+                                   changed=lambda: self.view_changes.publish("phone"), removed=self._phone_removed)
         from fire_engine.surface import SurfaceRelay
 
         # One relay for every door's open pages; an unqualified command reaches the lease's door.
@@ -562,6 +562,13 @@ class Engine:
         app.state.away = self.away                # Fire's notification settings: the away channel and its kinds
         app.state.door_alerts = self.door_alerts
         return MountedDoor(door, guard, app)
+
+    def _phone_removed(self, device_id: str) -> None:
+        """A paired device removed: what the engine kept for it goes too."""
+        from fire_engine import pane_layout
+
+        self.hidden_chats.forget_device(device_id)
+        pane_layout.store(self.chat_voices.state_root).forget_device(device_id)
 
     def _build_phone_app(self):
         """The phone door's app, the first time it goes on: Fire's page and API, its own lane, the shared pieces.

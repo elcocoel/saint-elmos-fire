@@ -17,6 +17,8 @@ MODELS = [{"id": "fake-big", "model": "fake-big", "displayName": "Fake Big", "hi
 FOREIGN = {"id": "thread-from-the-app", "name": "A chat in the ChatGPT app", "preview": "hi", "cwd": "/tmp",
            "createdAt": 1700000000, "updatedAt": 1700000100}
 
+PROJECTS: list[dict] = []
+
 
 def send(message: dict) -> None:
     sys.stdout.write(json.dumps(message) + "\n")
@@ -58,7 +60,19 @@ def answer(method: str, params: dict):
         return {"thread": {"id": thread, "preview": previews.get(thread, ""), "turns": []},
                 "approvalPolicy": params.get("approvalPolicy") or "on-request", "sandbox": sandbox}
     if method == "project/list":
-        return {"data": [], "nextCursor": None}
+        return {"data": [*PROJECTS], "nextCursor": None}
+    if method == "project/create":
+        PROJECTS.append({"id": f"project-{len(PROJECTS) + 1}", "name": params["name"], "roots": params["roots"]})
+        return {"project": PROJECTS[-1]}
+    if method in ("thread/list", "thread/read") and os.environ.get("FAKE_CODEX_THREADS"):  # a test's own threads, a JSON file
+        with open(os.environ["FAKE_CODEX_THREADS"], encoding="utf-8") as handle:
+            threads = json.load(handle)
+        if method == "thread/read":
+            return {"thread": next(thread for thread in threads if thread["id"] == params["threadId"])}
+        start = int(params.get("cursor") or 0)
+        rows = [] if params.get("archived") else [{**thread, "turns": []} for thread in threads
+                                                 if (params.get("searchTerm") or "").lower() in thread["preview"].lower()]
+        return {"data": rows[start:start + 100], "nextCursor": str(start + 100) if start + 100 < len(rows) else None}
     if method == "thread/list":
         mine = [{**FOREIGN, "id": thread, "name": None, "preview": preview, "cwd": os.environ["HOME"]}
                 for thread, preview in json.loads(os.environ.get("FAKE_CODEX_PREVIEWS") or "{}").items()]
@@ -97,6 +111,8 @@ def main() -> None:
             continue
         result = answer(method, params)
         send({"id": message["id"], "result": result})
+        if method == "project/create":
+            send({"method": "project/changed", "params": {"projectId": result["project"]["id"], "changeType": "created"}})
         if method == "turn/start":
             thread, turn = params["threadId"], result["turn"]["id"]
             text = " ".join(part.get("text", "") for part in params.get("input") or [] if part.get("type") == "text")

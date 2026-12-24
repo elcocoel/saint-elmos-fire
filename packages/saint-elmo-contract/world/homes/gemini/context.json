@@ -10,5 +10,5 @@
   "open":{"action":"open","placement":"center","title":"Memory file","collection":"entries","text":"text","type":"role","empty":"This file is empty."},
   "states":{"empty":"No memory files found.","emptyBranch":"No memory files.","noMatches":"No matching memory files.",
     "unavailable":"Gemini CLI memory files are unavailable.","loading":"Loading memory files…","noRoot":"Select a Gemini workspace.",
-    "actionFailed":"Gemini CLI memory file could not be read."}
+    "actionFailed":"{app} memory file could not be read."}
 }

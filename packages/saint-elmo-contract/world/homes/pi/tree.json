@@ -42,6 +42,6 @@
   "states": {
     "loading": "Loading session entries…", "empty": "No entries to show.", "emptyBranch": "No entries in this branch.",
     "noMatches": "No entries match this search.", "unavailable": "Pi session entries are unavailable.",
-    "noRoot": "No Pi sessions are available.", "actionFailed": "Pi could not preview this branch."
+    "noRoot": "No Pi sessions are available.", "actionFailed": "{app} could not preview this branch."
   }
 }

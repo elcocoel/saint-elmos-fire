@@ -113,3 +113,41 @@ def test_tree_description_checks_parent_fields_and_command_scope():
         change(spec)
         issues = check_description(reg, families, spec, commands)
         assert any(expected in issue for issue in issues), issues
+
+
+def test_no_app_adds_a_project_with_a_form_of_its_own():
+    """One Add a project for every app: Fire's dialog (packages/chat-lifecycle/src/AddProject.tsx)."""
+    from world_check import own_project_forms
+
+    families = {p.stem: json.loads(p.read_text()) for p in (WORLD / "families").glob("*.json")}
+    reg, commands = registry(), declared_commands(families)
+    descriptions = {str(p.relative_to(WORLD)): json.loads(p.read_text()) for p in (WORLD / "homes").glob("*/*.json")}
+    assert {name: found for name, spec in descriptions.items() if (found := own_project_forms(spec))} == {}
+
+    projects = json.loads((WORLD.parents[1] / "side-pane/test/fixtures/projects-tree.json").read_text())
+    assert check_description(reg, families, projects, commands) == []
+    for field in ("folder", "path"):
+        spec = copy.deepcopy(projects)
+        spec["actions"][0].pop("dialog")
+        spec["actions"][0]["form"] = {"argument": field, "label": "Project folder", "submit": "Add project"}
+        assert any("Fire's own dialog" in issue for issue in check_description(reg, families, spec, commands))
+    # A list's form, and one that names its folder field something new, by the command it calls.
+    listed = {"kind": "list-with-details", "actions": [{"command": "workspaces.madeUp", "form": {"fields": [{"id": "cwd"}]}},
+                                                       {"command": "projects.madeUp", "form": {"fields": [{"id": "place"}]}}]}
+    assert len(own_project_forms(listed)) == 2
+    # The dialog has to have a folder to fill in.
+    spec = copy.deepcopy(projects)
+    spec["actions"][0]["command"] = "workspaces.opencode.create"
+    assert check_description(reg, families, spec, commands)
+
+
+def test_an_app_that_keeps_projects_declares_a_command_the_shared_route_can_call():
+    families = {p.stem: json.loads(p.read_text()) for p in (WORLD / "families").glob("*.json")}
+    commands = declared_commands(families)
+    declared = {p.stem: json.loads(p.read_text()).get("addProject") for p in (WORLD / "homes").glob("*.json")}
+    assert declared["codex"] == "projects.codex.add"
+    for home, name in declared.items():
+        if name:
+            entry = commands[name]
+            assert (entry["home"], entry["target"], entry["effect"]) == (home, "none", "write")
+            assert "x-saint-elmo/" in entry["homeMethod"]

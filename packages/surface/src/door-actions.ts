@@ -15,7 +15,7 @@
 // relationship the side panel nests by.
 import { shell } from '../../hud/src/shell';
 import type { ChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
-import { allChats, allHiddenChats, fetchTree, rowState, STATE_WORDS, type OrcaTree, type PlacedChat } from '@elmo/orca-client/orca-tree';
+import { allChats, allHelperChats, allHiddenChats, fetchTree, rowState, STATE_WORDS, type OrcaTree, type PlacedChat } from '@elmo/orca-client/orca-tree';
 import { connectedHomes, fetchHomes, ORCA_HOME, pickedHome, pickHome } from '@elmo/orca-client/homes';
 import { showChat } from '@elmo/orca-client/hidden-chats-api';
 import { managerOf, workersOf, type CrewSnapshot } from '@elmo/orca-client/crew';
@@ -124,7 +124,9 @@ export function makeDoorActions<Snap>(hooks: DoorHooks<Snap>, undos: { current: 
     const ids = hiddenIds();
     return allChats(hooks.tree()).filter((chat) => !ids.has(chat.sessionId));
   };
-  const byId = (id: string) => [...listed(), ...hidden()].find((chat) => chat.sessionId === id);
+  // An app's own helpers are no rows of the list; one is still named by its chat, when no listed chat has that name.
+  const helpers = () => allHelperChats(hooks.tree());
+  const byId = (id: string) => [...listed(), ...hidden(), ...helpers()].find((chat) => chat.sessionId === id);
   const titleOf = (id: string | null | undefined) => (id ? (byId(id)?.title ?? hooks.titleFallback?.(id) ?? id) : null);
   const lifecycle = () => {
     const value = hooks.lifecycle();
@@ -196,7 +198,8 @@ export function makeDoorActions<Snap>(hooks: DoorHooks<Snap>, undos: { current: 
   function resolve(query: unknown, scope: 'listed' | 'hidden' | 'any' = 'any'): PlacedChat | CapabilityAnswer {
     if (typeof query !== 'string' || !query.trim()) return fail('invalid_arguments', 'Name the chat by its title or id.');
     const pool = scope === 'listed' ? listed() : scope === 'hidden' ? hidden() : [...listed(), ...hidden()];
-    const unique = matching(pool, (chat) => chat, query);
+    const named = matching(pool, (chat) => chat, query);
+    const unique = named.length || scope !== 'any' ? named : matching(helpers(), (chat) => chat, query);
     if (unique.length === 1) return unique[0]!;
     if (!unique.length) return fail('chat_unavailable', `No ${scope === 'hidden' ? 'hidden ' : ''}chat here is called “${query}”. Read the view for the chats on screen.`);
     return fail('chat_ambiguous', `“${query}” names ${unique.length} chats; name one.`, { candidates: unique.map(brief) });
@@ -214,6 +217,7 @@ export function makeDoorActions<Snap>(hooks: DoorHooks<Snap>, undos: { current: 
     if (typeof query !== 'string' || !query.trim()) return fail('invalid_arguments', 'Name the chat by its title or id.');
     const here = pickedHome();
     const pool: { home: string; chat: PlacedChat }[] = [...listed(), ...hidden()].map((chat) => ({ home: here, chat }));
+    const helping = helpers().map((chat) => ({ home: here, chat }));
     let names: Record<string, string> = {};
     try {
       const apps = connectedHomes((await fetchHomes()).homes);
@@ -221,6 +225,7 @@ export function makeDoorActions<Snap>(hooks: DoorHooks<Snap>, undos: { current: 
       const others = await Promise.all(apps.filter((app) => app.id !== here).map(async (app) => {
         try {
           const tree = await fetchTree(fetch, app.id === ORCA_HOME ? undefined : app.id);
+          helping.push(...allHelperChats(tree).map((chat) => ({ home: app.id, chat })));
           return [...allChats(tree), ...allHiddenChats(tree)].map((chat) => ({ home: app.id, chat }));
         } catch {
           return []; // an app that doesn't answer now: its chats can't be named this time
@@ -230,7 +235,8 @@ export function makeDoorActions<Snap>(hooks: DoorHooks<Snap>, undos: { current: 
     } catch {
       // the apps can't be listed now: the picked app's chats alone
     }
-    const unique = matching(pool, (item) => item.chat, query);
+    const named = matching(pool, (item) => item.chat, query);
+    const unique = named.length ? named : matching(helping, (item) => item.chat, query);
     if (!unique.length) return fail('chat_unavailable', `No chat in any connected app is called “${query}”. Read the view for the chats on screen.`);
     if (unique.length > 1) {
       return fail('chat_ambiguous', `“${query}” names ${unique.length} chats; name one.`,

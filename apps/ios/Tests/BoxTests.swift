@@ -326,7 +326,7 @@ final class BoxTests: XCTestCase {
             let named = ["box.speaker", "box.settings", "box.id"].compactMap { id in all(dock).first { $0.accessibilityIdentifier == id }?.accessibilityLabel }
             XCTAssertEqual(named, ["Mute the spoken reply", "Open voice settings", "Turn Voice ID on"], "\(width)")
             for (i, one) in three.enumerated() {
-                XCTAssertGreaterThanOrEqual(one.width, 44, "\(width): a finger's width")
+                XCTAssertEqual(one.width, width > 480 ? 44 : 39, "\(width): a finger's width, less at the wheel's side on a phone")
                 XCTAssertGreaterThanOrEqual(one.height, 40, "\(width): a third of the box")
                 if i > 0 { XCTAssertEqual(one.minY, three[i - 1].maxY, accuracy: 0.5, "\(width): top to bottom, one under the other") }
                 XCTAssertFalse(one.intersects(orb.insetBy(dx: 2, dy: 2)) && one.maxX > orb.minX + 2, "\(width): off the wheel")
@@ -335,7 +335,9 @@ final class BoxTests: XCTestCase {
             XCTAssertEqual(orb.width, 88, accuracy: 0.5, "the wheel, a little smaller")
             XCTAssertEqual(column.midY, orb.midY, accuracy: 0.5, "\(width): level with the wheel")
             let disc = orb.minX + (orb.width - FireLook.Wheel.face * orb.width / FireLook.Wheel.size) / 2
-            XCTAssertEqual(column.midX, (rows + disc) / 2, accuracy: 0.5, "\(width): in the middle between the rows and the disc")
+            let gear = try XCTUnwrap(all(dock).first { $0.accessibilityIdentifier == "box.settings" }?.subviews.first { $0 is UIImageView && !$0.isHidden && $0.bounds.width == BoxAside.Size.gearIcon })
+            XCTAssertEqual(gear.convert(gear.bounds, to: dock).midX, (rows + disc) / 2, accuracy: 0.5, "\(width): in the middle between the rows and the disc")
+            XCTAssertGreaterThanOrEqual(disc - column.maxX, 9, "\(width): the wheel keeps its own")
             XCTAssertGreaterThanOrEqual(column.minX, rows - 0.5, "\(width): off the field")
             // The modes, narrower than a finger and as high as the row; what they leave goes to the model's name.
             let modes = try ["box.mode.conversation", "box.mode.push-to-talk", "box.mode.dictation"].map(at)
@@ -356,6 +358,59 @@ final class BoxTests: XCTestCase {
                 if width == 402 { XCTAssertEqual(title, "OPUS 5.5", "an iPhone 17: the model's whole name beside Stop") }
                 if width == 375 { XCTAssertEqual(title, "5.5", "the narrowest: its short name") }
             }
+        }
+    }
+
+    /// The chosen mode's round follows the glass: as far from its end as from its top and bottom, at both ends.
+    func testTheChosenModeFollowsTheGlass() throws {
+        func all(_ view: UIView) -> [UIView] { view.subviews.flatMap { [$0] + all($0) } }
+        for width in [375.0, 402, 428, 834] {
+            let (box, bridge) = box(), dock = bridge.dock
+            box.frame.size.width = width
+            bridge.heard(["word": "show"])
+            bridge.heard(["word": "open", "doc": 1, "chat": "a", "text": "", "caret": [0, 0]])
+            stands(bridge, foot: 30, left: 0, width: width)
+            let ids = ["conversation", "push-to-talk", "dictation"]
+            for (i, id) in ids.enumerated() {
+                var said = state(aside: true)
+                said["modes"] = ids.map { ["id": $0, "name": $0, "chosen": $0 == id, "on": true] }
+                bridge.heard(said)
+                box.layoutIfNeeded()
+                dock.layoutIfNeeded()
+                let modes = try XCTUnwrap(all(dock).first { $0 is BoxModes } as? BoxModes)
+                let lit = try XCTUnwrap(modes.contentView.subviews.first { !($0 is UIButton) }).frame
+                XCTAssertEqual(lit.size, CGSize(width: 30, height: 30))
+                XCTAssertEqual(lit.minY, modes.bounds.height - lit.maxY)
+                if i == 0 { XCTAssertEqual(lit.minX, lit.minY, "\(width)") }
+                if i == 1 { XCTAssertEqual(lit.midX, modes.bounds.midX, "\(width)") }
+                if i == 2 { XCTAssertEqual(modes.bounds.width - lit.maxX, lit.minY, "\(width)") }
+                // The glass's very end is the mode's beside it.
+                for (x, id) in [(CGFloat(1), "conversation"), (modes.bounds.width - 1, "dictation")] {
+                    let hit = modes.hitTest(CGPoint(x: x, y: 22), with: nil)
+                    XCTAssertEqual(hit?.accessibilityIdentifier, "box.mode.\(id)", "\(width)")
+                }
+            }
+        }
+    }
+
+    /// What the names say beside the modes on an iPhone 17 and at 428.
+    func testTheNamesKeepTheirWordsOnAPhone() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        func all(_ view: UIView) -> [UIView] { view.subviews.flatMap { [$0] + all($0) } }
+        for (width, stop, quiet, words, downs) in [(402.0, true, false, ["OPUS 5.5"], false), (402, false, true, ["5.5", "Stop audio"], false),
+                                                   (428, true, false, ["5.5", ""], false), (428, false, false, ["OPUS 5.5", "Heart"], true),
+                                                   (428, false, true, ["OPUS 5.5", "Stop audio"], false)] {
+            let (box, bridge) = box(), dock = bridge.dock
+            box.frame.size.width = width
+            bridge.heard(["word": "show"])
+            bridge.heard(["word": "open", "doc": 1, "chat": "a", "text": "", "caret": [0, 0]])
+            stands(bridge, foot: 30, left: 0, width: width)
+            bridge.heard(state(stop: stop, quiet: quiet, aside: true))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            let names = try XCTUnwrap(all(dock).first { $0 is BoxNames } as? BoxNames)
+            let shown = names.contentView.subviews.compactMap { $0 as? UIButton }.filter { !$0.isHidden }
+            XCTAssertEqual(shown.map { $0.configuration?.title ?? "" }, words, "\(width) stop \(stop) quiet \(quiet)")
+            if downs { XCTAssertTrue(shown.allSatisfy { $0.configuration?.image != nil }, "\(width): the chevrons") }
         }
     }
 

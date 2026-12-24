@@ -72,6 +72,7 @@ import {
   matchesFilter,
   needsYou,
   nowChats,
+  withTheirChat,
   openByDefault,
   placeOf,
   relativeAge,
@@ -808,7 +809,7 @@ export function OrcaPanel({
   onSelectNow.current = onSelect;
   const selectChat = useCallback((sessionId: string) => onSelectNow.current(sessionId), []);
   const chats = useMemo(() => allChats(tree), [tree]);
-  const shown = useMemo(() => chats.filter((c) => matchesFilter(c, query)), [chats, query]);
+  const shown = useMemo(() => withTheirChat(chats.filter((c) => matchesFilter(c, query))), [chats, query]);
   const filtering = query.trim() !== '';
   const sidebar = home === ORCA_HOME && workspacePanel ? tree?.sidebar : undefined;
   // With Orca's organization on, Orca's own code (packages/orca-sidebar) plans the rows from the shipped reads;
@@ -1352,12 +1353,12 @@ export function OrcaPanel({
    *  its logo on tree lines. `crewFirst` (Now): a crew sits where its most urgent member would, so the list keeps its
    *  order of urgency; elsewhere a coordinator keeps its own place. */
   const crewRows = (list: readonly PlacedChat[], depth: number, crewFirst = false): ReactNode[] => {
-    if (!crew) return list.map((c) => chatRow(c, depth));
+    if (!crew && !list.some((c) => c.under)) return list.map((c) => chatRow(c, depth));
     const ids = new Set(list.map((c) => c.sessionId));
     const byId = new Map(list.map((c) => [c.sessionId, c]));
     const leadOf = (c: PlacedChat) => {
-      const lead = crew[c.sessionId]?.role === 'worker' ? managerOf(crew[c.sessionId]) : null;
-      return lead && lead !== c.sessionId && ids.has(lead) ? lead : null;
+      const lead = crew?.[c.sessionId]?.role === 'worker' ? managerOf(crew[c.sessionId]) : null;
+      return [lead, c.under].find((id) => id && id !== c.sessionId && ids.has(id)) ?? null;
     };
     const rows: ReactNode[] = [];
     const placed = new Set<string>();

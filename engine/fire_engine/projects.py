@@ -6,9 +6,11 @@
   ``{ok: false, cancelled: true}``.
 * ``POST /api/projects/add {folder, kind?, app?}``: Orca (no ``app``, or ``orca``) adds the folder as a project
   (``repo.add``, Git first). When Orca answers "Not a valid git repository" the route says so (409 ``notGit``) and the
-  page asks "Open as Folder" as Orca does; the yes comes back with ``kind: "folder"``. Another app needs no add: its
-  chat starts in the folder (``<app>~<folder>``, createSession). Answers the workspace to start in:
-  ``{ok, worktreeId, name, path, added}`` (``added``: project, folder or existing).
+  page asks "Open as Folder" as Orca does; the yes comes back with ``kind: "folder"``. An app that keeps projects of its
+  own declares the command that adds one (``addProject`` in its world description) and this route calls it; any other
+  app needs no add: its chat starts in the folder (``<app>~<folder>``, createSession). Answers the workspace to start in:
+  ``{ok, worktreeId, name, path, added}`` (``added``: project, folder or existing; another app's ``project`` is in its own
+  list, its ``folder`` only a place for a chat).
 * ``POST /api/projects/create {name, parent?, app?}``: Orca's "Create new project" (``repo.create``, a Git project in
   Orca's default ``~/orca/projects``); for another app the folder is made, then started in as above.
 * ``GET /api/projects/defaults``: where a new project goes by default.
@@ -59,31 +61,54 @@ async def choose_folder(start: str | None) -> str | None:
     except PickerFailed as error:
         raise OrcaCallError(str(error)) from error
     except OSError as error:
-        raise OrcaCallError("Could not open the system folder picker.") from error
+        from fire_engine.desktop_platform import NO_PICKER
+        raise OrcaCallError(NO_PICKER) from error
 
 
 # ── each app its own way ──────────────────────────────────────────────────
 
 
-async def add_folder(lane, folder: str, *, kind: str | None = None, app: str | None = None) -> dict:
-    """The workspace to start a chat in for this folder: Orca adds it as a project (repo.add); another app needs no
-    add (its chat starts in the folder)."""
+async def add_folder(lane, folder: str, *, kind: str | None = None, app: str | None = None, server=None) -> dict:
+    """The workspace to start a chat in for this folder: Orca adds it as a project (repo.add); another app adds it with
+    the command it declares, or needs no add (its chat starts in the folder)."""
     if app and app != ORCA_APP:
-        return _app_folder(lane, app, folder)
+        return await _app_project(lane, app, folder, server)
     result = await lane.lifecycle.add_project(lane._chat.rpc, folder, kind)
     _forget_orca_lists(lane)
     return result
 
 
-async def create_folder(lane, parent: str, name: str, *, app: str | None = None) -> dict:
-    """Orca's "Create new project" (repo.create); for another app the folder is made, then started in."""
+async def create_folder(lane, parent: str, name: str, *, app: str | None = None, server=None) -> dict:
+    """Orca's "Create new project" (repo.create); for another app the folder is made, then added as above."""
     if app and app != ORCA_APP:
         path = os.path.normpath(os.path.join(parent, name))
         os.makedirs(path, exist_ok=True)
-        return _app_folder(lane, app, path)
+        return await _app_project(lane, app, path, server)
     result = await lane.lifecycle.create_project(lane._chat.rpc, parent, name)
     _forget_orca_lists(lane)
     return result
+
+
+#: What a home's command answers when this version of the app keeps no projects.
+KEEPS_NONE = 501
+
+
+async def _app_project(lane, app: str, folder: str, server) -> dict:
+    """The folder in the app's own projects, when the app declares a command for it; else the folder as it is."""
+    from fire_engine import world_home
+    from fire_engine.world_routes import load_commands
+
+    here = _app_folder(lane, app, folder)
+    command = world_home.add_project_command(app) if server is not None else None
+    if command is None:
+        return here
+    status, answer = await world_home.home_command(server, load_commands()[command], None, {"folder": folder})
+    if status == KEEPS_NONE:
+        return here
+    if status != 200:
+        raise OrcaCallError(str(answer.get("error") or f"{said.name_of(app, None)} couldn’t add this folder."))
+    # The app may know the folder by its real path (a link followed): its chats are listed under that one.
+    return {**_app_folder(lane, app, str(answer.get("path") or folder)), "added": "project"}
 
 
 def _app_folder(lane, app: str, folder: str) -> dict:
@@ -150,7 +175,7 @@ def mount(app, lane) -> None:
             return JSONResponse({"ok": False, "error": "Choose a folder."}, status_code=400)
         kind = body.get("kind") if body.get("kind") in ("git", "folder") else None
         try:
-            return await add_folder(lane, folder, kind=kind, app=_app(body))
+            return await add_folder(lane, folder, kind=kind, app=_app(body), server=request.app)
         except NotGitFolder as exc:  # Orca's "Not a valid git repository": the page asks "Open as Folder"
             return JSONResponse({"ok": False, "notGit": True, "folder": folder, "error": str(exc)}, status_code=409)
         except (OrcaUnavailable, OrcaCallError, OSError) as exc:
@@ -164,7 +189,7 @@ def mount(app, lane) -> None:
             return JSONResponse({"ok": False, "error": "Name the project."}, status_code=400)
         parent = folder_path(body.get("parent")) or folder_path(DEFAULT_PARENT)
         try:
-            return await create_folder(lane, parent, name, app=_app(body))
+            return await create_folder(lane, parent, name, app=_app(body), server=request.app)
         except (OrcaUnavailable, OrcaCallError, OSError) as exc:
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=503)
 

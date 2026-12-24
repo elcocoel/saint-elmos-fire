@@ -17,6 +17,7 @@ import {
   rowState,
   splitEarlier,
   subtreeChats,
+  withTheirChat,
   type OrcaTree,
   type TreeChat,
 } from '../src/orca-tree.ts';
@@ -120,4 +121,19 @@ test('nested workspaces: chats inside are listed with their parents, and open th
   assert.equal(openByDefault(parent, NOW), true, 'its own chat is 40 h old, but a nested one moved now');
   assert.equal(matchesFilter(chats[1], 'strategist'), true, 'a parent name finds the nested chat');
   assert.equal(nowChats(chats)[0].sessionId, 'claude_nb');
+});
+
+test("an app's helper is where its chat is, and nowhere without it", () => {
+  const ids = (list: readonly TreeChat[]) => list.map((c) => c.sessionId);
+  const parent = chat('codex_parent', 'done', 40 * H);
+  const tests = chat('codex_tests', 'working', 1000, { under: 'codex_parent' });
+  const one = chat('codex_one', 'done', 2000, { under: 'codex_tests' });
+  const other = chat('codex_other', 'working', 3000);
+  assert.deepEqual(ids(withTheirChat([one, tests, parent, other])), ['codex_one', 'codex_tests', 'codex_parent', 'codex_other']);
+  assert.deepEqual(ids(withTheirChat([one, tests, other])), ['codex_other'], 'and a helper of a helper goes too');
+  const place = { project: TREE.projects[0], workspace: TREE.projects[0].workspaces[0], path: [] };
+  const placed = [tests, parent, other].map((c) => ({ ...c, ...place })) as unknown as Parameters<typeof nowChats>[0];
+  assert.deepEqual(ids(nowChats(placed)), ['codex_other'], 'its chat is not at work: no row of its own in Now');
+  const split = splitEarlier([one, tests, parent, other], NOW);
+  assert.deepEqual([ids(split.recent), ids(split.earlier)], [['codex_other'], ['codex_one', 'codex_tests', 'codex_parent']]);
 });

@@ -43,6 +43,9 @@ export type NewChatTarget = Readonly<{
   /** Where each agent opens from the "+" that asked (Orca's "Open agents as"), when that pane offers terminals: the
    *  dialog then offers Orca's "Open in" (Chat, Terminal), starting at the agent's own. Without it, a chat. */
   surfaces?: Readonly<Record<string, AgentSurface>>;
+  /** Opened from an app's own list of projects: a folder the app added closes the dialog, and this is called so the list
+   *  shows it. An app that keeps no projects has nothing to list it in: the dialog goes on to the chat, as elsewhere. */
+  onlyAdd?: () => void;
 }>;
 
 type Where = Readonly<{ worktreeId: string; name: string; path: string | null }>;
@@ -289,6 +292,12 @@ export function NewChatDialog({
             } }}
             onBack={() => (where.worktreeId ? setAdding(false) : onClose())}
             onAdded={(added) => {
+              if (target.onlyAdd && added.added !== 'folder') {
+                onClose();
+                target.onlyAdd();
+                void onAdded?.();
+                return;
+              }
               setWhere({ worktreeId: added.worktreeId, name: added.name, path: added.path });
               setProblem(null);
               setAdding(false);

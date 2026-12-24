@@ -8,7 +8,7 @@
     },
     "ProjectAdded": {
       "type": "object", "additionalProperties": false, "required": ["id"],
-      "properties": {"id": {"type": "string", "x-world-kind": "project"}}
+      "properties": {"id": {"type": "string", "x-world-kind": "project"}, "path": {"type": "string"}}
     },
     "PluginDetail": {
       "type": "object", "additionalProperties": false, "required": ["description"],

@@ -54,8 +54,9 @@ export type ChatLifecycle = {
   /** Opens the new-chat dialog for a workspace. */
   startIn: (target: NewChatTarget) => void;
   /** The tab strip's "+" (Orca's new-tab menu): start `agent`'s chat in the target's workspace at once, with
-   *  the agent's own default model, and open it in the target's pane. Optional, so older test providers still type. */
-  launch?: (target: NewChatTarget, agent: string, options?: { terminal?: boolean }) => void;
+   *  the agent's own default model, and open it in the target's pane. `opened` is told the new chat; `failed` takes the
+   *  reason instead of the notice line. Optional, so older test providers still type. */
+  launch?: (target: NewChatTarget, agent: string, options?: LaunchOptions) => void;
   /** Targets with a launch in flight, by `launchKey` (their "+" shows it). */
   launching?: ReadonlySet<string>;
   openInOrca: (action: OrcaAction, target?: { worktree?: string; sessionId?: string; bot?: string }) => void;
@@ -77,6 +78,8 @@ export type ChatLifecycle = {
    *  "Copied as PNG" / "Could not copy image". Optional, so older test providers still type. */
   notify?: (text: string) => void;
 };
+
+export type LaunchOptions = Readonly<{ terminal?: boolean; opened?: (sessionId: string) => void; failed?: (reason: string) => void }>;
 
 /** A launch's key: its pane when it has one, else its workspace. */
 export function launchKey(target: NewChatTarget): string {

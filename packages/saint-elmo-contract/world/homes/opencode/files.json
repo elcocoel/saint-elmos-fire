@@ -11,5 +11,5 @@
     "arguments":{"path":{"field":"relativePath"}}}],
   "open":{"action":"preview","placement":"center","title":"File","collection":"entries","text":"text","type":"role","markText":true,"empty":"This file is empty."},
   "states":{"empty":"No files.","emptyBranch":"No files in this directory.","noMatches":"No matching files.","unavailable":"OpenCode could not load files.",
-    "loading":"Loading files…","noRoot":"No workspace selected.","actionFailed":"OpenCode could not preview this file."}
+    "loading":"Loading files…","noRoot":"No workspace selected.","actionFailed":"{app} could not preview this file."}
 }

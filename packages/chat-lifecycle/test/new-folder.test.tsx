@@ -58,12 +58,12 @@ function engine(answers: (method: string, url: string, body: string) => Answer |
   return { calls, restore: () => { globalThis.fetch = real; } };
 }
 
-async function open(target: Parameters<typeof NewChatDialog>[0]['target']) {
+async function open(target: Parameters<typeof NewChatDialog>[0]['target'], onClose = () => {}) {
   const added: string[] = [];
   const started: string[] = [];
   let r!: TestRenderer.ReactTestRenderer;
   await act(async () => {
-    r = TestRenderer.create(<NewChatDialog target={target} onClose={() => {}} onStarted={(id) => { started.push(id); }}
+    r = TestRenderer.create(<NewChatDialog target={target} onClose={onClose} onStarted={(id) => { started.push(id); }}
       onAdded={() => { added.push('refresh'); }} />, NODES);
     await settle();
   });
@@ -222,5 +222,30 @@ test("another app: the folder is that app's (its chat starts there); no workspac
     act(() => d.r.unmount());
   } finally {
     net.restore();
+  }
+});
+
+test('opened from an app\'s own list, a folder the app added closes the dialog; an app that keeps no projects goes on to the chat', async () => {
+  setOffers([]);
+  for (const [added, closes] of [['project', true], ['folder', false]] as const) {
+    const net = engine((_method, url) => {
+      if (url === '/api/folders/pick') return { body: { ok: true, path: `${H}/code/site` } };
+      if (url === '/api/projects/add') return { body: { ok: true, worktreeId: `made-up~${H}/code/site`, name: 'site', path: `${H}/code/site`, added } };
+      return undefined;
+    });
+    const seen: string[] = [];
+    try {
+      const d = await open({ worktreeId: '', name: '', path: null, app: 'made-up', onlyAdd: () => { seen.push('listed'); } }, () => { seen.push('closed'); });
+      assert.equal(d.heading(), 'Add a project');
+      await d.press(d.action('browse'));
+      assert.deepEqual(net.calls.filter((call) => call.startsWith('POST')),
+        ['POST /api/folders/pick {}', `POST /api/projects/add {"folder":"${H}/code/site","app":"made-up"}`], 'the one route, for this app');
+      assert.deepEqual(seen, closes ? ['closed', 'listed'] : []);
+      if (!closes) assert.equal(d.heading(), 'New chat');
+      assert.deepEqual(d.started, []);
+      act(() => d.r.unmount());
+    } finally {
+      net.restore();
+    }
   }
 });

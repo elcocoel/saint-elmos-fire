@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from base64 import b64encode
 from contextlib import suppress
 from pathlib import Path
@@ -10,6 +11,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from fire_engine.mcp_inventory import tool_rows
+from saint_elmo_kit.helper_chats import is_helper
 from saint_elmo_kit.host import INVALID_PARAMS, RpcError
 
 PROJECT_SCHEME = "codex-project:/"
@@ -17,6 +19,11 @@ ARTWORK_TYPES = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp"
 MAX_ARTWORK_BYTES = 128 * 1024
 #: How long a list of the projects waits for Codex's first answer.
 PROJECTS_S = 5.0
+#: How long Codex may take to add a project; the command's own limit (timeoutSeconds) is longer, so Codex's words arrive.
+PROJECT_ADD_S = 20.0
+HOME_FAILED = -32000
+
+logger = logging.getLogger(__name__)
 
 SECTIONS = [
     {"id": "projects", "label": "Projects", "icon": "folders", "view": "workspace-tree"},
@@ -42,6 +49,7 @@ class World:
         self.children: dict[str, dict] = {}
         self.persisted: dict[str, dict] = {}
         self.plugin_updates = asyncio.Lock()
+        self.project_adds = asyncio.Lock()
         self.mcp_probe_lock = asyncio.Lock()
         self.mcp_seen: list[dict] = []
         self.refresh_children()
@@ -58,13 +66,29 @@ class World:
             raise RpcError(INVALID_PARAMS, "Enter the absolute path of an existing folder.")
         path = path.resolve()
         app = self.bridge.app
-        result = await app.rpc.call("project/create", {
-            "idempotencyKey": str(uuid4()), "name": path.name or str(path),
-            "roots": [{"path": str(path)}],
-        })
-        project = result["project"]
-        app.projects[project["id"]] = project
-        return {"id": f"{self.bridge.home_id}~{PROJECT_SCHEME}{project['id']}"}
+        with suppress(TimeoutError):  # the projects Codex has, before one of them is made a second time
+            await asyncio.wait_for(self.bridge.projects_read.wait(), PROJECTS_S)
+        async with self.project_adds:
+            project = next((known for known in app.projects.values()
+                            if any(Path(root["path"]).resolve() == path for root in known.get("roots") or [])), None)
+            if project is None:
+                try:
+                    result = await app.rpc.call("project/create", {
+                        "idempotencyKey": str(uuid4()), "name": path.name or str(path),
+                        "roots": [{"path": str(path)}],
+                    }, wait=PROJECT_ADD_S)
+                except TimeoutError:
+                    raise RpcError(HOME_FAILED, "Codex didn’t answer in time. The project may still appear.",
+                                   {"status": 504}) from None
+                except RuntimeError as exc:
+                    if "unknown variant" in str(exc):  # a Codex from before projects: a chat starts in the folder
+                        raise RpcError(HOME_FAILED, "This Codex keeps no projects. Update Codex to add one.",
+                                       {"status": 501}) from None
+                    logger.warning("project/create: %s", exc)
+                    raise RpcError(HOME_FAILED, "Codex couldn’t add this folder.") from None
+                project = result["project"]
+                app.projects[project["id"]] = project
+        return {"id": f"{self.bridge.home_id}~{PROJECT_SCHEME}{project['id']}", "path": str(path)}
 
     def observe_child(self, parent: str, item: dict) -> None:
         """Both started and completed item frames carry the operation's kind.
@@ -249,7 +273,7 @@ class World:
             if not summary or (summary.get("status") or 0) & 64:
                 continue
             meta = summary.get("_meta") or {}
-            if meta.get("saint-elmo/check") or (meta.get("saint-elmo/tree") or {}).get("parentThreadId"):
+            if meta.get("saint-elmo/check") or is_helper(summary) or (meta.get("saint-elmo/tree") or {}).get("parentThreadId"):
                 continue
             fields = {"agent": "codex", "nativeId": native, "chat": f"{self.bridge.home_id}~{alias}",
                       "title": thread.get("name") or summary["title"]}

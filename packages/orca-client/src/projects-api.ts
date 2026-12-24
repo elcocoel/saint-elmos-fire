@@ -9,7 +9,8 @@ export type ProjectWorkspace = Readonly<{
   worktreeId: string;
   name: string;
   path: string;
-  /** project (Orca added it), folder (added as a folder, or another app's folder) or existing (Orca had it). */
+  /** project (the app added it to its projects), folder (Orca added it as a folder; another app only starts there) or
+   *  existing (Orca had it). */
   added: string;
 }>;
 

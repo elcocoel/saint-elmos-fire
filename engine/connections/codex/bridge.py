@@ -6,7 +6,7 @@ import base
 from fire_engine.store_watch import REPAIR_S, store_changes
 from native import RPC,BACKGROUND,HOME,STATE,window
 from files import Files,uri_path
-from lifecycle import Lifecycle
+from lifecycle import Lifecycle,UNTITLED
 from navigation import Navigation
 from queue_control import QueueControl
 from background import Background
@@ -14,8 +14,10 @@ from rows import Rows
 from section_settings import SectionSettings
 from world import PROJECT_SCHEME, SECTIONS, World, approval_choices
 import permissions
-from base import AppChat,Bridge,Host,registry,now_iso,file_uri
+from base import ROOT,AppChat,Bridge,Host,registry,now_iso,file_uri
+from saint_elmo_kit import helper_chats
 from saint_elmo_kit.kit_platform import lock_exclusive,unix_sockets
+from saint_elmo_kit.plain_error import plain_error
 from saint_elmo_kit.tool_facts import output,patch_change
 
 #: The Codex chat the user pasted Fire's setup message into, when there was one (the entry's setup.chat): listed
@@ -33,8 +35,27 @@ LOST="Codex no longer has this conversation."
 LOST_NOTICE=LOST+" Your messages stay here. To start a new one, send a message."
 LOST_CHOICES=[{'id':'new','label':'Start a new one','kind':'approve','group':0},{'id':'no','label':'Not now','kind':'deny','group':0}]
 
+#: Which threads are Codex's own work and no chat of the user (saint_elmo_kit/helper_chats.py, Orca's rule).
+MARKS=helper_chats.marks(Path(__file__).with_name('helper-chats.json'))
 #: What Codex only does to a thread it has open.
 NEEDS_THREAD=('chat/configChanged','session/titleChanged','chat/isArchivedChanged')
+
+def origin(path):
+    """What a thread's file says it is, in its first ``session_meta``: ``source``, ``thread_source`` (Orca reads the same line)."""
+    try:
+        with open(path,encoding='utf-8') as file:
+            for line in (file.readline(4_000_000) for _ in range(5)):
+                entry=json.loads(line)
+                if entry.get('type')=='session_meta':
+                    return {key:entry['payload'][key] for key in ('source','thread_source','threadSource') if key in entry['payload']}
+    except (OSError,ValueError,AttributeError,KeyError,TypeError):pass
+    return None
+
+def markings(thread,said):
+    """What tells one of Codex's helpers: ``said`` by the thread's own file, else by the list. ``work``: what kind of subagent it is."""
+    source=said.get('source') or thread.get('source')
+    work=next(iter(source.values())) if isinstance(source,dict) and len(source)==1 else None
+    return {'source':source,'work':work,'threadSource':thread.get('threadSource') or said.get('thread_source') or said.get('threadSource')}
 
 class CodexApp:
     agent='codex';name='Codex';version='unknown'
@@ -46,6 +67,8 @@ class CodexApp:
         #: used chats Codex has no thread for any more: their messages stay, and nothing is sent until the person chooses
         #: a new conversation (start_over)
         self.lost=set();self.started_over=lambda cid:None
+        #: threads that are no chat of the user -> the thread whose row they hang under, or None; what each thread's first line said; and thread -> (when, is it Orca's own run)
+        self.helpers={};self.origins={};self.runs={}
         #: chats whose thread Codex hasn't opened again yet (attached), with what chat-info.json says of them; and those
         #: only Codex can tell are used at all (not listed until it has)
         self.unattached={};self.unproven={};self.attaching={};self.on_attached=lambda cid:None
@@ -164,9 +187,38 @@ class CodexApp:
             cursor=None
             while True:
                 r=await self.rpc.call('thread/list',{'limit':100,'archived':archived,'cursor':cursor,'modelProviders':[],'sourceKinds':['cli','vscode','exec','appServer','subAgent','unknown']})
-                yield [chat for t in r['data'] if (chat:=self.remember_thread(t,archived))]
+                yield [chat for t in await self.chats_in(r['data']) if (chat:=self.remember_thread(t,archived))]
                 cursor=r.get('nextCursor')
                 if not cursor:break
+    async def chats_in(self,threads):
+        """The user's chats among them, and the helpers that work for a chat or are here already: those are no rows of their
+        own (``helpers``). ``thread/list`` leaves out who began a thread; its first line says it."""
+        unread={t['id']:t['path'] for t in threads if t.get('path') and t['id'] not in self.origins}
+        if unread:self.origins.update(await asyncio.to_thread(lambda:{ident:said for ident,path in unread.items() if (said:=origin(path))}))
+        mine={SETUP,*self.native.values()};here={chat.id for chat in self.chats};out=[]
+        for t in threads:
+            ident,parent=t['id'],Navigation.parent(t);marks=markings(t,self.origins.get(ident,{}))
+            helper=ident not in mine and (MARKS(marks) or await self.a_run(t))
+            if helper:self.helpers[ident]=parent if MARKS.hangs(marks) else None
+            else:self.helpers.pop(ident,None)
+            if not helper or ident in here or parent:out.append(t)
+        return out
+    def mark(self,ident):
+        """What the chat's ``_meta`` says of it: the session it hangs under, True for another helper, False for a chat."""
+        if ident not in self.helpers:return False
+        parent=self.helpers[ident]
+        return 'ahp-session:/'+next((alias for alias,native in self.native.items() if native==parent),parent) if parent else True
+    async def a_run(self,thread):
+        """One of Orca's own naming or dictation runs, that nobody went on with."""
+        ident,first,when=thread['id'],thread.get('preview') or '',thread.get('updatedAt')
+        if not helper_chats.may_be_a_run(first):return False
+        if self.runs.get(ident,(None,))[0]!=when or when is None:
+            try:turns=(await self.rpc.call('thread/read',{'threadId':ident,'includeTurns':True}))['thread']['turns']
+            except (RuntimeError,TimeoutError,KeyError):return False
+            kinds=[item.get('type') for turn in turns for item in turn['items']]
+            mine=kinds.count('userMessage')
+            self.runs[ident]=(when,helper_chats.is_a_run(first,mine,mine+kinds.count('agentMessage')))
+        return self.runs[ident][1]
     def remember_thread(self, thread, archived, *, path=None):
         thread_id = thread['id']
         if thread_id in self.unlisted and not thread.get('preview'):
@@ -318,7 +370,7 @@ class CodexApp:
                     usage=p.get('tokenUsage',{});u=usage.get('last',{});yield {'usage':u,'usageMeta':usage}
                 elif m=='turn/completed' and p['turn']['id']==native_turn:
                     completed=True
-                    if p['turn'].get('status')=='failed':raise RuntimeError(str(p['turn'].get('error')))
+                    if p['turn'].get('status')=='failed':raise RuntimeError(plain_error(p['turn'].get('error')))
                     break
         finally:
             if not completed:
@@ -451,6 +503,7 @@ class CodexBridge(Bridge):
         if project:=self.project_of(chat):out['project']=project
         out["_meta"]["saint-elmo/agentRef"]["id"]=self.app.native.get(chat.id,chat.id)
         out["_meta"]["saint-elmo/tree"] = {"workspace": str(chat.folder)}
+        if mark:=self.app.mark(self.app.native.get(chat.id,chat.id)):out['_meta'][helper_chats.MARK]=mark
         parent = Navigation.parent(meta)
         if parent:
             out["_meta"]["saint-elmo/tree"]["parentThreadId"] = parent
@@ -470,8 +523,10 @@ class CodexBridge(Bridge):
         return {"rateLimits":{"codex":r.get("rateLimits")},"configured":{"codex":True},"readAt":int(time.time()*1000)}
     def native_event(self, method, params):
         if method in ('thread/started', 'thread/name/updated', 'thread/archived', 'thread/unarchived',
-                      'thread/deleted', 'thread/metadata/updated', 'project/updated'):
+                      'thread/deleted', 'thread/metadata/updated', 'thread/project/updated'):
             self.catalogue_changed.set()
+        if method == 'project/changed':
+            self.host.spawn(self.projects_moved())
         if method in ('item/started', 'item/completed') and (params.get('item') or {}).get('type') == 'commandExecution':
             self.background.invalidate(params.get('threadId'))
         if method in ('turn/completed', 'thread/backgroundTerminals/changed'):
@@ -492,9 +547,23 @@ class CodexBridge(Bridge):
     async def read_projects(self):
         before=self.app.projects
         await self.app.read_projects();self.projects_read.set()
-        if self.app.projects==before:return
+        if not self.show_projects() and self.app.projects==before:return
         for live in list(self.live.values()):
             if project:=self.project_of(live.chat):self.host.update_session(live.session,{'project':project})
+
+    async def projects_moved(self):
+        """Codex says its projects changed: they are read at once, and the chats are not."""
+        try:await self.read_projects()
+        except Exception as exc:logging.error("Codex's projects didn't read: %s",exc)
+
+    def show_projects(self):
+        """Every project Codex keeps, by its first folder: one without a chat is in the panel too. True: they changed."""
+        kept=[{'uri':PROJECT_SCHEME+p['id'],'displayName':p['name'],'folder':p['roots'][0]['path']} for p in self.app.projects.values() if p.get('roots')]
+        agents=self.host.states[ROOT]['agents']
+        if agents[0]['_meta'].get('saint-elmo/projects',[])==kept:return False
+        self.host.emit(ROOT,{'type':'root/agentsChanged','agents':[
+            {**agents[0],'_meta':{**agents[0]['_meta'],'saint-elmo/projects':kept}},*agents[1:]]})
+        return True
 
     async def read_catalogue(self):
         try:
@@ -503,11 +572,31 @@ class CodexBridge(Bridge):
         finally:
             self.world.refresh_children()
             for live in list(self.live.values()):
-                if not live.chat.read_only:continue
+                if not live.chat.read_only:
+                    meta=self.app.metadata.get(self.app.native.get(live.chat.id),{})
+                    self.name_by(live,meta.get('name') or meta.get('preview'));continue
                 self.publish_metadata(live)
+
+    def name_by(self, live, words):
+        """A chat begun in Fire that nobody named yet takes its first message's words, as Codex's own list has it."""
+        title = ' '.join(str(words or '').split())[:80].rstrip()
+        if live.chat.title != UNTITLED or not title:
+            return
+        live.chat.title = title
+        self.host.emit(live.session, {'type': 'session/titleChanged', 'title': title})
+        self.host.emit(live.session, {'type': 'session/chatUpdated', 'chat': live.channel, 'changes': {'title': title}})
+        self.host.update_session(live.session, {'title': title})
+        self.lifecycle.save_registry()
+
+    def _run(self, live, turn_id, message):
+        self.name_by(live, message.get('text'))
+        super()._run(live, turn_id, message)
 
     def publish_metadata(self, live):
         meta = self.app.metadata.get(live.chat.id, {})
+        mark = self.app.mark(live.chat.id)
+        if ((self.host.sessions.get(live.session) or {}).get('_meta') or {}).get(helper_chats.MARK, False) != mark:
+            self.host.update_session(live.session, {'_meta': {helper_chats.MARK: mark}})
         title = meta.get('name') or live.chat.title
         if title != live.chat.title:
             live.chat.title = title
@@ -553,6 +642,8 @@ class CodexBridge(Bridge):
                     inventory = True
                     continue
                 archived = path.relative_to(CODEX_HOME).parts[0] == "archived_sessions"
+                if not await self.app.chats_in([result['thread']]):
+                    continue
                 if chat := self.app.remember_thread(result['thread'], archived, path=path):
                     self.add(chat)
                 if live := self.live.get('ahp-chat:/' + thread):

@@ -393,7 +393,7 @@ def test_each_recipe_gets_its_own_fire_strategy_once_per_pipeline(root):
         assert isinstance(realtime.detector.speaker_gate, PersonalizedVAD)
         assert resolve_speech_pipeline("gpt_realtime_mini").voice_id_strategy == "voice_id"
         voice_id.set_enabled(root, LOCAL_PRINCIPAL, False)  # what PUT /api/voice-id {enabled:false} writes
-        assert isinstance(nemotron.detector.speaker_gate, EcapaOnsetVerifier)  # live socket keeps its gate
+        assert isinstance(nemotron.detector.speaker_gate, EcapaOnsetVerifier)  # the disk alone changes no live gate
         assert asyncio.run(build("nemotron_pvad_candidate")).detector.speaker_gate is None
     assert not hasattr(MiniVoicePipeline, "_adapt_faithful_pvad")  # a transcript never re-targets the gate
 
@@ -526,6 +526,83 @@ def test_disabled_marker_and_threshold_reach_the_next_session(sockets, root):
         client.put("/api/voice-id", json={"enabled": True}, headers=ORIGIN)
         frame, gate = open_status("nemotron_pvad_candidate")
         assert frame["active"] is True and isinstance(gate, EcapaOnsetVerifier)
+
+
+def test_turned_on_and_off_in_an_open_conversation(sockets, root):
+    """The same socket and pipeline go on, with the gate that was asked for and a status frame that says so."""
+    from conftest import THROWAWAY
+    from voice.voice_id_verifier import EcapaOnsetVerifier
+
+    client, _open_status = sockets
+    voice_id.save_embedding(root, LOCAL_PRINCIPAL, np.ones((1, 192), dtype=np.float32))
+    voice_id.set_enabled(root, LOCAL_PRINCIPAL, False)
+    voice = client.app.app.state.voice
+    url = f"/api/ws?instance={THROWAWAY}&conversation_id={THROWAWAY}&speech_pipeline=nemotron_pvad_candidate"
+
+    def status(ws):
+        while True:
+            frame = ws.receive_json()
+            if frame.get("event") == "voice_id":
+                return frame
+
+    with patch("fire_engine.voice_id_controller.threading.Thread"), \
+            client.websocket_connect(url, headers={"Origin": BASE, "Host": f"127.0.0.1:{PORT}"}) as ws:
+        ws.send_json({"event": "start"})
+        assert status(ws)["active"] is False
+        pipeline = voice.pipeline
+        assert pipeline.detector.speaker_gate is None and pipeline.detector.is_listening
+        for on in (True, False, True):
+            assert client.put("/api/voice-id", json={"enabled": on}, headers=ORIGIN).status_code == 200
+            frame = status(ws)
+            assert frame["active"] is on and frame["enabled"] is on and "error" not in frame
+            assert isinstance(pipeline.detector.speaker_gate, EcapaOnsetVerifier) is on
+            assert voice.pipeline is pipeline and not pipeline.shut_down and pipeline.detector.is_listening
+
+
+def test_turning_voice_id_changes_only_who_may_begin_a_message(root):
+    """A message already open goes on; speech the old gate had not let in yet is kept when Voice ID goes off."""
+    from voice.pipeline import SpeechState
+
+    voice_id.save_embedding(root, LOCAL_PRINCIPAL, np.ones((1, 192), dtype=np.float32))
+    voice_id.set_enabled(root, LOCAL_PRINCIPAL, False)
+    recipe = resolve_speech_pipeline("nemotron_pvad_candidate")
+    chunk = np.full(512, 0.1, dtype=np.float32)
+
+    class Speech:
+        smoothed_prob = 1.0
+
+        def process_chunk(self, _chunk):
+            return 1.0
+
+    def heard():
+        controller = VoiceIdController(send_json=_Recorder(), state_root=root)
+        detector = SpeechDetector(profile="one_to_one", intake=recipe.intake, components=recipe.components,
+                                  voice_id_strategy=recipe.voice_id_strategy)
+        detector.vad = Speech()
+        controller.install_gate(detector)
+        detector.start_listening()
+        return controller, detector
+
+    with patch("fire_engine.voice_id_controller.threading.Thread"):
+        controller, detector = heard()  # off, in the middle of a message
+        for _ in range(5):
+            detector.process_chunk(chunk)
+        assert detector.state is SpeechState.SPEAKING
+        said = len(detector.buffer.active_segment)
+        voice_id.set_enabled(root, LOCAL_PRINCIPAL, True)
+        asyncio.run(controller.apply_setting())
+        detector.process_chunk(chunk)
+        assert detector.state is SpeechState.SPEAKING and len(detector.buffer.active_segment) == said + 1
+
+        controller, detector = heard()  # on, not let in yet
+        for _ in range(20):
+            detector.process_chunk(chunk)
+        assert detector.state is SpeechState.QUIET
+        voice_id.set_enabled(root, LOCAL_PRINCIPAL, False)
+        asyncio.run(controller.apply_setting())
+        detector.process_chunk(chunk)
+        assert detector.state is SpeechState.STARTING
+        assert len(detector.buffer.active_segment) == 21, "every chunk said before the press is in the message, once"
 
 
 def test_missing_encoder_is_the_visible_status_error_on_both_sockets(sockets, root):

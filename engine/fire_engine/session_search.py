@@ -198,10 +198,13 @@ async def collect_sessions(app) -> list[Record]:
 
     records, chats = await asyncio.gather(native_sessions(app), open_chats())
     sources = {}
+    layers = getattr(lane, "layers", None)
     for chat in chats:
+        if layers is not None and layers.is_helper(chat.session_id):  # no row of the list, and none here
+            continue
         home = split_chat_id(chat.session_id)
         sources[chat.session_id] = (home[0] if home else "orca", "local", chat.title, "", False)
-    if layers := getattr(lane, "layers", None):
+    if layers:
         homes = list(layers.homes.homes)
         linked = await asyncio.gather(*(layers.closed(home) for home in homes))
         for home, workspaces in zip(homes, linked):

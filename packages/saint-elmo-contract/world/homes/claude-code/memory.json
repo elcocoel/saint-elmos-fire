@@ -10,5 +10,5 @@
   "open":{"action":"open","placement":"center","title":"Memory file","collection":"entries","text":"text","type":"role","empty":"This file is empty."},
   "states":{"empty":"No memory files found.","emptyBranch":"No memory files.","noMatches":"No matching memory files.",
     "unavailable":"Claude Code memory files are unavailable.","loading":"Loading memory files…","noRoot":"Select a Claude Code workspace.",
-    "actionFailed":"Claude Code memory file could not be read."}
+    "actionFailed":"{app} memory file could not be read."}
 }

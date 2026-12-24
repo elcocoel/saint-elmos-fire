@@ -8,6 +8,7 @@ scratch folder: no real app, nothing opened, nothing on screen. Every wait is ca
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import os
@@ -23,6 +24,7 @@ from pathlib import Path
 
 import pytest
 
+from contract_support import CHECK_CHAT, CHECK_SESSION, message, turn_started
 from fire_engine.homes import handoff, supervisor
 from fire_engine.homes.supervisor import Homes
 
@@ -196,11 +198,18 @@ def test_a_bridge_on_older_code_is_swapped_once_its_chats_are_idle(root, monkeyp
         code["now"] = "new"  # the next release ships other bridge code
         second = Homes(root, tick_s=0.2)
         busy = {"resource": "busy", "title": "A turn", "status": 8}
+        opened = supervisor.HomeLink.open
+
+        async def open_busy(link):
+            await opened(link)
+            if link.pid == old:
+                link.sessions["busy"] = busy
+
+        monkeypatch.setattr(supervisor.HomeLink, "open", open_busy)
         await second.start()
         try:
             home = await connected(second)
-            assert home.stale and home.adopted["pid"] == old
-            home.link.sessions["busy"] = busy  # a chat in a turn: no swap
+            assert home.stale and home.adopted["pid"] == old, "a chat in a turn: no swap"
             await asyncio.sleep(1.5)
             assert live_pid(root) == old and alive(old), "never while a chat is in a turn"
             home.link.sessions.pop("busy")
@@ -209,6 +218,109 @@ def test_a_bridge_on_older_code_is_swapped_once_its_chats_are_idle(root, monkeyp
             assert handoff.read_owner(second.homes_dir, "fx")["code"] == "new" and not second.homes["fx"].stale
         finally:
             await second.close()
+    run(go())
+
+
+@posix
+def test_an_older_bridges_list_is_never_shown_when_nothing_runs_in_it(root, monkeypatch):
+    """After an update the older release's bridge still runs, and its list is the older release's too (rows this one leaves
+    out). With nothing of its own running it goes before the app shows as connected."""
+    async def go():
+        async with taken_over(root, monkeypatch, None) as (old, second, shown):
+            home = await connected(second)
+            assert home.link.pid != old and old not in shown and not alive(old)
+            assert handoff.read_owner(second.homes_dir, "fx")["code"] == "new" and not home.stale
+    run(go())
+
+
+@contextlib.asynccontextmanager
+async def taken_over(root, monkeypatch, before):
+    """An older release's bridge, what ``before`` did in it, and the next engine: (its pid, the engine, every pid whose
+    chats were shown)."""
+    register(root)
+    code = {"now": "old"}
+    monkeypatch.setattr(handoff, "code_digest", lambda library, home_id, entry: code["now"])
+    monkeypatch.setattr(supervisor, "SWAP_QUIET_S", 0.5)
+    first = Homes(root, tick_s=0.2)
+    await first.start()
+    home = await connected(first)
+    old = live_pid(root)
+    if before is not None:
+        await home.link.client.subscribe(CHECK_CHAT)
+        await before(home.link.client)
+    first.arm_handoff()
+    await first.close()
+    await asyncio.sleep(1)
+    code["now"] = "new"
+    shown: list = []
+    second = Homes(root, tick_s=0.2)
+    second.tree_listeners.add(lambda *_: shown.append(home.link.pid) if (home := second.connected("fx")) else None)
+    await second.start()
+    try:
+        yield old, second, shown
+    finally:
+        await second.close()
+
+
+@posix
+def test_a_turn_keeps_an_older_bridge_until_its_end_whatever_its_date(root, monkeypatch):
+    """A turn's date is its sender's: here from long before the bridge started."""
+    async def begin(client):
+        await client.dispatch(CHECK_CHAT, turn_started("t1", " ".join(["word"] * 150)))
+        await client.wait_for(lambda c: c.states[CHECK_CHAT].get("activeTurn"))
+
+    async def go():
+        async with taken_over(root, monkeypatch, begin) as (old, second, _shown):
+            home = await connected(second)
+            assert home.link.pid == old and home.stale
+            began = supervisor._ms(home.adopted["at"])
+            assert supervisor._ms(home.link.sessions[CHECK_SESSION]["modifiedAt"]) < began, "an old date in the list"
+            client = home.link.client
+            chat = await client.subscribe(CHECK_CHAT)
+            assert chat["activeTurn"]["id"] == "t1"
+            await until(lambda: client.states.get(CHECK_CHAT, {}).get("turns") or not alive(old), 30, "the answer")
+            assert alive(old) and client.states[CHECK_CHAT]["turns"][0]["state"] == "complete", "nothing of it lost"
+            await until(lambda: live_pid(root) not in (None, old) and second.connected("fx"), 30, "the swap after it")
+    run(go())
+
+
+@posix
+def test_a_message_waiting_between_two_turns_keeps_an_older_bridge(root, monkeypatch):
+    """The first turn was stopped, so the chat is idle and its queue waits for the user. The list says nothing of it."""
+    async def leave_one_waiting(client):
+        await client.dispatch(CHECK_CHAT, turn_started("t1", " ".join(["word"] * 150)))
+        await client.wait_for(lambda c: c.states[CHECK_CHAT].get("activeTurn"))
+        await client.dispatch(CHECK_CHAT, {"type": "chat/pendingMessageSet", "kind": "queued", "id": "m1", "message": message("and then this")})
+        await client.dispatch(CHECK_CHAT, {"type": "chat/turnCancelled", "turnId": "t1", "duration": 1})
+        await client.wait_for(lambda c: not c.states[CHECK_CHAT].get("activeTurn"))
+
+    async def go():
+        async with taken_over(root, monkeypatch, leave_one_waiting) as (old, second, _shown):
+            home = await connected(second)
+            assert home.link.pid == old and home.stale
+            assert supervisor.tree_state(home.link.sessions[CHECK_SESSION])[0] not in supervisor.BUSY
+            await asyncio.sleep(2)  # four quiet times
+            assert live_pid(root) == old and alive(old)
+            client = second.connected("fx").link.client
+            assert [m["id"] for m in (await client.subscribe(CHECK_CHAT))["queuedMessages"]] == ["m1"]
+            await client.request("x-saint-elmo/queueResume", {"channel": CHECK_CHAT})
+            await until(lambda: len(client.states.get(CHECK_CHAT, {}).get("turns") or []) == 2 or not alive(old), 30, "its turn")
+            assert client.states[CHECK_CHAT]["turns"][1]["message"]["text"] == "and then this"
+            await until(lambda: live_pid(root) not in (None, old) and second.connected("fx"), 30, "the swap after it")
+    run(go())
+
+
+@posix
+def test_an_older_bridge_that_does_not_say_what_its_chats_do_is_kept_as_before(root, monkeypatch):
+    """No answer is no proof: its list is shown, and it goes once that has been quiet for as long as ever."""
+    async def nothing(*_, **__):
+        return None
+
+    async def go():
+        monkeypatch.setattr(supervisor, "at_work", nothing)
+        async with taken_over(root, monkeypatch, None) as (old, second, shown):
+            await until(lambda: live_pid(root) not in (None, old) and second.connected("fx"), 60, "the swap")
+            assert shown[0] == old
     run(go())
 
 
@@ -243,8 +355,7 @@ def test_a_bridge_run_from_an_older_release_folder_is_swapped_though_its_code_is
         third = Homes(root, tick_s=0.2)
         await third.start()
         try:
-            home = await connected(third)
-            assert home.stale and home.adopted["pid"] == old
+            await connected(third)
             await until(lambda: live_pid(root) not in (None, old) and third.connected("fx"), 60, "the swap")
             assert not alive(old)
             assert handoff.read_owner(third.homes_dir, "fx")["folder"] == "/payload/new/engine"
@@ -273,8 +384,7 @@ def test_a_bridge_whose_record_names_no_folder_is_swapped_once_idle(root, monkey
         second = Homes(root, tick_s=0.2)
         await second.start()
         try:
-            home = await connected(second)
-            assert home.stale and home.adopted["pid"] == old
+            await connected(second)
             await until(lambda: live_pid(root) not in (None, old) and second.connected("fx"), 60, "the swap")
             assert not alive(old)
         finally:

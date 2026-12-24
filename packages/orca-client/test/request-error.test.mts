@@ -87,3 +87,16 @@ test('failedRequest reads a body passed in without reading the response twice', 
   const failed = await failedRequest('Moving it', 'POST /x', response, { error: 'nope' });
   assert.equal(failed.message, 'Moving it (POST /x): nope');
 });
+
+test('a line in the window takes plain words, and nothing a log is for', async () => {
+  const { reasonForPeople } = await import('../src/request-error.ts');
+  for (const plain of ['Enter the absolute path of an existing folder.', 'The working directory does not exist.', 'Codex didn’t answer in time. It may still finish.',
+    'No folder at /home/me/my_site/src.', 'Can’t open "~/code/my_app": it is gone.', 'Update OpenCode on this iPhone or macOS.', 'Choose Git and/or a folder.'.replace('and/or', 'or')]) {
+    assert.equal(reasonForPeople(plain), plain);
+  }
+  for (const raw of ['Internal error', 'internal server error', 'Not Found', 'Invalid request: unknown variant `project/create`, expected one of `initialize`',
+    'RuntimeError: closed', 'project/create failed', 'thread/start: refused', 'missing field cwd', 'The app didn’t answer createSession in time.', '{"code":-32600}', 'outcome_unknown',
+    'no chat 01a2a491-11fd-7810-aefe-1e3de58ebc00', 'Traceback (most recent call last):\n  File "x"', '', null, 7]) {
+    assert.equal(reasonForPeople(raw), null, String(raw));
+  }
+});

@@ -81,7 +81,8 @@ export function onViewChange(topic: string, change: Change, fallbackMs = 30_000)
   };
 }
 
-/** Coalesce changes that arrive during a read into one subsequent read. */
+/** Coalesce changes that arrive during a read into one subsequent read. An answer a change overtook is skipped once,
+ *  never twice in a row: a topic that keeps changing (an app reading thousands of old chats) still shows. */
 export function watchView<T>(topic: string, read: () => Promise<T>, apply: (data: T) => void, fallbackMs?: number) {
   let stopped = false;
   let pending: Promise<void> | undefined;
@@ -92,11 +93,13 @@ export function watchView<T>(topic: string, read: () => Promise<T>, apply: (data
       return pending;
     }
     pending = (async () => {
+      let skipped = false;
       do {
         dirty = false;
         try {
           const data = await read();
-          if (!stopped && !dirty) apply(data);
+          skipped = dirty && !skipped;
+          if (!stopped && !skipped) apply(data);
         } catch { /* retain the last snapshot */ }
       } while (!stopped && dirty);
     })().finally(() => { pending = undefined; });

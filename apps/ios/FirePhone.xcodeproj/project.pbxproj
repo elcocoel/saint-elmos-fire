@@ -12,6 +12,7 @@
 		2043CE58E71E84071E5F9EF8 /* Splash.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8587BEEDDB4290F08AD09D8 /* Splash.swift */; };
 		20D1B9B156D9A18EFA256804 /* BoxPickers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CE677DA4B3D7E3623CC95DF /* BoxPickers.swift */; };
 		20E1B908857AA502199B965E /* ReachTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3D673AF877F733C048F4235 /* ReachTests.swift */; };
+		2DEDF25100C4AB6264934074 /* PocketTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACFEA576A0AC30192B08A7BD /* PocketTest.swift */; };
 		2E9B539A128C9E4217257F2E /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE27D8AFF4D86E8BC541841B /* Look.swift */; };
 		35EC98F8F437E1CDBBC3C867 /* Vault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E5959147AE46DDED3688F50 /* Vault.swift */; };
 		380511CA9680F5C1BF885D53 /* Tunnel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36F14A23D28FC0530A1D774E /* Tunnel.swift */; };
@@ -81,6 +82,7 @@
 		8F0400B58A963237C770F93A /* PairingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingTests.swift; sourceTree = "<group>"; };
 		A8587BEEDDB4290F08AD09D8 /* Splash.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Splash.swift; sourceTree = "<group>"; };
 		A8A8D2B11359106941621905 /* FirePhoneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirePhoneApp.swift; sourceTree = "<group>"; };
+		ACFEA576A0AC30192B08A7BD /* PocketTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketTest.swift; sourceTree = "<group>"; };
 		B848F682BF861C250661F1C7 /* Syne-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Syne-SemiBold.ttf"; sourceTree = "<group>"; };
 		B9F3B23E72F41E5EB368988B /* BoxBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxBridge.swift; sourceTree = "<group>"; };
 		BECD430C90FA45D14B914079 /* Pairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pairing.swift; sourceTree = "<group>"; };
@@ -165,6 +167,7 @@
 				6ACCB51B31FF0169D2D77A12 /* PadEdges.swift */,
 				BECD430C90FA45D14B914079 /* Pairing.swift */,
 				5C8D1C11357FDD28DF447D05 /* PairScreen.swift */,
+				ACFEA576A0AC30192B08A7BD /* PocketTest.swift */,
 				137D67ABA5404782BB24EE48 /* Reach.swift */,
 				A8587BEEDDB4290F08AD09D8 /* Splash.swift */,
 				09D7B00F786311A50F08BC2C /* TextChange.swift */,
@@ -305,6 +308,7 @@
 				7015F6573A7E382F06689EF0 /* PadEdges.swift in Sources */,
 				AF41BB78B90C759FFC23ABBC /* PairScreen.swift in Sources */,
 				4C1B2E5FFBE192CDFE7EB577 /* Pairing.swift in Sources */,
+				2DEDF25100C4AB6264934074 /* PocketTest.swift in Sources */,
 				F12FB14FC0B18DFAFFD225D2 /* Reach.swift in Sources */,
 				2043CE58E71E84071E5F9EF8 /* Splash.swift in Sources */,
 				CAE5F6769840546C05733B83 /* TextChange.swift in Sources */,

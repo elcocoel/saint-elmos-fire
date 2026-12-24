@@ -13,7 +13,7 @@ const { act, create } = createRequire(import.meta.url)('react-test-renderer') as
   create: (element: ReactElement) => { toJSON: () => unknown; unmount: () => void };
 };
 const description = JSON.parse(readFileSync(new URL(
-  '../../saint-elmo-contract/world/homes/codex/projects.json', import.meta.url), 'utf8')) as WorldTreeDescription;
+  './fixtures/projects-tree.json', import.meta.url), 'utf8')) as WorldTreeDescription;
 const EMPTY = description.states.empty;
 
 const tree = (chats: string[], doing = 'done', more = 0) => ({
@@ -51,7 +51,7 @@ test('an open Projects section fills as the app reads its chats, and reads nothi
   };
   function Window() {
     useCompanionProjection();
-    return <WorldTreeView home={{ id: 'codex', label: 'Codex', state: 'connected' } as never} section={{ id: 'projects' } as never}
+    return <WorldTreeView home={{ id: 'codex', name: 'Codex', state: 'connected' } as never} section={{ id: 'projects' } as never}
       description={description} onOpenChat={() => {}} onActivateWorkspace={() => {}} />;
   }
   let view!: ReturnType<typeof create>;

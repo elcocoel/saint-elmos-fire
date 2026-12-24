@@ -62,7 +62,7 @@ import { watchView } from '@elmo/ui/view-changes';
 import { clearCloseAsk, openCloseAsk, readCloseAsk, spokenOutcome } from './close-ask';
 import { ChatMenu, type ChatMenuEntry } from './ChatMenu';
 import { toastPlacement, useToastLine } from './toast-line';
-import { LifecycleContext, launchKey, type ChatLifecycle, type ChatMenuOptions } from './lifecycle-context';
+import { LifecycleContext, launchKey, type ChatLifecycle, type ChatMenuOptions, type LaunchOptions } from './lifecycle-context';
 import { notOfferedReason, offers } from '@elmo/orca-client/offers';
 import { canOpenChatRename, requestChatRename } from './orca/components/tab-bar/use-sortable-tab-rename';
 import { useLiveChatActions, type LiveTabControls } from './LiveChatActions';
@@ -266,7 +266,7 @@ export function ChatLifecycleProvider({
       .finally(() => mark(sessionId, false));
   }, [mark, onOpened, refreshTree, say]);
 
-  const launch = useCallback((target: NewChatTarget, agent: string, options?: { terminal?: boolean }) => {
+  const launch = useCallback((target: NewChatTarget, agent: string, options?: LaunchOptions) => {
     const key = launchKey(target);
     if (inFlight.current.has(key)) return; // one start per pane at a time
     inFlight.current.add(key);
@@ -279,8 +279,9 @@ export function ChatLifecycleProvider({
       .then(async (sessionId) => {
         await refreshTree();
         onOpened(sessionId, target.groupId);
+        options?.opened?.(sessionId);
       })
-      .catch((error: unknown) => say(error instanceof Error ? error.message : String(error)))
+      .catch((error: unknown) => (options?.failed ?? say)(error instanceof Error ? error.message : String(error)))
       .finally(() => {
         inFlight.current.delete(key);
         setLaunching(new Set(inFlight.current));

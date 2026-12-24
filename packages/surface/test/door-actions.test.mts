@@ -32,6 +32,24 @@ test('HUD actions require the shell capability and pass canonical chat ids', asy
   }
 });
 
+test("an app's helper is named by its id or title when no listed chat has that name", async () => {
+  const calls: string[] = [];
+  const place = (chats: [string, string][]) => [{ workspaces: [{ chats: chats.map(([sessionId, title]) => ({ sessionId, title, selectable: true })) }] }];
+  const hooks = {
+    tree: () => ({ projects: place([['a', 'Plan the tour'], ['b', 'Run the tests twice']]), helpers: place([['helper-1', 'Run the tests'], ['g', 'Guardian review']]) }),
+    inFront: () => true, laneOn: (id: string) => id, bringToFront: (id: string) => calls.push(id),
+  } as unknown as DoorHooks<null>;
+  const { resolve, byId, titleOf, listed } = makeDoorActions(hooks, { current: [] }).kit;
+  const named = (words: string, scope?: 'listed') => (resolve(words, scope) as { sessionId?: string }).sessionId;
+  assert.deepEqual(listed().map((chat) => chat.sessionId), ['a', 'b']);
+  assert.equal(named('helper-1'), 'helper-1');
+  assert.equal(named('guardian'), 'g');
+  assert.equal(named('run the tests'), 'b', 'a chat of the list comes first');
+  assert.equal(named('guardian', 'listed'), undefined);
+  assert.equal(byId('g')?.title, 'Guardian review');
+  assert.equal(titleOf('helper-1'), 'Run the tests');
+});
+
 test("an agent starts a chat without a first message; the user's own start sends it", async () => {
   const hooks = { tree: () => ({ projects: [] }), inFront: () => false, laneOn: () => null } as unknown as DoorHooks<null>;
   const start = makeDoorActions(hooks, { current: [] }).actions.find(a => a.name === 'chats.start')!;

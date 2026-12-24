@@ -445,46 +445,35 @@ test('a spoken partial the engine then dropped leaves the transcript (its empty 
   renderer.unmount();
 });
 
-// The user turns Voice ID on mid-conversation and stays in it. Fire's toggle ends the
-// session (the engine fixes the gate per socket); the session now opens again on the same chat, after the engine
-// has the new setting, with the mutes as they were.
-test('turning Voice ID on while talking reopens the session on the same chat, after the setting, mutes kept', async () => {
-  let release: () => void = () => {};
-  const held = new Promise<void>((resolve) => { release = resolve; });
+// The user turns Voice ID on or off mid-conversation. The press used to end the session and open another: the reply being
+// spoken stopped for good, and the microphone was let go and taken again (on an iPhone or iPad, the whole device's sound).
+test('turning Voice ID on and off while talking leaves the session alone; the open session says what is in force', async () => {
   const status = { enrolled: true, enabled: true, active: true, threshold: 0.38, encoder: true, enrolling: false };
   const renderer = await mount((call) => call.url === '/api/voice-id' && call.method === 'PUT'
-    ? { status: 200, body: status } : undefined);
-  const realFetch = globalThis.fetch;
-  (globalThis as Record<string, unknown>).fetch = async (input: string, init?: RequestInit) => {
-    if (String(input) === '/api/voice-id' && init?.method === 'PUT') await held; // the engine takes its time
-    return realFetch(input, init);
-  };
-  try {
-    await chooseTestChat();
-    await act(async () => { await vm.startListening(); });
-    await act(async () => { sessions[0].callbacks.onVoiceId?.({ ...status, active: false } as never); });
-    await act(async () => { vm.toggleMicMuted(); });
-    await act(async () => { vm.toggleOutputMuted(); });
-    let toggled: Promise<void> | undefined;
-    await act(async () => { toggled = vm.toggleVoiceId(); });
-    await tick();
-    assert.equal(sessions.length, 1, 'no new socket before the engine has the new setting');
-    await act(async () => { release(); await toggled; });
-    await tick();
-    await tick();
-    assert.ok(sessions[0].log.includes('stop'), 'the old socket ended (its gate was fixed at connect)');
-    assert.equal(sessions.length, 2, 'the session opened again');
-    assert.equal(sessions[1].voiceIdPutsBefore, 1, 'after the setting reached the engine');
-    assert.match(sessions[1].url ?? '', /conversation_id=opencode_e8b19957/, 'on the same chat');
-    assert.equal(vm.isListening, true);
-    assert.equal(vm.voiceIdStatus?.active, true);
-    assert.equal(vm.micMuted, true, 'the mic stays muted');
-    assert.equal(vm.outputMuted, true, "the model's voice stays muted");
-    const log = sessions[1].log;
-    assert.ok(log.indexOf('setMicMuted:true') >= 0 && log.indexOf('setMicMuted:true') < log.indexOf('attachMic'), log.join(' '));
-  } finally {
-    (globalThis as Record<string, unknown>).fetch = realFetch;
-  }
+    ? { status: 200, body: { ...status, enabled: call.body?.enabled, active: call.body?.enabled } } : undefined);
+  const says = (active: boolean, error?: string) => act(async () => { sessions[0].callbacks.onVoiceId?.({ ...status, active, error } as never); });
+  const puts = () => calls.filter((call) => call.url === '/api/voice-id' && call.method === 'PUT').map((call) => call.body?.enabled);
+  await chooseTestChat();
+  await act(async () => { await vm.startListening(); });
+  await says(false);
+  await act(async () => { vm.toggleMicMuted(); });
+  await act(async () => { vm.toggleOutputMuted(); });
+  const log = [...sessions[0].log];
+  await act(async () => { await vm.toggleVoiceId(); });
+  assert.deepEqual(puts(), [true]);
+  assert.equal(vm.voiceIdStatus?.active, false, 'the setting was saved; the session has not said it is in force');
+  await says(true);
+  assert.equal(vm.voiceIdStatus?.active, true);
+  await act(async () => { await vm.toggleVoiceId(); });
+  await says(false);
+  await tick();
+  assert.deepEqual(puts(), [true, false]);
+  assert.equal(vm.voiceIdStatus?.active, false);
+  assert.equal(sessions.length, 1, 'no other session opened');
+  assert.deepEqual(sessions[0].log, log, 'nothing was asked of the session: no stop, no microphone, no mute');
+  assert.equal(vm.isListening, true);
+  assert.equal(vm.micMuted, true);
+  assert.equal(vm.outputMuted, true);
   await act(async () => { vm.stopListening(); });
   renderer.unmount();
 });
@@ -501,6 +490,7 @@ test('turning Voice ID on while voice is off opens nothing', async () => {
   await tick();
   assert.equal(sessions.length, 1);
   assert.equal(vm.isListening, false);
+  assert.equal(vm.voiceIdStatus?.active, true, 'with no session to say it, the saved setting shows');
   renderer.unmount();
 });
 

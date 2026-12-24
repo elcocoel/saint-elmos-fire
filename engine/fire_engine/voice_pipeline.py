@@ -1385,6 +1385,11 @@ class MiniVoicePipeline:
             "bytes": len(audio_bytes), "chunks": total_chunks, **identity,
         })
 
+    async def voice_id_changed(self) -> None:
+        """Voice ID was turned on or off (``PUT /api/voice-id``): this conversation goes on with the new setting."""
+        if not self._shut_down:
+            await self._voice_id.apply_setting()
+
     async def _send_voice_id_status(self) -> None:
         await self._send_json({"event": "voice_id", **self._voice_id.status()})
 

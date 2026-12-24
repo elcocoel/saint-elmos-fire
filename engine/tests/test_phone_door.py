@@ -604,6 +604,31 @@ def test_the_session_answers_the_macs_routes(tmp_path):
     assert _status(sent)[1]["lan"] == ["192.168.1.99"]
 
 
+def test_the_guard_says_which_device_asks(tmp_path):
+    from fire_engine.paired_device import PairedDevice, is_iphone, paired_device
+
+    fake = _Door(tmp_path, ["192.168.1.99"])
+    seen, app = [], fake.door.app
+
+    async def asked(scope, receive, send):
+        seen.append(paired_device.get())
+        await app(scope, receive, send)
+
+    fake.door.app = asked
+    guard = phone_door.PhoneGuard(fake.door)
+    headers = {"Host": "192.168.1.99:8851", **_bearer(fake.token)}
+    fake.door.devices["phone-1"]["name"] = "iPhone"
+    _call(guard, "http", "/", headers)
+    fake.door.devices["phone-1"]["name"] = "iPad"
+    _call(guard, "websocket", "/api/ws", headers)
+    assert seen == [PairedDevice("phone-1", True), PairedDevice("phone-1", False)] and paired_device.get() is None
+    # A name that says neither: the web view's user agent. An iPad's says Macintosh, or iPad in a narrow window.
+    web = "Mozilla/5.0 ({}) AppleWebKit/605.1.15 (KHTML, like Gecko) FirePhone/1 FireBuild/9"
+    assert is_iphone("Phone", web.format("iPhone; CPU iPhone OS 26_0 like Mac OS X"))
+    assert not is_iphone("Phone", web.format("Macintosh; Intel Mac OS X 10_15_7"))
+    assert not is_iphone("Phone", web.format("iPad; CPU OS 26_0 like Mac OS X")) and not is_iphone("Phone")
+
+
 def test_websocket_refusals_carry_the_same_status_or_close_1008(tmp_path, caplog):
     fake = _Door(tmp_path, ["192.168.1.99"])
     guard = phone_door.PhoneGuard(fake.door)

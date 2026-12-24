@@ -1,0 +1,131 @@
+"""Codex's own helpers (guardian reviews, reviews, memory runs) and Orca's naming and dictation runs are no rows of the list: not at
+first, not a thousand of them ahead of the user's chats, and not as one starts. An agent a chat started has its row under that chat,
+whichever of the two is read first, and none when that chat isn't in the list. The made-up Codex says as little as the real one: who began a thread is only in the thread's own file."""
+from __future__ import annotations
+
+import asyncio
+import json
+import uuid
+
+from fire_engine.connections import Library
+from fire_engine.homes.layers import Layers
+from fire_engine.homes.supervisor import Homes
+from saint_elmo_kit.helper_chats import OPENINGS
+from test_connections import _program, _shipped, _until, _with_env, root  # noqa: F401 - root is a fixture
+
+NOW = 1_790_000_000
+
+
+def spawned(parent, key="subAgent"):
+    return {key: {"thread_spawn": {"parent_thread_id": parent, "depth": 1, "agent_nickname": "Tests"}}}
+
+
+SPAWN = spawned(str(uuid.UUID(int=1)))
+
+
+class Threads:
+    """The made-up Codex's threads, and the files the bridge reads and watches."""
+
+    def __init__(self, root):  # noqa: F811
+        self.file, self.folder, self.rows = root / "threads.json", root / ".codex" / "sessions" / "2026" / "12" / "23", []
+        self.folder.mkdir(parents=True)
+
+    def begin(self, title, *, at=0, source="vscode", said=None, mine=2, **more):
+        """``source``: what the app's list says; ``said``: what the thread's own first line says."""
+        ident = str(uuid.UUID(int=len(self.rows) + 1))
+        path = self.folder / f"rollout-2026-12-23T10-00-00-{ident}.jsonl"
+        items = [{"type": "userMessage", "id": f"u{n}", "content": []} for n in range(mine)] + [{"type": "agentMessage", "id": "a", "text": "Done."}]
+        self.rows.append({"id": ident, "name": None, "preview": title, "cwd": str(path.parents[5]), "createdAt": NOW + at, "updatedAt": NOW + at,
+                          "source": source, "threadSource": None, "path": str(path), "turns": [{"id": "t", "status": "completed", "items": items}], **more})
+        self.save()
+        path.write_text(json.dumps({"type": "session_meta", "payload": {"id": ident, "cwd": str(path.parents[5]), **(said or {"source": "vscode"})}}) + "\n")
+        return ident
+
+    def save(self):
+        self.rows.sort(key=lambda row: -row["updatedAt"])
+        self.file.write_text(json.dumps(self.rows))
+
+
+def _rows(homes, part="projects"):
+    return [c for p in (homes.tree("codex") or {}).get(part, []) for w in p["workspaces"] for c in w["chats"]]
+
+
+def _titles(homes, part="projects"):
+    """The rows; one under a chat with that chat's title before it."""
+    names = {c["sessionId"]: c["title"] for c in _rows(homes)}
+    return [(names.get(c["under"], "?") + " > " if part == "projects" and c.get("under") else "") + c["title"] for c in _rows(homes, part)]
+
+
+def test_codex_lists_the_users_chats_and_none_of_its_helpers(root):  # noqa: F811
+    threads = Threads(root)
+    threads.begin("Plan the tour")
+    threads.begin("A script run", source="exec", said={"source": "exec"})
+    threads.begin("Somebody else's program", source="unknown", said={"source": {"custom": "tool"}})
+    threads.begin("A subagent the user went on with", source=SPAWN, said={"source": {"subagent": "review"}, "thread_source": "user"})
+    threads.begin(OPENINGS[0] + " And then we went on.", source="exec")
+    mine = {row["preview"] for row in threads.rows}
+    # The agents a chat started: read before their chat, one of an agent, one whose chat isn't here, and a review that names a chat.
+    tests = threads.begin("Run the tests", at=1500, source=SPAWN, agentNickname="Tests", said={"source": spawned(str(uuid.UUID(int=1)), "subagent"), "thread_source": "subagent"})
+    threads.begin("Fix one test", at=1501, source=spawned(tests), said={"source": spawned(tests, "subagent")})
+    threads.begin("Of a chat that is gone", at=1502, source=spawned("gone"), said={"source": spawned("gone", "subagent")})
+    threads.begin("Review the tour", source={"subAgent": "review"}, parentThreadId=str(uuid.UUID(int=1)), said={"source": {"subagent": "review"}, "thread_source": "subagent"})
+    under = {"Plan the tour > Run the tests", "Run the tests > Fix one test"}
+    threads.begin("Consolidate", said={"source": "vscode", "thread_source": "memory_consolidation"})
+    naming = threads.begin(OPENINGS[0] + "\n\nReply with a title.", source="exec", mine=1)
+    threads.begin(OPENINGS[1] + " um so", source="exec", mine=1)
+    for n in range(1000):
+        threads.begin(f"Guardian review {n}", at=n + 1, source={"subAgent": {"other": "guardian"}}, said={"source": {"subagent": {"other": "guardian"}}})
+    library = Library(root, shipped=_shipped("codex", _program(root, "codex", "fake_codex.py")))
+    assert library.connect("codex")[0] == 200
+    _with_env(root, "codex", HOME=str(root), FAKE_CODEX_THREADS=str(threads.file))
+    homes, seen = Homes(root, root / "engine-state", tick_s=0.05), set()
+    homes.tree_listeners.add(lambda *_: seen.update(_titles(homes)))
+    short = lambda titles: {title[:40] for title in titles}  # noqa: E731
+
+    async def run():
+        await homes.start()
+        try:
+            await _until(lambda: homes.connected("codex") and len(_titles(homes)) == len(mine | under), 30, "the user's chats, past a thousand helpers, and each agent under its chat, read long after it")
+            assert short(_titles(homes)) == short(mine | under)
+            await _until(lambda: set(_titles(homes, "helpers")) == {"Run the tests", "Fix one test", "Of a chat that is gone", "Review the tour"}, 10,
+                         "all that are here, in their own places")
+            link = homes.connected("codex").link
+
+            def work_of():
+                parent = next(s for s in link.sessions.values() if s["title"] == "Plan the tour")
+                return [w for w in (parent["_meta"].get("saint-elmo/childWork") or {}).values() if w.get("title") == "Tests" and "chat" in w]
+            [work, *_] = await _until(work_of, 10, "and still under its chat")
+            assert work["chat"] in link.sessions
+            assert Layers(homes).is_helper("codex~" + work["chat"].removeprefix("ahp-session:/"))
+            # While Fire looks on: a helper of each kind starts, and a chat of the user after them.
+            threads.begin("Guardian review, live", at=5000, said={"source": "vscode", "thread_source": "guardian_review"})
+            threads.begin("Look at the change", at=5001, source=SPAWN, said={"source": spawned(str(uuid.UUID(int=1)), "subagent"), "thread_source": "subagent"})
+            later = str(uuid.UUID(int=len(threads.rows) + 2))
+            threads.begin("Ahead of its chat", at=5001, source=spawned(later), said={"source": spawned(later, "subagent")})
+            threads.begin("A new chat", at=5002)
+            await _until(lambda: "A new chat" in _titles(homes), 20, "a chat that starts")
+            await asyncio.sleep(1)
+            seen.update(_titles(homes))
+            live = {"A new chat", "Plan the tour > Look at the change", "A new chat > Ahead of its chat"}
+            assert short(seen) == short(mine | under | live), "no helper was ever a row of its own"
+            # Somebody goes on with a naming run: it is a chat then.
+            run_ = next(row for row in threads.rows if row["id"] == naming)
+            run_["turns"][0]["items"].append({"type": "userMessage", "id": "more", "content": []})
+            run_["updatedAt"] = NOW + 6000
+            threads.save()
+            with open(run_["path"], "a", encoding="utf-8") as file:
+                file.write("{}\n")
+            await _until(lambda: len(_titles(homes)) == len(mine | under | live) + 1, 20, "a run somebody went on with")
+        finally:
+            await homes.close()
+
+    asyncio.run(asyncio.wait_for(run(), 120))
+
+
+def test_a_helper_leaves_the_rows_with_its_chat():
+    def left(*rows):
+        tree = {"projects": [{"workspaces": [{"chats": [{"sessionId": key, **({"under": under} if under else {})} for key, under in rows]}]}]}
+        return [row["sessionId"] for row in Layers._none_alone(tree)["projects"][0]["workspaces"][0]["chats"]]
+
+    assert left(("chat", None), ("tests", "chat"), ("one test", "tests")) == ["chat", "tests", "one test"]
+    assert left(("other", None), ("tests", "chat"), ("one test", "tests")) == ["other"], "closed or gone: and what hangs under it"

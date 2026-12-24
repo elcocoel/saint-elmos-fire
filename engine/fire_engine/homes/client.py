@@ -15,6 +15,7 @@ import asyncio
 import itertools
 import json
 import logging
+import time
 import uuid
 from contextvars import ContextVar
 from typing import Any, Callable
@@ -67,6 +68,7 @@ class HomeClient:
         self.states: dict[str, dict] = {}
         self.from_seq: dict[str, int] = {}
         self.last_seen = 0
+        self.sent_at: float | None = None  # when this client last sent an action (time.monotonic)
         self.seq_errors: list[str] = []
         self.envelopes: list[dict] = []  # every action envelope received, in order
         self.notifications: list[dict] = []  # every other server notification
@@ -209,6 +211,7 @@ class HomeClient:
             raise HomeWriteRefused(preview_mode.MESSAGE)
         self._require_user_write()
         client_seq = next(self._client_seq)
+        self.sent_at = time.monotonic()
         await self._notify("dispatchAction", {"channel": channel, "clientSeq": client_seq, "action": action})
         return client_seq
 

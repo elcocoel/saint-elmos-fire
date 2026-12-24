@@ -101,20 +101,21 @@ export function scopedTree(tree: OrcaTree, home: string): OrcaTree {
   const kept = memo.get(tree);
   if (kept && kept.scope === now && kept.home === home) return kept.tree;
   const folder = now.folder;
-  const projects: TreeProject[] = [];
-  const workspaces: TreeWorkspace[] = [];
-  if (folder !== null) {
-    for (const project of tree.projects) {
+  const cut = (list: readonly TreeProject[]) => {
+    const projects: TreeProject[] = [];
+    for (const project of folder === null ? [] : list) {
       const lifted: TreeWorkspace[] = [];
       const shown = project.workspaces.flatMap((workspace) => {
-        const one = scopeWorkspace(workspace, folder, lifted);
+        const one = scopeWorkspace(workspace, folder!, lifted);
         return one ? [one] : [];
       });
       shown.push(...lifted);
       if (shown.length) projects.push({ ...project, workspaces: shown });
-      workspaces.push(...shown);
     }
-  }
+    return projects;
+  };
+  const projects = cut(tree.projects);
+  const workspaces = projects.flatMap((project) => project.workspaces);
   const ids = new Set<string>();
   const visit = (workspace: TreeWorkspace) => {
     ids.add(workspace.id);
@@ -126,6 +127,7 @@ export function scopedTree(tree: OrcaTree, home: string): OrcaTree {
   const scoped: OrcaTree = {
     ...tree,
     projects,
+    ...(tree.helpers ? { helpers: cut(tree.helpers) } : {}),
     selected: tree.selected && ids.has(tree.selected) ? tree.selected : null,
     ...(tree.sidebar ? { sidebar: { ...tree.sidebar,
       activeWorkspace: tree.sidebar.activeWorkspace && ids.has(tree.sidebar.activeWorkspace) ? tree.sidebar.activeWorkspace : null } } : {}),
