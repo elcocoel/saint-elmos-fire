@@ -152,6 +152,9 @@
 //  30. A hold right after a finished dictation (24 Dec). Tapping a dictation finished turns the voice off once the engine
 //      has the last words; on a slow line that came in the middle of a Push-to-Talk hold begun meanwhile and cancelled it.
 //      The hold now takes the line over: sent, the voice stays as after any hold; cancelled, it goes off then.
+//  31. The same with Push to Talk as the chosen mode and the dictation started by its shortcut (24 Dec). The mode is
+//      still dictation until the last words are in, and a hold begun meanwhile never started (let go, it muted the
+//      microphone). It now waits, as a hold whose line is opening does, and starts once the mode is Push to Talk again.
 'use client';
 
 import type { DraftCompositionTarget } from '../../../src/draft-composition-target';
@@ -389,6 +392,8 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
   /** `held`, `due` (modification 30): a hold has taken this finished dictation's line; its own end of the voice came meanwhile. */
   const dictationShortcut = useRef<{ sessionKey: string; wasListening: boolean; finishing: boolean; held?: boolean; due?: boolean } | null>(null);
   const selectedVoiceMode = draftTarget || shortcutDictation ? 'dictation' : preferredVoiceMode;
+  /** Modification 31: a hold waiting for the finished dictation before it, in the chat it was pressed in. */
+  const waitingHold = useRef<{ sessionKey: string | undefined; settle: (started: boolean | Promise<boolean>) => void } | null>(null);
 
   // ── companion data: the Orca chats and the selected chat's mirror ─────────
   const [orcaChats, setOrcaChats] = useState<OrcaChat[]>([]);
@@ -818,7 +823,9 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
       }
     },
     untaken: dictationLedger.untaken,
-  }), [dictationLedger, dictationTentative, dictationUtterance, leaveDictation]);
+    yieldsToHold: () => waitingHold.current !== null
+      || (!draftTarget && preferredVoiceMode === 'push-to-talk' && dictationShortcut.current?.finishing === true),
+  }), [dictationLedger, dictationTentative, dictationUtterance, draftTarget, leaveDictation, preferredVoiceMode]);
   const voiceControlsRef = useRef<ConversationVoiceControls | null>(null);
   if (!voiceControlsRef.current) {
     voiceControlsRef.current = createConversationVoiceControls({
@@ -2064,14 +2071,24 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
   useEffect(() => {
     // Child composer effects consume the dictation final in the old mode on this render.
     if (!finalizingSession) voiceControls.setVoiceMode(selectedVoiceMode);
-  }, [finalizingSession, selectedVoiceMode, voiceControls]);
+    const waiting = waitingHold.current; // modification 31
+    if (!waiting || voiceControls.voiceMode() !== 'push-to-talk') return;
+    waitingHold.current = null;
+    waiting.settle(waiting.sessionKey === activeSessionKey && voiceControls.holdStart());
+  }, [activeSessionKey, finalizingSession, selectedVoiceMode, voiceControls]);
 
   const pushToTalkHoldStart = useCallback((): boolean | Promise<boolean> => {
+    // Modification 31: the dictation before this hold still has the line and the mode.
+    if (voiceControls.voiceMode() === 'dictation' && dictationClaims.yieldsToHold()) {
+      if (waitingHold.current) return false;
+      if (dictationShortcut.current) dictationShortcut.current.held = true;
+      return new Promise((settle) => { waitingHold.current = { sessionKey: activeSessionKey, settle }; });
+    }
     const started = !releasedHold.current && voiceControls.holdStart();
     // Modification 30: a finished dictation still waiting for its line: that line is this hold's now.
     if (voiceControls.isHeld() && dictationShortcut.current?.finishing) dictationShortcut.current.held = true;
     return started;
-  }, [voiceControls]);
+  }, [activeSessionKey, dictationClaims, voiceControls]);
   const pushToTalkCommit = useCallback((): boolean | Promise<boolean> => {
     const session = activeSession();
     if (!session || !voiceControls.isHeld()) return false;
@@ -2094,6 +2111,8 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     });
   }, [activeSession, finishCapture, voiceControls]);
   const pushToTalkAbort = useCallback(() => {
+    waitingHold.current?.settle(false);
+    waitingHold.current = null;
     voiceControls.holdAbort();
     // Modification 30: the dictation's own end of the voice, which waited for this hold, comes now (or when it is due).
     const finished = dictationShortcut.current;
@@ -2121,8 +2140,12 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
           else await session.detachMic();
         } finally {
           if (dictationShortcut.current === current) {
-            dictationShortcut.current = null;
-            if (!current.wasListening) stopListening();
+            if (current.held && !current.wasListening) {
+              current.due = true; // modification 31: this end of the voice waits for the hold too
+            } else {
+              dictationShortcut.current = null;
+              if (!current.wasListening) stopListening();
+            }
             setShortcutDictation(false);
           }
         }

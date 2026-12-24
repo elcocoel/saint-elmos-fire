@@ -209,8 +209,8 @@ export function Composer({
   outputMuted,
   onToggleMicMuted,
   onToggleOutputMuted,
-  voiceMode,
-  selectedVoiceMode = voiceMode,
+  voiceMode: appliedVoiceMode,
+  selectedVoiceMode = appliedVoiceMode,
   onVoiceModeChange,
   speechPipeline,
   onSpeechPipelineChange,
@@ -267,6 +267,8 @@ export function Composer({
     setModeOpen,
     pushToTalkHeld,
     pushToTalkPresentation,
+    ringMode: voiceMode,
+    mayHold,
     listening,
     beginPushToTalkPointer,
     commitPushToTalkPointer,
@@ -291,7 +293,7 @@ export function Composer({
     outputMuted,
     onToggleMicMuted,
     onToggleOutputMuted,
-    voiceMode,
+    voiceMode: appliedVoiceMode,
     onVoiceModeChange,
     speechPipeline,
     onSpeechPipelineChange,
@@ -563,7 +565,7 @@ export function Composer({
               // from a CLOSED session opens it in the same gesture (no separate
               // tap). A typed send in flight never blocks the sovereign
               // microphone — only an unsupported agent can.
-              if (voiceMode === 'push-to-talk' && voiceSupported) {
+              if (mayHold() && voiceSupported) {
                 recordPushToTalkEvent('down', { source: 'pointer', sourceId: e.pointerId });
                 if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
                 // Capture the pointer so release ALWAYS lands on the orb. A

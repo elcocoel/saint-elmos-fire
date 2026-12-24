@@ -223,7 +223,7 @@ def surface(body: dict, timeout: float = CALL_TIMEOUT_S) -> dict:
         url, headers = _connection()
     except RuntimeError as exc:
         return {"ok": False, "code": "surface_unavailable", "message": str(exc)}
-    if (chat := caller()) and "door" not in body:
+    if chat := caller():
         body = {**body, "chat": chat}
     request = urllib.request.Request(f"{url}/api/surface", data=json.dumps(body).encode(), headers=headers,
                                      method="POST")

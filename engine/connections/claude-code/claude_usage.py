@@ -1,7 +1,9 @@
 """Claude Code's usage in Fire's one shape: a chat's tokens, cost and time, its plan's limits, and what fills its context."""
 from datetime import datetime
+import json
 
 from saint_elmo_kit import usage as shape
+from saint_elmo_kit.usage_days import day_of
 
 #: Its window -> minutes, and the name of one that caps a single model
 WINDOWS = {"five_hour": (shape.SESSION_MINUTES, None), "seven_day": (shape.WEEK_MINUTES, None),
@@ -38,6 +40,25 @@ def recorded(records):
             counts = {key: message["usage"].get(native) for _, native, key in TOKENS if native}
             models.setdefault(model, []).append({key: value for key, value in counts.items() if shape.number(value) is not None})
     return {model: _together(counts) for model, counts in models.items()}
+
+
+def answers(path):
+    """Each answer in a chat's transcript: its day, its model and its tokens. The entries a branched chat has from the chat
+    before it are that chat's."""
+    found = {}
+    with path.open("rb") as stream:
+        for line in stream:
+            if b'"usage"' not in line or b'"assistant"' not in line:
+                continue  # most of a transcript is what the tools gave: not read
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue  # Claude Code can be writing the last line
+            message = row.get("message") if isinstance(row, dict) else None
+            if isinstance(message, dict) and not row.get("forkedFrom") and isinstance(message.get("id"), str):
+                found[message["id"]] = day_of(row.get("timestamp")), [row]
+    for day, rows in found.values():
+        yield from ((day, model, counts) for model, counts in recorded(rows).items())
 
 
 def usage_rows(chat, records, live):
@@ -92,4 +113,4 @@ def context(answer):
                                 parts, answer.get("percentage"))
 
 
-__all__ = ["WINDOWS", "context", "limits", "told", "usage_rows"]
+__all__ = ["WINDOWS", "answers", "context", "limits", "told", "usage_rows"]

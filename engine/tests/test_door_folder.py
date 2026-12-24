@@ -10,6 +10,7 @@ reaching the door that shows their chat.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import socket
 import threading
@@ -239,6 +240,61 @@ def test_a_door_that_cannot_open_is_skipped_and_never_stops_the_engine(tmp_path,
         holder.close()
 
 
+OFFERING = '''
+class Desk:
+    name = "desk"
+    def __init__(self, engine, config):
+        self.engine, self.config = engine, config
+    def mount(self, app):
+        async def note(params, chat):
+            return {"ok": True}
+        self.engine.surface.offer("desk", {"desk.note": ({"description": "A note"}, note)})
+        tries = __import__("pathlib").Path(self.config["tries"])
+        tries.write_text(tries.read_text() + "x" if tries.exists() else "x")
+        if self.config.get("fails") and tries.read_text() == "x":
+            raise RuntimeError("not yet")
+
+def make(engine, config=None):
+    return Desk(engine, config)
+'''
+
+
+@pytest.mark.parametrize("why", ["its module fails", "its port is taken", "it is closed"])
+def test_a_door_that_failed_to_open_or_closed_opens_again_with_its_commands(tmp_path, stacks, why):
+    """The engine forgets the commands of a door that is not open, so its next try is not refused as a name taken."""
+    module = tmp_path / "desk_door.py"
+    module.write_text(OFFERING)
+    fire, desk = _free_port(), _free_port()
+    folder = tmp_path / "doors"
+    engine = Engine([Door("fire", "fire", fire, _page(tmp_path, "fire"))], resources=FakeResources(),
+                    orca=FakeOrcaChat(), allowed=set(), warm=False, folder=folder)
+    holder = socket.socket() if why == "its port is taken" else None
+    if holder:
+        holder.bind(("127.0.0.1", desk))
+        holder.listen()
+
+    async def two_tries():
+        entry = {"port": desk, "page": str(_page(tmp_path, "desk")), "module": str(module),
+                 "config": {"tries": str(tmp_path / "tries"), "fails": why == "its module fails"}}
+        file = _write(folder, "desk", entry)
+        await engine.sync_folder()
+        if why == "it is closed":
+            assert "desk" in engine.by_name and "desk.note" in engine.surface.commands
+            file.unlink()
+            await engine.sync_folder()
+        assert "desk" not in engine.by_name
+        assert "desk.note" not in engine.surface.commands
+        if holder:
+            holder.close()
+        engine._folder_failed.clear()  # the wait before a failed door's next try
+        _write(folder, "desk", entry)
+        await engine.sync_folder()
+        assert "desk" in engine.by_name and "desk.note" in engine.surface.commands
+        assert await engine.close_door("desk")
+
+    asyncio.run(two_tries())
+
+
 # ── the window tool's calls reach the door that shows their chat ───────────
 
 
@@ -334,8 +390,8 @@ def test_the_window_tool_names_its_chat_on_every_call(monkeypatch):
     monkeypatch.setenv("ORCA_AGENT_SESSION_ID", "orca-session-1")
     window_mcp.surface({"operation": "discover"})
     assert sent[-1]["chat"] == "orca-session-1"
-    window_mcp.surface({"operation": "discover", "door": "fire"})  # a named door: no chat needed
-    assert "chat" not in sent[-1]
+    window_mcp.surface({"operation": "discover", "door": "fire"})  # a named door still learns who calls
+    assert sent[-1]["chat"] == "orca-session-1"
     monkeypatch.delenv("ORCA_AGENT_SESSION_ID")
     window_mcp.surface({"operation": "discover"})
     assert "chat" not in sent[-1]

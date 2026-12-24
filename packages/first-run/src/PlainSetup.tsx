@@ -65,8 +65,8 @@ export function plainRow(app: AppRow, pressed: boolean): {
     const line = [app.reason, app.program && PLAIN_COPY.used(app.program)].filter(Boolean).join(' ');
     return { ...(line ? { line, failed: true } : {}), button: step };
   }
-  // The button says the step; an account that may not be used says why.
-  if (step) return { line: app.action === 'access' || app.action === 'quota' ? app.reason : undefined, button: step };
+  // The button says the step; an account that may not be used says why, and an open sign-in that it waits.
+  if (step) return { line: app.action === 'access' || app.action === 'quota' || app.action === 'signing-in' ? app.reason : undefined, button: step };
   if (app.action) return pressed && app.action === 'joining' ? { state: 'connecting' } : { line: app.reason };
   if (pressed || app.words === PLAIN_COPY.connecting) return { state: 'connecting' };
   if (app.offered) return { button: { label: PLAIN_COPY.connect, does: 'press' } };

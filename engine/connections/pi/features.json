@@ -44,11 +44,10 @@
     "never": "A helper's file is in a folder named as its session's file is (<time>_<id>), and Fire doesn't go into those."
   },
   "metrics": {
-    "yes": ["context", "chatTokens", "chatCost"],
+    "yes": ["context", "chatTokens", "chatCost", "history"],
     "app-cant": {
       "limits": {"reason": "Pi has none in its interface or on its screens.", "interface": "Pi's RPC (pi --mode rpc)", "version": "1.11.0", "checked": "2026-12-23"},
-      "chatTime": {"reason": "Its interface has no time for a chat.", "interface": "Pi's RPC (pi --mode rpc)", "version": "1.11.0", "checked": "2026-12-23"},
-      "history": {"reason": "Pi keeps no count over its chats.", "interface": "Pi's RPC (pi --mode rpc)", "version": "1.11.0", "checked": "2026-12-23"}
+      "chatTime": {"reason": "Its interface has no time for a chat.", "interface": "Pi's RPC (pi --mode rpc)", "version": "1.11.0", "checked": "2026-12-23"}
     },
     "not-built": {}
   }

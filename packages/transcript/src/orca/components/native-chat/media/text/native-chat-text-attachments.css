@@ -13,7 +13,8 @@
  * The transcript's files are not Orca's outline buttons but small cards: the inter-agent card's
  * tokens (native-chat-notices.css .fm-agent-card: --edge, --radius-control, --row-fill, the head's padding and
  * gap, the avatar's 24 px round --tint glyph in --text-secondary, its focus ring), with the name in the item tone and
- * the path in the secondary tone and type. Nothing new. */
+ * the file's type in the secondary tone and type. Nothing new. The card is as wide as they need, up to Orca's own card's
+ * 18rem (max-w-[min(18rem,100%)], the menus' width here); a longer name is cut. */
 
 .fm-text-attachments {
   display: flex;
@@ -33,6 +34,8 @@
   position: relative;
   display: flex;
   min-width: 0;
+  max-width: min(var(--overlay-width-menu), 100%);
+  align-self: flex-start;
   align-items: center;
   gap: var(--space-2);
   padding: calc(var(--space-1) * 1.5) var(--space-3);
@@ -42,7 +45,7 @@
   color: var(--type-item-tone);
   font: var(--type-item);
 }
-/* The whole card opens the file; what sits on it lets clicks through, except the path line. */
+/* The whole card opens the file; what sits on it lets clicks through. */
 .fm-file-card-open {
   position: absolute;
   inset: 0;
@@ -54,7 +57,7 @@
 }
 .fm-file-card-open:focus-visible { outline: 0; box-shadow: inset 0 0 0 var(--stroke-heavy) var(--border-focus); }
 .fm-file-card-icon,
-.fm-file-card-name { pointer-events: none; }
+.fm-file-card-words { pointer-events: none; }
 .fm-file-card-icon {
   display: flex;
   width: var(--space-6);
@@ -70,26 +73,14 @@
 .fm-file-card-icon svg { width: var(--icon-menu); height: var(--icon-menu); }
 .fm-file-card-words { display: flex; min-width: 0; flex: 1; flex-direction: column; align-items: flex-start; }
 .fm-file-card-name,
-.fm-file-card-path {
+.fm-file-card-type {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .fm-file-card-name { color: var(--type-item-tone); }
-.fm-file-card-path {
-  position: relative;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-row);
-  background: transparent;
-  color: var(--type-item-secondary-tone);
-  font: var(--type-item-secondary);
-  text-align: left;
-  cursor: copy;
-}
-.fm-file-card-path:hover { color: var(--type-item-tone); }
-.fm-file-card-path:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fm-file-card-type { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
 
 .fm-text-button {
   display: inline-flex;

@@ -6,6 +6,7 @@ import asyncio
 from contextlib import aclosing, suppress
 from datetime import datetime, timezone
 import hashlib
+from itertools import chain
 import json
 import logging
 import os
@@ -37,11 +38,13 @@ from saint_elmo_kit.kit_platform import unix_sockets
 from saint_elmo_kit.host import INVALID_PARAMS, RpcError
 from saint_elmo_kit.plain_error import app_reason
 from saint_elmo_kit.retry import retry_part
+from saint_elmo_kit.tool_facts import asks_meta
+from saint_elmo_kit.usage_days import UsageDays
 
 from connections.pi import mcp as pi_mcp
 from pi_rpc import PiRpc
 from pi_native import composer_prompts, read_inventory
-from pi_world import (LEVEL_LABELS, LEVELS, context_usage, default_model_reading, dialog_options, last_compaction,
+from pi_world import (LEVEL_LABELS, LEVELS, answers, context_usage, default_model_reading, dialog_options, last_compaction,
                       model_catalog_reading, model_patterns, model_preference_changes, nearest_level, records, session_branch,
                       session_catalog, session_files, session_measurements, session_record, session_replay, session_tree,
                       subagent_details, subagent_rows, thinking_levels, tool_result, tool_words, turns_missing, usage_by_model,
@@ -76,6 +79,7 @@ class PiHome(AcpHome):
         self.account_scope = hashlib.sha256(os.fsencode(self.session_store)).hexdigest()
         self.native_store = state_file.parent / "native"
         self.usage = {}
+        self.usage_days = UsageDays(lambda: chain(session_files(self.session_store), session_files(self.native_store)), answers)
         self.children = {}
         self.child_details = {}
         self.external = {}
@@ -568,6 +572,11 @@ class PiHome(AcpHome):
                     rows.append(context)
             except (AcpError, OSError, RpcError, TimeoutError):
                 unavailable.append({"source": "x-saint-elmo/world", "reason": "Pi could not inspect this session."})
+        if "usageReport" in kinds:
+            try:
+                rows.extend({"kind": "usageReport", "id": key, "fields": fields} for key, fields in await self.usage_days.reports())
+            except TimeoutError:
+                unavailable.append({"source": "Usage", "reason": "Pi's chats are still being counted."})
         if "sessionTreeNode" in kinds:
             address = params.get("chat")
             try:
@@ -785,7 +794,8 @@ class PiHome(AcpHome):
                     tools[event["toolCallId"]] = args = event.get("args")
                     words = tool_words(name, args)
                     self.emit(chat, "toolCallReady", turn, toolCallId=tool, invocationMessage=words or name,
-                              **({"toolInput": words} if words else {}), confirmed="not-needed")
+                              **({"toolInput": words} if words else {}), **({"_meta": asks} if (asks := asks_meta(args)) else {}),
+                              confirmed="not-needed")
                 elif kind == "tool_execution_end":
                     result, meta = tool_result(event["toolName"], tools.pop(event["toolCallId"], None), event.get("result"),
                                                event["isError"])

@@ -33,7 +33,7 @@ from saint_elmo_kit.helper_chats import is_helper
 from saint_elmo_kit.host import FOR_ROW
 from saint_elmo_kit.plain_error import NO_REASON, plain_error
 from saint_elmo_kit.retry import RETRY
-from saint_elmo_kit.tool_facts import ACP_KIND, ASKED_BECAUSE, CHANGES, FILES_MAX, OUTPUT_CUT
+from saint_elmo_kit.tool_facts import ACP_KIND, ASKED_BECAUSE, ASKS, CHANGES, FILES_MAX, OUTPUT_CUT
 
 logger = logging.getLogger(__name__)
 
@@ -157,14 +157,30 @@ def _call_output(call: dict) -> str:
                      if isinstance(block, dict) and block.get("type") == "text").strip("\n")
 
 
+def _asks(call: dict) -> list[str]:
+    """The questions of a call that only asks the user something, as its bridge said them (saint_elmo_kit/tool_facts.py)."""
+    words = (call.get("_meta") or {}).get(ASKS)
+    return [one for one in words if isinstance(one, str)] if isinstance(words, list) else []
+
+
+def _asked_row(questions: list[str], state: str) -> dict:
+    """The row Orca's chats have for a question: what was asked."""
+    return {"kind": "tool-call", "name": "AskUserQuestion", "state": state,
+            "input": json.dumps({"questions": [{"question": words} for words in questions]}, ensure_ascii=False)}
+
+
 def _call_items(call: dict, item_id: str, *, tool_details: bool) -> list[dict]:
     """A call's row; for one that changes files, a row per file, each its diff once the change is made."""
     status = call.get("status")
     failed = status == "completed" and call.get("success") is False
     state = "failed" if failed else TOOL_STATES.get(status, "running")
     name = call.get("displayName") or call.get("toolName")
+    if (asks := _asks(call)) and state != "failed":
+        return [{"itemId": item_id, "body": _asked_row(asks, state)}]
     changes = _call_changes(call)
-    if changes:
+    if asks:
+        rows = [{"kind": "tool-call", "name": name, "state": state, "input": "\n".join(asks)}]
+    elif changes:
         done = status == "completed" and not failed
         if any(change["path"] in str(name) for change in changes):  # the file is said beside the name, once
             name = call.get("toolName") or name
@@ -955,6 +971,7 @@ def page_of(state: dict, limit: int = 30, *, tool_details: bool = False, app: st
         native_item = (message.get("_meta") or {}).get("saint-elmo/nativeItemId")
         items.append({"itemId": native_item or f"{turn_id}:{role}", "turnScope": scope, "observedAt": started,
                       "body": {"kind": "message", "role": role, "blocks": message_blocks(message)}})
+        asked: list[str] = []  # what this turn's own calls asked the user: their rows say it already
         retry = None  # the row of the retries going on: one row says the latest, until the app does something else
         for number, part in enumerate(turn.get("responseParts") or []):
             kind = part.get("kind")
@@ -992,6 +1009,10 @@ def page_of(state: dict, limit: int = 30, *, tool_details: bool = False, app: st
                 call = part.get("toolCall") or {}
                 status = call.get("status")
                 rows = _call_items(call, f"{turn_id}:{call.get('toolCallId')}", tool_details=tool_details)
+                if asks := _asks(call):
+                    asked += asks
+                elif call.get("options") and _text(call.get("displayName")) in asked:
+                    rows = []  # a call's question, put to the user as a choice: the choice alone
                 # A call's further files sit between its first row and the next one, so later rows keep their place.
                 items.extend({**row, "turnScope": scope, "observedAt": started, **({"between": n / (FILES_MAX + 1)} if n else {})}
                              for n, row in enumerate(rows))
@@ -1018,9 +1039,10 @@ def page_of(state: dict, limit: int = 30, *, tool_details: bool = False, app: st
                 if pending:
                     actionable.append(items[-1]["itemId"])
                 elif part.get("response") == "accept":  # the card goes; the row Orca's chats leave for it says what was asked
-                    items.append({"itemId": items[-1]["itemId"] + ":asked", "turnScope": scope, "observedAt": started, "body": {
-                        "kind": "tool-call", "name": "AskUserQuestion", "state": "completed", "input": json.dumps(
-                            {"questions": [{"question": q["question"]} for q in items[-1]["body"]["questions"]]}, ensure_ascii=False)}})
+                    questions = [q["question"] for q in items[-1]["body"]["questions"]]
+                    if not all(any(words in question for words in asked) for question in questions):
+                        items.append({"itemId": items[-1]["itemId"] + ":asked", "turnScope": scope, "observedAt": started,
+                                      "body": _asked_row(questions, "completed")})
     sequence = -1
     for item in items:
         between = item.pop("between", 0)

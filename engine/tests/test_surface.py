@@ -7,7 +7,9 @@ A command the page never answers has an unknown outcome and is not sent again.""
 from __future__ import annotations
 
 import asyncio
+import re
 
+import pytest
 from fastapi.testclient import TestClient
 
 from conftest import THROWAWAY, FakeResources, run
@@ -268,3 +270,82 @@ def test_a_page_that_goes_quiet_still_times_out_and_the_longest_wait_holds(monke
         assert answer["code"] == "surface_timeout"  # past the longest wait, even while it still beats
 
     run(scenario())
+
+
+def test_a_door_modules_commands_run_with_no_page_and_get_the_callers_chat():
+    """A door's module may add commands the engine runs itself (SurfaceRelay.commands): listed and run with no page open,
+    from any door, whichever door the call names, with the caller's chat id."""
+    seen = []
+
+    async def note(arguments, chat):
+        seen.append((arguments, chat))
+        return {"ok": True, "code": "ok", "message": "", "result": {}}
+
+    relay = SurfaceRelay(MicLease(), doors=["fire", "desk"])
+    guard, _app_ = _app(relay)
+    with TestClient(guard, base_url=BASE, headers=ORIGIN) as client:
+        assert client.post("/api/surface", json={"operation": "discover"}).status_code == 503  # no such command, no page
+        relay.offer("desk", {"desk.note": ({"name": "desk.note", "inputSchema": {}}, note)})
+        found = client.post("/api/surface", json={"operation": "discover"}).json()
+        assert found["ok"] and found["result"] == {"page": False, "actions": [{"name": "desk.note", "inputSchema": {}}]}
+        for door in ({}, {"door": "desk"}):
+            sent = {"operation": "invoke", "action": "desk.note", "arguments": {"a": 1}, "chat": "claude~abc", **door}
+            assert client.post("/api/surface", json=sent).json()["ok"]
+    assert seen == [({"a": 1}, "claude~abc")] * 2
+
+
+async def _done(arguments, chat):
+    return {"ok": True, "code": "ok", "message": "", "result": {}}
+
+
+def _offered(name: str) -> dict:
+    return {name: ({"name": name, "inputSchema": {}}, _done)}
+
+
+def test_a_door_never_takes_a_command_name_the_engine_or_another_door_has():
+    """One the user must confirm, one the page holds and another door's: each refuses the whole offer, and nothing of it stays."""
+    from fire_engine.world_routes import load_commands
+
+    catalog = load_commands()
+    confirmed = next(name for name, entry in catalog.items() if entry.get("confirm") == "human")
+    paged = next(name for name, entry in catalog.items() if entry.get("engine") == "POST /api/surface")
+    relay = SurfaceRelay(MicLease(), doors=["fire", "desk", "shelf"])
+    relay.offer("desk", _offered("desk.note"))
+    before = dict(relay.commands)
+    for name in (confirmed, paged, "desk.note"):
+        with pytest.raises(ValueError, match=re.escape(name)):
+            relay.offer("shelf", {**_offered("shelf.add"), **_offered(name)})
+        assert relay.commands == before
+    relay.offer("shelf", _offered("shelf.add"))
+    assert set(relay.commands) == {"desk.note", "shelf.add"}
+
+
+def test_a_door_modules_command_does_not_run_for_a_door_that_is_not_there():
+    ran = []
+
+    async def note(arguments, chat):
+        ran.append(arguments)
+        return await _done(arguments, chat)
+
+    relay = SurfaceRelay(MicLease(), doors=["fire", "desk"])
+    relay.offer("desk", {"desk.note": ({"name": "desk.note", "inputSchema": {}}, note)})
+    guard, _app_ = _app(relay)
+    with TestClient(guard, base_url=BASE, headers=ORIGIN) as client:
+        sent = {"operation": "invoke", "action": "desk.note", "arguments": {}}
+        refused = client.post("/api/surface", json={**sent, "door": "nowhere"})
+        assert (refused.status_code, refused.json()["code"], ran) == (404, "door_unknown", [])
+        assert client.post("/api/surface", json={**sent, "door": "desk"}).json()["ok"] and ran == [{}]
+
+
+def test_a_door_modules_command_that_raises_gives_the_usual_answer():
+    async def broken(arguments, chat):
+        raise KeyError("a detail for the log")
+
+    relay = SurfaceRelay(MicLease(), doors=["fire", "desk"])
+    relay.offer("desk", {"desk.note": ({"name": "desk.note", "inputSchema": {}}, broken)})
+    guard, _app_ = _app(relay)
+    with TestClient(guard, base_url=BASE, headers=ORIGIN) as client:
+        said = client.post("/api/surface", json={"operation": "invoke", "action": "desk.note", "arguments": {}})
+    answer = said.json()
+    assert said.status_code == 200 and answer["ok"] is False and answer["code"] == "command_failed"
+    assert "desk.note" in answer["message"] and "a detail for the log" not in answer["message"]

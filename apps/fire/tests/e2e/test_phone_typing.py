@@ -9,3 +9,8 @@ from test_ipad_keyboard import fixture_engine  # noqa: F401  (the engine fixture
 def test_the_message_box_and_the_keyboard_move_as_one(fixture_engine):
     driver = Path(__file__).with_name("phone_typing_e2e.mjs")
     subprocess.run(["node", "--max-old-space-size=768", str(driver), fixture_engine], check=True, timeout=300)
+
+
+def test_the_first_tap_on_every_control_of_the_box_works_with_the_cursor_in_it(fixture_engine):
+    driver = Path(__file__).with_name("phone_first_tap_e2e.mjs")
+    subprocess.run(["node", "--max-old-space-size=768", str(driver), fixture_engine], check=True, timeout=300)

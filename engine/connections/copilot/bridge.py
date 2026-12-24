@@ -30,7 +30,8 @@ from world import (NativeError, context_metrics, inventory, journal_children, lo
 
 
 #: What Copilot puts in its reply, as a chunk of its own, when it tries its request again.
-RETRY_SAID = re.compile(r"Info: (?P<error>[^\n]+?)\.? Retrying\.\.\.")
+RETRY_SAID = re.compile(r"Info: (?P<error>[^\n]+?)(?:\.? (?:Retrying(?: on the standard tier| in \d+ seconds?)?|"
+                        r"Compacting history and retrying)\.\.\.| · attempt (?P<attempt>\d+))")
 #: Its notices of what the chat shows by itself: the turn was stopped, and the file its edit row names.
 TOLD = re.compile(r"Info: (?:Operation cancelled by user|(?:/|[A-Za-z]:\\)[^\n]+)")
 
@@ -62,7 +63,7 @@ class CopilotHome(AcpHome):
     @staticmethod
     def retry_in(update, text):
         said = RETRY_SAID.fullmatch(text) if text and update.get("sessionUpdate") == "agent_message_chunk" else None
-        return retry_part(said["error"]) if said else None
+        return retry_part(said["error"], attempt=int(said["attempt"] or 0)) if said else None
 
     async def account_usage(self, _connection, _params):
         """What is left of the month's allowances, from GitHub through Copilot; signed out, Copilot says so."""

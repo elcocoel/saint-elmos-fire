@@ -6,7 +6,7 @@
   "offers": {
     "startedByName": true,
     "rows": ["agentSkill", "appSettings", "authScope", "mcpServer", "nativeCommand", "plugin", "project", "settingsForm",
-      "settingsScope", "vaultRecord", "workspace"],
+      "settingsScope", "usageReport", "vaultRecord", "workspace"],
     "traits": ["launchFolder", "sessionIndex", "listedAt", "itemIdsByChat"]
   },
   "families": {

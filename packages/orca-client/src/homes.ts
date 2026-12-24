@@ -343,7 +343,7 @@ export function actionLabel(action: string, name: string): string | undefined {
         OpenCode: 'Connect your provider in OpenCode', 'Cursor Agent': 'Sign in to Cursor' } as Record<string, string>)[name]
         ?? `Sign in to ${name}`;
     case 'access': case 'quota': return `View access in ${name === 'Codex' ? 'ChatGPT' : name === 'Claude Code' ? 'Claude' : name}`;
-    case 'opening': case 'waiting-code': case 'retry': case 'retry-install': case 'start-orca': return 'Try again';
+    case 'opening': case 'waiting-code': case 'signing-in': case 'retry': case 'retry-install': case 'start-orca': return 'Try again';
     default: return undefined;
   }
 }

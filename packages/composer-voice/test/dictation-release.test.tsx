@@ -231,6 +231,10 @@ async function open() {
       await act(async () => { events.dispatchEvent(Object.assign(new Event(name, { cancelable: true }), { code: 'Space', repeat: false })); });
       await settle();
     },
+    /** The ring under a finger: pressed, let go (a browser clicks it then too). */
+    ring: () => renderer.root.find((node) => node.type === 'button' && String(node.props.className).includes('se-voice-orb')).props,
+    pressRing: () => act(async () => { page.ring().onPointerDown({ pointerId: 1, isPrimary: true, pointerType: 'touch', button: 0, currentTarget: { setPointerCapture() {} } }); }),
+    letGo: () => act(async () => { page.ring().onPointerUp({ pointerId: 1 }); page.ring().onClick({}); }),
     close: () => act(async () => { vm.stopListening(); renderer.unmount(); }),
   };
   await page.pane(0);
@@ -673,6 +677,86 @@ for (const [when, first] of [['before', false], ['after', true]] as const) {
     assert.equal(voice.log[0], 'abortMic');
     assert.equal(voice.log.at(-1), 'stop');
     assert.equal(vm.isListening, false, 'the dictation was finished: the voice goes off, as without a hold');
+  });
+}
+
+// The same with Push to Talk as the chosen mode and the dictation started by its shortcut: the mode is still dictation
+// until the last words are in.
+async function holdAfterShortcut(page: Awaited<ReturnType<typeof open>>, voiceOn: boolean) {
+  await page.mode('push-to-talk');
+  if (!voiceOn) await act(async () => { vm.stopListening(); });
+  await act(async () => { vm.toggleComposerDictation(); });
+  await settle();
+  const { voice } = page;
+  await page.hear(voice, 'the last');
+  voice.log.length = 0;
+  await act(async () => { vm.toggleComposerDictation(); });
+  assert.deepEqual(voice.log, ['flush']);
+  const answer = voice.flushed!;
+  return { voice, late: async () => {
+    await page.hear(voice, 'the last words', true);
+    await act(async () => { answer(); });
+    await settle();
+  } };
+}
+
+for (const voiceOn of [false, true]) {
+  const was = `the voice ${voiceOn ? 'on' : 'off'} before`;
+  for (const by of ['the ring', 'Space']) {
+    const down = (page: Awaited<ReturnType<typeof open>>) => (by === 'Space' ? page.key('keydown') : page.pressRing());
+    const up = (page: Awaited<ReturnType<typeof open>>) => (by === 'Space' ? page.key('keyup') : page.letGo());
+    scenario(`the Dictate shortcut in push to talk, ${was}: a hold of ${by} right after waits for the last words, then is heard`, async (page) => {
+      const { voice, late } = await holdAfterShortcut(page, voiceOn);
+      await down(page);
+      assert.equal(page.ring()['data-state'], 'arming', 'as any hold whose line is opening');
+      await late();
+      assert.deepEqual(page.boxes(), ['the last words', '', ''], 'the dictation is in its box');
+      assert.equal(vm.voiceMode, 'push-to-talk');
+      assert.equal(page.ring()['data-state'], 'transmitting');
+      assert.equal(page.voice, voice);
+      assert.ok(!voice.log.includes('stop'), voice.log.join(' '));
+      voice.log.length = 0;
+      await up(page);
+      assert.deepEqual(voice.log, ['flush'], 'let go: sent');
+      await page.hear(voice, 'held words', true, 'voice-input:b');
+      await page.flushed(voice);
+      await settle();
+      assert.deepEqual(page.boxes(), ['the last words', '', ''], 'the held words went to the chat');
+      assert.equal(vm.isListening, true, 'the voice stays, as after any hold');
+    });
+
+    scenario(`the Dictate shortcut in push to talk, ${was}: a hold of ${by} let go too early sends nothing and mutes nothing`, async (page) => {
+      const { voice, late } = await holdAfterShortcut(page, voiceOn);
+      await down(page);
+      await up(page);
+      await late();
+      assert.deepEqual(voice.log.filter((entry) => entry === 'flush'), ['flush'], 'only the dictation\'s own');
+      assert.deepEqual(page.boxes(), ['the last words', '', '']);
+      assert.equal(vm.micMuted, false);
+      assert.equal(vm.voiceMode, 'push-to-talk');
+      assert.equal(vm.isListening, voiceOn, 'the voice is as it was before the dictation');
+    });
+  }
+
+  scenario(`the Dictate shortcut in push to talk, ${was}: a hold cancelled after the last words came is discarded`, async (page) => {
+    const { voice, late } = await holdAfterShortcut(page, voiceOn);
+    await page.key('keydown');
+    await late();
+    voice.log.length = 0;
+    await page.key('blur');
+    assert.deepEqual(voice.log, voiceOn ? ['abortMic'] : ['abortMic', 'stop']);
+    assert.equal(vm.isListening, voiceOn);
+  });
+
+  scenario(`the Dictate shortcut in push to talk, ${was}: another pane while the hold waits: nothing is held there`, async (page) => {
+    const { voice, late } = await holdAfterShortcut(page, voiceOn);
+    await page.key('keydown');
+    await page.pane(1);
+    await late();
+    assert.deepEqual(page.boxes(), ['the last words', '', '']);
+    await page.key('keyup');
+    assert.deepEqual(voice.log.filter((entry) => entry === 'flush'), ['flush']);
+    assert.ok(sessions.every((session) => session === voice || !session.log.includes('flush')), 'and nothing is sent there');
   });
 }
 

@@ -41,11 +41,10 @@
     }
   },
   "metrics": {
-    "yes": ["context", "chatTokens"],
+    "yes": ["context", "chatTokens", "history"],
     "app-cant": {
       "chatCost": {"reason": "Gemini CLI gives no cost.", "interface": "ACP (gemini --acp) and its file of the chat", "version": "0.74.1", "checked": "2026-12-23"},
-      "chatTime": {"reason": "Neither has a time for the chat.", "interface": "ACP (gemini --acp) and its file of the chat", "version": "0.74.1", "checked": "2026-12-23"},
-      "history": {"reason": "Gemini CLI keeps no count over its chats.", "interface": "ACP (gemini --acp) and its file of the chat", "version": "0.74.1", "checked": "2026-12-23"}
+      "chatTime": {"reason": "Neither has a time for the chat.", "interface": "ACP (gemini --acp) and its file of the chat", "version": "0.74.1", "checked": "2026-12-23"}
     },
     "not-built": {
       "limits": "Not over ACP. Gemini CLI's own screen asks Google's service with the user's login, which Fire doesn't touch."

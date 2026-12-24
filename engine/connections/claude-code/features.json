@@ -26,11 +26,9 @@
     "never": "A subagent's transcript is in its session's own folder (<session>/subagents), and Fire reads the sessions' own files only. Runs of other programs are left out by their entrypoint."
   },
   "metrics": {
-    "yes": ["limits", "context", "chatTokens", "chatCost", "chatTime"],
+    "yes": ["limits", "context", "chatTokens", "chatCost", "chatTime", "history"],
     "app-cant": {},
-    "not-built": {
-      "history": "Claude Code counts its days only once the user opened /stats, in a file of its own that Fire doesn't read."
-    }
+    "not-built": {}
   },
   "told": ["items"]
 }

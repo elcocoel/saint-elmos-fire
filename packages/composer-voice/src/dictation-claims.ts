@@ -27,6 +27,9 @@ export type DictationClaims = Readonly<{
   /** What of `utterance` no composer has let go of, asked as its final is written: a key pressed since the final came
    *  has let go of words the final still names. Null for one that isn't known. */
   untaken: (utterance: string) => string | null;
+  /** The dictation is finished, its last words are on their way, and Push to Talk is the mode it goes back to: a hold may
+   *  begin now, and waits for them. Asked as the user presses. */
+  yieldsToHold: () => boolean;
 }>;
 export const DictationClaimsContext = createContext<DictationClaims | null>(null);
 

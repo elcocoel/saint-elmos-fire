@@ -186,13 +186,14 @@ async def account(home_id, program, env=None):
             result = blocker(output + error)
             if result != "retry" or (code and check.get("exitMeansSignedOut")):
                 return (result if result != "retry" else "sign-in"), None
+        probe = await asyncio.to_thread(acp_agents.probe_env, home_id, child_env)
         client = AcpClient()
         try:
-            info = await client.start(program, child_env, agent=home_id)
+            info = await client.start(program, {**child_env, **(probe or {})}, agent=home_id)
             methods = info.get("authMethods") or []
             if home_id == "hermes" and {method.get("id") for method in methods} == {"hermes-setup"}:
                 return "sign-in", None
-            if acp_agents.sign_in(home_id).get("probe") == "session":
+            if probe is not None:
                 # An agent with no account command refuses a new session when nobody is signed in (nothing is sent to a model).
                 try:
                     opened = await client.call("session/new", {"cwd": str(fire_folder()), "mcpServers": []}, timeout=20)
@@ -739,7 +740,11 @@ class ConnectionSetup:
             if action == "connect" and current in ("open-code", "install", "sign-in", "finish-hermes"):
                 self._set(key, current)
                 return 200, {"ok": True, "id": key, "name": NAMES[key]}
-            if action not in (current, row.get("secondaryAction")) or key in self.jobs:
+            again = action == current == "signing-in"
+            if again:  # the page was closed, or never came: the sign-in that waits ends, and a new one starts
+                await self._stop_job(key)
+                action = "sign-in"
+            elif action not in (current, row.get("secondaryAction")) or key in self.jobs:
                 return 409, {"error": "The connection has changed."}
             if action in FINISHED_IN_APP:
                 self.signing[key] = time.monotonic() + SIGNING_WINDOW
@@ -749,6 +754,8 @@ class ConnectionSetup:
                     self.links[key] = body["url"]
                 return status, body
             except (OSError, ValueError, RuntimeError, TimeoutError):
+                if again:
+                    self._set(key, "sign-in")
                 return 409, {"error": "The app couldn’t finish this step."}
 
     async def _act(self, key, action):
@@ -920,12 +927,15 @@ class ConnectionSetup:
             return 409, {"error": "The app couldn’t open."}
         return 200, {"ok": True}
 
-    async def cancel(self, key):
+    async def _stop_job(self, key):
         self.links.pop(key, None)
         task = self.jobs.pop(key, None)
         if task:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
+
+    async def cancel(self, key):
+        await self._stop_job(key)
         async with self.locks.get(key, asyncio.Lock()):
             self.pending.pop(key, None)
             self.accounts.pop(key, None)

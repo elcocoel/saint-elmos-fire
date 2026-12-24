@@ -13,9 +13,11 @@
 //      owner; Fire's transcript is always the visible one, so Orca's visibility checks have nothing to hide.
 //   4. Each file is a small card instead of Orca's outline button (text not meant to be read shouldn't look
 //      like text that is; Orca does it, we do better), in the inter-agent
-//      card's language and tokens (native-chat-notices.css .fm-agent-card): an icon, the file's name, and its path
-//      in a quiet second line. The card opens Orca's preview (Copy contents, Save file); the path line copies the
-//      path ("Copied path" on the floor's toast). native-chat-text-attachments.css draws it.
+//      card's language and tokens (native-chat-notices.css .fm-agent-card): an icon, the file's name, and its type
+//      in a quiet second line, no wider than they need: the structure of Orca's own card since v1.4.315
+//      (native-chat/files/NativeChatFileCard.tsx, whose type line nativeChatFileType is). The same card for every
+//      app's file. Its place is in its right-click menu (Fire's PopupMenu): Open, and Copy location with the location
+//      under it. native-chat-text-attachments.css draws the card.
 //   5. The scope also says which chat the pane is and how to tell the reader something
 //      (NativeChatScopeContext), for a link to a local file in the pane's markdown (../../links/NativeChatMarkdownLink.tsx).
 //   6. ⌘-click on a card opens the file as a tab beside the chat in Fire's viewer (the door's
@@ -25,9 +27,10 @@
 //   7. `files`: another app's message carries its files beside its words (`file-ref` blocks), not as `@path` in them.
 'use client';
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { PopupMenu } from '@elmo/ui/PopupMenu';
 import { FileOpenContext } from '../../../../../file-open-context';
-import { File as FileIcon, FileImage, FileText } from '@phosphor-icons/react';
+import { ArrowSquareOut, Copy, File as FileIcon, FileImage, FileText } from '@phosphor-icons/react';
 import { chatTextAttachmentName, hasBinaryFileExtension, isCommittedChatAttachmentPath, nativeChatTextAttachmentPaths } from '../../../../shared/native-chat-text-attachment-references';
 import { NativeChatTextAttachmentPreview } from './NativeChatTextAttachmentPreview';
 import './native-chat-text-attachments.css';
@@ -84,7 +87,14 @@ function FileGlyph({ path }: { path: string }) {
   return hasBinaryFileExtension(path) ? <FileIcon aria-hidden /> : <FileText aria-hidden />;
 }
 
-/** The path as the card's quiet line shows it: the home folder as ~ (the copy is the whole path). */
+/** The card's second line: the extension in capitals (`MD`, `PDF`), or `FILE` when there is none (Orca's rule). */
+export function nativeChatFileType(path: string): string {
+  const name = path.split(/[\\/]/).pop() ?? path;
+  const dot = name.lastIndexOf('.');
+  return dot > 0 && dot < name.length - 1 ? name.slice(dot + 1).toUpperCase() : 'FILE';
+}
+
+/** The location as the card's menu shows it: the home folder as ~ (the copy is the whole path). */
 export function shownAttachmentPath(path: string): string {
   return path.replace(/^\/Users\/[^/]+(?=\/)/, '~');
 }
@@ -94,37 +104,60 @@ function AttachmentButton({ path, sessionId, onNotice }: { path: string; session
   const opener = useContext(NativeChatTextAttachmentOpener);
   const viewer = useContext(FileOpenContext);
   const name = chatTextAttachmentName(path);
-  const copyPath = () => {
+  const card = useRef<HTMLButtonElement>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const openFile = (preview = false) => {
+    // A plain click opens Fire's viewer beside the chat; ⌘-click takes the job the plain click had.
+    if (!preview && viewer && sessionId) return viewer({ sessionId, path });
+    return opener ? opener(path) : setOpen(true);
+  };
+  const copyLocation = () => {
     void navigator.clipboard.writeText(path).then(
-      () => onNotice?.('Copied path'),
-      () => onNotice?.('Could not copy path'),
+      () => onNotice?.('Copied location'),
+      () => onNotice?.('Could not copy location'),
     );
+  };
+  const openMenu = (event: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    // From the keyboard there is no pointer: under the card.
+    const at = 'clientX' in event && (event.clientX || event.clientY) ? event : null;
+    const box = event.currentTarget.getBoundingClientRect();
+    setMenu({ x: at?.clientX ?? box.left, y: at?.clientY ?? box.bottom });
   };
   return (
     <>
-      <div className="fm-file-card" data-text-attachment="">
+      <div
+        className="fm-file-card"
+        data-text-attachment=""
+        onContextMenu={openMenu}
+        onKeyDown={(event) => {
+          if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) openMenu(event);
+        }}
+      >
         {/* The whole card opens the file, as the inter-agent card's head is its toggle. */}
         <button
+          ref={card}
           type="button"
           className="fm-file-card-open"
           aria-label={`Open ${name}`}
           title={viewer ? 'Open beside the chat (⌘-click: preview)' : undefined}
-          onClick={(event) => {
-            // A plain click opens Fire's viewer beside the chat; ⌘-click takes the job the plain click had.
-            if (!(event.metaKey || event.ctrlKey) && viewer && sessionId) return viewer({ sessionId, path });
-            return opener ? opener(path) : setOpen(true);
-          }}
+          onClick={(event) => openFile(event.metaKey || event.ctrlKey)}
         />
         <span className="fm-file-card-icon" aria-hidden="true">
           <FileGlyph path={path} />
         </span>
         <span className="fm-file-card-words">
           <span className="fm-file-card-name">{name}</span>
-          <button type="button" className="fm-file-card-path" title="Copy path" aria-label={`Copy path: ${path}`} onClick={copyPath}>
-            {shownAttachmentPath(path)}
-          </button>
+          <span className="fm-file-card-type">{nativeChatFileType(path)}</span>
         </span>
       </div>
+      {menu && card.current ? (
+        <PopupMenu anchor={card.current} point={menu} label={name} close={() => setMenu(null)} items={[
+          { label: 'Open', icon: <ArrowSquareOut aria-hidden />, action: () => openFile() },
+          { label: 'Copy location', icon: <Copy aria-hidden />, detail: shownAttachmentPath(path), action: copyLocation },
+        ]} />
+      ) : null}
       {open ? <NativeChatTextAttachmentPreview path={path} sessionId={sessionId} onNotice={onNotice} onClose={() => setOpen(false)} /> : null}
     </>
   );

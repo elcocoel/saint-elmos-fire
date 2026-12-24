@@ -976,6 +976,30 @@ def test_words_sent_while_the_question_about_the_folder_waits_are_said_after_a_y
     _talk(root, "cursor", {"trust": TRUST, "prompts": {"GO": [words("Went."), END]}}, play)
 
 
+def test_one_yes_is_enough_for_every_open_chat_of_a_folder(root):  # noqa: F811
+    told = root / ".recorded-acp-trusted"
+    (root / "other").mkdir()
+
+    async def play(chats, first, homes):
+        second = await _new_chat(homes, "cursor", root / "work")
+        third = await _new_chat(homes, "cursor", root / "work")
+        elsewhere = await _new_chat(homes, "cursor", root / "other")
+        items = {chat: await _asked_trust(chats, chat, root / ("other" if chat == elsewhere else "work"))
+                 for chat in (first, second, third, elsewhere)}
+        await chats.respond_approval(third, items[third]["itemId"], items[third]["revision"], "leave")
+        await _done(chats, third)
+        assert (await chats.history(second, 0))["actionablePromptIds"], "a no is that chat's alone"
+        assert (await chats.send(second, "GO", queue=True)).ok
+        await chats.respond_approval(first, items[first]["itemId"], items[first]["revision"], "trust")
+        assert not (await _done(chats, first))["actionablePromptIds"]
+        page = await _done(chats, second, 2)
+        assert shape(page)[-1] == ("assistant", "Went.") and not page["actionablePromptIds"], "it goes on by itself"
+        assert told.read_text().split() == [str((root / "work").resolve())], "said once, for that folder"
+        assert (await chats.history(elsewhere, 0))["actionablePromptIds"], "another folder still waits for the user"
+
+    _talk(root, "cursor", {"trust": TRUST, "prompts": {"GO": [words("Went."), END]}}, play)
+
+
 def test_stopping_the_question_about_the_folder_trusts_nothing(root):  # noqa: F811
     async def play(chats, chat, _homes):
         await _asked_trust(chats, chat, root / "work")

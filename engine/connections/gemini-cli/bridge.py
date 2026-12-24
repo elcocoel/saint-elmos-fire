@@ -24,13 +24,14 @@ from fire_engine.desktop_platform import opening_allowed
 from fire_engine.fire_folder import fire_folder
 from fire_engine.homes.supervisor import chat_id
 from gemini_sections import advertised_commands, auth_method, checkpoints, hooks, memory_sources, text_file, mcp_servers, model_choices, planned_tasks, readings, recorded_tools, skills
-from gemini_inventory import EXTENSION_NAME, agents, extensions, usage_groups
+from gemini_inventory import EXTENSION_NAME, HOLDS, agents, answers, extensions, usage_groups
 from saint_elmo_kit.chat_files import Disk, NewestFiles
 from saint_elmo_kit.chat_list import Row
 from saint_elmo_kit.host import INVALID_PARAMS, RpcError
 from saint_elmo_kit.plain_error import app_reason
 from saint_elmo_kit.retry import retry_part
 from saint_elmo_kit.start_reason import start_reason
+from saint_elmo_kit.usage_days import UsageDays
 from store import Store, stamp, uuid
 from fire_engine.store_watch import store_changes
 from gemini_settings import app_form, config_value, native_workspace_settings, permissions, picked_model, remembered_model, save_model, settings_files, system_paths, workspace_directories
@@ -84,6 +85,7 @@ class GeminiHome(AcpHome):
         self.saved_model = remembered_model(self.catalogue.config) if self.offer_remember else None
         self.model_cache_expires = 0.0
         self.records = {}
+        self.usage_days = UsageDays(self.catalogue.walk, lambda path: answers(self.catalogue.messages(path)), **HOLDS)
         self.native_commands = {}
         self.last_native_commands = {}
         self.config_lock = asyncio.Lock()
@@ -474,7 +476,7 @@ class GeminiHome(AcpHome):
         folders = {*projects, *(chat.folder for chat in self.chats.values())}
         workspace = params.get("workspace")
         selected_folder = next((folder for folder in folders if f"gemini~{folder}" == workspace), None)
-        rows = []
+        rows, unavailable = [], []
         for folder in sorted(folders):
             name = folder.name or str(folder)
             project = f"gemini~{folder.as_uri()}"
@@ -548,6 +550,11 @@ class GeminiHome(AcpHome):
                 for group in usage_groups(record.messages):
                     identity = group.pop("id")
                     rows.append(row("sessionUsage", f"{identifier}:{identity}", chat=identifier, **group))
+        if "usageReport" in kinds:
+            try:
+                rows.extend(row("usageReport", key, **fields) for key, fields in await self.usage_days.reports())
+            except TimeoutError:
+                unavailable.append({"source": "Usage", "reason": "Gemini CLI's chats are still being counted."})
         if "vaultRecord" in kinds:
             for record in self.records.values():
                 chat = self.by_vendor.get((self.primary.key, record.id))
@@ -602,7 +609,7 @@ class GeminiHome(AcpHome):
                 revision = hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
                 rows.append(row("permissionScope", f"gemini~{folder}", label=folder.name or str(folder),
                                 revision=revision, access="read-only", values=values))
-        return {"rows": rows}
+        return {"rows": rows, "unavailable": unavailable}
 
 
 if __name__ == "__main__":

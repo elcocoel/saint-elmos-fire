@@ -193,9 +193,9 @@ def _discover(home, paths):
 
 @lru_cache(maxsize=8)
 def _copilot_build(path: Path, size: int, modified: int):
-    # The standalone build embeds the same marker it prints for its binary-version option.
-    # A renamed executable, unknown format, or NPM installation can supply neither marker.
-    marker = re.compile(rb'Copilot binary version: ([0-9]+\.[0-9]+\.[0-9]+[a-zA-Z0-9.+-]*)"')
+    # The standalone build embeds the words it prints for its binary-version option; newer builds put those together from
+    # a version they set for themselves. A renamed executable, unknown format, or NPM installation has neither marker.
+    marker = re.compile(rb'(?:Copilot binary version: |COPILOT_CLI_BINARY_VERSION=")([0-9]+\.[0-9]+\.[0-9]+[a-zA-Z0-9.+-]*)"')
     try:
         with path.open("rb") as handle:
             last = b""

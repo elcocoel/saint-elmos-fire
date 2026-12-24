@@ -42,7 +42,7 @@ from saint_elmo_kit.host import (CONFLICT, FOR_ROW, Host, ROOT, RpcError, INVALI
 from saint_elmo_kit.plain_error import NO_REASON, plain_error
 from saint_elmo_kit.retry import retry_part
 from saint_elmo_kit.start_reason import say_start_failed, start_reason
-from saint_elmo_kit.tool_facts import ASKED_BECAUSE, changes_meta, steered_id, steered_part
+from saint_elmo_kit.tool_facts import ASKED_BECAUSE, ASKS, asks_meta, changes_meta, steered_id, steered_part
 
 
 def stamp(at):
@@ -155,6 +155,8 @@ BLOCKED = (".ssh", ".aws", ".gnupg", ".config/gh", "Library/Keychains", ".hermes
 
 #: How the id of a turn begins that only Fire knows of (its question about a new chat's folder): no app plays it back.
 OWN_TURN = "folder-"
+#: What a question about a folder ends with once the user has said yes for that folder in another chat.
+GIVEN = "given"
 
 
 def _from_user(part):
@@ -1008,18 +1010,33 @@ class AcpHome:
         self.emit(chat, "toolCallReady", turn, toolCallId=tool, invocationMessage=spec["title"], options=choices,
                   toolInput=str(chat.folder), _meta={ASKED_BECAUSE: spec["why"]})
         try:
-            if await future != "trust":
-                return False
+            answer = await future
         finally:
             chat.permissions.pop(tool, None)
-        said = AcpClient()
-        try:
-            await said.start(os.environ[acp_agents.program_env(self.agent)], agent=self.agent, args=spec["launch"], folder=chat.folder)
-        finally:
-            await said.close()
+        if answer not in ("trust", GIVEN):
+            return False
+        if answer == "trust":
+            said = AcpClient()
+            try:
+                await said.start(os.environ[acp_agents.program_env(self.agent)], agent=self.agent, args=spec["launch"], folder=chat.folder)
+            finally:
+                await said.close()
         await self.open_trusted(chat, lane)
         self.emit(chat, "toolCallComplete", turn, toolCallId=tool, result={"success": True, "pastTenseMessage": spec["title"]})
+        if answer == "trust":
+            self.trust_given(chat.folder.resolve())
         return True
+
+    def trust_given(self, folder):
+        """The user has said yes for ``folder`` in one chat: the other chats there that still ask them go on with it."""
+        for chat in list(self.chats.values()):
+            active = self.host.states[chat.channel].get("activeTurn")
+            tool = f"{active['id']}-folder" if active else None
+            future, _ = chat.permissions.get(tool) or (None, None)
+            if chat.untrusted and future and not future.done() and chat.folder.resolve() == folder:
+                self.emit(chat, "toolCallConfirmed", active["id"], toolCallId=tool, approved=True, selectedOptionId="trust",
+                          confirmed="user-action")
+                future.set_result(GIVEN)
 
     async def start_untrusted(self, chat, turn, message):
         """A turn of a chat its app hasn't opened: it opens once the user trusts the folder, and then hears ``message``, if any."""
@@ -1332,12 +1349,18 @@ class AcpHome:
             self.emit(chat, "toolCallStart", turn, toolCallId=tool, toolName=update.get("kind") or "tool", displayName=title)
         facts = acp_dialect.merge_facts(chat.tool_facts.setdefault(tool, {}), update)
         status = update.get("status")
+        asks = asks_meta(facts.get("rawInput"))
+        if asks and facts.get(ASKS) != asks[ASKS] and status not in ("completed", "failed"):
+            facts.update(asks)
+            self.emit(chat, "toolCallReady", turn, toolCallId=tool, invocationMessage=facts.get("title") or title, _meta=asks,
+                      confirmed="not-needed")
         if status in ("completed", "failed"):
             chat.tool_facts.pop(tool, None)
             chat.theirs.pop(tool, None)
             self.agent_started(chat, update, facts)
             title = facts.get("title") or title
             meta, content = acp_dialect.tool_end(facts, status == "completed", self.dialect)
+            meta = {**asks, **meta}
             self.emit(chat, "toolCallReady", turn, toolCallId=tool, invocationMessage=title, confirmed="not-needed")
             self.emit(chat, "toolCallComplete", turn, toolCallId=tool, **({"_meta": meta} if meta else {}),
                       result={"success": status == "completed", "pastTenseMessage": title,

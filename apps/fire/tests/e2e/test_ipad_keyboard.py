@@ -58,3 +58,8 @@ def fixture_engine(tmp_path_factory):
 def test_the_keyboard_keeps_the_ipads_layout(fixture_engine):
     driver = Path(__file__).with_name("ipad_keyboard_e2e.mjs")
     subprocess.run(["node", "--max-old-space-size=768", str(driver), fixture_engine], check=True, timeout=300)
+
+
+def test_the_chat_keeps_its_room_beside_the_list_and_a_page(fixture_engine):
+    driver = Path(__file__).with_name("ipad_upright_e2e.mjs")
+    subprocess.run(["node", "--max-old-space-size=768", str(driver), fixture_engine], check=True, timeout=300)

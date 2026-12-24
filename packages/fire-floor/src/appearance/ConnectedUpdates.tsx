@@ -44,7 +44,7 @@ export default function ConnectedUpdates({ navigation }: { navigation: ReactNode
   return <>
     <ReleaseUpdates />
     <SettingsPage title="Installed apps" navigation={navigation} titleId="fire-updates-heading"
-      description="The connected apps on this machine, and the newest version of each.">
+      description="The apps installed on this machine, and the newest version of each.">
       <SettingsCard>
         {apps ? <SettingsTable columns={['App', 'Installed', 'Latest', 'Update hold']} rows={apps.filter(app => app.installed).map(app => {
           const { label, icon: Icon } = status[app.hold];

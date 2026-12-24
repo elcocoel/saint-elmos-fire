@@ -252,6 +252,11 @@ class Store:
         for chats, _ in self.homes():
             yield from listing(chats, lambda name: name.startswith("session-") and name.endswith((".json", ".jsonl")))
 
+    def messages(self, path):
+        """What a chat's file has now, without keeping it."""
+        record = _read_session(path, None)
+        return record.messages if record else ()
+
     def record(self, path, folder):
         """What a file says of its chat, read once for each change. None: it isn't one."""
         try:

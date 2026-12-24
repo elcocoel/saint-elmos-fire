@@ -9,7 +9,8 @@ import re
 
 from saint_elmo_kit import usage as shape
 from saint_elmo_kit.chat_files import listing
-from saint_elmo_kit.tool_facts import changes_meta, output, patch_change, steered_part, text_change
+from saint_elmo_kit.usage_days import day_of
+from saint_elmo_kit.tool_facts import asks_meta, changes_meta, output, patch_change, steered_part, text_change
 
 
 @dataclass(frozen=True)
@@ -183,7 +184,7 @@ def tool_result(name, args, result, failed):
     """A finished call in the form every bridge sends: ``(result, _meta)``."""
     result = result if isinstance(result, dict) else {}
     content, cut = output(message_text(result))
-    meta = {**({} if failed else changes_meta(tool_changes(name, args, result.get("details")))), **cut}
+    meta = {**asks_meta(args), **({} if failed else changes_meta(tool_changes(name, args, result.get("details")))), **cut}
     return {"success": not failed, "pastTenseMessage": name, **({"content": content} if content else {})}, meta
 
 
@@ -293,7 +294,8 @@ def reply_parts(ident, message, calls):
         elif kind == "toolCall" and isinstance(block.get("id"), str) and isinstance(name := block.get("name"), str):
             words = tool_words(name, block.get("arguments"))
             call = {"status": "running", "toolCallId": f"pi-tool:{block['id']}", "toolName": name, "displayName": name,
-                    "invocationMessage": words or name, **({"toolInput": words} if words else {}), "confirmed": "not-needed"}
+                    "invocationMessage": words or name, **({"toolInput": words} if words else {}), "confirmed": "not-needed",
+                    **({"_meta": asks} if (asks := asks_meta(block.get("arguments"))) else {})}
             calls[block["id"]] = call, block.get("arguments")
             parts.append({"kind": "toolCall", "toolCall": call})
     return parts
@@ -402,10 +404,9 @@ def metric(key, label, value, *, mark=False, total=None):
             **({"machineValue": True} if mark else {}), **({"total": total} if total is not None else {})}
 
 
-def usage_by_model(path):
-    """Tokens and cost by the model that answered, with summaries on their own line, as Pi's /session has them."""
-    totals = {}
-    for entry in records(path):
+def counted(entries):
+    """Each entry Pi counted: the entry, the model that answered (or its summaries' line), and its tokens and cost."""
+    for entry in entries:
         kind = entry.get("type")
         observed = entry.get("message") if kind == "message" else entry
         if not isinstance(observed, dict) or not isinstance(usage := observed.get("usage"), dict):
@@ -421,12 +422,31 @@ def usage_by_model(path):
         else:
             continue
         dollars = usage.get("cost")
+        yield entry, key, {name: value for name, value in (
+            ("input", usage.get("input")), ("output", usage.get("output")), ("cache_read", usage.get("cacheRead")),
+            ("cache_write", usage.get("cacheWrite")), ("cost", dollars.get("total") if isinstance(dollars, dict) else None))
+            if shape.number(value) is not None}
+
+
+def usage_by_model(path):
+    """Tokens and cost by the model that answered, with summaries on their own line, as Pi's /session has them."""
+    totals = {}
+    for _, key, found in counted(records(path)):
         counts = totals.setdefault(key, {})
-        for name, value in (("input", usage.get("input")), ("output", usage.get("output")), ("cache_read", usage.get("cacheRead")),
-                            ("cache_write", usage.get("cacheWrite")), ("cost", dollars.get("total") if isinstance(dollars, dict) else None)):
-            if shape.number(value) is not None:
-                counts[name] = counts.get(name, 0) + value
+        for name, value in found.items():
+            counts[name] = counts.get(name, 0) + value
     return sorted(((key, counts) for key, counts in totals.items() if any(counts.values())), key=lambda row: -row[1].get("cost", 0))
+
+
+def answers(path):
+    """Each counted entry of a session: its day, its model, and its tokens and cost. What is older than the session itself
+    came with a fork, and is counted in the session it was forked from."""
+    entries = records(path)
+    began = (next(entries, None) or {}).get("timestamp")
+    for entry, key, counts in counted(entries):
+        at = entry.get("timestamp")
+        if isinstance(at, str) and isinstance(began, str) and at >= began:
+            yield day_of(at), key, counts
 
 
 def session_measurements(chat, stats, state, compaction, warming, models=()):

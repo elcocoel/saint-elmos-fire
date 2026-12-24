@@ -34,6 +34,7 @@
 .fm-overlay--menu { width: var(--overlay-width-menu); max-width: calc(100vw - 2 * var(--space-2)); }
 /* On the menu layer, as .fm-popover: a terminal's selection layer (xterm's, z-indexed) otherwise paints over it. */
 .fm-popup-menu.fm-overlay { position: fixed; z-index: var(--layer-menu); max-height: calc(100dvh - var(--space-4)); overflow: auto; }
+.fm-popup-menu .fm-overlay-item-secondary { overflow-wrap: anywhere; }
 .fm-popup-menu-separator { block-size: var(--stroke); flex: none; background: var(--overlay-edge); }
 .fm-popup-menu-search {
   position: sticky;

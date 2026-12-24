@@ -74,6 +74,16 @@ def test_orca_browser_helper_prevents_full_update_hold(tmp_path, monkeypatch):
     assert "browser helper still checks for updates" in row["reason"]
 
 
+@pytest.mark.parametrize("marker", ['"Copilot binary version: 1.0.31"', 'process.env.COPILOT_CLI_BINARY_VERSION="1.0.129";'])
+def test_a_standalone_copilots_version_is_read_from_the_program_itself(tmp_path, marker):
+    from fire_engine import connected_updates
+
+    program = tmp_path / "copilot"
+    program.write_bytes(b"\0" * 1024 + b'join(ae,"9.9.9")' + marker.encode() + b"\0" * 64)
+    found = connected_updates.installation(connected_updates.sources()["copilot"], program, tmp_path)
+    assert found["version"] == ("1.0.31" if "1.0.31" in marker else "1.0.129")
+
+
 def test_status_reads_are_owner_only_and_have_no_write_route(monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient

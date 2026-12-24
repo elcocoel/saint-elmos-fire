@@ -376,6 +376,46 @@ def test_cancelled_vendor_sign_in_keeps_a_retry_and_writes_no_home(tmp_path):
     asyncio.run(check())
 
 
+def test_a_sign_in_that_waits_can_be_started_again(tmp_path):
+    """The page was closed: Try again ends the sign-in that waits and opens a new one, and that one connects the app."""
+    from fire_engine.connection_setup import ConnectionSetup
+    from fire_engine.homes.supervisor import Homes
+
+    tries = tmp_path / "tries"
+    exe = program(tmp_path / "claude", f"""#!/bin/sh
+if [ "$2" = login ]; then
+  echo $$ >> "{tries}"
+  [ "$(wc -l < "{tries}")" -gt 1 ] && {{ touch "{tmp_path}/in"; exit 0; }}
+  exec sleep 60
+fi
+[ -e "{tmp_path}/in" ] && echo '{{"loggedIn":true}}' || echo '{{"loggedIn":false}}'
+""")
+    real = lib.SHIPPED["claude-code"]
+    library = lib.Library(tmp_path, shipped={real.id: lib.Shipped(real.id, real.name, real.agent, real.program_env,
+                                                                  lambda: str(exe), lambda: True, real.missing)})
+    setup = ConnectionSetup(Homes(tmp_path, library=library))
+
+    async def check():
+        await setup.connect(real.id)
+        assert (await setup.act(real.id, "signing-in"))[0] == 409, "no sign-in waits"
+        assert (await setup.act(real.id, "sign-in"))[0] == 200
+        assert setup.pending[real.id] == ("signing-in", "Finish signing in to connect this account.")
+        assert (await setup.act(real.id, "sign-in"))[0] == 409, "one is open"
+        for _ in range(100):
+            if tries.exists() and tries.read_text().strip():
+                break
+            await asyncio.sleep(0.05)
+        first, waiting = int(tries.read_text()), setup.jobs[real.id]
+        assert (await setup.act(real.id, "signing-in"))[0] == 200
+        assert waiting.cancelled() and setup.jobs[real.id] is not waiting
+        with pytest.raises(ProcessLookupError):
+            os.kill(first, 0)
+        await asyncio.wait_for(asyncio.gather(*setup.jobs.values()), 6)
+        assert len(tries.read_text().split()) == 2 and library._entry(real.id) is not None and real.id not in setup.pending
+        await setup.close()
+    asyncio.run(check())
+
+
 def test_side_effect_route_requires_the_app_button(tmp_path, monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient

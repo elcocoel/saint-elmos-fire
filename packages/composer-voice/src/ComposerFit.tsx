@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { onComposerValueWritten } from './composer-value';
 import { reducedMotionQuery } from '@elmo/ui/reduced-motion';
 import { fieldThumb } from './field-thumb';
+import { keepFirstTap } from './first-tap';
 
 /** Full → Trimmed → Compact → Folded, always as one row. `from` and `knownFit` narrow the trials when only the width
  * changed since the last ladder: a narrower dock never fits a rung that did not fit when it was wider (`from` = the old
@@ -551,7 +552,9 @@ export function ComposerFit() {
     fit();
     // Windows and Linux: the Mac's scroll thumb on the field, in place of the system's bar (field-thumb.ts).
     const offThumb = fieldThumb(textarea, form);
+    const offTap = keepFirstTap(form, textarea);
     return () => {
+      offTap();
       offThumb?.();
       reduced.removeEventListener('change', motionPreference);
       window.removeEventListener('resize', viewportChanged);

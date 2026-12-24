@@ -103,6 +103,30 @@ def output(text: str) -> tuple[list[dict], dict]:
 ASKED_BECAUSE = "saint-elmo/reason"
 
 
+#: On a call that only asks the user something: its questions' words, from its own arguments. The page shows it as the
+#: question that was asked, and shows no second row for the card's answer.
+ASKS = "saint-elmo/asks"
+
+
+def asks_meta(arguments) -> dict:
+    """The call's ``_meta`` entry when its arguments are questions to the user: a list of them, one with its choices, or a
+    form (MCP's ``requestedSchema``)."""
+    if not isinstance(arguments, dict):
+        return {}
+    listed, form = arguments.get("questions"), arguments.get("requestedSchema")
+    if isinstance(listed, list) and listed:
+        found = [one.get("question") for one in listed if isinstance(one, dict)]
+    elif isinstance(arguments.get("options"), list):
+        listed, found = [arguments], [arguments.get("question")]
+    elif isinstance(form, dict) and isinstance(form.get("properties"), dict) and form["properties"]:
+        listed = list(form["properties"].items())
+        found = [field.get("description") or field.get("title") or key for key, field in listed if isinstance(field, dict)]
+    else:
+        return {}
+    words = [one.strip() for one in found if isinstance(one, str) and one.strip()]
+    return {ASKS: words} if len(words) == len(listed) else {}
+
+
 def steered_part(ident: str, text: str, attachments: list | None = None) -> dict:
     """The user's words that went into a running turn, where the app took them in: a message of theirs inside it, with
     the files they attached to it."""
@@ -116,4 +140,4 @@ def steered_id(message: str) -> str:
     return f"{message}-steer"
 
 
-__all__ = ["ASKED_BECAUSE", "CHANGES", "OUTPUT_CUT", "OUTPUT_MAX", "changes_meta", "output", "patch_change", "steered_id", "steered_part", "text_change"]
+__all__ = ["ASKED_BECAUSE", "ASKS", "CHANGES", "OUTPUT_CUT", "OUTPUT_MAX", "asks_meta", "changes_meta", "output", "patch_change", "steered_id", "steered_part", "text_change"]

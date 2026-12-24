@@ -238,7 +238,32 @@ def test_the_probe_is_only_for_rows_that_ask_for_it(root, monkeypatch):
     monkeypatch.setenv("FAKE_ACP_SIGNED_OUT", "auth")
     program = _program(root, "opencode", "fake_acp.py")
     assert asyncio.run(connection_setup.account("opencode", program)) == (None, None)
-    assert [key for key, row in ROWS.items() if row["signIn"].get("probe")] == ["copilot"]
+    assert [key for key, row in ROWS.items() if row["signIn"].get("probe")] == ["copilot", "gemini"]
+
+
+@pytest.mark.parametrize("settings, asked", [
+    (None, True), ('{"security": {"auth": {"selectedType": "gemini-api-key"}}} // the key', True),
+    ('{"security": {"auth": {"selectedType": "oauth-personal"}}}', False), ("not settings", False)])
+def test_a_gemini_whose_key_is_missing_is_told_by_the_session_it_refuses(root, monkeypatch, settings, asked):
+    """With its key as the way to sign in, Gemini refuses a new session without one. With a Google login it would open the
+    browser instead of refusing, so there Setup never asks."""
+    from fire_engine import connection_setup
+
+    monkeypatch.setenv("GEMINI_CLI_HOME", str(root / "gemini"))
+    if settings:
+        (root / "gemini/.gemini").mkdir(parents=True)
+        (root / "gemini/.gemini/settings.json").write_text(settings)
+    log = root / "log"
+    monkeypatch.setenv("FAKE_ACP_ARGV", json.dumps(ROWS["gemini"]["launch"]))
+    monkeypatch.setenv("FAKE_ACP_LOG", str(log))
+    program = _program(root, "gemini", "fake_acp.py")
+    monkeypatch.setenv("FAKE_ACP_SIGNED_OUT", "auth")
+    assert asyncio.run(connection_setup.account("gemini", program)) == ("sign-in" if asked else None, None)
+    monkeypatch.delenv("FAKE_ACP_SIGNED_OUT")
+    monkeypatch.setenv("FAKE_ACP_CLOSE", "1")
+    assert asyncio.run(connection_setup.account("gemini", program)) == (None, None)
+    assert (log.read_text().split() if log.exists() else []) == (["new", "close"] if asked else [])
+    assert acp_agents.probe_env("gemini", {"GEMINI_CLI_HOME": str(root / "gemini")}) == ({"NO_BROWSER": "true"} if asked else None)
 
 
 @pytest.mark.parametrize("agent", ["cursor", "copilot"])

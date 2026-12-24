@@ -38,7 +38,7 @@ import json
 import logging
 import time
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 
 from fastapi import Request, WebSocket, WebSocketDisconnect
@@ -83,8 +83,27 @@ class SurfaceRelay:
         #: The chats a door's page shows now (its selected chat and its watched panes), by door name: set by the
         #: engine (fire_engine/doors.py), so a call that names its chat reaches the door that shows it.
         self.shows: Callable[[str], Iterable[str]] | None = None
+        #: Commands a door's module runs in the engine, page open or not, by name: (what discover lists, run(arguments,
+        #: the caller's chat id) -> answer). The module adds them in ``mount`` (``offer``); the engine forgets them when the door closes.
+        self.commands: dict[str, tuple[dict, Callable[[dict, str | None], Awaitable[dict]]]] = {}
+        self._offered: dict[str, set[str]] = {}  # the names each door added
         #: This launch's splash (fire_engine/opening.py), when a shell started the engine: set by the engine too.
         self.opening = None
+
+    def offer(self, door: str, commands: dict[str, tuple[dict, Callable[[dict, str | None], Awaitable[dict]]]]) -> None:
+        """Adds a door's commands, all or none: a name the engine's catalog or another door has is never replaced."""
+        from fire_engine.world_routes import load_commands
+
+        taken = sorted(commands.keys() & (load_commands().keys() | self.commands.keys()))
+        if taken:
+            raise ValueError(f"{door} can't offer {', '.join(taken)}: the engine or another door has it")
+        self.commands.update(commands)
+        self._offered.setdefault(door, set()).update(commands)
+
+    def withdraw(self, door: str) -> None:
+        """Forgets a door's commands: it closed, or never finished opening."""
+        for name in self._offered.pop(door, ()):
+            self.commands.pop(name, None)
 
     # ── pages ──
 
@@ -307,6 +326,14 @@ def mount(app, relay: SurfaceRelay, lane, *, door: str) -> None:
         if target is not None and (not isinstance(target, str) or target not in relay.doors):
             known = ", ".join(relay.doors)
             return _bad(f"{target!r} is not a door here (doors: {known}).", status=404, code="door_unknown")
+        if operation == "invoke" and (mine := relay.commands.get(command["action"])) is not None:
+            try:
+                return JSONResponse(await mine[1](command["arguments"], _chat(body.get("chat"))))
+            except Exception:  # noqa: BLE001 - the agent gets the usual answer, the log says why
+                logger.exception("surface: %s failed", command["action"])
+                return JSONResponse({"ok": False, "code": "command_failed",
+                                     "message": f"{command['action']} failed, so whether it changed anything is unknown. "
+                                                "Read before you try again."})
         # The door this call reaches, once: the named one, else the one showing the caller's chat, else the current one.
         target, note = relay.route(target, arrived=door, chat=_chat(body.get("chat")))
         noted = (lambda answer: {**answer, "note": note}) if note else (lambda answer: answer)
@@ -330,6 +357,10 @@ def mount(app, relay: SurfaceRelay, lane, *, door: str) -> None:
             else:  # no window open: the engine's own commands still answer
                 answer = {"ok": True, "code": "ok", "message": answer.get("message", ""), "door": answer.get("door"),
                           "result": {"actions": theirs, "page": False}}
+        if operation == "discover" and relay.commands and (answer.get("ok") or answer.get("code") == "surface_unavailable"):
+            result = answer.get("result") or {"page": False}
+            answer = {**answer, "ok": True, "code": "ok",
+                      "result": {**result, "actions": [*(result.get("actions") or []), *(c[0] for c in relay.commands.values())]}}
         answer = noted(answer)
         return JSONResponse(answer, status_code=STATUS.get(answer.get("code"), 200) if not answer.get("ok") else 200)
 

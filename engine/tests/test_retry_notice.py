@@ -114,8 +114,23 @@ def test_gemini_says_it_as_a_thought_and_its_other_thoughts_stay(monkeypatch):
 def test_copilots_reply_is_never_taken_for_a_retry(monkeypatch):
     retry_in = _bridge(monkeypatch, "copilot").CopilotHome.retry_in
     reply = {"sessionUpdate": "agent_message_chunk"}
-    for said in ("Info: ", "It says: Info: x. Retrying...", "Info: a\nb. Retrying...", "Info: x. Retrying... and then", None):
+    for said in ("Info: ", "It says: Info: x. Retrying...", "Info: a\nb. Retrying...", "Info: x. Retrying... and then",
+                 "Info: Disk is nearly full.", None):
         assert retry_in(reply, said) is None
+
+
+@pytest.mark.parametrize("said, facts", [
+    ("Request failed due to a transient API error. Retrying...", {"words": "Request failed due to a transient API error"}),
+    ("The conversation exceeded the model's context limit. Compacting history and retrying...",
+     {"words": "The conversation exceeded the model's context limit"}),
+    ("Flex capacity is unavailable. Retrying on the standard tier...", {"words": "Flex capacity is unavailable"}),
+    ("Flex capacity is unavailable. Retrying in 12 seconds...", {"words": "Flex capacity is unavailable"}),
+    ("Reconnecting · attempt 2", {"attempt": 2, "words": "Reconnecting"}),
+])
+def test_every_way_copilot_says_it_tries_again_is_the_notice_not_its_reply(monkeypatch, said, facts):
+    """Its own words for it, from Copilot 1.0.129."""
+    part = _bridge(monkeypatch, "copilot").CopilotHome.retry_in({"sessionUpdate": "agent_message_chunk"}, f"Info: {said}")
+    assert part["_meta"][RETRY] == facts
 
 
 @pytest.mark.parametrize("said, facts", [

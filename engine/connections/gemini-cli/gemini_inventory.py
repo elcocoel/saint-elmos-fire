@@ -6,6 +6,7 @@ import yaml
 
 from gemini_settings import config_value, native_workspace_settings, native_system_file, system_paths
 from saint_elmo_kit import usage as shape
+from saint_elmo_kit.usage_days import day_of
 from store import read_object
 
 
@@ -76,6 +77,19 @@ def agents(config, folder):
 TOKENS = {"input": "input", "cached": "cache_read", "output": "output", "thoughts": "reasoning", "total": "total"}
 
 
+#: What Gemini's counts hold
+HOLDS = {"cache_in_input": True, "reasoning_in_output": False}
+
+
+def answers(messages):
+    """Each answer Gemini counted: its day, its model and its tokens."""
+    for message in messages:
+        model, tokens = message.get("model"), message.get("tokens")
+        if message.get("type") == "gemini" and isinstance(model, str) and model and isinstance(tokens, dict):
+            yield day_of(message.get("timestamp")), model, {kit: tokens[own] for own, kit in TOKENS.items()
+                                                            if type(tokens.get(own)) is int and tokens[own] >= 0}
+
+
 def usage_groups(messages):
     models = {}
     calls = {}
@@ -96,7 +110,7 @@ def usage_groups(messages):
                 calls[call["id"]] = call
 
     def counted(values):
-        return [*shape.tokens(**{kit: values.get(own) for own, kit in TOKENS.items()}, cache_in_input=True, reasoning_in_output=False),
+        return [*shape.tokens(**{kit: values.get(own) for own, kit in TOKENS.items()}, **HOLDS),
                 *shape.metrics(toolTokens=values.get("tool"), replies=values.get("replies"))]
 
     def tools(records):

@@ -644,9 +644,10 @@ class Engine:
             kept = door_processes.DoorProcesses(door.name, processes, where,
                                                 notify=lambda event: self._process_notice(door.name, title, event))
             modules = (*modules, _ProcessRoutes(kept))
-        mounted = self._mount(replace(door, modules=tuple(modules)))
         stack = AsyncExitStack()
         try:
+            stack.callback(self.surface.withdraw, door.name)
+            mounted = self._mount(replace(door, modules=tuple(modules)))
             self.door_alerts[door.name] = notify_away.kinds_of(door.name, title, alerts, bool(processes))
             self.door_titles[door.name] = title or door.name
             stack.callback(self.door_alerts.pop, door.name, None)

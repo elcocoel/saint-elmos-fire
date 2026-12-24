@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 import every_connection
+import test_usage_days
 from fire_engine import world_home
 from fire_engine.app_usage import AppUsage, _App
 from fire_engine.connections import LIBRARY_DIR
@@ -38,6 +39,11 @@ def fields(rows):
     return [(row["id"], row["fields"]) if isinstance(row, dict) and "fields" in row else row for row in rows]
 
 
+def days(app):
+    """The history of an app whose chats' own files are counted, from one chat file as the app writes it (test_usage_days.py)."""
+    return test_usage_days.history(app)
+
+
 def codex():
     usage = importlib.import_module("codex_usage")
     window = {"usedPercent": 10, "windowDurationMins": 300, "resetsAt": 1800000000}
@@ -50,7 +56,7 @@ def claude_code():
     live = {"total_cost_usd": 0.01, "total_api_duration_ms": 114, "total_duration_ms": 410,
             "model_usage": {"opus": {"inputTokens": 9, "outputTokens": 3, "costUSD": 0.01}}}
     return {"limits": usage.limits(usage.told({"five_hour": {"utilization": 25, "resets_at": None}})),
-            "chat": list(usage.usage_rows("claude-code~a", [], live))}
+            "chat": list(usage.usage_rows("claude-code~a", [], live)), "history": days("claude-code")}
 
 
 def opencode():
@@ -73,13 +79,13 @@ def pi():
              "cost": 0.01, "contextUsage": {"tokens": 10, "contextWindow": 100, "percent": 10}}
     usage, context = importlib.import_module("pi_world").session_measurements(
         "pi~a", stats, {"autoCompactionEnabled": True}, None, "idle", [("a/b", {"input": 4, "output": 1, "cost": 0.01})])
-    return {"chat": fields([*usage, context])}
+    return {"chat": fields([*usage, context]), "history": days("pi")}
 
 
 def gemini():
     message = {"type": "gemini", "model": "m", "tokens": {"input": 4, "output": 1, "cached": 1, "thoughts": 1, "total": 6}}
     groups = list(importlib.import_module("gemini_inventory").usage_groups([message]))
-    return {"chat": [(group.pop("id"), group) for group in groups]}
+    return {"chat": [(group.pop("id"), group) for group in groups], "history": days("gemini")}
 
 
 def copilot():

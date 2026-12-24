@@ -59,9 +59,8 @@ test('in the pane: an operator message\'s stored files are buttons after its wor
   assert.deepEqual(names, ['a6-notes.txt', 'Pasted text', 'IMG_2688.HEIC']);
   const opens = cards.map((card) => card.findAll((n) => n.props.className === 'fm-file-card-open')[0]!.props['aria-label']);
   assert.deepEqual(opens, ['Open a6-notes.txt', 'Open Pasted text', 'Open IMG_2688.HEIC'], 'the card opens the file');
-  const pathLine = cards[0]!.findAll((n) => n.props.className === 'fm-file-card-path')[0]!;
-  assert.equal(pathLine.props.title, 'Copy path');
-  assert.equal(pathLine.children.join(''), NOTES.replace('/Users/someone', '~'), 'the path in the quiet line, home as ~');
+  const types = cards.map((card) => card.findAll((n) => n.props.className === 'fm-file-card-type')[0]!.children.join(''));
+  assert.deepEqual(types, ['TXT', 'TXT', 'HEIC'], 'the kind of file in the quiet line');
   const userRow = renderer.root.findAll((n) => n.props['data-rail-item'] === 'u1')[0]!;
   const flat = (node: TestRenderer.ReactTestInstance): string[] =>
     node.children.flatMap((c) => (typeof c === 'string' ? [c] : flat(c)));
@@ -95,4 +94,17 @@ test("SpeakerTurn's attachments slot: after an operator's words; ignored on an a
   assert.equal(agentRow.root.findAll((n) => n.props['data-files'] === '').length, 0);
   assert.equal(JSON.stringify(TestRenderer.create(<SpeakerTurn turn={turn} labelFor={(e) => e} />).toJSON()),
     JSON.stringify(TestRenderer.create(<SpeakerTurn turn={turn} labelFor={(e) => e} attachments={null} />).toJSON()));
+});
+
+test("one card for every app's file: its name and its type, and no location on it; the menu has the location", async () => {
+  const { NativeChatTextAttachments, nativeChatFileType } = await import('../src/orca/components/native-chat/media/text/NativeChatTextAttachments.tsx');
+  const id = '4e710a34-0590-43e3-b4c9-bca8ada43d7a';
+  const files = [`${STORE}/tide-times.md`, `/data/Fire/state/copilot/attachments/${id}/tide times.pdf`,
+    `C:\\Users\\someone\\AppData\\Roaming\\Fire\\state\\pi\\attachments\\${id}\\tide-times.md`, '/work/garden/Makefile'];
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => { renderer = TestRenderer.create(<NativeChatTextAttachments content="Read it" files={files} sessionId="copilot:1" />); });
+  const cards = renderer.root.findAll((n) => n.props['data-text-attachment'] === '');
+  const words = (node: TestRenderer.ReactTestInstance): string[] => node.children.flatMap((child) => (typeof child === 'string' ? [child] : words(child)));
+  assert.deepEqual(cards.map(words), [['tide-times.md', 'MD'], ['tide times.pdf', 'PDF'], ['tide-times.md', 'MD'], ['Makefile', 'FILE']]);
+  assert.deepEqual(['.gitignore', 'a.', 'b.tar.gz'].map(nativeChatFileType), ['FILE', 'FILE', 'GZ']);
 });

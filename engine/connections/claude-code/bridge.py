@@ -75,6 +75,7 @@ from saint_elmo_kit.kit_platform import unix_sockets  # noqa: E402
 from saint_elmo_kit.plain_error import app_reason  # noqa: E402
 from saint_elmo_kit.extension import reduce_any  # noqa: E402
 from saint_elmo_kit.retry import retry_part  # noqa: E402
+from saint_elmo_kit.usage_days import UsageDays  # noqa: E402
 from saint_elmo_kit.tool_facts import changes_meta, output  # noqa: E402
 from file_changes import done_changes, planned_changes  # noqa: E402
 from transcript import TranscriptReader, epoch, iso, text_of  # noqa: E402
@@ -379,6 +380,13 @@ class WindowChat:
 ELSEWHERE: dict[str, Path] = {}
 
 
+def journals():
+    """Every session's transcript, in every project folder, and when it was written."""
+    with contextlib.suppress(OSError), os.scandir(CONFIG_DIR / "projects") as folders:
+        for folder in [entry.path for entry in folders if entry.is_dir()]:
+            yield from listing(folder, lambda name: name.endswith(".jsonl"))
+
+
 def transcript_path(folder: Path, session: str, look: bool = True) -> Path:
     """Where Claude Code keeps a session's transcript (its own record; the bridge only reads it). ``look``: in every project
     folder there is, which takes a disk's time: never on the bridge's loop, where what was found before does."""
@@ -427,6 +435,7 @@ class ClaudeCodeHome:
         self.models: list[dict] = FALLBACK_MODELS
         self.output_styles: list[str] = []
         self.settings_lock = asyncio.Lock()
+        self.usage_days = UsageDays(journals, claude_usage.answers)
         self.commands: list[dict] = []  # its "/" commands as Claude Code listed them when it started
         self.kept_queues: dict[str, list] = {}  # chat -> what waited in its queue when Fire closed, until it is added
         self.windows: dict | None = None  # model -> its context window (WINDOWS_FILE), read once
@@ -521,6 +530,11 @@ class ClaudeCodeHome:
                 found = await asyncio.to_thread(lambda: list(claude_usage.usage_rows(
                     chat_id, journal(transcript_path(chat.folder, chat.cli_session)), live.get("session") or {})))
                 rows.extend({"kind": "sessionUsage", "id": f"{chat_id}:{key}", "fields": fields} for key, fields in found)
+        if "usageReport" in kinds:
+            try:
+                rows.extend({"kind": "usageReport", "id": key, "fields": fields} for key, fields in await self.usage_days.reports())
+            except TimeoutError:
+                unavailable.append({"source": "Usage", "reason": "Claude Code's chats are still being counted."})
         workspace = params.get("workspace")
         folder = self.section_folder(workspace) if workspace else None
         if kinds & {"profile", "agentSkill"}:
@@ -915,11 +929,6 @@ class ClaudeCodeHome:
     def _read_lists(self) -> tuple[ChatList, ChatList, ChatList]:
         """The Claude app's and the terminals' own chats, from their plain files, the last written first and the archived ones
         after the others: neither has a list of them to ask for."""
-        def journals():
-            with contextlib.suppress(OSError), os.scandir(CONFIG_DIR / "projects") as folders:
-                for folder in [entry.path for entry in folders if entry.is_dir()]:
-                    yield from listing(folder, lambda name: name.endswith(".jsonl"))
-
         def metas():
             for folder in DESKTOP_SESSIONS.glob("*/*"):
                 yield from listing(folder, lambda name: name.startswith("local_") and name.endswith(".json"))

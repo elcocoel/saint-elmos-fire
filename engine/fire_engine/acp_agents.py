@@ -16,6 +16,8 @@ import os
 import re
 from pathlib import Path
 
+from fire_engine.settings_files import MISSING, _read
+
 TABLE = Path(__file__).resolve().parents[1] / "connections" / "acp" / "agents.json"
 
 
@@ -93,6 +95,21 @@ def program_env(agent_id: str) -> str:
 
 def sign_in(agent_id: str) -> dict:
     return row(agent_id).get("signIn") or {}
+
+
+def probe_env(agent_id: str, env: dict) -> dict | None:
+    """What opening a session to see whether someone is signed in needs in its environment; None: the row doesn't ask for
+    it, or not with the way to sign in chosen in the app (or a settings file that can't be read)."""
+    spec = sign_in(agent_id)
+    if spec.get("probe") != "session":
+        return None
+    when = spec.get("probeWhen")
+    if when:
+        document = _read(Path(env.get(when["home"]) or Path.home()).expanduser() / when["file"], jsonc=True)
+        value = document.lookup(when["at"])[1] if document else MISSING
+        if document is None or (None if value is MISSING else value) not in when["is"]:
+            return None
+    return spec.get("probeEnv") or {}
 
 
 def link(agent_id: str, kind: str) -> str | None:

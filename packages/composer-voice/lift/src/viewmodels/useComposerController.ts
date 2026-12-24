@@ -490,9 +490,13 @@ export function useComposerController({
     return 'pointer';
   }
 
+  /** Fire: Push to Talk is the mode, or a finished dictation is about to give it back: a hold may begin. */
+  const mayHold = () => voiceMode === 'push-to-talk'
+    || (voiceMode === 'dictation' && dictationClaimsRef.current?.yieldsToHold() === true);
+
   function pushToTalkHoldStart(sourceId: number) {
     if (
-      voiceMode !== 'push-to-talk'
+      !mayHold()
       || !canBeginPushToTalkHold({ sending: pushToTalkSendingRef.current })
     ) return;
     const { state } = beginHold(holdRef.current, sourceId);
@@ -656,7 +660,7 @@ export function useComposerController({
 
   function handleOrbClick() {
     if (!voiceSupported) return;
-    if (voiceMode === 'push-to-talk') return;
+    if (mayHold()) return;
     if (!listening) {
       void onStartListening();
       return;
@@ -805,7 +809,7 @@ export function useComposerController({
   useLayoutEffect(placeDictation, [value]);
 
   useEffect(() => {
-    if (!listening || voiceMode === 'dictation') return;
+    if (!listening) return;
     const typing = () => {
       const el = document.activeElement;
       return (
@@ -814,10 +818,13 @@ export function useComposerController({
       );
     };
     const down = (e: globalThis.KeyboardEvent) => {
+      // A held Space repeats, and the dictation's last words may have put the caret in the message box meanwhile.
+      if (e.code === 'Space' && e.repeat && holdRef.current.pointerId === KEYBOARD_HOLD_ID) e.preventDefault();
+      if (voiceMode === 'dictation' && !mayHold()) return;
       const modalOpen = document.querySelector('[aria-modal="true"]') !== null;
       if (e.code !== 'Space' || e.repeat || typing() || modalOpen) return;
       e.preventDefault();
-      if (voiceMode === 'push-to-talk') {
+      if (mayHold()) {
         pushToTalkHoldStart(KEYBOARD_HOLD_ID);
       } else if (!micMuted) {
         onToggleMicMuted();
@@ -826,7 +833,7 @@ export function useComposerController({
     };
     const up = (e: globalThis.KeyboardEvent) => {
       if (e.code !== 'Space') return;
-      if (voiceMode === 'push-to-talk') {
+      if (voiceMode !== 'conversation') {
         commitPushToTalkPointer(KEYBOARD_HOLD_ID);
       } else if (coughRef.current) {
         onToggleMicMuted();
@@ -863,9 +870,11 @@ export function useComposerController({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onPushToTalkAbort]);
 
+  // Fire: a hold that waits for a finished dictation looks like any hold whose line is opening.
+  const ringMode: VoiceMode = pushToTalkHeld && mayHold() ? 'push-to-talk' : voiceMode;
   const pushToTalkPresentation = derivePushToTalkPresentation({
     voiceSupported,
-    voiceMode,
+    voiceMode: ringMode,
     listening,
     held: pushToTalkHeld,
     captureConfirmed: pushToTalkCaptureConfirmed,
@@ -901,6 +910,8 @@ export function useComposerController({
     setModeOpen,
     pushToTalkHeld,
     pushToTalkPresentation,
+    ringMode,
+    mayHold,
     listening,
     beginPushToTalkPointer,
     commitPushToTalkPointer,

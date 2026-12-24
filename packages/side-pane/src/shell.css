@@ -79,6 +79,11 @@
   --fm-panel-fit-floor: var(--fm-orca-sidebar-min);
   --fm-center-reserve: max(var(--size-float), var(--fm-orca-center-min) + var(--fm-orca-sidebar-min) + var(--size-rail));
 }
+/* An upright iPad with the list and a page beside the chat: both at Orca's minimum leave the chat less than its own, and
+   its end went under the page. The chat keeps its minimum there and the two share what is left, evenly. */
+:root:not([data-phone]) .fm-shell[data-tools-open][data-panel='open']:not([data-own-panel]) {
+  --fm-orca-sidebar-min: clamp(160px, (100dvw - 2 * var(--size-rail) - var(--fm-orca-center-min)) / 2, 220px); /* ui-gate-ok: Orca's minimum, and what an iPad mini has room for */
+}
 /* Fold and unfold the track holding the side panel. */
 .fm-shell[data-layout-axis='row'], .fm-shell [data-layout-axis='row'] {
   transition: grid-template-columns var(--fm-settle-duration) var(--fm-settle-ease);

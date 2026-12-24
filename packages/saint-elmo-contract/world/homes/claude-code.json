@@ -6,7 +6,7 @@
   "offers": {
     "startedByName": false,
     "rows": ["agentSkill", "automation", "backgroundAgentGroup", "gitStatus", "hookScope", "mcpServer", "memorySource",
-      "plugin", "profile", "settingsScope"],
+      "plugin", "profile", "settingsScope", "usageReport"],
     "traits": ["directTurns", "launchFolder", "resumeFacts", "itemIdsByChat", "requestIdsByChat", "queuedIdsByChat",
       "queuedBody", "mcpInProjects", "userConnects"]
   },

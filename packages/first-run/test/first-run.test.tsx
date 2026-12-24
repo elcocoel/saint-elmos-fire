@@ -842,11 +842,12 @@ test('each first-use row offers only its applicable action', async () => {
     ['connect', 'Claude Code', 'Connect Claude Code'], ['reconnect', 'Orca', 'Reconnect Orca'],
     ['open-code', 'Claude Code', 'Open Code in Claude'], ['open-claude', 'Claude Code', 'Open Claude'],
     ['open-orca', 'Orca', 'Open Orca'], ['waiting-code', 'Claude Code', 'Try again'],
+    ['signing-in', 'Codex', 'Try again'],
     ['sign-in', 'Claude Code', 'Continue in Claude'], ['sign-in', 'Codex', 'Sign in with ChatGPT'],
     ['access', 'Codex', 'View access in ChatGPT'], ['quota', 'Claude Code', 'View access in Claude'],
     ['update', 'Codex', 'Update Codex'], ['install', 'Orca', 'Install Orca'],
   ] as const) assert.equal(actionLabel(action, name), expected);
-  for (const action of ['signing-in', 'installing', 'updating']) assert.equal(actionLabel(action, 'Codex'), undefined);
+  for (const action of ['installing', 'updating']) assert.equal(actionLabel(action, 'Codex'), undefined);
 });
 
 test('with no agent, the primary button installs Orca and the page edge only navigates', () => {
@@ -1202,6 +1203,8 @@ test('alpha: an app’s row says one thing, with one button', () => {
   assert.deepEqual(appRows([{ id: 'codex', name: 'Codex', agent: 'codex', state: 'unreachable', action: 'retry', reason: 'Codex didn’t answer. Try again.', program: '/opt/codex' }], new Set(), {})[0].program,
     '/opt/codex', 'as the engine names it');
   assert.deepEqual(plainRow(row({ action: 'installing', reason: 'Installing.' }), false), { line: 'Installing.' });
+  assert.deepEqual(plainRow(row({ action: 'signing-in', reason: 'Finish signing in to connect this account.' }), true),
+    { line: 'Finish signing in to connect this account.', button: { label: 'Try again', full: 'Try again', does: 'act' } });
   assert.deepEqual(plainRow(row({ error: 'It didn’t start.' }), false), { line: 'It didn’t start.', failed: true, button: { label: 'Try again', does: 'press' } });
   assert.deepEqual(plainRow(row({ offered: false, connected: true }), false), { state: 'connected' });
   assert.deepEqual(plainRow(row({ offered: false, connected: true, error: 'Claude Code hasn’t connected.' }), false), { state: 'connected' }, 'it connected after all');
