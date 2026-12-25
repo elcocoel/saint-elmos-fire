@@ -25,6 +25,7 @@ from fire_engine import attachments as att
 from fire_engine import image_shrink
 from fire_engine import terminal_agents
 from fire_engine import orca_live, preview_mode
+from fire_engine.homes.client import HomeWriteRefused, agent_request
 from fire_engine.orca_bots import place_bots
 from fire_engine.orca_rpc import OrcaRpc, OrcaUnavailable
 from fire_engine.visual_images import visual_page
@@ -33,10 +34,24 @@ from fire_engine.workspace_sidebar import WorkspaceSidebar, workspace_facts
 
 APPROVAL_FINGERPRINT_METHOD = "agentSession.respondTo:approval"
 WRITE_TIMEOUT_S = 20.0  # the spike's mutate() timeout
+PERSONS_ALONE = "Only the user answers a request or changes what a chat may do. Ask the user to do it in Fire."
+#: Error codes that say a paired window can't make this call on this Orca, so nothing was done: the sidecar's own, an
+#: Orca without the method, and one that keeps it from paired devices.
+NOT_FROM_A_PAIRED_WINDOW = frozenset({"person_writes_unavailable", "method_not_found", "forbidden"})
 
 
 class OrcaCallError(RuntimeError):
     """Orca answered the call with ``ok: false``."""
+
+
+STALE_REQUEST = "That request has changed. Review the current request."
+
+
+class RequestMoved(OrcaCallError):
+    """Orca no longer has the request as Fire saw it: it was answered, withdrawn or asked anew."""
+
+    def __init__(self) -> None:
+        super().__init__(STALE_REQUEST)
 
 
 class OptionRefused(ValueError):
@@ -278,6 +293,19 @@ def _frame_result(frame: dict) -> dict:
     if isinstance(result, dict) and result.get("ok") is False:
         raise OrcaCallError(_error_text(result))
     return result
+
+
+def _answer_result(frame: dict) -> dict:
+    """``_frame_result`` for an answer to an approval or a question. A refusal says why in Orca's own words
+    (``{ok: false, refusal: {code, message, details}}``)."""
+    result = frame.get("result")
+    refused = result.get("refusal") if isinstance(result, dict) and result.get("ok") is False else None
+    if not isinstance(refused, dict):
+        return _frame_result(frame)
+    details = refused.get("details") if isinstance(refused.get("details"), dict) else {}
+    if refused.get("code") == "agent_session_item_revision_stale" or details.get("reason") in ("promptMoved", "promptGone"):
+        raise RequestMoved()
+    raise OrcaCallError(_error_text({"error": refused}))
 
 
 # ── the Orca tree: projects › workspaces › chats (read-only) ─────────
@@ -1478,7 +1506,8 @@ class OrcaChat:
             refusal = choice_refusal(key, value, await self.chat_options(session_id))
             if refusal:
                 raise OptionRefused(refusal)
-        _, frame = await self._mutate("agentSession.setOption", session_id, {"key": key, "value": value})
+        _, frame = await self._mutate("agentSession.setOption", session_id, {"key": key, "value": value},
+                                      person=key == "permissionMode")
         result = frame.get("result") if frame.get("ok") else None
         if isinstance(result, dict) and result.get("ok") is False:
             refused = result.get("refusal") or {}
@@ -1530,8 +1559,10 @@ class OrcaChat:
 
     async def _mutate(
         self, method: str, session_id: str, fields: dict, fingerprint_method: str | None = None,
-        *, timeout_s: float = WRITE_TIMEOUT_S,
+        *, timeout_s: float = WRITE_TIMEOUT_S, person: bool = False,
     ) -> tuple[str, dict]:
+        if person and agent_request.get():
+            raise HomeWriteRefused(PERSONS_ALONE)
         page = await self.history(session_id, 1)
         coid = client_operation_id()
         envelope = {
@@ -1540,8 +1571,26 @@ class OrcaChat:
             "expectedRuntimeFence": page.get("fence"),
             "payloadFingerprint": payload_fingerprint(fingerprint_method or method, session_id, fields),
         }
-        frame = await self.rpc.call(method, {"envelope": envelope, **fields}, timeout_s=timeout_s)
+        params = {"envelope": envelope, **fields}
+        frame = await self._as_the_person(method, params) if person else None
+        if frame is None:
+            frame = await self.rpc.call(method, params, timeout_s=timeout_s)
         return coid, frame
+
+    async def _as_the_person(self, method: str, params: dict) -> dict | None:
+        """The user's own press over Fire's paired window, the way newer Orcas ask for it (an agent can use the socket
+        too). None when it was not taken there: the pairing is down, or this Orca doesn't take the call from one. The
+        socket is then the way, and an Orca that wants a person says so. A press Orca got but didn't answer is never
+        sent again: it raises OrcaUnavailable."""
+        live = orca_live.hub()
+        if live is None:
+            return None
+        try:
+            frame = await live.person_write(method, params)
+        except orca_live.NotPaired:
+            return None
+        error = frame.get("error")
+        return None if isinstance(error, dict) and error.get("code") in NOT_FROM_A_PAIRED_WINDOW else frame
 
     async def queue_follow_ups(self) -> bool:
         """Orca's own follow-up setting, as its composer reads it.
@@ -1829,6 +1878,6 @@ class OrcaChat:
     ) -> dict:
         fields = {"itemId": item_id, "expectedRevision": expected_revision, "optionId": option_id}
         _, frame = await self._mutate(
-            "agentSession.respondToApproval", session_id, fields, APPROVAL_FINGERPRINT_METHOD
+            "agentSession.respondToApproval", session_id, fields, APPROVAL_FINGERPRINT_METHOD, person=True
         )
-        return _frame_result(frame)
+        return _answer_result(frame)

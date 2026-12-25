@@ -59,8 +59,7 @@ def check_sites(engine):
                 covered.add(site)
     if missing := declared.keys() - covered:
         raise RuntimeError(f"update launch site missing: {sorted(missing)}")
-    for filename in ("fire_engine/orca_live.py", "fire_engine/orca_history.py",
-                     "fire_engine/orca_settings_apply.py", "connections/orca/mcp.py"):
+    for filename in ("fire_engine/orca_live.py", "fire_engine/orca_settings_apply.py", "connections/orca/mcp.py"):
         if '"ELECTRON_RUN_AS_NODE": "1"' not in (engine / filename).read_text():
             raise RuntimeError(f"{filename} must start its Orca helper in Node mode")
     keeper = (engine / "fire_engine/orca_keeper.py").read_text()
@@ -71,9 +70,10 @@ def check_sites(engine):
             or "assertNoUpdateHandoff();\n  return serveWithOrcad" not in node):
         raise RuntimeError("Orca keeper must use the Node server with update handoff disabled")
     history = (engine / "fire_engine/orca_history.py").read_text()
-    planner = (engine / "fire_engine/orca_terminal_startup.cjs").read_text()
-    if ("**update_env" not in history or "delegated_environment(" not in history
-            or "check_for_update_on_startup=false" not in planner):
+    # A line Fire starts itself. What Orca resumes by the session's id (terminal.ensureAgentSession) is Orca's own launch,
+    # with Orca's own update control.
+    if ('{"env": update_env}' not in history or "delegated_environment(" not in history
+            or "check_for_update_on_startup=false" not in history):
         raise RuntimeError("Orca terminal resume must carry the vendor update policy")
 
 

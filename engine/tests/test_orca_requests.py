@@ -33,7 +33,10 @@ def setup_client(monkeypatch, host):
     def require_allowed(chat):
         assert chat == CHAT
 
-    live = SimpleNamespace(state=SimpleNamespace(chats={CHAT: {
+    async def person_write(method, params):  # Orca's answer is the same over the paired window
+        return await host.call(method, params, timeout_s=20)
+
+    live = SimpleNamespace(person_write=person_write, state=SimpleNamespace(chats={CHAT: {
         "currentRequests": {"version": "v3"},
         "requestItems": [
             {"itemId": "question", "revision": 3, "body": {"kind": "question"}},

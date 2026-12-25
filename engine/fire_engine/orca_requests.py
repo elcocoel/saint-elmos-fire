@@ -10,14 +10,14 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from fire_engine import agent_pick, orca_live
 from fire_engine.homes.chat import StaleQuestion
+from fire_engine.homes.client import agent_request
 from fire_engine.homes.supervisor import split_chat_id
 from fire_engine.lane import ChatLane, ChatNotAllowed
-from fire_engine.orca_chat import OrcaCallError, _frame_result
+from fire_engine.orca_chat import STALE_REQUEST, OrcaCallError, RequestMoved, _answer_result, _frame_result
 from fire_engine.orca_rpc import OrcaUnavailable
 
 
 Identifier = Annotated[str, StringConstraints(min_length=1, max_length=1024)]
-STALE_REQUEST = "That request has changed. Review the current request."
 
 
 class Body(BaseModel):
@@ -145,7 +145,7 @@ def mount(app: FastAPI, lane: ChatLane, *, orca: bool = True) -> None:
     def access(request: Request, chat: str | None = None, *, home: bool = False):
         if orca_live.hub() is None and not home:
             return refusal(404, "Live chat controls are unavailable.")
-        if request.method != "GET" and "authorization" in request.headers:
+        if request.method != "GET" and ("authorization" in request.headers or agent_request.get()):
             return refusal(403, "This action is available from Fire's window.")
         if chat is not None:
             try:
@@ -154,15 +154,21 @@ def mount(app: FastAPI, lane: ChatLane, *, orca: bool = True) -> None:
                 return refusal(403, "This chat is outside the door's scope.")
         return None
 
-    async def write(chat: str, method: str, fields: dict, *, fingerprint: str | None = None, timeout_s=None):
+    async def write(chat: str, method: str, fields: dict, *, fingerprint: str | None = None, timeout_s=None,
+                    person: bool = False):
+        """``person``: an answer Orca takes only from the user (OrcaChat._as_the_person); a refusal says why."""
         try:
             _, frame = await lane._chat._mutate(method, chat, fields, fingerprint, **(
                 {"timeout_s": timeout_s} if timeout_s is not None else {}
-            ))
-            return _frame_result(frame)
-        except OrcaCallError:
+            ), **({"person": True} if person else {}))
+            return _answer_result(frame) if person else _frame_result(frame)
+        except RequestMoved as exc:
+            return refusal(409, str(exc), "stale_request")
+        except OrcaCallError as exc:
+            if person:
+                return refusal(409, str(exc))
             # The host fences the action again even if the snapshot still holds this revision.
-            if method == "agentSession.respondToQuestion" or "prompt" in fields:
+            if "prompt" in fields:
                 return refusal(409, STALE_REQUEST, "stale_request")
             return refusal(409, "Orca declined the action.")
         except OrcaUnavailable:
@@ -197,7 +203,7 @@ def mount(app: FastAPI, lane: ChatLane, *, orca: bool = True) -> None:
             return refusal(409, STALE_REQUEST, "stale_request")
         return await write(chat, "agentSession.respondToQuestion",
                            {"itemId": item_id, **body.model_dump(exclude_none=True)},
-                           fingerprint="agentSession.respondTo:question")
+                           fingerprint="agentSession.respondTo:question", person=True)
 
     @app.post("/api/chats/{chat}/requests/{item_id}/cancel")
     async def cancel(chat: str, item_id: str, body: Revision, request: Request):

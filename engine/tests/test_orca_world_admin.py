@@ -17,6 +17,7 @@ class ScratchFrames:
     def __init__(self):
         self.calls = []
         self.envelopes = []
+        self.failures = {}
         self.results = {
             "worktree.list": {"worktrees": [{
                 "id": "r::/tmp/repo", "instanceId": "w", "repoId": "r", "displayName": "main",
@@ -50,6 +51,8 @@ class ScratchFrames:
     async def call(self, method, arguments, *, timeout_s, **envelope):
         self.calls.append((method, arguments))
         self.envelopes.append(envelope)
+        if method in self.failures:
+            return {"ok": False, "error": self.failures[method]}
         if method == "repo.searchRefs":
             return {"ok": False, "error": {"code": "invalid_argument", "message": "Missing repo selector"}}
         return {"ok": True, "result": self.results.get(method, {"ok": True}), "_meta": {"runtimeId": "scratch"}}
@@ -242,36 +245,83 @@ def test_world_narrows_saved_sessions_to_the_scope_as_orca_does(admin):
     client.get("/api/world", params={"home": "orca", "kind": "vaultRecord"})
     assert rpc.calls[-1] == ("aiVault.listSessions", {})
 
-def test_terminal_resume_prepares_saved_provider_before_creating_a_native_tab(admin, monkeypatch):
-    client, rpc = admin
+
+RESUME = {"operation": "invoke", "action": "history.resumeInTerminal",
+          "target": {"home": "orca", "kind": "vaultRecord", "id": "v"}}
+LINE = "cd '/tmp/repo/subfolder' && codex resume 'native'"
+
+
+def _saved(rpc, **fields) -> dict:
+    """A session a terminal agent left, and an Orca that can resume it (as 1.4.274, 1.4.315 and 1.4.322 answered)."""
     row = rpc.results["aiVault.listSessions"]["sessions"][0]
-    row.update(cwd="/tmp/repo/subfolder", executionHostId="local", messageCount=2,
-               filePath="/tmp/saved.jsonl", codexHome=None)
+    row.update(cwd="/tmp/repo", executionHostId="local", messageCount=2, filePath="/tmp/saved.jsonl", codexHome=None,
+               resumeCommand=LINE)
+    row.update(fields)
     rpc.results["aiVault.prepareSessionResume"] = {"useRealCodexHome": False}
-    rpc.results["session.tabs.createTerminal"] = {"tab": {"id": "tab", "terminal": "pty"}}
-    rpc.results["settings.getAgentLaunch"] = {"settings": {}}
+    rpc.results["terminal.ensureAgentSession"] = {"terminal": {"handle": "pty-by-id"}, "disposition": "created"}
+    rpc.results["session.tabs.createTerminal"] = {"tab": {"id": "tab", "terminal": "pty-by-line"}}
+    return row
 
-    async def plan(record, settings):
-        assert record["sessionId"] == "native" and settings == {}
-        return {"command": "codex resume native", "providerSession": {"key": "session_id", "id": "native"}}
 
-    monkeypatch.setattr("fire_engine.orca_history._terminal_startup", plan, raising=False)
-    action = {"operation": "invoke", "action": "history.resumeInTerminal",
-              "target": {"home": "orca", "kind": "vaultRecord", "id": "v"}}
-    answer = client.post("/api/commands", json=action, headers=ORIGIN).json()
+def _asked(rpc, method):
+    return [params for name, params in rpc.calls if name == method]
+
+
+def test_terminal_resume_is_orcas_own_in_the_workspaces_folder(admin):
+    """Orca plans the line itself, from the user's launch settings: no file of Orca's is read."""
+    client, rpc = admin
+    row = _saved(rpc)
+    answer = client.post("/api/commands", json=RESUME, headers=ORIGIN).json()
     assert answer["ok"], answer
-    assert answer["result"]["view"] == {"terminal": "pty", "workspace": "r::/tmp/repo"}
+    assert answer["result"]["view"] == {"terminal": "pty-by-id", "workspace": "r::/tmp/repo"}
     methods = [method for method, _ in rpc.calls]
-    assert methods.index("aiVault.prepareSessionResume") < methods.index("session.tabs.createTerminal")
-    create = next(params for method, params in rpc.calls if method == "session.tabs.createTerminal")
-    assert create["worktree"] == "id:r::/tmp/repo"
-    assert create["command"] == "codex resume native"
-    assert create["resumeProviderSession"]["id"] == "native"
+    assert methods.index("aiVault.prepareSessionResume") < methods.index("terminal.ensureAgentSession")
+    assert _asked(rpc, "terminal.ensureAgentSession") == [{
+        "kind": "explicit", "worktree": "id:r::/tmp/repo", "agent": "codex", "presentation": "background",
+        "providerSession": {"key": "session_id", "id": "native", "transcriptPath": "/tmp/saved.jsonl"}}]
+    assert "session.tabs.createTerminal" not in methods
 
     row["codexHome"] = "/tmp/managed"
     rpc.calls.clear()
-    assert not client.post("/api/commands", json=action, headers=ORIGIN).json()["ok"]
-    assert "session.tabs.createTerminal" not in [method for method, _ in rpc.calls]
+    assert not client.post("/api/commands", json=RESUME, headers=ORIGIN).json()["ok"]
+    assert not {"terminal.ensureAgentSession", "session.tabs.createTerminal"} & {method for method, _ in rpc.calls}
+
+
+def test_terminal_resume_in_a_subfolder_runs_orcas_line_there(admin):
+    """Orca's own resume opens in the workspace's folder, and an agent finds its session by the folder."""
+    client, rpc = admin
+    _saved(rpc, cwd="/tmp/repo/subfolder")
+    answer = client.post("/api/commands", json=RESUME, headers=ORIGIN).json()
+    assert answer["ok"] and answer["result"]["view"]["terminal"] == "pty-by-line", answer
+    assert not _asked(rpc, "terminal.ensureAgentSession")
+    create, = _asked(rpc, "session.tabs.createTerminal")
+    assert create["worktree"] == "id:r::/tmp/repo" and create["cwd"] == "/tmp/repo/subfolder"
+    assert create["command"] == LINE + " -c check_for_update_on_startup=false"
+    assert create["launchAgent"] == "codex" and create["envToDelete"] == ["CODEX_HOME", "ORCA_CODEX_HOME"]
+    assert create["resumeProviderSession"] == {"key": "session_id", "id": "native"}
+
+
+@pytest.mark.parametrize("refusal", [
+    {"code": "method_not_found", "message": "Unknown method: terminal.ensureAgentSession"},
+    {"code": "invalid_argument", "message": "Provider session is not resumable for this agent"},
+    {"code": "runtime_error", "message": "agent_session_legacy_required"},
+])
+def test_terminal_resume_falls_back_to_orcas_line_when_it_wont_resume_by_id(admin, refusal):
+    client, rpc = admin
+    _saved(rpc)
+    rpc.failures = {"terminal.ensureAgentSession": refusal}
+    answer = client.post("/api/commands", json=RESUME, headers=ORIGIN).json()
+    assert answer["ok"] and answer["result"]["view"]["terminal"] == "pty-by-line", answer
+
+
+def test_terminal_resume_says_why_orca_refused_and_starts_nothing_else(admin):
+    client, rpc = admin
+    _saved(rpc)
+    said = "Selected agent is disabled. Choose an enabled agent before resuming."
+    rpc.failures = {"terminal.ensureAgentSession": {"code": "runtime_error", "message": said}}
+    refused = client.post("/api/history/resume-terminal", json={"record": "v"}, headers=ORIGIN)
+    assert refused.status_code == 409 and refused.json()["error"] == said
+    assert not _asked(rpc, "session.tabs.createTerminal")
 
 
 def test_continue_in_terminal_asks_orca_to_fork_the_chat_as_its_paired_clients_do(admin):
@@ -308,23 +358,14 @@ def test_folder_workspace_creation_uses_local_group_and_returns_workspace_key(ad
     assert "folderWorkspace.create" not in [method for method, _ in rpc.calls]
 
 
-def test_terminal_resume_uses_the_displayed_folder_when_cwds_match(admin, monkeypatch):
+def test_terminal_resume_uses_the_displayed_folder_when_cwds_match(admin):
     client, rpc = admin
-    rpc.results["aiVault.listSessions"]["sessions"][0].update(
-        executionHostId="local", cwd="/tmp/notes/outline", messageCount=2, filePath="/tmp/saved.jsonl",
-    )
+    _saved(rpc, cwd="/tmp/notes/outline")
     rpc.results["folderWorkspace.list"]["folderWorkspaces"] = [
         {"id": "old", "folderPath": "/tmp/notes"},
         {"id": "displayed", "folderPath": "/tmp/notes"},
         {"id": "unrelated", "folderPath": "/tmp/elsewhere"},
     ]
-    rpc.results["aiVault.prepareSessionResume"] = {"useRealCodexHome": False}
-    rpc.results["session.tabs.createTerminal"] = {"tab": {"terminal": "pty"}}
-
-    async def plan(row, settings):
-        return {"command": "codex resume native"}
-
-    monkeypatch.setattr("fire_engine.orca_history._terminal_startup", plan)
     request = {"operation": "invoke", "action": "history.resumeInTerminal",
                "target": {"home": "orca", "kind": "vaultRecord", "id": "v"},
                "arguments": {"workspace": "folder:displayed"}}

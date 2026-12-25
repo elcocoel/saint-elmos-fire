@@ -2,16 +2,15 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 import uuid
-from pathlib import Path, PurePath
+from pathlib import PurePath
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from fire_engine import desktop_platform, handoff, orca_live, orca_world, orca_world_admin
+from fire_engine import handoff, orca_world, orca_world_admin
 from fire_engine.connected_updates import PROGRAM_APPS, delegated_environment
 from fire_engine.chat_lifecycle import LifecycleRefused
 from fire_engine.orca_chat import OrcaCallError, client_operation_id, payload_fingerprint
@@ -98,65 +97,81 @@ async def _resume(rpc, row: dict, workspace: dict) -> dict:
     return {"sessionId": chat, "worktreeId": workspace["id"]}
 
 
-async def _terminal_startup(row: dict, settings: dict) -> dict:
-    install = await asyncio.to_thread(orca_live.find_orca)
-    if isinstance(install, str):
-        raise OrcaUnavailable("Orca's terminal resume planner is unavailable.")
-    planner = Path(__file__).with_name("orca_terminal_startup.cjs")
-    session = {key: row.get(key) for key in ("agent", "sessionId", "cwd", "filePath", "codexHome")}
+#: What Orca answers when it won't resume a session by its id: an Orca without the call, an agent it can't resume, or a
+#: host it leaves to its older way. Each comes before Orca starts anything.
+NOT_BY_ID = frozenset({"method_not_found", "invalid_argument", "agent_session_legacy_required",
+                       "agent_session_identity_required"})
+#: Agents whose session needs more than its id: a data folder of its own, or a transcript to read. Orca's history has
+#: that in the session's own line.
+BY_ITS_LINE = frozenset({"antigravity", "dsh", "kiro"})
+
+
+def _provider_session(row: dict) -> dict:
+    """The session as Orca names an agent's own one."""
+    return {"key": "conversation_id" if row["agent"] == "cursor" else "session_id", "id": row["sessionId"]}
+
+
+async def _resume_by_id(rpc, row: dict, workspace: dict) -> str | None:
+    """The session's terminal as Orca itself resumes one (``terminal.ensureAgentSession``, as its plugins' agent.resume):
+    Orca plans the line from the user's own launch settings, and a session that already runs in a terminal is that
+    terminal. None when Orca doesn't resume this one so, with nothing started. It opens in the workspace's folder."""
+    agent = row["agent"]
+    if agent in BY_ITS_LINE:
+        return None
     try:
-        process = await asyncio.create_subprocess_exec(
-            str(install.binary), str(planner), str(install.shared),
-            env={**os.environ, "ELECTRON_RUN_AS_NODE": "1"},
-            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
-        )
-        try:
-            output, _ = await asyncio.wait_for(
-                process.communicate(json.dumps({"session": session, "settings": settings,
-                                            "platform": desktop_platform.node_platform()}).encode()), timeout=8,
-            )
-        finally:
-            if process.returncode is None:
-                process.kill()
-                await process.wait()
-        plan = json.loads(output) if process.returncode == 0 else None
-        if not isinstance(plan, dict) or not plan.get("command"):
-            raise ValueError("Missing resume command")
-        return plan
-    except (OSError, ValueError, TimeoutError) as exc:
-        raise OrcaUnavailable("Orca could not plan this terminal resume.") from exc
+        result, _ = await orca_world.call(rpc, "terminal.ensureAgentSession", {
+            "kind": "explicit", "worktree": _selector(workspace), "agent": agent,
+            "providerSession": {**_provider_session(row), "transcriptPath": row["filePath"]},
+            **({"ompResumeFilePath": row["filePath"]} if agent == "omp" else {}),
+            "presentation": "background",
+        }, timeout=35, writes=True)
+    except orca_world.CallFailed as exc:
+        if exc.home_code in NOT_BY_ID or str(exc) in NOT_BY_ID:
+            return None
+        raise
+    return (result.get("terminal") or {}).get("handle")
+
+
+async def _resume_by_line(rpc, row: dict, workspace: dict) -> str | None:
+    """The session's terminal from the resume line Orca's history gives with it, in the session's own folder. The line is
+    the agent's plain one, without the user's launch settings."""
+    line = row.get("resumeCommand")
+    if not line:
+        raise LifecycleRefused("Orca has no way to resume this session in a terminal.")
+    if row["agent"] == "codex":
+        line += " -c check_for_update_on_startup=false"
+    try:
+        update_env = delegated_environment(PROGRAM_APPS.get(row["agent"]), os.environ)
+    except (OSError, ValueError):
+        raise LifecycleRefused("Fire could not prepare the app update controls.") from None
+    result, _ = await orca_world.call(rpc, "session.tabs.createTerminal", {
+        "worktree": _selector(workspace), "command": line,
+        **({"cwd": row["cwd"]} if row.get("cwd") else {}),
+        **({"env": update_env} if update_env else {}),
+        # A session of the user's own Codex folder: not the one Orca gives its terminals.
+        **({"envToDelete": ["CODEX_HOME", "ORCA_CODEX_HOME"]} if row["agent"] == "codex" else {}),
+        "launchAgent": row["agent"],
+        **({"resumeProviderSession": _provider_session(row)} if row["agent"] != "antigravity" else {}),
+        "startupCommandDelivery": "fast",
+        "activate": False, "select": True, "navigation": "caller",
+    }, timeout=35, writes=True)
+    return (result.get("tab") or {}).get("terminal")
 
 
 async def _resume_terminal(rpc, row: dict, workspace: dict) -> dict:
     if (row.get("structuredSession") or row.get("codexHome") or row.get("accountHome")
             or not row.get("sessionId") or not row.get("filePath") or not row.get("messageCount")):
         raise LifecycleRefused("This saved session cannot be resumed in a terminal.")
-    (prepared, _), (launch, _) = await asyncio.gather(
-        orca_world.call(rpc, "aiVault.prepareSessionResume", {
-            "agent": row["agent"], "sessionId": row["sessionId"], "filePath": row["filePath"], "codexHome": None,
-        }, timeout=25, writes=True),
-        orca_world.call(rpc, "settings.getAgentLaunch", {}),
-    )
+    prepared, _ = await orca_world.call(rpc, "aiVault.prepareSessionResume", {
+        "agent": row["agent"], "sessionId": row["sessionId"], "filePath": row["filePath"], "codexHome": None,
+    }, timeout=25, writes=True)
     if not isinstance(prepared.get("useRealCodexHome"), bool) or prepared.get("substituteCodexHome"):
         raise LifecycleRefused("Orca could not prepare this saved session on the local host.")
-    startup = await _terminal_startup(row, launch.get("settings") or {})
-    config = startup.get("launchConfig")
-    provider = startup.get("providerSession")
-    try:
-        update_env = delegated_environment(PROGRAM_APPS.get(row["agent"]), os.environ)
-    except (OSError, ValueError):
-        raise LifecycleRefused("Fire could not prepare the app update controls.") from None
-    env = {**startup.get("env", {}), **update_env}
-    result, _ = await orca_world.call(rpc, "session.tabs.createTerminal", {
-        "worktree": _selector(workspace), "command": startup["command"],
-        **{key: startup[key] for key in ("cwd", "envToDelete") if startup.get(key)},
-        **({"env": env} if env else {}),
-        "startupCommandDelivery": "fast",
-        **({"launchConfig": config, "launchAgent": row["agent"]} if config else {}),
-        **({"resumeProviderSession": provider} if provider else {}),
-        "activate": False, "select": True, "navigation": "caller",
-    }, timeout=35, writes=True)
-    handle = (result.get("tab") or {}).get("terminal")
+    handle = None
+    if not row.get("cwd") or PurePath(row["cwd"]) == PurePath(workspace["path"]):
+        handle = await _resume_by_id(rpc, row, workspace)
+    if handle is None:
+        handle = await _resume_by_line(rpc, row, workspace)
     if not isinstance(handle, str) or not handle:
         raise LifecycleRefused("Orca did not publish a terminal for the saved session.")
     return {"terminal": handle, "workspace": workspace["id"]}

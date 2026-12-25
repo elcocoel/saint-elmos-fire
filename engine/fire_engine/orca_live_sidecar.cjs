@@ -201,6 +201,12 @@ const ownerReads = new Set(['bots.items.owner.list'])
 const PERSON_WRITES = new Set([
   'orchestration.workerDockStop', 'orchestration.workerDockAcknowledge', 'orchestration.approvalAnswer'
 ])
+// The same for a chat (structured-agent-session-prompt-response.ts): an answer to an approval or a question, and the
+// permission mode, no other setting. Orca takes these from any paired window, so they go as they are, with nothing said
+// about orchestration.
+const PERSON_CHAT_WRITES = new Set(['agentSession.respondToApproval', 'agentSession.respondToQuestion'])
+const personChatWrite = ({ method, params }) =>
+  PERSON_CHAT_WRITES.has(method) || (method === 'agentSession.setOption' && params?.key === 'permissionMode')
 const PERSON_WRITES_UNAVAILABLE = {
   ok: false, error: { code: 'person_writes_unavailable', message: 'This Orca does not take these from Fire.' }
 }
@@ -476,7 +482,10 @@ process.stdin.on('data', (chunk) => {
       }
       if (msg.op === 'personWrite' && typeof msg.id === 'string') {
         const reply = frame => emit(frame ? { t: 'personWrite', id: msg.id, frame } : { t: 'personWrite', id: msg.id })
-        if (!PERSON_WRITES.has(msg.method) || !got.person) {
+        if (personChatWrite(msg)) {
+          got.sendRemoteRuntimeRequest(connection, msg.method, msg.params, REQUEST_TIMEOUT_MS, undefined, undefined,
+            capabilities).then(reply, () => reply())
+        } else if (!PERSON_WRITES.has(msg.method) || !got.person) {
           reply(PERSON_WRITES_UNAVAILABLE)
         } else {
           got.sendRemoteRuntimeRequest(connection, msg.method, msg.params, REQUEST_TIMEOUT_MS,

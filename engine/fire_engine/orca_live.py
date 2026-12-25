@@ -802,6 +802,10 @@ def _affects_file(change: dict, path: str) -> bool:
     return False
 
 
+class NotPaired(OrcaUnavailable):
+    """Fire's paired connection to Orca is down, so the call was not sent."""
+
+
 class OrcaLive:
     """One per engine: the sidecar process, the state it feeds, the pages listening and the chats they have on screen."""
 
@@ -926,10 +930,11 @@ class OrcaLive:
             self._owner_calls.pop(request_id, None)
 
     async def person_write(self, method: str, params: dict) -> dict:
-        """A worker dock's Stop or Clear, or a worker's approval answer, as the person on Fire's paired window (the
-        sidecar's ``personWrite``: Orca takes these only from a person). Callers pass only the user's own press."""
+        """A worker dock's Stop or Clear, a worker's approval answer, or in a chat an approval's or a question's answer
+        and the permission mode, as the person on Fire's paired window (the sidecar's ``personWrite``: Orca takes these
+        only from a person). Callers pass only the user's own press. ``NotPaired``: nothing was sent."""
         if not self.connected or self.proc is None:
-            raise OrcaUnavailable("Orca's paired client is not connected.")
+            raise NotPaired("Orca's paired client is not connected.")
         request_id = str(uuid.uuid4())
         pending = self._person_writes[request_id] = asyncio.get_running_loop().create_future()
         self._send({"op": "personWrite", "id": request_id, "method": method, "params": params})

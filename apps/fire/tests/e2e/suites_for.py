@@ -117,6 +117,7 @@ SUITES: dict[str, Suite] = {
     "orca-screens": Suite("apps/fire/tests/e2e/test_orca_screens.py", "Orca's Tasks, Artifacts, Skills, Automations and Agent dashboard: each opened from its place, everything it does, left each way, reloaded; wide, narrow and as a phone (made-up Orca data, no Orca, no tokens)"),
     "strips": Suite("apps/fire/tests/e2e/test_strips.py", "every app's window, and an app with forty pages: the logos in one place and whole, also in a low window; every page opens from its strip or from Settings, and in Settings' search; wide, low, narrow and as a phone (made-up apps, no tokens)"),
     "chat-history": Suite("apps/fire/tests/e2e/test_chat_history.py", "a scratch Orca: Settings › Orca › Agents' chat history row and its writes, the large-history notice, a real Free up space answered by Orca, every agent press refused"),
+    "orca-person-writes": Suite("apps/fire/tests/e2e/test_orca_person_writes.py", "what Orca takes only from a person, through the engine's routes on a scratch Orca's Codex chats: an approval allowed and denied, a question answered by choice and in words, an answer Orca refuses, the permission mode, every one of them refused to an agent; a saved session resumed in a terminal in its own folder"),
     "account-switch": Suite("apps/fire/tests/e2e/test_account_switch.py", "Orca's switching line on a scratch Orca's Codex chat whose turn hits Codex's usage limit: its bar and limit row as before; while Orca's status holds the turn for another saved account (stood in on the page's stream socket: a scratch Orca has no saved accounts), Orca's line in its place, no bar, no limit row, no continue row; a hold on another turn changes nothing; the turn as before once the hold ends"),
     "worker-chip": Suite("apps/fire/tests/e2e/test_worker_chip.py", "the worker chip and the workers' prompts on a scratch Orca's coordinator: workers in every state, two background commands, the chip, its rows and the approval card equal to Orca 1.4.309's own code; an agent's press of Allow, Clear or Stop refused with nothing sent; the user's Deny, Clear and Stop reach Orca (its own new scratch Orca chat each run)"),
 }
@@ -584,6 +585,12 @@ CHAT_HISTORY_CODE = ("apps/fire/tests/e2e/*chat_history*", "packages/orca-chat/s
                      "engine/fire_engine/orca_chat_history.py", "packages/side-pane/src/SettingsFormView.tsx")
 
 
+#: The orca-person-writes suite runs for a change to how the user's answers, permission mode and terminal resumes reach Orca.
+ORCA_PERSON_WRITES_CODE = ("apps/fire/tests/e2e/test_orca_person_writes.py", "engine/fire_engine/orca_chat.py",
+                           "engine/fire_engine/orca_requests.py", "engine/fire_engine/orca_live.py",
+                           "engine/fire_engine/orca_live_sidecar.cjs", "engine/fire_engine/orca_history.py")
+
+
 #: The orca-screens suite runs for a change to a page over the chats, the forms it is made of, or what they ask of Orca.
 ORCA_SCREENS_CODE = ("apps/fire/tests/e2e/*orca_screens*", "tools/orca-parity/fire_engine.py", "tools/orca-parity/make_worlds.ts",
                      "packages/side-pane/src/SectionPage.tsx", "packages/side-pane/src/section-page.css", "packages/side-pane/src/leave-page.ts",
@@ -869,6 +876,9 @@ def plan(files: list[str], *, everything: bool = False) -> Plan:
         if _chat_histories(path) and "chat-history" not in picked.suites:
             take({"chat-history": ()})
             picked.reasons.append(f"{path}: Orca's chat history row and notice (its reads, its writes, Free up space)")
+        if path in ORCA_PERSON_WRITES_CODE and "orca-person-writes" not in picked.suites:
+            take({"orca-person-writes": ()})
+            picked.reasons.append(f"{path}: the answers, permission mode and terminal resumes Orca takes from the user")
         if _agent_switches(path) and "agent-switch" not in picked.suites:
             take({"agent-switch": ()})
             picked.reasons.append(f"{path}: the agent switch (its lifted rules, the popover, the pick and its sends)")
