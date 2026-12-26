@@ -1,0 +1,84 @@
+# How fast the public Fire is on GitHub's free Intel and AMD machines (tools/speed-check/README.md). It starts only when
+# the branch `speed-check` is pushed, reads with its token and publishes nothing: the numbers are in the log and on the
+# run's own page. A walk is a measurement, not a guard: its job ends green, and a fault is a line on that page.
+name: Speed check
+run-name: Fire's speed on Intel and AMD, ${{ github.sha }}
+
+on:
+  push:
+    branches: [speed-check]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: speed-check
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  speed:
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 140
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Windows
+            runner: windows-2025
+            file: Fire-Setup-x64.exe
+          - system: Linux
+            runner: ubuntu-24.04
+            file: fire-desktop_0.2.8_amd64.deb
+    env:
+      FIRE_RELEASE: v0.2.107
+      FIRE_VERSION: c6a3f00bc9d5bd0a8a8126f90ed45a3dd343d974
+      FIRE_FILE: ${{ matrix.file }}
+    steps:
+      - name: The walk's own files
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: |
+            tools/speed-check
+            engine/fire_engine/boxes/samples
+      - name: What presses Fire's buttons (no browser, no scripts)
+        id: driver
+        continue-on-error: true
+        timeout-minutes: 5
+        run: npm ci --prefix tools/speed-check --ignore-scripts --no-audit --no-fund
+      - name: A made-up screen
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb openbox dbus-x11 >/dev/null
+      # It ends by itself after 110 minutes at the latest; the limits behind it are for a walk that can't.
+      - name: Install, open and speak to Fire
+        id: walk
+        continue-on-error: true
+        timeout-minutes: 120
+        env:
+          SPEED_MINUTES: '110'
+          SPEED_OUT: ${{ runner.temp }}/speed
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            export XDG_RUNTIME_DIR="$RUNNER_TEMP/person"; mkdir -m 700 -p "$XDG_RUNTIME_DIR"
+            xvfb-run -a -s "-screen 0 1366x768x24" dbus-run-session -- bash -c 'openbox & exec node tools/speed-check/walk.mjs'
+          else
+            node tools/speed-check/walk.mjs
+          fi
+      - name: The numbers
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          NAME: ${{ matrix.system }}
+        run: node tools/speed-check/table.mjs "$RUNNER_TEMP/speed/results.json" "$NAME" | tee -a "$GITHUB_STEP_SUMMARY"
