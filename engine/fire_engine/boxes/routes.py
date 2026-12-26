@@ -103,6 +103,10 @@ def _carry_on(manager: Downloads) -> None:
             logger.exception("voice boxes: this install's boxes couldn't be read")
             return
         try:
+            manager.top_up_core()
+        except Exception:  # noqa: BLE001 - never the engine's start
+            logger.exception("voice boxes: the files every voice needs couldn't be brought back")
+        try:
             manager.top_up_libraries()
         except Exception:  # noqa: BLE001 - never the engine's start
             logger.exception("voice boxes: the libraries' top-up couldn't start")

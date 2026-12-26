@@ -33,6 +33,7 @@ from fire_engine.boxes.layout import Layout
 from fire_engine.platform_data import PlatformGap
 
 ADOPT_FAILED = "{}.adopt-failed.json"
+MENDED = "{}.mended.json"
 RESYNC_FAILED = "{}.resync-failed.json"
 RESTORE = "{}.restore.json"
 
@@ -99,6 +100,28 @@ def adopt_failed(layout: Layout, recipe: rc.Recipe) -> bool:
         return json.loads(adopt_failed_path(layout, recipe.id).read_text()).get("recipe") == recipe.digest
     except (OSError, ValueError):
         return False
+
+
+def _mended_path(layout: Layout, box_id: str) -> Path:
+    return layout.receipts / MENDED.format(box_id)
+
+
+def mended(layout: Layout, recipe: rc.Recipe) -> set[str]:
+    """The box's files that were found damaged and fetched again by themselves before, over every start of Fire. Each
+    one only once for a recipe: a disk or a source that keeps damaging it never downloads in a circle."""
+    try:
+        body = json.loads(_mended_path(layout, recipe.id).read_text())
+        return set(body["files"]) if body["recipe"] == recipe.digest else set()
+    except FileNotFoundError:
+        return set()
+    except (OSError, ValueError, KeyError, TypeError):  # the mark itself is damaged: what it held isn't known
+        return {rc.name(f) for f in recipe.files}
+
+
+def mark_mended(layout: Layout, recipe: rc.Recipe, files: list[str]) -> None:
+    _write_json(_mended_path(layout, recipe.id), {
+        "recipe": recipe.digest, "files": sorted({*mended(layout, recipe), *files}),
+        "at": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
 
 
 def resync_failed_path(layout: Layout, venv: str) -> Path:

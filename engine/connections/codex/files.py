@@ -207,9 +207,9 @@ class Files:
         except find_text.SearchFailed as exc:raise RpcError(INVALID_PARAMS,str(exc)) from None
     async def git(self,chat,*args):
         env={**os.environ,'GIT_OPTIONAL_LOCKS':'0'}
-        from fire_engine.desktop_platform import for_system
-        exe=for_system(mac='/usr/bin/git',windows='git',linux='git')
+        from fire_engine.desktop_platform import git_program
         try:
+            exe=await asyncio.to_thread(git_program)
             p=await asyncio.create_subprocess_exec(
                 exe,'-C',str(chat.folder),*args,
                 stdout=-1,stderr=-1,env=env,

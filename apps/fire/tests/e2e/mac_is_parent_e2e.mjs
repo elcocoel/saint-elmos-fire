@@ -5,7 +5,7 @@ import { launchBrowser } from '../../../../tools/test-browser.mjs';
 // Who takes from whom: the Mac from nobody, a paired iPad from the Mac, a paired iPhone from the Mac or the iPad,
 // whichever was used last; nothing from the iPhone. Driven by test_mac_is_parent.py on a scratch Orca world, the devices'
 // pages through the real phone door, each with its own paired token.
-//   node mac_is_parent_e2e.mjs <shots>   (stdin: {mac, door, tokens: {ipad, iphone}, side: [three side chats of the bot Scout]})
+//   node mac_is_parent_e2e.mjs <shots>   (stdin: {mac, app, limited, door, tokens: {ipad, iphone}, side: [three side chats of the bot Scout]})
 //   MAC_IS_PARENT_ENGINE=webkit: in WebKit
 // Checks:
 //   - chats closed on the Mac are not on the iPad when it opens with the Mac's groups;
@@ -14,13 +14,16 @@ import { launchBrowser } from '../../../../tools/test-browser.mjs';
 //   - a chat closed on the Mac while the iPad is away is closed on the iPad on its return, with the Mac's groups;
 //   - the iPhone opens on the iPad's chats, closed chats and chat in front after the iPad was used last, and on the
 //     Mac's after the Mac was; a chat that works and an app that is open are no use; it keeps its own chat otherwise;
-//   - what the iPhone opens and closes changes neither the Mac nor the iPad, and the iPad never takes from it.
+//   - what the iPhone opens and closes changes neither the Mac nor the iPad, and the iPad never takes from it;
+//   - another app on the Mac (its own door) opens on the Mac's groups and closed chats, follows nothing while it is open,
+//     keeps what was arranged there when the user leaves and comes back, takes the Mac's state again when it opens again, and what it closes or brings back stays there;
+//   - an app limited to its own folder takes the closed chats and keeps its own panes.
 const require = createRequire(new URL('../../../../package.json', import.meta.url));
 const { chromium, webkit } = require('playwright-core');
 
 const shots = process.argv[2] ?? '.gate/mac-is-parent-e2e/shots';
 fs.mkdirSync(shots, { recursive: true });
-const { mac: macUrl, door: doorUrl, tokens, side } = JSON.parse(fs.readFileSync(0, 'utf8'));
+const { mac: macUrl, app: appUrl, limited: limitedUrl, door: doorUrl, tokens, side } = JSON.parse(fs.readFileSync(0, 'utf8'));
 const [kept, closed1, closed2] = side;
 
 const results = [];
@@ -206,6 +209,67 @@ try {
   await away(iphone, async () => {});
   check('on its return it is on the iPad\'s', await shows((await scout(ipad))[0]) && Object.keys(await groups(iphone)).sort().join() === 'Scout,main', await front());
   await iphone.screenshot({ path: path.join(shots, '8-iphone-back.png') });
+  // ── another app on the Mac ──
+  const app = await open(await context({ viewport: { width: 1680, height: 950 } }), appUrl);
+  const tell = (page, id, what) => page.evaluate(async ([chat, act]) => (await fetch(`/api/chats/${chat}/${act}`, { method: 'POST',
+    headers: { 'Content-Type': 'application/json' }, body: '{}' })).ok, [id, what]);
+  const appHas = (id) => async () => (await scout(app)).includes(id);
+  const appHasNot = (id) => async () => (await scout(app)).length > 0 && !(await scout(app)).includes(id);
+  await app.locator('[data-window-group]').nth(2).waitFor({ timeout: 60000 });
+  await aChatWorks(app);
+  check('another app opens on the Mac\'s groups and closed chats', JSON.stringify(await groups(app)) === JSON.stringify(await groups(mac))
+    && await closedOn(app) === await closedOn(mac), says(await scout(app)));
+  await app.screenshot({ path: path.join(shots, '9-app-opened.png') });
+  check('the Mac closes a chat', await closeTab(mac, kept), says(await scout(mac)));
+  await aChatWorks(mac);
+  check('the app, open, keeps it', await appHas(kept)(), says(await scout(app)));
+  await app.reload();
+  check('opened again, it has it closed', await until(appHasNot(kept), 30000), says(await scout(app)));
+  await aChatWorks(app);
+  check('and a chat at work does not bring it back', await appHasNot(kept)(), says(await scout(app)));
+  await tell(mac, kept, 'show');
+  await mac.waitForTimeout(3000);
+  check('brought back on the Mac, the app, open, does not follow', await appHasNot(kept)(), says(await scout(app)));
+  await app.reload();
+  check('opened again, the app has it open', await until(appHas(kept), 30000), says(await scout(app)));
+  await app.waitForTimeout(3000);
+  const macKeeps = async () => JSON.stringify([await layout(mac), await groups(mac), (await hidden(mac)).hidden.map((chat) => [chat.sessionId, chat.hiddenAt])]);
+  const macKept = await macKeeps();
+  check('the app closes a chat', await closeTab(app, kept), says(await scout(app)));
+  await tell(app, closed1, 'show');
+  await app.waitForTimeout(3000);
+  check('what it closes and brings back changes nothing on the Mac', await macKeeps() === macKept);
+  await app.reload();
+  await until(async () => (await scout(app)).length > 0, 30000);
+  await aChatWorks(app);
+  check('opened again with the Mac unchanged, the app keeps its own', await appHasNot(kept)() && !(await closedOn(app)).includes(closed1), says(await scout(app)));
+  await app.screenshot({ path: path.join(shots, '10-app-own.png') });
+
+  // Arranged by hand, left, returned to after the Mac's panes changed; then opened again.
+  await app.getByRole('button', { name: 'Move voice-lab back' }).click();
+  await until(async () => !('voice-lab' in await groups(app)));
+  const arranged = JSON.stringify(await groups(app));
+  await away(app, async () => {
+    await mac.getByRole('button', { name: 'Move main back' }).click();
+    await until(async () => !('main' in await groups(mac)));
+    await mac.waitForTimeout(3000);
+  });
+  await app.waitForTimeout(3000);
+  check('left and returned to after the Mac\'s panes changed, the app keeps its arrangement', JSON.stringify(await groups(app)) === arranged, Object.keys(await groups(app)).join());
+  await app.reload();
+  check('opened again, it has the Mac\'s', await until(async () => JSON.stringify(await groups(app)) === JSON.stringify(await groups(mac)), 30000), Object.keys(await groups(app)).join());
+
+  // An app limited to its own folder.
+  const limitedContext = await context({ viewport: { width: 1680, height: 950 } });
+  const own = JSON.stringify({ layout: { type: 'leaf', groupId: 'g1' }, focusedGroupId: 'g1',
+    groups: { g1: { id: 'g1', activeTabId: main, tabOrder: [main], recentTabIds: [main] } } });
+  await limitedContext.addInitScript((text) => { if (!localStorage.getItem('fire.split-layout')) localStorage.setItem('fire.split-layout', text); }, own);
+  const limited = await open(limitedContext, limitedUrl);
+  await limited.locator(`[data-tab-id="${main}"]`).waitFor({ timeout: 60000 });
+  await limited.waitForTimeout(3000);
+  const limitedTabs = Object.values(await groups(limited)).flat();
+  check('an app limited to its folder keeps its own panes', limitedTabs.join() === main, limitedTabs.map(named).join());
+  check('and has the Mac\'s closed chats', await closedOn(limited) === await closedOn(mac) && !!(await closedOn(mac)));
   check('no page error', errors.length === 0, errors.join(' | '));
 } finally {
   await browser.close();

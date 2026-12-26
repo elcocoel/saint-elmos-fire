@@ -7,6 +7,7 @@ import stat
 import subprocess
 
 from fire_engine.cli_launch import launch
+from fire_engine.desktop_platform import git_program
 
 MAX_FILE = 1024 * 1024
 KINDS = {"A": "added", "C": "copied", "D": "deleted", "M": "modified", "R": "renamed",
@@ -14,7 +15,7 @@ KINDS = {"A": "added", "C": "copied", "D": "deleted", "M": "modified", "R": "ren
 
 
 def _git(folder, *args):
-    command, env = launch(["git", "-C", str(folder), "--literal-pathspecs", *args])
+    command, env = launch([git_program(), "-C", str(folder), "--literal-pathspecs", *args])
     env["GIT_OPTIONAL_LOCKS"] = "0"
     return subprocess.run(command, env=env, capture_output=True, timeout=5, check=True).stdout
 

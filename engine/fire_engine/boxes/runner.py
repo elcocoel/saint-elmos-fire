@@ -237,7 +237,7 @@ def plan(layout: Layout, recipe: rc.Recipe, *, adopt: bool) -> Plan:
             continue  # a part never stops the box: an adoption leaves it to ``top_up_parts``
         elif adopt:
             raise BoxError(f"{rc.name(f)} isn't on this computer")
-        elif path.exists() or path.is_symlink():
+        elif (path.exists() or path.is_symlink()) and not layout.owns(path):
             # Someone else's file at this place (other bytes): never replaced, and nothing is downloaded for nothing.
             raise BoxError(f"{path} is already on this computer with other bytes; left as it is")
         else:
@@ -270,7 +270,7 @@ def _check_refs(layout: Layout, recipe: rc.Recipe) -> None:
             found = ref.read_text().strip()
         except OSError:
             continue
-        if found != rev:
+        if found != rev and not layout.owns(ref):  # in Fire's own cache it is an older Fire's: moved on when placed
             raise BoxError(f"this computer's Hugging Face cache points {repo} at another revision ({found[:10]}); "
                            "left as it is")
 
@@ -357,6 +357,11 @@ def install(recipe: rc.Recipe, layout: Layout, *, adopt: bool = False, abort: Ab
         report("verifying", done, total)
         path = rc.target(layout, f)
         if sha256_of(path, abort) != f["sha256"]:
+            if not adopt and layout.owns(path):  # Fire's own copy, damaged: fetched again (what is staged stays)
+                log(f"{rc.name(f)} is damaged; fetching it again")
+                path.unlink()
+                return install(recipe, layout, abort=abort, opener=opener, uv=uv, check=check, report=report, log=log,
+                               background=background)
             raise BoxError(f"{path} on this computer doesn't match the recipe's hash; left as it is")
         done += f["size"]
     report("verifying", done, total)
@@ -371,7 +376,7 @@ def install(recipe: rc.Recipe, layout: Layout, *, adopt: bool = False, abort: Ab
         placed.append(str(dest))
     for repo, rev in rc.hf_refs(recipe).items():
         ref = rc.repo_dir(layout, repo) / "refs" / "main"
-        if not ref.exists():
+        if not ref.exists() or layout.owns(ref):
             ref.parent.mkdir(parents=True, exist_ok=True)
             ref.write_text(rev)
 
@@ -522,6 +527,8 @@ class Downloads:
     def start(self, box_id: str) -> dict:
         """Start a box's download, queue it, or join the one in flight. KeyError for an unknown box; BoxLocked, with its
         one line, for a box this machine can't start (nothing is fetched)."""
+        if box_id != tiers.data()["core"]:
+            self._core_back()  # no voice starts without it, and no Download on screen is its own
         try:
             recipe = rc.load(box_id)
         except PlatformGap as gap:  # this platform has no such box: nothing downloads, and the row says why
@@ -586,6 +593,27 @@ class Downloads:
             tiers.write(layout, {"state": "skipped", "at": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
             return False
         return True
+
+    def _core_back(self, *, by_itself: bool = False) -> bool:
+        """The box every voice needs was installed and a file of it is gone or cut short: started again. ``by_itself``:
+        each file once for a recipe, so a disk that keeps losing it never downloads in a circle."""
+        layout, core = self.layout(), tiers.data()["core"]
+        if receipts.read(layout, core) is None:
+            return False  # never installed: the first launch brings it
+        recipe = rc.load(core)
+        gone = set(receipts.missing_files(layout, recipe))
+        if not gone:
+            return False
+        if by_itself:
+            names = [rc.name(f) for f in recipe.files if rc.target(layout, f) in gone]
+            if set(names) <= receipts.mended(layout, recipe):
+                return False
+            receipts.mark_mended(layout, recipe, names)
+        self.start(core)
+        return True
+
+    def top_up_core(self) -> bool:
+        return self._core_back(by_itself=True)
 
     def carry_on(self) -> list[str]:
         """What isn't here yet of the first boxes a press began, started again (a relaunch)."""

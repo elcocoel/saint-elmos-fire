@@ -60,6 +60,7 @@ class FakeParakeet:
         self.parakeet_capi_free_string = Entry(lambda pointer: self.freed.append(pointer))
         self.parakeet_capi_transcribe_path_lang = Entry(lambda context, path, decoder, lang: result())
         self.parakeet_capi_transcribe_pcm_lang = Entry(pcm)
+        self.parakeet_capi_set_concurrency = Entry(lambda context, helpers, threads: helpers)
 
 
 @pytest.fixture
@@ -228,3 +229,29 @@ def test_the_pcm_abi_declared_on_windows_is_the_exported_one(monkeypatch, speech
 def test_only_windows_switches(speech):
     from fire_engine.desktop_platform import ansi_native_paths
     assert speech.Unified.windows is ansi_native_paths()  # the platform layer's answer (Windows' narrow fopen)
+
+
+def machine(monkeypatch, speech, cores, processors):
+    from fire_engine import desktop_platform
+    monkeypatch.setattr(speech.os, "cpu_count", lambda: processors)
+    monkeypatch.setattr(desktop_platform, "physical_cores", lambda: cores)
+
+
+@pytest.mark.parametrize("cores, processors, threads", [
+    (1, 1, 1), (1, 2, 1), (2, 2, 1),
+    (2, 4, 2),  # most small laptops
+    (4, 4, 3), (None, 4, 2), (None, None, 1)])
+def test_a_small_machine_keeps_a_processor_for_everything_else(monkeypatch, tmp_path, speech, cores, processors, threads):
+    """The library's four threads spin while they wait: on two cores nothing else ran, and the check never ended."""
+    machine(monkeypatch, speech, cores, processors)
+    lib = install(monkeypatch, speech, windows=False)
+    worker(speech)
+    assert lib.parakeet_capi_set_concurrency.calls == [(0xC0FFEE, 2, threads)]
+
+
+@pytest.mark.parametrize("cores, processors", [(4, 8), (6, 12), (8, 8), (None, 16)])
+def test_a_larger_machine_listens_as_it_did(monkeypatch, tmp_path, speech, cores, processors):
+    machine(monkeypatch, speech, cores, processors)
+    lib = install(monkeypatch, speech, windows=False)
+    worker(speech)
+    assert lib.parakeet_capi_set_concurrency.calls == []

@@ -1253,6 +1253,7 @@ class ChatLane:
 
     async def _poll_loop(self) -> None:
         unreachable = False
+        refused: str | None = None
         while True:
             self._wake.clear()
             sel = self._sel
@@ -1291,12 +1292,19 @@ class ChatLane:
                     self._emit(LaneNotice("error", UNREACHABLE_TEXT))
                 await self._sleep(POLL_RETRY_S)
                 continue
+            except OrcaCallError as exc:  # refused in words (its app was disconnected): one line, not one every second
+                if refused != str(exc):
+                    refused = str(exc)
+                    logger.warning("lane: history read refused: %s", exc)
+                await self._sleep(POLL_RETRY_S)
+                continue
             except Exception:
                 logger.exception("lane: history read failed")
                 await self._sleep(POLL_RETRY_S)
                 continue
             self.reachable = True
             unreachable = False
+            refused = None
             if epoch == self._epoch and self._sel is sel and not sel.live and self._has_owner():
                 try:
                     if retold:

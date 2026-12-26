@@ -8,10 +8,9 @@ struct AccountPort {
     var origin: URL { URL(string: "http://127.0.0.1:\(number)")! }
 
     enum Failure: LocalizedError {
-        case invalid, busy(Int), exhausted
+        case busy(Int), exhausted
         var errorDescription: String? {
             switch self {
-            case .invalid: return "Fire could not read this account’s saved port."
             case .busy(let port): return "Another app is using Fire’s saved port \(port)."
             case .exhausted: return "Fire could not find a free port."
             }
@@ -23,6 +22,7 @@ struct AccountPort {
     }
 
     static func reserve(in directory: URL, uid: uid_t = getuid(),
+                        wait: TimeInterval = 6,
                         listenOn: (Int) throws -> FileHandle = bindLoopback) throws -> AccountPort {
         // Serialize first launches for one account while publishing its origin.
         let directoryFD = open(directory.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
@@ -31,15 +31,21 @@ struct AccountPort {
         guard flock(directoryFD, LOCK_EX) == 0 else { throw systemError() }
         let file = directory.appendingPathComponent("port")
         let saved: String?
-        do { saved = try String(contentsOf: file, encoding: .utf8) }
+        do { saved = String(data: try Data(contentsOf: file), encoding: .utf8) }
         catch CocoaError.fileReadNoSuchFile { saved = nil }
-        if let saved {
-            guard let number = Int(saved.trimmingCharacters(in: .newlines)), range.contains(number),
-                  saved == String(number) || saved == "\(number)\n" else {
-                throw Failure.invalid
+        // A damaged file (a full disk, a power cut) names no port: chosen again, as at the first launch.
+        if let saved, let number = Int(saved.trimmingCharacters(in: .newlines)), range.contains(number),
+           saved == String(number) || saved == "\(number)\n" {
+            // The engine of a Fire that was just forced to quit still holds it, for five seconds at most
+            // (fire_engine/__main__.py, watch_parent): waited for.
+            let until = Date().addingTimeInterval(wait)
+            while true {
+                do { return try AccountPort(number: number, socket: listenOn(number)) }
+                catch POSIXError.EADDRINUSE {
+                    guard Date() < until else { throw Failure.busy(number) }
+                    Thread.sleep(forTimeInterval: 0.1)
+                }
             }
-            do { return try AccountPort(number: number, socket: listenOn(number)) }
-            catch POSIXError.EADDRINUSE { throw Failure.busy(number) }
         }
         for number in first(for: uid)...range.upperBound {
             let socket: FileHandle

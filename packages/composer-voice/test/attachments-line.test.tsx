@@ -152,11 +152,11 @@ test('a phone that was locked: the send waiting for its photo does not give up a
   try {
     attach();
     let went: string | null = null;
-    const pressed = waitForPending(CHAT, 60);
+    const pressed = waitForPending(CHAT, 600);
     void pressed.then((wait) => { went = wait.state; });
     await moment(20);
     Date.now = () => clock() + 600_000; // ten minutes pass in the pocket, then its timers run
-    await moment(70);
+    await moment(700);
     assert.equal(went, null);
     release();
     assert.equal((await pressed).state, 'settled');

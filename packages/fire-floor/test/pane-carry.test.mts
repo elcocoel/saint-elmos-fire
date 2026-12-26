@@ -35,17 +35,19 @@ const layout = (tabs: string[]) => JSON.stringify({
 ipad.setItem('fire.split-layout', layout(['a1', 'a2', 'a3']));
 
 const { useSplitStore } = await import('../../transcript/src/orca/store/split-store.ts');
-const { TAKEN_KEY } = await import('../../transcript/src/orca/store/split-carry.ts');
+const { TAKEN_KEY, carryMacPanes, takesMac } = await import('../../transcript/src/orca/store/split-carry.ts');
 const { holdPage } = await import('../../ui/src/page-follow.ts');
 const { carryPanes, RETRY_MS } = await import('../src/pane-carry.ts');
 
 const tabs = () => Object.values(useSplitStore.getState().groups).flatMap((group) => group.tabOrder);
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 
+const openings: boolean[] = [];
 /** The engine, as the page reaches it: `answers` in turn (null: no answer in time), then the last one again. */
 function engine(...answers: Array<{ stamp: string; tabs: string[] } | null>) {
   let asked = 0;
-  const read = async () => {
+  const read = async (_ms: number, opening: boolean) => {
+    openings.push(opening);
     const at = answers[Math.min(asked++, answers.length - 1)];
     return at ? { mac: false, stamp: at.stamp, keys: { 'fire.split-layout': layout(at.tabs) } } : null;
   };
@@ -134,4 +136,19 @@ test('the engine did not hear it: the panes stay, and it asks again', async () =
   await flush();
   assert.deepEqual(tabs(), ['m6']);
   assert.ok(mac.asked() > 1);
+});
+
+test('the page says it is opening until it has taken once, and never on a later return', () => {
+  assert.deepEqual(openings.slice(0, 2), [true, true]);
+  assert.ok(openings.length > 2 && openings.slice(2).every((opening) => !opening));
+});
+
+test('an app limited to its own folder: the closed chats are taken, its panes stay', () => {
+  const mine = tabs();
+  const limited = { mac: false, panes: false, stamp: 's9', keys: {} };
+  assert.equal(carryMacPanes(limited, ipad), true);
+  assert.deepEqual(tabs(), mine);
+  assert.equal(ipad.getItem(TAKEN_KEY), 's9');
+  assert.equal(takesMac(limited, 's9'), false);
+  assert.equal(takesMac({ mac: false, stamp: 's10', keys: {} }, 's9'), false, 'no panes kept yet: nothing to take');
 });

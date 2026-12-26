@@ -95,6 +95,15 @@ async function send(values: Record<string, string | null>, keepalive = false): P
   }
 }
 
+/** A change the engine didn't keep stays this page's, to be sent again (the next change, the socket or the window back).
+ *  A full disk forgot a new theme at the next start. */
+function unsaved(values: Record<string, string | null>): void {
+  for (const [key, value] of Object.entries(values)) {
+    known.delete(key);
+    if (!pending.has(key)) pending.set(key, value);
+  }
+}
+
 /** Everything the engine holds now, in place (a device back from away, a gap in the changes). */
 async function catchUp(): Promise<void> {
   const now = await read();
@@ -151,11 +160,18 @@ function flush(leaving = false): void {
   learn(values, false);
   // Leaving (a reload, a closed tab): the change still goes, so the next page reads it from the engine.
   void send(values, leaving).then((answer) => {
+    if (!answer?.ok) unsaved(values);
     if (!answer?.ok || typeof answer.revision !== 'number') return;
     // Only this change since what this page last had: it is all in place already. Anything else: read it all.
     if (answer.revision === revision + 1) revision = answer.revision;
     else void catchUp();
   });
+}
+
+/** The engine, or this window, is back: what is still to be saved goes first; else what was missed comes in. */
+function resume(): void {
+  if (pending.size && loaded && !timer) flush();
+  else void catchUp();
 }
 
 let installed = false;
@@ -183,14 +199,14 @@ export function installSharedSettings(): void {
   // A change made just before the page goes away would otherwise wait for a timer that never fires.
   window.addEventListener('pagehide', () => { if (loaded && pending.size) flush(true); });
   onSurfaceEvent((frame) => {
-    if (frame.event === 'surface_ready') { void catchUp(); return; } // the socket is back: what was missed meanwhile
+    if (frame.event === 'surface_ready') { resume(); return; } // the socket is back: what was missed meanwhile
     if (frame.event !== 'shared_settings' || typeof frame.revision !== 'number') return;
     if (frame.revision <= revision) return; // already in place
     if (frame.writer === writer || frame.revision !== revision + 1) { void catchUp(); return; }
     revision = frame.revision;
     putInPlace((frame.values ?? {}) as Record<string, string | null>, false);
   });
-  const back = () => { if (document.visibilityState === 'visible') void catchUp(); };
+  const back = () => { if (document.visibilityState === 'visible') resume(); };
   window.addEventListener('focus', back);
   document.addEventListener('visibilitychange', back);
 }

@@ -8,25 +8,14 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 
-def reserve(data, uid):
-    data.mkdir(parents=True, exist_ok=True, mode=0o700)
-    path = data / "port"
-    try:
-        raw = path.read_bytes()
-    except FileNotFoundError:
-        raw = None
-    first = 18848 + (uid - 501 if 501 <= uid <= 600 else 0)
-    if raw is not None:
-        number = int(raw)
-        if not 18848 <= number <= 18999 or raw not in (str(number).encode(), f"{number}\n".encode()):
-            raise ValueError("Invalid saved account port")
-        numbers = [number]
-    else:
-        numbers = range(first, 19000)
-    for number in numbers:
+def bind(number, wait):
+    """The listener on ``number``. A taken port is tried again for ``wait`` seconds."""
+    until = time.monotonic() + wait
+    while True:
         sock = socket.socket()
         try:
             if os.name == "nt":
@@ -35,17 +24,51 @@ def reserve(data, uid):
                 sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             sock.bind(("127.0.0.1", number))
             sock.listen(128)
-            if raw is None:
-                temp = path.with_suffix(".new")
-                temp.write_bytes(f"{number}\n".encode())
-                temp.replace(path)
             return sock
         except OSError as error:
             sock.close()
+            if error.errno not in (errno.EADDRINUSE, 10048, 10013) or time.monotonic() >= until:
+                raise
+        time.sleep(0.1)
+
+
+def reserve(data, uid, wait=6):
+    """The account's listener. Its saved port may still be held by the engine of a Fire that was just forced to quit,
+    which stops within five seconds (fire_engine/__main__.py, ``watch_parent``): waited for, ``wait`` seconds."""
+    data.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = data / "port"
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        raw = None
+    first = 18848 + (uid - 501 if 501 <= uid <= 600 else 0)
+    if raw is not None:
+        # A damaged file (a full disk, a power cut) names no port: chosen again, as at the first launch.
+        number = int(raw) if raw.strip().isdigit() else 0
+        if not 18848 <= number <= 18999 or raw not in (str(number).encode(), f"{number}\n".encode()):
+            raw = None
+    if raw is not None:
+        numbers = [number]
+    else:
+        numbers = range(first, 19000)
+    for number in numbers:
+        try:
+            sock = bind(number, 0 if raw is None else wait)
+        except OSError as error:
             if error.errno not in (errno.EADDRINUSE, 10048, 10013):
                 raise
             if raw is not None:
                 raise RuntimeError(f"Another app is using Fire’s saved port {number}") from error
+            continue
+        if raw is None:
+            try:
+                temp = path.with_suffix(".new")
+                temp.write_bytes(f"{number}\n".encode())
+                temp.replace(path)
+            except OSError:
+                sock.close()
+                raise
+        return sock
     raise RuntimeError("No free Fire account port")
 
 

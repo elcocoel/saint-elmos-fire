@@ -5,6 +5,7 @@ from pathlib import Path, PureWindowsPath
 import queue
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -30,12 +31,23 @@ class Platform(unittest.TestCase):
                 self.assertGreaterEqual(port, 18927)
                 self.assertEqual((folder / "port").read_text(), f"{port}\n")
                 with self.assertRaisesRegex(RuntimeError, "saved port"):
-                    broker.reserve(folder, 501)
+                    broker.reserve(folder, 501, wait=0)
             with broker.reserve(folder, 501) as next_launch:
                 self.assertEqual(next_launch.getsockname()[1], port)
-            (folder / "port").write_text("1")
-            with self.assertRaises(ValueError):
-                broker.reserve(folder, 501)
+            for damaged in (b"", b"1", b"188", b"\0\0\0\0\0\0", b"18848\n18849\n", b"\xff"):
+                (folder / "port").write_bytes(damaged)
+                with broker.reserve(folder, 580) as healed:
+                    self.assertGreaterEqual(healed.getsockname()[1], 18927)
+                    self.assertEqual((folder / "port").read_text(), f"{healed.getsockname()[1]}\n")
+
+    def test_reopening_waits_for_the_engine_a_forced_quit_left(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            old = broker.reserve(folder, 580)
+            port = old.getsockname()[1]
+            threading.Timer(0.5, old.close).start()
+            with broker.reserve(folder, 580) as listener:
+                self.assertEqual(listener.getsockname()[1], port)
 
     def test_windows_launcher_paths(self):
         folder = PureWindowsPath("C:/Users/Zoë Sample/AppData/Local/Fire")

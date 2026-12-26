@@ -110,10 +110,12 @@ class ChatterboxSession(ChatterboxSpeaking, NewestAsrSession):
 def _warm_chatterbox(resources) -> chatterbox.ChatterboxTTS:
     tts = chatterbox.tts_for(resources)
     warm_status = getattr(resources, "warm_status", None)
+    from fire_engine.voice_engines import look_for_damage
 
     def note(status: str) -> None:
         if warm_status is not None:
             warm_status[chatterbox.SIBLING_KEY] = status
+        look_for_damage("chatterbox", status)
 
     tts.warm_in_background(on_status=note)
     return tts

@@ -104,6 +104,18 @@ def test_problems_masks_are_python_only_and_keep_their_meaning(monkeypatch, acce
     assert registry.problems("C:/scratch/homes") == ["C:/scratch/homes belongs to another account"]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="fake binding; the native test below covers Windows")
+@pytest.mark.parametrize("owner", ["S-1-5-32-544", "S-1-5-18"], ids=["Administrators", "SYSTEM"])
+def test_a_folder_an_administrators_program_made_is_the_users(monkeypatch, owner):
+    """Windows gives it to the Administrators group: with that refused, no app ever connected (0.2.106, seen on Windows:
+    "Codex hasn't connected.")."""
+    registry, _ = load(monkeypatch, owner=owner, aces=[((0, 0), FILE_ALL_ACCESS, USER)])
+    assert registry.problems("C:/scratch/homes") == []
+    assert registry.problems("C:/scratch/homes", write_only=True) == []
+    registry, _ = load(monkeypatch, owner=owner, aces=[((0, 0), FILE_ALL_ACCESS, "S-1-5-21-9-9-9-1002")])
+    assert registry.problems("C:/scratch/homes") == ["C:/scratch/homes grants access to another account"]
+
+
 @pytest.mark.skipif(os.name != "nt", reason="future check: runs only on Windows with pywin32 (not run on this host)")
 @pytest.mark.parametrize("folder", [True, False], ids=["folder", "file"])
 def test_native_protect_leaves_only_the_user_with_inheritance_blocked(tmp_path, folder):

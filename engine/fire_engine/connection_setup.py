@@ -6,6 +6,7 @@ import base64
 import contextlib
 import hashlib
 import json
+import logging
 import os
 import platform
 import re
@@ -16,6 +17,8 @@ import tempfile
 import time
 import urllib.request
 from pathlib import Path
+
+import yaml
 
 from connections.codex.native import RPC
 from fire_engine import desktop_platform as desktop
@@ -28,6 +31,8 @@ from fire_engine.connections import AVAILABLE, claude_roots, program_env, rescan
 from fire_engine.homes import said
 from fire_engine.homes.said import blocker
 from fire_engine.orca_rpc import OrcaUnavailable
+
+log = logging.getLogger(__name__)
 
 NAMES = {"orca": "Orca", "codex": "Codex", "claude-code": "Claude Code", **ACP_AGENTS}
 AGENTS = {"orca": "orca", "codex": "codex", "claude-code": "claude", **{key: key for key in ACP_AGENTS}}
@@ -240,21 +245,27 @@ def _orca_asset(system, machine, package):
     return assets[package if package in assets else "appimage" if "appimage" in assets else next(iter(assets))]
 
 
+ORCA_RELEASES = "https://github.com/stablyai/orca/releases"
+
+
 def _fetch_orca():
     package = "deb" if shutil.which("dpkg") else "rpm" if shutil.which("rpm") else None
     pattern = _orca_asset(None, None, package)
-    with urllib.request.urlopen("https://api.github.com/repos/stablyai/orca/releases/latest", timeout=12) as response:
-        release = json.loads(response.read(2_000_000))
-    asset = next((a for a in release["assets"] if re.fullmatch(pattern, a["name"])), None)
-    if not asset or not re.fullmatch("sha256:[0-9a-f]{64}", asset.get("digest") or ""):
+    # The release's own list of its files, as Orca's updater reads it. GitHub's API says the same, but answers an internet
+    # address only 60 times an hour, and an office or a VPN shares one address.
+    index = f"{ORCA_RELEASES}/latest/download/{_app_cell('orca')['index']}"
+    with urllib.request.urlopen(index, timeout=12) as response:
+        release = yaml.safe_load(response.read(1_000_000))
+    asset = next((a for a in release["files"] if re.fullmatch(pattern, a["url"])), None)
+    if not asset or not re.fullmatch("[A-Za-z0-9+/]{86}==", asset.get("sha512") or ""):
         raise RuntimeError("The installer could not be verified.")
-    url = asset["browser_download_url"]
-    if not url.startswith("https://github.com/stablyai/orca/releases/download/"):
+    if not re.fullmatch(r"[0-9]+(\.[0-9]+)+[0-9A-Za-z.-]*", str(release["version"])):
         raise RuntimeError("Unexpected installer location.")
+    url = f"{ORCA_RELEASES}/download/v{release['version']}/{asset['url']}"
     folder = desktop.app_data("Fire") / "installers"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-    target = folder / asset["name"]
-    digest = hashlib.sha256()
+    target = folder / asset["url"]
+    digest = hashlib.sha512()
     deadline = time.monotonic() + 220
     with tempfile.NamedTemporaryFile(dir=folder, delete=False) as output:
         partial = Path(output.name)
@@ -265,7 +276,7 @@ def _fetch_orca():
                     raise RuntimeError("The installer download stopped.")
                 digest.update(chunk)
                 output.write(chunk)
-        if "sha256:" + digest.hexdigest() != asset["digest"]:
+        if base64.b64encode(digest.digest()).decode() != asset["sha512"]:
             raise RuntimeError("The installer could not be verified.")
         partial.chmod(0o700)
         os.replace(partial, target)
@@ -371,7 +382,7 @@ async def vendor_install(home_id, existing=None):
         else:
             # Leave distribution and managed installs with their owner.
             raise RuntimeError("Update this app through its existing software manager.")
-        code, _, _ = await command(*args, timeout=240)
+        code, out, err = await command(*args, timeout=240)
     else:
         found = _script(home_id)
         if not found:
@@ -398,8 +409,9 @@ async def vendor_install(home_id, existing=None):
                 else:
                     args.append(str(script) if word == "{script}" else word)
             # NON_INTERACTIVE keeps Codex's installer from asking to start the CLI.
-            code, _, _ = await command(*args, timeout=240, env={"NON_INTERACTIVE": "1"}, detached=True)
+            code, out, err = await command(*args, timeout=240, env={"NON_INTERACTIVE": "1"}, detached=True)
     if code:
+        log.warning("%s: its installer ended with %s: %s", home_id, code, (err or out).strip()[-600:])
         raise RuntimeError("The installer didn’t finish.")
 
 
@@ -622,6 +634,7 @@ class ConnectionSetup:
             try:
                 await coroutine
             except (RuntimeError, OSError, TimeoutError, ValueError, KeyError) as exc:
+                log.warning("%s: %s stopped: %s: %s", key, self.pending.get(key, ("setup",))[0], type(exc).__name__, exc)
                 if failure:
                     self._set(key, failure, str(exc) if isinstance(exc, RuntimeError) else None)
                     return

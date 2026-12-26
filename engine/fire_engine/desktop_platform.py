@@ -81,6 +81,30 @@ def for_system(*, mac, windows, linux):
     return linux
 
 
+def git_program(path=None):
+    """The git to run, by name. On a Mac without Apple's developer tools ``/usr/bin/git`` is a stub that opens their
+    install window, so there git is missing, as on any system without it: ``FileNotFoundError``."""
+    if sys.platform == "darwin" and shutil.which("git", path=path) == "/usr/bin/git" and not _apple_developer_tools():
+        raise FileNotFoundError("git isn't on this machine")
+    return "git"
+
+
+_developer_tools_seen = False
+
+
+def _apple_developer_tools():
+    # Asked again until they are there: a person may install them while Fire runs. The question opens no window.
+    global _developer_tools_seen
+    if not _developer_tools_seen:
+        try:
+            _developer_tools_seen = subprocess.run(["/usr/bin/xcode-select", "-p"], stdin=subprocess.DEVNULL,
+                                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                                   timeout=5).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+    return _developer_tools_seen
+
+
 def executable_name(name):
     """A program's file name here: ``node.exe`` on Windows, ``node`` elsewhere."""
     return name + (".exe" if os.name == "nt" else "")
@@ -648,6 +672,28 @@ def _mac_settings():
         lang = (os.environ.get("LANG") or "").split(".")[0].replace("_", "-")
         languages = [lang] if lang and lang not in ("C", "POSIX") else []
     return {"chip": chip, "memoryGb": round(memory_gb()), "languages": languages}
+
+
+def physical_cores(cpus=Path("/sys/devices/system/cpu")):
+    """How many processor cores this machine has, two threads on one core counted once: Windows' own list, Linux' /sys.
+    None where it can't be read."""
+    if sys.platform == "win32":
+        import ctypes
+        import struct
+        ask, size = ctypes.windll.kernel32.GetLogicalProcessorInformation, ctypes.c_ulong(0)
+        ask(None, ctypes.byref(size))
+        rows = ctypes.create_string_buffer(size.value)
+        if not size.value or not ask(rows, ctypes.byref(size)):
+            return None
+        # One 32-byte row for each core, cache and node: its processors' mask, then what it is (0: a core).
+        return sum(kind == 0 for _, kind in struct.iter_unpack("QI20x", rows.raw[:size.value])) or None
+    cores = set()
+    for folder in cpus.glob("cpu[0-9]*/topology"):
+        try:
+            cores.add(tuple((folder / name).read_text().strip() for name in ("physical_package_id", "core_id")))
+        except OSError:
+            pass  # switched off
+    return len(cores) or None
 
 
 def machine_settings():

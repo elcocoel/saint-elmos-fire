@@ -27,8 +27,11 @@ scope.document = { visibilityState: 'visible', addEventListener: () => {} };
 let engine: { revision: number; values: Record<string, string> } = { revision: 0, values: {} };
 const posted: Record<string, string | null>[] = [];
 const keptAlive: boolean[] = [];
+let away: 'no' | 'gone' | 'full' = 'no';
 scope.fetch = async (_url: string, init?: { method?: string; body?: string; keepalive?: boolean }) => {
   if (init?.method === 'POST') {
+    if (away === 'gone') throw new TypeError('fetch failed');
+    if (away === 'full') return { ok: false, json: async () => ({ ok: false }) };
     keptAlive.push(!!init.keepalive);
     const { values } = JSON.parse(init.body!) as { values: Record<string, string | null> };
     posted.push(values);
@@ -106,4 +109,22 @@ test('a change made just before the page goes away still reaches the engine (a r
   assert.deepEqual(posted, [{ 'switchboard:speech-pipeline': 'chatterbox_parakeet_pvad' }], 'sent once, at once');
   assert.deepEqual(keptAlive, [true], 'with keepalive, so it outlives the page');
   assert.equal(engine.values['switchboard:speech-pipeline'], 'chatterbox_parakeet_pvad');
+});
+
+test('a setting the engine couldn\'t save is sent again when it can be', async () => {
+  try {
+    away = 'full';
+    window.localStorage.setItem('constellation.appearance.themeId', 'riso');
+    await settle();
+    assert.equal(local.getItem('constellation.appearance.themeId'), 'riso', 'the window keeps what was picked');
+    away = 'gone';
+    await push({ event: 'surface_ready' });
+    await settle();
+    away = 'no';
+    posted.length = 0;
+    await push({ event: 'surface_ready' });
+    await settle();
+    assert.deepEqual(posted, [{ 'constellation.appearance.themeId': 'riso' }]);
+    assert.equal(engine.values['constellation.appearance.themeId'], 'riso');
+  } finally { away = 'no'; }
 });

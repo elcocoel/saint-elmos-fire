@@ -212,3 +212,18 @@ def test_mac_and_linux_run_the_inert_shell_script_with_bash_and_no_probe(root, m
     assert machine.urls == ["https://claude.ai/install.sh"]
     (run,) = calls
     assert run[0] == "/bin/bash" and run[1].endswith("install.sh") and len(run) == 2
+
+
+def test_a_failed_update_says_so_as_a_failed_install_does(monkeypatch, caplog):
+    """An app that is already here is updated by its owner's command; when that fails the log says why."""
+    ran = []
+
+    async def command(*args, timeout=12, env=None, detached=False):
+        ran.append(args)
+        return 1, "", "no space left on device"
+    monkeypatch.setattr(connection_setup, "command", command)
+    monkeypatch.setattr(connection_setup.desktop, "registered_app", lambda name: None)
+    with pytest.raises(RuntimeError, match="The installer didn’t finish."):
+        asyncio.run(connection_setup.vendor_install("claude-code", str(Path("/nowhere/.local/bin/claude"))))
+    assert ran == [(str(Path("/nowhere/.local/bin/claude")), "update")]
+    assert "claude-code: its installer ended with 1: no space left on device" in caplog.text

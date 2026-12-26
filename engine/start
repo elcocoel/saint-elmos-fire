@@ -16,6 +16,18 @@ if [[ "$(uname -s)" == Linux ]]; then
     "$FIRE_UV" python install --no-bin 3.12.13
     exec "$("$FIRE_UV" python find --managed-python 3.12.13)" -u -m fire_engine.desktop_start "$@"
 fi
+# A home folder with a letter outside English: macOS hands an app a HOME with that letter encoded twice, which names no
+# folder, and the shell's launch splits accents from their letters. Then HOME is the account's own, and Fire's folders
+# are written the same way, so one is found inside the other.
+composed() { printf %s "$1" | iconv -f UTF-8-MAC -t "$2" 2>/dev/null || true; }
+account_home="$(id -P 2>/dev/null | cut -d: -f9 || true)"
+if [[ -n "$account_home" && "${HOME:-}" != "$account_home" ]] &&
+   [[ "$(composed "${HOME:-}" UTF-8)" == "$account_home" || "$(composed "${HOME:-}" ISO-8859-1)" == "$account_home" ]]; then
+    export HOME="$account_home"
+    for name in FIRE_DIR FIRE_LOG_DIR FIRE_UV; do
+        [[ -z "${!name:-}" ]] || export "$name=$(composed "${!name}" UTF-8)"
+    done
+fi
 root="$(dirname "$PWD")"
 export FIRE_STATE="$FIRE_DIR/state" FIRE_WEB_DIST="$root/web"
 rt="$FIRE_DIR/rt"

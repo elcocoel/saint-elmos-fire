@@ -57,6 +57,9 @@ test('Dependencies: Electron\'s libraries, ALSA and GBM, with Debian 13\'s and U
     assert(deb.depends.includes(`${t64} | ${old}`), `deb: ${t64} | ${old}`);
   for (const name of ['gtk3', 'nss', 'alsa-lib', '(mesa-libgbm or libgbm1)', 'xdg-utils'])
     assert(rpm.depends.includes(name), `rpm: ${name}`);
+  // Electron loads libpulse by name, so no tool finds it missing: without it Fire opens and has no microphone.
+  assert(deb.depends.includes('libpulse0') && rpm.depends.includes('(pulseaudio-libs or libpulse0)'), 'the microphone');
+  assert.match(fs.readFileSync(path.join(shell, 'packaging/aur/PKGBUILD.in'), 'utf8'), /^depends=\([^)]*'libpulse'/m);
   assert.deepEqual(deb.recommends, [], 'Electron\'s tray speaks StatusNotifier itself: no libappindicator');
 });
 

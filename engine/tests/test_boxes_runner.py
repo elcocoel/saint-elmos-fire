@@ -146,6 +146,38 @@ def test_a_file_here_with_the_wrong_bytes_fails_and_is_left_as_it_is(lay):
     assert path.read_bytes() == b"y" * recipe.files[0]["size"]
 
 
+def test_fires_own_damaged_files_are_fetched_again(tmp_path):
+    """In the installed app's own folder nothing else puts files: a cut-off file, one with other bytes and an older
+    Fire's revision mark are replaced, and only what is damaged is downloaded."""
+    lay = make_layout(tmp_path)
+    lay.own = tmp_path
+    make_venv(lay, "core", ours=True)
+    server = FakeServer()
+    recipe = tiny_recipe(server, sizes=(3000, 5000, 700))
+    runner.install(recipe, lay, opener=server, check=ok_check)
+    short, other, whole = (rc.target(lay, f) for f in recipe.files)
+    short.write_bytes(b"half")
+    other.write_bytes(b"y" * 5000)
+    ref = lay.hub / "models--test-org--tiny" / "refs" / "main"
+    ref.write_text("b" * 40)
+    assert receipts.status(lay, recipe).state == "missing"
+    server.requests.clear()
+    runner.install(recipe, lay, opener=server, check=ok_check)
+    assert [p.read_bytes() for p in (short, other, whole)] == [server.files[rc.url(f)] for f in recipe.files]
+    assert ref.read_text() == "a" * 40 and receipts.status(lay, recipe).state == "ready"
+    assert sorted(url for url, _ in server.requests) == sorted(rc.url(f) for f in recipe.files[:2])
+
+
+def test_a_folder_linked_into_fires_own_is_still_someone_elses(tmp_path):
+    lay = make_layout(tmp_path)
+    lay.own = tmp_path / "own"
+    lay.own.mkdir()
+    theirs = tmp_path / "theirs"
+    theirs.mkdir()
+    (lay.own / "hf").symlink_to(theirs)
+    assert lay.owns(lay.own / "models" / "x") and not lay.owns(lay.own / "hf" / "x") and not make_layout(tmp_path).owns(tmp_path / "x")
+
+
 def test_another_revision_in_the_cache_is_not_overwritten(lay):
     server = FakeServer()
     recipe = tiny_recipe(server)

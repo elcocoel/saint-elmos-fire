@@ -25,14 +25,31 @@ precondition(attempted == [18849, 18850] && selected.number == 18850)
 let reused = try AccountPort.reserve(in: folder, uid: 599) { _ in .nullDevice }
 precondition(reused.number == selected.number)
 do {
-    _ = try AccountPort.reserve(in: folder) { number in
+    _ = try AccountPort.reserve(in: folder, wait: 0) { number in
         precondition(number == selected.number)
         throw POSIXError(.EADDRINUSE)
     }
     preconditionFailure("Must keep a busy saved port")
 } catch AccountPort.Failure.busy(let number) { precondition(number == selected.number) }
+// The engine a forced quit left still holds it for a moment: waited for.
+var tries = 0
+let reopened = try AccountPort.reserve(in: folder) { _ in
+    tries += 1
+    if tries < 3 { throw POSIXError(.EADDRINUSE) }
+    return .nullDevice
+}
+precondition(tries == 3 && reopened.number == selected.number)
 let afterCollision = try String(contentsOf: folder.appendingPathComponent("port"), encoding: .utf8)
 precondition(afterCollision == String(selected.number) + "\n")
+// A damaged saved port (a full disk, a power cut) is chosen again, never a launch that can't go on.
+let damagedFolder = folder.appendingPathComponent("damaged")
+try FileManager.default.createDirectory(at: damagedFolder, withIntermediateDirectories: true)
+for damaged in [Data(), Data("188".utf8), Data([0, 0, 0, 0, 0, 0]), Data([0xff]), Data("18850\n18851\n".utf8)] {
+    try damaged.write(to: damagedFolder.appendingPathComponent("port"))
+    let healed = try AccountPort.reserve(in: damagedFolder, uid: 599) { _ in .nullDevice }
+    let kept = try String(contentsOf: damagedFolder.appendingPathComponent("port"), encoding: .utf8)
+    precondition(kept == "\(healed.number)\n")
+}
 let exhaustedFolder = folder.appendingPathComponent("exhausted")
 try FileManager.default.createDirectory(at: exhaustedFolder, withIntermediateDirectories: true)
 var occupied = [Int]()

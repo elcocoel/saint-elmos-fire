@@ -201,15 +201,18 @@ class As:
 
 @pytest.fixture
 def world(tmp_path, monkeypatch):
-    """The Mac's window and the phone door, with two iPads and two iPhones, on one engine's state."""
+    """The Mac's window, another app's door on the Mac and the phone door, with two iPads and two iPhones, on one
+    engine's state."""
     monkeypatch.setattr("voice.capabilities.DEFAULT_STATE_ROOT", tmp_path)
     store = HiddenChats(tmp_path)
     mac, _, mac_lane = make(tmp_path, door="fire", store=store)
     door, _, lane = make(tmp_path, door="phone", store=store, port=8851)
-    clients = SimpleNamespace(store=store, root=tmp_path, mac_lane=mac_lane, lane=lane, mac=TestClient(mac, base_url=BASE))
+    app, _, _ = make(tmp_path, door="myapp", store=store, port=8847)
+    clients = SimpleNamespace(store=store, root=tmp_path, mac_lane=mac_lane, lane=lane, mac=TestClient(mac, base_url=BASE),
+                              app=TestClient(app, base_url="http://127.0.0.1:8847"))
     for name in ("ipad", "ipad2", "iphone", "iphone2"):
         setattr(clients, name, TestClient(As(door, PairedDevice(name, name.startswith("iphone"))), base_url=PHONE_BASE))
-    with clients.mac, clients.ipad:
+    with clients.mac, clients.ipad, clients.app:
         yield clients
 
 
@@ -222,11 +225,11 @@ def press(client: TestClient, what: str, body: dict | None = None):
 
 
 def stamp(client: TestClient) -> str | None:
-    return client.get("/api/panes/layout").json()["stamp"]
+    return client.get("/api/panes/layout?opening=1").json()["stamp"]
 
 
 def shown(client: TestClient) -> dict:
-    return client.get("/api/panes/layout").json()["keys"]
+    return client.get("/api/panes/layout?opening=1").json()["keys"]
 
 
 def take(client: TestClient) -> int:
@@ -256,6 +259,90 @@ def test_a_chat_closed_on_the_mac_is_closed_on_the_ipad_once_it_takes_the_macs_s
     press(mac, "show")                                                     # brought back on the Mac: the same way
     assert not lists_it(ipad)
     assert take(ipad) == 200 and lists_it(ipad)
+
+
+def test_another_app_on_the_mac_takes_fires_closed_chats_when_it_opens_and_not_before(world):
+    mac, app = world.mac, world.app
+    press(mac, "hide")                                                     # closed before the app first took anything
+    send(mac, PANES)
+    assert shown(app) == PANES and take(app) == 200 and not lists_it(app)
+    first = stamp(app)
+    press(mac, "show")
+    assert not lists_it(app) and stamp(app) != first                       # nothing follows while it is open
+    assert take(app) == 200 and lists_it(app)                              # it opens again: open there too
+    press(mac, "hide")
+    assert lists_it(app)
+    assert take(app) == 200 and not lists_it(app)
+    assert not lists_it(world.mac)
+
+
+def test_another_app_has_nothing_to_take_but_as_it_opens(world):
+    send(world.mac, PANES)
+    asked = world.app.get("/api/panes/layout").json()                      # a return, or a page built before this
+    assert (asked["stamp"], asked["keys"], asked["mac"], asked["keeps"]) == (None, {}, False, False)
+    assert shown(world.app) == PANES
+    for device in (world.ipad, world.iphone):                              # a device takes on a return too
+        assert device.get("/api/panes/layout").json()["keys"] == PANES
+
+
+def test_an_app_limited_to_a_folder_takes_the_closed_chats_and_no_panes(tmp_path, monkeypatch, world):
+    lane = ChatLane(OrcaChat(rpc=ScriptedOrca(working=False)), allowed={THROWAWAY})
+    lane.lifecycle, lane.hidden_chats = ChatLifecycle(opener=_no_open), world.store
+    limited, _ = create_app(port=8846, lane=lane, resources=FakeResources(), warm=False, name="desk",
+                            modules=[SimpleNamespace(name="desk", desk_folder=str(tmp_path), mount=lambda app: None)])
+    press(world.mac, "hide")
+    send(world.mac, PANES)
+    with TestClient(limited, base_url="http://127.0.0.1:8846") as desk:
+        assert desk.get("/api/panes/layout").json()["stamp"] is None
+        answer = desk.get("/api/panes/layout?opening=1").json()
+        assert answer["panes"] is False and answer["keys"] == {} and answer["stamp"]
+        assert take(desk) == 200 and not lists_it(desk)
+
+
+def test_what_another_app_closes_or_brings_back_stays_there(world):
+    mac, app = world.mac, world.app
+    send(mac, PANES)
+    take(app)
+    kept = mac.get("/api/panes/layout").json()
+    assert press(app, "hide").json()["hidden"] == ["myapp"]
+    assert not lists_it(app) and lists_it(mac) and lists_it(world.ipad)
+    assert mac.get("/api/hidden").json()["hidden"] == [] and mac.get("/api/panes/layout").json() == kept
+    press(mac, "hide")
+    take(app)
+    record, stamped = HiddenChats(world.root)._load()[THROWAWAY]["hiddenAt"], stamp(mac)
+    assert press(app, "show").json()["hidden"] == ["fire"] and lists_it(app) and not lists_it(mac)
+    world.store._now = lambda: 1_900_000_000.0
+    press(app, "hide")
+    assert HiddenChats(world.root)._load()[THROWAWAY]["hiddenAt"] == record and stamp(mac) == stamped
+    for doors in (["fire"], ["fire", "myapp"]):                            # nor by naming Fire's window
+        assert press(app, "show", {"doors": doors}).status_code == 403
+        assert press(app, "hide", {"doors": doors}).status_code == 403
+    assert not lists_it(mac)
+    assert send(app, panes("on-app")).status_code == 403 and use(app) == 403   # its panes are kept nowhere
+    assert mac.get("/api/panes/layout").json()["keys"] == PANES
+
+
+def test_an_apps_own_closes_go_with_its_next_take(world):
+    send(world.mac, PANES)
+    take(world.app)
+    press(world.app, "hide")
+    world.store._entries = None                                            # also after a restart
+    assert not lists_it(world.app)
+    send(world.mac, panes("g2"))
+    assert not lists_it(world.app)
+    take(world.app)
+    assert lists_it(world.app)
+
+
+def test_a_chat_marked_closed_in_another_app_by_hand_opens_there_once_fire_reopened_it(tmp_path, world):
+    (tmp_path / STATE_FILE).write_text(json.dumps({"version": 1, "hidden": {
+        THROWAWAY: {"doors": ["fire", "myapp"], "hiddenAt": 1}, CLOSED_1: {"doors": ["phone"], "hiddenAt": 2}}}))
+    world.store.invalidate()
+    send(world.mac, PANES)
+    assert not lists_it(world.app)
+    press(world.mac, "show")
+    assert take(world.app) == 200 and lists_it(world.app)
+    assert HiddenChats(tmp_path)._load() == {CLOSED_1: {"doors": ["phone"], "hiddenAt": 2}}   # nobody else's touched
 
 
 def test_what_a_device_closes_or_brings_back_reaches_no_other(world):

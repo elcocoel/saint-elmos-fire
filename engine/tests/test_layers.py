@@ -553,3 +553,22 @@ def test_when_the_app_refuses_to_carry_on_the_send_says_so_and_nothing_is_sent(t
             _orca_free(orca)
 
     run(scenario())
+
+
+def test_a_chat_left_open_after_disconnect_writes_one_line_in_the_log_not_one_a_second(tmp_path, monkeypatch, caplog):
+    from fire_engine import lane as lane_module
+    monkeypatch.setattr(lane_module, "POLL_RETRY_S", 0.01)
+
+    async def scenario():
+        async with fixture_door(tmp_path) as (_client, lane, _fixture, homes, orca):
+            await lane.select(HISTORY)
+            asked = []
+            homes.connected = lambda _home: asked.append(1)  # None: not connected
+            monkeypatch.setattr(lane, "_has_owner", lambda: True)
+            lane._wake.set()
+            await _until(lambda: len(asked) > 5, "the lane to ask again")
+            _orca_free(orca)
+
+    run(scenario())
+    said = [r for r in caplog.records if "history read" in r.getMessage()]
+    assert len(said) == 1 and not said[0].exc_info, [r.getMessage() for r in said]

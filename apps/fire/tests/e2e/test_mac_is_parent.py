@@ -1,9 +1,9 @@
 """Who takes from whom, on a scratch Orca world of its own (mac_is_parent_e2e.mjs): the Mac from nobody, a paired iPad
-from the Mac, a paired iPhone from the Mac or the iPad, whichever was used last, and nothing from the iPhone.
+from the Mac, a paired iPhone from the Mac or the iPad, whichever was used last, and nothing from the iPhone; another app on the Mac (a door in its data folder) from the Mac.
 
 pytest brings a new world up (tools/scratch-orca.sh, under .gate/mac-is-parent-e2e/world) with a phone door on this
 machine's loopback, a chat in each of two workspaces (main, voice-lab) and a bot (Scout) with its Home chat and three
-side chats, pairs an iPad and an iPhone with the phone door as Fire for iPhone and iPad does, and drives the three pages
+side chats, pairs an iPad and an iPhone with the phone door as Fire for iPhone and iPad does, and drives the four pages
 from out here in headless Chromium, or in WebKit with MAC_IS_PARENT_ENGINE=webkit. Whole-window screenshots go to MAC_IS_PARENT_SHOTS (default: the suite's shots folder). The world is taken down at
 the end unless MAC_IS_PARENT_KEEP is set.
 """
@@ -93,7 +93,29 @@ def test_mac_is_parent():
             status, paired = phone.pair(code, name=name, device_id=f"scratch-{name.lower()}")
             assert status == 200 and paired["ok"], paired
             tokens[name.lower()] = paired["token"]
-        facts = {"mac": f"http://127.0.0.1:{port}/", "door": f"https://127.0.0.1:{phone_port}/",
+        # Two other apps on this Mac: doors in the world's data folder (its FIRE_DIR), on Fire's build, the second one
+        # limited to a folder of its own.
+        doors = world / "state/doors"
+        doors.mkdir(exist_ok=True)
+        module = base / "limited_door.py"
+        module.write_text("class Limited:\n    name = 'limited'\n    desk_folder = '/nowhere'\n"
+                          "    def mount(self, app): pass\n\ndef make(engine): return Limited()\n")
+        ports = {}
+        for name, more in (("desk", {}), ("limited", {"module": str(module)})):
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", 0))
+                ports[name] = probe.getsockname()[1]
+            (doors / f"{name}.tmp").write_text(json.dumps({"port": ports[name], "page": str(dist), **more}))
+            (doors / f"{name}.tmp").replace(doors / f"{name}.json")
+            deadline = time.monotonic() + 30
+            while True:
+                with socket.socket() as probe:
+                    if probe.connect_ex(("127.0.0.1", ports[name])) == 0:
+                        break
+                assert time.monotonic() < deadline, f"the {name} door did not open"
+                time.sleep(0.5)
+        facts = {"mac": f"http://127.0.0.1:{port}/", "app": f"http://127.0.0.1:{ports['desk']}/",
+                 "limited": f"http://127.0.0.1:{ports['limited']}/", "door": f"https://127.0.0.1:{phone_port}/",
                  "tokens": tokens, "side": side}
         if os.environ.get("MAC_IS_PARENT_KEEP"):
             (base / "facts.json").write_text(json.dumps(facts))

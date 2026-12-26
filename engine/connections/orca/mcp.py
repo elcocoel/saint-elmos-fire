@@ -12,6 +12,7 @@ import stat
 import subprocess
 
 from fire_engine import orca_live, orca_world
+from fire_engine.desktop_platform import git_program
 from fire_engine.mcp_inventory import ORCA_FILES, claude_managed_folder
 from fire_engine.settings_files import Document, MISSING
 
@@ -154,7 +155,7 @@ def edit(text, name, config):
 def tracked(path):
     # Use only Git's read-only index lookup at this exact root, without inherited Git overrides.
     env = {"PATH": os.defpath, "HOME": str(Path.home()), "GIT_OPTIONAL_LOCKS": "0"}
-    args = ["git", "-c", "core.fsmonitor=false", "-C", path]
+    args = [git_program(os.defpath), "-c", "core.fsmonitor=false", "-C", path]
     options = {"env": env, "stderr": subprocess.DEVNULL, "timeout": 5}
     root = subprocess.check_output([*args, "rev-parse", "--show-toplevel"], **options)
     if Path(os.fsdecode(root.rstrip(b"\n"))) != path:

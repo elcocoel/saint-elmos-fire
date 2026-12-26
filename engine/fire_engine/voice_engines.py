@@ -170,6 +170,14 @@ class Engine:
         return None
 
 
+def look_for_damage(engine_id: str, status: str) -> None:
+    """A voice that couldn't load: a damaged file of it is fetched again (``boxes/damage.py``)."""
+    if status.startswith("error"):
+        from fire_engine.boxes.damage import suspect
+
+        suspect(engine_id)
+
+
 class KokoroEngine(Engine):
     id, label = "kokoro", "Kokoro"
     description = "Kokoro 82M voice"
@@ -343,6 +351,7 @@ class WorkerEngine(Engine):
         def note(status: str) -> None:
             if warm_status is not None:
                 warm_status[self.sibling_key] = status
+            look_for_damage(self.id, status)
 
         tts.warm_in_background(on_status=note)
 

@@ -45,12 +45,12 @@ def top_up(recipe: rc.Recipe, layout: Layout, *, abort: Abort | None = None, ope
            report: Callable[[str, int, int], None] = lambda state, done, total: None,
            log: Callable[[str], None] = lambda line: None) -> list[str]:
     """Download, check and place the missing parts; the paths placed. Someone else's file in a part's place (other
-    bytes at another size) is left as it is, and that part isn't fetched."""
+    bytes at another size) is left as it is, and that part isn't fetched; a damaged one in Fire's own folder is replaced."""
     abort = abort or Abort()
     todo = []
     for f in missing(layout, recipe):
         dest = rc.target(layout, f)
-        if dest.exists() or dest.is_symlink():
+        if (dest.exists() or dest.is_symlink()) and not layout.owns(dest):
             log(f"{dest} is already on this machine with other bytes; left as it is")
             continue
         todo.append(f)

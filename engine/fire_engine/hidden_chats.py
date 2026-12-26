@@ -22,6 +22,9 @@ id it paired with; fire_engine/paired_device.py says which one asks): an iPad's 
 window's (the door ``fire``). A device starts from another's, together with its panes and under the same stamp
 (fire_engine/pane_layout.py says whose): when it takes that arrangement, ``take`` makes its closed chats the same. What
 is closed or brought back on it afterwards is its own until the next take.
+
+Any other app's door on this computer takes from the Mac's window the same way (its closed chats are its door's name in
+``doors``), and closes and brings back for itself alone: Fire takes nothing from it.
 """
 
 from __future__ import annotations
@@ -156,7 +159,9 @@ class HiddenChats:
                 for chats in self._named_devices():
                     chats[session_id] = at
             if named := doors - {PHONE} if device else doors:
-                entries[session_id] = {"doors": sorted(before | named), "hiddenAt": at}
+                # Closed in Fire already: when that was is Fire's, not another app's to change.
+                when = entries[session_id].get("hiddenAt") if MAC in before - named else at
+                entries[session_id] = {"doors": sorted(before | named), "hiddenAt": when}
             self._gone_since.pop(session_id, None)
             self._save()
             merged = self._doors_of(session_id)
@@ -201,10 +206,12 @@ class HiddenChats:
         if phone and device:
             pane_layout.store(self.path.parent).changed(device.id)
 
-    def take(self, source: str | None) -> bool:
-        """The device that asks takes an arrangement: its closed chats become those of the Mac's window (None) or of
-        the iPad ``source``. Whether that changed them."""
+    def take(self, source: str | None, door: str = PHONE) -> bool:
+        """The device that asks (on another app's ``door``: that app) takes an arrangement: its closed chats become
+        those of the Mac's window (None) or of the iPad ``source``. Whether that changed them."""
         with self._lock:
+            if door != PHONE:
+                return self._door_takes(door)
             mine = self._device()
             theirs = dict(self._devices[source] if source in self._devices else self._chats(MAC))
             if mine == theirs:
@@ -213,6 +220,19 @@ class HiddenChats:
             mine.update(theirs)
             self._save()
             return True
+
+    def _door_takes(self, door: str) -> bool:
+        entries = self._load()
+        changed = [sid for sid, e in entries.items() if (MAC in e["doors"]) != (door in e["doors"])]
+        for sid in changed:
+            doors = set(entries[sid]["doors"]) ^ {door}
+            if doors:
+                entries[sid]["doors"] = sorted(doors)
+            else:
+                entries.pop(sid)
+        if changed:
+            self._save()
+        return bool(changed)
 
     def forget_device(self, device_id: str) -> None:
         with self._lock:
@@ -276,6 +296,7 @@ def _doors(body: dict, door: str) -> list[str] | None:
 def mount(app, lane, *, door: str | None) -> None:
     """GET /api/hidden, POST /api/chats/{id}/hide and .../show, for the door ``app`` serves (the tree is the
     lane's: GET /api/tree moves this door's hidden chats into their workspace's ``hidden`` fold)."""
+    from fire_engine import pane_layout
     from fire_engine.app import _json_body
     from fire_engine.handoff import HandoffChatMissing
     from fire_engine.lane import ChatNotAllowed
@@ -286,10 +307,11 @@ def mount(app, lane, *, door: str | None) -> None:
     lane.door = name
 
     def reaches_out(doors: list[str]) -> JSONResponse | None:
-        """What a paired device closes or brings back stays there: it never names the Mac's window or another app."""
-        if name != PHONE or doors == [PHONE]:
+        """What a paired device or another app closes or brings back stays there: only Fire's window names other doors."""
+        if pane_layout.writes(name) or doors == [name]:
             return None
-        return JSONResponse({"ok": False, "error": "A phone or iPad closes and shows chats for itself only."}, status_code=403)
+        who = "A phone or iPad" if name == PHONE else "This app"
+        return JSONResponse({"ok": False, "error": f"{who} closes and shows chats for itself only."}, status_code=403)
 
     @app.get("/api/hidden")
     async def hidden_chats():

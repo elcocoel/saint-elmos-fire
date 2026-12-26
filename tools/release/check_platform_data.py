@@ -350,6 +350,8 @@ class Check:
                     if parsed.scheme != "https" or parsed.hostname not in hosts:
                         self.fault(f"{where}: {url!r} is not an https address on a known host {hosts}")
                 elif cell.get("kind") == "desktop":
+                    if not re.fullmatch(r"latest[a-z0-9-]*\.yml", str(cell.get("index"))):
+                        self.fault(f"{where}.index: the release's own list of its files (latest….yml)")
                     assets = cell.get("assets")
                     if not isinstance(assets, dict) or not assets or not set(assets) <= {"dmg", "setup", "deb", "rpm", "appimage"}:
                         self.fault(f"{where}.assets: release assets by kind (dmg, setup, deb, rpm, appimage)")

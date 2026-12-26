@@ -83,7 +83,7 @@ def test_continue_installs_then_connects_like_a_found_app(world, monkeypatch):
     asyncio.run(check())
 
 
-def test_failure_says_so_and_try_again_runs_the_installer_again(world, monkeypatch):
+def test_failure_says_so_and_try_again_runs_the_installer_again(world, monkeypatch, caplog):
     setup, exes = world
     runs = []
 
@@ -99,6 +99,7 @@ def test_failure_says_so_and_try_again_runs_the_installer_again(world, monkeypat
         await asyncio.gather(*setup.jobs.values())
         row = next(row for row in await setup.listing() if row["id"] == "codex")
         assert row["action"] == "retry-install" and row["reason"] == "The installer didn’t finish."
+        assert "codex: installing stopped: RuntimeError" in caplog.text  # and the log says what stopped it
         setup.tick()  # a failure waits for the user: no check re-runs it
         assert "codex" not in setup.jobs
         status, _ = await setup.act("codex", "retry-install")

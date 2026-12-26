@@ -115,7 +115,7 @@ BLOCKED = [CONFIG_DIR, Path.home() / ".claude", Path.home() / "Library" / "Keych
 # The Claude desktop app's Code tab keeps one plain JSON file per chat here (title, folder, Claude Code session id,
 # settings, archived). The bridge only reads them; the app is their only writer.
 from fire_engine import desktop_platform  # noqa: E402
-from fire_engine.desktop_platform import app_data
+from fire_engine.desktop_platform import app_data, git_program
 from fire_engine import acp_dialect, connection_features, image_shrink, mcp_registration, window_mcp
 from fire_engine.attachments import IMAGE_LIMITS
 from fire_engine.mcp_inventory import claude_managed_folder
@@ -2387,7 +2387,7 @@ class ClaudeCodeHome:
         head = None
         if root is not None:
             with contextlib.suppress(OSError, subprocess.SubprocessError):
-                head = subprocess.run(["git", "-C", str(chat.folder), "rev-parse", "--short", "HEAD"], capture_output=True,
+                head = subprocess.run([git_program(), "-C", str(chat.folder), "rev-parse", "--short", "HEAD"], capture_output=True,
                                       text=True, timeout=5).stdout.strip() or None
         return {"sessionId": chat.sid, "machine": socket.gethostname().split(".")[0],
                 "checkout": (root or chat.folder).name, "kind": "git" if root else "folder",
@@ -2520,8 +2520,12 @@ class ClaudeCodeHome:
             raise RpcError(INVALID_PARAMS, str(exc)) from None
 
     async def _git(self, folder: Path, *args: str) -> str:
-        proc = await asyncio.create_subprocess_exec("git", "-C", str(folder), *args, stdout=asyncio.subprocess.PIPE,
-                                                    stderr=asyncio.subprocess.DEVNULL)
+        try:
+            git = await asyncio.to_thread(git_program)
+            proc = await asyncio.create_subprocess_exec(git, "-C", str(folder), *args, stdout=asyncio.subprocess.PIPE,
+                                                        stderr=asyncio.subprocess.DEVNULL)
+        except FileNotFoundError:
+            return ""  # no git here: as a folder that is no repository
         out, _ = await asyncio.wait_for(proc.communicate(), 20)
         return out.decode("utf-8", "replace")
 

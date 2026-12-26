@@ -30,6 +30,7 @@ from urllib.request import url2pathname
 from fire_engine import acp_agents, acp_dialect, connection_features, image_shrink, window_mcp
 from fire_engine.acp_client import AGENTS, AcpClient, AcpClosed, AcpError
 from fire_engine.cli_launch import launch
+from fire_engine.desktop_platform import git_program
 from fire_engine.fire_folder import fire_folder
 from fire_engine.homes.supervisor import chat_id
 from saint_elmo_kit import registry
@@ -1713,7 +1714,7 @@ class AcpHome:
         folder = chat.folder
 
         def git(*args):
-            return subprocess.run(["git", "-C", str(folder), *args], stdout=subprocess.PIPE,
+            return subprocess.run([git_program(), "-C", str(folder), *args], stdout=subprocess.PIPE,
                                   stderr=subprocess.DEVNULL, timeout=1, check=False)
 
         branch = head = None

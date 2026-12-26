@@ -212,6 +212,8 @@ def convert_parakeet(ctx: Ctx, recipe: rc.Recipe) -> None:
     if not nemo.is_file():
         raise StepError(f"the Parakeet checkpoint {nemo.name} isn't on this computer")
     out = layout.models / PARAKEET_OUT
+    if out.exists() and layout.owns(out):
+        shutil.rmtree(out)  # half there or damaged, in Fire's own folder: made again
     if out.exists():
         raise StepError(f"{out} is already there and doesn't match this recipe; left as it is")
     work = layout.staging / "parakeet-convert"

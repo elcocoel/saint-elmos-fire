@@ -25,14 +25,14 @@ def protect(path, folder):
 def problems(path, *, write_only=False):
     descriptor = sec.GetNamedSecurityInfo(str(path), sec.SE_FILE_OBJECT,
                                          sec.OWNER_SECURITY_INFORMATION | sec.DACL_SECURITY_INFORMATION)
-    sid = user_sid()
-    if descriptor.GetSecurityDescriptorOwner() != sid:
+    # SYSTEM and Administrators already control the machine. What an administrator's own programs make can belong to the
+    # Administrators group instead of to them (Windows' choice, not Fire's). Ordinary accounts must own and hold nothing.
+    trusted = {sec.ConvertSidToStringSid(user_sid()), "S-1-5-18", "S-1-5-32-544"}
+    if sec.ConvertSidToStringSid(descriptor.GetSecurityDescriptorOwner()) not in trusted:
         return [f"{path} belongs to another account"]
     acl = descriptor.GetSecurityDescriptorDacl()
     if acl is None:
         return [f"{path} has unrestricted access"]
-    # SYSTEM and Administrators already control the machine. Ordinary accounts must have no grant.
-    trusted = {sec.ConvertSidToStringSid(sid), "S-1-5-18", "S-1-5-32-544"}
     mask = 0xD00D0156 if write_only else 0xffffffff
     for index in range(acl.GetAceCount()):
         header, access, *rest = acl.GetAce(index)

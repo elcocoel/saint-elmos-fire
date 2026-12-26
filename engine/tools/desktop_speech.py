@@ -54,6 +54,16 @@ def fire_wav(audio):
     return np.ascontiguousarray(mono / frames.shape[1], dtype=np.float32), rate
 
 
+def hearing_threads():
+    """How many threads a listener works on: four, never more than the machine's cores, and one processor always stays
+    free. Its threads wait for each other by spinning, so with more of them than cores each holds a processor and gets
+    nothing done: four on two cores took minutes over a three-second clip, one takes 7.6 s. A core that shows as two
+    processors (most small laptops: two cores, four processors) counts once."""
+    from fire_engine.desktop_platform import physical_cores
+    processors = os.cpu_count() or 1
+    return max(1, min(4, physical_cores() or processors // 2, processors - 1))
+
+
 class Unified:
     """Keep the CPU model loaded for the entire JSON-lines worker session."""
     #: Windows' libparakeet.dll opens a WAV with narrow fopen, which reads the path in the ANSI code page, so the UTF-8
@@ -83,6 +93,13 @@ class Unified:
         if not self.context:
             raise RuntimeError("Could not load the installed Nemotron Unified GGUF")
         atexit.register(self.lib.parakeet_capi_free, self.context)
+        threads = hearing_threads()
+        if threads < 4:  # four is the library's own number
+            # Its number is set through its pool of helpers for several requests at once, which stands from two up; the
+            # worker asks one thing at a time, so the second never works.
+            self.lib.parakeet_capi_set_concurrency.argtypes = [ptr, ctypes.c_int, ctypes.c_int]
+            self.lib.parakeet_capi_set_concurrency.restype = ctypes.c_int
+            self.lib.parakeet_capi_set_concurrency(self.context, 2, threads)
 
     def transcribe(self, audio, language):
         lang = (language or "auto").encode()
@@ -115,7 +132,7 @@ class Recognizer:
             self.model = sherpa_onnx.OfflineRecognizer.from_transducer(
                 tokens=str(self.folder / "tokens.txt"), encoder=str(self.folder / "encoder.int8.onnx"),
                 decoder=str(self.folder / "decoder.int8.onnx"), joiner=str(self.folder / "joiner.int8.onnx"),
-                model_type="nemo_transducer", num_threads=4, provider="cpu")
+                model_type="nemo_transducer", num_threads=hearing_threads(), provider="cpu")
 
     def generate(self, audio, language=None):
         if self.box == "whisper":

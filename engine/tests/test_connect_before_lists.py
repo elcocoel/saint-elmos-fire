@@ -174,3 +174,24 @@ def test_setup_does_not_stop_a_codex_that_is_still_putting_its_old_chats_in_its_
     Codex.silent = True
     with pytest.raises(TimeoutError):
         asyncio.run(connection_setup.account("codex", "/fake/codex"))
+
+
+def test_a_bridge_whose_program_only_starts_another_is_seen_as_soon_as_it_is_ready(root, monkeypatch):
+    """Windows: a virtual environment's python.exe starts the real Python, which writes its own pid in the live file.
+    Every connect and every start of Fire waited the whole 30 s there."""
+    import sys
+
+    homes = _codex(root, monkeypatch, [])
+    path = root / "homes" / "codex.json"
+    entry = json.loads(path.read_text())
+    starter = "import subprocess, sys; sys.exit(subprocess.call(sys.argv[1:]))"
+    entry["recipe"]["command"] = [sys.executable, "-c", starter, *entry["recipe"]["command"]]
+    entry.pop("library", None)  # its recipe stays the one written here
+    path.write_text(json.dumps(entry))
+
+    async def run():
+        await _until(lambda: homes.connected("codex"), SOON, "Codex connected")
+        live = json.loads((root / "homes" / "codex.live.json").read_text())
+        assert live["pid"] != homes.homes["codex"].proc.pid, "the starter is not the bridge"
+
+    _with_homes(homes, run)

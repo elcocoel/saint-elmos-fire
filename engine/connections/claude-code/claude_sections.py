@@ -8,6 +8,7 @@ import subprocess
 from datetime import datetime, time, timezone
 
 from fire_engine.cli_launch import launch
+from fire_engine.desktop_platform import git_program
 from fire_engine.mcp_inventory import tool_rows
 from saint_elmo_kit.start_reason import start_reason
 
@@ -88,7 +89,7 @@ def task_view(chat, tasks):
 
 def git(folder, *args):
     try:
-        result = subprocess.run(["git", "-C", str(folder), "--no-optional-locks", "--literal-pathspecs", *args],
+        result = subprocess.run([git_program(), "-C", str(folder), "--no-optional-locks", "--literal-pathspecs", *args],
                                 capture_output=True, timeout=8)
         return result.stdout if result.returncode == 0 else None
     except (OSError, subprocess.TimeoutExpired):

@@ -1077,7 +1077,8 @@ class Homes:
                 while not home.exited.is_set():
                     ready.clear()
                     live = self._live(home.id)
-                    if live is not None and live.get("pid") == home.proc.pid:
+                    if live is not None and (live.get("pid") == home.proc.pid
+                                             or await asyncio.to_thread(self._runs_under, live.get("pid"), home.proc.pid)):
                         return
                     with contextlib.suppress(TimeoutError):  # the folder's watch says so at once, where there is one
                         await asyncio.wait_for(ready.wait(), LOOK_S)
@@ -1100,6 +1101,13 @@ class Homes:
             home.exited = None
         home.next_start = time.monotonic() + RESTART_PAUSES[min(home.restarts, len(RESTART_PAUSES) - 1)]
         home.restarts += 1
+
+    @staticmethod
+    def _runs_under(pid, child: int) -> bool:
+        """Whether a process is run by the child the engine started: a virtual environment's python.exe on Windows only
+        starts the real Python and waits for it, so the bridge writes another pid than the one the engine holds."""
+        from fire_engine.machine_readings import process_table
+        return process_table().get(pid, (0, ""))[0] == child
 
     def _watch_exit(self, proc: subprocess.Popen, ready: asyncio.Event) -> asyncio.Event:
         loop = asyncio.get_running_loop()

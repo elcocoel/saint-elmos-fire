@@ -19,7 +19,8 @@ mkdir -p "$rt/engine/models" "$HF_HOME"
 # copy gets these links. Its archive and the signed bundle contain regular files.
 link_runtime() {
     if [[ -L "$2" ]]; then
-        [[ "$(readlink "$2")" == "$1" ]]
+        # The same place, however it is spelled: an accent can be stored with its letter or apart from it.
+        [[ "$(readlink "$2")" == "$1" || "$2" -ef "$1" ]]
     elif [[ -e "$2" ]]; then
         echo "Cannot prepare the runtime link at $2." >&2
         return 1
@@ -38,7 +39,17 @@ if [[ -x "$rt/.venv/bin/python" && -r "$stamp" && "$(cat "$stamp")" == "$version
 fi
 rm -f "$stamp"
 echo "progress: $setup 1%"
-"$FIRE_UV" python install --no-bin "$version"
+# uv rewrites one path inside Python with install_name_tool. On a Mac without Apple's developer tools that name is a stub
+# that opens Apple's "install the developer tools" window; nothing here needs the rewrite, so there it does nothing.
+install_path="$PATH"
+if ! xcode-select -p >/dev/null 2>&1; then
+    quiet="$FIRE_UV_HOME/without-developer-tools"
+    mkdir -p "$quiet"
+    printf '#!/bin/sh\nexit 0\n' > "$quiet/install_name_tool"
+    chmod 755 "$quiet/install_name_tool"
+    install_path="$quiet:$PATH"
+fi
+PATH="$install_path" "$FIRE_UV" python install --no-bin "$version"
 if [[ ! -x "$rt/.venv/bin/python" || "$("$rt/.venv/bin/python" -I -V)" != "Python $version" ]]; then
     "$FIRE_UV" venv --clear --python "$version" "$rt/.venv"
 fi

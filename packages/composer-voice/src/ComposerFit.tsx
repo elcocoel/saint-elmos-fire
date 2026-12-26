@@ -247,10 +247,10 @@ export function ComposerFit() {
     // Every other change of the card's height (the tab, the arrow keys, a release, a new width) is the same layout
     // driven by one 160ms ease-out, so the contents follow the card at every frame.
     let glide: { frame: number; animation: Animation; finish: () => void } | null = null;
-    const stopGlide = (cancel = true) => {
+    const stopGlide = () => {
       if (!glide) return;
       cancelAnimationFrame(glide.frame);
-      if (cancel) glide.animation.cancel();
+      glide.animation.cancel();
       glide = null;
       clearSquash();
       form.style.removeProperty('--fm-sq-h');
@@ -264,8 +264,9 @@ export function ComposerFit() {
       const animation = form.animate([{ '--fm-glide': 0 }, { '--fm-glide': 1 }], { duration: 160, easing: 'ease-out', fill: 'forwards' });
       animations.push(animation);
       const finish = () => {
-        // The finished animation stays (it holds progress 1, which the e2e reads) until the next motion cancels it.
-        stopGlide(animation.playState !== 'finished');
+        // Finished too, the animation is let go: WebKit on macOS 15.4 keeps drawing a card with a held one as it stood in
+        // the glide, the row with Send cut off, until the card is laid out again.
+        stopGlide();
         dock.dataset.fmFolded = final.folded; dock.dataset.fmRevealed = final.revealed; dock.dataset.fmSqueeze = final.squeeze;
       };
       const tick = () => {

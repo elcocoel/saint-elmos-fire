@@ -1346,6 +1346,25 @@ test('alpha: Connect connects the app and starts the voice; setup stays until Do
   act(() => renderer.unmount());
 });
 
+test('alpha: an app installed in another window is there when the user comes back to setup, not minutes later', async () => {
+  const asked: string[] = [];
+  const shared: { homes: Home[] } = { homes: [] };
+  const renderer = await alphaSetup(alphaEngine(shared, asked));
+  assert.match(texts(renderer.root), /No app found on this machine\./);
+  shared.homes = [home('echo', 'available', { action: 'connect' })];
+  await act(async () => { for (const fn of [...(listeners.get('focus') ?? [])]) fn({ type: 'focus' }); });
+  await settle(60);
+  assert.ok(connectEcho(renderer.root));
+  // Closed, setup asks nothing when the window comes forward.
+  await act(async () => { closeSetup(); });
+  await settle(60);
+  const before = asked.length;
+  await act(async () => { for (const fn of [...(listeners.get('focus') ?? [])]) fn({ type: 'focus' }); });
+  await settle(60);
+  assert.deepEqual(asked.slice(before).filter((line) => line.includes('/api/homes')), []);
+  act(() => renderer.unmount());
+});
+
 test('alpha: an app that needs a sign-in says so on its row; once done it goes on by itself', async () => {
   const asked: string[] = [];
   const state: Parameters<typeof fakeEngine>[0] = { homes: [home('echo', 'available', { action: 'connect' })] };

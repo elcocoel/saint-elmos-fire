@@ -1,4 +1,5 @@
-"""The Mac's arrangement of panes, for a paired iPad or iPhone to take; an iPad's, for an iPhone.
+"""The Mac's arrangement of panes, for a paired iPad or iPhone or another app on this computer to take; an iPad's, for
+an iPhone.
 
 The page keeps its panes (Orca's groups, their splits, each pane's tabs in order) in its own storage
 (packages/transcript/src/orca/store/split-store.ts, the ``fire.split-layout`` keys). Storage is per origin, so Fire on a
@@ -6,20 +7,24 @@ paired device (the phone door, fire_engine/phone_door.py) never saw the Mac's an
 Here the engine keeps the Mac window's copy, and one for each paired iPad:
 
   GET  /api/panes/layout    {ok, mac, keeps, stamp, keys: {key: text}}   mac: this door is the Mac's own window;
-                            keeps: this page sends its panes (the Mac's window, an iPad)
+                            keeps: this page sends its panes (the Mac's window, an iPad). ?opening=1: the page is opening
   PUT  /api/panes/layout    {keys: {key: text}, used}  those only  -> {ok, stamp}
   POST /api/panes/used      a press or a key of the user there  -> {ok}
-  POST /api/panes/taken     {stamp}  a paired device only, as it takes that arrangement  -> {ok}; 409 when it is not the
-                            latest any more
+  POST /api/panes/taken     {stamp}  a paired device or another app, as it takes that arrangement  -> {ok}; 409 when it
+                            is not the latest any more
 
 One way, and who takes from whom (``PaneLayout.source``):
 
   the computer   from nobody
+  another app    from the computer (its own door on this machine), as its page opens and at no other moment: a page
+                 that does not say it is opening has nothing to take. One limited to a folder of its own (its door's
+                 module has a ``desk_folder``) takes the closed chats and keeps its own panes ("panes": false)
   an iPad        from the computer
   an iPhone      from the computer or an iPad, whichever the user used last
 
-Nothing takes from an iPhone: it keeps nothing here. The chats closed where a device takes from go with the arrangement:
-the device says which one it takes, and its closed chats are those from then on (fire_engine/hidden_chats.py ``take``).
+Nothing takes from an iPhone or another app: they keep nothing here. The chats closed where a device takes from go with
+the arrangement: the device says which one it takes, and its closed chats are those from then on
+(fire_engine/hidden_chats.py ``take``).
 ``stamp`` changes when the arrangement changes: which chats are open or closed, in which groups and splits, in what
 order. Which tab or pane has focus (``activeTabId``, ``recentTabIds``, ``focusedGroupId``, the groups' ``focused``)
 changes with every click, a voice turn or an agent moving focus; the keys keep the latest, the stamp stays, so an iPad
@@ -45,6 +50,7 @@ from pathlib import Path
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
+from fire_engine.hidden_chats import PHONE
 from fire_engine.paired_device import PairedDevice, paired_device
 from saint_elmo_kit.registry import write_private_text
 
@@ -238,13 +244,14 @@ def _bad(message: str, status: int = 400) -> JSONResponse:
     return JSONResponse({"ok": False, "code": "invalid_arguments", "message": message}, status_code=status)
 
 
-def mount(app, state_root: Path, *, door: str) -> None:
-    """The routes on a door of Fire's kind: the Mac's own window and a paired iPad keep theirs, paired devices take."""
+def mount(app, state_root: Path, *, door: str, limited: bool = False) -> None:
+    """The routes on every door: the Mac's own window and a paired iPad keep theirs, paired devices and other apps take."""
     layout = store(state_root)
     mac = writes(door)
 
     def keeper() -> str | None:
-        """Whose arrangement this page keeps here: the Mac's window's or an iPad's; None: nobody's (an iPhone)."""
+        """Whose arrangement this page keeps here: the Mac's window's or an iPad's; None: nobody's (an iPhone, another
+        app)."""
         if mac:
             return MAC
         device = paired_device.get()
@@ -257,8 +264,14 @@ def mount(app, state_root: Path, *, door: str) -> None:
     app.state.lane.on_user_turn = used
 
     @app.get("/api/panes/layout")
-    async def pane_layout():
-        return {"ok": True, "mac": mac, "keeps": keeper() is not None, **layout.view(paired_device.get())}
+    async def pane_layout(opening: bool = False):
+        view = layout.view(paired_device.get())
+        if not mac and door != PHONE:  # another app
+            if not opening:
+                view = {"stamp": None, "keys": {}}
+            elif limited:
+                view = {"stamp": view["stamp"], "keys": {}, "panes": False}
+        return {"ok": True, "mac": mac, "keeps": keeper() is not None, **view}
 
     @app.put("/api/panes/layout")
     async def set_pane_layout(request: Request):
@@ -290,8 +303,8 @@ def mount(app, state_root: Path, *, door: str) -> None:
     @app.post("/api/panes/taken")
     async def panes_taken(request: Request):
         device = paired_device.get()
-        if mac or device is None or "authorization" in request.headers:
-            return JSONResponse({"ok": False, "code": "not_a_device", "message": "Only a paired device takes panes."},
+        if mac or (device is None and door == PHONE) or "authorization" in request.headers:
+            return JSONResponse({"ok": False, "code": "not_a_device", "message": "Only a paired device or another app takes panes."},
                                 status_code=403)
         try:
             body = json.loads(await request.body() or b"{}")
@@ -304,7 +317,7 @@ def mount(app, state_root: Path, *, door: str) -> None:
         if stamp != latest["stamp"]:
             return JSONResponse({"ok": False, "code": "changed", "message": "The panes changed since."}, status_code=409)
         lane = app.state.lane
-        if lane.hidden_chats.take(source):
+        if lane.hidden_chats.take(source, door) and device:
             layout.changed(device.id)
         lane.on_view_change()
         return {"ok": True}

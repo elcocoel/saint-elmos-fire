@@ -476,12 +476,15 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
       setRecommended(next.recommended ?? null);
       setTicked((was) => was ?? new Set(next.homes.filter((h) => h.state === 'available' && (!h.action || h.action === 'connect')).map((h) => h.id)));
     }, fetcher, open);
-    // Vendor installations made outside Fire have no progress feed.
+    // Vendor installations made outside Fire have no progress feed: the user comes back from the Terminal or the maker's
+    // page, and the app is looked for then; the slow round is for a window that never lost the keys.
+    const back = () => void refreshHomes(fetcher, true).catch(() => {}); // the feed shows its own failures
+    if (open) window.addEventListener('focus', back);
     const discover = open ? setInterval(() => {
       if (!document.hidden) void refreshHomes(fetcher);
     }, 120_000) : undefined;
     (discover as unknown as { unref?: () => void } | undefined)?.unref?.();
-    return () => { off(); clearInterval(discover); };
+    return () => { off(); clearInterval(discover); window.removeEventListener('focus', back); };
   }, [followingHomes, open, step, fetcher]);
   // Orca's own install line gives way to its row among the other apps.
   const shownHomes = (homes ?? []).filter((h) => !(h.id === 'orca' && h.action === 'install' && offers.some((o) => o.id === 'orca')));

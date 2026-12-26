@@ -61,6 +61,9 @@ class Layout:
     fish_voices: Path = field(default=None)  # type: ignore[assignment]
     #: The libraries each box brings into the window's venv (``libraries.NEEDS`` for the engine's own layout).
     needs: dict = field(default_factory=dict)
+    #: The installed app's own folder for what it downloads (``<FIRE_DIR>/rt``); None in a checkout, whose models and
+    #: Hugging Face cache are the user's as well.
+    own: Path | None = None
 
     def __post_init__(self) -> None:
         if self.staging is None:
@@ -69,6 +72,11 @@ class Layout:
             self.voice_library = self.models / "voice-library"
         if self.fish_voices is None:
             self.fish_voices = self.models / "fish-voices"
+
+    def owns(self, path: Path) -> bool:
+        """Whether ``path`` is in Fire's own folder, where only Fire puts files: a damaged one there is Fire's to replace.
+        A folder linked in from elsewhere isn't."""
+        return self.own is not None and path.parent.resolve().is_relative_to(self.own.resolve())
 
     def voice_folder(self, name: str) -> Path:
         """Where a voice pack's folder is read from (``chatterbox-voices``, ``voice-library``, ``fish-voices``)."""
@@ -110,6 +118,7 @@ class Layout:
             voice_library=Path(library).expanduser() if library else models / "voice-library",
             fish_voices=Path(fish).expanduser() if fish else models / "fish-voices",
             needs=dict(NEEDS),
+            own=Path(env["FIRE_DIR"]).expanduser() / "rt" if env.get("FIRE_DIR", "").strip() else None,
         )
 
     def check_env(self, env: dict | None = None) -> dict:

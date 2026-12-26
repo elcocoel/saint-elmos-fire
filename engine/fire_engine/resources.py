@@ -59,7 +59,13 @@ async def load_turn_detection() -> None:
     """Load what every voice socket listens with (the VAD and the turn detector), on a thread. The turn detector's
     library takes seconds to import, once per engine; loaded inside the first socket it held the whole engine, and
     what the user said meanwhile was lost. Loaded already, this costs nothing; still loading, it waits for that load."""
-    await asyncio.to_thread(_turn_detection)
+    try:
+        await asyncio.to_thread(_turn_detection)
+    except Exception:
+        from fire_engine.boxes.damage import suspect
+
+        suspect("core")  # a damaged file of it is fetched again
+        raise
 
 
 class Resources:
@@ -125,6 +131,10 @@ class Resources:
             except Exception as exc:
                 self.warm_status[key] = f"error: {exc}"
                 logger.exception("warm: %s failed", key)
+                from fire_engine.boxes.damage import suspect
+                from fire_engine.chat_speech import EARS_OF
+
+                suspect(EARS_OF.get(key))  # a damaged file of it is fetched again
 
         self._sibling_warm[key] = asyncio.get_running_loop().create_task(warm(), name=f"fire-warm-{key}")
 

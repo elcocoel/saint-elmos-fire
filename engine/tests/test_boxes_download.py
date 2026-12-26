@@ -127,6 +127,15 @@ def test_retryable_failures_retry_with_orcas_delays_and_stop_after_four_stalls(t
     assert no_waiting == [1, 2, 4] and len(stalled.requests) == dl.MAX_NO_PROGRESS_ATTEMPTS
 
 
+def test_a_retry_after_of_zero_still_waits_between_attempts(tmp_path, no_waiting):
+    """A busy server's "Retry-After: 0" ended the voice download in half a second, all four attempts spent."""
+    server = FakeServer()
+    server.script(URL, Reply(503, headers={"Retry-After": "0"}))
+    with pytest.raises(dl.DownloadError, match="after 4 attempts: HTTP 503"):
+        fetch(server, tmp_path / "a.bin")
+    assert no_waiting == [1, 2, 4]
+
+
 def test_a_404_is_not_retried_and_a_long_retry_after_is_said_plainly(tmp_path):
     server = FakeServer()
     server.script(URL, Reply(404))
@@ -145,6 +154,22 @@ def test_a_response_longer_than_the_recipe_fails(tmp_path):
     server.serve(URL, DATA)
     with pytest.raises(dl.DownloadError, match="exceeded its expected size"):
         fetch(server, tmp_path / "a.bin", size=100)
+
+
+def test_a_server_that_never_ends_is_stopped_at_the_files_size(tmp_path):
+    """A wrong server once wrote 47 GB in a minute: nothing past the pinned size is written, and the part goes."""
+    class Endless:
+        status, headers, reads = 200, {}, 0
+
+        def read(self, n):
+            Endless.reads += 1
+            return b"x" * 4096
+
+        def close(self):
+            pass
+    with pytest.raises(dl.DownloadError, match="exceeded its expected size"):
+        fetch(lambda url, headers: Endless(), tmp_path / "a.bin")
+    assert Endless.reads == 3 and not (tmp_path / "a.bin").exists()
 
 
 def test_cancel_stops_a_stalled_transfer_at_once_and_keeps_the_part(tmp_path):

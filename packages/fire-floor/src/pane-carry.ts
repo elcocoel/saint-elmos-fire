@@ -10,6 +10,8 @@
 //     goes. The chats closed there come with it: the page tells the engine which arrangement it takes before its panes
 //     show it, so a chat closed there is closed here in the same step, and a bot's pane, which holds every chat listed
 //     for the bot, has none of them to bring back.
+//   - another app on the Mac takes the same way, but only as its page opens: the page says so when it asks (`opening`),
+//     and on a return the engine has nothing for it, so what the user arranged there stays.
 // The engine's answer can be late or missing: a page opening on a busy engine, an iPad back from the background
 // before its tunnel has found the Mac again. The window is drawn after a short wait, and the answer is still taken when
 // it comes; a return keeps asking for a while, as long as the app stays in front.
@@ -35,15 +37,15 @@ const storage = (): Storage | null => {
 
 const pause = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms); });
 
-async function read(timeoutMs: number): Promise<MacPanes | null> {
+async function read(timeoutMs: number, opening: boolean): Promise<MacPanes | null> {
   const controller = new AbortController();
   const stop = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(ROUTE, { cache: 'no-store', signal: controller.signal });
+    const response = await fetch(opening ? `${ROUTE}?opening=1` : ROUTE, { cache: 'no-store', signal: controller.signal });
     if (!response.ok) return null;
     const body = await response.json() as Partial<MacPanes> & { ok?: boolean };
     if (!body.ok || typeof body.mac !== 'boolean' || typeof body.keys !== 'object' || body.keys === null) return null;
-    return { mac: body.mac, keeps: body.keeps ?? body.mac, stamp: typeof body.stamp === 'string' ? body.stamp : null, keys: body.keys };
+    return { mac: body.mac, keeps: body.keeps ?? body.mac, panes: body.panes, stamp: typeof body.stamp === 'string' ? body.stamp : null, keys: body.keys };
   } catch {
     return null;
   } finally {
@@ -114,7 +116,7 @@ function keepSending(): () => void {
 }
 
 export type CarryOptions = {
-  read?: (timeoutMs: number) => Promise<MacPanes | null>;
+  read?: (timeoutMs: number, opening: boolean) => Promise<MacPanes | null>;
   tell?: (stamp: string) => Promise<boolean>;
   wait?: (ms: number) => Promise<void>;
 };
@@ -127,6 +129,7 @@ export async function carryPanes(timeoutMs = 1_500, options: CarryOptions = {}):
   const tell = options.tell ?? tellTaken;
   const wait = options.wait ?? pause;
   let mac = false;
+  let opening = true; // until this page has taken, or had nothing to take
   let sendNow: (() => void) | null = null;
   let turn = 0;
   let unhold: (() => void) | null = null;
@@ -145,9 +148,9 @@ export async function carryPanes(timeoutMs = 1_500, options: CarryOptions = {}):
     if (answer.mac) { mac = true; return true; }
     if (putOff(mine)) return true;
     const kept = storage();
-    if (!kept || !takesMac(answer, kept.getItem(TAKEN_KEY))) return true;
+    if (!kept || !takesMac(answer, kept.getItem(TAKEN_KEY))) { opening = false; return true; }
     if (!await tell(answer.stamp!)) return false;
-    if (!putOff(mine)) carryMacPanes(answer, kept);
+    if (!putOff(mine)) { carryMacPanes(answer, kept); opening = false; }
     return true;
   };
   /** Asks the engine until it answers, while the app stays in front; a newer open or return starts over. */
@@ -157,7 +160,7 @@ export async function carryPanes(timeoutMs = 1_500, options: CarryOptions = {}):
     unhold = null;
     for (let tries = 0; ; tries++) {
       if (mine !== turn || mac || hidden()) return;
-      const answer = await (tries === 0 && first ? first : ask(ASK_MS));
+      const answer = await (tries === 0 && first ? first : ask(ASK_MS, opening));
       if (answer && await settle(answer, mine)) return;
       if (tries >= RETRY_MS.length) return;
       await wait(RETRY_MS[tries]!);
@@ -170,5 +173,5 @@ export async function carryPanes(timeoutMs = 1_500, options: CarryOptions = {}):
   });
   window.addEventListener('pageshow', (event) => { if (event.persisted) back(); });
   // The window waits for the first answer only so long; a later one is still taken.
-  await Promise.race([take(ask(ASK_MS)), wait(timeoutMs)]);
+  await Promise.race([take(ask(ASK_MS, opening)), wait(timeoutMs)]);
 }

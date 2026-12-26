@@ -81,6 +81,10 @@ class IntegrityError(Exception):
     pass
 
 
+class TooLong(DownloadError):
+    """More came than the file has bytes: another file, or a server that never ends."""
+
+
 class Abort:
     """Cancellation for one download: set at once from any thread, and closes the transfer in flight (a stalled HTTPS
     read may never deliver another chunk)."""
@@ -278,12 +282,17 @@ def download_file(url: str, dest: Path, expected_size: int, *, opener: Opener, a
                     raise
                 if not chunk:
                     break
-                out.write(chunk)
                 written += len(chunk)
+                if 0 < expected_size < written:  # never write on without an end: a wrong server could fill the disk
+                    raise TooLong(f"Model download exceeded its expected size ({written} of {expected_size} bytes)")
+                out.write(chunk)
                 if on_progress is not None:
                     on_progress(written)
         if abort.aborted:
             raise Aborted("Aborted")
+    except TooLong:
+        _unlink(dest)  # none of it is the file
+        raise
     finally:
         detach()
         response.close()
@@ -314,7 +323,8 @@ def download_file_with_retry(url: str, dest: Path, expected_size: int, *, opener
             if received == total:
                 return
             if received > total:
-                raise DownloadError(f"Model download exceeded its expected size ({received} of {total} bytes)")
+                _unlink(dest)
+                raise TooLong(f"Model download exceeded its expected size ({received} of {total} bytes)")
             if received > offset:
                 # Range-capping proxies require another segment immediately; progress resets stalls.
                 no_progress = 0
@@ -338,8 +348,8 @@ def download_file_with_retry(url: str, dest: Path, expected_size: int, *, opener
             if retry_after is not None and retry_after > MAX_RETRY_AFTER_S:
                 status = getattr(err, "http_status", None)
                 raise DownloadError(f"HTTP {status}; server requested retry after {math.ceil(retry_after)} seconds") from err
-            delay = retry_after if retry_after is not None else \
-                DOWNLOAD_RETRY_DELAYS_S[min(max(0, no_progress - 1), len(DOWNLOAD_RETRY_DELAYS_S) - 1)]
+            # "Retry-After: 0" beside a 503 (seen on the first hour's walk) must not spend every attempt within a second.
+            delay = max(retry_after or 0, DOWNLOAD_RETRY_DELAYS_S[min(max(0, no_progress - 1), len(DOWNLOAD_RETRY_DELAYS_S) - 1)])
             if abort.wait(delay):
                 raise Aborted("Aborted") from err
 

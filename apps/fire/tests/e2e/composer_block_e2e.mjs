@@ -16,7 +16,7 @@ import { audit as auditOf } from './composer_row.mjs';
 
 const base = process.argv[2];
 const [liveChat, otherChat, newChat] = process.argv.slice(3);
-const server = await launchBrowserServer(chromium, { headless: true, args: ['--mute-audio', '--js-flags=--max-old-space-size=512'] });
+const server = await launchBrowserServer(chromium, { headless: true, args: ['--mute-audio', '--disable-audio-output', '--js-flags=--max-old-space-size=512'] });
 const browser = await chromium.connect(server.wsEndpoint());
 let checks = 0;
 const check = (ok, message) => { assert.ok(ok, message); checks++; };
@@ -135,6 +135,21 @@ try {
     }
     await page.locator('.se-composer-textarea').fill('');
     await stop.click();
+
+    // With motion on, the fold's glide lets go of the card when it ends: WebKit on macOS 15.4 keeps drawing a card with a
+    // finished, held animation as it stood in the glide (its lower row cut off) until something else is laid out.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const glides = () => page.evaluate(() => document.querySelector('.se-text-composer-widget').getAnimations()
+      .filter(animation => animation instanceof Animation && animation.effect.getKeyframes().some(frame => '--fm-glide' in frame)).length);
+    await handle.focus(); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(600);
+    await page.locator('.fm-composer-tab').click();
+    check(await glides() === 1, 'unfolding glides');
+    await page.waitForFunction(() => !('fmGlide' in document.querySelector('.se-text-composer-widget').dataset));
+    check(await glides() === 0, 'the glide is over and nothing of it stays on the card');
+    const unfolded = await audit();
+    check(!unfolded.folded && unfolded.issues.length === 0, `unfolded: ${unfolded.issues.join('; ')}`);
 
     check(errors.length === 0, `no page errors: ${errors.join('; ')}`);
     console.log(`composer-block: ${checks} checks passed`);
