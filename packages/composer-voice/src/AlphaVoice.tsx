@@ -83,24 +83,27 @@ export function EnglishListener({ data, pending, onPick, onFetch, onCancel, down
   const parakeet = data.boxes.find((row) => row.id === 'parakeet');
   if (!standard || !parakeet || parakeet.locked) return null;
   const onParakeet = data.ears === 'parakeet';
-  const download = parakeet.installed ? null : downloads.find((d) => d.id === parakeet.id) ?? null;
-  const going = !!download && download.state !== 'ready' && download.state !== 'failed';
-  const line = going && download ? downloadLine(download) : parakeet.installed ? ALPHA_VOICE_COPY.parakeetLine
+  const running = (row: VoiceBoxRow) => (row.installed ? null
+    : downloads.find((d) => d.id === row.id && d.state !== 'ready' && d.state !== 'failed') ?? null);
+  const download = running(parakeet) ?? running(standard);
+  // A listener that isn't here is never shown as chosen: its row offers its download, as Light's and Better's do.
+  const fetchOf = (row: VoiceBoxRow) => (row.installed ? null : (
+    <button type="button" className="fm-voice-box-download" onClick={() => (running(row) ? onCancel(row.id) : onFetch(row.id))}>
+      {running(row) ? 'Cancel' : ALPHA_VOICE_COPY.download(row.size)}
+    </button>
+  ));
+  const line = download ? downloadLine(download) : parakeet.installed ? ALPHA_VOICE_COPY.parakeetLine
     : parakeet.memoryNote ?? ALPHA_VOICE_COPY.parakeetLine;
   // The choice and its two options on one line; Parakeet's line (its note, or its download) under them.
   return (
     <div className="fm-alpha-voice-pair fm-alpha-voice-listener">
       <h4 className="fm-alpha-voice-label">{ALPHA_VOICE_COPY.listener}</h4>
-      <Row chosen={!onParakeet || !parakeet.installed} disabled={pending} name={ALPHA_VOICE_COPY.standard}
-        onPick={() => onPick(standard.select)} />
+      <Row chosen={standard.installed && (!onParakeet || !parakeet.installed)} disabled={pending} name={ALPHA_VOICE_COPY.standard}
+        onPick={() => (standard.installed ? onPick(standard.select) : onFetch(standard.id))} action={fetchOf(standard)} />
       <Row chosen={onParakeet && parakeet.installed} disabled={pending} name={ALPHA_VOICE_COPY.parakeet} describedBy={lineId}
         onPick={() => (parakeet.installed ? onPick(parakeet.select) : onFetch(parakeet.id))}
-        action={parakeet.installed ? null : (
-          <button type="button" className="fm-voice-box-download" onClick={() => (going ? onCancel(parakeet.id) : onFetch(parakeet.id))}>
-            {going ? 'Cancel' : ALPHA_VOICE_COPY.download(parakeet.size)}
-          </button>
-        )} />
-      <p id={lineId} className="fm-voice-box-line fm-alpha-voice-line" aria-live={going ? 'polite' : undefined}>{line}</p>
+        action={fetchOf(parakeet)} />
+      <p id={lineId} className="fm-voice-box-line fm-alpha-voice-line" aria-live={download ? 'polite' : undefined}>{line}</p>
     </div>
   );
 }

@@ -400,3 +400,51 @@ test('hook: an open chip asks again while its box cannot speak, and stops once i
     globalThis.fetch = original;
   }
 });
+
+test('hook: the closed chip shows the voice once its download lands, and is not read again for each step of it', async () => {
+  let ready = false;
+  let asked = 0;
+  const { fetch: originalFetch, window: originalWindow } = globalThis as { fetch: typeof fetch; window?: unknown };
+  globalThis.fetch = (async () => {
+    asked += 1;
+    return new Response(JSON.stringify(ready ? SPEECH : WAITING), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }) as typeof fetch;
+  let feed: { onmessage?: (event: { data: string }) => void; onclose?: () => void } | null = null;
+  class Socket {
+    onmessage?: (event: { data: string }) => void;
+    constructor() { feed = this; }
+    close() {}
+  }
+  (globalThis as { window?: unknown }).window = { WebSocket: Socket, location: { href: 'http://127.0.0.1:8848/' } };
+  const seen: string[] = [];
+  function Probe() {
+    const state = useChatSpeech('s1', 'fish_unified_pvad', false);
+    seen.push(state.speech?.waiting ? 'waiting' : state.speech ? 'ready' : '');
+    return null;
+  }
+  const frame = (value: unknown) => act(async () => {
+    feed!.onmessage!({ data: JSON.stringify(value) });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  });
+  const step = (state: string, bytesDone: number) => frame({ topic: 'downloads', value: [{ id: 'fish', state, bytesDone, bytesTotal: 9 }] });
+  let renderer!: TestRenderer.ReactTestRenderer;
+  try {
+    await act(async () => {
+      renderer = TestRenderer.create(<Probe />);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+    await frame({ reset: true });
+    await step('downloading', 1);
+    const before = asked;
+    for (let done = 2; done < 9; done += 1) await step('downloading', done);
+    assert.deepEqual([asked, seen.at(-1)], [before, 'waiting']);
+    ready = true;
+    await step('ready', 9);
+    assert.deepEqual([asked, seen.at(-1)], [before + 1, 'ready']);
+  } finally {
+    await act(async () => renderer.unmount());
+    globalThis.fetch = originalFetch;
+    if (originalWindow === undefined) delete (globalThis as { window?: unknown }).window;
+    else (globalThis as { window?: unknown }).window = originalWindow;
+  }
+});

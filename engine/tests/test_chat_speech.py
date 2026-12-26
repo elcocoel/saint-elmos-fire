@@ -585,6 +585,29 @@ def test_with_no_voice_here_at_all_the_view_says_nothing_speaks(tmp_path, voices
     assert kokoro["voices"] == [] and kokoro["waiting"]["engine"] == "kokoro" and kokoro["waiting"]["speaking"] is None
 
 
+@pytest.mark.parametrize("box, speaks", [
+    ("kitten_unified_pvad", "kitten"),  # Light still downloading
+    ("chatterbox_unified_pvad", "chatterbox"),  # Better, with Light not here either
+    ("unified_pvad", "kitten"),  # a box this edition doesn't have, kept from before
+])
+def test_alpha_with_no_voice_here_stays_on_a_voice_it_has(tmp_path, voices_dir, kitten_here, monkeypatch, box, speaks):
+    # The listener ready and no voice yet: alpha has no Kokoro, so a chat never goes to it and the talk wheel never says
+    # "kokoro is not in Fire's alpha edition".
+    from fire_engine import editions
+    from fire_engine.stacks import resolve_stack, voice_engine_of
+
+    monkeypatch.setattr(editions, "current", lambda: "alpha")
+    lane = ChatLane(FakeOrcaChat(), allowed={THROWAWAY})
+    _guard, app = create_app(port=PORT, lane=lane, resources=FakeResources(), warm=False, chat_voices=ChatVoices(tmp_path))
+    speech = app.state.chat_speech
+    monkeypatch.setattr(speech, "_available", lambda engine: False)
+    now = speech.effective(THROWAWAY, box)
+    assert (now.engine, voice_engine_of(now.pipeline)) == (speaks, speaks)
+    assert speech.view(THROWAWAY, box)["engine"] == speaks
+    ready, reason = resolve_stack(now.pipeline).availability()
+    assert not ready and "edition" not in reason
+
+
 def test_the_picker_route_on_a_box_with_no_voices_names_the_reason_and_the_speaking_voice(tmp_path, voices_dir,
                                                                                          kitten_here, monkeypatch):
     # GET /api/chats/<id>/speech?pipeline=fish_unified_pvad must not answer engine kokoro with the voices of four

@@ -559,7 +559,15 @@ class ChatSpeech:
         if self._available(engine):
             return engine
         # Meanwhile, the first small voice that is here (Kitten, which the first launch brings, then Kokoro).
-        return next((e for e in _meanwhile() if e in self.stores and self._available(e)), "kokoro")
+        speaking = next((e for e in _meanwhile() if e in self.stores and self._available(e)), None)
+        return speaking or self._nothing_speaks(engine)
+
+    def _nothing_speaks(self, engine: str) -> str:
+        """The engine of a chat while no voice is here: Kokoro where this edition has it, else the box's own (or the
+        first small one), so what the user reads is that voice's own line, its download."""
+        if editions.allows_box("kokoro"):
+            return "kokoro"
+        return next((e for e in (engine, *_meanwhile()) if e in self.stores and editions.allows_box(e)), "kokoro")
 
     def engine_for(self, base: str | None, language: str) -> str:
         """The engine that speaks a language on a box: the box's, or the one that stands in for it."""

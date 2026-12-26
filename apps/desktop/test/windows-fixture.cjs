@@ -2,7 +2,7 @@
 // bounds, focus, what it was sent, its key handler), the engine reports its port and answers at once, and a scenario
 // drives the windows through the shell's own handlers (the page's bridge, New Window's keys, the tray, closing,
 // quitting) and prints what it saw. windows.test.mts runs it in a scratch folder:
-//   WINDOWS_SCENARIO=first|relaunch|restart WINDOWS_ROOT=<scratch folder> node apps/desktop/test/windows-fixture.cjs
+//   WINDOWS_SCENARIO=first|relaunch|restart|permissions WINDOWS_ROOT=<scratch folder> node apps/desktop/test/windows-fixture.cjs
 const {EventEmitter} = require('node:events');
 const fs = require('node:fs');
 const Module = require('node:module');
@@ -21,6 +21,7 @@ const main = path.join(__dirname, '..', 'main.cjs');
 const ORIGIN = 'http://127.0.0.1:18848';
 const display = {x: 0, y: 0, width: 1536, height: 834};
 const all = [];
+let mayCheck = null, mayRequest = null; // the shell's two permission handlers
 let focused = null, ids = 0, command = null, tray = null, broker = null;
 const appEvents = {}, paths = {};
 
@@ -92,8 +93,8 @@ const electron = {
   powerMonitor: {on() {}}, powerSaveBlocker: {start: () => 1, stop() {}},
   screen: {getPrimaryDisplay: () => ({workArea: display}), getDisplayMatching: () => ({workArea: display}),
     getAllDisplays: () => [{workArea: display}]},
-  session: {fromPartition: () => ({webRequest: {onBeforeRequest() {}}, setPermissionCheckHandler() {},
-    setPermissionRequestHandler() {}, on() {}, cookies: {set: async () => {}}})},
+  session: {fromPartition: () => ({webRequest: {onBeforeRequest() {}}, setPermissionCheckHandler(handler) { mayCheck = handler; },
+    setPermissionRequestHandler(handler) { mayRequest = handler; }, on() {}, cookies: {set: async () => {}}})},
   shell: {openPath: async () => '', openExternal: async () => {}},
   Tray: class { on() {} setToolTip() {} setContextMenu(menu) { tray = menu; } destroy() {} },
 };
@@ -206,8 +207,29 @@ async function restart() {
   return {...seen, during, after: open().map(describe), sameKey: open()[1].args.window.key === key};
 }
 
+// What Fire's own page, a frame in it, another site's page and a window that isn't Fire's may do.
+async function permissions() {
+  await until(() => mainPage()?.visible);
+  const own = mainPage().webContents, stranger = new WebContents();
+  stranger.mainFrame.url = ORIGIN;
+  const asked = (wc, permission, {url = ORIGIN + '/', main = true, mediaTypes} = {}) => {
+    let granted = null;
+    mayRequest(wc, permission, value => { granted = value; }, {requestingUrl: url, isMainFrame: main, mediaTypes});
+    return [granted, mayCheck(wc, permission, permission === 'media' ? new URL(url).origin : url,
+      {isMainFrame: main, requestingUrl: url, mediaType: mediaTypes?.[0]})];
+  };
+  const write = 'clipboard-sanitized-write', other = 'http://127.0.0.1:9999/';
+  const seen = {write: asked(own, write), read: asked(own, 'clipboard-read'), frame: asked(own, write, {main: false}),
+    otherSite: asked(own, write, {url: other}), noAddress: mayCheck(own, write, '', {isMainFrame: true}),
+    stranger: asked(stranger, write), microphone: asked(own, 'media', {mediaTypes: ['audio']}),
+    camera: asked(own, 'media', {mediaTypes: ['video']}), location: asked(own, 'geolocation')};
+  own.mainFrame.url = other;
+  seen.left = asked(own, write);
+  return seen;
+}
+
 require(main);
-({first, relaunch, restart})[scenario]().then(seen => {
+({first, relaunch, restart, permissions})[scenario]().then(seen => {
   process.stdout.write(JSON.stringify(seen) + '\n');
   process.exit(0);
 }, error => {

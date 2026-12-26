@@ -177,6 +177,8 @@ async function external(raw) {
   if (!['https:', 'http:', 'mailto:'].includes(url.protocol) || url.username || url.password) throw Error('Invalid outside link');
   await shell.openExternal(url.href);
 }
+const CLIPBOARD_WRITE = 'clipboard-sanitized-write';
+function originOf(url) { try {return new URL(url).origin;} catch {return null;} }
 function secureSession() {
   web = session.fromPartition('persist:fire');
   web.webRequest.onBeforeRequest((d, done) => {
@@ -185,11 +187,13 @@ function secureSession() {
       || ['data:', 'blob:'].includes(url.protocol));
     done({cancel: !allowed});
   });
-  web.setPermissionCheckHandler((wc,perm,url,details) => !!windowOf(wc) && url === origin
-    && perm === 'media' && details.isMainFrame && details.mediaType === 'audio');
+  // Fire's own page may use the microphone and write to the clipboard (its Copy buttons). Reading it stays refused.
+  web.setPermissionCheckHandler((wc,perm,url,details) => !!windowOf(wc) && details.isMainFrame
+    && (perm === 'media' ? url === origin && details.mediaType === 'audio'
+      : perm === CLIPBOARD_WRITE && trusted(wc.mainFrame) && originOf(url) === origin));
   web.setPermissionRequestHandler((wc,perm,done,d) => done(!!windowOf(wc)
-    && trusted(wc.mainFrame) && d.isMainFrame && new URL(d.requestingUrl).origin === origin
-    && perm === 'media' && d.mediaTypes?.length === 1 && d.mediaTypes[0] === 'audio'));
+    && trusted(wc.mainFrame) && d.isMainFrame && originOf(d.requestingUrl) === origin
+    && (perm === CLIPBOARD_WRITE || (perm === 'media' && d.mediaTypes?.length === 1 && d.mediaTypes[0] === 'audio'))));
   web.on('will-download',(event,item,wc) => {
     if (!windowOf(wc) || !trusted(wc.mainFrame) || new URL(item.getURL()).origin !== origin)
       return event.preventDefault();

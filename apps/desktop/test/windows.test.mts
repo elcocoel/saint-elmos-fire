@@ -164,3 +164,16 @@ test('an engine restart gives every window to one splash and brings them back wi
     assert.equal(seen.sameKey, true);
   } finally { fs.rmSync(root, {recursive: true, force: true}); }
 });
+
+test('Fire\'s own page may write to the clipboard and use the microphone; reading the clipboard, a frame and any other page may not', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fire-windows-'));
+  try {
+    const seen = run('permissions', root);
+    // Each: what the shell answers when the page asks, and when it only checks.
+    assert.deepEqual(seen.write, [true, true], 'the Copy buttons write');
+    assert.deepEqual(seen.microphone, [true, true]);
+    for (const refused of ['read', 'frame', 'otherSite', 'stranger', 'camera', 'location', 'left'])
+      assert.deepEqual(seen[refused], [false, false], refused);
+    assert.equal(seen.noAddress, false);
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+});

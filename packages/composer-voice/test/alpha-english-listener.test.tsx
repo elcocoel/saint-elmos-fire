@@ -14,10 +14,10 @@ const row = (id: string, kind: string, extra: Partial<VoiceBoxRow> = {}): VoiceB
   id, kind, label: id, tags: [], size: '1 GB', line: '', installed: true, locked: false, lockReason: null,
   setup: './setup.sh', selected: false, select: `${id}_box`, ...extra,
 });
-const data = (ears: string, parakeet: Partial<VoiceBoxRow> = {}): VoiceBoxes => ({
+const data = (ears: string, parakeet: Partial<VoiceBoxRow> = {}, standard: Partial<VoiceBoxRow> = {}): VoiceBoxes => ({
   pipeline: `chatterbox_${ears}_pvad`, ears, voice: 'chatterbox', memoryGb: 16,
   boxes: [
-    row('unified', 'ears', { select: 'chatterbox_unified_pvad', selected: ears === 'unified' }),
+    row('unified', 'ears', { select: 'chatterbox_unified_pvad', selected: ears === 'unified', ...standard }),
     row('whisper', 'ears', { select: 'chatterbox_whisper_pvad' }),
     row('parakeet', 'ears', { select: 'chatterbox_parakeet_pvad', selected: ears === 'parakeet', size: '2.5 GB', ...parakeet }),
     row('chatterbox', 'voice', { selected: true, select: `chatterbox_${ears}_pvad` }),
@@ -73,6 +73,21 @@ test('Parakeet not here yet: its row and its button download it, and a running d
   assert.equal(going.line().props['aria-live'], 'polite');
   act(() => going.actions()[0]!.props.onClick());
   assert.deepEqual(going.asked, ['cancel parakeet']);
+});
+
+test('Standard not here yet: it is never shown as chosen, and its row and its button download it', () => {
+  const missing = { installed: false, size: '939 MB' };
+  const view = render(data('unified', { installed: false }, missing));
+  assert.deepEqual(view.rows().map((r) => r.props['aria-pressed']), [false, false]);
+  assert.deepEqual(view.actions().map((a) => view.text(a)), [ALPHA_VOICE_COPY.download('939 MB'), ALPHA_VOICE_COPY.download('2.5 GB')]);
+  act(() => view.rows()[0]!.props.onClick());
+  act(() => view.actions()[0]!.props.onClick());
+  assert.deepEqual([view.asked, view.picked], [['fetch unified', 'fetch unified'], []]);
+  const going = render(data('unified', { installed: false }, missing), [{ id: 'unified', state: 'downloading' } as unknown as Download]);
+  assert.equal(going.text(going.actions()[0]!), 'Cancel');
+  assert.match(going.text(going.line()), /Downloading/);
+  act(() => going.actions()[0]!.props.onClick());
+  assert.deepEqual(going.asked, ['cancel unified']);
 });
 
 test('a machine that can’t run Parakeet, or has no Parakeet box, shows no English listener', () => {

@@ -277,8 +277,8 @@ export type ChatSpeechState = Readonly<{
 }>;
 
 /** One chat's language and voice for the chip, read on mount and again each time `open` turns true (the roster may
- * have changed), and while it is open when the user's voices folder changes; `choose` writes and takes the server's
- * answer. */
+ * have changed), while it is open when the user's voices folder changes, and when a download it waits for lands;
+ * `choose` writes and takes the server's answer. */
 export function useChatSpeech(
   sessionId: string | null | undefined,
   pipeline?: string | null,
@@ -297,12 +297,20 @@ export function useChatSpeech(
   const listed = open && !!sessionId;
   useEffect(() => (listed ? onViewChange('voices', reread) : undefined), [listed, reread]);
 
-  // Follow the download while it is visible in the open picker.
-  const waiting = open && !!speech?.waiting;
+  // Follow the download: every step of it in the open picker; for the chip alone, only a download that landed.
+  const waiting = !!speech?.waiting;
   useEffect(() => {
     if (!waiting) return;
-    return onViewChange('downloads', reread, pollMs);
-  }, [waiting, reread, pollMs]);
+    if (open) return onViewChange('downloads', reread, pollMs);
+    let landed: string | null = null;
+    return onViewChange('downloads', (rows) => {
+      const now = Array.isArray(rows)
+        ? (rows as { id: string; state: string }[]).filter((d) => d.state === 'ready').map((d) => d.id).join(' ') : null;
+      if (now !== null && now === landed) return;
+      landed = now;
+      reread();
+    }, pollMs);
+  }, [waiting, open, reread, pollMs]);
 
   useEffect(() => {
     setSpeech(null);
