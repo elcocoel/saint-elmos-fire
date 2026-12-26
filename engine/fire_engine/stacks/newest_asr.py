@@ -96,10 +96,27 @@ class Ears(NemotronSiblingTranscriber):
 
     The first question after every start loads the model on Windows and Linux: it gets the start's own time limit."""
 
+    #: Its voice box, whose check gives way when these ears load (``boxes/one_copy.py``).
+    box: str | None = None
+
     def __init__(self, **options) -> None:
         super().__init__(**options)
         self._answered = None  # the worker that has answered a question since it started
         self._asked = threading.local()  # .worker, .line: this thread's question, the worker it went to and its answer
+
+    def _ensure_started(self) -> None:
+        """Under ``_lock``."""
+        from fire_engine.boxes import one_copy
+
+        if self._process is not None and self._process.poll() is None:
+            return
+        with one_copy.loading(self.box, self):
+            super()._ensure_started()
+
+    def rest(self) -> None:
+        """Close between two questions."""
+        with self._lock:
+            self.close()
 
     def _readline(self, timeout_s: float) -> str:
         worker = self._asked.worker = self._process
@@ -318,6 +335,7 @@ class NewestAsrStack:
         )
         # What the recogniser offers while the user speaks, whichever box opens a session on it (Kokoro, Chatterbox).
         transcriber.live_words = self.asr.live
+        transcriber.box = self.asr.box
         return transcriber
 
     def availability(self, *, voice: bool = True) -> tuple[bool, str | None]:

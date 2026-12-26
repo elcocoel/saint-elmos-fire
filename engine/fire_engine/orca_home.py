@@ -57,7 +57,7 @@ STARTING = "Starting Orca…"
 OPENING = "Opening Orca…"
 #: The panel's line while there are no chats to show yet (companion_projection.py says the same of every other app).
 STARTING_PANEL = "Starting Orca. Your chats come after that."
-NOT_STARTED = "Orca didn’t start. Try again, or open Orca."
+NOT_STARTED = "Orca didn’t start. Press Try again, or open Orca."
 SILENT = "Orca didn’t answer. Open Orca and its chats come back here."
 NEVER = "Orca isn’t connected to Fire yet. Connect it from the + on the rail."
 FOUND = "Bring your chats here."

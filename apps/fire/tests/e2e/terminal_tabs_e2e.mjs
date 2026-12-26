@@ -55,7 +55,7 @@ await post('/api/notifications', { enabled: true, terminalBell: true, sound: tru
 // headless build has no touch: the clipboard and the iPad pass run in Chromium only.
 const engineName = process.env.TERMINAL_BROWSER === 'webkit' ? 'webkit' : 'chromium';
 const chromium = engineName === 'chromium';
-const browser = await launchBrowser(playwright[engineName], chromium ? { headless: true, args: ['--mute-audio'] } : { headless: true });
+const browser = await launchBrowser(playwright[engineName], chromium ? { headless: true, args: ['--disable-audio-output'] } : { headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...(chromium ? { permissions: ['clipboard-read', 'clipboard-write'] } : {}) });
 await context.addInitScript(() => {
   if (!sessionStorage.getItem('terminal-e2e')) {

@@ -1,4 +1,4 @@
-const {app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, powerSaveBlocker, screen, session, shell, Tray} = require('electron');
+const {app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, powerSaveBlocker, screen, session, shell, Tray} = require('electron');
 const {spawn, execFile} = require('node:child_process');
 const {promisify} = require('node:util');
 const {setTimeout: wait} = require('node:timers/promises');
@@ -10,6 +10,7 @@ const readline = require('node:readline');
 const {Payloads} = require('./payload.cjs');
 const desktop = require('./desktop-integration.cjs');
 const windows = require('./windows.cjs');
+const said = require('./said.cjs');
 
 // Linux: GTK's own windows take the app id too, so every window Fire opens has one WM_CLASS (desktop-integration.cjs).
 for (const [name, value] of desktop.linuxSwitches()) app.commandLine.appendSwitch(name, value);
@@ -45,11 +46,13 @@ const LINE = {starting: 'Starting…', setup: 'Setting up on this machine. This 
   updating: 'Downloading the newest version',
   offline: 'Setting up needs the internet. It goes on by itself when the connection is back.',
   setupRetry: 'Setting up didn\'t finish. It tries again in a moment.',
-  setupFailed: 'Setting up didn\'t finish on this machine.', failed: 'It didn\'t start on this machine.',
+  setupFailed: said.SETUP, failed: said.FAILED,
   retry: 'It didn\'t start. Trying again.'};
 // One automatic return to an earlier version per bad streak (until a version works through probation): when the one
 // returned to fails too, the fault is likely the machine's, and going on would swap versions forever.
 let wentBack = false, setupFailures = 0;
+// Why the engine's setup stopped, in its own sentence (a full disk, a blocked network); empty when it gave none.
+let stopReason = '';
 const countedSetup = new Set();
 let quitting = false, muted = false, listening = false, trayVisible = true, lastLine = LINE.starting, lastShare = null;
 
@@ -86,15 +89,10 @@ function showLine() {
     splash.webContents.executeJavaScript('window.FireSplash && FireSplash.progress(' + JSON.stringify(lastLine) + ','
       + JSON.stringify(lastShare) + ')').catch(() => {});
 }
-function windowBounds(previous) {
-  const preferred = {width: 1040, height: 740};
+function firstPlace(previous) {
   const display = previous && !previous.isDestroyed()
     ? screen.getDisplayMatching(previous.getBounds()) : screen.getPrimaryDisplay();
-  const area = display.workArea; // Electron uses logical pixels for both workArea and window bounds.
-  const width = Math.min(preferred.width, area.width);
-  const height = Math.min(preferred.height, area.height);
-  return {width, height, x: area.x + Math.floor((area.width - width) / 2),
-    y: area.y + Math.floor((area.height - height) / 2)};
+  return windows.firstPlace(display, !win, displays()); // Electron uses logical pixels for both workArea and window bounds.
 }
 // What the splash shows: one of the eight prints and the saved Fire theme's colours, read from the engine's own settings
 // file, so they are known before it is up, by the same script as the Mac's (fire-splash/launch.js).
@@ -114,9 +112,11 @@ const SPLASH_BAR = 32;
 const splashEdge = bounds => Math.round(4 + 4 / (screen.getDisplayMatching(bounds).scaleFactor || 1));
 const splashBar = colours => ({color: colours.background, symbolColor: colours.text, height: SPLASH_BAR});
 // Where the main window opens: the place it was left, or the middle of the display.
-function mainBounds(previous) {
+function mainPlace(previous) {
   list ??= readList();
-  return windows.restoredBounds(list.main.bounds, displayAreas()) ?? windowBounds(previous);
+  const saved = windows.restoredBounds(list.main.bounds, displayAreas());
+  const {bounds, maximized} = saved ? windows.fit(saved, displays(), !win) : firstPlace(previous);
+  return {bounds, maximized: !!list.main.maximized || maximized};
 }
 // The engine stops or restarts: every Fire window gives way to one splash, and the windows come back where they were
 // once the engine is ready again (they stay in the list). The splash stands where the main window will.
@@ -126,7 +126,7 @@ function showSplash() {
   page = null;
   if (splash) {previous?.destroy(); closeExtras(); return;}
   const look = launchLook();
-  const bounds = mainBounds(previous), own = win && look.colours, edge = own ? splashEdge(bounds) : 0, maximized = !!list.main.maximized;
+  const {bounds, maximized} = mainPlace(previous), own = win && look.colours, edge = own ? splashEdge(bounds) : 0;
   splash = new BrowserWindow({...bounds, show: !maximized, icon: windowIcon, backgroundColor: look.colours?.background,
     ...(own && {x: bounds.x + edge, width: bounds.width - 2 * edge, height: bounds.height - edge,
       titleBarStyle: 'hidden', titleBarOverlay: splashBar(look.colours)}),
@@ -227,12 +227,12 @@ async function ready(generation) {
   clearTimeout(timer);
   await web.cookies.set({url:origin,name:'fire_session',value:secret,httpOnly:true,sameSite:'strict',path:'/'});
   if (generation !== epoch) return;
-  const w = createMain(mainBounds(splash));
+  const {bounds, maximized} = mainPlace(splash), w = createMain(bounds);
   await w.loadURL(origin);
   await painted(w);
   if (generation !== epoch || w.isDestroyed()) return;
-  if (list.main.maximized) w.maximize();
-  w.show();
+  if (maximized) w.maximize();
+  checked(w).show();
   // The splash goes once the window stands over it (the system fades a window in): never the desktop in between.
   const under = splash;
   setTimeout(() => {if (page === w && splash === under) under?.destroy();}, 300);
@@ -242,12 +242,14 @@ async function ready(generation) {
 /** A Fire page window: the bridge with its key and number (preload.cjs), window state, outside links to the browser,
  *  New Window's keys, and its place remembered as it moves. */
 function pageWindow(key, number, bounds) {
-  const w = new BrowserWindow({...bounds, minWidth:windows.MINIMUM.width, minHeight:windows.MINIMUM.height, icon:windowIcon,
+  const least = windows.minimum(displays(), !win);
+  const w = new BrowserWindow({...bounds, minWidth:least.width, minHeight:least.height, icon:windowIcon,
     show:false, backgroundColor:launchLook().colours?.background, ...(key !== windows.MAIN && {title:windows.title(number)}), webPreferences:{session:web,
     preload:path.join(__dirname,'preload.cjs'),additionalArguments:['--fire-origin=' + origin,
       '--fire-caps=' + JSON.stringify(capabilitiesOf(key)),'--fire-window=' + JSON.stringify({key, number})],
     contextIsolation:true,sandbox:true,nodeIntegration:false,autoplayPolicy:'no-user-gesture-required',backgroundThrottling:false}});
   for (const event of ['focus','blur','show','hide','minimize','restore']) w.on(event, () => {if (!w.isDestroyed()) emit('window.state',state(w),[w]);});
+  for (const event of ['restore','unmaximize','leave-full-screen']) w.on(event, () => setTimeout(() => refit(w), 100));
   for (const event of ['move','resize','maximize','unmaximize','enter-full-screen','leave-full-screen']) w.on(event, scheduleSave);
   w.webContents.setWindowOpenHandler(({url}) => { if (new URL(url).origin !== origin) external(url).catch(() => {}); return {action:'deny'}; });
   w.webContents.on('will-navigate',(e,url) => {if (new URL(url).origin !== origin) {e.preventDefault(); external(url).catch(() => {});}});
@@ -273,14 +275,33 @@ function createMain(bounds) {
 }
 /** The main window again, from the tray or a second launch, while other Fire windows are still open. */
 function reopenMain() {
-  const w = createMain(mainBounds(null));
-  w.loadURL(origin).then(() => { if (!w.isDestroyed()) { w.show(); w.focus(); } }).catch(() => {});
+  const {bounds, maximized} = mainPlace(null), w = createMain(bounds);
+  w.loadURL(origin).then(() => { if (w.isDestroyed()) return; if (maximized) w.maximize(); checked(w).show(); w.focus(); }).catch(() => {});
   updateTray();
 }
-// Every display's work area; the primary one alone if the system won't list them (Orca: screen queries can throw).
-function displayAreas() {
-  try { return screen.getAllDisplays().map(d => d.workArea); } catch { return [screen.getPrimaryDisplay().workArea]; }
+// Every display; the primary one alone if the system won't list them (Orca: screen queries can throw).
+function displays() {
+  try { return screen.getAllDisplays(); } catch { return [screen.getPrimaryDisplay()]; }
 }
+// A display went away, came, or changed its size, scaling or bars: once the system has moved what it moves itself, every
+// window is whole on what is left. One minimized, maximized or in full screen now follows when it is a plain window again.
+let displayTimer = null;
+function displaysChanged() {
+  clearTimeout(displayTimer);
+  displayTimer = setTimeout(() => {for (const w of [splash, ...pageWindows()]) if (w) {w.fireRefit = true; refit(w);}}, 500);
+}
+function refit(w) {
+  if (w.isDestroyed() || !w.fireRefit || w.isMinimized() || w.isMaximized() || w.isFullScreen()) return;
+  w.fireRefit = false;
+  const least = windows.minimum(displays(), !win);
+  if (w !== splash) w.setMinimumSize(least.width, least.height);
+  const now = w.getBounds(), next = windows.refit(now, displays(), !win);
+  if (['x', 'y', 'width', 'height'].some(side => now[side] !== next[side])) w.setBounds(next);
+}
+/** A window about to show: the size it really got, whatever was asked. On a second display with another scaling the system
+ *  can work it out by the first one's. */
+function checked(w) { w.fireRefit = true; refit(w); return w; }
+const displayAreas = () => displays().map(d => d.workArea);
 function focusedPage() { return pageWindows().find(w => w.isFocused()) || page || pageWindows()[0] || null; }
 /** Opens a Fire window: a saved one when the main window opens, or a new one cascaded from the window in front.
  *  Nothing before the saved windows are back or past the limit. Answers its record, or null. */
@@ -293,10 +314,10 @@ function openWindow(saved = null, focus = true) {
     record = list.open({bounds: windows.cascade(source, screen.getDisplayMatching(source).workArea)});
     if (!record) return null;
   }
-  const bounds = windows.restoredBounds(record.bounds, displayAreas())
-    ?? windows.cascade((page || anchor).getBounds(), screen.getDisplayMatching((page || anchor).getBounds()).workArea);
-  const {maximized, fullScreen} = record;
-  const w = pageWindow(record.key, record.number, bounds);
+  const place = windows.fit(windows.restoredBounds(record.bounds, displayAreas())
+    ?? windows.cascade((page || anchor).getBounds(), screen.getDisplayMatching((page || anchor).getBounds()).workArea), displays(), !win);
+  const maximized = record.maximized || place.maximized, {fullScreen} = record;
+  const w = pageWindow(record.key, record.number, place.bounds);
   extras.set(record.key, w);
   w.on('closed', () => {
     if (extras.get(record.key) === w) extras.delete(record.key);
@@ -310,7 +331,7 @@ function openWindow(saved = null, focus = true) {
     if (w.isDestroyed()) return;
     if (maximized) w.maximize();
     if (fullScreen) w.setFullScreen(true);
-    if (focus) w.show(); else w.showInactive();
+    if (focus) checked(w).show(); else checked(w).showInactive();
     emit('windows', {windows: openEntries()}, [w]);
   }).catch(() => {});
   windowsChanged();
@@ -371,7 +392,7 @@ function saveList() {
 // A version that stays up through probation is remembered as one that works.
 function onProbation(generation) {
   clearTimeout(probation);
-  probation = setTimeout(() => {if (generation === epoch) store.painted().then(() => {failures=0; setupFailures=0; wentBack=false;}).catch(error => status(error.message));},30000);
+  probation = setTimeout(() => {if (generation === epoch) store.painted().then(() => {failures=0; setupFailures=0; wentBack=false;}).catch(error => console.error('Could not remember the working payload: ' + error.message));},30000);
 }
 function start() {
   if (!broker || quitting) return;
@@ -429,11 +450,13 @@ async function launch() {
       env:{...env,FIRE_SESSION_SECRET:secret},windowsHide:true,stdio:['pipe','pipe',fd]}); }
     finally { fs.closeSync(fd); }
     let problem;
+    stopReason = '';
     readline.createInterface({input:broker.stdout}).on('line',line => {
       const msg = JSON.parse(line);
-      if (msg.error) { problem = msg.error; return; }
+      if (msg.error) { engineLog('Broker: ' + msg.error); problem = msg.said || said.why({message: msg.error}, LINE.failed); return; }
       if (msg.port) {origin = 'http://127.0.0.1:' + msg.port; start(); return;}
       if (msg.generation !== epoch) return;
+      if (msg.stopped) { stopReason = msg.stopped; return; }
       if (msg.progress) {
         // The port sentinel ends setup. The plain "Starting…" line that follows only updates the splash.
         if (/^Starting Fire on port \d+\.\.\.$/.test(msg.progress)) {
@@ -453,13 +476,17 @@ async function launch() {
       if ('exit' in msg) msg.exit === 78 ? setupStopped() : failed('Engine exited (' + msg.exit + ').');
     });
     broker.stdin.on('error',() => {});
-    broker.on('error',error => {problem = error.message;});
+    broker.on('error',error => {engineLog('Broker: ' + error.message); problem = said.why(error, LINE.failed);});
     broker.on('close',() => {
       broker=null; epoch++; clearTimeout(timer); clearTimeout(probation);
       origin=null;
-      if (!quitting) recover(problem || 'The engine supervisor closed.');
+      if (!quitting) recover(problem || LINE.failed);
     });
-  } catch(error) { if (!quitting) recover(error.message); }
+  } catch(error) {
+    if (quitting) return;
+    engineLog('Launch: ' + error.message);
+    recover(error.said || said.why(error, LINE.failed));
+  }
 }
 const PYTHON = '3.12.13';
 // uv's answer on a machine without it yet (exit 2, like an invalid setting, so the words decide).
@@ -482,7 +509,7 @@ async function managedPython(run, uv, opts) {
   const find = async () => (await run(uv,['python','find','--managed-python','--system',PYTHON],opts)).stdout.trim();
   const fail = (step, error) => {
     engineLog('Python ' + PYTHON + ' ' + step + ': ' + error.message.trim());
-    return Error(LINE.setupFailed);
+    return Object.assign(Error(LINE.setupFailed), {said: said.why(error, LINE.setupFailed)});
   };
   try { return await find(); }
   catch (error) {
@@ -544,7 +571,10 @@ async function setupStopped() {
   const version = store.state.current;
   const online = net.isOnline();
   let count = store.state.setupFailures?.[version] || 0;
-  if (online && !countedSetup.has(version)) {
+  // A full disk or a blocked network is this machine's doing, never the release's: not counted against it.
+  const reason = stopReason;
+  stopReason = '';
+  if (online && !reason && !countedSetup.has(version)) {
     countedSetup.add(version);
     count = await store.countSetupFailure(version).catch(() => count);
   }
@@ -554,9 +584,9 @@ async function setupStopped() {
   }
   if (setupFailures >= 3 && online) {
     await store.clearBlame().catch(() => {});
-    return recover(LINE.setupFailed, () => {setupFailures = 0; start();});
+    return recover(reason || LINE.setupFailed, () => {setupFailures = 0; start();});
   }
-  status(online ? LINE.setupRetry : LINE.offline);
+  status(online ? reason ? said.meanwhile(reason) : LINE.setupRetry : LINE.offline);
   timer = setTimeout(start, Math.min(5 * 2 ** (setupFailures - 1), 40) * 1000);
 }
 // An offered payload downloads by itself; once it is ready the rail's update link shows.
@@ -566,14 +596,23 @@ async function checkUpdates() {
   if (offered.available && !offered.needsShell) await store.stage().catch(() => {});
   emit('update.status', store.status());
 }
+/** The log's end, where the machine's own words of a launch that stopped are. */
+function lastOfLog() {
+  try { return fs.readFileSync(path.join(logs,'engine.log'),'utf8').slice(-16000); } catch { return ''; }
+}
 async function recover(message, retry = launch) {
   showSplash(); status(message);
   // Its own title: untitled, GTK would title it with the program name (desktop-integration.cjs linuxSwitches).
   const {response} = await dialog.showMessageBox(splash,{type:'error',title:NAME,message,detail:path.join(logs,'engine.log'),
-    buttons:['Try again','Show logs','Quit']});
+    buttons:['Try again','Copy details','Show logs','Quit']});
   if (quitting) return;
   if (response === 0) retry();
-  else if (response === 1) {await shell.openPath(logs); if (!quitting) recover(message, retry);}
+  else if (response === 1) {
+    clipboard.writeText(said.details(message, lastOfLog(), 'Fire ' + app.getVersion() + ' with ' + (store.state?.current || 'no payload')
+      + ', ' + process.platform + ' ' + os.release() + ', ' + process.arch, os.homedir()));
+    recover(message, retry);
+  }
+  else if (response === 2) {await shell.openPath(logs); if (!quitting) recover(message, retry);}
   else app.quit();
 }
 ipcMain.handle('fire:command',async (event,m) => {
@@ -622,6 +661,7 @@ else {
     app.setAppUserModelId(desktop.APP_ID);
     if (Notification.isSupported()) capabilities.push('notify');
     secureSession(); updateTray();
+    for (const event of ['display-added','display-removed','display-metrics-changed']) screen.on(event, displaysChanged);
     powerMonitor.on('resume',() => emit('wake')); powerMonitor.on('suspend',() => emit('sleep'));
     await launch();
     const check = () => checkUpdates().catch(() => {});

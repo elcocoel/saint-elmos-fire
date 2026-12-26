@@ -13,7 +13,8 @@ url='https://elementarycomplexity.com/fire'
 license=('AGPL-3.0-only')
 # What Electron's binaries link (namcap's list; glibc and libgcc are in base), plus what it opens at run time: libnotify
 # for notifications, libpulse for the microphone and the speakers, xdg-utils for links, and the hicolor theme the icons go into.
-depends=('alsa-lib' 'at-spi2-core' 'cairo' 'dbus' 'expat' 'glib2' 'gtk3' 'hicolor-icon-theme' 'libcups' 'libnotify'
+# libgomp is the Better voice's (torchaudio links it).
+depends=('alsa-lib' 'at-spi2-core' 'cairo' 'dbus' 'expat' 'glib2' 'gtk3' 'hicolor-icon-theme' 'libcups' 'libgomp' 'libnotify'
          'libpulse' 'libx11' 'libxcb' 'libxcomposite' 'libxdamage' 'libxext' 'libxfixes' 'libxkbcommon' 'libxrandr' 'mesa' 'nspr'
          'nss' 'pango' 'systemd-libs' 'xdg-utils')
 provides=("$_pkgname")

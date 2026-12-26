@@ -3,10 +3,16 @@
 AGENTS.md: what differs between platforms is data, with an entry for every platform or the reason there is none.
 engine/fire_engine/platform_data.json holds it: each voice box's recipe, each environment's lock and words, the layers'
 locks, the mic's capture switches, the wait between a paste and Enter in a terminal. For every item and every platform in desktop_platform.PLATFORM_KEYS it needs a
-cell: its data, or {"reason": code} with the code in "reasons". This reports, one line each:
+cell: its data, or {"reason": code} with the code in "reasons".
+
+Fire is the same on every system. The only reason for a difference is that the maker or the hardware makes it
+impossible, with the maker's page and the day it was last checked. "Not tried" and "not built" are open work: the
+entries that are open today stand in OPEN_WORK below, which only gets shorter. This reports, one line each:
 
 * a platform left out or added (an item without a cell, a cell for a platform Fire doesn't build for);
 * a reason that is empty, unknown, unused, or on a cell that also holds data;
+* a reason whose kind is not impossible (with its sources and date), internal (an environment the user never sees, and
+  why it makes no difference) or open; an open one on an entry OPEN_WORK doesn't name; a name there that is closed;
 * a path that points nowhere (a recipe, a lock, a layer's input), a recipe that names another item (id, environment
   with no lock on that platform), a Windows lock on a Linux row (a desktop path outside its own platform's folder);
 * a variant the source supports and the data omits: the CUDA lock of an environment desktop_gpu.PROFILES builds for x64,
@@ -16,13 +22,19 @@ cell: its data, or {"reason": code} with the code in "reasons". This reports, on
   readers reads, or words that name another system (a Windows or Linux user is never told about a Mac's tool).
 
 usage: check_platform_data.py [--repo DIR]   (DIR: the repo whose data files are read; the constants come from this one)
+       check_platform_data.py --weekly [--repo DIR]
 Exit 0: complete. Exit 1: faults. Nothing is read from the network or the machine: only the repo's files.
+--weekly prints what is impossible today, the longest unchecked first: open each address, then write today's date in
+"checked", or, when it has become possible, build it. It never fails a release.
 """
 from __future__ import annotations
 
 import json
+import re
 import sys
+from datetime import date, timedelta
 from pathlib import Path
+from urllib.parse import urlparse
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -30,6 +42,34 @@ REPO = HERE.parents[1]
 CAPTURE_SWITCHES = ("echo_cancellation", "noise_suppression", "auto_gain")
 # How a message goes into an agent's terminal: what terminal_agents.send reads, and each value's type.
 TERMINAL_PASTE = {"settleMs": int, "bytesPerMs": int, "keyReaderMsPerCharacter": int, "returnsForNewlines": bool}
+
+#: The open work: every entry that differs because nobody has tried or built it yet. It only gets shorter: close one,
+#: then take its line out. Never add one (engine/tests/test_platform_data.py holds the list as it was on 26 December 2026).
+OPEN_WORK = (
+    # Setup's Get for Orca, to be pressed once for real: its deb, its rpm and its AppImage each open their own way.
+    "installers.apps.orca.linux-x64",
+    "installers.apps.orca.linux-arm64",
+    # OpenCode publishes a Windows zip and an npm package; setup knows only its bash script.
+    "installers.apps.opencode.win-x64",
+    # Fire's live connection and host switch know only Orca's Mac bundle.
+    "orcaHost.win-x64",
+    "orcaHost.linux-x64",
+    "orcaHost.linux-arm64",
+    # Where agents installed with Hermes's own Node land on Windows, to be seen on a real install.
+    "updates.hermes-codex.win-x64",
+    "updates.hermes-claude.win-x64",
+    "updates.hermes-gemini.win-x64",
+    # PyTorch publishes both builds for ARM64; the locks, and a run on an NVIDIA ARM64 machine, are missing.
+    "runtimes.chatterbox.linux-arm64.cuda",
+    "runtimes.voxcpm2.linux-arm64.cuda",
+    # speech.cpp releases no Linux ARM64 build, and documents building it from source.
+    "boxes.fish.linux-arm64.blocked",
+    # The Mac reads its GPU only through mactop, which the user has to install.
+    "gpuReading.mac-arm64.none",
+)
+KINDS = {"impossible": {"kind", "text", "sources", "checked"}, "internal": {"kind", "text", "why"}, "open": {"kind", "text"}}
+#: The only entries an internal reason may stand on: an environment, which the user never chooses or sees.
+INTERNAL = re.compile(r"runtimes\.[^.]+\.[^.]+")
 
 
 def _load(repo: Path):
@@ -52,13 +92,22 @@ def _cuda_platforms(desktop_gpu, venv: str, platforms) -> set[str]:
         desktop_gpu.driver_version = saved
 
 
+def _day(text) -> date | None:
+    """The day a reason was last checked; None for no date, or one still to come (a day's room for time zones)."""
+    try:
+        day = date.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
+    return day if day <= date.today() + timedelta(days=1) else None
+
+
 class Check:
     def __init__(self, repo: Path, data: dict | None = None):
         self.repo = Path(repo)
         self.fire = self.repo / "engine" / "fire_engine"
         self.data = data if data is not None else json.loads((self.fire / "platform_data.json").read_text("utf-8"))
         self.faults: list[str] = []
-        self.used_reasons: set[str] = set()
+        self.used_reasons: dict[str, list[str]] = {}  # code: the entries that give it
         (self.gpu, self.desktop_platform, self.layout, self.libraries, self.recipes,
          self.readings, editions) = _load(REPO)  # the code's own constants
         self.platforms = tuple(self.desktop_platform.PLATFORM_KEYS)
@@ -78,7 +127,14 @@ class Check:
         if not isinstance(code, str) or not code.strip() or code not in reasons:
             self.fault(f"{where}: unknown reason {code!r}")
             return False
-        self.used_reasons.add(code)
+        entry = where.removesuffix(".reason")
+        self.used_reasons.setdefault(code, []).append(entry)
+        kind = reasons[code].get("kind") if isinstance(reasons[code], dict) else None
+        if kind == "open" and entry not in OPEN_WORK:
+            self.fault(f"{entry}: {code} is open work, not a reason: Fire is the same on every system. Build and try it, "
+                       f"or show at the maker's own page that it is impossible")
+        if kind == "internal" and not INTERNAL.fullmatch(entry):
+            self.fault(f"{entry}: {code} is internal, and a user can meet this entry")
         return True
 
     def cells(self, where: str, node) -> dict:
@@ -141,9 +197,30 @@ class Check:
             self.fault("reasons: missing")
             data["reasons"] = {}
             return
-        for code, text in reasons.items():
-            if not isinstance(text, str) or not text.strip() or "\n" in text or len(text) > 200:
-                self.fault(f"reasons.{code}: one short line of words, not {text!r}")
+        for code, reason in reasons.items():
+            self.reason(f"reasons.{code}", reason)
+
+    def reason(self, where: str, reason) -> None:
+        """A reason: its words, its kind, and what that kind has to show."""
+        if not isinstance(reason, dict) or reason.get("kind") not in KINDS:
+            self.fault(f"{where}: needs its words (text) and a kind: {', '.join(KINDS)}")
+            return
+        kind = reason["kind"]
+        if set(reason) != KINDS[kind]:
+            self.fault(f"{where}: {kind} needs exactly {sorted(KINDS[kind])}, not {sorted(reason)}")
+        for key in ("text", "why"):
+            if key in reason:
+                text = reason[key]
+                if not isinstance(text, str) or not text.strip() or "\n" in text or len(text) > 200:
+                    self.fault(f"{where}.{key}: one short line of words, not {text!r}")
+        if kind != "impossible":
+            return
+        sources = reason.get("sources")
+        if not isinstance(sources, list) or not sources or not all(
+                isinstance(s, str) and urlparse(s).scheme == "https" and urlparse(s).hostname for s in sources):
+            self.fault(f"{where}.sources: the maker's own pages that say so, as https addresses, not {sources!r}")
+        if _day(reason.get("checked")) is None:
+            self.fault(f"{where}.checked: the day its sources were last opened (2026-12-26), not {reason.get('checked')!r}")
 
     def native_pins(self) -> dict:
         path = self.repo / "apps" / "desktop" / "scripts" / "native-pins.json"
@@ -285,8 +362,6 @@ class Check:
                     self.fault(f"{where}.uvArgs: a list of words for uv")
 
     def installers(self) -> None:
-        import re
-        from urllib.parse import urlparse
         node = self.data.get("installers")
         if not isinstance(node, dict) or not {"scripts", "apps", "hosts"} <= set(node):
             self.fault("installers: needs scripts, apps and hosts")
@@ -395,7 +470,6 @@ class Check:
     def gpu_reading(self) -> None:
         """The GPU readers each platform tries, in order (``readers``: names machine_readings.GPU_READERS has), and the
         reason it gives when none of them reads this machine (``none``), in words that never name another system."""
-        import re
         known = set(self.readings.GPU_READERS)
         for platform, cell in self.cells("gpuReading", self.data.get("gpuReading")).items():
             where = f"gpuReading.{platform}"
@@ -414,11 +488,12 @@ class Check:
                 code = cell.get("none")
                 if not self.reason_code(f"{where}.none", code):
                     continue
-            text = self.data.get("reasons", {}).get(code)
+            words = self.data.get("reasons", {}).get(code)
+            text = words.get("text") if isinstance(words, dict) else None
             if not isinstance(text, str):
                 continue
-            for words, platforms in self.SYSTEM_WORDS.items():
-                if platform not in platforms and re.search(words, text):
+            for system, platforms in self.SYSTEM_WORDS.items():
+                if platform not in platforms and re.search(system, text):
                     self.fault(f"{where}: its words name another system ({text!r})")
 
     def capture(self) -> None:
@@ -460,8 +535,23 @@ class Check:
         return self.faults
 
     def finish(self) -> None:
-        for code in sorted(set(self.data.get("reasons", {})) - self.used_reasons):
+        reasons = self.data.get("reasons", {})
+        for code in sorted(set(reasons) - set(self.used_reasons)):
             self.fault(f"reasons.{code}: no entry uses it")
+        still = {entry for code, entries in self.used_reasons.items() for entry in entries
+                 if isinstance(reasons.get(code), dict) and reasons[code].get("kind") == "open"}
+        for entry in OPEN_WORK:
+            if entry not in still:
+                self.fault(f"{entry}: no longer open; take it out of OPEN_WORK in tools/release/check_platform_data.py")
+
+    def weekly(self) -> list[str]:
+        """What is impossible today, the longest unchecked first: the day, the entries, the words, each address."""
+        self.run()
+        rows = [(reason["checked"], code, reason) for code, reason in self.data["reasons"].items()
+                if isinstance(reason, dict) and reason.get("kind") == "impossible" and _day(reason.get("checked"))]
+        return [f"{checked}  {code}: {reason['text']}\n" + "".join(
+            f"            {line}\n" for line in (", ".join(self.used_reasons.get(code, ())), *reason["sources"]))
+            for checked, code, reason in sorted(rows, key=lambda row: row[:2])]
 
 
 def check(repo: Path = REPO, data: dict | None = None) -> list[str]:
@@ -470,6 +560,9 @@ def check(repo: Path = REPO, data: dict | None = None) -> list[str]:
 
 def main(argv: list[str]) -> int:
     repo = Path(argv[argv.index("--repo") + 1]) if "--repo" in argv else REPO
+    if "--weekly" in argv:
+        print("\n".join(Check(repo).weekly()), end="")
+        return 0
     faults = check(repo)
     for line in faults:
         print(line)

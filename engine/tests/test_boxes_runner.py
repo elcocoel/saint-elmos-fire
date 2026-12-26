@@ -11,7 +11,8 @@ import time
 import pytest
 
 from boxes_fakes import FakeServer, Reply, layout as make_layout, make_venv, tiny_recipe
-from fire_engine.boxes import receipts, runner, steps
+from fire_engine import editions
+from fire_engine.boxes import receipts, runner, said, steps
 from fire_engine.boxes import recipes as rc
 from fire_engine.boxes.download import Aborted
 
@@ -41,7 +42,7 @@ def test_a_box_installs_into_the_hugging_face_cache_with_its_receipt(lay):
     server = FakeServer()
     recipe = tiny_recipe(server)
     seen, receipt = states_of(recipe, lay, server)
-    assert seen == ["downloading", "verifying", "downloading", "verifying", "setting-up", "ready"]
+    assert seen == ["downloading", "verifying", "downloading", "verifying", "setting-up", "verifying", "ready"]
     snapshot = lay.hub / "models--test-org--tiny" / "snapshots" / ("a" * 40)
     assert (snapshot / "weights/part0.bin").stat().st_size == 3000 and (snapshot / "weights/part1.bin").is_file()
     assert (lay.hub / "models--test-org--tiny" / "refs" / "main").read_text() == "a" * 40
@@ -193,7 +194,7 @@ def test_too_little_disk_is_said_before_anything_downloads(lay, monkeypatch):
     server = FakeServer()
     recipe = tiny_recipe(server)
     monkeypatch.setattr(runner, "_free_bytes", lambda path: 1000)
-    with pytest.raises(runner.BoxError, match=r"Tiny needs about 0 MB free on this computer; it has 0 MB."):
+    with pytest.raises(runner.BoxError, match=r"^Not enough room: Tiny needs 0 MB and this computer has 0 MB free\."):
         runner.install(recipe, lay, opener=server, check=ok_check)
     assert server.requests == []
 
@@ -255,6 +256,46 @@ def test_the_queue_downloads_joins_in_flight_and_lists_progress(lay, monkeypatch
     assert mgr.start("kokoro")["state"] == "ready"
 
 
+def test_a_voice_is_never_ready_before_its_own_check_passed(lay, monkeypatch):
+    server = FakeServer()
+    recipe = tiny_recipe(server)
+    hold, during = threading.Event(), []
+    data = server.files[rc.url(recipe.files[0])]
+    server.script(rc.url(recipe.files[0]), Reply(200, data, {"Content-Length": str(len(data))}, hold=hold))
+
+    def check(*args):  # every file is in place here, and its environment too
+        during.append(receipts.status(lay, recipe))
+        return ok_check(*args)
+
+    mgr = manager(lay, server, recipe, monkeypatch, check=check)
+    mgr.start("kokoro")
+    assert receipts.status(lay, recipe) == receipts.Status("missing", "The voice is still downloading.")
+    hold.set()
+    assert mgr.wait_idle(5)
+    assert during == [receipts.Status("missing", "The voice is still being set up.")]
+    assert receipts.status(lay, recipe).state == "ready" and not receipts.is_coming(lay, "kokoro")
+
+
+def test_a_cancelled_or_failed_download_offers_itself_again(lay, monkeypatch):
+    server = FakeServer()
+    recipe = tiny_recipe(server)
+    server.script(rc.url(recipe.files[0]), Reply(404))
+    mgr = manager(lay, server, recipe, monkeypatch)
+    mgr.start("kokoro")
+    assert mgr.wait_idle(5)
+    assert receipts.status(lay, recipe).reason == "Tiny isn't on this computer yet: Download · 0 MB."
+
+
+def test_alpha_calls_a_voice_what_the_person_picked_and_a_failure_names_the_model(lay, monkeypatch):
+    server = FakeServer()
+    recipe = tiny_recipe(server, box_id="kitten", venv="kitten")
+    monkeypatch.setattr(editions, "current", lambda: "alpha")
+    assert receipts.status(lay, recipe).reason == "Light isn't on this computer yet: Download · 0 MB."
+    monkeypatch.setattr(runner, "_free_bytes", lambda path: 0)
+    with pytest.raises(runner.BoxError, match="^Not enough room: Tiny needs"):
+        runner.install(recipe, lay, opener=server, check=ok_check)
+
+
 def test_cancel_stops_at_once_drops_the_entry_and_the_next_download_resumes(lay, monkeypatch):
     server = FakeServer()
     recipe = tiny_recipe(server, sizes=(20000,))
@@ -286,7 +327,9 @@ def test_one_at_a_time_and_a_failure_is_the_rows_one_line(lay, monkeypatch):
     mgr.start("kokoro")
     assert mgr.wait_idle(5)
     (entry,) = mgr.list()
-    assert entry["state"] == "failed" and entry["error"] == "HTTP 404"
+    host = rc.url(recipe.files[0]).split("/")[2]
+    assert entry["state"] == "failed" and entry["error"] == said.GONE.format(name="Tiny", host=host)
+    assert "HTTP 404" in entry["errorDetails"]
     assert mgr.cancel("kokoro") is True and mgr.list() == []
     with pytest.raises(KeyError):
         mgr.start("no-such-box")

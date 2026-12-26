@@ -28,6 +28,7 @@ from __future__ import annotations
 import json
 import os
 import queue
+import re
 import shutil
 import signal
 import socket
@@ -243,6 +244,17 @@ def _other_model(models: list[str], current: str | None) -> str | None:
     return usable[0] if usable else None
 
 
+def old_answer(stopped: str, reply: str, word: str) -> str | None:
+    """What is wrong with a reply after the stopped count (``LONG``); None: it is the ``word`` asked for. A count that goes
+    on where it stopped can be its words arriving late; one from 1 again is the model answering the old message."""
+    count = lambda text: [int(line) for line in text.split() if line.isdigit()]  # noqa: E731
+    before, now = count(stopped), count(reply)
+    if len(now) > 1:
+        how = "began again" if now[0] == 1 else "went on"
+        return f"the reply is the stopped answer, which {how}: stopped at {before[-1] if before else 0}, now {now[0]} to {now[-1]}"
+    return None if word in re.findall(r"[a-z]+", reply.lower()) else f"the reply is not the word asked for: {reply[:200]!r}"
+
+
 def _is_reply(item: dict) -> bool:
     return item.get("role") in ("assistant", "agent") or item.get("kind") in ("assistant", "agent_message", "reply")
 
@@ -255,6 +267,7 @@ class Check:
         self.steps: list[dict] = []
         self.engine = Engine(agent)
         self.chats: list[str] = []
+        self.said = ""  # the last turn's whole reply: a step's record keeps only its end
 
     def step(self, name: str, run):
         started = time.monotonic()
@@ -396,7 +409,7 @@ class Check:
                         break
             else:
                 raise Step(f"the turn didn't end within {REPLY_S:.0f} s (turn {turn_id}, reply so far: {list(replies.values())[-1:]})")
-            reply = "\n".join(replies.values())
+            reply = self.said = "\n".join(replies.values())
             if not reply and not (stop_after_first or errors_ok):
                 raise Step(f"the turn ended with no reply (turn {turn_id}, outcome {outcome})")
             return {"reply": reply[-200:], "reply frames": frames, "first reply s": first_reply_s,
@@ -446,11 +459,16 @@ class Check:
         return {"from": current, "to": other, "choices": len(choices), "on the other model": switched["reply"],
                 "back on the first": back["reply"]}
 
+    def _settings(self, chat: str) -> list[dict]:
+        """The chat's settings. A mode that says when the app asks first is the composer's permission chip."""
+        options = self.engine.get(f"/api/chats/{chat}/options")
+        return [s for s in (options.get("permission"), *(options.get("settings") or [])) if s]
+
     def mode_switch(self):
         """The app's mode (Cursor: Agent, Plan, Ask; OpenCode: build, plan), as the composer shows any app setting: to a
         read-only one when there is one, a turn answers there, then back."""
         chat = self.chats[0]
-        settings = self.engine.get(f"/api/chats/{chat}/options").get("settings") or []
+        settings = self._settings(chat)
         mode = next((s for s in settings if s.get("key") == "mode"), None)
         if mode is None or len(mode.get("choices") or []) < 2:
             return {"offered": False, "settings": [s.get("key") for s in settings]}
@@ -460,8 +478,7 @@ class Check:
         status, body = self.engine.post(f"/api/chats/{chat}/options", {"key": "mode", "value": other})
         if status != 200 or body.get("ok") is False:
             raise Step(f"the mode switch answered {status}: {body}")
-        read = lambda: next((s["value"] for s in self.engine.get(f"/api/chats/{chat}/options").get("settings") or []  # noqa: E731
-                             if s.get("key") == "mode"), None)
+        read = lambda: next((s["value"] for s in self._settings(chat) if s.get("key") == "mode"), None)  # noqa: E731
         if read() != other:
             raise Step(f"switched the mode to {other}, the chat reads {read()}")
         there = self.turn(chat, SECOND)
@@ -478,9 +495,12 @@ class Check:
             raise Step(f"the stop answered {cancel}")
         if "300" in stopped["reply"]:
             raise Step("the reply ran to its end: the stop came too late to tell")
+        before = self.said
         if stopped.get("outcome") not in (None, "cancellation"):
             raise Step(f"the stopped turn ended as {stopped.get('outcome')}, not as stopped")
         again = self.turn(chat, AGAIN)
+        if wrong := old_answer(before, self.said, "done"):
+            raise Step(wrong)
         return {"stopped after s": cancel.get("at s"), "ended s": stopped["turn s"], "outcome": stopped.get("outcome"),
                 "answers again": again["reply"]}
 
@@ -500,6 +520,8 @@ class Check:
         if lost:
             raise Step(f"after the restart these messages are gone: {lost} (still there: {after})")
         reply = self.turn(self.chats[0], FIRST)
+        if wrong := old_answer("", self.said, "pong"):
+            raise Step(wrong)
         return {"chats": len(listed), "messages": {chat: len(m) for chat, m in after.items()},
                 "answers again": reply["reply"]}
 

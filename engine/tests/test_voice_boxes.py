@@ -87,12 +87,12 @@ def test_a_box_over_half_this_macs_memory_is_advice_never_a_lock(installed):
         installed[key] = False  # nothing here yet: an installed box needs no advice
     small = {row["id"]: row for row in vb.rows(None, memory_gb=8)["boxes"]}
     assert not any(row["locked"] for row in small.values())
-    assert small["chatterbox"]["memoryNote"] == "Chatterbox uses 5-6 GB of memory while it speaks. This Mac has 8 GB in all."
+    assert small["chatterbox"]["memoryNote"] == "Chatterbox uses 5-6 GB of memory while it speaks. This computer has 8 GB in all."
     assert small["chatterbox"]["lockReason"] is None
     assert not any(small[k]["memoryNote"] for k in ("unified", "whisper", "parakeet", "kokoro") if k in small)
     # Every box fits 16 GB but Fish Audio Drama 3 (28 GB, for 64 GB Macs; tests/test_voice_engines.py), dev's only.
     assert [row["id"] for row in vb.rows(None, memory_gb=16)["boxes"] if row["memoryNote"]] == (["fish"] if DEV_EDITION else [])
-    assert vb.lock_reason(vb.BY_ID["whisper"], 2) == "Whisper (turbo) uses 2.2 GB of memory while it hears. This Mac has 2 GB in all."
+    assert vb.lock_reason(vb.BY_ID["whisper"], 2) == "Whisper (turbo) uses 2.2 GB of memory while it hears. This computer has 2 GB in all."
     assert vb.this_macs_memory_gb() > 0
 
 

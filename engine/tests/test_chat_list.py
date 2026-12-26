@@ -148,6 +148,31 @@ def test_a_batch_that_fails_or_hangs_is_asked_again_and_the_others_stay(monkeypa
     run(go())
 
 
+@pytest.mark.parametrize("fails", ["reading", "showing"])
+def test_a_change_the_app_told_of_is_not_lost_when_it_did_not_read(fails):
+    """The app says it once, and a list that is told has no clock to find it by later."""
+    async def go():
+        app = App(1000)
+        chats = app.list(told=True)
+        following = asyncio.create_task(chats.follow())
+        await _until(lambda: len(app.shown) == ROOM)
+        plain, broken = (app.row, app.show), [True]
+        app.row = lambda n: plain[0](n)._replace(key=f"c{n - 1}", item=n - 1, when=TOP + 1 - n)  # c-1 is the newest now
+
+        def show(items):
+            if -1 in items and broken:
+                raise KeyError(broken.pop())
+            plain[1](items)
+
+        async def read():
+            raise ValueError("half a file")
+        chats.show = show if fails == "showing" else plain[1]
+        await chats.came(read() if fails == "reading" else [app.row(0)])
+        await _until(lambda: -1 in app.shown)
+        following.cancel()
+    run(go())
+
+
 async def _until(so):
     async with asyncio.timeout(5):
         while not so():

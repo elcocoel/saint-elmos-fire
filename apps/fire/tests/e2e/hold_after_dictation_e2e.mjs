@@ -15,7 +15,7 @@ async function wait(check, name, ms = 8000) {
   while (performance.now() < end) { if (await check()) return; await sleep(20); }
   assert.fail(name);
 }
-const browser = await launchTestBrowser(chromium, { headless: true, args: ['--disable-gpu', '--mute-audio',
+const browser = await launchTestBrowser(chromium, { headless: true, args: ['--disable-gpu', '--disable-audio-output',
   '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 try {
   const start = await fetch(`${base}/api/workspaces/start`, { method: 'POST', headers: { Origin: base, 'Content-Type': 'application/json' },

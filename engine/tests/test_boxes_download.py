@@ -4,6 +4,8 @@ Orca's 206 / 200 / 416 rules, retries and their limits, cancel at once, and the 
 
 from __future__ import annotations
 
+import http.client
+import socket
 import threading
 import time
 
@@ -172,6 +174,14 @@ def test_a_server_that_never_ends_is_stopped_at_the_files_size(tmp_path):
     assert Endless.reads == 3 and not (tmp_path / "a.bin").exists()
 
 
+def test_a_networks_sign_in_page_is_not_kept_as_a_part_of_the_file(tmp_path):
+    server = FakeServer()
+    server.script(URL, Reply(200, b"<html>Sign in</html>", {"Content-Type": "text/html", "Content-Length": "20"}))
+    with pytest.raises(dl.PageInstead):
+        fetch(server, tmp_path / "a.bin")
+    assert len(server.requests) == 1 and not (tmp_path / "a.bin").exists()
+
+
 def test_cancel_stops_a_stalled_transfer_at_once_and_keeps_the_part(tmp_path):
     hold = threading.Event()
     server = FakeServer()
@@ -204,3 +214,39 @@ def test_headers_parse_as_orcas_do():
     assert dl.parse_retry_after_s("7") == 7 and dl.parse_retry_after_s("") is None
     assert dl.is_retryable(ConnectionResetError()) and dl.is_retryable(dl.DownloadError("HTTP 502", http_status=502))
     assert not dl.is_retryable(dl.DownloadError("HTTP 403", http_status=403)) and not dl.is_retryable(ValueError())
+
+
+@pytest.mark.parametrize("closing", [True, False])
+def test_a_line_that_goes_away_in_the_middle_is_noticed_soon_and_carried_on(tmp_path, monkeypatch, closing):
+    """The real opener on a real socket: half the file, then silence. The first answer may take its 120 s; this may not."""
+    body, asked, held = bytes(range(256)) * 8, [], []
+    server = socket.create_server(("127.0.0.1", 0))
+
+    def serve():
+        for turn in range(2):
+            peer, _ = server.accept()
+            held.append(peer)
+            request = b""
+            while b"\r\n\r\n" not in request:
+                request += peer.recv(4096)
+            asked.append(next((line for line in request.decode().split("\r\n") if line.startswith("Range")), None))
+            close = "Connection: close\r\n" if closing else ""
+            if turn == 0:
+                peer.sendall(f"HTTP/1.1 200 OK\r\n{close}Content-Length: {len(body)}\r\n\r\n".encode() + body[:1024])
+            else:
+                peer.sendall(f"HTTP/1.1 206 Partial Content\r\n{close}Content-Length: 1024\r\n"
+                             f"Content-Range: bytes 1024-2047/2048\r\n\r\n".encode() + body[1024:])
+
+    threading.Thread(target=serve, daemon=True).start()
+    monkeypatch.setattr(http.client, "HTTPSConnection", lambda host, port, *, timeout, context:
+                        http.client.HTTPConnection("127.0.0.1", server.getsockname()[1], timeout=timeout))
+    monkeypatch.setattr(dl, "DOWNLOAD_STALL_TIMEOUT_S", 0.3)
+    monkeypatch.setattr(dl, "DOWNLOAD_RETRY_DELAYS_S", (0, 0, 0))
+    monkeypatch.setattr(dl, "CHUNK", 1024)
+    began = time.monotonic()
+    dl.download_file_with_retry("https://example.org/f", tmp_path / "f", len(body), opener=dl.open_https,
+                                      abort=dl.Abort())
+    assert (tmp_path / "f").read_bytes() == body and asked == [None, "Range: bytes=1024-"]
+    assert time.monotonic() - began < 5
+    for one in (*held, server):
+        one.close()

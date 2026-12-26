@@ -39,6 +39,25 @@ def vcrt(engine, env, folder, python, fresh=False):
     return ensure_vcrt(folder, engine, python, lambda cmd: subprocess.run(cmd, env=env, check=True), fresh=fresh)
 
 
+class Stopped(Exception):
+    """A step of setup failed; ``output`` is its helper's own words (``boxes/said.py`` reads them)."""
+
+    def __init__(self, output=""):
+        super().__init__(output)
+        self.output = output
+
+
+def step(cmd, env):
+    """One step of setup, its words passed on to the log as they come."""
+    child = subprocess.Popen(cmd, env=env, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    words = []
+    for line in child.stderr:
+        words.append(line)
+        print(line, end="", file=sys.stderr, flush=True)
+    if child.wait():
+        raise Stopped("".join(words[-200:]))
+
+
 def bootstrap(engine, env):
     if sys.version_info[:3] != (3, 12, 13):
         raise RuntimeError(f"The payload needs Python {VERSION}")
@@ -55,9 +74,9 @@ def bootstrap(engine, env):
     stamp.unlink(missing_ok=True)
     uv = env["FIRE_UV"]
     print("progress: Setting up on this machine. This happens once.", flush=True)
-    subprocess.run([uv, "venv", "--clear", "--python", sys.executable, str(folder)], env=env, check=True)
-    subprocess.run([uv, "pip", "sync", "--require-hashes", "--index", "https://download.pytorch.org/whl/cpu",
-                    "--index-strategy", "unsafe-best-match", "--python", str(python), str(lock)], env=env, check=True)
+    step([uv, "venv", "--clear", "--python", sys.executable, str(folder)], env)
+    step([uv, "pip", "sync", "--require-hashes", "--index", "https://download.pytorch.org/whl/cpu",
+          "--index-strategy", "unsafe-best-match", "--python", str(python), str(lock)], env)
     vcrt(engine, env, folder, python, fresh=True)  # checked before the stamp marks the venv ready
     temp = stamp.with_suffix(".new")
     temp.write_text(expected)
@@ -65,6 +84,22 @@ def bootstrap(engine, env):
     return python
 
 
+def setup(engine, env):
+    """``bootstrap``, its python; None when it stopped, the reason, where one is known, said on a line of its
+    own (``stopped: ...``) that the splash shows with its buttons."""
+    try:
+        return bootstrap(engine, env)
+    except (Stopped, subprocess.CalledProcessError, OSError) as err:
+        from .boxes.said import at_launch
+
+        line = at_launch(err)
+        if line is None and isinstance(err, OSError):
+            raise  # nothing the person or the network did: the engine's own failure
+        if line:
+            print(f"stopped: {line}", flush=True)
+        return None
+
+
 if __name__ == "__main__":
     engine = Path.cwd()
-    bootstrap(engine, environment(engine, os.environ))
+    sys.exit(setup(engine, environment(engine, os.environ)) is None)

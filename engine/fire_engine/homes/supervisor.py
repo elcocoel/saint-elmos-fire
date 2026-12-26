@@ -52,6 +52,7 @@ from saint_elmo_kit.helper_chats import is_helper, under
 from saint_elmo_kit.start_reason import START_SAID
 
 from fire_engine import acp_agents, desktop_platform, window_mcp, worker_process
+from fire_engine.boxes.said import about, clean
 from fire_engine.fire_folder import fire_folder
 from fire_engine.home_sections import read_sections
 from fire_engine.homes import handoff, said
@@ -487,6 +488,8 @@ class Home:
             out["cause"] = self.cause  # which step it needs (connection_setup.py's button)
         if self.own:
             out["own"] = self.own
+        if self.state in ("waiting", "unreachable") or self.cause:  # behind Copy, beside the sentence
+            out["details"] = f"{self.id} {self.state}: {clean(self.detail or self.reason or 'no reason known')}\n{about()}"
         if self.last_error:
             out["lastError"] = dict(self.last_error)
         return out

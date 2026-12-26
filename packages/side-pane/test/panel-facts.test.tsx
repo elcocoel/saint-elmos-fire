@@ -16,9 +16,11 @@ test('logos: Orca marks per agent, favicons bundled, a letter for the rest', () 
   assert.equal(agentIconKind('omp'), 'omp');
   assert.equal(agentIconKind('grok'), 'favicon');
   assert.equal(agentIconKind('antigravity'), 'favicon');
+  assert.equal(agentIconKind('goose'), 'goose');
   assert.equal(agentIconKind('zed'), 'letter');
   assert.equal(agentIconKind(null), 'letter');
   assert.equal(agentIconName('opencode'), 'OpenCode');
+  assert.equal(agentIconName('goose'), 'Goose');
   assert.equal(agentIconName('zed'), 'Zed');
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
@@ -29,6 +31,10 @@ test('logos: Orca marks per agent, favicons bundled, a letter for the rest', () 
   const img = renderer.root.findByType('img');
   assert.match(String(img.props.src), /grok\.png$/);
   assert.equal(img.props.width, 12);
+  act(() => renderer.update(<AgentIcon agent="goose" />));
+  const goose = renderer.root.findByType('svg');
+  assert.equal(goose.props.fill, 'currentColor');
+  assert.doesNotMatch(JSON.stringify(renderer.toJSON()), /"id"|url\(#/, 'many stand on one page: no fixed id');
   act(() => renderer.update(<AgentIcon agent="zed" />));
   assert.match(JSON.stringify(renderer.toJSON()), /"Z"/);
 });

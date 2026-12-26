@@ -13,7 +13,7 @@
 //
 //   node stop_reload_voice_e2e.mjs <door base> <silent.wav>
 //
-// Headless bundled Chromium, a silent fake mic, --mute-audio: nothing is said into the chat by voice and nothing reaches the
+// Headless bundled Chromium, a silent fake mic, --disable-audio-output: nothing is said into the chat by voice and nothing reaches the
 // speakers. Every Web Audio context, every buffer started and every output gain is recorded by an init script.
 import { createRequire } from 'node:module';
 
@@ -56,7 +56,7 @@ const post = async (path, body) => (await fetch(`${BASE}${path}`, {
   method: 'POST', headers: { 'Content-Type': 'application/json', Origin: BASE }, body: JSON.stringify(body),
 })).json();
 
-const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--mute-audio',
+const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-audio-output',
   '--autoplay-policy=no-user-gesture-required', `--use-file-for-fake-audio-capture=${silence}`];
 const browser = await launchTestBrowser(chromium, { headless: true, args });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ['microphone'] });

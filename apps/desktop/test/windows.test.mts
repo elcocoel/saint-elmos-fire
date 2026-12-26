@@ -72,7 +72,7 @@ test('a saved place comes back while enough of it is on a display; a new window 
   assert.deepEqual(windows.restoredBounds(at(-1500), [laptop, left]), at(-1500));
   assert.equal(windows.restoredBounds(at(-1500), [laptop]), null, 'its display is gone');
   assert.equal(windows.restoredBounds(at(1400), [laptop]), null, 'a sliver on screen is not enough');
-  assert.deepEqual(windows.restoredBounds(at(1200), [laptop]), at(1200));
+  assert.deepEqual(windows.restoredBounds(at(1200), [laptop]), at(636), 'partly off screen: all of it comes back');
   assert.equal(windows.restoredBounds(at(0, 0, 300, 200), [laptop]), null, 'below the minimum');
   assert.equal(windows.restoredBounds(null, [laptop]), null);
   assert.deepEqual(windows.cascade({x: 100, y: 50, width: 1040, height: 740}, laptop), {x: 128, y: 78, width: 1040, height: 740});
@@ -80,6 +80,47 @@ test('a saved place comes back while enough of it is on a display; a new window 
     'pushed back inside the right and bottom edges');
   assert.deepEqual(windows.cascade({x: 0, y: 0, width: 2000, height: 1200}, laptop), {x: 0, y: 0, width: 1536, height: 834});
   assert.deepEqual(windows.cascade({x: 0, y: 0, width: 200, height: 100}, null), {x: 28, y: 28, width: 480, height: 360});
+});
+
+test('a place saved on a larger screen comes back whole on this one', () => {
+  const laptop = {x: 0, y: 0, width: 1366, height: 728}, left = {x: -1920, y: 0, width: 1920, height: 1040};
+  const back = (x: number, y: number, width: number, height: number, areas = [laptop]) => windows.restoredBounds({x, y, width, height}, areas);
+  assert.deepEqual(back(300, 100, 1040, 1300), {x: 300, y: 0, width: 1040, height: 728}, 'its foot was 672 below the screen');
+  assert.deepEqual(back(0, 0, 2560, 1400), laptop, 'never larger than the screen');
+  assert.deepEqual(back(100, 300, 1040, 700), {x: 100, y: 28, width: 1040, height: 700}, 'its last row was behind the taskbar');
+  assert.deepEqual(back(-700, 100, 1400, 600, [laptop, left]), {x: -700, y: 100, width: 1400, height: 600}, 'across two displays it stays');
+  assert.deepEqual(back(-700, 100, 1400, 900, [laptop, left]), {x: -1400, y: 100, width: 1400, height: 900}, 'unless one is too low for it: then whole on the other');
+  // Filling the screen on Windows: the unseen border is outside the work area, and nothing moves.
+  assert.deepEqual(back(-7, 0, 697, 735), {x: -7, y: 0, width: 697, height: 735});
+});
+
+test('the first window is in the middle of the work area, and maximized where a Wayland desktop\'s bars would cover its foot', () => {
+  const screen = (width: number, height: number, area = {x: 0, y: 0, width, height}) => ({bounds: {x: 0, y: 0, width, height}, workArea: area});
+  const middle = {bounds: {width: 1040, height: 740, x: 440, y: 170}, maximized: false};
+  assert.deepEqual(windows.firstPlace(screen(1920, 1080), true), middle);
+  assert.deepEqual(windows.firstPlace(screen(1920, 1080)), middle);
+  for (const [width, height] of [[1024, 768], [1366, 768], [1280, 720]]) {
+    const place = windows.firstPlace(screen(width!, height!), true);
+    assert.equal(place.maximized, true, width + 'x' + height);
+    assert.equal(place.bounds.height, height! - 100, 'out of maximized it stays clear of the bars too');
+  }
+  // X11 and Windows say what the bars leave, and Fire fills it: on X11 with room for the title bar, which its bounds leave out.
+  const told = screen(1366, 768, {x: 0, y: 0, width: 1366, height: 728});
+  assert.deepEqual(windows.firstPlace(told, true), {bounds: {width: 1040, height: 688, x: 163, y: 0}, maximized: false});
+  assert.deepEqual(windows.fit({x: 100, y: 60, width: 1040, height: 688}, [told], true).bounds, {x: 100, y: 0, width: 1040, height: 688});
+  assert.deepEqual(windows.firstPlace(told), {bounds: {width: 1040, height: 728, x: 163, y: 0}, maximized: false});
+  assert.deepEqual(windows.firstPlace(screen(1366, 768)), {bounds: {width: 1040, height: 740, x: 163, y: 14}, maximized: false});
+});
+
+test('on Wayland a saved place or a new window opens maximized where the bars would cover its foot', () => {
+  const screen = (width: number, height: number, x = 0) => ({bounds: {x, y: 0, width, height}, workArea: {x, y: 0, width, height}});
+  const laptop = screen(1366, 768), desk = screen(2560, 1440, 1366), at = (width: number, height: number) => ({x: 0, y: 0, width, height});
+  assert.deepEqual(windows.fit(at(1040, 600), [laptop], true), {bounds: at(1040, 600), maximized: false});
+  assert.deepEqual(windows.fit(at(1040, 740), [laptop], true), {bounds: at(1040, 668), maximized: true});
+  assert.deepEqual(windows.fit(at(1500, 1000), [desk], true), {bounds: at(1500, 1000), maximized: false});
+  assert.deepEqual(windows.fit(at(1500, 1000), [desk, laptop], true), {bounds: at(1286, 668), maximized: true},
+    'the desktop may open it on the smaller display, and doesn\'t say');
+  assert.deepEqual(windows.fit(at(1040, 740), [laptop]), {bounds: at(1040, 740), maximized: false}, 'Windows says what its taskbar leaves');
 });
 
 test('New Window\'s keys are Ctrl+Alt+N by the key typed; AltGr letters, Ctrl+Shift+N and key-ups are not', () => {
@@ -95,10 +136,10 @@ test('New Window\'s keys are Ctrl+Alt+N by the key typed; AltGr letters, Ctrl+Sh
 });
 
 // The real main.cjs, one scenario per Node process, in a scratch folder.
-function run(scenario: string, root: string) {
+function run(scenario: string, root: string, more: Record<string, string> = {}) {
   fs.mkdirSync(path.join(root, 'resources'), {recursive: true});
   const out = execFileSync(process.execPath, [path.join(here, 'windows-fixture.cjs')], {encoding: 'utf8', timeout: 30000,
-    env: {PATH: process.env.PATH, HOME: root, WINDOWS_ROOT: root, WINDOWS_SCENARIO: scenario}, stdio: ['ignore', 'pipe', 'pipe']});
+    env: {PATH: process.env.PATH, HOME: root, WINDOWS_ROOT: root, WINDOWS_SCENARIO: scenario, ...more}, stdio: ['ignore', 'pipe', 'pipe']});
   const seen = JSON.parse(out.trim().split('\n').at(-1)!);
   assert.equal(seen.error, undefined, seen.error);
   return seen;
@@ -117,7 +158,7 @@ test('the shell opens, lists, focuses and closes windows; quitting keeps them an
     assert.deepEqual(first.windows.map((w: {number: number; title: string | null}) => [w.number, w.title]), [[1, null], [2, 'Fire 2'], [3, 'Fire 3']]);
     const [, second, third] = first.windows;
     assert.equal(second.key, first.opened.value.key);
-    assert.deepEqual(second.bounds, {x: 276, y: 75, width: 1040, height: 740}, 'a step right and down from the main window');
+    assert.deepEqual(second.bounds, {x: 276, y: 54, width: 1040, height: 740}, 'a step right and down from the main window, its title bar on screen too');
     assert.deepEqual([second.notify, second.windowCaps], [false, allCaps], 'only the main window notifies');
     assert.equal(third.focused, true, 'New Window\'s keys open a window in front');
     assert.deepEqual(first.secondNotify, {error: 'Unsupported shell request'});
@@ -126,7 +167,7 @@ test('the shell opens, lists, focuses and closes windows; quitting keeps them an
     assert.deepEqual(first.closeMain, {error: 'Only a window New Window opened closes this way.'});
     // The user closed Fire 2: it left the saved list at once; the next window takes its number.
     assert.deepEqual(first.afterClose.windows.map((w: {number: number}) => w.number), [3]);
-    assert.deepEqual(first.afterClose.windows[0].bounds, {x: 300, y: 200, width: 900, height: 600});
+    assert.deepEqual(first.afterClose.windows[0].bounds, {x: 300, y: 150, width: 900, height: 600});
     assert.equal(first.reopened.value.number, 2);
     assert.notEqual(first.reopened.value.key, second.key);
     assert.deepEqual(first.focus, {value: true});
@@ -137,7 +178,7 @@ test('the shell opens, lists, focuses and closes windows; quitting keeps them an
     assert.deepEqual(first.lastWindowsEvent.windows.map((w: {number: number}) => w.number), [1, 2, 3]);
     // Quitting closes every window and keeps them all, the maximized one marked.
     assert.equal(first.allClosed, true);
-    assert.deepEqual(first.saved.main, {bounds: {x: 248, y: 47, width: 1040, height: 740}});
+    assert.deepEqual(first.saved.main, {bounds: {x: 248, y: 27, width: 1040, height: 740}});
     assert.deepEqual(first.saved.windows.map((w: {number: number; maximized?: boolean}) => [w.number, w.maximized ?? false]), [[3, false], [2, true]]);
 
     const next = run('relaunch', root);
@@ -147,8 +188,66 @@ test('the shell opens, lists, focuses and closes windows; quitting keeps them an
     assert.deepEqual(next.maximized, [false, false, true]);
     assert.equal(next.keys.chord, true);
     assert.equal(next.added.number, 4);
-    assert.deepEqual(next.added.bounds, {x: 276, y: 75, width: 1040, height: 740}, 'cascaded from the window in front');
+    assert.deepEqual(next.added.bounds, {x: 276, y: 54, width: 1040, height: 740}, 'cascaded from the window in front');
   } finally { fs.rmSync(root, {recursive: true, force: true}); }
+});
+
+test('the shell opens every window inside a small Wayland screen: the saved main one, the splash, a saved second one and a new one', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fire-windows-'));
+  try {
+    const small = {x: 0, y: 0, width: 1366, height: 768}, large = {x: 0, y: 0, width: 1900, height: 1300};
+    const seen = run('opening', root, {WINDOWS_SCREENS: JSON.stringify([{bounds: small, workArea: small}]),
+      WINDOWS_SAVED: JSON.stringify({version: 1, main: {bounds: large}, windows: [{key: 'two', number: 2, bounds: large}]})});
+    for (const [name, w] of Object.entries(seen) as [string, {bounds: {width: number; height: number}; maximized: boolean}][]) {
+      if (name !== 'added') assert.equal(w.maximized, true, name); // the new one takes the size that fits already
+      assert.ok(w.bounds.width <= 1286 && w.bounds.height <= 668, name + ' ' + JSON.stringify(w.bounds));
+    }
+    assert.deepEqual(Object.keys(seen), ['splash', 'main', 'saved', 'added']);
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+});
+
+test('on a screen smaller than a window\'s usual minimum, every window still fits, opened there or left there', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fire-windows-'));
+  const tiny = {bounds: {x: 0, y: 0, width: 400, height: 300}, workArea: {x: 0, y: 0, width: 400, height: 280}};
+  const large = {bounds: {x: 400, y: 0, width: 1920, height: 1080}, workArea: {x: 400, y: 0, width: 1920, height: 1040}};
+  const fits = (b: {width: number; height: number}) => b.width <= 400 && b.height <= 240;
+  try {
+    const opened = run('opening', root, {WINDOWS_SCREENS: JSON.stringify([tiny]),
+      WINDOWS_SAVED: JSON.stringify({version: 1, main: {bounds: null}, windows: [{key: 'two', number: 2, bounds: null}]})});
+    for (const [name, w] of Object.entries(opened) as [string, {bounds: {width: number; height: number}}][]) assert.ok(fits(w.bounds), name + ' ' + JSON.stringify(w.bounds));
+    const bounds = {x: 500, y: 100, width: 1000, height: 700};
+    const left = run('unplugged', root, {WINDOWS_SCREENS: JSON.stringify([large, tiny]), WINDOWS_SAVED: JSON.stringify({version: 1, main: {bounds},
+      windows: [{key: 'two', number: 2, bounds}, {key: 'three', number: 3, bounds}]})});
+    for (const b of left.after) assert.ok(fits(b), JSON.stringify(b));
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+});
+
+test('a window the system made larger than asked is whole on screen when it shows', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fire-windows-'));
+  try {
+    const seen = run('opening', root, {WINDOWS_SCALED: '1.5', WINDOWS_SAVED: JSON.stringify({version: 1, main: {bounds: null}, windows: [{key: 'two', number: 2, bounds: null}]})});
+    for (const name of ['main', 'saved', 'added'])
+      assert.ok(seen[name].bounds.width <= 1536 && seen[name].bounds.y + seen[name].bounds.height <= 794, name + ' ' + JSON.stringify(seen[name].bounds));
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+});
+
+test('a display that goes away while Fire is open leaves every window whole on the one that is left', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fire-windows-'));
+  try {
+    const area = (x: number, width: number, height: number) => ({bounds: {x, y: 0, width, height}, workArea: {x, y: 0, width, height: height - 40}});
+    const large = {x: 1500, y: 100, width: 1800, height: 1200}, small = {x: 100, y: 50, width: 900, height: 600};
+    const seen = run('unplugged', root, {WINDOWS_SCREENS: JSON.stringify([area(1366, 2560, 1440), area(0, 1366, 768)]),
+      WINDOWS_SAVED: JSON.stringify({version: 1, main: {bounds: large},
+        windows: [{key: 'two', number: 2, bounds: large, maximized: true}, {key: 'three', number: 3, bounds: small}]})});
+    assert.deepEqual(seen.before, [large, large, small]);
+    const whole = {x: 0, y: 0, width: 1366, height: 688};
+    assert.deepEqual(seen.after, [whole, large, small], 'the maximized one is the system\'s to place');
+    assert.deepEqual(seen.unmaximized, whole, 'and follows once it is a plain window again');
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+  const wide = (width: number, height: number) => ({bounds: {x: 0, y: 0, width, height}, workArea: {x: 0, y: 0, width, height}});
+  const b = {x: 0, y: 0, width: 1500, height: 1000};
+  assert.deepEqual(windows.refit(b, [wide(1366, 768), wide(2560, 1440)], true), b, 'Wayland: it fits one of them, and may be on it');
+  assert.deepEqual(windows.refit(b, [wide(1366, 768)], true), {x: 0, y: 0, width: 1286, height: 668});
 });
 
 test('an engine restart gives every window to one splash and brings them back with their keys', () => {

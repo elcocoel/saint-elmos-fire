@@ -13,6 +13,7 @@ import asyncio
 import base64
 import contextlib
 import datetime
+import hashlib
 import logging
 import mimetypes
 import os
@@ -34,11 +35,11 @@ from fire_engine.desktop_platform import git_program
 from fire_engine.fire_folder import fire_folder
 from fire_engine.homes.supervisor import chat_id
 from saint_elmo_kit import registry
-from saint_elmo_kit.attached import told_apart
+from saint_elmo_kit.attached import attachment, told_apart
 from saint_elmo_kit.chat_files import Disk
 from saint_elmo_kit.chat_list import ANSWER_S, ChatList, Lists, Row, first_words
 from saint_elmo_kit.cut_off import last_said, lasted
-from saint_elmo_kit.host import (CONFLICT, FOR_ROW, Host, ROOT, RpcError, INVALID_PARAMS, NOT_FOUND, PERMISSION_DENIED, SESSION_EXISTS, extension_error,
+from saint_elmo_kit.host import (CONFLICT, FOR_ROW, OWN_MODELS, Host, ROOT, RpcError, INVALID_PARAMS, NOT_FOUND, PERMISSION_DENIED, SESSION_EXISTS, extension_error,
                                  reduce_any)
 from saint_elmo_kit.plain_error import NO_REASON, plain_error
 from saint_elmo_kit.retry import retry_part
@@ -241,6 +242,11 @@ class Chat:
     untrusted: bool = False
     #: The user stopped the running turn themselves.
     stopped: bool = False
+    #: The provider it runs on (``providerSetting``), its models when that isn't a new chat's provider, and how many of the
+    #: app's failed turns (``Lane.failures``) the provider was read again for.
+    provider: str | None = None
+    models: list | None = None
+    reread: int = 0
     #: Fire ran a turn since: the app's next change of ``updatedAt`` is that turn, not another program's.
     own_change: bool = False
     #: The app's process that has this thread open (its client): one that opens a thread once has to close it to read it again.
@@ -271,6 +277,10 @@ class Lane:
     model_default: str | None = None
     settings: list = field(default_factory=list)
     alive: bool = True
+    #: The provider a new chat runs on, whose ``models`` these are (``providerSetting``).
+    provider: str | None = None
+    #: How many turns the app ended with an error since it started.
+    failures: int = 0
     #: Each session's "/" commands as the app listed them, by its own session id (they can come before session/new answers).
     commands: dict = field(default_factory=dict)
     #: The app's threads, read a batch at a time (``AcpHome.start_lane``): its list, and one of archived ones where it has it.
@@ -286,6 +296,7 @@ class Lane:
         self.models = [m for m in known.get("models") or [] if isinstance(m, dict) and isinstance(m.get("id"), str)]
         self.model_how = known.get("how") if isinstance(known.get("how"), list) else None
         self.model_default = known.get("current") if isinstance(known.get("current"), str) else None
+        self.provider = known.get("provider") if isinstance(known.get("provider"), str) else None
         self.settings = [{**s, "key": acp_dialect.EFFORT} if s["key"] in acp_dialect.EFFORT_IDS else s
                          for s in known.get("settings") or [] if isinstance(s, dict) and isinstance(s.get("key"), str)]
 
@@ -428,11 +439,13 @@ class AcpHome:
         …), each with its choices, its value for this chat, and that this chat can change it."""
         lane = self.lanes.get(chat.lane) or self.primary
         props, values = {}, {}
-        if lane.models and lane.model_how:
-            ids = [m["id"] for m in lane.models]
+        models = self.models_of(chat, lane)
+        if models and lane.model_how:
+            ids = [m["id"] for m in models]
             current = chat.model if chat.model in ids else lane.model_default
             props["model"] = {"type": "string", "title": "Model", "enum": ids,
-                              "enumLabels": [m["name"] for m in lane.models], "chatMutable": True}
+                              "enumLabels": [m["name"] for m in models], "chatMutable": True,
+                              **({OWN_MODELS: True} if chat.models is not None else {})}
             if current in ids:
                 props["model"]["default"] = values["model"] = current
         for setting in self.settings_of(chat, lane):
@@ -445,6 +458,10 @@ class AcpHome:
         if not props:
             return None
         return {"schema": {"type": "object", "properties": props}, "values": values}
+
+    @staticmethod
+    def models_of(chat, lane):
+        return lane.models if chat.models is None else chat.models
 
     @staticmethod
     def setting_field(setting, *, mutable=True):
@@ -505,7 +522,7 @@ class AcpHome:
             lane.model_default = current
         try:
             registry.write_private_json(lane.models_file, {"models": models, "how": how, "current": lane.model_default,
-                                                           "settings": lane.settings})
+                                                           "settings": lane.settings, **({"provider": lane.provider} if lane.provider else {})})
         except OSError:
             pass
         if changed:
@@ -514,6 +531,37 @@ class AcpHome:
                 if chat.lane == lane.key:
                     self.sync_config(chat)
         return current if isinstance(current, str) else None
+
+    def learn_new(self, chat, result, lane):
+        """What a new chat tells: the app's defaults. On another provider than the last new one, the chats that ran on that one
+        keep its models."""
+        self.read_provider(chat, result)
+        if chat.provider and chat.provider != lane.provider:
+            for other in self.chats.values():
+                if other.lane == lane.key and lane.provider and other.provider == lane.provider:
+                    other.models = lane.models
+                elif other.lane == lane.key and other.provider == chat.provider:
+                    other.models = None
+            lane.provider = chat.provider
+        self.learn(result, lane=lane)
+
+    def learn_old(self, chat, result, lane):
+        """What a chat of before tells. Where models are a provider's, its list is this chat's only once a new chat told its own:
+        it can be another provider's, and it has the chat's model in it, offered or not."""
+        self.read_provider(chat, result)
+        found = read_models(result or {}) if chat.provider else None
+        if found and lane.provider:
+            chat.models = found[0] if (chat.provider, found[0]) != (lane.provider, lane.models) else None
+            return found[1] if isinstance(found[1], str) else None
+        if found:  # no new chat told yet: this one's models, and its own as the default
+            lane.model_default = None
+        return self.learn(result, new=False, lane=lane)
+
+    def read_provider(self, chat, result):
+        setting = self.dialect.get("providerSetting")
+        for option in (result or {}).get("configOptions") or []:
+            if setting and isinstance(option, dict) and option.get("id") == setting:
+                chat.provider = option.get("currentValue")
 
     def sync_config(self, chat):
         """Give an existing chat the settings the agent has now told us about."""
@@ -551,6 +599,18 @@ class AcpHome:
             else:
                 chat.settings.pop(key, None)
         return chat.settings != before
+
+    async def provider_again(self, chat, lane):
+        """An app that keeps a provider's key and server from when it started reads them again after a turn that failed: the
+        user may have put them right there. What it says to that is left to the message that follows."""
+        if not chat.provider or chat.reread == lane.failures:
+            return
+        chat.reread = lane.failures
+        with contextlib.suppress(AcpError, TimeoutError):
+            result = await lane.client.call("session/set_config_option", {
+                "sessionId": chat.vendor_id, "configId": self.dialect["providerSetting"], "value": chat.provider}, timeout=30)
+            self.learn_old(chat, result, lane)  # its models too, when the provider couldn't list them before
+            self.read_effort(chat, result)
 
     def changed_by_the_app(self, chat, settings):
         """The app changed a setting itself (Gemini leaves Plan when its plan is approved): the chat shows what holds."""
@@ -632,7 +692,7 @@ class AcpHome:
             return bool(mark and acp_dialect.at(row, ("_meta", mark)))
 
         def rows_of(sessions):
-            return [self.listed_row(lane, row["sessionId"], row.get("updatedAt"), row.get("title"), row, *([closed(row)] if mark else ()))
+            return [self.listed_row(lane, row["sessionId"], acp_dialect.changed_at(row, self.dialect), row.get("title"), row, *([closed(row)] if mark else ()))
                     for row in sessions or [] if isinstance(row, dict) and row.get("sessionId")]
 
         async def page(params):
@@ -649,7 +709,7 @@ class AcpHome:
         def show(rows):
             later = []
             for row in rows:
-                if not self.remember_session(lane, row["sessionId"], row.get("cwd"), row.get("title"), row.get("updatedAt")):
+                if not self.remember_session(lane, row["sessionId"], row.get("cwd"), row.get("title"), acp_dialect.changed_at(row, self.dialect)):
                     later.append(row)
                 elif mark and (chat := self.by_vendor.get((lane.key, row["sessionId"]))) is not None:
                     self.show_archived(chat, closed(row))
@@ -949,7 +1009,7 @@ class AcpHome:
             await self.open_session(chat, lane)
         except (AcpError, OSError, TimeoutError) as exc:
             if not self.wants_trust(exc):
-                raise RpcError(-32000, start_reason(str(exc)) or str(exc)) from exc
+                raise RpcError(-32000, acp_dialect.error_name(str(exc), self.dialect) or start_reason(str(exc)) or str(exc)) from exc
         finally:
             self.creating.remove(channel)
             self.list_changed(lane)
@@ -966,10 +1026,13 @@ class AcpHome:
         vendor = result.get("sessionId")
         if not vendor or (lane.key, vendor) in self.by_vendor:
             raise AcpError("The app did not return a new session.")
-        self.learn(result, lane=lane)
+        before, told = lane.model_default, lane.provider
+        self.learn_new(chat, result, lane)
         chat.vendor_id, chat.loaded, chat.open_in = vendor, True, lane.client
         self.read_effort(chat, result)
         chosen = chat.config.get("model")
+        if chosen == before and (chat.provider and not told or chosen not in {m["id"] for m in lane.models}):
+            chosen = None  # the default until now, an old chat's or one the app no longer has (another provider was chosen in it)
         if chosen is not None and chosen != lane.model_default:
             if chosen not in {m["id"] for m in lane.models}:
                 raise AcpError(f"{chosen!r} is not one of this app's models.")
@@ -1114,9 +1177,10 @@ class AcpHome:
                         "sessionUpdate": "usage_update", "used": kept[0], "size": kept[1]}})
                 self.end_replayed_turn(chat)
                 chat.history = None
-                current = self.learn(result, new=False, lane=lane)
+                current = self.learn_old(chat, result, lane)
                 self.read_effort(chat, result)
-                gone = lane.models and chat.model not in {m["id"] for m in lane.models}  # the app no longer offers it
+                offered = self.models_of(chat, lane)
+                gone = offered and chat.model not in {m["id"] for m in offered}  # the app no longer offers it
                 if chat.model and not gone and current and chat.model != current:
                     await self.set_model(chat, chat.model)  # the agent forgets a session's model between runs
                 elif not chat.model and current and current != lane.model_default:
@@ -1136,6 +1200,7 @@ class AcpHome:
                     times = await self.kept_times(chat)
                     if len(times) == len(replayed):
                         replayed = [{**turn, "startedAt": when or turn["startedAt"]} for turn, when in zip(replayed, times)]
+                    replayed = self.carried_on(saved, replayed)
                     if saved and not self.host.states[chat.channel].get("activeTurn"):
                         self.host.emit(chat.channel, {"type": "chat/truncated"})
                     self.host.emit(chat.channel, {"type": "chat/turnsLoaded", "turns": replayed})
@@ -1144,6 +1209,14 @@ class AcpHome:
                 chat.history, chat.replayed, chat.said_at = None, [], None
                 self.forget_turn(chat)
             self.agents_done(chat)
+
+    @staticmethod
+    def carried_on(saved, replayed):
+        """A chat of this bridge that went on in the app itself: the turns seen here as they were (their files, their times,
+        a change the app doesn't play back), and after them the app's own. Not the same turns: the app's replay, whole."""
+        seen = [turn for turn in saved if not turn["id"].startswith(OWN_TURN)]
+        same = all(theirs["message"]["text"].strip().startswith(ours["message"]["text"].strip()) for ours, theirs in zip(seen, replayed))
+        return [*saved, *replayed[len(seen):]] if same else replayed
 
     def never_used(self, chat):
         """A chat started here that no message was sent in yet, or none the app ever finished a turn for."""
@@ -1198,6 +1271,24 @@ class AcpHome:
         said = {**said, "text": said["text"] + text, **({"attachments": [*said.get("attachments", []), *files]} if files else {})}
         chat.history = {**chat.history, "activeTurn": {**active, "message": said}}
         chat.messages[""] = message
+
+    def replayed_picture(self, chat, content):
+        """A picture the user sent, as the app kept it: a file in this bridge's store, where the pictures sent here are."""
+        active, kind = chat.history["activeTurn"], content.get("mimeType")
+        if kind not in IMAGE_TYPES:
+            return
+        try:
+            data = base64.b64decode(content.get("data") or "", validate=True)
+            path = self.store / hashlib.sha256(data).hexdigest()[:32] / f"picture.{kind.removeprefix('image/')}"
+            if data and not path.exists():
+                path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                path.write_bytes(data)
+                os.chmod(path, 0o600)
+        except (ValueError, TypeError, OSError):
+            return
+        said = active["message"]
+        said = {**said, "attachments": [*said.get("attachments", []), attachment(path.as_uri())]}
+        chat.history = {**chat.history, "activeTurn": {**active, "message": said}}
 
     def start_replayed_turn(self, chat, text=""):
         self.emit(chat, "turnStarted", f"history-{len(chat.replayed)}", startedAt=self.replayed_at(chat),
@@ -1266,9 +1357,12 @@ class AcpHome:
         text = content.get("text") if isinstance(content, dict) and content.get("type") == "text" else None
         message = update.get("messageId") if isinstance(update.get("messageId"), str) else None
         if chat.history is not None:
-            said_at = acp_dialect.said_at(update)
+            said_at = acp_dialect.said_at(update, self.dialect)
             if kind == "user_message_chunk" and isinstance(text, str):
                 return self.replayed_user(chat, text, message, said_at)
+            if kind == "user_message_chunk" and isinstance(content, dict) and content.get("type") == "image":
+                self.replayed_user(chat, "", message, said_at)  # it can be all of the message, or its first piece
+                return self.replayed_picture(chat, content)
             chat.said_at = said_at or chat.said_at
             if not chat.history.get("activeTurn") and kind in ("agent_message_chunk", "agent_thought_chunk", "tool_call"):
                 self.start_replayed_turn(chat)
@@ -1342,13 +1436,13 @@ class AcpHome:
         if not tool or tool in chat.approvals:
             return  # an approval's own id: the call it was for says how it went
         update = acp_dialect.with_kind(update, self.dialect)
-        if named := acp_dialect.call_title(update.get("title"), self.dialect):
-            update = {**update, "title": named}
+        facts = acp_dialect.merge_facts(chat.tool_facts.setdefault(tool, {}), update)
+        if named := acp_dialect.call_title(update.get("title"), self.dialect, facts if update.get("title") else None):
+            facts["title"] = named
         title = named or "Agent tool"
         if tool not in chat.tools:
             chat.tools.add(tool)
             self.emit(chat, "toolCallStart", turn, toolCallId=tool, toolName=update.get("kind") or "tool", displayName=title)
-        facts = acp_dialect.merge_facts(chat.tool_facts.setdefault(tool, {}), update)
         status = update.get("status")
         asks = asks_meta(facts.get("rawInput"))
         if asks and facts.get(ASKS) != asks[ASKS] and status not in ("completed", "failed"):
@@ -1399,7 +1493,8 @@ class AcpHome:
             row.update(state="done", membership="settled", **({"outcome": outcome} if outcome else {}),
                        **({"settledAt": int(time.time() * 1000)} if row.get("startedAt") else {}))
             if (chat.lane, ident) not in self.by_vendor:
-                self.add(Chat(f"{chat.key}.{ident}", ident, chat.folder, row["title"], lane=chat.lane, listed=True, parent=chat.key))
+                self.add(Chat(f"{chat.key}.{ident}", ident, chat.folder, row["title"], lane=chat.lane, listed=True, parent=chat.key),
+                         modified=None if row.get("startedAt") else self.host.states[chat.session].get("modifiedAt"))  # read in an old chat: as old as that
             row["chat"] = self.by_vendor[(chat.lane, ident)].session
         self.publish_agents(chat)
 
@@ -1441,7 +1536,7 @@ class AcpHome:
         by_id = {choice["id"]: choice for choice in choices}
         chat.permissions[tool_id] = (future, by_id)
         meta = changes_meta(acp_dialect.tool_changes(chat.tool_facts.get(tool_id) or {}))
-        title = acp_dialect.call_title(tool.get("title"), self.dialect) or "Agent tool"
+        title = acp_dialect.call_title(tool.get("title"), self.dialect, chat.tool_facts.get(tool_id)) or "Agent tool"
         self.emit(chat, "toolCallReady", active["id"], toolCallId=tool_id, **({"_meta": meta} if meta else {}),
                   invocationMessage=title, options=choices)
         try:
@@ -1827,6 +1922,7 @@ class AcpHome:
             if chat.task is not None:
                 return self.host.reject(conn, channel, action, seq, "A turn is already running.")
             self.host.accept(conn, channel, action, seq)
+            self.publish_status(chat)  # it works from here on, however long the app says nothing
             self.name_by(chat, message)
             self._start_prompt(chat, action["turnId"], message)
         elif kind in ("chat/pendingMessageSet", "chat/pendingMessageRemoved", "chat/queuedMessagesReordered") and (chat.loaded or chat.untrusted):
@@ -1871,7 +1967,7 @@ class AcpHome:
             answered.set_result(action)
         elif kind == "chat/configChanged":
             config = action.get("config") or {}
-            offered = {"model": {m["id"] for m in lane.models}} if lane.models else {}
+            offered = {"model": {m["id"] for m in models}} if (models := self.models_of(chat, lane)) else {}
             offered.update({s["key"]: {c["id"] for c in s["choices"]} for s in self.settings_of(chat, lane)})
             if not config or any(key not in offered or value not in offered[key] for key, value in config.items()):
                 return self.host.reject(conn, channel, action, seq, "This chat can change only the settings its app offers.")
@@ -1912,6 +2008,7 @@ class AcpHome:
         chat.run = None
         chat.read_in.clear()
         try:
+            await self.provider_again(chat, lane)
             result = await lane.client.call("session/prompt", {
                 "sessionId": chat.vendor_id, "prompt": await self.prompt_blocks(message, images=lane.takes_images)}, timeout=900)
             kind = "turnCancelled" if result.get("stopReason") == "cancelled" else "turnComplete"
@@ -1920,7 +2017,10 @@ class AcpHome:
         except (AcpError, OSError, TimeoutError) as exc:
             kind = "error"
             error = plain_error(exc)
-            if isinstance(exc, AcpError) and exc.code == -32000 and error in (NO_REASON, "Authentication required"):
+            lane.failures += 1
+            if named := acp_dialect.error_name(str(exc), self.dialect):
+                error = named
+            elif isinstance(exc, AcpError) and exc.code == -32000 and error in (NO_REASON, "Authentication required"):
                 error = "Sign in to the app to continue."  # ACP's own words for it; an app that says more is heard
             if isinstance(exc, AcpClosed):
                 error = f"{self.name} stopped before it finished this turn."
@@ -2049,7 +2149,9 @@ async def started(client, program, *, agent, args=None):
 
 
 async def over_acp(program, **which):
-    return await started(AcpClient(), program, **which)
+    client = await started(AcpClient(), program, **which)
+    await client.learn_own(Path.cwd() / "methods.json")
+    return client
 
 
 async def main(*, home_type=AcpHome, connect=over_acp, profile=None, features=None):

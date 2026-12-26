@@ -11,7 +11,7 @@ import {
   VOICE_BOXES_COPY, VoiceBoxList, downloadLine, fetchVoiceBoxes, pipelineCard, rowAction, useBoxDownloads,
   type VoiceBoxRow, type VoiceBoxes,
 } from '../src/VoiceBoxes.tsx';
-import type { Download } from '@elmo/first-run/downloads';
+import { FAILURE_COPY, type Download } from '@elmo/first-run/downloads';
 
 const row = (id: string, kind: string, label: string, extra: Partial<VoiceBoxRow> = {}): VoiceBoxRow => ({
   id, kind, label, tags: [kind === 'ears' ? 'Ears' : 'Voice', 'offline'], size: '1 GB', line: `${label} line.`, installed: true,
@@ -100,14 +100,17 @@ test('while it downloads the row shows Orca’s progress in place, and its butto
   assert.equal(downloadLine({ ...going, bytesTotal: 0 }), 'Downloading, 0 of 0 MB (0%)');
 });
 
-test('a download that failed says so in the engine’s words, and the button downloads again', () => {
-  const failed: Download = { id: 'chatterbox', state: 'failed', bytesDone: 0, bytesTotal: 3_100_000_000, error: 'model.safetensors failed its check twice.' };
+test('a download that failed says why under its row, with Copy, and the button downloads again', () => {
+  const failed: Download = { id: 'chatterbox', state: 'failed', bytesDone: 0, bytesTotal: 3_100_000_000,
+    error: 'The file arrived damaged. Press Retry to fetch it again.', errorDetails: 'IntegrityError: model.safetensors' };
   const { root, actions, asked } = render(NOT_INSTALLED, { downloads: [failed] });
-  assert.match(texts(box(root, 3)), /model\.safetensors failed its check twice\./);
-  assert.ok(root.find((n) => n.props['data-failed'] === 'true'));
+  assert.match(texts(box(root, 3)), /The file arrived damaged\. Press Download to fetch it again\./, 'the button’s own name');
+  assert.doesNotMatch(texts(root), /IntegrityError/);
+  assert.equal(root.findAll((n) => n.type === 'button' && n.props['aria-label'] === 'Copy error').length, 1);
+  assert.equal(box(root, 3).props['data-download'], 'failed');
   act(() => actions()[0]!.props.onClick());
   assert.deepEqual(asked, ['download chatterbox']);
-  const refused = render(NOT_INSTALLED, { errors: { chatterbox: "This Fire can't download voice engines yet." } });
+  const refused = render(NOT_INSTALLED, { errors: { chatterbox: { error: "This Fire can't download voice engines yet.", errorDetails: 'POST 404' } } });
   assert.match(texts(box(refused.root, 3)), /can't download voice engines yet/);
 });
 
@@ -160,7 +163,7 @@ test('the downloads: a start the engine refuses is said on its row', async () =>
   let renderer!: TestRenderer.ReactTestRenderer;
   await act(async () => { renderer = TestRenderer.create(<Harness />); });
   await act(async () => { await hook.start('nope'); });
-  assert.equal(hook.errors.nope, "Starting the download: there is no voice box 'nope'", 'the request is named, the engine\'s words kept');
+  assert.deepEqual(hook.errors.nope, { error: FAILURE_COPY.unknown, errorDetails: "Starting the download: there is no voice box 'nope'" }, 'a sentence, with the request and the engine’s words behind Copy');
   assert.deepEqual(hook.downloads, []);
   await act(async () => renderer.unmount());
 });

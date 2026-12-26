@@ -328,6 +328,13 @@ def test_held_route_answers_the_page(served):
     assert served.get("/api/update/held", headers=AUTH).json() == {"held": False, "left": 0, "latest": None}
 
 
+def test_about_names_this_fire_and_its_system_and_nobody(served):
+    from fire_engine.boxes import said
+
+    about = served.get("/api/about", headers=AUTH).json()["about"]
+    assert about == said.about() and about.startswith("Fire ") and str(Path.home()) not in about
+
+
 def test_no_inherited_app_reaches_a_test():
     """conftest drops what an agent started from the installed app inherits (review L6)."""
     for name in ("FIRE_UV", "FIRE_DIR", "FIRE_PARENT_PID"):

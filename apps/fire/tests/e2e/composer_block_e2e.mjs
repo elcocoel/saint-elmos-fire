@@ -16,7 +16,7 @@ import { audit as auditOf } from './composer_row.mjs';
 
 const base = process.argv[2];
 const [liveChat, otherChat, newChat] = process.argv.slice(3);
-const server = await launchBrowserServer(chromium, { headless: true, args: ['--mute-audio', '--disable-audio-output', '--js-flags=--max-old-space-size=512'] });
+const server = await launchBrowserServer(chromium, { headless: true, args: ['--disable-audio-output', '--disable-audio-output', '--js-flags=--max-old-space-size=512'] });
 const browser = await chromium.connect(server.wsEndpoint());
 let checks = 0;
 const check = (ok, message) => { assert.ok(ok, message); checks++; };
@@ -135,6 +135,36 @@ try {
     }
     await page.locator('.se-composer-textarea').fill('');
     await stop.click();
+
+    // A file's tile sits over the card's top edge, clear of the words; and at the same place in a browser without anchor
+    // positioning (WebKit before 26, macOS 15's first), played here by taking anchors away from this one.
+    const tile = async (label) => {
+      await page.locator('.fm-attach-input').setInputFiles({ name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('a staged file') });
+      await page.locator('.fm-attach-strip .fm-chip-thumb').first().waitFor({ timeout: 15000 });
+      await page.waitForTimeout(300);
+      const place = await page.evaluate(() => {
+        const box = selector => document.querySelector(selector).getBoundingClientRect();
+        const card = box('.se-text-composer-widget'), thumb = box('.fm-attach-strip .fm-chip-thumb'), words = box('.se-composer-textarea');
+        return { left: thumb.left - card.left, middle: thumb.top + thumb.height / 2 - card.top, clear: words.top - thumb.bottom };
+      });
+      check(place.clear >= 0, `${label}: the tile lies ${-place.clear}px over the words`);
+      return place;
+    };
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const anchored = await tile('with anchors');
+    await page.locator('.fm-attach-strip button').last().click();
+    await page.locator('.fm-attach-strip').waitFor({ state: 'detached' });
+    await page.evaluate(() => {
+      const supports = CSS.supports.bind(CSS);
+      CSS.supports = (...query) => !query.join(':').includes('anchor') && supports(...query);
+      const style = document.createElement('style');
+      style.textContent = '.se-text-composer-widget { anchor-name: none !important; }';
+      document.head.append(style);
+    });
+    const placed = await tile('without anchors');
+    for (const side of ['left', 'middle']) check(Math.abs(anchored[side] - placed[side]) < 1, `without anchors the tile's ${side} is ${placed[side]}, not ${anchored[side]}`);
+    await page.locator('.fm-attach-strip button').last().click();
+    await page.locator('.fm-attach-strip').waitFor({ state: 'detached' });
 
     // With motion on, the fold's glide lets go of the card when it ends: WebKit on macOS 15.4 keeps drawing a card with a
     // finished, held animation as it stood in the glide (its lower row cut off) until something else is laid out.

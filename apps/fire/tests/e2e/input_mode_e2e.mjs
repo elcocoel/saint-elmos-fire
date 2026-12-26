@@ -8,7 +8,7 @@ import { launchTestBrowser } from './test_browser.mjs';
 
 const base = process.argv[2];
 const browser = await launchTestBrowser(chromium, { headless: true, args: [
-  '--disable-gpu', '--mute-audio', '--js-flags=--max-old-space-size=512',
+  '--disable-gpu', '--disable-audio-output', '--js-flags=--max-old-space-size=512',
   '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required',
 ] });
 const now = Date.now();

@@ -514,11 +514,15 @@ export type AppRow = Readonly<{
   words?: string;
   /** What went wrong, in the engine's words. */
   error?: string;
+  /** What its tile says in the place of a sentence, by that sentence: two lines at most. */
+  short?: Readonly<Record<string, string>>;
+  /** The machine's words behind it, for Copy. */
+  details?: string;
   action?: string;
+  /** The app's own name for that action. */
+  step?: string;
   secondaryAction?: string;
   reason?: string;
-  /** The program Fire picked, where the app didn't connect. */
-  program?: string;
   account?: string;
 }>;
 
@@ -529,7 +533,7 @@ function AppState({ app }: { app: AppRow }) {
 }
 
 function RowAction({ app, onAction, primary }: { app: AppRow; onAction?: (id: string, secondary?: boolean) => void; primary?: boolean }) {
-  const label = app.action && actionLabel(app.action, app.name);
+  const label = app.action && actionLabel(app.action, app.name, app.step);
   if (!label) return null;
   const rowStyle = 'fm-overlay-control fm-overlay-control--row';
   const buttonStyle = primary ? 'fm-overlay-control fm-overlay-control--prominent fm-overlay-control--primary fr-button--primary'

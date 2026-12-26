@@ -30,7 +30,7 @@ COPILOT = [{"sessionUpdate": "agent_message_chunk", "content": {"type": "text", 
 
 def _bridge(monkeypatch, home: str):
     """That app's bridge, as its own process imports it."""
-    for name in [name for name, module in sys.modules.items()
+    for name in [name for name, module in list(sys.modules.items())
                  if str(getattr(module, "__file__", None) or "").startswith(str(CONNECTIONS))]:
         monkeypatch.delitem(sys.modules, name)
     monkeypatch.syspath_prepend(str(CONNECTIONS / home))

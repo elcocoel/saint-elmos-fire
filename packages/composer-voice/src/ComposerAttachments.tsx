@@ -180,6 +180,22 @@ export function attachFiles(
   }
 }
 
+/** Where the browser can't anchor the files' row to the card (WebKit before 26: macOS 15 with its first Safari), the
+ *  card's edges inside their shared host, kept as the card changes size. Else the row lay over the message's first words. */
+export function cardEdges(card: HTMLElement): (() => void) | undefined {
+  const host = card.parentElement;
+  if (!host || CSS.supports('anchor-scope: all')) return undefined;
+  const place = () => {
+    host.style.setProperty('--fm-card-left', `${card.offsetLeft}px`);
+    host.style.setProperty('--fm-card-right', `${host.clientWidth - card.offsetLeft - card.offsetWidth}px`);
+    host.style.setProperty('--fm-card-top', `${card.offsetTop}px`);
+  };
+  place();
+  const sizes = new ResizeObserver(place);
+  sizes.observe(card); sizes.observe(host);
+  return () => sizes.disconnect();
+}
+
 export function ComposerAttachments({
   sessionId,
   attachments,
@@ -263,9 +279,11 @@ export function ComposerAttachments({
     if (!hosts || !staged) return;
     const { form, strip } = hosts;
     form.after(strip);
+    const stopEdges = cardEdges(form);
     const stopChipMotion = lastStrip.current ? animateChipChanges(lastStrip.current) : undefined;
     return () => {
       stopChipMotion?.();
+      stopEdges?.();
       const outgoing = lastStrip.current;
       lastStrip.current = null;
       strip.remove();

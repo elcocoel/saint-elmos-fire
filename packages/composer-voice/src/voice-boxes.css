@@ -49,9 +49,8 @@
 .fm-voice-box-tag[data-tag='recommended'] { background: rgb(var(--status-success-rgb) / 0.16); color: var(--status-success); }
 .fm-voice-box-size { color: var(--text-tertiary); font: var(--type-badge); font-weight: var(--font-weight-normal); }
 .fm-voice-box-line { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); font-variant-numeric: tabular-nums; }
-/* a download on its way reads at full strength in its greyed row; a failure is said in the engine's words */
+/* a download on its way reads at full strength in its greyed row */
 .fm-voice-box[data-download] .fm-voice-box-pick { opacity: 1; }
-.fm-voice-box-line[data-failed='true'] { color: var(--status-error); }
 
 /* Superwhisper's "Download · <size>"; Orca's "Cancel" while it downloads */
 .fm-voice-box-download {
@@ -79,6 +78,7 @@
   font: var(--type-item-secondary);
 }
 .fm-voice-box-note p { margin: 0; }
+.fm-voice-box-note.fr-failed-line { color: var(--status-error); }
 
 /* The downloads list's card shares the host with the boxes: the same divider as between cards. */
 .se-floating-surface.settings-popup-surface .fm-voice-boxes-host > * + * {
@@ -206,10 +206,13 @@
 .fm-alpha-voice-layout .fm-voice-languages { max-height: calc(var(--space-8) * 5); grid-column: 1 / -1; }
 .fm-alpha-voice-layout .fm-voice-language { min-height: var(--space-8); }
 .fm-alpha-voice-pair > .fm-alpha-voice-line { grid-column: 1 / -1; margin: 0; padding-inline: var(--space-2); }
+.fm-alpha-voice-layout .fm-voice-box > .fr-failed-line { padding-inline: var(--space-2); }
 .fm-alpha-voice-layout .fm-voice-box-pick { min-height: var(--space-8); align-items: center; padding: var(--space-1) var(--space-2); }
 .fm-alpha-voice-layout .fm-voice-box-mark { order: 1; flex: none; margin: 0; }
 .fm-alpha-voice-layout .fm-voice-box-body { flex: 1; }
 .fm-alpha-voice-layout .fm-voice-box-pick[aria-pressed='true'] { background: var(--accent-subtle); color: var(--accent-text); }
+/* Light and Better: setup's own cards (ChoiceCard), under their label */
+.fm-alpha-voice-cards { display: grid; gap: var(--space-1); }
 /* the user's own voices: the label, then Add a voice and Show in folder on its line; the form for a new one under it */
 .fm-alpha-voice-own,
 .fm-alpha-voice-own .fm-own-voice-buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1); }

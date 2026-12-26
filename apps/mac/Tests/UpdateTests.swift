@@ -258,9 +258,17 @@ func testLaunchLines() {
     precondition(text == LaunchLine.setup && share == 0.42)
     precondition(LaunchLine.split("Setting up on this machine. This happens once. 100%").1 == 1)
     precondition(LaunchLine.split("Starting…").1 == nil && LaunchLine.split("Up 420%").1 == nil)
-    for line in [LaunchLine.starting, LaunchLine.setup, LaunchLine.updating, LaunchLine.offline, LaunchLine.setupRetry,
-                 LaunchLine.setupFailed, LaunchLine.failed] {
-        precondition(!line.contains("Fire") && !line.contains("Fire") && !line.contains("Python") && !line.contains("port"))
+    for line in [LaunchLine.starting, LaunchLine.setup, LaunchLine.updating, LaunchLine.offline, LaunchLine.setupRetry] {
+        precondition(!line.contains("Fire") && !line.contains("Python") && !line.contains("port"))
     }
+    precondition(LaunchLine.meanwhile(LaunchLine.noRoom) == "This computer ran out of room for Fire. Trying again in a moment.")
+    let raw = "error at /Us" + "ers/someone/Library/x and /private/me/y, https://u:" + "p@pypi.org/six?sig=abc token=abcdef"
+    precondition(LaunchLine.clean(raw, home: "/private/me") == "error at ~/Library/x and ~/y, https://pypi.org/six token=(removed)", LaunchLine.clean(raw, home: "/private/me"))
+    // A launch that stops says why, never the system's own words.
+    let full = NSError(domain: NSCocoaErrorDomain, code: CocoaError.fileWriteOutOfSpace.rawValue)
+    precondition(LaunchLine.why(full) == LaunchLine.noRoom && LaunchLine.why(POSIXError(.ENOSPC)) == LaunchLine.noRoom)
+    precondition(LaunchLine.why(NSError(domain: NSCocoaErrorDomain, code: 512, userInfo: [NSUnderlyingErrorKey: full])) == LaunchLine.noRoom)
+    precondition(LaunchLine.why(POSIXError(.EROFS)) == LaunchLine.cantWrite && LaunchLine.why(CocoaError(.fileWriteNoPermission)) == LaunchLine.cantWrite)
+    precondition(LaunchLine.why(PayloadError.archive) == LaunchLine.damaged && LaunchLine.why(POSIXError(.EIO)) == LaunchLine.failed)
     print("Splash lines: one plain line, the old port line hidden, old jargon mapped, a trailing share drives the bar.")
 }

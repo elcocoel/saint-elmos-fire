@@ -339,7 +339,12 @@ class ClaudeCode(App):
 class Codex(App):
     """Codex's ``config.toml``, written as text: its own ``codex mcp add`` re-serialises every ``[mcp_servers.*]`` table
     (keys reordered, ``args = []`` dropped, ``120`` written ``120.0``), so Fire appends its one table and checks that the
-    file still reads; ``codex mcp remove`` only when Fire's table isn't there as Fire wrote it."""
+    file still reads; ``codex mcp remove`` only when Fire's table isn't there as Fire wrote it.
+
+    Codex starts an MCP server with a short list of its own variables and the ones the table names in ``env_vars``, so
+    Orca's id for the chat reaches Fire's server only when it is named there. Tables Fire wrote before that line have
+    the command alone (``_earlier``): still Fire's, and given the line once. A Codex from before ``env_vars`` (0.46 and
+    older) passes over the key."""
 
     id, name, folder_vars = "codex", "Codex", ("CODEX_HOME",)
 
@@ -364,30 +369,54 @@ class Codex(App):
         server = (self._config().get("mcp_servers") or {}).get(NAME)
         return server if isinstance(server, dict) else ({} if server is not None else None)
 
+    #: What Fire's server needs from Codex's own environment: which chat this is.
+    env_vars = [window_mcp.ORCA_CHAT_ENV]
+
     @staticmethod
-    def _table(launcher: Path) -> str:
+    def _earlier(launcher: Path) -> str:
         return f"[mcp_servers.{NAME}]\ncommand = {json.dumps(str(launcher), ensure_ascii=False)}\n"
+
+    def _table(self, launcher: Path) -> str:
+        return f"{self._earlier(launcher)}env_vars = {json.dumps(self.env_vars)}\n"
+
+    def _others(self) -> dict:
+        """Everything in the file but Fire's table."""
+        config = self._config()
+        servers = {name: server for name, server in (config.pop("mcp_servers", None) or {}).items() if name != NAME}
+        return {**config, "mcp_servers": servers}
 
     def inspect(self, program: str, launcher: Path) -> str:
         server = self._server()
         if server is None:
             return ABSENT
         ours = server.get("enabled", True) and _is_launcher(server.get("command"), server.get("args"), launcher)
-        return OURS if ours and set(server) <= {"command", "args", "enabled"} else CHANGED
+        ours = ours and server.get("env_vars", self.env_vars) == self.env_vars
+        return OURS if ours and set(server) <= {"command", "args", "enabled", "env_vars"} else CHANGED
+
+    def _is_earlier(self, program: str, launcher: Path) -> bool:
+        """Fire's own table from before ``env_vars``, as Fire wrote it."""
+        return (self.inspect(program, launcher) == OURS and "env_vars" not in self._server()
+                and _read_text(self.file).count(self._earlier(launcher)) == 1)
+
+    def complete(self, program: str, launcher: Path) -> bool:
+        return self.inspect(program, launcher) == OURS and not self._is_earlier(program, launcher)
 
     def add(self, program: str, launcher: Path) -> None:
-        if self._server() is not None:
-            return
         before = _read_text(self.file) if self.file.is_file() else None
         text = before or ""
-        text += ("" if not text or text.endswith("\n") else "\n") + ("\n" if text else "") + self._table(launcher)
+        if self._server() is None:
+            text += ("" if not text or text.endswith("\n") else "\n") + ("\n" if text else "") + self._table(launcher)
+        elif self._is_earlier(program, launcher):
+            text = text.replace(self._earlier(launcher), self._table(launcher))
+        else:
+            return
         self.file.parent.mkdir(parents=True, exist_ok=True)
         _write(self.file, text)
         try:
-            ok = self.inspect(program, launcher) == OURS
+            ok = self.complete(program, launcher)
         except WindowToolsError:
             ok = False
-        if not ok:  # the file didn't take a table at its end as expected: back exactly as it was
+        if not ok:  # the file didn't take the table as expected: back exactly as it was
             if before is None:
                 self.file.unlink(missing_ok=True)
             else:
@@ -398,14 +427,20 @@ class Codex(App):
         if self._server() is None:
             return
         text = _read_text(self.file)
-        table = self._table(launcher)
-        for block in ("\n" + table, table):
-            if block in text and text.count(block) == 1:
-                _write(self.file, text.replace(block, "", 1))
-                if self._server() is None:
+        rest = self._others()
+        # The table with its last line first: the earlier one is how it begins.
+        for table in (self._table(launcher), self._earlier(launcher)):
+            block = next((b for b in ("\n" + table, table) if text.count(b) == 1), None)
+            if block is None:
+                continue
+            _write(self.file, text.replace(block, "", 1))
+            try:
+                if self._server() is None and self._others() == rest:
                     return
-                _write(self.file, text)
-                break
+            except WindowToolsError:
+                pass
+            _write(self.file, text)  # a line added under Fire's would have joined the table above: Codex's own way
+            break
         _run([program, "mcp", "remove", NAME], self.env, app="codex")
 
 
@@ -681,20 +716,27 @@ def undo_record(before: bytes | None, after: bytes | None, mode: int | None = No
     return {"after": _digest(after), "undo": ops, **({"mode": mode} if mode is not None else {})}
 
 
+def _undone(after: bytes, record: dict) -> bytes | None:
+    """What the file held before the write in ``record``, from what it holds after it. None: there was no file."""
+    if record.get("created"):
+        return None
+    lines, out, pos = _lines(after), [], 0
+    for i1, i2, old in record.get("undo") or []:
+        out += lines[pos:i1] + list(old)
+        pos = i2
+    return "".join(out + lines[pos:]).encode("utf-8", "surrogateescape")
+
+
 def restore(path: Path, record: dict) -> bool:
     """The file exactly as it was before Fire's write, when nothing has touched it since; else False (left as it is)."""
     current = _bytes(path)
     if current is None or _digest(current) != record.get("after"):
         return False
-    if record.get("created"):
+    before = _undone(current, record)
+    if before is None:
         path.unlink()
         return True
-    lines, out, pos = _lines(current), [], 0
-    for i1, i2, old in record.get("undo") or []:
-        out += lines[pos:i1] + list(old)
-        pos = i2
-    out += lines[pos:]
-    _write_bytes(path, "".join(out).encode("utf-8", "surrogateescape"))
+    _write_bytes(path, before)
     if record.get("mode") is not None:  # an app's own write may have widened it (Gemini writes 0644)
         os.chmod(path, record["mode"])
     return True
@@ -934,6 +976,10 @@ class WindowTools:
                         for path, (data, mode) in before.items():
                             if mode is not None and _mode(Path(path)) not in (None, mode):
                                 os.chmod(path, mode)  # an app's own write may widen it (Gemini writes 0644)
+                            earlier = files.get(path)
+                            if data is not None and earlier and earlier.get("after") == _digest(data):
+                                # Fire's own write, changed by Fire: the undo still leads to the file before the first.
+                                data, mode = _undone(data, earlier), earlier.get("mode", mode)
                             if (change := undo_record(data, _bytes(Path(path)), mode)) is not None:
                                 files[path] = change
                         records[app_id] = {"by": "app" if why == "connected" else "orca",
@@ -941,7 +987,7 @@ class WindowTools:
                     if not app.complete(program, launcher):
                         raise WindowToolsError(f"{app.name} didn't keep the entry.")
                     logger.info("window tools: %s in %s's own settings (%s)%s", NAME, app.name, why,
-                                "; put back" if had else "")
+                                "" if not had else "; put back" if state == ABSENT else "; renewed")
                 self._said.discard(f"changed:{app_id}")
                 records[app_id] = {"program": program, "stamp": _stamp(program), "places": [str(p) for p in app.places()],
                                    "folders": {var: env[var] for var in app.folder_vars if env.get(var)},

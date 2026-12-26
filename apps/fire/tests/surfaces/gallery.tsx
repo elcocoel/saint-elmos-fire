@@ -266,7 +266,7 @@ const ITEMS: readonly Item[] = [
   ) },
   { name: 'Setup · Downloads', kind: 'menu', height: 300, surface: '.fr-background-progress[open]', ways: MENU, render: () => (
     <Opened open={() => press('.fr-background-progress > summary')}>
-      <DownloadsPill onRetry={noop} rows={[
+      <DownloadsPill onRetry={noop} voice={null} rows={[
         { id: 'parakeet', label: 'Parakeet', kind: 'ears', group: 'ears', state: 'downloading', bytesDone: 0.9e9, bytesTotal: 2.5e9 },
         { id: 'kokoro', label: 'Kokoro', kind: 'voice', group: 'voice', state: 'queued', bytesDone: 0, bytesTotal: 0.35e9 },
       ] as never} />

@@ -40,11 +40,15 @@ export type Home = Readonly<{
   reason?: string;
   /** The name of that reason (engine/fire_engine/homes/said.py), also while Fire tries again after it. */
   cause?: string;
+  /** That reason for setup's tile, which has the app's name above it: two lines at most. */
+  short?: string;
+  /** The machine's own words behind that reason, with Fire's version: what Copy takes beside the sentence. */
+  details?: string;
   action?: string;
+  /** The app's own name for that action, where it isn't the usual one (Goose has a setup, not a sign-in). */
+  step?: string;
   secondaryAction?: string;
   account?: string;
-  /** The program Fire picked for an app that didn't connect: this machine may have several. */
-  program?: string;
   /** Connected, with one thing that didn't work, in one sentence (its settings didn't take Fire's window tools). */
   note?: string;
   /** What it offers: the core, and every capability its bridge declares. */
@@ -326,7 +330,8 @@ export async function connectHome(id: string, fetcher: Fetch = fetch): Promise<{
   return { id, name: body.name ?? id };
 }
 
-export function actionLabel(action: string, name: string): string | undefined {
+export function actionLabel(action: string, name: string, step?: string): string | undefined {
+  if (step) return `${step} ${name}`;
   switch (action) {
     case 'connect': return `Connect ${name}`;
     case 'reconnect': return `Reconnect ${name}`;

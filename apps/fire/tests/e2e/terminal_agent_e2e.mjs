@@ -54,7 +54,7 @@ const showRows = async (p, id) => {
 
 const engineName = process.env.TERMINAL_BROWSER === 'webkit' ? 'webkit' : 'chromium';
 const chromium = engineName === 'chromium';
-const browser = await launchBrowser(playwright[engineName], chromium ? { headless: true, args: ['--mute-audio'] } : { headless: true });
+const browser = await launchBrowser(playwright[engineName], chromium ? { headless: true, args: ['--disable-audio-output'] } : { headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 await context.addInitScript(() => {
   if (!sessionStorage.getItem('agent-e2e')) {
@@ -592,7 +592,7 @@ await browser.close();
 
 // ── step 2, voice (Chromium, a fake mic) ────────────────────────────────────────────────────
 if (clip && chromium) {
-  const voiceBrowser = await launchBrowser(playwright.chromium, { headless: true, args: ['--mute-audio',
+  const voiceBrowser = await launchBrowser(playwright.chromium, { headless: true, args: ['--disable-audio-output',
     '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required',
     `--use-file-for-fake-audio-capture=${clip}`] });
   const voiceContext = await voiceBrowser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['microphone'] });

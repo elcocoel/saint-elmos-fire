@@ -396,6 +396,13 @@ def mount(app: FastAPI) -> None:
         bridges = arm(homes, asked.get("kind"))
         return {"ok": True, "armed": bridges["stay"], "bridges": bridges}
 
+    @app.get("/api/about")
+    async def about_this_fire():
+        """This Fire and its system, the last line of what a failure's Copy takes (boxes/said.py)."""
+        from fire_engine.boxes.said import about
+
+        return {"about": await asyncio.to_thread(about)}
+
     @app.get("/api/update/held")
     async def update_held(fresh: bool = False):
         # fresh: the page heard the app report a check of its own just now

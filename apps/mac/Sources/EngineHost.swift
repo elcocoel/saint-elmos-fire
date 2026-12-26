@@ -9,8 +9,42 @@ enum LaunchLine {
     static let updating = "Downloading the newest version"
     static let offline = "Setting up needs the internet. It goes on by itself when the connection is back."
     static let setupRetry = "Setting up didn't finish. It tries again in a moment."
-    static let setupFailed = "Setting up didn't finish on this machine. Try again, or show the logs."
-    static let failed = "It didn't start on this machine. Try again, or show the logs."
+    static let setupFailed = "Setting up stopped, and Fire doesn’t recognise why. Press Try again, or copy the details and ask your AI."
+    static let failed = "Fire didn’t start, and it doesn’t recognise why. Press Try again, or copy the details and ask your AI."
+
+    /// Why a launch stopped before the engine ran, then what to do. The raw error is the log's, and behind Copy details.
+    /// The sentences are the engine's own (engine/fire_engine/boxes/said.py at_launch), and apps/desktop/said.cjs's;
+    /// engine/tests/test_setup_stopped.py compares them.
+    static let noRoom = "This computer ran out of room for Fire. Free up some space, then press Try again."
+    static let cantWrite = "Fire isn’t allowed to save files in its folder on this computer. Check the folder’s permissions, then press Try again."
+    static let damaged = "Fire’s own files are damaged or incomplete. Download Fire again and install it over this one."
+    static func why(_ error: Error) -> String {
+        if let port = error as? AccountPort.Failure { return port.localizedDescription }
+        if error is PayloadError || error is DecodingError { return damaged }
+        var next: NSError? = error as NSError
+        while let one = next {
+            let posix = one.domain == NSPOSIXErrorDomain ? POSIXErrorCode(rawValue: Int32(one.code)) : nil
+            let cocoa = one.domain == NSCocoaErrorDomain ? CocoaError.Code(rawValue: one.code) : nil
+            if posix == .ENOSPC || posix == .EDQUOT || cocoa == .fileWriteOutOfSpace { return noRoom }
+            if [.EACCES, .EPERM, .EROFS].contains(posix) || [.fileWriteNoPermission, .fileReadNoPermission, .fileWriteVolumeReadOnly].contains(cocoa) { return cantWrite }
+            next = one.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return failed
+    }
+
+    /// While setup still tries by itself there is nothing to press: what happened, and that it goes on.
+    static func meanwhile(_ line: String) -> String { line.components(separatedBy: ". ")[0] + ". Trying again in a moment." }
+
+    /// `text` with nothing of the person's in it, as said.py's clean(): the home folder is ~, and no key or signed address.
+    static func clean(_ text: String, home: String = NSHomeDirectory()) -> String {
+        [("(?i)" + NSRegularExpression.escapedPattern(for: home) + #"(?![\w.-])"#, "~"),
+         (#"(?i)(?:/users/|/home/)(?!shared\b)[^/\s'":;,)]+"#, "~"),
+         (#"(https?://)[^\s/@]+@"#, "$1"), (#"(https?://[^\s?#'"`<>)]+)[?#][^\s'"`<>)]*"#, "$1"),
+         (#"(?i)\b(bearer|basic)\s+[\w.~+/=-]{8,}"#, "$1 (removed)"),
+         (#"(?i)\b([\w-]*(?:token|secret|password|passwd|api[_-]?key|authorization))(\s*[=:]\s*)(?!bearer|basic)[^\s'",;]+"#, "$1$2(removed)"),
+         (#"\b(?:hf_|sk-|gh[pousr]_|github_pat_|xox[a-z]-)[\w-]{8,}"#, "(key removed)")]
+            .reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1, options: .regularExpression) }
+    }
 
     /// Older payloads print a few lines in their own words. Their port line only marks the end of setup.
     static func plain(_ line: String) -> String? {
@@ -88,6 +122,10 @@ final class EngineHost {
     private var triedNewest = false
     /// Setup could not finish (exit 78): it tries again when the connection changes, and on a back-off.
     private var setupFailures = 0
+    /// Why the engine's setup stopped, in its own sentence (a full disk, a blocked network); nil when it gave none.
+    private var stopReason: String?
+    /// The machine's own words for what stopped the launch, for Copy details: the log has only what the engine wrote.
+    private var rawError = ""
     private var network: NWPathMonitor?
 
     private func versionAt(_ link: URL) -> URL? {
@@ -116,14 +154,14 @@ final class EngineHost {
         if watchesNetwork { watchNetwork() }
         stop()
         status(LaunchLine.starting, false)
+        stopReason = nil
         let fm = FileManager.default
         do {
             try fm.createDirectory(at: logs, withIntermediateDirectories: true)
             try fm.createDirectory(at: root, withIntermediateDirectories: true)
             if listener == nil { listener = try AccountPort.reserve(in: data) }
         } catch {
-            lastFailureWasEngine = false
-            status(error.localizedDescription, true)
+            stopped(error)
             return
         }
         guard let listener else { return }
@@ -143,11 +181,10 @@ final class EngineHost {
                 try payloadStore.prepareLaunch(bundle: bundle, shell: ShellContract.version)
                 prepared = true
                 onPrepared()
-            } catch { lastFailureWasEngine = false; status(error.localizedDescription, true); return }
+            } catch { stopped(error); return }
         }
         guard let payload = versionAt(current) else {
-            lastFailureWasEngine = false
-            status("No current payload in \(root.path).", true)
+            stopped(PayloadError.archive)
             return
         }
         version = payload.lastPathComponent
@@ -173,7 +210,7 @@ final class EngineHost {
             child.terminationHandler = { [weak self] exited in
                 DispatchQueue.main.async {
                     guard let self, self.process === exited else { return }
-                    if exited.terminationStatus == 78 { self.setupStopped(); return }
+                    if exited.terminationStatus == 78 { while self.readProgress() {}; self.setupStopped(); return }
                     self.failed("Engine exited (\(exited.terminationStatus)).")
                 }
             }
@@ -243,20 +280,24 @@ final class EngineHost {
         session.finishTasksAndInvalidate()
     }
 
-    private func readProgress() {
-        guard let data = try? progressFile?.read(upToCount: 4096), !data.isEmpty else { return }
+    /// What the engine printed since the last look, at most 4 KB of it; false when there was nothing.
+    @discardableResult
+    private func readProgress() -> Bool {
+        guard let data = try? progressFile?.read(upToCount: 4096), !data.isEmpty else { return false }
         progressLine.append(data)
         while let end = progressLine.firstIndex(of: 10) {
             let line = String(decoding: progressLine[..<end], as: UTF8.self)
             progressLine.removeSubrange(...end)
             // Every payload prints this exact line when setup is done; older apps key on it too.
             if line.hasPrefix("progress: Starting Fire on port ") { bootstrapFinished = true }
+            if line.hasPrefix("stopped: ") { stopReason = String(line.dropFirst(9).prefix(256)) }
             if line.hasPrefix("progress: "), let plain = LaunchLine.plain(String(line.dropFirst(10).prefix(256))) {
                 let (text, share) = LaunchLine.split(plain)
                 progress(text, share)
             }
         }
         if progressLine.count > 8192 { progressLine.removeAll() }
+        return true
     }
     private func stopProgress() {
         progressTimer?.invalidate()
@@ -305,18 +346,42 @@ final class EngineHost {
             policy = RestartPolicy()
             setupFailures = 0
             start()
-        } catch { status(error.localizedDescription, true) }
+        } catch { stopped(error) }
     }
 
     /// The person's "Use the previous version": it rejects the version left behind only when the engine itself failed
     /// (not a launch error such as a busy port), and only once the previous version has worked.
     func usePreviousByHand() { usePrevious(reject: lastFailureWasEngine) }
 
+    /// The launch met an error before the engine ran: what is wrong and what to do on the splash, its raw words in the log.
+    private func stopped(_ error: Error) {
+        NSLog("Launch: %@", String(describing: error))
+        rawError = String(describing: error)
+        lastFailureWasEngine = false
+        status(LaunchLine.why(error), true)
+    }
+
+    /// What Copy details puts on the clipboard: the sentence on the splash, the machine's own words and the log's last
+    /// lines, then this Fire and its system.
+    func details(_ line: String) -> String {
+        let log = (try? Data(contentsOf: logs.appendingPathComponent("engine.log"), options: .mappedIfSafe)).map { String(decoding: $0.suffix(16000), as: UTF8.self) } ?? ""
+        let last = log.split(separator: "\n").suffix(40).joined(separator: "\n")
+        let system = ProcessInfo.processInfo.operatingSystemVersion
+        #if arch(arm64)
+        let chip = "arm64"
+        #else
+        let chip = "x86_64"
+        #endif
+        let about = "Fire \(ShellContract.version) with \(version.isEmpty ? "no payload" : version), macOS \(system.majorVersion).\(system.minorVersion).\(system.patchVersion), \(chip)"
+        return line + "\n\n" + LaunchLine.clean([rawError, last, about].filter { !$0.isEmpty }.joined(separator: "\n"))
+    }
+
     /// Retries say nothing new on the splash. After three failures with no version to go back to (or after going back
     /// once already), it stops on one plain line with its buttons: no endless swapping, no endless retrying.
     func failed(_ detail: String) {
         stop()
         NSLog("Engine: %@", detail)
+        rawError = detail
         lastFailureWasEngine = true
         guard let delay = policy.delay(previousAvailable: rollback != nil && !wentBack) else { usePrevious(); return }
         if policy.failures >= 3 { leftBehind = nil; status(LaunchLine.failed, true); return }
@@ -334,15 +399,19 @@ final class EngineHost {
         stop()
         lastFailureWasEngine = false
         setupFailures += 1
+        rawError = ""  // its own words are in the log
         let failing = version
-        if online == true, !countedSetup.contains(failing) {
+        // A full disk or a blocked network is this machine's doing, never the release's: not counted against it.
+        let reason = stopReason
+        stopReason = nil
+        if online == true, reason == nil, !countedSetup.contains(failing) {
             countedSetup.insert(failing)
             try? payloadStore.recordSetupFailure(failing)
         }
         let broken = payloadStore.setupFailures(failing) >= 2
         if (setupFailures >= 3 || broken), rollback != nil, !wentBack { usePrevious(reject: broken); return }
-        if setupFailures >= 3 && online != false { leftBehind = nil; status(LaunchLine.setupFailed, true); return }
-        status(online == false ? LaunchLine.offline : LaunchLine.setupRetry, setupFailures >= 3)
+        if setupFailures >= 3 && online != false { leftBehind = nil; status(reason ?? LaunchLine.setupFailed, true); return }
+        status(online == false ? LaunchLine.offline : reason.map(LaunchLine.meanwhile) ?? LaunchLine.setupRetry, setupFailures >= 3)
         let work = DispatchWorkItem { [weak self] in self?.start() }
         restart = work
         DispatchQueue.main.asyncAfter(deadline: .now() + TimeInterval(min(5 << min(setupFailures - 1, 3), 40)), execute: work)

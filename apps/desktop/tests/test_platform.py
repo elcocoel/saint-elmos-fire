@@ -30,7 +30,7 @@ class Platform(unittest.TestCase):
                 port = listener.getsockname()[1]
                 self.assertGreaterEqual(port, 18927)
                 self.assertEqual((folder / "port").read_text(), f"{port}\n")
-                with self.assertRaisesRegex(RuntimeError, "saved port"):
+                with self.assertRaisesRegex(broker.Taken, broker.BUSY):
                     broker.reserve(folder, 501, wait=0)
             with broker.reserve(folder, 501) as next_launch:
                 self.assertEqual(next_launch.getsockname()[1], port)

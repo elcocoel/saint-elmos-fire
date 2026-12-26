@@ -48,7 +48,7 @@ while args[:1] == ["-c"]:  # Fire holds Codex's own update check (-c check_for_u
 assert args[:2] == ["mcp", "remove"], args
 config = Path(os.environ["CODEX_HOME"]) / "config.toml"
 text = config.read_text()
-config.write_text(re.sub(r"\\n?\\[mcp_servers\\." + args[2] + r"\\][^\\[]*", "", text))
+config.write_text(re.sub(r"\\n?\\[mcp_servers\\." + args[2] + r"\\](?:\\n(?!\\n?\\[)[^\\n]*)*", "", text))
 """
 
 
@@ -321,7 +321,7 @@ def test_disconnect_puts_every_file_back_byte_for_byte(world):
         tools.reconcile()
     added = codex.read_text()
     assert added == CODEX_TOML + "\n[mcp_servers.fire_window]\ncommand = " + json.dumps(
-        str(window_tools.launcher_path(tools.root))) + "\n"  # the user's tables untouched, Fire's appended
+        str(window_tools.launcher_path(tools.root))) + '\nenv_vars = ["ORCA_AGENT_SESSION_ID"]\n'  # the user's tables untouched, Fire's appended
     assert oct(codex.stat().st_mode & 0o777) == "0o600"
     settings.chmod(0o644 if settings.stat().st_mode & 0o044 == 0 else 0o600)  # an app's own write changed its mode
     disconnect(tools, "claude-code", "codex")
@@ -345,6 +345,90 @@ def test_a_file_changed_since_loses_only_fires_lines(world):
     disconnect(tools, "claude-code", "codex")
     tools.reconcile()
     assert codex.read_text() == CODEX_TOML.replace('model = "gpt-5"', 'model = "gpt-6"')
+
+
+def earlier_table(launcher) -> str:
+    """Codex's table as Fire wrote it before it named the chat's id: the command alone."""
+    return f"[mcp_servers.fire_window]\ncommand = {json.dumps(str(launcher))}\n"
+
+
+def codex_set_up_before(tools, home: Path, monkeypatch, had: str | None) -> Path:
+    """Codex connected by a Fire that wrote the earlier table: its file and Fire's record of it, as they were left."""
+    codex = home / ".codex" / "config.toml"
+    if had is not None:
+        codex.parent.mkdir(exist_ok=True)
+        codex.write_bytes(had.encode())
+    with monkeypatch.context() as earlier:
+        earlier.setattr(window_tools.Codex, "_table", staticmethod(window_tools.Codex._earlier))
+        earlier.setattr(window_tools.Codex, "complete", window_tools.App.complete)
+        connect(tools, "codex")
+        assert tools.reconcile() == {"codex": "ours"}
+    assert codex.read_text().endswith(earlier_table(window_tools.launcher_path(tools.root)))
+    return codex
+
+
+@pytest.mark.parametrize("had", [None, CODEX_TOML, CODEX_TOML.rstrip("\n"), CODEX_TOML.replace("\n", "\r\n")],
+                         ids=["no file", "a file", "no last newline", "windows newlines"])
+def test_codexs_earlier_entry_is_renewed_once_and_disconnect_still_undoes_all_of_it(world, monkeypatch, caplog, had):
+    tools, env, home = world
+    codex = codex_set_up_before(tools, home, monkeypatch, had)
+    before, table = codex.read_bytes(), earlier_table(window_tools.launcher_path(tools.root))
+    with caplog.at_level("INFO"):
+        assert tools.reconcile() == {"codex": "ours"}
+    assert "; renewed" in caplog.text and not [r for r in caplog.records if r.levelname != "INFO"]
+    renewed = codex.read_bytes()
+    assert renewed == before + b'env_vars = ["ORCA_AGENT_SESSION_ID"]\n' and before.endswith(table.encode())
+    assert tools.answer("codex") is None
+    written = codex.stat().st_mtime_ns
+    for _ in range(2):  # restarts: nothing more is written
+        assert tools.reconcile() == {"codex": "ours"}
+    assert codex.stat().st_mtime_ns == written
+    disconnect(tools, "codex")
+    assert tools.reconcile() == {"codex": "removed"}
+    assert not codex.exists() if had is None else codex.read_bytes() == had.encode()
+
+
+@pytest.mark.parametrize("renew", [False, True], ids=["the earlier entry", "the entry now"])
+def test_either_codex_entry_comes_out_alone_of_a_file_changed_since(world, monkeypatch, renew):
+    tools, env, home = world
+    codex = codex_set_up_before(tools, home, monkeypatch, CODEX_TOML)
+    after = '\n[projects."/work"]\ntrust_level = "trusted"\n'
+    codex.write_text(codex.read_text() + after)  # Codex itself, since
+    if renew:
+        assert tools.reconcile() == {"codex": "ours"}
+        assert codex_servers(home)["fire_window"]["env_vars"] == ["ORCA_AGENT_SESSION_ID"]
+    disconnect(tools, "codex")
+    assert tools.reconcile() == {"codex": "removed"}
+    assert codex.read_text() == CODEX_TOML + after
+
+
+@pytest.mark.parametrize("line", ['env_vars = ["ORCA_AGENT_SESSION_ID", "MINE"]', "env_vars = []", "startup_timeout_sec = 30",
+                                  "enabled = false"])
+def test_a_codex_entry_the_user_changed_is_neither_renewed_nor_removed(world, line):
+    tools, env, home = world
+    codex = home / ".codex" / "config.toml"
+    codex.parent.mkdir()
+    codex.write_text(CODEX_TOML + "\n" + earlier_table(window_tools.launcher_path(tools.root)) + line + "\n")
+    before = codex.read_bytes()
+    connect(tools, "codex")
+    assert tools.reconcile() == {"codex": "changed"} and codex.read_bytes() == before
+    disconnect(tools, "codex")
+    tools.reconcile()
+    assert codex.read_bytes() == before
+
+
+def test_a_line_under_fires_codex_table_never_lands_in_the_table_above(world):
+    """`enabled = true` added under Fire's lines: taking the lines out alone would leave it to the table before them."""
+    tools, env, home = world
+    codex = home / ".codex" / "config.toml"
+    codex.parent.mkdir()
+    codex.write_text(CODEX_TOML)
+    connect(tools, "codex")
+    tools.reconcile()
+    codex.write_text(codex.read_text() + "enabled = true\n")
+    disconnect(tools, "codex")
+    assert tools.reconcile() == {"codex": "removed"}
+    assert codex.read_text() == CODEX_TOML
 
 
 def test_a_settings_file_in_another_layout_is_never_reformatted(tmp_path):
@@ -590,10 +674,10 @@ def test_every_apps_entry_from_the_old_app_is_adopted_through_its_own_commands(e
     for app, program in apps.values():  # the old app's entries, as the old app wrote them (the same code, its launcher)
         app.add(program, old)
         assert app.inspect(program, launcher) == window_tools.CHANGED
+    codex = home / ".codex" / "config.toml"
+    codex.write_text(earlier_table(old))  # the old app never named the chat's id
     shutil.rmtree(old.parent.parent)  # the old app's folder deleted since: its entries are adopted all the same
     (home / ".gemini" / "settings.json").chmod(0o600)  # as the old app's pass left it (Gemini's own write is 0644)
-    codex = home / ".codex" / "config.toml"
-    codex_before = codex.read_text()
     rules = claude_rules(home)
     seeded = _calls(home)
     with caplog.at_level("INFO"):
@@ -606,7 +690,7 @@ def test_every_apps_entry_from_the_old_app_is_adopted_through_its_own_commands(e
     assert {app: calls[len(seeded[app]):] for app, calls in _calls(home).items()} == {
         "claude-code": ["mcp remove", "mcp add"], "opencode": ["mcp add"], "hermes": ["mcp remove", "mcp add"],
         "gemini": ["mcp remove", "mcp add"], "copilot": ["mcp remove", "mcp add"], "pi": ["mcp remove", "mcp add"]}
-    assert codex.read_text() == codex_before.replace(json.dumps(str(old)), json.dumps(str(launcher)))
+    assert codex.read_text().strip() == (earlier_table(launcher) + 'env_vars = ["ORCA_AGENT_SESSION_ID"]').strip()
     assert claude_rules(home) == rules == list(window_tools.RULES)  # the allow rules name the tools: kept as they were
     assert oct((home / ".gemini" / "settings.json").stat().st_mode & 0o777) == "0o600"  # Gemini's write didn't widen it
     ledger = tools.read_ledger()["apps"]

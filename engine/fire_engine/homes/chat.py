@@ -30,7 +30,7 @@ from fire_engine.homes.supervisor import Homes, chat_id, short_title, split_chat
 from fire_engine.orca_chat import ChatInfo, OptionRefused, OrcaCallError, SendReceipt, _context_view, payload_fingerprint
 from fire_engine.orca_rpc import OrcaUnavailable
 from saint_elmo_kit.helper_chats import is_helper
-from saint_elmo_kit.host import FOR_ROW
+from saint_elmo_kit.host import FOR_ROW, OWN_MODELS
 from saint_elmo_kit.plain_error import NO_REASON, plain_error
 from saint_elmo_kit.retry import RETRY
 from saint_elmo_kit.tool_facts import ACP_KIND, ASKED_BECAUSE, ASKS, CHANGES, FILES_MAX, OUTPUT_CUT
@@ -594,13 +594,16 @@ class HomesChat:
             scope = None
         pinned = self.layers.defaults.get(scope) if scope else {}
         listed = [m for agent in root.get("agents") or [] for m in agent.get("models") or []]
+        own = isinstance(props.get("model"), dict) and props["model"].get(OWN_MODELS) is True
+        if own:  # the chat runs on another provider than a new chat would: its models, and no default to pin
+            listed, scope = [{"id": m["value"], "name": m["label"]} for m in _choices(props["model"])], None
         ids = [m.get("id") for m in listed]
         app_default = next((a.get("_meta", {}).get("saint-elmo/defaultModel") for a in root.get("agents") or []
                             if isinstance(a.get("_meta"), dict) and a["_meta"].get("saint-elmo/defaultModel")), None)
         default_model = pinned.get("model") if pinned.get("model") in ids else app_default if app_default in ids else None
         default_effort = pinned.get("effort") if pinned.get("effort") in [e["value"] for e in efforts] else effort.get("default")
         models = [{"id": m.get("id"), "label": m.get("name") or m.get("id"),
-                   "isDefault": m.get("id") == default_model if default_model else i == 0,
+                   "isDefault": m.get("id") == default_model if default_model else i == 0 and not own,
                    "efforts": [e["value"] for e in efforts], "effortOptions": efforts,
                    "defaultEffort": default_effort, "description": None, "supportsFastMode": False}
                   for i, m in enumerate(listed)]

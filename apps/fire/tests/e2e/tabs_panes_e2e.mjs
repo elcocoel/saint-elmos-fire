@@ -57,7 +57,7 @@ const layout = JSON.stringify({
   focusedGroupId: 'g1',
 });
 
-const browser = await launchBrowser(chromium, { headless: true, args: ['--mute-audio', '--js-flags=--max-old-space-size=512'] });
+const browser = await launchBrowser(chromium, { headless: true, args: ['--disable-audio-output', '--js-flags=--max-old-space-size=512'] });
 const errors = [];
 async function open(reducedMotion) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion });

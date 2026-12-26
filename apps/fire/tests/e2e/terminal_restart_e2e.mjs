@@ -31,7 +31,7 @@ if (!workspace) throw new Error('the world has no workspace');
 if (!workspace.chats.length) await post('/api/workspaces/start', { worktree: workspace.id, agent: 'codex', prompt: 'Restart' });
 
 const engineName = process.env.TERMINAL_BROWSER === 'webkit' ? 'webkit' : 'chromium';
-const browser = await launchBrowser(playwright[engineName], { headless: true, ...(engineName === 'chromium' ? { args: ['--mute-audio'] } : {}) });
+const browser = await launchBrowser(playwright[engineName], { headless: true, ...(engineName === 'chromium' ? { args: ['--disable-audio-output'] } : {}) });
 const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 await context.addInitScript(() => {
   if (!sessionStorage.getItem('restart-e2e')) {

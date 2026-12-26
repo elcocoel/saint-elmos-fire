@@ -12,7 +12,7 @@ const base = process.argv[2];
 const shots = process.env.VOICES_SHOTS;
 const theme = process.env.VOICES_THEME || 'pitch';
 const mode = process.env.VOICES_MODE || 'dark';
-const browser = await launchBrowser(chromium, { headless: true, args: ['--mute-audio', '--js-flags=--max-old-space-size=512'] });
+const browser = await launchBrowser(chromium, { headless: true, args: ['--disable-audio-output', '--js-flags=--max-old-space-size=512'] });
 let checks = 0;
 const check = (ok, message) => { assert.ok(ok, message); checks++; console.log(`ok ${checks} - ${message}`); };
 const errors = [];

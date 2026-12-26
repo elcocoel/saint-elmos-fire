@@ -459,7 +459,8 @@ class HermesClient:
         origin = self.endpoint.get("api_origin")
         try:
             async for raw in socket:
-                for line in (raw if isinstance(raw, str) else raw.decode(errors="replace")).splitlines():
+                # not ``splitlines``: Hermes sends U+2028, U+2029 and U+0085 as they are, inside a string of its JSON
+                for line in (raw if isinstance(raw, str) else raw.decode(errors="replace")).split("\n"):
                     try:
                         message = json.loads(line)
                     except ValueError:

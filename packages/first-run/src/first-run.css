@@ -64,7 +64,8 @@
    nothing. Each area
    keeps its heading and scrolls by itself, its inner margin being the bars'. How it grows: a tile is never much wider,
    there are more of them in a row. */
-.fr-panel[data-plain] { --fr-inset: var(--overlay-panel-padding); --fr-block: calc(var(--composition-widget-list) + var(--space-2)); }
+.fr-panel[data-plain] { --fr-inset: var(--overlay-panel-padding); }
+.fr-panel[data-plain], .fm-alpha-voice-cards { --fr-block: calc(var(--composition-widget-list) + var(--space-2)); }
 .fr-panel[data-plain] .fr-body { padding: 0; }
 .fr-panel[data-plain] .fr-content { gap: 0; overflow: hidden; }
 .fr-panel[data-plain] .fr-content > .fr-line { padding: var(--fr-inset); }
@@ -122,15 +123,18 @@
 .fr-cue-track { stroke: var(--hairline); }
 .fr-cue-done { stroke: var(--accent); stroke-linecap: round; }
 
-/* One small progress window stays in the reserved strip above every setup page. */
+/* One small progress window: under a pane's row of tabs and buttons, over none of them; in setup, in the reserved strip
+   above every page. */
 .fr-background-progress {
   position: fixed;
   z-index: calc(var(--layer-window) + 2);
-  inset-block-start: var(--space-2);
+  inset-block-start: var(--space-12);
   inset-inline-end: var(--space-4);
   max-inline-size: calc(100% - var(--space-8));
   color: var(--text-primary);
 }
+/* setup's own strip */
+.fr-background-progress[data-setup] { inset-block-start: var(--space-2); }
 .fr-background-progress > summary { list-style: none; background: var(--overlay-surface); border-color: transparent; box-shadow: var(--overlay-shadow); } /* rule 7: the pill reads by its fill and shadow; the list under it keeps the one edge */
 .fr-background-progress > summary::-webkit-details-marker { display: none; }
 .fr-background-progress > summary svg { inline-size: var(--icon-menu); block-size: var(--icon-menu); }
@@ -148,7 +152,7 @@
 }
 /* The downloads list (DownloadsList.tsx): the same in the pill and in Voice settings. Rows: name, size, state; the
    groups (the ears, the small voice, the rest by tier) are separated by a line, with no headings. */
-.fr-downloads { display: grid; max-block-size: calc(100vh - var(--space-12) * 2); overflow-y: auto; }
+.fr-downloads { display: grid; max-block-size: calc(100vh - var(--space-12) * 3); overflow-y: auto; } /* ui-gate-ok: the window's own height, less the pill above the list */
 .fr-downloads-group { list-style: none; margin: 0; padding: 0; }
 .fr-downloads-group + .fr-downloads-group { margin-block-start: var(--space-2); padding-block-start: var(--space-2); border-block-start: var(--overlay-divider); }
 .fr-download {
@@ -175,6 +179,8 @@
   cursor: pointer;
 }
 .fr-download-error { grid-column: 1 / -1; color: var(--status-error); overflow-wrap: anywhere; padding-block-end: var(--space-1); }
+.fr-failed-line { color: var(--status-error); font: var(--type-item-secondary); }
+.fr-failed-line .fm-notice-line { color: inherit; font: inherit; } /* the transcript's line, in the words around it */
 .fr-download-retry:hover { background: var(--overlay-item-hover); }
 .fr-download-retry:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
 .fr-downloads-card .fr-downloads { max-block-size: none; }
@@ -243,7 +249,7 @@
 .fr-check-mark { display: grid; place-items: center; border: var(--stroke) solid var(--text-secondary); border-radius: var(--radius-sm); color: var(--accent-text); pointer-events: none; }
 .fr-check-mark svg { width: var(--icon-xs); height: var(--icon-xs); visibility: hidden; }
 .fr-check input:checked + .fr-check-mark, [aria-checked='true'] > .fr-check > .fr-check-mark { border-color: currentColor; background: var(--accent-subtle); }
-.fr-check input:checked + .fr-check-mark svg, [aria-checked='true'] > .fr-check > .fr-check-mark svg { visibility: visible; }
+.fr-check input:checked + .fr-check-mark svg, :is([aria-checked='true'], [data-chosen]) > .fr-check > .fr-check-mark svg { visibility: visible; }
 .fr-check input:disabled + .fr-check-mark { color: var(--text-tertiary); border-color: var(--text-tertiary); }
 .fr-check input:focus-visible + .fr-check-mark { box-shadow: var(--shadow-ring); }
 @media (forced-colors: active) {
@@ -528,15 +534,35 @@ html[data-fr-selecting] .fr-language-tiles .fm-chip-toggle[data-tip]::after { di
   min-height: calc(var(--size-control) + var(--space-5)); padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-control); background: var(--overlay-item-hover);
 }
+/* A name and two lines under it fit the height every tile has, so none grows when an app or a download fails. */
+.fr-tile:is([data-app], .fr-tile--holds) { padding-block: var(--space-1); }
 .fm-overlay-item.fr-tile:hover:not(:disabled) { background: var(--overlay-item-selected); }
-.fm-overlay-item.fr-tile[aria-checked='true'], .fm-overlay-item.fr-tile[aria-checked='true']:hover:not(:disabled) { background: linear-gradient(var(--accent-subtle), var(--accent-subtle)), var(--overlay-item-hover); }
-.fr-tile[aria-checked='true'] > .fr-check > .fr-check-mark { border-color: var(--accent); background: var(--accent); color: var(--accent-foreground); }
-.fr-tile[aria-checked='true'] strong { font-weight: var(--font-weight-semibold); }
+.fm-overlay-item.fr-tile:is([aria-checked='true'], [data-chosen]), .fm-overlay-item.fr-tile:is([aria-checked='true'], [data-chosen]):hover:not(:disabled) { background: linear-gradient(var(--accent-subtle), var(--accent-subtle)), var(--overlay-item-hover); }
+.fr-tile:is([aria-checked='true'], [data-chosen]) > .fr-check > .fr-check-mark { border-color: var(--accent); background: var(--accent); color: var(--accent-foreground); }
+.fr-tile:is([aria-checked='true'], [data-chosen]) strong { font-weight: var(--font-weight-semibold); }
 .fr-tile > .fr-check { width: var(--space-6); height: var(--space-6); place-items: center; }
 .fr-tile .fr-check-mark { width: var(--icon-menu); height: var(--icon-menu); }
 .fr-tile > :is(.fr-state, button) { flex: none; }
 .fr-tile > button { background: var(--overlay-item-selected); }
 .fr-tile > button:hover:not(:disabled) { background: var(--accent-subtle); }
+/* A choice's card that holds its own button (ChoiceCard): the tile's own two columns, the words and the button, each
+   in the middle of its height; the choice is laid under them. */
+.fr-tile--holds { position: relative; }
+.fr-tile > .fr-tile-pick { position: absolute; inset: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+.fr-tile > .fr-tile-pick:hover:not(:disabled) { background: transparent; }
+.fr-tile > .fr-tile-pick:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+.fr-tile--holds > :is(.fr-check, .fr-option-copy) { position: relative; pointer-events: none; }
+.fr-tile--holds > button:not(.fr-tile-pick) { position: relative; }
+.fr-tile--holds .fr-failed-line { pointer-events: auto; }
+/* A failure in a tile: its Copy ends the sentence, on the last word's line, and takes no column from the words. */
+.fr-tile .fm-notice-line-row { display: block; white-space: nowrap; }
+.fr-tile .fm-notice-line-text { display: inline; }
+.fr-tile .fm-notice-line-row > .fm-transcript-action { position: relative; block-size: 1lh; padding-block: 0; vertical-align: top; }
+.fr-tile .fm-notice-line-row > .fm-transcript-action::after { content: ''; position: absolute; inset: calc(var(--space-1) * -1) 0; } /* pressed as easily as before */
+/* Greyed as a disabled card is, all but what can still be read and pressed: its button, its download, why that failed. */
+.fm-overlay-item.fr-tile--holds[data-blocked], .fm-overlay-item.fr-tile--holds[data-blocked]:hover:not(:disabled) { background: transparent; }
+.fr-tile--holds[data-blocked] > .fr-tile-pick { background: var(--overlay-item-hover); cursor: default; }
+.fr-tile--holds[data-blocked] > :is(.fr-tile-pick, .fr-check), .fr-tile--holds[data-blocked] > .fr-option-copy > :not([data-comment]) { opacity: var(--opacity-disabled); }
 /* What it downloads: one line across the rail, its total at the end; the receipt opens under it. */
 .fr-mac .fm-disclosure-summary { width: 100%; box-sizing: border-box; }
 .fr-mac .fm-disclosure-summary > strong { margin-inline-start: auto; font-weight: inherit; font-variant-numeric: tabular-nums; }

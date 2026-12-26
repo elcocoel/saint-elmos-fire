@@ -173,9 +173,15 @@ class ChatList:
                 await asyncio.wait_for(self._changed.wait(), wait)
             await asyncio.sleep(0.05)  # what comes in a bunch is read once
 
-    async def came(self, rows: list[Row]) -> None:
-        """The app said of these that they changed: nothing else is read for it."""
-        await self._take((await self._read_past(rows))[0])
+    async def came(self, rows: list[Row] | Awaitable[list[Row]]) -> None:
+        """The app said of these that they changed: nothing else is read for it. ``rows`` can be the reading of them. When that
+        or showing them fails, the newest are asked for again instead: the app says it once, and a list that is ``told`` has no clock."""
+        try:
+            await self._take((await self._read_past(await _settled(rows)))[0])
+        except Exception as exc:  # noqa: BLE001 - whoever follows the app goes on
+            logger.warning("%s: chats that changed didn't read (%s)", self.name, str(exc) or type(exc).__name__,
+                           exc_info=not isinstance(exc, OSError))
+            self.changed()
         if self._later:
             self.changed()
         self._trim()

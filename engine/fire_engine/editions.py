@@ -80,6 +80,12 @@ def choices() -> list[dict]:
     return [dict(choice) for choice in data()["alpha"]["choices"]]
 
 
+def box_name(box_id: str, label: str) -> str:
+    """What a sentence calls a voice box: alpha's own word for it (Light, Better), the one the person picked, else its
+    ``label``."""
+    return label if current() == "dev" else next((c["label"] for c in choices() if c["voice"] == box_id), label)
+
+
 def listeners() -> list[dict]:
     """Alpha's other setup parts beside the voice choices: "More languages", the second listener (alpha.listeners)."""
     return [dict(item) for item in data()["alpha"].get("listeners") or []]

@@ -38,7 +38,7 @@ export function BuiltInRow({ home, onDone, quiet, titled }: { home: Home; onDone
       setBusy(false);
     }
   };
-  const label = home.action ? actionLabel(home.action, home.name) : busy ? 'Connecting' : `Connect ${home.name}`;
+  const label = home.action ? actionLabel(home.action, home.name, home.step) : busy ? 'Connecting' : `Connect ${home.name}`;
   return (
     <div className="fm-connect-builtin" data-home={home.id}>
       {/* With no button to name it, the app's name comes first: among other apps a reason alone names none. */}

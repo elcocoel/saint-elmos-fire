@@ -149,15 +149,34 @@ export function openPlainChat(state: BotSpaceState, tabId: string): BotSpaceStat
   return { ...state, botMemory, groups: { ...state.groups, [focused.id]: group } }
 }
 
+/** A bot's pane that has tabs has one selected: the last one it had that is still there, else Home, else the first. */
+function withSelected(group: BotPaneGroup, home: string | null, memory: PaneMemory | undefined): BotPaneGroup {
+  const has = (tab: string | null | undefined): tab is string => !!tab && group.tabOrder.includes(tab)
+  if (!group.tabOrder.length || has(group.activeTabId)) return group
+  const last = [...(memory?.recentTabIds ?? []), memory?.activeTabId, ...(group.recentTabIds ?? [])].reverse()
+  return active(group, last.find(has) ?? (has(home) ? home : group.tabOrder[0]!))
+}
+
+/** The bots' panes `after` lost their chats at once keep in memory what they showed `before`: a tree read while its app
+ *  was starting lists none of them, and the next one lists them again. */
+export function keepEmptied(before: BotSpaceState, after: BotSpaceState): BotSpaceState {
+  let botMemory = after.botMemory
+  for (const group of Object.values(groupsOf(before))) {
+    if (group.bot && group.tabOrder.length && !after.groups[group.id]?.tabOrder.length) botMemory = { ...botMemory, [group.bot]: memoryOf(group) }
+  }
+  return botMemory === after.botMemory ? after : { ...after, botMemory }
+}
+
 /** Orca's tab list for each bot with a pane: a chat Orca opened for the bot and no pane shows joins the bot's pane,
- *  and Home stays first. `bots` is every bot's facts, by bot id. */
+ *  Home stays first, and a pane with tabs has one selected. `bots` is every bot's facts, by bot id. */
 export function syncBotPanes(state: BotSpaceState, bots: ReadonlyMap<string, BotOfTab>): BotSpaceState {
   let groups: Record<string, BotPaneGroup> | null = null
   for (const group of Object.values(groupsOf(state))) {
     const info = group.bot ? bots.get(group.bot) : undefined
     if (!info) continue
     const missing = info.open.filter((tab) => !groupWith(state, tab))
-    const next = homeFirst(missing.length ? { ...group, tabOrder: [...group.tabOrder, ...missing] } : group, info.home)
+    const next = withSelected(homeFirst(missing.length ? { ...group, tabOrder: [...group.tabOrder, ...missing] } : group, info.home),
+      info.home, state.botMemory?.[info.bot])
     if (next !== group) (groups ??= { ...groupsOf(state) })[group.id] = next
   }
   return groups ? { ...state, groups } : state

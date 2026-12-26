@@ -190,6 +190,7 @@ export function ClosedFold({
   const open = shownOpen ?? ownOpen;
   const toggle = () => { if (onToggle) onToggle(); else setOwnOpen((was) => !was); };
   if (!lifecycle || !closed?.length) return null;
+  const where = homeOfId(closed[0]!.sessionId) === null ? ' in Orca' : '';
   return (
     <>
       <button
@@ -199,7 +200,7 @@ export function ClosedFold({
         style={depthStyle(depth)}
         aria-expanded={open}
         data-older-fold=""
-        title={lifecycle.previewClosed ? "Chats closed in Orca. Click one to preview its history." : "Chats closed in Orca; their history is kept. Click one to reopen it."}
+        title={lifecycle.previewClosed ? `Chats closed${where}. Click one to preview its history.` : `Chats closed${where}; their history is kept. Click one to reopen it.`}
         onClick={() => toggle()}
       >
         {caret}

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+from codecs import BOM_UTF8
 from contextlib import aclosing, asynccontextmanager, suppress
 from http.client import HTTPConnection, HTTPException
 import json
@@ -163,11 +164,9 @@ class Native:
                     if "text/event-stream" not in response.headers.get("content-type", ""):
                         raise NativeError("OpenCode did not serve V2 inventory events.")
                     yield None
-                    async for line in response.aiter_lines():
-                        if not line.startswith("data:"):
-                            continue
+                    async for data in event_data(response.aiter_bytes()):
                         try:
-                            event = json.loads(line[5:])
+                            event = json.loads(data)
                         except ValueError:
                             continue
                         payload = event.get("payload", event) if isinstance(event, dict) else None
@@ -175,6 +174,31 @@ class Native:
                             yield payload
         except httpx.HTTPError as exc:
             raise NativeError("OpenCode's V2 event stream disconnected.") from exc
+
+
+async def event_data(chunks):
+    """What each event of a text/event-stream carries. Its lines end at CRLF, LF or CR and nowhere else, which is how
+    ``bytes`` are cut; httpx cuts text, also at U+2028, U+2029 and U+0085, which JSON has as they are inside a string."""
+    pieces, data, begun, returned = [], [], False, False
+    async for chunk in chunks:
+        for piece in chunk.splitlines(keepends=True):
+            half, returned = returned and piece == b"\n", False
+            if half:  # of a CRLF that came in two chunks
+                continue
+            pieces.append(piece)
+            if not piece.endswith((b"\r", b"\n")):
+                continue
+            returned = piece.endswith(b"\r")
+            line = b"".join(pieces).rstrip(b"\r\n")
+            pieces.clear()
+            if not begun:
+                begun, line = True, line.removeprefix(BOM_UTF8)
+            name, _, value = line.partition(b":")
+            if name == b"data":
+                data.append(value.removeprefix(b" "))
+            elif not line and data:
+                yield b"\n".join(data).decode("utf-8", "replace")
+                data.clear()
 
 
 def _said(response):

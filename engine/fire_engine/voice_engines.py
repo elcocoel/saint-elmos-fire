@@ -756,14 +756,12 @@ class WorkerTTS(chatterbox.ChatterboxTTS):
         super().__init__(python_path=python_path, worker_path=worker_path or TTS_WORKER,
                          startup_timeout_s=engine.startup_timeout_s, response_timeout_s=engine.response_timeout_s)
         self.engine = engine
+        self.box = engine.id
         self.model = model
         self.on_start = on_start
 
-    def _ensure_started(self) -> None:
+    def _start_worker(self) -> None:
         """Under ``_lock``."""
-        if self._process is not None and self._process.poll() is None:
-            return
-        self._close_locked()
         if not self.available:
             raise RuntimeError(f"{self.engine.label} is not installed (no interpreter at {self.python_path})")
         if self.on_start is not None:

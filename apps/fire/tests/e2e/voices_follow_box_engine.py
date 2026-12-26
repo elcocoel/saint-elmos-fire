@@ -26,13 +26,14 @@ fence()  # live, keep and the installed Orca off before the engine reads them (t
 from fire_engine import chat_speech, voice_engines  # noqa: E402
 from fire_engine.boxes import receipts  # noqa: E402
 from fire_engine.boxes import recipes as rc  # noqa: E402
+from fire_engine.boxes.layout import Layout  # noqa: E402
 
 # Fish: installed, no voice (its own line).
 type(voice_engines.ENGINES["fish"]).availability = (
     lambda self: (True, None) if self.voice_ids() else (False, self.no_voice_line()))
 # VoxCPM2: not here yet (its own download line), its download on its way.
 type(voice_engines.ENGINES["voxcpm2"]).availability = (
-    lambda self: (False, receipts.not_downloaded(rc.load("voxcpm2"))))
+    lambda self: (False, receipts.not_downloaded(Layout.for_engine(), rc.load("voxcpm2"))))
 HELD = json.loads(os.environ.get("FIRE_TEST_DOWNLOADS") or "[]")
 chat_speech._box_downloads = lambda: [dict(row) for row in HELD]
 

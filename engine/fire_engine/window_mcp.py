@@ -43,6 +43,7 @@ MCP_PREFS_ENV = "FIRE_MCP_PREFERENCES"
 #: starts or resumes, with CHAT_ENV set to that chat (the contract's windowTools).
 SPEC_ENV = "FIRE_WINDOW_MCP"
 CHAT_ENV = "FIRE_CHAT"  # the chat this server serves, as Fire's list names it (``<app>~<id>``): "beside you"
+ORCA_CHAT_ENV = "ORCA_AGENT_SESSION_ID"  # Orca's id for a chat it started; Codex passes it on when told to (window_tools.py)
 #: MCP versions this server speaks (tools only; nothing in them differs for it). It answers the client's own version
 #: when it is one of these, else the newest.
 VERSIONS = ("2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -92,7 +93,7 @@ def own_chat() -> str:
     if _OWN:
         return _OWN[0]
     chat = (os.environ.get(CHAT_ENV) or "").strip()
-    orca = (os.environ.get("ORCA_AGENT_SESSION_ID") or "").strip()
+    orca = (os.environ.get(ORCA_CHAT_ENV) or "").strip()
     if not chat and orca:
         view = surface({"operation": "invoke", "action": "view.read", "arguments": {}}, timeout=LIST_TIMEOUT_S)
         listed = (view.get("result") or {}).get("chats") if view.get("ok") else None
@@ -214,7 +215,7 @@ def _connection() -> tuple[str, dict]:
 def caller() -> str:
     """This chat as the engine may find it on a page: the id Fire gave it, else Orca's session id. Sent with every
     call, so the engine routes it to the door whose page shows this chat (fire_engine/surface.py)."""
-    return (os.environ.get(CHAT_ENV) or "").strip() or (os.environ.get("ORCA_AGENT_SESSION_ID") or "").strip()
+    return (os.environ.get(CHAT_ENV) or "").strip() or (os.environ.get(ORCA_CHAT_ENV) or "").strip()
 
 
 def surface(body: dict, timeout: float = CALL_TIMEOUT_S) -> dict:

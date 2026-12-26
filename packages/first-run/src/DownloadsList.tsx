@@ -3,8 +3,10 @@
 //     (GET /api/voice-boxes/downloads gives it in that order, each row with its name, kind and group), not setup's plan.
 //   - Rows: name, size, state. Groups (the ears; the small voice; the rest by tier) are separated visually, with no
 //     headings or descriptions. Micro copy only.
-//   - The one thing communicated: the voice works. Once the first voice has arrived and can speak, the pill says so.
-//   - A failed row has Retry, and nothing else has a control.
+//   - The one thing communicated: the voice works. The pill says so once the voice the person picked can hear and speak,
+//     by the engine's one answer (voice-ready.ts), never by a file that has arrived.
+//   - A failed row has Retry, and under it why, with Copy (FailedLine.tsx); nothing else has a control. An app's install
+//     that failed says its own reason.
 'use client';
 
 import { CornerClose } from '@elmo/ui/SurfaceHead';
@@ -12,7 +14,9 @@ import { plainReason } from '@elmo/orca-client/request-error';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { CaretDown } from '@phosphor-icons/react';
-import { startDownload, watchDownloads, type Download } from './downloads';
+import { failureOf, pressFailure, startDownload, watchDownloads, type Download, type Failure } from './downloads';
+import { FailedLine } from './FailedLine';
+import { endVoiceMoment, voiceNews, type VoiceReady } from './voice-ready';
 import type { Fetch } from './voice-set';
 
 export const DOWNLOADS_COPY = {
@@ -55,37 +59,32 @@ export function stateWords(row: Download): string {
   }
 }
 
-/** The voice works: a voice has arrived, the core box (when listed) is here, and some ears are (when any are listed). */
-export function voiceWorks(rows: readonly Download[]): boolean {
-  const ready = (row: Download) => row.state === 'ready';
-  const of = (kind: string) => rows.filter((row) => row.kind === kind);
-  const ears = of('ears');
-  return of('voice').some(ready) && of('core').every(ready) && (!ears.length || ears.some(ready));
-}
-
-/** The pill's words: "Voice ready" once the voice works; before, the way to the first voice in percent (what the
- *  first voice waits for: every row up to it), or that a download failed; null when there is nothing to show. */
-export function pillWords(all: readonly Download[]): string | null {
-  if (!all.length) return null;
-  // An app's install (setup's other apps, kind `app`) has no percent: it counts only when nothing else is on its way.
-  const rows = all.filter((row) => row.kind !== 'app');
-  if (!rows.length) {
-    if (all.some((row) => row.state === 'failed')) return DOWNLOADS_COPY.downloadFailed;
-    return all.some(flying) ? DOWNLOADS_COPY.installing : DOWNLOADS_COPY.ready;
+/** The pill's words. The voice's are the engine's answer: how far everything it needs is, the step after, that it stopped,
+ *  and "Voice ready" once it is. An app's install (kind `app`) has no percent: it counts when the voice is through. */
+export function pillWords(rows: readonly Download[], voice: VoiceReady | null): string | null {
+  const news = voiceNews(voice);
+  const apps = rows.filter((row) => row.kind === 'app');
+  if (news?.state === 'failed') return DOWNLOADS_COPY.downloadFailed;
+  if (news?.state === 'checking' && news.percent === null) return DOWNLOADS_COPY.checking;
+  if (news?.state === 'setting-up' && news.percent === null) return DOWNLOADS_COPY.settingUp;
+  if (news && news.state !== 'ready') return DOWNLOADS_COPY.downloading(news.percent ?? 0);
+  if (apps.some((row) => row.state === 'failed')) return DOWNLOADS_COPY.downloadFailed;
+  if (apps.some(flying)) return DOWNLOADS_COPY.installing;
+  const others = rows.filter((row) => row.kind !== 'app');
+  if (others.some(flying)) {
+    // Something besides the voice (another transcriber): how far it is.
+    let done = 0;
+    let total = 0;
+    for (const row of others.filter(flying)) {
+      const size = Math.max(0, row.bytesTotal);
+      total += size;
+      done += row.state === 'verifying' || row.state === 'setting-up' ? size : Math.min(Math.max(0, row.bytesDone), size);
+    }
+    return DOWNLOADS_COPY.downloading(total > 0 ? Math.min(99, Math.floor((done / total) * 100)) : 0);
   }
-  if (all.some((row) => row.kind === 'app' && row.state === 'failed') && !voiceWorks(rows)) return DOWNLOADS_COPY.downloadFailed;
-  if (voiceWorks(rows)) return all.some((row) => row.kind === 'app' && flying(row)) ? DOWNLOADS_COPY.installing : DOWNLOADS_COPY.voiceReady;
-  if (rows.some((row) => row.state === 'failed')) return DOWNLOADS_COPY.downloadFailed;
-  const first = rows.findIndex((row) => row.kind === 'voice');
-  const ahead = first < 0 ? rows : rows.slice(0, first + 1);
-  let done = 0;
-  let total = 0;
-  for (const row of ahead) {
-    const size = Math.max(0, row.bytesTotal);
-    total += size;
-    done += row.state === 'ready' || row.state === 'verifying' || row.state === 'setting-up' ? size : Math.min(Math.max(0, row.bytesDone), size);
-  }
-  return DOWNLOADS_COPY.downloading(total > 0 ? Math.min(99, Math.floor((done / total) * 100)) : 0);
+  if (others.some((row) => row.state === 'failed')) return DOWNLOADS_COPY.downloadFailed;
+  if (voice?.state === 'ready' && (news || others.length)) return DOWNLOADS_COPY.voiceReady;
+  return apps.length ? DOWNLOADS_COPY.ready : null;
 }
 
 /** The rows in their groups, as they come (a group is a run of rows with the same group). */
@@ -103,18 +102,18 @@ export function grouped(rows: readonly Download[]): Download[][] {
  *  Retry shows as the row's failure. */
 export function useDownloads({ fetcher = fetch, enabled = true }: { fetcher?: Fetch; enabled?: boolean } = {}) {
   const [rows, setRows] = useState<readonly Download[]>([]);
-  const [refused, setRefused] = useState<Readonly<Record<string, string>>>({});
+  const [refused, setRefused] = useState<Readonly<Record<string, Failure>>>({});
   useEffect(() => enabled ? watchDownloads(setRows, { fetcher }) : undefined, [enabled, fetcher]);
   const retry = useCallback(async (id: string) => {
     setRefused(({ [id]: _gone, ...rest }) => rest);
-    setRows((was) => was.map((row) => (row.id === id ? { ...row, state: 'queued', bytesDone: 0, error: undefined } : row)));
+    setRows((was) => was.map((row) => (row.id === id ? { ...row, state: 'queued', bytesDone: 0, error: undefined, errorDetails: undefined } : row)));
     try {
       await startDownload(id, fetcher);
     } catch (failed) {
-      setRefused((was) => ({ ...was, [id]: failed instanceof Error ? failed.message : String(failed) }));
+      setRefused((was) => ({ ...was, [id]: pressFailure(failed) }));
     }
   }, [fetcher]);
-  const shown = rows.map((row) => (refused[row.id] ? { ...row, state: 'failed' as const, error: refused[row.id] } : row));
+  const shown = rows.map((row) => (refused[row.id] ? { ...row, state: 'failed' as const, ...refused[row.id] } : row));
   return { rows: shown, retry };
 }
 
@@ -124,20 +123,25 @@ export function DownloadsList({ rows, onRetry }: { rows: readonly Download[]; on
     <div className="fr-downloads">
       {grouped(rows).map((group, i) => (
         <ul key={`${group[0].group ?? ''}-${i}`} className="fr-downloads-group" data-group={group[0].group}>
-          {group.map((row) => (
-            <li key={row.id} className="fr-download" data-state={row.state}>
-              <span className="fr-download-name">{row.label ?? row.id}</span>
-              <span className="fr-download-size">{sizeWords(row.bytesTotal)}</span>
-              {row.state === 'failed' ? (
-                <button type="button" className="fr-download-retry" title={row.error || undefined} onClick={() => onRetry(row.id)}>
-                  {DOWNLOADS_COPY.retry}
-                </button>
-              ) : (
-                <span className="fr-download-state" aria-live={flying(row) ? 'polite' : undefined}>{stateWords(row)}</span>
-              )}
-              {row.state === 'failed' && row.error && <span className="fr-download-error" role="status">{plainReason(row.error)}</span>}
-            </li>
-          ))}
+          {group.map((row) => {
+            const failure = row.kind === 'app' ? null : failureOf(row); // an app's install keeps its own reason
+            const why = failure?.error ?? row.error;
+            return (
+              <li key={row.id} className="fr-download" data-state={row.state}>
+                <span className="fr-download-name">{row.label ?? row.id}</span>
+                <span className="fr-download-size">{sizeWords(row.bytesTotal)}</span>
+                {row.state === 'failed' ? (
+                  <button type="button" className="fr-download-retry" title={why || undefined} onClick={() => onRetry(row.id)}>
+                    {DOWNLOADS_COPY.retry}
+                  </button>
+                ) : (
+                  <span className="fr-download-state" aria-live={flying(row) ? 'polite' : undefined}>{stateWords(row)}</span>
+                )}
+                {failure ? <FailedLine className="fr-download-error" failure={failure} />
+                  : row.state === 'failed' && row.error && <span className="fr-download-error" role="status">{plainReason(row.error)}</span>}
+              </li>
+            );
+          })}
         </ul>
       ))}
     </div>
@@ -145,17 +149,22 @@ export function DownloadsList({ rows, onRetry }: { rows: readonly Download[]; on
 }
 
 /** Setup's pill at the top right: its words, and the list when opened. Nothing when the engine downloads nothing. */
-export function DownloadsPill({ rows, onRetry }: { rows: readonly Download[]; onRetry: (id: string) => void }) {
+export function DownloadsPill({ rows, voice, setup, onRetry }: { rows: readonly Download[]; voice: VoiceReady | null; setup?: boolean; onRetry: (id: string) => void }) {
   // A pop-over once open: Escape, a press outside or its summary close it (the shared dismiss).
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDetailsElement>(null);
   useDismiss(open, () => setOpen(false), [root]);
-  const words = pillWords(rows);
+  // Opened and closed with "Voice ready" on it: the person has seen it.
+  const seen = useRef(false);
+  useEffect(() => {
+    if (open) seen.current = true;
+    else if (seen.current) { seen.current = false; endVoiceMoment(); }
+  }, [open]);
+  const words = pillWords(rows, voice);
   if (!words) return null;
-  const works = voiceWorks(rows);
   return (
     <details ref={root} open={open} onToggle={(event) => setOpen((event.currentTarget as HTMLDetailsElement).open)}
-      className="fr-background-progress" aria-label={DOWNLOADS_COPY.title} data-voice={works ? 'ready' : undefined}>
+      className="fr-background-progress" aria-label={DOWNLOADS_COPY.title} data-voice={words === DOWNLOADS_COPY.voiceReady ? 'ready' : undefined} data-setup={setup || undefined}>
       <summary className="fm-overlay-control fm-overlay-control--row">
         <span role="status">{words}</span>
         <CaretDown aria-hidden="true" />

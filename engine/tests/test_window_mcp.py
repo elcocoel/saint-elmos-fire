@@ -86,6 +86,44 @@ def test_the_server_offers_the_window_and_carries_its_answers():
     assert refused["isError"] is True and refused["structuredContent"]["code"] == "surface_unavailable"
 
 
+class ListRelay(Relay):
+    """A window that lists one chat Orca started, under Orca's own id."""
+    seen: list = []
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        ListRelay.seen.append(body)
+        data = json.dumps({"ok": True, "code": "ok", "result": {"actions": [], "chats": [{"id": "codex_1"}]}}).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+def test_a_chat_orca_started_is_named_by_the_variable_codexs_entry_passes_on(tmp_path):
+    """Codex gives a server only the variables its entry names: with what Fire writes there, the server knows its chat."""
+    import tomllib
+
+    from fire_engine.window_tools import Codex
+
+    entry = tomllib.loads(Codex({"HOME": str(tmp_path)})._table(tmp_path / "launcher"))["mcp_servers"]["fire_window"]
+    codex = {"ORCA_AGENT_SESSION_ID": "codex_1", "SOMETHING_ELSE": "x"}  # as Orca starts Codex
+    server = ThreadingHTTPServer(("127.0.0.1", 0), ListRelay)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    lines = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+             {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "chats_panes_act", "arguments": {
+                 "action": "board.add", "arguments": {"kind": "note"}}}}]
+    try:
+        out = subprocess.run([sys.executable, str(Path(window_mcp.__file__))], input="\n".join(map(json.dumps, lines)),
+                             capture_output=True, text=True, timeout=30,
+                             env={"FIRE_SURFACE_URL": f"http://127.0.0.1:{server.server_address[1]}",
+                                  **{name: codex[name] for name in entry["env_vars"]}})
+    finally:
+        server.shutdown()
+    assert "This chat is codex_1 in Fire's list" in json.loads(out.stdout.splitlines()[0])["result"]["instructions"]
+    assert ListRelay.seen[-1]["action"] == "board.add" and ListRelay.seen[-1]["chat"] == "codex_1"
+
+
 def test_the_window_is_reached_past_a_web_proxy(monkeypatch, tmp_path):
     """A company machine's proxy can't reach this machine's own Fire, and the call carries the agent token."""
     asked: list[str] = []

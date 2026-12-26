@@ -125,6 +125,20 @@ def process_table() -> dict[int, tuple[int, str]]:
     return _ps_table()
 
 
+def worked_by(pid: int, table: dict[int, tuple[int, str]]) -> int:
+    """The process that does the work of a program started as ``pid``: itself, except on Windows, where a virtual
+    environment's python.exe only starts the real Python with the same words and waits for it."""
+    if _system() != "windows" or pid not in table:
+        return pid
+    words = _after_program(table[pid][1])
+    same = [child for child, (parent, command) in table.items() if parent == pid and _after_program(command) == words]
+    return same[0] if words and len(same) == 1 else pid
+
+
+def _after_program(command: str) -> str:
+    return re.split(r"\.exe\"?(?:\s+|$)", command, maxsplit=1, flags=re.IGNORECASE)[-1].strip()
+
+
 def _psutil_table() -> dict[int, tuple[int, str]]:
     psutil = _psutil()
     table: dict[int, tuple[int, str]] = {}

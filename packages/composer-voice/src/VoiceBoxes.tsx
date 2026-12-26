@@ -10,8 +10,8 @@
 // routes (POST /api/voice-boxes/<id>/download, /cancel; GET /api/voice-boxes/downloads, through the first run's own
 // client, @elmo/first-run/downloads), and the row shows it in place the way Orca's model rows do
 // (VoiceSpeechModelRow.tsx): the line becomes "Downloading, <done> of <total> MB (<percent>%)" and the button
-// "Cancel"; then the first run's words for the steps after (Waiting, Checking, Setting up); a failure is the engine's
-// own words on the line, and the button downloads again. One queue per engine, so a download the first run started
+// "Cancel"; then the first run's words for the steps after (Waiting, Checking, Setting up); a failure is its
+// sentence under the row, with Copy (@elmo/first-run/FailedLine), and the button downloads again. One queue per engine, so a download the first run started
 // shows here too. Once it lands the rows are read again, and the box is there to pick.
 // Fire's settings section is lifted, so nothing in its markup changes: the list is portalled in front of Fire's card (alpha's
 // English listener and own voices into a second slot, right under Voice ID) and the card is hidden by an attribute (voice-boxes.css, imported by each door's main.tsx). Picking a row sets Fire's own speech pipeline preference, so the
@@ -22,7 +22,8 @@ import { useCallback, useEffect, useRef, useLayoutEffect, useState, type ReactNo
 import { createPortal } from 'react-dom';
 import { Check, LockSimple } from '@phosphor-icons/react';
 import { engineRequest } from '@elmo/orca-client/request-error';
-import { cancelDownload, startDownload, watchDownloads, type Download } from '@elmo/first-run/downloads';
+import { cancelDownload, failureOf, FAILURE_COPY, pressFailure, startDownload, watchDownloads, type Download, type Failure } from '@elmo/first-run/downloads';
+import { FailedLine } from '@elmo/first-run/FailedLine';
 import { DownloadsCard } from '@elmo/first-run/DownloadsList';
 
 import type { Fetch } from './voice-per-chat';
@@ -57,6 +58,7 @@ export type VoiceBoxes = Readonly<{ pipeline: string | null; ears: string | null
 export const VOICE_BOXES_COPY = {
   title: 'Voice engines',
   download: (size: string) => `Download · ${size}`,
+  fetch: 'Download',
   cancel: 'Cancel',
   // Orca's words (VoiceSpeechModelRow.tsx), in MB as Orca counts
   downloading: (done: number, total: number, percent: number) => `Downloading, ${done} of ${total} MB (${percent}%)`,
@@ -119,7 +121,7 @@ export function useBoxDownloads(
   { fetcher = fetch, pollMs = REPAIR_MS, onLanded }: { fetcher?: Fetch; pollMs?: number; onLanded: () => void },
 ) {
   const [downloads, setDownloads] = useState<readonly Download[]>([]);
-  const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  const [errors, setErrors] = useState<Readonly<Record<string, Failure>>>({});
   // The rows carry each box's entry while one runs (the first run's too, one queue per engine).
   useEffect(() => {
     if (data) setDownloads(data.boxes.flatMap((row) => (row.download ? [row.download] : [])));
@@ -137,7 +139,7 @@ export function useBoxDownloads(
     try {
       await startDownload(id, fetcher);
     } catch (failed) {
-      setErrors((was) => ({ ...was, [id]: failed instanceof Error ? failed.message : String(failed) }));
+      setErrors((was) => ({ ...was, [id]: pressFailure(failed) }));
       return;
     }
     // On its way from now: the next ask brings the engine's own entry.
@@ -147,7 +149,7 @@ export function useBoxDownloads(
     try {
       await cancelDownload(id, fetcher);
     } catch (failed) {
-      setErrors((was) => ({ ...was, [id]: failed instanceof Error ? failed.message : String(failed) }));
+      setErrors((was) => ({ ...was, [id]: pressFailure(failed, FAILURE_COPY.notStopped) }));
       return;
     }
     setDownloads((was) => was.filter((d) => d.id !== id)); // the engine drops it; its part file stays for a resume
@@ -170,7 +172,7 @@ export function VoiceBoxList({
   pending: boolean;
   onPick: (pipeline: string) => void;
   downloads?: readonly Download[];
-  errors?: Readonly<Record<string, string>>;
+  errors?: Readonly<Record<string, Failure>>;
   onDownload?: (id: string) => void;
   onCancel?: (id: string) => void;
   /** Under Chatterbox's row, the engine that speaks the user's own recordings. */
@@ -189,9 +191,9 @@ export function VoiceBoxList({
           const download = row.installed ? null : downloads.find((d) => d.id === row.id) ?? null;
           const action = rowAction(row, download);
           const noteOpen = open === row.id && row.locked;
-          const failed = !row.installed && !row.locked ? errors[row.id] || (download?.state === 'failed' ? download.error || '' : '') : '';
           const going = inFlight(download);
-          const line = going && download ? downloadLine(download) : failed || row.memoryNote || row.line;
+          const failed = !row.installed && !row.locked && !going ? errors[row.id] ?? failureOf(download) : null;
+          const line = going && download ? downloadLine(download) : row.memoryNote || row.line;
           return (
             <div
               key={row.id}
@@ -227,7 +229,7 @@ export function VoiceBoxList({
                       ))}
                       <span className="fm-voice-box-size">{row.size}</span>
                     </span>
-                    <span className="fm-voice-box-line" aria-live={going ? 'polite' : undefined} data-failed={failed && !going ? 'true' : undefined}>
+                    <span className="fm-voice-box-line" aria-live={going ? 'polite' : undefined}>
                       {line}
                     </span>
                   </span>
@@ -242,6 +244,7 @@ export function VoiceBoxList({
                   </button>
                 ) : null}
               </div>
+              {failed ? <FailedLine className="fm-voice-box-note" failure={failed} press={VOICE_BOXES_COPY.fetch} /> : null}
               {noteOpen ? (
                 <div className="fm-voice-box-note" role="status">
                   <p>{row.lockReason}</p>
@@ -372,7 +375,7 @@ export function VoiceBoxesInSettings({ pipeline, onPipelineChange, sessionId }: 
   if (data.edition === 'alpha' && data.voiceChoices?.length) {
     return createPortal(
       <AlphaVoice data={data} choices={data.voiceChoices} sessionId={sessionId} pending={pending} onPick={pick}
-        downloads={downloads} onDownload={(id) => void start(id)} onCancel={(id) => void cancel(id)} downloadLine={downloadLine} onChanged={reread}
+        downloads={downloads} errors={errors} onDownload={(id) => void start(id)} onCancel={(id) => void cancel(id)} downloadLine={downloadLine} onChanged={reread}
         personal={personal} />,
       host,
     );

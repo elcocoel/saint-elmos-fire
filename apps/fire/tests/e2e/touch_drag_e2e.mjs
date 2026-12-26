@@ -55,7 +55,7 @@ const errors = [];
 const browsers = {};
 async function open(engineName, { touch = false, scheme = 'light' } = {}) {
   browsers[engineName] ??= await launchBrowser(playwright[engineName], engineName === 'chromium'
-    ? { headless: true, args: ['--mute-audio', '--js-flags=--max-old-space-size=512'] } : { headless: true });
+    ? { headless: true, args: ['--disable-audio-output', '--js-flags=--max-old-space-size=512'] } : { headless: true });
   const context = await browsers[engineName].newContext({
     viewport: touch ? { width: 1180, height: 820 } : { width: 1440, height: 900 }, deviceScaleFactor: 2,
     hasTouch: touch, colorScheme: scheme,

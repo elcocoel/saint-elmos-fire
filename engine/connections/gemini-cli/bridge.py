@@ -272,7 +272,7 @@ class GeminiHome(AcpHome):
                     self.list_changed(self.primary)
                 try:
                     if written:
-                        await self.primary.list.came(await self.read_files(sorted(written)))
+                        await self.primary.list.came(self.read_files(sorted(written)))
                     await self.drop_gone(None if paths is None else written)
                 except OSError as exc:
                     logging.warning("a changed Gemini chat didn't read (%s)", exc)

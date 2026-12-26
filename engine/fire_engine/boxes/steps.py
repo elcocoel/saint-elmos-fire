@@ -33,12 +33,18 @@ from fire_engine import desktop_platform, desktop_vcrt
 from fire_engine.boxes import recipes as rc
 from fire_engine.boxes.download import Abort, Aborted
 from fire_engine.boxes.layout import PYTHON_VERSION, Layout
+from fire_engine.boxes.said import InTheWay
 
 VENV_MARKER = ".fire-venv.json"
 PARAKEET_OUT = "parakeet-unified-en-0.6b-mlx"
 
 
 class StepError(Exception):
+    #: A helper program's last words, for said.py; the log has all of them.
+    output = ""
+
+
+class NotOurs(StepError, InTheWay):
     pass
 
 
@@ -112,7 +118,9 @@ def run_command(cmd: list[str], ctx: Ctx, *, cwd: Path | None = None, env: dict 
     if ctx.abort.aborted:
         raise Aborted("Aborted")
     if code != 0:
-        raise StepError(f"{Path(str(cmd[0])).name} {cmd[1] if len(cmd) > 1 else ''} failed ({code}): " + " | ".join(tail[-4:]))
+        failed = StepError(f"{Path(str(cmd[0])).name} {cmd[1] if len(cmd) > 1 else ''} failed ({code}): " + " | ".join(tail[-4:]))
+        failed.output = "\n".join(tail)
+        raise failed
 
 
 # ── venvs ───────────────────────────────────────────────────────────────────────────
@@ -154,7 +162,7 @@ def ensure_venv(ctx: Ctx, name: str) -> str:
         else:
             # Clearing a venv through a Windows link would clear its target.
             if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
-                raise StepError("Fire left the linked Python environment as it is.")
+                raise NotOurs("Fire left the linked Python environment as it is.")
     folder = folder.resolve()  # through the runtime's link, where one is
     env = uv_env(layout)
     if desktop_platform.desktop_payload():  # torch from PyTorch's own index, per GPU driver
@@ -215,7 +223,7 @@ def convert_parakeet(ctx: Ctx, recipe: rc.Recipe) -> None:
     if out.exists() and layout.owns(out):
         shutil.rmtree(out)  # half there or damaged, in Fire's own folder: made again
     if out.exists():
-        raise StepError(f"{out} is already there and doesn't match this recipe; left as it is")
+        raise NotOurs(f"{out} is already there and doesn't match this recipe; left as it is")
     work = layout.staging / "parakeet-convert"
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)

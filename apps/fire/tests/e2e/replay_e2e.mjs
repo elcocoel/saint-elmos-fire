@@ -28,7 +28,7 @@ const enc = encodeURIComponent;
 
 let browser;
 try {
-  browser = await launchBrowser(chromium, { headless: true, args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
+  browser = await launchBrowser(chromium, { headless: true, args: ['--disable-audio-output', '--autoplay-policy=no-user-gesture-required'] });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
   const errors = [];

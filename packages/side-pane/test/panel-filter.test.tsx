@@ -32,11 +32,11 @@ function textOf(node: TestRenderer.ReactTestInstance | string): string {
   return typeof node === 'string' ? node : node.children.map(textOf).join('');
 }
 
-function render(home = ORCA_HOME) {
+function render(home = ORCA_HOME, more: Partial<React.ComponentProps<typeof OrcaPanel>> = {}) {
   pickHome(home);
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
-    renderer = TestRenderer.create(<OrcaPanel tree={TREE} error={null} selectedId={null} onSelect={() => {}} />);
+    renderer = TestRenderer.create(<OrcaPanel tree={TREE} error={null} selectedId={null} onSelect={() => {}} {...more} />);
   });
   const input = () => renderer.root.find((n) => n.type === 'input' && n.props['aria-label'] === 'Filter chats');
   const type = (value: string) => act(() => { input().props.onChange({ target: { value } }); });
@@ -67,6 +67,16 @@ test('Escape clears the filter and the list comes back whole', () => {
   assert.equal(input().props.value, '');
   assert.deepEqual(rowIds().sort(), ['claude_live', 'claude_live', 'codex_test'], 'Now and the workspace again');
   assert.equal(calls.prevented, 1, 'handled here, not left to the browser (Chrome empties a search field; others need not)');
+});
+
+test("the field takes its words in Orca's own list too, with Orca's pages around the projects", () => {
+  const { input, type, rowIds } = render(ORCA_HOME, { projectNavigation: { header: <i />, footer: <i /> } });
+  type('codex');
+  assert.equal(input().props.value, 'codex');
+  assert.deepEqual(rowIds(), ['codex_test']);
+  escape(input());
+  assert.equal(input().props.value, '');
+  assert.deepEqual(rowIds().sort(), ['claude_live', 'codex_test']);
 });
 
 test('Escape gives focus back to where it was before the field, else leaves the field', () => {

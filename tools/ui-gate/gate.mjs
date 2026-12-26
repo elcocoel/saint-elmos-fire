@@ -231,7 +231,7 @@ async function main() {
   // --browser webkit: the same scenes in headless WebKit (Safari's engine, the Mac shell's view); Chromium by default.
   const browser = opt('browser', 'chromium') === 'webkit'
     ? await launchBrowser(webkit, { headless: true })
-    : await launchBrowser(chromium, { headless: true, args: ['--mute-audio', '--force-color-profile=srgb', '--disable-lcd-text', '--disable-gpu', '--disable-partial-raster', '--js-flags=--max-old-space-size=512'] });
+    : await launchBrowser(chromium, { headless: true, args: ['--disable-audio-output', '--force-color-profile=srgb', '--disable-lcd-text', '--disable-gpu', '--disable-partial-raster', '--js-flags=--max-old-space-size=512'] });
   const results = [];
   const problems = [];
   try {

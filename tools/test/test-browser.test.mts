@@ -63,7 +63,7 @@ test('bundled Chromium remains headless and muted with fake microphone and GPU f
   const args = ['--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=/tmp/silence.wav', '--disable-gpu'];
   const options = testBrowserOptions({ name: () => 'chromium' }, { args });
   assert.equal(options.headless, true);
-  assert.deepEqual(options.args, [...args, '--mute-audio']);
+  assert.deepEqual(options.args, [...args, '--disable-audio-output']);
   assert.equal(options.channel, undefined);
   assert.equal(options.executablePath, undefined);
   assert.equal(args.length, 3);

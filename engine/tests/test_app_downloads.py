@@ -48,10 +48,11 @@ def test_lists_only_apps_not_on_this_machine(world):
     assert offered(setup) == ["claude-code"]
 
 
-def test_lists_nothing_off_the_mac(world, monkeypatch):
+def test_lists_the_same_apps_on_linux_as_on_the_mac(world, monkeypatch):
     setup, _ = world
+    on_the_mac = offered(setup)
     monkeypatch.setattr(sys, "platform", "linux")
-    assert offered(setup) == []
+    assert on_the_mac and offered(setup) == on_the_mac
 
 
 def test_lists_orca_when_absent(world, monkeypatch):
@@ -360,12 +361,13 @@ def test_mac_still_offers_every_app_with_its_measured_size(world):
     assert [(row["id"], row.get("bytes")) for row in rows] == [("claude-code", 370_000_000), ("codex", 450_000_000)]
 
 
-def test_linux_offers_nothing_and_says_why_it_installs_nothing(world, monkeypatch):
+def test_linux_holds_back_only_orca_and_says_so_when_asked(world, monkeypatch):
     setup, _ = world
     calls = inert_installers(monkeypatch)
+    monkeypatch.setattr(setup.homes.orca_home, "status", lambda: "absent")
     monkeypatch.setattr(sys, "platform", "linux")
-    assert offered(setup) == []
-    assert asyncio.run(setup.download("codex")) == (409, {"error": "Setup can’t install this app on this computer."})
+    assert "orca" not in offered(setup) and "codex" in offered(setup)
+    assert asyncio.run(setup.download("orca")) == (409, {"error": "Setup can’t install this app on this computer."})
     assert not calls and not setup.jobs
 def test_setup_advances_without_a_page_read(world, monkeypatch):
     setup, _ = world

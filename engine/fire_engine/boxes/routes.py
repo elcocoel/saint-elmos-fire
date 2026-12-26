@@ -133,13 +133,13 @@ def _pick() -> dict:
 
 def described(row: dict) -> dict:
     """A download's entry with what the list draws: the box's name, its kind and its group (tiers.py)."""
+    from fire_engine.boxes import receipts, tiers
     from fire_engine.boxes import recipes as rc
-    from fire_engine.boxes import tiers
     from fire_engine.platform_data import PlatformGap
 
     try:
         recipe = rc.load(row["id"])
-        label, kind = recipe.label, recipe.kind
+        label, kind = receipts.name(recipe), recipe.kind
     except (KeyError, OSError, ValueError, PlatformGap):
         label, kind = row["id"], "voice"
     return {"id": row["id"], "label": label, "kind": kind, "group": tiers.group(row["id"]),

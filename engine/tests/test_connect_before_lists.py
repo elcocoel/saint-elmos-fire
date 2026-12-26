@@ -120,8 +120,9 @@ def test_a_codex_that_never_answers_says_so_beside_try_again_and_which_program_f
     async def run():
         row = lambda: next((r for r in setup.rows(homes.listing()) if r["id"] == "codex" and r.get("action") == "retry"), None)
         told = await _until(row, SOON, "Try again")
-        assert told["reason"] == "Codex didn’t answer. Try again."
-        assert told["program"] == str(root / "bin" / "codex")
+        assert told["reason"] == "Codex didn’t answer. Check that it opens by itself, then press Try again."
+        assert told["short"] == "Didn’t answer. Check it opens by itself."
+        assert told["details"].splitlines()[-2] == f"program: {root / 'bin' / 'codex'}"  # behind Copy, not in the tile
 
     _with_homes(homes, run)
 

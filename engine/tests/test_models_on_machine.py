@@ -101,7 +101,25 @@ def test_every_source_listed_once(tmp_path):
         assert view["fire:fish_tts"]["name"] == "Fish Audio Drama 3"
         assert view["fire:fish_tts"]["catalogGb"] == BY_ID["fish"].memory_gb[1]
     assert view["fire:engine"]["action"] is None
+    assert view["fire:engine"]["detail"] == "always loaded"
     assert view["process:700"]["action"] == "quit" and view["process:700"]["confirm"] is True
+
+
+def test_a_workers_memory_is_read_where_the_work_is_done(tmp_path, monkeypatch):
+    """On Windows a virtual environment's python.exe (501) only starts the real Python (601), which holds the model."""
+    from fire_engine import machine_readings
+
+    monkeypatch.setattr(machine_readings, "_system", lambda: "windows")
+    me, table = os.getpid(), {
+        501: (os.getpid(), r"C:\Fire data\.venv-tts\Scripts\python.exe tools\tts_worker.py --model kitten"),
+        601: (501, r"C:\Fire data\python\python.exe tools\tts_worker.py --model kitten"),
+        602: (501, r"C:\Windows\System32\conhost.exe 0x4")}
+    models, *_ = make(tmp_path, table=table)
+    sizes = {me: GB, 501: 4 * 1024**2, 601: 6 * GB, 602: 1024**2}
+    models.usage = lambda pid: (sizes[pid], 0.0, "rss") if pid in sizes else None
+    view = rows(models.snapshot())
+    assert view["fire:fish_tts"]["bytes"] == 6 * GB and view["fire:fish_tts"]["pid"] == 601
+    assert "process:601" not in view  # not a second row under other programs, with its own Quit
 
 
 def test_unload_fire_worker_closes_it(tmp_path):

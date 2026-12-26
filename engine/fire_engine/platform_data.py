@@ -41,7 +41,8 @@ def here() -> str:
 
 
 def reason(code: str) -> str:
-    return data()["reasons"][code]
+    """A reason's words; its kind and sources are for the release check."""
+    return data()["reasons"][code]["text"]
 
 
 def cell(path: tuple[str, ...], platform: str | None = None) -> dict:

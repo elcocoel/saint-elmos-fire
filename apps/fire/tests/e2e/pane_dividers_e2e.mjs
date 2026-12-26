@@ -46,7 +46,7 @@ for (const word of ['two', 'three', 'four']) {
 const [A, B, C, D] = chats;
 
 const browser = await launchBrowser(playwright[engineName], engineName === 'chromium'
-  ? { headless: true, args: ['--mute-audio', '--js-flags=--max-old-space-size=512'] } : { headless: true });
+  ? { headless: true, args: ['--disable-audio-output', '--js-flags=--max-old-space-size=512'] } : { headless: true });
 const errors = [];
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 await context.addInitScript((kept) => {

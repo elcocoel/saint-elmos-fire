@@ -91,7 +91,8 @@ def settle(layout, available) -> None:
 # ── the rank ───────────────────────────────────────────────────────────────────
 
 
-def _size(box_id: str) -> int:
+def size(box_id: str) -> int:
+    """What a box's Download brings, in bytes: its files and its voices."""
     from fire_engine.boxes import recipes as rc
     from fire_engine.platform_data import PlatformGap
 
@@ -113,8 +114,8 @@ def rank(box_id: str, layout=None) -> tuple[int, int]:
         return (1, first.index(box_id))
     for i, bucket in enumerate(BUCKETS):
         if box_id in table[bucket]:
-            return (2 + i, _size(box_id))
-    return (2 + len(BUCKETS), _size(box_id))
+            return (2 + i, size(box_id))
+    return (2 + len(BUCKETS), size(box_id))
 
 
 def queue_order(box_ids, layout=None) -> list:
@@ -170,4 +171,4 @@ def pick_first_launch(languages: list[str], memory_gb: float) -> dict:
 
 
 __all__ = ["BUCKETS", "brought", "data", "drop", "group", "queue_order", "machine_language", "pending", "pick_first_launch", "rank", "read",
-           "settle", "write"]
+           "settle", "size", "write"]

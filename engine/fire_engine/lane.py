@@ -955,8 +955,12 @@ class ChatLane:
         session_id = sel.chat.session_id
         # Zero rules: nothing here decides whether the app can; a chat its app marks
         # read-only always asks it to carry on, and whatever comes back is shown as it is.
-        if (self.layers is None or not self.layers.names_home(session_id)
-                or not hasattr(self._chat, "read_only_reason") or not await self._chat.read_only_reason(session_id)):
+        if self.layers is None or not self.layers.names_home(session_id) or not hasattr(self._chat, "read_only_reason"):
+            return None
+        try:
+            if not await self._chat.read_only_reason(session_id):
+                return None
+        except (OrcaUnavailable, OrcaCallError):  # its app was disconnected: the send's own refusal says so
             return None
         try:
             copy = await self.layers.carry_on(session_id)

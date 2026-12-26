@@ -108,6 +108,7 @@ class OutsideSetup:
         self.task: asyncio.Task | None = None
         self.error: str | None = None
         self.lock = asyncio.Lock()
+        self.app = None  # Fire's own app, once mounted: its chats' language
 
     def _read(self) -> dict | None:
         try:
@@ -244,12 +245,12 @@ class OutsideSetup:
         if row.get("state") == "connected" and not action:
             return {"state": "connected"}
         if action and action not in ("connect", "reconnect"):
-            return {"state": "step", "action": action, "reason": reason,
+            return {"state": "step", "action": action, "reason": reason, **({"details": row["details"]} if row.get("details") else {}),
                     **({"command": self._sign_in(key)} if action == "sign-in" else {})}
-        if row.get("state") in ("starting", "waiting", "reconnecting"):
-            return {"state": "connecting"}
+        if row.get("state") in ("starting", "waiting", "reconnecting"):  # with why, while Fire tries again after a failure
+            return {"state": "connecting", **({"reason": reason} if row.get("cause") else {})}
         if row.get("state") == "unreachable":
-            return {"state": "failed", "reason": reason}
+            return {"state": "failed", "reason": reason, **({"details": row["details"]} if row.get("details") else {})}
         return {"state": "failed", "reason": self.error or ""} if self.error or self.asked else {"state": "stopped"}
 
     def _sign_in(self, key: str) -> str | None:
@@ -264,21 +265,19 @@ class OutsideSetup:
         return desktop_platform.command_line([name if shutil.which(name) == program else program, *login])
 
     def _download(self) -> dict:
-        """The voice's files on their way: ``coming``, ``ready`` or ``failed``, and whether Fire can listen and speak
-        with Light meanwhile."""
-        from fire_engine.boxes import routes, tiers
+        """The voice on its way: ``coming`` (with its percent, or none once every byte is in: ``step`` says what is
+        left), ``ready`` or ``failed``, and whether Fire listens and speaks with Light meanwhile. The one answer every
+        place reads (``voice_ready.py``), for the voice they chose."""
+        from fire_engine import voice_ready
+        from fire_engine.boxes import tiers
 
-        manager = routes.downloads()
-        listed = {row["id"]: row for row in manager.list()}
-        boxes = [box for box in self.record["boxes"] if box not in ((tiers.read(manager.layout()) or {}).get("dropped") or [])]
-        rows = {box: listed.get(box) or {"state": "ready" if manager._available(box) else "missing"} for box in boxes}
-        failed = next((row.get("error") or "It stopped." for row in rows.values() if row["state"] == "failed"), None)
-        left = [box for box, row in rows.items() if row["state"] != "ready"]
-        total = sum(int(row.get("bytesTotal") or 0) for row in rows.values())
-        done = sum(int((row.get("bytesTotal") if row["state"] == "ready" else row.get("bytesDone")) or 0) for row in rows.values())
-        return {"state": "failed" if failed else "coming" if left else "ready", "error": failed,
-                "percent": min(99, int(100 * done / total)) if left and total else 0 if left else 100,
-                "talks": not failed and left == [self.record["box"]] and self.record["voice"] != "light" and len(boxes) > 1}
+        speech = getattr(self.app.state, "chat_speech", None) if self.app is not None else None
+        now = voice_ready.answer(self.record["pipeline"], speech.default_language() if speech is not None else None)
+        if now["state"] in ("failed", "missing"):
+            return {"state": "failed", "error": now["error"] or "It was stopped.", "percent": None, "step": None, "talks": False}
+        ready = now["state"] == "ready"
+        return {"state": "ready" if ready else "coming", "error": None, "percent": now["percent"],
+                "step": None if ready else now["state"], "talks": (now["works"] or {}).get("id") == tiers.data()["light"]}
 
     def _finish(self) -> None:
         """The app is connected: this setup is over, and kept as setup's own page keeps its pick."""
@@ -308,6 +307,8 @@ class OutsideSetup:
     # ── the routes ──
 
     def mount(self, app) -> None:
+        self.app = app
+
         def refused(request: Request) -> bool:
             origin = request.headers.get("origin")
             return (request.headers.get("x-fire-action") != "1"

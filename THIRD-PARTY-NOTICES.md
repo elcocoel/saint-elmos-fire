@@ -177,6 +177,12 @@ Source: https://github.com/google-gemini/gemini-cli. Copyright Google LLC.
 Used in: the names and descriptions of its built-in agents in `engine/connections/gemini-cli/gemini_inventory.py`, and labels of its own pages in `engine/connections/gemini-cli/` and `packages/saint-elmo-contract/world/homes/gemini/`. No program code.
 Licence: Apache License 2.0, printed in full under pdf.js below.
 
+## goose
+
+Source: https://github.com/aaif-goose/goose at `v1.64.0`, `documentation/static/img/goose.svg`. Copyright 2024 Block, Inc.
+Used in: goose's logo, `GooseIcon` in `packages/ui/src/orca/components/agent/AgentIcon.tsx`. The path is unchanged; it takes the colour of the text around it. The mark belongs to its makers.
+Licence: Apache License 2.0, printed in full under pdf.js below. The repository has no NOTICE file.
+
 ## KittenML
 
 Source: https://github.com/KittenML/KittenTTS, the `kittenml` package 0.9.8, `kittentts2_tiny/frontend/english.py`.

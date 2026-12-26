@@ -31,7 +31,7 @@ from world import chat_page, helpers, title_taken
 ON_THE_GATEWAY = ("questions", "queueEdit", "rename", "closeReopen", "crew", "subagentChats", "live")
 #: How many of one chat's helpers have their chat in the list, the newest.
 HELPERS_LISTED = 20
-#: A helper's open chat is read again this often while it works, and Hermes is looked for this often while its store changes.
+#: A helper's open chat is read again this often while it works; while Hermes' store changes, so is its list, and Hermes is looked for.
 READ_AGAIN_S = 2.0
 #: How long opening a chat waits for Hermes; the page gives up after ten.
 OPEN_S = 6.0
@@ -169,17 +169,18 @@ class GatewayChats(AcpHome):
         self.list_changed(lane)
 
     def store_changed(self, lane):
-        """Something wrote in the profile. If that is Hermes in the user's own terminal, its chats are followed from now on."""
-        if not getattr(lane.client, "gateway", False) or lane.client.connected or lane.key in self.looking:
-            return
+        """Something wrote in the profile: its list is read again, connected or not, because Hermes' gateway tells only of what
+        went through it. If that is Hermes in the user's own terminal, its chats are followed from now on."""
+        if not getattr(lane.client, "gateway", False) or lane.key in self.looking:
+            return  # the look that waits reads what is written until then
         self.looking.add(lane.key)
 
         async def look():
             await asyncio.sleep(max(0, READ_AGAIN_S + self.looked.get(lane.key, -READ_AGAIN_S) - monotonic()))
             self.looking.discard(lane.key)
             self.looked[lane.key] = monotonic()
+            self.list_soon(lane)  # it is in the store: it waits for no gateway
             await lane.client.look()
-            self.list_soon(lane)
         self.host.spawn(look())
 
     def changed_elsewhere(self, chat, updated):

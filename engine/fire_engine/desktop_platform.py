@@ -674,6 +674,32 @@ def _mac_settings():
     return {"chip": chip, "memoryGb": round(memory_gb()), "languages": languages}
 
 
+def windows_chip(winreg=None):
+    """The processor's own name as Windows shows it in Settings ("AMD Ryzen 7 7840U"), or None: Python's
+    ``platform.processor()`` there is its family and stepping numbers. ``winreg``: a stand-in (tests)."""
+    try:
+        if winreg is None:
+            import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
+            return " ".join(str(winreg.QueryValueEx(key, "ProcessorNameString")[0]).split()) or None
+    except (ImportError, OSError):
+        return None
+
+
+def linux_chip():
+    """The processor's name where /proc/cpuinfo has numbers instead of one (every ARM machine): lscpu's, which knows them
+    ("Neoverse-N1"; each kind of core once where there are several: "Cortex-A55, Cortex-A76"). None where it has none
+    either ("-"), as on a virtual machine on a Mac."""
+    try:
+        said = subprocess.run(["lscpu"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5,
+                              env={**os.environ, "LC_ALL": "C"}).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    rows = (line.partition(":") for line in said.splitlines())
+    names = [value.strip() for field, _, value in rows if field.strip() == "Model name"]
+    return ", ".join(dict.fromkeys(name for name in names if name not in ("", "-"))) or None
+
+
 def physical_cores(cpus=Path("/sys/devices/system/cpu")):
     """How many processor cores this machine has, two threads on one core counted once: Windows' own list, Linux' /sys.
     None where it can't be read."""
@@ -701,13 +727,15 @@ def machine_settings():
     if sys.platform == "darwin":
         return _mac_settings()
     import psutil
-    chip = platform.processor() or platform.machine()
+    chip = windows_chip() or platform.processor() or platform.machine()
     if sys.platform == "linux":
         for line in Path("/proc/cpuinfo").read_text().splitlines():
             field, _, value = line.partition(":")
             if field.strip() == "model name":
                 chip = value.strip()
                 break
+        else:
+            chip = linux_chip() or chip
     locales = os.getenv("LANGUAGE", "").split(":")
     if sys.platform == "win32":  # Windows' locale names ("Portuguese_Portugal.1252") are no language tags
         locales += windows_languages()
@@ -761,7 +789,7 @@ def app_data(name):
 
 
 APP_IDS = {"hermes": "com.nousresearch.hermes", "cursor": "com.todesktop.230313mzl4w4u92",
-           "opencode": "ai.opencode.desktop", "claude": "com.anthropic.claudefordesktop", "codex": "com.openai.codex", "chatgpt": "com.openai.chat", "orca": "com.stablyai.orca"}
+           "opencode": "ai.opencode.desktop", "goose": "com.electron.goose", "claude": "com.anthropic.claudefordesktop", "codex": "com.openai.codex", "chatgpt": "com.openai.chat", "orca": "com.stablyai.orca"}
 
 
 def _query(*argv):
@@ -790,6 +818,7 @@ def desktop_entry(app):
     names = {"hermes": ("hermes.desktop", "com.nousresearch.hermes.desktop"),
              "cursor": ("cursor.desktop", "cursor-url-handler.desktop"),
              "opencode": ("opencode.desktop", "opencode-desktop.desktop", "ai.opencode.desktop.desktop"),
+             "goose": ("Goose.desktop", "goose.desktop"),
              "orca": ("orca-ide.desktop", "com.stablyai.orca.desktop"),
              "claude": ("claude-desktop.desktop", "claude.desktop", "com.anthropic.Claude.desktop"),
              "codex": ("chatgpt.desktop", "codex.desktop", "com.openai.codex.desktop")}[app]
@@ -850,7 +879,7 @@ def _registered_app(app, system, _period):
         if value and Path(value).is_dir():
             return Path(value)
         names = {"hermes": ("Hermes.app", "Hermes Desktop.app"), "cursor": ("Cursor.app",),
-                 "opencode": ("OpenCode.app", "OpenCode Desktop.app")}
+                 "opencode": ("OpenCode.app", "OpenCode Desktop.app"), "goose": ("Goose.app",)}
         return next((root / name for root in (Path("/Applications"), Path.home() / "Applications")
                      for name in names.get(app, ()) if (root / name).is_dir()), None)
     if app == "chatgpt" and system != "win32":
@@ -873,7 +902,7 @@ def _registered_app(app, system, _period):
             if path.is_file():
                 return path
         extras = {"hermes": ("Hermes", "Hermes.exe"), "cursor": ("Cursor", "Cursor.exe"),
-                  "opencode": ("ai.opencode.desktop", "OpenCode.exe")}
+                  "opencode": ("ai.opencode.desktop", "OpenCode.exe"), "goose": ("Goose", "Goose.exe")}
         if app in extras:
             folder, exe = extras[app]
             roots = (local / "Programs", Path(os.getenv("ProgramFiles", r"C:\Program Files")))
@@ -882,7 +911,7 @@ def _registered_app(app, system, _period):
                     return path
         names = {"hermes": "NousResearch.Hermes", "cursor": "Cursor", "opencode": "OpenCode",
                  "claude": "Claude", "orca": "Orca", "codex": "OpenAI.Codex", "chatgpt": "OpenAI.ChatGPT-Desktop"}
-        if package := store_package(names[app]):
+        if app in names and (package := store_package(names[app])):
             return package
         if app == "claude":
             classic = local / "AnthropicClaude"
@@ -1174,6 +1203,25 @@ NO_PICKER = "The folder window didn’t open. Type the folder’s path instead."
 HOME_NOT_PICKED = "No folder was chosen. For your whole home folder, type its path."
 
 
+#: The Mac's folder picker. AppleScript's "choose folder" opens greyed since macOS 14, where its "activate" no longer
+#: works from a background program: the first click on a folder only woke the window, and Choose then took the folder
+#: around it. This asks for the same picker and may bring itself to the front. Nothing printed: the user cancelled.
+MAC_PICKER = """
+ObjC.import('AppKit');
+function run([prompt, start]) {
+  const app = $.NSApplication.sharedApplication, panel = $.NSOpenPanel.openPanel;
+  app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
+  panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.canCreateDirectories = true;
+  panel.message = prompt; panel.prompt = 'Choose';
+  if (start) panel.directoryURL = $.NSURL.fileURLWithPath(start);
+  app.activateIgnoringOtherApps(true);
+  if (panel.runModal != $.NSModalResponseOK) return '';
+  const path = ObjC.unwrap(panel.URL.path);
+  return path.endsWith('/') ? path : path + '/';
+}
+"""
+
+
 async def pick_folder(start, prompt, timeout):
     """The system's folder picker, in front of the page: the folder's path, or None when cancelled (or, on the Mac,
     when ``timeout`` seconds pass). PickerFailed says why no window opened."""
@@ -1187,10 +1235,7 @@ async def pick_folder(start, prompt, timeout):
             raise PickerFailed(HOME_NOT_PICKED)
         return chosen
     import asyncio
-    text = lambda value: value.replace("\\", "\\\\").replace('"', '\\"')
-    where = f' default location (POSIX file "{text(start)}")' if start else ""
-    script = ["activate", f'POSIX path of (choose folder with prompt "{text(prompt)}"{where})']
-    process = await asyncio.create_subprocess_exec("osascript", *[part for line in script for part in ("-e", line)],
+    process = await asyncio.create_subprocess_exec("osascript", "-l", "JavaScript", "-e", MAC_PICKER, prompt, start or "",
                                                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
     try:
         out, err = await asyncio.wait_for(process.communicate(), timeout)
@@ -1199,8 +1244,6 @@ async def pick_folder(start, prompt, timeout):
         return None  # as a cancel
     out, err = out.decode(errors="replace"), err.decode(errors="replace")
     if process.returncode:
-        if "-128" in err:  # the user cancelled
-            return None
         raise PickerFailed(err.strip() or "The folder picker didn't open.")
     return out.strip() or None
 

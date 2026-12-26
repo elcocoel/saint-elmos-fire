@@ -4,7 +4,7 @@
 // (FirstRun.tsx), and its tile says Connected; the page stays open for another app until Done. An app that needs a step
 // or failed says so on its tile, with its one button. No chat starts here and no app is sent a message.
 // The person sizes the page (SetupSurface.tsx). Every area keeps its heading and scrolls by itself; nothing else moves.
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check } from '@phosphor-icons/react';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
 import { actionLabel, type AppDownload } from '@elmo/orca-client/homes';
@@ -15,6 +15,9 @@ import { COPY, Done, Later, ModeChoices, SetupCheck, VoiceDownloads, VoiceOnMach
 import type { ChooserAnswer } from './chooser';
 import type { PlainAddOn, PlainVoice } from './plain-voice';
 import { SETUP_LINE } from './setup-line';
+import { ChoiceCard } from './ChoiceCard';
+import type { Failure } from './downloads';
+import { FailedLine } from './FailedLine';
 import type { Mac } from './voice-set';
 
 export const PLAIN_COPY = {
@@ -37,8 +40,10 @@ export const PLAIN_COPY = {
   connecting: 'Connecting',
   get: 'Get',
   again: 'Try again',
-  timedOut: (name: string) => `${name} hasn’t connected.`,
-  used: (program: string) => `Fire used ${program}.`,
+  timedOut: (name: string) => `${name} hasn’t connected, and Fire doesn’t know why. Press Try again, or copy the details and ask your AI.`,
+  timedOutShort: 'Hasn’t connected. Ask your AI why.',
+  unanswered: 'Fire didn’t answer. Press Try again.',
+  unansweredShort: 'Fire didn’t answer.',
   /** A step on its app's own tile: the app is named there, so its button is short (the whole name is its label). */
   steps: {
     'sign-in': 'Sign in', install: 'Get', update: 'Update', reconnect: 'Reconnect', access: 'View access', quota: 'View access',
@@ -57,36 +62,39 @@ export function plainRow(app: AppRow, pressed: boolean): {
   line?: string; failed?: boolean; state?: 'connecting' | 'connected'; button?: { label: string; full?: string; does: 'press' | 'act' };
 } {
   if (app.connected) return { state: 'connected', ...(app.reason ? { line: app.reason } : {}) };
-  const full = app.action ? actionLabel(app.action, app.name) : undefined;
-  const step = full ? { label: PLAIN_COPY.steps[app.action!] ?? full, full, does: 'act' as const } : undefined;
+  const full = app.action ? actionLabel(app.action, app.name, app.step) : undefined;
+  const step = full ? { label: app.step ?? PLAIN_COPY.steps[app.action!] ?? full, full, does: 'act' as const } : undefined;
   if (app.error) return { line: app.error, failed: true, button: step ?? { label: PLAIN_COPY.again, does: 'press' } };
-  // "Try again" names no step, so the row says what went wrong, and which program Fire picked.
-  if (step?.label === PLAIN_COPY.again && FAILED.has(app.action!)) {
-    const line = [app.reason, app.program && PLAIN_COPY.used(app.program)].filter(Boolean).join(' ');
-    return { ...(line ? { line, failed: true } : {}), button: step };
-  }
+  // "Try again" names no step, so the row says what went wrong.
+  if (step?.label === PLAIN_COPY.again && FAILED.has(app.action!)) return { ...(app.reason ? { line: app.reason, failed: true } : {}), button: step };
   // The button says the step; an account that may not be used says why, and an open sign-in that it waits.
   if (step) return { line: app.action === 'access' || app.action === 'quota' || app.action === 'signing-in' ? app.reason : undefined, button: step };
   if (app.action) return pressed && app.action === 'joining' ? { state: 'connecting' } : { line: app.reason };
   if (pressed || app.words === PLAIN_COPY.connecting) return { state: 'connecting' };
   if (app.offered) return { button: { label: PLAIN_COPY.connect, does: 'press' } };
-  return { line: app.words, button: { label: PLAIN_COPY.again, does: 'press' } };
+  return { line: app.words, ...(app.words && app.details ? { failed: true } : {}), button: { label: PLAIN_COPY.again, does: 'press' } };
 }
 
-/** A line that may hold a program's path: it can go on to the next line between its folders. */
-function breakable(line: string): ReactNode {
-  const parts = line.split(/(?<=[^\s/\\][/\\])/);
-  return parts.length < 2 ? line : parts.map((part, at) => <Fragment key={at}>{at > 0 && <wbr />}{part}</Fragment>);
+/** Where an app stands when setup opens: connected, ready to connect, a step first (its sign-in), failed, being installed. */
+const standing = (app: AppRow): number => (app.connected ? 0 : app.action === 'installing' ? 4 : plainRow(app, false).failed ? 3 : app.action && app.action !== 'joining' ? 2 : 1);
+
+/** The apps in the order they had when setup opened, by where they stood then, the engine's order inside each. No tile
+ *  moves while setup is open; an app found later comes last. */
+function useOpeningOrder(apps: readonly AppRow[]): readonly AppRow[] {
+  const order = useRef<string[]>([]);
+  const later = apps.filter((app) => !order.current.includes(app.id));
+  order.current.push(...(order.current.length ? later : [...later].sort((a, b) => standing(a) - standing(b))).map((app) => app.id));
+  return [...apps].sort((a, b) => order.current.indexOf(a.id) - order.current.indexOf(b.id));
 }
 
 /** An app as one tile: its logo, its name over what it says, and its button or state at the end. */
-function AppTile({ id, agent, name, line, failed, children }: {
-  id: string; agent: string; name: string; line?: string; failed?: boolean; children?: ReactNode;
+function AppTile({ id, agent, name, line, short, failed, details, children }: {
+  id: string; agent: string; name: string; line?: string; /** The tile's own words for `line`. */ short?: string; failed?: boolean; details?: string; children?: ReactNode;
 }) {
   return <div className="fr-tile" data-app={id}>
     <span className="fr-mark"><AgentIcon agent={agent} size={20} /></span>
     <span className="fr-option-copy"><strong>{name}</strong>
-      {line && <span className={failed ? 'fr-error' : undefined} role={failed ? 'alert' : undefined}>{breakable(line)}</span>}</span>
+      {line && (failed ? <FailedLine card failure={{ error: line, errorDetails: details ?? '', errorShort: short }} /> : <span>{short ?? line}</span>)}</span>
     {children}
   </div>;
 }
@@ -135,10 +143,11 @@ function Area({ id, title, tools, lead, children }: { id: string; title: string;
   </section>;
 }
 
-export function PlainSetup({ apps, downloads, getting, errors, pressed, voices, voice, languages, addOn, onAddOn, onCopied, machine, answer, appearance, voiceError, saveError, onPress, onAction, onGet, onVoice, onLater, onDone }: {
+export function PlainSetup({ apps, downloads, getting, errors, failures = {}, pressed, voices, voice, languages, addOn, onAddOn, onCopied, machine, answer, appearance, voiceError, saveError, onPress, onAction, onGet, onVoice, onLater, onDone }: {
   apps: readonly AppRow[];
   /** The apps not on this machine; `getting`: those whose installer was started; `errors`: one that didn't start. */
   downloads: readonly AppDownload[]; getting: ReadonlySet<string>; errors: Readonly<Record<string, string>>;
+  /** Those errors as their tiles say them, and for Copy. */ failures?: Readonly<Record<string, Failure>>;
   /** The apps whose button was pressed, while they connect. */
   pressed: ReadonlySet<string>;
   voices: readonly PlainVoice[]; voice: string | null; voiceError?: string | null; saveError?: string | null;
@@ -154,7 +163,7 @@ export function PlainSetup({ apps, downloads, getting, errors, pressed, voices, 
   onLater?: () => void; onDone?: () => void;
 }) {
   // An app to install (Orca, where Fire has no installer for it) belongs with the ones not on this machine.
-  const found = apps.filter((app) => app.action !== 'install');
+  const found = useOpeningOrder(apps.filter((app) => app.action !== 'install'));
   const install = apps.filter((app) => app.action === 'install');
   return (
     <FirstRunPanel plain title={PLAIN_COPY.title} onClose={onLater} band={<SetupLine onCopied={onCopied} />}
@@ -167,7 +176,7 @@ export function PlainSetup({ apps, downloads, getting, errors, pressed, voices, 
             <div className="fr-tiles">
               {found.map((app) => {
                 const row = plainRow(app, pressed.has(app.id));
-                return <AppTile key={app.id} id={app.id} agent={app.agent} name={app.name} line={row.line} failed={row.failed}>
+                return <AppTile key={app.id} id={app.id} agent={app.agent} name={app.name} line={row.line} short={row.line && app.short?.[row.line]} failed={row.failed} details={app.details}>
                   {row.state && <span className="fr-state" data-state={row.state === 'connected' ? 'connected' : 'busy'} role="status">
                     {row.state === 'connected' && <Check aria-hidden="true" />}{row.state === 'connected' ? COPY.connected : PLAIN_COPY.connecting}</span>}
                   {row.button && <AppButton name={app.name} label={row.button.label} full={row.button.full}
@@ -175,7 +184,7 @@ export function PlainSetup({ apps, downloads, getting, errors, pressed, voices, 
                 </AppTile>;
               })}
               {downloads.map((app) => <AppTile key={app.id} id={app.id} agent={app.agent} name={app.name}
-                line={errors[app.id] || (app.bytes ? receiptSize(app.bytes) : undefined)} failed={!!errors[app.id]}>
+                line={errors[app.id] || (app.bytes ? receiptSize(app.bytes) : undefined)} short={failures[app.id]?.errorShort} failed={!!errors[app.id]} details={failures[app.id]?.errorDetails}>
                 <AppButton name={app.name} label={PLAIN_COPY.get} disabled={getting.has(app.id)} onPress={() => onGet(app.id)} /></AppTile>)}
               {install.map((app) => <AppTile key={app.id} id={app.id} agent={app.agent} name={app.name} line={app.error || undefined} failed={!!app.error}>
                 <AppButton name={app.name} label={PLAIN_COPY.get} onPress={() => onAction(app.id)} /></AppTile>)}
@@ -185,14 +194,8 @@ export function PlainSetup({ apps, downloads, getting, errors, pressed, voices, 
         <Area id="voice" title={PLAIN_COPY.voice}>
           <ScrollArea className="fr-quad-body"><div className="fr-area">
             <div className="fr-tiles" role="radiogroup" aria-label={PLAIN_COPY.voice}>
-              {voices.map((row) => <button key={row.id} type="button" role="radio" aria-checked={row.id === voice} data-voice-choice={row.id}
-                className="fm-overlay-item fr-tile" disabled={row.blocked} onClick={() => onVoice(row.id)}>
-                <span className="fr-check" aria-hidden="true"><span className="fr-check-mark"><Check weight="bold" /></span></span>
-                <span className="fr-option-copy">
-                  <span className="fr-option-name"><strong>{row.label}</strong>{row.memory && <span className="fr-option-ram">{row.memory}</span>}</span>
-                  <span>{row.detail}</span>
-                </span>
-              </button>)}
+              {voices.map((row) => <ChoiceCard key={row.id} data={{ 'data-voice-choice': row.id }} label={row.label} figure={row.memory} detail={row.detail}
+                chosen={row.id === voice} disabled={row.blocked} onPick={() => onVoice(row.id)} />)}
             </div>
             {languages.length > 0 && <p className="fr-else" data-voice-languages="">{PLAIN_COPY.languages(languages)}</p>}
             {addOn && <label className="fr-addon" data-language-add-on="">

@@ -9,7 +9,7 @@ import { App } from './app_box_app.mjs';
 const base = process.argv[2];
 const out = process.argv[3];
 const SIZE = { width: 428, height: 926 }, PAD = { width: 1210, height: 834 };
-const browser = await launchTestBrowser(chromium, { headless: true, args: ['--disable-gpu', '--mute-audio',
+const browser = await launchTestBrowser(chromium, { headless: true, args: ['--disable-gpu', '--disable-audio-output',
   '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 function dice(seed) {
   return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

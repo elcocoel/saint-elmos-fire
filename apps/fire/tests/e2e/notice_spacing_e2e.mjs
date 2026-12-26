@@ -16,7 +16,7 @@ const shots = path.join(repo,'.gate/notices');
 const fixture = fs.readFileSync(path.join(here,'notice_spacing_fixture.tsx'),'utf8');
 const require = createRequire(import.meta.url);
 const {PNG} = require(path.join(path.dirname(require.resolve('playwright-core/package.json')),'lib/utilsBundle.js'));
-const browser = await launchBrowser(chromium, {headless:true,args:['--mute-audio','--disable-gpu','--js-flags=--max-old-space-size=512']});
+const browser = await launchBrowser(chromium, {headless:true,args:['--disable-audio-output','--disable-gpu','--js-flags=--max-old-space-size=512']});
 
 async function openPage(source, archiveDist) {
   const {outputFiles} = await build({

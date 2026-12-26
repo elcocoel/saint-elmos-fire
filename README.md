@@ -24,10 +24,11 @@ The download runs as it is. To have Fire in your app list too, with its icon, pa
 
 ```sh
 [ "$(uname -m)" = aarch64 ] && f=Fire-arm64.AppImage || f=Fire.AppImage
+u=https://github.com/elcocoel/fire-releases/releases/latest/download/$f
 d=$(mktemp -d) &&
 mkdir -p ~/Applications ~/.local/share/applications &&
 cd ~/Applications &&
-curl -fL -o Fire.download "https://github.com/elcocoel/fire-releases/releases/latest/download/$f" &&
+if command -v curl >/dev/null; then curl -fL -o Fire.download "$u"; else wget -O Fire.download "$u"; fi &&
 chmod +x Fire.download &&
 mv Fire.download Fire.AppImage &&
 cd "$d" &&
@@ -50,7 +51,7 @@ Its own files stay in `~/.local/share/Fire`, `~/.local/state/Fire` and `~/.cache
 ## What changes
 
 - **You ship at the pace of speech.** Talk freely, push to talk, or dictate. Interrupt a reply by speaking. Rather type? Same conversation.
-- **You stop hunting for the right window.** Claude Code, Codex, Cursor, Hermes, OpenCode, Pi and Orca, all at once, in one place. Each keeps its own sessions, plan and permissions. Upcoming: GitHub Copilot, Gemini CLI, Goose, Cline, Kilo, Kiro, Qwen Code, Kimi Code, Grok Build, Auggie and Mistral Vibe.
+- **You stop hunting for the right window.** Claude Code, Codex, Cursor, Goose, Hermes, OpenCode, Pi and Orca, all at once, in one place. Each keeps its own sessions, plan and permissions. Upcoming: GitHub Copilot, Gemini CLI, Cline, Kilo, Kiro, Qwen Code, Kimi Code, Grok Build, Auggie and Mistral Vibe.
 - **You can leave the desk.** Go make tea. Check on them from your iPhone or iPad on the same Wi-Fi. (The app isn't on the App Store yet; you can [build it yourself](apps/ios/README.md).)
 - **Your voice stays home.** Fire hears and speaks on your own computer. The few things that do go online are [listed, one by one](SECURITY.md#what-leaves-the-machine).
 - **It becomes yours.** Your voices, themes and layouts are files in a folder on your computer. Change them, or ask an agent to.

@@ -147,7 +147,7 @@ def memory_reason(box: Box, memory_gb: float) -> str | None:
     low, high = box.memory_gb
     needs = _gb(high) if low == high else f"{_gb(low).removesuffix(' GB')}-{_gb(high)}"
     doing = "hears" if box.kind == "ears" else "speaks"
-    return f"{box.label} uses {needs} of memory while it {doing}. This Mac has {_gb(round(memory_gb))} in all."
+    return f"{box.label} uses {needs} of memory while it {doing}. This computer has {_gb(round(memory_gb))} in all."
 
 
 def lock_reason(box: Box, memory_gb: float) -> str | None:
@@ -338,6 +338,22 @@ def mount(app) -> None:
     async def voice_boxes(pipeline: str | None = None):
         await asked()
         return rows(pipeline)
+
+    @app.get("/api/voice-boxes/ready")
+    async def voice_ready(pipeline: str | None = None):
+        from fire_engine import voice_ready
+
+        speech = getattr(app.state, "chat_speech", None)
+
+        def read() -> dict | None:
+            language = speech.default_language() if speech is not None else None
+            now = voice_ready.answer(pipeline, language)
+            if now and now["state"] == "ready" and speech is not None:  # the voice to play when the person asks to hear it
+                voice, engine = speech.default_voice(language, pipeline)
+                now["hear"] = {"id": voice, "language": language} if voice and engine == now["voice"]["id"] else None
+            return now
+
+        return await asyncio.to_thread(read)
 
     from fire_engine.boxes import routes
 

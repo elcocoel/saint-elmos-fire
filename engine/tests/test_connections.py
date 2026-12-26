@@ -1204,6 +1204,40 @@ def test_an_acp_apps_threads_are_followed_new_ones_and_changes_made_in_the_app(r
     asyncio.run(asyncio.wait_for(run(), 60))
 
 
+def test_a_chat_an_app_marks_as_changed_when_it_is_only_opened_is_read_once(root, monkeypatch):
+    """Goose moves a chat's "updatedAt" with every opening. Taken for another program's change, Fire's own reading made it read
+    the chat again at every look at the list, for as long as it ran."""
+    monkeypatch.setenv("FIRE_ACP_TRY", "goose")
+    store, spoken = root / "store.json", "2026-12-01T10:00:00Z"
+    store.write_text(json.dumps({"sessions": [{"sessionId": "mine", "title": "Mine", "cwd": str(root), "updatedAt": "1",
+                                               "_meta": {"lastMessageAt": spoken}}], "history": {"mine": [["first", "first answer"]]}}))
+    bridges = root / "library"
+    adapter = bridges / "goose" / "bridge.py"
+    adapter.parent.mkdir(parents=True)
+    adapter.write_text(f"import runpy, sys\nsys.path.insert(0, {str(LIBRARY_DIR.parent)!r})\n"
+                       "from saint_elmo_kit import chat_list\nchat_list.EVERY_S = 0.1\n"
+                       f"runpy.run_path({str(LIBRARY_DIR / 'goose/bridge.py')!r}, run_name='__main__')\n")
+    library = Library(root, shipped=_shipped("goose", _program(root, "goose", "fake_acp.py")), library_dir=bridges)
+
+    async def run():
+        homes = Homes(root, root / "engine-state", tick_s=0.05, library=library)
+        await homes.start()
+        try:
+            assert library.connect("goose")[0] == 200
+            _with_env(root, "goose", FAKE_ACP_STORE=str(store), FAKE_ACP_TOUCHES="1")
+            home = await _until(lambda: homes.connected("goose"), 30, "goose connected")
+            row = await _until(lambda: next((r for r in home.link.sessions.values() if r["title"] == "Mine"), None), 10, "the app's thread")
+            assert row["modifiedAt"] == spoken, "the time of its last message, not of its last opening"
+            session = await home.link.client.subscribe(row["resource"])
+            assert (await home.link.client.subscribe(session["defaultChat"]))["turns"]
+            await asyncio.sleep(1.5)  # many looks at the list
+            assert json.loads(store.read_text())["sessions"][0]["updatedAt"] == "11", "opened once, by the user"
+        finally:
+            await homes.close()
+
+    asyncio.run(asyncio.wait_for(run(), 60))
+
+
 def test_library_preserves_custom_hermes_gateway_recipe(root):
     assert "hermes" in SHIPPED
     library = Library(root)

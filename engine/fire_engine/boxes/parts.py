@@ -68,13 +68,13 @@ def top_up(recipe: rc.Recipe, layout: Layout, *, abort: Abort | None = None, ope
             report("verifying", base + f["size"], total)
             try:
                 if sha256_of(part, abort) != f["sha256"]:
-                    raise IntegrityError("Downloaded model file failed integrity verification")
+                    raise IntegrityError("Downloaded model file failed integrity verification", url=rc.url(f))
                 break
-            except IntegrityError:
+            except IntegrityError as err:
                 part.unlink(missing_ok=True)
                 log(f"{rc.name(f)} from {rc.source(f)} didn't match its hash (attempt {attempt}); deleted")
                 if attempt == 2:
-                    raise PartError(f"{rc.name(f)} from {rc.source(f)} didn't match its recipe's hash twice") from None
+                    raise PartError(f"{rc.name(f)} from {rc.source(f)} didn't match its recipe's hash twice") from err
         done += f["size"]
         dest = rc.target(layout, f)
         dest.parent.mkdir(parents=True, exist_ok=True)

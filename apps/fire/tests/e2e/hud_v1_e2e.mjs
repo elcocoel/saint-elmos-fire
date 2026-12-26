@@ -52,7 +52,7 @@ export async function hudV1({ base, shots, chromium, webkit, launchBrowser }) {
   const other = base.replace(/:(\d+)$/, (_, port) => ':' + (Number(port) + 1));
   const mic = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'hud-v1-')), 'silence.wav');
   await silentWav(mic);
-  const browser = await launchBrowser(chromium, { headless: true, args: ['--mute-audio', '--disable-gpu',
+  const browser = await launchBrowser(chromium, { headless: true, args: ['--disable-audio-output', '--disable-gpu',
     '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required',
     `--use-file-for-fake-audio-capture=${mic}`] });
   const errors = [];

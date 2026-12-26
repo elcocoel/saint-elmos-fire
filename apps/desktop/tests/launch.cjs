@@ -14,9 +14,12 @@ const {test} = require('node:test');
 
 const MAIN = path.join(__dirname, '..', 'main.cjs');
 const MARK = '// stand-in uv\n';
+const words = require('../said.cjs');
+const FULL = words.NO_ROOM;
+const TAKEN = 'Another program on this computer is using the connection Fire needs. Restart this computer, then open Fire again.';
 const LINE = {starting: 'Starting…', setup: 'Setting up on this machine. This happens once.',
   offline: 'Setting up needs the internet. It goes on by itself when the connection is back.',
-  setupFailed: 'Setting up didn\'t finish on this machine.'};
+  setupFailed: words.SETUP};
 
 if (process.env.LAUNCH_FIXTURE) fixture(process.env.LAUNCH_FIXTURE).catch(error => {
   process.stdout.write(JSON.stringify({error: error.stack}) + '\n');
@@ -43,16 +46,18 @@ async function fixture(scenario) {
   const network = path.join(root, 'network');
   const setNetwork = mode => fs.writeFileSync(network, mode);
   const t0 = Date.now();
+  let counted = 0;
   const lines = [], dialogs = [], spawns = [], events = {}, windows = [];
   const display = scenario.endsWith('small-display')
     ? {x: 0, y: 0, width: 911, height: 480}
     : {x: 0, y: 0, width: 1536, height: 834};
   const nextDisplay = {x: -960, y: 40, width: 960, height: 540};
   const checkWindows = scenario.endsWith('-display');
-  let quitAt = null, dialogAnswer = () => ({response: 2});
+  let quitAt = null, dialogAnswer = () => ({response: 3}), copied = '';
   const engineLog = platform === 'win32' ? path.join(root, 'local/Fire/logs/engine.log')
     : path.join(root, 'xdg-state/Fire/logs/engine.log');
 
+  const shown = area => ({bounds: {...area, height: area.height + 30}, workArea: area}); // a taskbar at its foot
   class Win extends EventEmitter {
     constructor(options) {
       super();
@@ -68,7 +73,7 @@ async function fixture(scenario) {
         }});
     }
     loadFile() {} loadURL() {} restore() {} show() {} focus() {} setMenu() {} removeMenu() {} isDestroyed() { return this.destroyed; }
-    showInactive() {} maximize() {} isVisible() { return true; } isMinimized() { return false; } isMaximized() { return false; }
+    setMinimumSize() {} setBounds(bounds) { Object.assign(this.options, bounds); } showInactive() {} maximize() {} isVisible() { return true; } isMinimized() { return false; } isMaximized() { return false; }
     isFullScreen() { return false; } isFocused() { return false; }
     getBounds() { return this.options; }
     destroy() { if (!this.destroyed) { this.destroyed = true; this.emit('closed'); } }
@@ -81,6 +86,7 @@ async function fixture(scenario) {
     quit() { if (quitAt == null) { quitAt = Date.now() - t0; for (const h of events['before-quit'] || []) h(); } },
   };
   const electron = {
+    clipboard: {writeText: text => { copied = text; }},
     app, BrowserWindow: Win, ipcMain: {handle() {}},
     Menu: {buildFromTemplate: () => ({}), setApplicationMenu() {}},
     nativeImage: {createFromPath: () => ({resize: () => ({})})},
@@ -89,8 +95,10 @@ async function fixture(scenario) {
     Notification: class { static isSupported() { return false; } },
     powerMonitor: {on() {}}, powerSaveBlocker: {start: () => 1, stop() {}},
     screen: {
-      getPrimaryDisplay: () => ({workArea: display}),
-      getDisplayMatching: () => ({workArea: scenario.endsWith('small-display') ? nextDisplay : display}),
+      on() {},
+      getPrimaryDisplay: () => shown(display),
+      getAllDisplays: () => [display, nextDisplay].filter(Boolean).map(shown),
+      getDisplayMatching: () => shown(scenario.endsWith('small-display') ? nextDisplay : display),
     },
     session: {fromPartition: () => ({webRequest: {onBeforeRequest() {}}, setPermissionCheckHandler() {},
       setPermissionRequestHandler() {}, on() {}, cookies: {set: async () => {}}})},
@@ -105,7 +113,7 @@ async function fixture(scenario) {
     constructor(root) { this.root = root; this.state = {current: 'v1'}; }
     async prepareNewest() { return false; } async prepare() {} async check() {} status() { return {}; }
     async stage() {} async painted() {} async rollback() { return false; } async clearBlame() {}
-    async countSetupFailure() { return 1; }
+    async countSetupFailure() { counted++; return 1; }
   }
   // The stand-in is a script, not a program: this Node runs it, with the shell's own arguments and options.
   const standIn = file => { try { return fs.readFileSync(file, 'utf8').startsWith(MARK); } catch { return false; } };
@@ -116,6 +124,16 @@ async function fixture(scenario) {
     spawns.push({cmd, args, at: Date.now() - t0});
     const process = Object.assign(new EventEmitter(), {stdin: new PassThrough(), stdout: new PassThrough()});
     if (checkWindows) queueMicrotask(() => process.stdout.write('{"port":18848}\n'));
+    // The engine's setup stops for a reason of this machine's, every time (broker.py: `stopped`, then exit 78).
+    if (scenario === 'setup-full') {
+      queueMicrotask(() => process.stdout.write('{"port":18848}\n'));
+      process.stdin.on('data', data => String(data).trim().split('\n').map(JSON.parse).filter(m => m.generation).forEach(m =>
+        process.stdout.write(JSON.stringify({stopped: FULL, generation: m.generation}) + '\n' + JSON.stringify({exit: 78, generation: m.generation}) + '\n')));
+    }
+    if (scenario === 'port-taken') setTimeout(() => {
+      process.stdout.write(JSON.stringify({error: 'Taken: ' + TAKEN, said: TAKEN}) + '\n');
+      setTimeout(() => process.emit('close', 1), 50);
+    }, 50);
     return process;
   }};
   const load = Module._load;
@@ -136,14 +154,15 @@ async function fixture(scenario) {
   if (checkWindows) global.fetch = async () => ({ok: true, json: async () => ({origins: {fire: 'http://127.0.0.1:18848'}})});
   setNetwork({fresh: 'up', warm: 'up', 'warm-offline': 'down', 'linux-fresh': 'up', 'linux-warm': 'up',
     'linux-warm-offline': 'down', 'linux-offline': 'down', 'linux-tls': 'tls', offline: 'down',
-    recovery: 'unreachable', 'online-failure': 'broken', tls: 'tls', 'missing-helper': 'down', 'no-access': 'down',
+    recovery: 'unreachable', 'online-failure': 'broken', tls: 'tls', full: 'full', 'setup-full': 'up', 'port-taken': 'up', 'missing-helper': 'down', 'no-access': 'down',
     'bad-config': 'down', 'quit-waiting': 'down', 'quit-downloading': 'unreachable',
     'windows-small-display': 'down', 'windows-large-display': 'down', 'linux-small-display': 'down',
     'linux-large-display': 'down'}[scenario]);
   if (checkWindows || ['warm', 'warm-offline', 'linux-warm', 'linux-warm-offline'].includes(scenario))
     fs.writeFileSync(path.join(root, 'installed'), '');
   if (scenario === 'bad-config') fs.writeFileSync(path.join(root, 'bad-config'), '');
-  if (scenario === 'online-failure') dialogAnswer = n => { if (n === 1) setNetwork('up'); return {response: n === 1 ? 0 : 2}; };
+  if (scenario === 'online-failure') dialogAnswer = n => { if (n === 1) setNetwork('up'); return {response: n === 1 ? 0 : 3}; };
+  if (scenario === 'setup-full') dialogAnswer = n => ({response: n === 1 ? 1 : 3});
 
   require(MAIN);
   switch (scenario) {
@@ -153,8 +172,9 @@ async function fixture(scenario) {
     case 'fresh': case 'warm': case 'warm-offline': case 'linux-fresh': case 'linux-warm': case 'linux-warm-offline':
     case 'online-failure':
       await until(() => spawns.length); break;
+    case 'setup-full': case 'port-taken': case 'full':
     case 'tls': case 'linux-tls': case 'missing-helper': case 'no-access': case 'bad-config':
-      await until(() => quitAt != null); break;
+      await until(() => quitAt != null, 30000); break;
     case 'offline': case 'linux-offline':
       // Windows reports no network: the offline line, no download attempted; the network comes back mid-wait.
       await until(offline);
@@ -181,7 +201,7 @@ async function fixture(scenario) {
   await new Promise(r => setTimeout(r, scenario.startsWith('quit') ? 6000 : 300));
   const log = fs.existsSync(engineLog) ? fs.readFileSync(engineLog, 'utf8') : '';
   const windowBounds = windows.map(({x, y, width, height}) => ({x, y, width, height}));
-  process.stdout.write(JSON.stringify({lines, dialogs, spawns, quitAt, windowBounds, uv: uvCalls(), engineLog: log, at: Date.now() - t0,
+  process.stdout.write(JSON.stringify({counted, copied, lines, dialogs, spawns, quitAt, windowBounds, uv: uvCalls(), engineLog: log, at: Date.now() - t0,
     engineLogPath: engineLog, installed: fs.existsSync(path.join(root, 'installed'))}) + '\n');
 }
 
@@ -196,6 +216,7 @@ const UV_SAYS = {
     + '  Caused by: dns error\n  Caused by: No such host is known. (os error 11001)\n',
   tls: HEAD + '  Caused by: Failed to download ' + URL + '\n  Caused by: error sending request for url (' + URL + ')\n'
     + '  Caused by: client error (Connect)\n  Caused by: invalid peer certificate: Other(OtherError(CaUsedAsEndEntity))\n',
+  full: HEAD + '  Caused by: failed to write to file\n  Caused by: There is not enough space on the disk. (os error 112)\n',
   broken: HEAD + '  Caused by: HTTP status server error (502 Bad Gateway) for url (' + URL + ')\n',
   notFound: 'error: No interpreter found for Python 3.12.13 in managed installations\n',
   badConfig: 'error: Failed to parse environment variable `UV_HTTP_TIMEOUT` with invalid value `abc`: invalid digit found in string; value should be an integer number of seconds\n',
@@ -257,11 +278,13 @@ const broker = r => {
   assert(r.spawns[0].args.includes('-I'));
   assert.equal(path.basename(r.spawns[0].args.at(-1)), 'broker.pyc');
 };
-const setupFailed = (r, cause) => {
+const at = (sentence, host) => sentence.replace('{host}', host);
+const HOST = 'github.com', WATCHED = at(words.WATCHED, HOST);
+const setupFailed = (r, cause, line = LINE.setupFailed) => {
   assert.equal(r.dialogs.length, 1);
-  assert.equal(r.dialogs[0].message, LINE.setupFailed);
+  assert.equal(r.dialogs[0].message, line);
   assert.equal(r.dialogs[0].detail, r.engineLogPath);
-  assert.equal(said(r).at(-1), LINE.setupFailed);
+  assert.equal(said(r).at(-1), line);
   assert(!said(r).includes(LINE.offline), 'never the offline line');
   assert.match(r.engineLog, cause);
   assert.equal(r.spawns.length, 0);
@@ -271,18 +294,19 @@ const setupFailed = (r, cause) => {
 
 if (!process.env.LAUNCH_FIXTURE) {
   for (const system of ['windows', 'linux']) {
+    const title = system === 'linux' ? 40 : 0; // on X11 a window's bounds leave out its title bar
     test(system + ' sizes the splash and main window to their display work areas', () => {
       const result = run(system + '-small-display');
       assert.deepEqual(result.windowBounds, [
-        {x: 0, y: 0, width: 911, height: 480},
-        {x: -960, y: 40, width: 960, height: 540},
+        {x: 0, y: 0, width: 911, height: 480 - title},
+        {x: -960, y: 40, width: 960, height: 540 - title},
       ]);
       assert.equal(result.exit, 0);
     });
 
     test(system + ' keeps the default window size on a display with room for it', () => {
       const result = run(system + '-large-display');
-      assert.deepEqual(result.windowBounds, Array(2).fill({x: 248, y: 47, width: 1040, height: 740}));
+      assert.deepEqual(result.windowBounds, Array(2).fill({x: 248, y: 47 - title / 2, width: 1040, height: 740}));
       assert.equal(result.exit, 0);
     });
   }
@@ -337,17 +361,17 @@ if (!process.env.LAUNCH_FIXTURE) {
     assert.deepEqual(r.dialogs, []);
   });
 
-  test('Windows TLS failure: it reached something, so the setup error at once, never offline forever', () => {
-    setupFailed(run('tls'), /invalid peer certificate/);
+  test('Windows TLS failure: it reached something, so its reason at once, never offline forever', () => {
+    setupFailed(run('tls'), /invalid peer certificate/, WATCHED);
   });
 
-  test('Windows online failure: the setup error with the log, details in engine.log; Try again launches once '
+  test('Windows online failure: whose doing it is with the log, details in engine.log; Try again launches once '
     + '(uv\'s stderr decides, not the command line, even when the path reads like a network error)', () => {
     const r = run('online-failure', 'network is unreachable (os error 10060) timed out-');
     assert.equal(r.dialogs.length, 1);
-    assert.equal(r.dialogs[0].message, LINE.setupFailed);
+    assert.equal(r.dialogs[0].message, at(words.BUSY, HOST));
     assert.equal(r.dialogs[0].detail, r.engineLogPath);
-    assert.deepEqual(said(r), [LINE.starting, LINE.setup, LINE.setupFailed, LINE.starting, LINE.setup, LINE.starting]);
+    assert.deepEqual(said(r), [LINE.starting, LINE.setup, at(words.BUSY, HOST), LINE.starting, LINE.setup, LINE.starting]);
     assert.match(r.engineLog, /Python 3\.12\.13 setup: Command failed: .*network is unreachable \(os error 10060\)[^]*502 Bad Gateway/);
     assert.deepEqual(verbs(r), [FIND, INSTALL, FIND, INSTALL, FIND]);
     broker(r);
@@ -422,9 +446,28 @@ if (!process.env.LAUNCH_FIXTURE) {
     assert.deepEqual(r.dialogs, []);
   });
 
-  test('Linux TLS failure: the setup error with the log, never uv\'s raw words in the dialog', () => {
+  test('A full disk while Python downloads: that, never uv\'s words', () => {
+    setupFailed(run('full'), /os error 112/, FULL);
+  });
+
+  test('A full disk while the engine sets up: it says so while it tries again, stops on it, and blames no release', () => {
+    const r = run('setup-full');
+    assert.equal(r.dialogs.length, 2, 'Copy details leaves the question open');
+    assert.equal(r.dialogs[0].message, FULL);
+    assert(r.copied.startsWith(FULL + '\n\n') && /\nFire 0\.1\.80 with v1, /.test(r.copied), r.copied);
+    assert(said(r).includes('This computer ran out of room for Fire. Trying again in a moment.') && !said(r).includes(LINE.setupFailed), said(r).join(' / '));
+    assert.equal(r.counted, 0, 'not counted against the release');
+  });
+
+  test('Fire\'s port taken: whose doing it is and what to do, no port number', () => {
+    const r = run('port-taken');
+    assert.equal(r.dialogs[0].message, TAKEN);
+    assert.match(r.engineLog, /Taken/);
+  });
+
+  test('Linux TLS failure: its reason with the log, never uv\'s raw words in the dialog', () => {
     const r = run('linux-tls');
-    setupFailed(r, /invalid peer certificate/);
+    setupFailed(r, /invalid peer certificate/, WATCHED);
   });
 
   // The pinned uv's own find (apps/desktop's uv-desktop.json version), when this machine has it and a uv-managed

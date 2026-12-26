@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core';
 
 const base = process.argv[2];
 const source = 'fx~fixture-history';
-const browser = await launchBrowser(chromium, { headless: true, args: ['--mute-audio', '--disable-gpu'] });
+const browser = await launchBrowser(chromium, { headless: true, args: ['--disable-audio-output', '--disable-gpu'] });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const call = async (path, body) => {

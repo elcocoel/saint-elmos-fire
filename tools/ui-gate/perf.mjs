@@ -246,7 +246,7 @@ async function session(pass) {
   const isWebKit = pass === 'webkit' || pass === 'gestures';
   const renders = pass === 'counts' || RENDERS;
   const browser = await launchBrowser(isWebKit ? webkit : chromium, { headless: true,
-    ...(isWebKit ? {} : { args: ['--mute-audio', '--force-color-profile=srgb', '--enable-blink-features=LongAnimationFrameTiming'] }) });
+    ...(isWebKit ? {} : { args: ['--disable-audio-output', '--force-color-profile=srgb', '--enable-blink-features=LongAnimationFrameTiming'] }) });
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, colorScheme: 'light', locale: 'en-US' });
   // Settings › Sidebar on Fire's earlier panel, which these moves and their budgets were made for (walk.mjs does the same).
   await ctx.addInitScript(() => { try { localStorage.setItem('fire.home', 'orca'); localStorage.setItem('fire.sidebar.organizer', 'fire'); } catch { /* none */ } });

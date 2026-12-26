@@ -816,7 +816,8 @@
    2. The usage strip is the screen's rounded foot: the safe area under the home indicator holds its small type.
    3. The rail and the panel come up together as one sheet from the panel button at the top left, over almost the
       whole screen; a chat picked, a tap outside, a swipe back or Escape puts it away. Its motion is the panel's own fold.
-   4. On top, the chat in view and nothing else: one pane (a split shows its focused pane), its tab alone in the bar. */
+   4. On top, the chat in view and nothing else: one pane (a split shows its focused pane), its tab alone in the bar.
+   5. No field is small enough for iOS to zoom the window into it. */
 :root[data-phone] .fm-shell {
   --fm-rail-track: 0px;
   --fm-panel-track: 0px;
@@ -947,6 +948,11 @@
 :root[data-phone][data-keyboard] .fm-shell .fm-usage-strip,
 :root[data-app-box][data-keyboard] .fm-shell .fm-usage-strip,
 :root[data-phone]:not([data-keyboard-led]) .fm-shell:has(.se-composer-textarea:focus) .fm-usage-strip { display: none; }
+
+/* 5. iOS zooms the window into a field whose words are smaller than 16 points, and stays there: every field on the phone,
+   whichever screen draws it, has words of that size. The message box keeps a larger chat size of the user's own. */
+:root[data-phone] :where(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, [contenteditable='true']) { font-size: var(--font-size-lg) !important; }
+:root[data-phone] .se-composer-textarea { font-size: max(var(--font-size-lg), var(--fm-chat-text-size, 0px)) !important; } /* ui-gate-ok: no size of the user's own */
 
 /* Orca workspace controls, in the panel's existing row and menu surfaces. */
 .fm-workspace-tools {

@@ -1,5 +1,5 @@
 {
- "about": "Per-platform data, one entry for every platform or the reason there is none (AGENTS.md, Mac, Windows and Linux move together). tools/release/check_platform_data.py rejects a missing entry, an unknown or empty reason, a path that points nowhere and a platform left out. platforms: desktop = the Windows and Linux builds (the desktop overlay recipes, locks under locks/desktop/<platform>/, a recipe digest that holds its lock). boxes: each voice box's recipe file (its environment is the recipe's own venv; pins: native programs the box runs, from apps/desktop/scripts/native-pins.json; blocked: why it can't start here). runtimes: each environment's lock (cuda: the lock for a machine with an NVIDIA driver new enough, from desktop_gpu.PROFILES) and the words the receipt uses. layers: the libraries that come later (uvArgs: what uv pip install is given besides the lock; on Windows and Linux Voice ID's torch is the CPU build, from PyTorch's own index). installers: how setup installs an app: scripts = how a vendor's own script is run on each platform (its suffix, the ACP table's family for its address, the command, {script} and {execution-policy} filled by setup); apps = each offered app's cell per platform: kind script (url, or \"acp\": the ACP table's own address) or desktop (the release asset to pick, how to open it), offered: false with a reason where setup doesn't offer it, mb = its measured size where it was measured. source (an app's extra table): a machine Fire ships no build for but runs from source, filed under desktop_platform.machine_key (an Intel Mac keeps Orca's x64 release asset). orcaHost: whether Fire keeps Orca's headless server on the user's profile and hands it to Orca's app when Fire opens the app (keeps: headless), or why not. gpuReading: the GPU readers machine_readings.GpuReader tries on a platform, first that this machine has (mactop; pdh = Windows' own counters, any vendor; nvml = NVIDIA's library; drm = the Linux kernel's per-program figures and AMD's sysfs), and none: the reason it gives when none of them reads here. capture: what the page asks the browser's audio processing for when it opens the mic (/api/intake-config): the Mac's window captures through Apple's voice processing, the Windows and Linux windows through Chromium's, whose auto gain lifts the room's voices in the user's pauses, so there it is off. terminalPaste: how a message goes into an agent's terminal on the system Orca runs on (terminal_agents.send), in Orca's own numbers: how long after the paste Enter waits (settleMs, plus a millisecond for every bytesPerMs, plus keyReaderMsPerCharacter for an agent that reads a paste as keys), and whether its line breaks go as returns. updates: how Settings › Updates finds each app it lists (connected_updates._discover), per platform: found = app (the desktop app or the copy it carries, through Applications or the platform layer), command (a command on the search path) or hermes (Hermes's own Node folder); or the reason it isn't there. engine/tests/test_connected_updates.py finds each one in a made-up install for every system.",
+ "about": "Per-platform data, one entry for every platform or the reason there is none (AGENTS.md, Mac, Windows and Linux move together). tools/release/check_platform_data.py rejects a missing entry, an unknown or empty reason, a path that points nowhere and a platform left out. Fire is the same on every system: the only reason for a difference is that the maker or the hardware makes it impossible. reasons: each has its words (text) and its kind. impossible: with its sources (the maker's own pages) and the day they were last checked; tools/release/check_platform_data.py --weekly lists them, oldest first, to open and check once a week. internal: a user sees no difference between the systems, and why says how. open: work nobody has done yet (not tried, not built), allowed only for the entries OPEN_WORK in that check names, a list that only gets shorter. platforms: desktop = the Windows and Linux builds (the desktop overlay recipes, locks under locks/desktop/<platform>/, a recipe digest that holds its lock). boxes: each voice box's recipe file (its environment is the recipe's own venv; pins: native programs the box runs, from apps/desktop/scripts/native-pins.json; blocked: why it can't start here). runtimes: each environment's lock (cuda: the lock for a machine with an NVIDIA driver new enough, from desktop_gpu.PROFILES) and the words the receipt uses. layers: the libraries that come later (uvArgs: what uv pip install is given besides the lock; on Windows and Linux Voice ID's torch is the CPU build, from PyTorch's own index). installers: how setup installs an app: scripts = how a vendor's own script is run on each platform (its suffix, the ACP table's family for its address, the command, {script} and {execution-policy} filled by setup); apps = each offered app's cell per platform: kind script (url, or \"acp\": the ACP table's own address) or desktop (the release asset to pick, how to open it), offered: false with a reason where setup doesn't offer it, mb = its measured size where it was measured. source (an app's extra table): a machine Fire ships no build for but runs from source, filed under desktop_platform.machine_key (an Intel Mac keeps Orca's x64 release asset). orcaHost: whether Fire keeps Orca's headless server on the user's profile and hands it to Orca's app when Fire opens the app (keeps: headless), or why not. gpuReading: the GPU readers machine_readings.GpuReader tries on a platform, first that this machine has (mactop; pdh = Windows' own counters, any vendor; nvml = NVIDIA's library; drm = the Linux kernel's per-program figures and AMD's sysfs), and none: the reason it gives when none of them reads here. capture: what the page asks the browser's audio processing for when it opens the mic (/api/intake-config): the Mac's window captures through Apple's voice processing, the Windows and Linux windows through Chromium's, whose auto gain lifts the room's voices in the user's pauses, so there it is off. terminalPaste: how a message goes into an agent's terminal on the system Orca runs on (terminal_agents.send), in Orca's own numbers: how long after the paste Enter waits (settleMs, plus a millisecond for every bytesPerMs, plus keyReaderMsPerCharacter for an agent that reads a paste as keys), and whether its line breaks go as returns. updates: how Settings › Updates finds each app it lists (connected_updates._discover), per platform: found = app (the desktop app or the copy it carries, through Applications or the platform layer), command (a command on the search path) or hermes (Hermes's own Node folder); or the reason it isn't there. engine/tests/test_connected_updates.py finds each one in a made-up install for every system.",
  "platforms": {
   "mac-arm64": {
    "desktop": false
@@ -15,21 +15,70 @@
   }
  },
  "reasons": {
-  "runs-on-asr-latest": "This voice runs in the speech-recognition environment here, so it has none of its own.",
-  "no-conversion-here": "No voice here converts a model, so there is no conversion environment.",
-  "no-cuda-arm64": "The CUDA build of this environment is locked for x64 only; ARM64 has the CPU build.",
-  "no-speech-program-arm64": "Fish Audio Drama 3 can't start on this machine: its speech program isn't built for Linux ARM64.",
-  "no-windows-installer": "Fire has no installer for this app on Windows.",
-  "linux-x64-not-run": "Setup hasn't run this app's installer on Linux x64 yet.",
-  "orca-linux-x64-appimage": "Orca's Linux x64 AppImage is published, but opening it from Fire isn't proven here yet; a deb or rpm needs the system's package app.",
-  "linux-arm64-not-run": "Setup hasn't run this app's installer on Linux ARM64 yet.",
-  "orca-linux-arm64-appimage": "Orca's Linux ARM64 AppImage is published, but opening it from Fire isn't proven here yet; a deb or rpm needs the system's package app.",
-  "orca-host-windows-chats": "On Windows Orca's chat agents stop with the host that runs them, so Fire never switches hosts there; it opens Orca's app.",
-  "orca-host-linux": "Orca's headless server runs on Linux, but Fire doesn't start it there yet; Fire opens Orca's app.",
-  "gpu-needs-mactop": "GPU readings need mactop on an Apple Silicon Mac.",
-  "gpu-not-reported": "No GPU reading on this machine.",
-  "nod-no-linux-arm64": "Nod publishes no Linux ARM64 build.",
-  "hermes-managed-windows-unverified": "Where Hermes keeps the agents it manages on Windows isn't verified yet."
+  "runs-on-asr-latest": {
+   "kind": "internal",
+   "text": "This voice runs in the speech-recognition environment here, so it has none of its own.",
+   "why": "Chatterbox and VoxCPM2 are offered on all four systems; on the Mac they share the listener's environment instead of having their own."
+  },
+  "no-conversion-here": {
+   "kind": "internal",
+   "text": "No voice here converts a model, so there is no conversion environment.",
+   "why": "Parakeet is offered on all four systems; only the Mac's recipe converts the model on the machine, the others download it ready to run."
+  },
+  "no-cuda-arm64": {
+   "kind": "open",
+   "text": "The CUDA build of this environment is locked for x64 only; ARM64 has the CPU build."
+  },
+  "no-speech-program-arm64": {
+   "kind": "open",
+   "text": "Fish Audio Drama 3 can't start on this machine: its speech program isn't built for Linux ARM64."
+  },
+  "no-windows-installer": {
+   "kind": "open",
+   "text": "Fire has no installer for this app on Windows."
+  },
+  "orca-linux-x64-appimage": {
+   "kind": "open",
+   "text": "Orca's Linux x64 AppImage is published, but opening it from Fire isn't proven here yet; a deb or rpm needs the system's package app."
+  },
+  "orca-linux-arm64-appimage": {
+   "kind": "open",
+   "text": "Orca's Linux ARM64 AppImage is published, but opening it from Fire isn't proven here yet; a deb or rpm needs the system's package app."
+  },
+  "orca-host-windows-chats": {
+   "kind": "open",
+   "text": "Fire doesn't switch Orca's hosts on Windows yet; it opens Orca's app."
+  },
+  "orca-host-linux": {
+   "kind": "open",
+   "text": "Orca's headless server runs on Linux, but Fire doesn't start it there yet; Fire opens Orca's app."
+  },
+  "gpu-needs-mactop": {
+   "kind": "open",
+   "text": "GPU readings need mactop on an Apple Silicon Mac."
+  },
+  "gpu-not-reported": {
+   "kind": "impossible",
+   "text": "No GPU reading on this machine.",
+   "sources": [
+    "https://docs.kernel.org/gpu/drm-usage-stats.html",
+    "https://devblogs.microsoft.com/directx/gpus-in-the-task-manager/"
+   ],
+   "checked": "2026-12-26"
+  },
+  "nod-no-linux-arm64": {
+   "kind": "impossible",
+   "text": "Nod publishes no Linux ARM64 build.",
+   "sources": [
+    "https://nod.n8n.io/docs/get-started/install-desktop/",
+    "https://github.com/n8n-io/nod/releases/latest"
+   ],
+   "checked": "2026-12-26"
+  },
+  "hermes-managed-windows-unverified": {
+   "kind": "open",
+   "text": "Where Hermes keeps the agents it manages on Windows isn't verified yet."
+  }
  },
  "boxes": {
   "core": {
@@ -497,15 +546,11 @@
      },
      "linux-x64": {
       "kind": "script",
-      "url": "https://claude.ai/install.sh",
-      "offered": false,
-      "reason": "linux-x64-not-run"
+      "url": "https://claude.ai/install.sh"
      },
      "linux-arm64": {
       "kind": "script",
-      "url": "https://claude.ai/install.sh",
-      "offered": false,
-      "reason": "linux-arm64-not-run"
+      "url": "https://claude.ai/install.sh"
      }
     }
    },
@@ -523,15 +568,11 @@
      },
      "linux-x64": {
       "kind": "script",
-      "url": "https://chatgpt.com/codex/install.sh",
-      "offered": false,
-      "reason": "linux-x64-not-run"
+      "url": "https://chatgpt.com/codex/install.sh"
      },
      "linux-arm64": {
       "kind": "script",
-      "url": "https://chatgpt.com/codex/install.sh",
-      "offered": false,
-      "reason": "linux-arm64-not-run"
+      "url": "https://chatgpt.com/codex/install.sh"
      }
     }
    },
@@ -549,15 +590,11 @@
      },
      "linux-x64": {
       "kind": "script",
-      "url": "acp",
-      "offered": false,
-      "reason": "linux-x64-not-run"
+      "url": "acp"
      },
      "linux-arm64": {
       "kind": "script",
-      "url": "acp",
-      "offered": false,
-      "reason": "linux-arm64-not-run"
+      "url": "acp"
      }
     }
    },
@@ -574,15 +611,11 @@
      },
      "linux-x64": {
       "kind": "script",
-      "url": "https://opencode.ai/install",
-      "offered": false,
-      "reason": "linux-x64-not-run"
+      "url": "https://opencode.ai/install"
      },
      "linux-arm64": {
       "kind": "script",
-      "url": "https://opencode.ai/install",
-      "offered": false,
-      "reason": "linux-arm64-not-run"
+      "url": "https://opencode.ai/install"
      }
     }
    }

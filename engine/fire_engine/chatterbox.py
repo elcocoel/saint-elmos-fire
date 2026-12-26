@@ -412,6 +412,9 @@ def fade_out(samples: np.ndarray, rate: int, seconds: float = FADE_OUT_S) -> np.
 class ChatterboxTTS:
     """One warm Chatterbox process; requests go through it one at a time (JSON lines + a .npy file)."""
 
+    #: Its voice box: the check of this one never holds a second copy of the model beside it (``boxes/one_copy.py``).
+    box = "chatterbox"
+
     def __init__(self, *, python_path: Path | None = None, worker_path: Path | None = None,
                  startup_timeout_s: float = 300, response_timeout_s: float = 90) -> None:
         if python_path is None:
@@ -444,9 +447,15 @@ class ChatterboxTTS:
 
     def _ensure_started(self) -> None:
         """Under ``_lock``."""
+        from fire_engine.boxes import one_copy
+
         if self._process is not None and self._process.poll() is None:
             return
         self._close_locked()
+        with one_copy.loading(self.box, self):
+            self._start_worker()
+
+    def _start_worker(self) -> None:
         if not self.available:
             raise RuntimeError("Chatterbox is not installed")
         started = time.monotonic()
@@ -561,6 +570,8 @@ class ChatterboxTTS:
         with self._lock:
             self._close_locked()
             self.status = "idle"
+
+    rest = close  # it waits for the phrase being made
 
 
 def tts_for(resources) -> ChatterboxTTS:

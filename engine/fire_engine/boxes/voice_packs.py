@@ -251,12 +251,13 @@ def fetch(layout: Layout, recipe: rc.Recipe, *, abort: Abort, opener: Opener,
         report("verifying", f["size"], f["size"])
         try:
             if sha256_of(part, abort) != f["sha256"]:
-                raise IntegrityError("Downloaded voice pack failed integrity verification")
+                raise IntegrityError("Downloaded voice pack failed integrity verification", url=rc.url(f))
             return part
-        except IntegrityError:
+        except IntegrityError as err:
+            wrong = err
             part.unlink(missing_ok=True)
             log(f"{rc.name(f)} from {rc.source(f)} didn't match its hash (attempt {attempt}); deleted")
-    raise PackError(f"{rc.name(f)} from {rc.source(f)} didn't match its voice pack's hash twice; nothing was placed")
+    raise PackError(f"{rc.name(f)} from {rc.source(f)} didn't match its voice pack's hash twice; nothing was placed") from wrong
 
 
 def needs_top_up(layout: Layout, recipe: rc.Recipe) -> bool:

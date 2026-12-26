@@ -5,7 +5,7 @@ export function testBrowserOptions(browserType, options = {}) {
     throw new Error('Use a headless bundled browser: channel and executablePath overrides are forbidden');
   }
   const args = [...(options.args ?? [])];
-  if (browserType.name() === 'chromium' && !args.includes('--mute-audio')) args.push('--mute-audio');
+  if (browserType.name() === 'chromium' && !args.includes('--disable-audio-output')) args.push('--disable-audio-output');
   return { ...options, headless: true, args };
 }
 

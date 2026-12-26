@@ -38,7 +38,7 @@ async function waitFor(predicate, timeoutMs, stepMs = 150) {
 }
 const api = async (path) => (await fetch(`${base}${path}`)).json();
 
-const browser = await launchBrowser(chromium, { headless: true, args: ['--mute-audio'] });
+const browser = await launchBrowser(chromium, { headless: true, args: ['--disable-audio-output'] });
 const errors = [];
 const failed = [];
 const dropDirs = [];

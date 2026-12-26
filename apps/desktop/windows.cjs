@@ -73,12 +73,76 @@ class WindowList {
 }
 
 /** Saved bounds worth reopening at: at least the minimum size, and overlapping some display's work area by at least
- *  half the minimum each way, so a display that is gone never strands a window (Orca's rule). */
+ *  half the minimum each way, so a display that is gone never strands a window (Orca's rule); then all of it on
+ *  screen (`inside`). */
 function restoredBounds(saved, areas) {
   const b = validBounds(saved);
   if (!b) return null;
   return areas.some(a => Math.min(b.x + b.width, a.x + a.width) - Math.max(b.x, a.x) >= MINIMUM.width / 2
-    && Math.min(b.y + b.height, a.y + a.height) - Math.max(b.y, a.y) >= MINIMUM.height / 2) ? b : null;
+    && Math.min(b.y + b.height, a.y + a.height) - Math.max(b.y, a.y) >= MINIMUM.height / 2) ? inside(b, areas) : null;
+}
+
+const shared = (a, b) => Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x))
+  * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+// Windows counts an unseen resize border of up to eight pixels in a window's bounds.
+const EDGE = 8;
+/** A window's bounds so that all of it is on screen: as they are when the work areas hold every part (one display, or
+ *  two side by side), else moved, and made smaller where it must, into the area that holds most of it. A place saved
+ *  on a larger screen, or before the scaling changed, never comes back with its foot below this one. */
+function inside(b, areas, edge = EDGE) {
+  const seen = {x: b.x + edge, y: b.y + edge, width: b.width - 2 * edge, height: b.height - 2 * edge};
+  if (areas.reduce((sum, a) => sum + shared(seen, a), 0) >= seen.width * seen.height) return b;
+  const area = areas.reduce((best, a) => shared(b, a) > shared(b, best) ? a : best);
+  const width = Math.min(b.width, area.width), height = Math.min(b.height, area.height);
+  return {width, height, x: Math.max(area.x, Math.min(b.x, area.x + area.width - width)),
+    y: Math.max(area.y, Math.min(b.y, area.y + area.height - height))};
+}
+
+const PREFERRED = {width: 1040, height: 740};
+// Room for a desktop's bars and Fire's title bar where the desktop doesn't say what they take: GNOME's top bar and
+// title are 69 high and Ubuntu's dock 70 wide, KDE's panel and title 72 high.
+const BARS = {width: 80, height: 100};
+// On X11 a window's bounds leave out its title bar and border: 34 high on Xfce, 37 on GNOME.
+const FRAME = 40;
+/** What a window may fill on each display. Wayland tells no program where its bars stand: every work area is the whole
+ *  display (`blind`), and the desktop alone chooses the display a window opens on. */
+function rooms(displays, linux) {
+  const blind = linux && displays.every(({bounds, workArea}) => ['x', 'y', 'width', 'height'].every(side => bounds[side] === workArea[side]));
+  return {blind, areas: displays.map(({workArea: area}) => blind
+    ? {...area, width: area.width - BARS.width, height: area.height - BARS.height}
+    : linux ? {...area, height: area.height - FRAME} : area)};
+}
+/** How small the user can make a window: never larger than what the smallest display has room for (800x600 at 200%). */
+function minimum(displays, linux = false) {
+  const {areas} = rooms(displays, linux);
+  return {width: Math.min(MINIMUM.width, ...areas.map(a => a.width)), height: Math.min(MINIMUM.height, ...areas.map(a => a.height))};
+}
+/** How a window with these bounds opens so that all of it is on screen, whichever display that is. Where the desktop
+ *  doesn't say what its bars take, one that may not leave room for them opens maximized, the size the desktop gives it,
+ *  and its own size leaves the room. Else its last row, setup's button in it, is behind the bar on a small screen:
+ *  1024x768, 1366x768, or 1920x1080 at 150%. */
+function fit(bounds, displays, linux = false) {
+  const {blind, areas} = rooms(displays, linux);
+  if (!blind) return {bounds: inside(bounds, areas, linux ? 0 : EDGE), maximized: false};
+  const width = Math.min(bounds.width, ...areas.map(a => a.width)), height = Math.min(bounds.height, ...areas.map(a => a.height));
+  return {bounds: {...bounds, width, height}, maximized: width < bounds.width || height < bounds.height};
+}
+/** The same for a window already open when a display went away or changed. On Wayland, where nothing says which display it
+ *  is on, only one too large for all of them changes. */
+function refit(bounds, displays, linux = false) {
+  const {blind, areas} = rooms(displays, linux);
+  if (!blind) return inside(bounds, areas, linux ? 0 : EDGE);
+  if (areas.some(a => bounds.width <= a.width && bounds.height <= a.height)) return bounds;
+  const area = areas.reduce((best, a) => a.width * a.height > best.width * best.height ? a : best);
+  return {...bounds, width: Math.min(bounds.width, area.width), height: Math.min(bounds.height, area.height)};
+}
+/** Where the first window opens: the middle of what it may fill on a display. */
+function firstPlace(display, linux = false, displays = [display]) {
+  const {blind} = rooms(displays, linux), all = display.workArea;
+  const area = linux && !blind ? {...all, height: all.height - FRAME} : all, wanted = {...PREFERRED, x: area.x, y: area.y};
+  const {bounds: {width, height}, maximized} = blind ? fit(wanted, displays, linux) : {bounds: inside(wanted, [area], 0), maximized: false};
+  return {maximized, bounds: {width, height,
+    x: area.x + Math.floor((area.width - width) / 2), y: area.y + Math.floor((area.height - height) / 2)}};
 }
 
 /** A new window's bounds: the size of the window it opens from, a step right and down, kept inside the area. */
@@ -102,5 +166,5 @@ function newWindowKeys(input) {
     && typeof input.key === 'string' && input.key.toLowerCase() === 'n';
 }
 
-module.exports = {MAIN, FILE, LIMIT, MINIMUM, STEP, title, validKey, validBounds, WindowList, restoredBounds, cascade,
+module.exports = {MAIN, FILE, LIMIT, MINIMUM, STEP, title, validKey, validBounds, WindowList, restoredBounds, inside, minimum, fit, refit, firstPlace, cascade,
   newWindowKeys};

@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from fire_engine import editions, first_run, language_addon, outside_setup, setup_command
 from fire_engine.connection_setup import NAMES, REASONS
+from fire_engine.homes.said import BUTTON
 
 PRESS = {"x-fire-action": "1"}
 AGENT = {**PRESS, "authorization": "Bearer agent"}
@@ -232,7 +233,7 @@ def run(monkeypatch, capsys):
 ASK = ("--app", "codex", "--voice", "light")
 
 
-def test_the_exit_code_is_0_only_with_the_app_connected(run):
+def test_the_exit_code_is_0_only_with_the_app_connected(run, monkeypatch):
     done = going(state="done", connection={"state": "connected"})
     code, said = run(*ASK, answer=(200, done))
     assert code == 0 and "Codex is connected" in said and "voice is downloading (4%, 1.3 GB in all)" in said
@@ -243,11 +244,31 @@ def test_the_exit_code_is_0_only_with_the_app_connected(run):
     code, said = run(*ASK, before=False, answer=(200, going()))
     assert code == 3 and "run the same command again" in said
     assert run(*ASK)[0] == 3  # Fire closed, or still preparing
-    for action, words in (("sign-in", "sign in to Codex"), ("retry", "check that Codex opens"), ("quota", "usage limit")):
+    for action, words in (("sign-in", "sign in to Codex"), ("retry", "run the same command again"), ("quota", "usage limit")):
         code, said = run(*ASK, answer=(200, going(connection={"state": "step", "action": action, "reason": REASONS[action]})))
         assert code == 1 and words in said, said
+    # An app that can't connect: the sentence setup shows, its button named as this command, and the machine's words.
+    refused = {"state": "step", "action": "retry", "reason": BUTTON["unsafe"].format(name="Codex"), "details": "codex waiting: Not started: homes\nFire 1, here"}
+    code, said = run(*ASK, answer=(200, going(connection=refused)))
+    assert code == 1 and "still connecting" not in said
+    assert "Other accounts on this computer can change Codex’s connection" in said and "then run the same command again." in said
+    assert "press Try again" not in said and "  codex waiting: Not started: homes" in said
+    code, said = run(*ASK, answer=(200, going(connection={"state": "failed", "reason": ""})))
+    assert code == 1 and "Fire doesn’t know why" in said
+    monkeypatch.setattr(setup_command, "PATIENCE_S", 0.0)
+    code, said = run(*ASK, answer=(200, going(connection={"state": "connecting", "reason": "Codex didn’t start. Fire is trying again."})))
+    assert code == 3 and "Codex is still connecting. Codex didn’t start. Fire is trying again." in said
     assert run(*ASK, answer=(409, {"code": "already-set-up", "connected": "OpenCode"}))[0] == 1
     assert run("--voice", "light")[0] == 2
+
+
+def test_the_microphone_line_promises_no_question_the_system_may_not_ask(monkeypatch, capsys):
+    """Linux, and Windows for desktop apps, never ask: the same words must be true on every system."""
+    monkeypatch.setattr(setup_command, "voice_lines", lambda state: None)
+    assert setup_command.finished({"app": {"name": "Codex"}}, already=False) == 0
+    said = capsys.readouterr().out
+    assert "If the system asks whether Fire may use the microphone, they press Allow." in said
+    assert "the system asks whether" not in said.replace("If the system asks whether", "")
 
 
 def test_an_app_that_did_not_take_fires_window_is_said_once_it_is_known(run, fire, monkeypatch, capsys):
@@ -316,26 +337,26 @@ def test_the_sizes_include_the_packages_fire_itself_still_needs(monkeypatch):
     assert sizes[("turn",)] - sizes[()] > 10_000_000
 
 
-@pytest.mark.parametrize("voice, boxes, here, talks", [
-    ("light", ["unified", "kitten"], ["unified"], False),  # Light itself is on its way: nothing speaks yet
-    ("better", ["unified", "kitten", "chatterbox"], ["unified", "kitten"], True),
-    ("better", ["unified", "kitten", "chatterbox"], ["unified"], False),
+@pytest.mark.parametrize("answer, state, line", [
+    # The command says what the one answer says (voice_ready.py), never a state of its own.
+    ({"state": "downloading", "percent": 40, "works": None}, "coming", "The Better voice is downloading (40%, 300 MB in all). Until it is ready, chats work in text."),
+    ({"state": "downloading", "percent": 40, "works": {"id": "kitten", "name": "Light"}}, "coming",
+     "The Better voice is downloading (40%, 300 MB in all). Fire already listens, and speaks with the Light voice until then."),
+    ({"state": "checking", "percent": None, "works": None}, "coming", "The Better voice has downloaded and is being checked. Until it is ready, chats work in text."),
+    ({"state": "ready", "percent": None, "works": None}, "ready", "The Better voice is ready."),
+    ({"state": "failed", "percent": None, "works": None, "error": "HTTP 404"}, "failed", "The Better voice didn't download: HTTP 404"),
+    ({"state": "missing", "percent": None, "works": None}, "failed", "The Better voice didn't download: It was stopped."),
 ])
-def test_fire_speaks_with_light_meanwhile_only_when_light_is_here(tmp_path, monkeypatch, voice, boxes, here, talks):
-    from types import SimpleNamespace
+def test_the_command_says_what_the_one_answer_says(tmp_path, monkeypatch, answer, state, line):
+    from fire_engine import setup_command, voice_ready
 
-    from fire_engine import setup_command
-    from fire_engine.boxes import routes, tiers
-
-    rows = [{"id": box, "state": "ready" if box in here else "downloading", "bytesTotal": 100, "bytesDone": 40} for box in boxes]
-    monkeypatch.setattr(routes, "downloads", lambda: SimpleNamespace(list=lambda: rows, layout=lambda: None))
-    monkeypatch.setattr(tiers, "read", lambda layout: None)
+    asked = []
+    monkeypatch.setattr(voice_ready, "answer", lambda pipeline, language: asked.append(pipeline) or {"error": None, **answer})
     outside = outside_setup.OutsideSetup(tmp_path, Connections())
-    outside.record = {"voice": voice, "box": boxes[-1], "boxes": boxes}
+    outside.record = {"voice": "better", "pipeline": "chatterbox_unified_pvad"}
     download = outside._download()
-    assert download["state"] == "coming" and download["talks"] is talks
+    assert download["state"] == state and asked == ["chatterbox_unified_pvad"]
     said = []
     monkeypatch.setattr(setup_command, "say", said.append)
-    setup_command.voice_lines({"download": download, "label": voice.title(), "bytes": 300_000_000})
-    assert ("speaks with the Light voice until then" in said[0]) is talks
-    assert ("chats work in text" in said[0]) is not talks
+    setup_command.voice_lines({"download": download, "label": "Better", "bytes": 300_000_000})
+    assert said[0] == line

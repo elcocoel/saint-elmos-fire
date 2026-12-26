@@ -28,6 +28,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from fire_engine import editions
 from fire_engine.boxes import recipes as rc
 from fire_engine.boxes.layout import Layout
 from fire_engine.platform_data import PlatformGap
@@ -36,6 +37,7 @@ ADOPT_FAILED = "{}.adopt-failed.json"
 MENDED = "{}.mended.json"
 RESYNC_FAILED = "{}.resync-failed.json"
 RESTORE = "{}.restore.json"
+UNPROVEN = "{}.unproven.json"
 
 
 @dataclass(frozen=True)
@@ -80,6 +82,7 @@ def write(layout: Layout, recipe: rc.Recipe, *, check: dict, venv: str, placed: 
     }
     _write_json(receipt_path(layout, recipe.id), body)
     adopt_failed_path(layout, recipe.id).unlink(missing_ok=True)
+    unproven_path(layout, recipe.id).unlink(missing_ok=True)
     if restoring(layout, recipe) is not None:  # proven on this venv now (another release's mark stays its own)
         restore_path(layout, recipe.id).unlink(missing_ok=True)
     return body
@@ -193,28 +196,90 @@ def missing_files(layout: Layout, recipe: rc.Recipe) -> list[Path]:
     return out
 
 
-def not_downloaded(recipe: rc.Recipe) -> str:
-    what = "The voice models every box needs aren't" if recipe.kind == "core" else f"{recipe.label} isn't"
+def unproven_path(layout: Layout, box_id: str) -> Path:
+    return layout.receipts / UNPROVEN.format(box_id)
+
+
+def mark_unproven(layout: Layout, box_id: str, *, goes_on: bool = True,
+                  failed: tuple[rc.Recipe, str] | None = None) -> None:
+    """A press began bringing this box here, and its self-check hasn't passed: until its receipt is written it is never
+    available, however whole its files look (Fire quit before the check, the check failed, the person stopped it).
+    ``goes_on``: the next start of Fire carries it on. ``failed``: its self-check failed, and once more by itself, on
+    this recipe: the next start says so and leaves the next try to the person (``check_failed``)."""
+    said = {"recipe": failed[0].digest, "checkFailed": failed[1]} if failed else {}
+    _write_json(unproven_path(layout, box_id), {"goesOn": goes_on, **said, "at": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
+
+
+def check_failed(layout: Layout, recipe: rc.Recipe) -> str | None:
+    """Why the box's self-check failed when it was last tried, for today's recipe; None when it didn't."""
+    try:
+        body = json.loads(unproven_path(layout, recipe.id).read_text())
+        return str(body["checkFailed"]) if body["recipe"] == recipe.digest else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def is_unproven(layout: Layout, box_id: str) -> bool:
+    return unproven_path(layout, box_id).is_file()
+
+
+def begun(layout: Layout) -> list[str]:
+    """The boxes a press began that aren't here yet, for the next start to carry on."""
+    out = []
+    for path in sorted(layout.receipts.glob(UNPROVEN.format("*"))):
+        try:
+            if json.loads(path.read_text()).get("goesOn"):
+                out.append(path.name.removesuffix(UNPROVEN.format("")))
+        except (OSError, ValueError, AttributeError):
+            continue
+    return out
+
+
+#: The boxes this engine is bringing here now, from the press until its self-check passed (runner.Downloads): what a line
+#: says of a box that isn't here yet. The mark above is what outlives a quit.
+_coming: set[tuple[str, str]] = set()
+
+
+def coming(layout: Layout, box_id: str, now: bool) -> None:
+    (_coming.add if now else _coming.discard)((str(layout.receipts), box_id))
+
+
+def is_coming(layout: Layout, box_id: str) -> bool:
+    return (str(layout.receipts), box_id) in _coming
+
+
+def name(recipe: rc.Recipe) -> str:
+    return editions.box_name(recipe.id, recipe.label)
+
+
+def not_downloaded(layout: Layout, recipe: rc.Recipe) -> str:
+    if is_coming(layout, recipe.id):
+        return "The voice is still downloading."
+    what = "The voice models every box needs aren't" if recipe.kind == "core" else f"{name(recipe)} isn't"
     return f"{what} on this computer yet: Download · {rc.gb(recipe.bytes_total)}."
 
 
 def status(layout: Layout, recipe: rc.Recipe) -> Status:
     if missing_files(layout, recipe):
-        return Status("missing", not_downloaded(recipe))
+        return Status("missing", not_downloaded(layout, recipe))
     mark = restoring(layout, recipe)
     if mark is not None:  # its venv here is new and not proven yet: never ready on the old receipt alone
-        return Status("missing", f"{recipe.label} isn't set up again after the update: Download · "
+        return Status("missing", f"{name(recipe)} isn't set up again after the update: Download · "
                                  f"{rc.gb(recipe.bytes_total)}." if mark.get("error") else
-                                 f"{recipe.label} is setting up again after the update.")
+                                 f"{name(recipe)} is setting up again after the update.")
     if not layout.python(recipe.venv).exists():
-        return Status("missing", not_downloaded(recipe))
+        return Status("missing", not_downloaded(layout, recipe))
     from fire_engine.boxes import libraries
 
     if libraries.missing_for(layout, recipe):
-        return Status("missing", not_downloaded(recipe))
+        return Status("missing", not_downloaded(layout, recipe))
     receipt = read(layout, recipe.id)
     if receipt is not None and receipt.get("recipe") == recipe.digest:
         return Status("ready")
+    if is_coming(layout, recipe.id):  # every file is in place, and its self-check hasn't passed yet
+        return Status("missing", "The voice is still being set up.")
+    if is_unproven(layout, recipe.id):
+        return Status("missing", not_downloaded(layout, recipe))
     return Status("adoptable")
 
 

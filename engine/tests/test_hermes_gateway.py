@@ -417,6 +417,22 @@ async def doubles(fire, chat):
     return [row for row in await fire.said(chat) if row[0] == "assistant" and "Working" in row[1] and row[1] != slow]
 
 
+def test_a_chat_begun_past_the_gateway_is_in_the_list_while_fire_is_connected(world):
+    """Another Hermes program writes in the store itself: the gateway says nothing of it, and Fire's connection to it hides nothing."""
+    async def script():
+        async with world.fire() as fire:
+            await fire.turn(await fire.new(), "Hello")
+            for number in (1, 2):  # the second in the pause after the first was read
+                await asyncio.sleep(3 if number == 1 else 0.5)  # nothing Fire did itself is still to be read
+                told = len([1 for _, message in world.frames() if "sessions.changed" in json.dumps(message)])
+                with contextlib.closing(world.store()) as store, store:
+                    store.execute("INSERT INTO sessions (id, source, title, started_at, message_count) VALUES (?, 'cli', ?, ?, 2)",
+                                  (f"past{number}", f"Past the gateway {number}", time.time()))
+                await fire.listed(f"Past the gateway {number}")
+                assert told == len([1 for _, message in world.frames() if "sessions.changed" in json.dumps(message)])
+    run(script())
+
+
 def test_a_question_answered_in_another_program_closes_its_card(world):
     async def script():
         async with world.fire() as fire, Other(world) as terminal:
@@ -608,6 +624,68 @@ def test_words_said_while_a_lost_connection_is_taken_up_are_all_there_once(monke
         say()
         assert "".join(shown).split() == [str(number) for number in range(1, len(events) + 1)]
     asyncio.run(script())
+
+
+#: What Python's ``str.splitlines`` takes for a line's end and JSON doesn't: Hermes sends them as they are, inside a string.
+IN_TEXT = pytest.mark.parametrize("sign", ["\u2028", "\u2029", "\x85", " "], ids=["U+2028", "U+2029", "U+0085", "space"])
+
+
+def over_a_socket(monkeypatch, frames, asks=()):
+    """What a client hears and is answered when a gateway sends these frames, on a real WebSocket. A frame is its text,
+    or the pieces of bytes it goes in; the first question is answered with the frame numbered "1"."""
+    monkeypatch.syspath_prepend(str(LIBRARY_DIR / "hermes"))
+    import gateway_client
+
+    async def script():
+        async def gateway(socket):
+            if asks:
+                await socket.recv()
+            for frame in frames:
+                await (socket.send(frame) if isinstance(frame, str) else socket.send(frame, text=True))
+            await socket.wait_closed()
+        client, heard = gateway_client.HermesClient(), []
+        client.event = heard.append
+        async with websockets.serve(gateway, "127.0.0.1", 0) as server:
+            port = server.sockets[0].getsockname()[1]
+            async with websockets.connect(f"ws://127.0.0.1:{port}", proxy=None) as client.socket:
+                client.socket_task = client.spawn(client.read(client.socket))
+                answers = [await client.rpc(method, timeout=2) for method in asks]
+                with contextlib.suppress(AssertionError):
+                    await _until(lambda: any(event["type"] == "last" for event in heard), 2, "the last event")
+                client.closing = True
+            await client.socket_task
+        return heard, answers
+    return asyncio.run(script())
+
+
+def gateway_says(kind, text):
+    return json.dumps({"jsonrpc": "2.0", "method": "event", "params": {"type": kind, "payload": {"text": text}}}, ensure_ascii=False)
+
+
+@IN_TEXT
+def test_an_event_with_a_line_break_of_unicode_in_its_words_arrives_as_it_was_sent(monkeypatch, sign):
+    words = f"One{sign}two, caf\u00e9."
+    heard, _ = over_a_socket(monkeypatch, [gateway_says("message.delta", words), gateway_says("last", "")])
+    assert [event["payload"]["text"] for event in heard] == [words, ""]
+
+
+@IN_TEXT
+def test_an_answer_with_a_line_break_of_unicode_in_it_reaches_who_asked(monkeypatch, sign):
+    words = f"One{sign}two"
+    answer = json.dumps({"jsonrpc": "2.0", "id": "1", "result": {"text": words}}, ensure_ascii=False)
+    _, answers = over_a_socket(monkeypatch, [answer, gateway_says("last", "")], ["session.resume"])
+    assert answers == [{"text": words}]
+
+
+@IN_TEXT
+@pytest.mark.parametrize("end", ["\n", "\r\n"], ids=["LF", "CRLF"])
+def test_lines_in_one_frame_are_told_apart_also_when_it_comes_in_pieces(monkeypatch, sign, end):
+    words = [f"One{sign}two", f"three{sign}"]
+    frame = "".join(said + end for said in (gateway_says("message.delta", words[0]), gateway_says("message.delta", words[1]),
+                                            gateway_says("last", ""))).encode()
+    inside = frame.index(sign.encode()) + 1  # in the middle of the character, where it has more than one byte
+    heard, _ = over_a_socket(monkeypatch, [[frame[:9], frame[9:inside], frame[inside:-1], frame[-1:]]])
+    assert [event["payload"]["text"] for event in heard] == [*words, ""]
 
 
 @pytest.mark.parametrize("numbered", [True, False])

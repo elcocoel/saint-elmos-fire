@@ -1332,10 +1332,10 @@ class ClaudeCodeHome:
                         found.append(row(path.stat().st_mtime_ns, path))
                 return [one for one in found if one is not None]
             if terminal:
-                await self.terminals.came(await self.disk.run("changed", read, self._terminal_row))
+                await self.terminals.came(self.disk.run("changed", read, self._terminal_row))
             else:
-                await self.desktop.came(await self.disk.run("changed", read, lambda when, path: self._desktop_row(when, path, False)))
-                await self.archived.came(await self.disk.run("changed", read, lambda when, path: self._desktop_row(when, path, True)))
+                await self.desktop.came(self.disk.run("changed", read, lambda when, path: self._desktop_row(when, path, False)))
+                await self.archived.came(self.disk.run("changed", read, lambda when, path: self._desktop_row(when, path, True)))
         shown = [w for w in self.window.values() if (w.meta_file.suffix == ".jsonl") == terminal and (paths is None or w.meta_file in paths)]
         for window in await self.disk.run("gone", lambda: [w for w in shown if not w.meta_file.is_file()]):
             for chats in (self.terminals, self.desktop, self.archived):

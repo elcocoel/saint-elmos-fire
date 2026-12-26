@@ -43,7 +43,7 @@ import {
 import { pickAdjacentLinkOpenGroupId, resolveLinkOpenSidePlacement } from '../shared/workspace-layout/adjacent-link-open-group'
 import type { TabDragItemData, TabDropZone, TabInsertion } from '../components/tab-group/tab-drag-data'
 import { closeTab as orcaCloseTab, commitDrop, type WorkspaceTabs } from '@elmo/orca-sidebar/generated/tabs'
-import { openBotChat, openPlainChat, type BotLookup, type BotPaneGroup } from './bot-space'
+import { keepEmptied, openBotChat, openPlainChat, type BotLookup, type BotPaneGroup } from './bot-space'
 
 const FILE_TAB = 'file:'
 
@@ -458,7 +458,7 @@ export function prune(state: SplitState, known: ReadonlySet<string>, owners: Rea
       if (file ? !owners.has(file.sessionId) && !known.has(file.sessionId) : !known.has(tabId)) next = removeTab(next, tabId)
     }
   }
-  return next
+  return keepEmptied(state, next)
 }
 
 /** Close every other tab of a kind in a pane (Orca's "Close Others", for file tabs: chats are hidden, never closed by it). */

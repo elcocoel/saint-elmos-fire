@@ -158,6 +158,20 @@ probation()
 precondition(store.rejected.contains(lockB), "a release whose setup failed online at two launches is set aside")
 print("4. Online, setup fails: \(Set(lines.map(\.0)).sorted()); counted once per launch, set aside at the second (\(lockB.prefix(6))).")
 
+// 4b. Online, setup stops for a reason of this machine's (a full disk): the line says it, and the release isn't blamed.
+let noRoom = UpdateFixture.version("2")
+let full = "#!/bin/sh\ni=0; while [ $i -lt 400 ]; do echo 'a long line of the helper, well past one read of the log'; i=$((i+1)); done\necho 'stopped: \(LaunchLine.noRoom)'\nexit 78\n"
+try stage(noRoom, sequence: 14, start: full, name: "no-room")
+lines.removeAll()
+let beforeFull = starts.count
+precondition(host.apply())
+spin("the full disk's fallback", timeout: 40) { starts.count == beforeFull + 1 }
+precondition(lines.contains { $0.0 == LaunchLine.meanwhile(LaunchLine.noRoom) } && !lines.contains { $0.0 == LaunchLine.setupRetry }, "the reason showed: \(lines)")
+precondition(host.details(LaunchLine.noRoom).hasPrefix(LaunchLine.noRoom + "\n\na long line of the helper") && !host.details("").contains(NSHomeDirectory()), "Copy details carries the log's end")
+precondition(store.setupFailures(noRoom) == 0 && !store.rejected.contains(noRoom), "a full disk counts nothing against the release")
+probation()
+print("4b. Setup on a full disk: \(Set(lines.map(\.0)).sorted()); the release neither counted nor set aside.")
+
 // 5. Every version fails on this machine (a fault that isn't the payload's): one return to an earlier version, then it
 //    stops on one plain line with its buttons. No endless swapping, no retries behind the buttons, nothing rejected.
 let crashing = UpdateFixture.version("1")
@@ -185,6 +199,7 @@ precondition(host.lastFailureWasEngine)
 try fm.removeItem(at: store.root.appendingPathComponent("current"))
 host.start()
 precondition(!host.lastFailureWasEngine && lines.last?.1 == true, "the launch error shows its buttons and blames nothing")
+precondition(lines.last?.0 == LaunchLine.damaged, "in plain words: \(lines.suffix(1))")
 try store.point("current", to: own)
 // 5c. The machine's fault clears and Try again works: the version left behind in the streak is not rejected.
 try Data(serve.utf8).write(to: store.root.appendingPathComponent(own + "/engine/start"))

@@ -33,6 +33,7 @@ scope.document ??= { activeElement: null, addEventListener() {}, removeEventList
 scope.CSS ??= { escape: (value: string) => value };
 
 const { OrcaPanel } = await import('@elmo/side-pane/OrcaPanel.tsx');
+const { ClosedFold } = await import('../src/PanelPieces.tsx');
 const { LifecycleContext } = await import('../src/lifecycle-context.ts');
 const { ChatLifecycleProvider, useChatLifecycle } = await import('../src/ChatLifecycle.tsx');
 const TabGroupPanel = (await import('@elmo/transcript/orca/components/tab-group/TabGroupPanel.tsx')).default;
@@ -152,6 +153,23 @@ test('the side panel: each workspace has a "hidden" fold with live dots; a click
   click(rows[0]);
   rightClick(rows[2], 7, 9);
   assert.deepEqual(calls, ['show:codex_busy', 'menu:codex_alone:hidden:7,9:blocked']);
+});
+
+test('the "closed" fold names Orca for Orca\'s own chats only', () => {
+  const tip = (sessionId: string) => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(
+        <LifecycleContext.Provider value={recorder().lifecycle}>
+          <ClosedFold closed={[{ sessionId, title: 'Shut', agent: 'codex', model: null, lastActiveAt: NOW, messageCount: null, selectable: true }]}
+            depth={1} now={NOW} depthStyle={() => ({})} renderFold={() => null} caret={null} />
+        </LifecycleContext.Provider>,
+      );
+    });
+    return renderer.root.findByType('button').props.title;
+  };
+  assert.equal(tip('codex_shut'), 'Chats closed in Orca; their history is kept. Click one to reopen it.');
+  assert.equal(tip('someapp~shut'), 'Chats closed; their history is kept. Click one to reopen it.');
 });
 
 test('a pane tab: its x says Hide and calls the host; right-click goes to the host too', () => {

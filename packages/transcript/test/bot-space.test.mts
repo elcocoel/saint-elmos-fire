@@ -2,7 +2,7 @@
 // (packages/transcript/src/orca/store/bot-space.ts through split-model.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EMPTY_SPLIT, newGroupId, openChat, openChatIn, removeTabOf, leafIds, type SplitState } from '../src/orca/store/split-model.ts';
+import { EMPTY_SPLIT, newGroupId, openChat, openChatIn, prune, removeTabOf, leafIds, validSplit, type SplitState } from '../src/orca/store/split-model.ts';
 import { botPaneOf, openBot, syncBotPanes, type BotLookup, type BotOfTab, type BotPaneGroup } from '../src/orca/store/bot-space.ts';
 
 const SCOUT: BotOfTab = { bot: 'scout', home: 'scout-home', open: ['scout-home', 'scout-side'] };
@@ -83,4 +83,26 @@ test("a chat Orca opens for the bot joins its pane, and Home stays first", () =>
 test('without a lookup the panes work as before', () => {
   const state = openChat(openChat(EMPTY_SPLIT, 'scout-home'), 'project-a');
   assert.deepEqual(focused(state).tabOrder, ['scout-home', 'project-a']);
+});
+
+test("a bot's pane that has tabs has one selected, however its tabs came back", () => {
+  const facts = (open: string[]) => new Map([['scout', { ...SCOUT, open }]]);
+  const all = ['scout-home', 'scout-side', 'scout-new'];
+  const shown = syncBotPanes(openChat(EMPTY_SPLIT, 'scout-side', lookup), facts(all));
+
+  // Emptied by a tree that lists none of its chats, and filled by the next one.
+  const emptied = prune(shown, new Set());
+  assert.deepEqual([focused(emptied).tabOrder, focused(emptied).activeTabId], [[], null]);
+  assert.equal(syncBotPanes(emptied, facts([])), emptied, 'an empty pane stays empty');
+  assert.equal(focused(syncBotPanes(emptied, facts(all))).activeTabId, 'scout-side', 'the last one it had');
+  assert.equal(focused(syncBotPanes(emptied, facts(['scout-home', 'scout-new']))).activeTabId, 'scout-home', 'gone: Home');
+  assert.equal(focused(syncBotPanes(emptied, facts(['scout-new']))).activeTabId, 'scout-new', 'no Home: the first');
+
+  // Saved without one, by a build before this.
+  const saved = (group: Partial<BotPaneGroup>) => validSplit(JSON.parse(JSON.stringify({ ...shown,
+    groups: { [shown.focusedGroupId!]: { ...focused(shown), activeTabId: null, recentTabIds: [], ...group } } })))!;
+  assert.equal(focused(syncBotPanes(saved({}), facts(all))).activeTabId, 'scout-home');
+  assert.equal(focused(syncBotPanes(saved({ recentTabIds: ['scout-home', 'scout-new', 'gone'] }), facts(all))).activeTabId, 'scout-new');
+  assert.equal(focused(syncBotPanes(saved({ activeTabId: 'gone' }), facts(all))).activeTabId, 'scout-home');
+  assert.equal(syncBotPanes(shown, facts(all)), shown, 'a pane with one selected is left as it is');
 });

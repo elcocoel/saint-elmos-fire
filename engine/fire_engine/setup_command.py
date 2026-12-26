@@ -158,9 +158,11 @@ def voice_lines(state: dict) -> None:
         say(f"The {label} voice didn't download: {download['error']}")
         say("Chats work in text. The person can try the download again in Fire, under Settings, Voice.")
     elif download["state"] == "coming":
-        say(f"The {label} voice is downloading ({download['percent']}%, {size(state['bytes'])} in all)."
+        doing = {"checking": "being checked", "setting-up": "being set up"}.get(download.get("step"))
+        say((f"The {label} voice has downloaded and is {doing}." if doing and download["percent"] is None else
+             f"The {label} voice is downloading ({download['percent']}%, {size(state['bytes'])} in all).")
             + (" Fire already listens, and speaks with the Light voice until then." if download["talks"]
-               else " Until it is here, chats work in text."))
+               else " Until it is ready, chats work in text."))
         say("It carries on by itself. To look again, run the same command again.")
     else:
         say(f"The {label} voice is ready.")
@@ -180,13 +182,17 @@ def finished(state: dict, already: bool) -> int:
     voice_lines(state)
     say("The person can start a chat in Fire whenever they like.")
     if not already:
-        say("The first time they turn on the microphone, the system asks whether Fire may use it: they press Allow.")
+        say("If the system asks whether Fire may use the microphone, they press Allow.")
     return DONE
 
 
-def unanswered(name: str, why: str, app: str, voice: str) -> int:
-    return stopped(f"{name} didn't connect. {why}".strip(),
-                   f"Next: check that {name} opens and works by itself, then run the same command again:", f"  {command(app, voice)}")
+def unanswered(name: str, found: dict, app: str, voice: str) -> int:
+    """The app didn't connect: Fire's own sentence for why, as setup shows it, and what setup's Copy takes with it. The
+    button that sentence names is this command here."""
+    why = found.get("reason") or f"{name} didn’t connect, and Fire doesn’t know why. Check that {name} opens by itself, then press Try again."
+    why = why.replace("press Try again", "run the same command again")
+    details = [f"  {line}" for line in str(found.get("details") or "").splitlines()]
+    return stopped(why, *(["Details:", *details] if details else []), "The command:", f"  {command(app, voice)}")
 
 
 def step(state: dict, app: str, voice: str) -> int:
@@ -197,7 +203,7 @@ def step(state: dict, app: str, voice: str) -> int:
         return stopped(f"{name} isn't signed in, so Fire can't connect it yet.", f"The person does this: sign in to {name}.{how}",
                        "Fire connects it by itself after that. Run the same command again to see it through:", f"  {command(app, voice)}")
     if found["action"] == "retry":
-        return unanswered(name, "It didn't answer.", app, voice)
+        return unanswered(name, found, app, voice)
     return stopped(f"{name} isn't connected yet: {found.get('reason') or 'it needs a step first.'}",
                    f"The person does that in {name}, then run the same command again:", f"  {command(app, voice)}")
 
@@ -278,9 +284,9 @@ def set_up(app: str, voice: str, deadline: float) -> int:
         if found == "step":
             return step(state, app, voice)
         if found == "failed":
-            return unanswered(name, state["connection"].get("reason") or "", app, voice)
+            return unanswered(name, state["connection"], app, voice)
         if time.monotonic() >= deadline:
-            say(f"{name} is still connecting.")
+            say(f"{name} is still connecting. {state['connection'].get('reason') or ''}".strip())
             return again(app, voice)
         time.sleep(LOOK_S)
         try:

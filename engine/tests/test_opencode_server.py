@@ -747,6 +747,89 @@ class Wire:
             end.transport.abort()
 
 
+# ── a line break of Unicode in the words ──
+
+
+#: What Python's ``str.splitlines`` takes for a line's end and an event stream doesn't: OpenCode sends them as they are.
+IN_TEXT = pytest.mark.parametrize("sign", ["\u2028", "\u2029", "\x85", " "], ids=["U+2028", "U+2029", "U+0085", "space"])
+
+
+def streamed(monkeypatch, pieces):
+    """The events Fire's client reads from a server that sends its stream in these pieces, each on its own."""
+    monkeypatch.syspath_prepend(str(LIBRARY_DIR / APP))
+    from native import Native, NativeError
+
+    async def answer(reader, writer):
+        await reader.readuntil(b"\r\n\r\n")
+        writer.get_extra_info("socket").setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n")
+        for piece in pieces:
+            await writer.drain()
+            await asyncio.sleep(0.002)
+            writer.write(piece)
+        await writer.drain()
+        writer.close()
+
+    async def script():
+        async with await asyncio.start_server(answer, "127.0.0.1", 0) as server:
+            client, heard = Native(f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}", "scratch"), []
+            with contextlib.suppress(NativeError):
+                async for event in client.events():
+                    heard.append(event)
+            return heard
+    assert (heard := asyncio.run(asyncio.wait_for(script(), 30)))[0] is None
+    return heard[1:]
+
+
+def an_event(words):
+    return {"type": "session.text.delta", "data": {"delta": words}}
+
+
+@IN_TEXT
+@pytest.mark.parametrize("end", ["\n", "\r\n", "\r"], ids=["LF", "CRLF", "CR"])
+def test_an_event_with_a_line_break_of_unicode_in_it_arrives_as_it_was_sent_wherever_the_network_cuts_it(monkeypatch, sign, end):
+    event = an_event(f"One{sign}two, caf\u00e9.")
+    sent = f"event: message{end}data: {json.dumps(event, ensure_ascii=False)}{end}{end}".encode()
+    pieces = [piece for at in range(1, len(sent)) for piece in (sent[:at], sent[at:])]
+    assert streamed(monkeypatch, [sent, *pieces]) == [event] * len(sent)
+
+
+@pytest.mark.parametrize("end", ["\n", "\r\n", "\r"], ids=["LF", "CRLF", "CR"])
+def test_the_stream_is_read_by_the_rules_of_event_streams(monkeypatch, end):
+    """A comment and other fields say nothing, an event's data can be on several lines, and one cut off at the end is none."""
+    first, second = an_event("One"), an_event("Two")
+    lines = [": still here", "", "id: 1", "retry: 10", 'data: {"type": "session.text.delta",', 'data:"data": {"delta": "One"}}', "",
+             "data: not JSON", "", f"data:{json.dumps(second)}", "", f"data: {json.dumps(first)}"]
+    sent = "\ufeff".encode() + end.join(lines).encode()
+    assert streamed(monkeypatch, [sent]) == streamed(monkeypatch, [bytes([byte]) for byte in sent]) == [first, second]
+
+
+@pytest.mark.skipif(bool(opencode_worlds.REAL), reason="the made-up model doesn't write them")
+@IN_TEXT
+def test_a_chat_shows_the_words_and_the_output_that_have_one_in_them(world, sign):
+    """The recorded server, writing its JSON as the real one does: such a character as itself, not as an escape."""
+    fake, recording = Path(__file__).parent / "fake_apps" / "recorded_opencode.py", opencode_worlds.RECORDINGS / f"{world.version}.json"
+    said = json.loads(recording.read_text(encoding="utf-8"))
+    changed = json.dumps(said["turns"], ensure_ascii=False).replace("is a short answer.", f"is{sign}a short answer.").replace("second.md", f"second{sign}md")
+    here, raw = world.root / "said.json", world.root / "raw.py"
+    here.write_text(json.dumps({**said, "turns": json.loads(changed)}), encoding="utf-8")
+    raw.write_text(f"import functools, json, runpy, sys\nsys.path.insert(0, {str(fake.parent)!r})\n"
+                   f"json.dumps = functools.partial(json.dumps, ensure_ascii=False)\nrunpy.run_path({str(fake)!r}, run_name='__main__')\n")
+    program = world.program.read_text(encoding="utf-8")
+    assert str(fake) in program and str(recording) in program
+    world.program.write_text(program.replace(str(fake), str(raw)).replace(str(recording), str(here)), encoding="utf-8")
+
+    async def script():
+        await world.fire()
+        play = await world.new()
+        answer, _ = await play.turn("Hello")
+        ran, _ = await play.turn("WAVE2_A_COMMAND_OUTPUT")
+        [call] = [row for row in ran if row["body"]["kind"] == "tool-call"]
+        return text(answer), call["body"]["state"], await play.chats.home_tool_detail(play.chat, call["itemId"])
+    answer = run(world, script)
+    assert answer == (f"Here is{sign}a short answer.", "completed", {"text": f"first.md\nsecond{sign}md\nthird.md", "partial": False})
+
+
 # ── a chat made over ACP ──
 
 

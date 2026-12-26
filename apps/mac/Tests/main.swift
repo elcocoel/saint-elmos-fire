@@ -30,7 +30,7 @@ do {
         throw POSIXError(.EADDRINUSE)
     }
     preconditionFailure("Must keep a busy saved port")
-} catch AccountPort.Failure.busy(let number) { precondition(number == selected.number) }
+} catch AccountPort.Failure.busy {}
 // The engine a forced quit left still holds it for a moment: waited for.
 var tries = 0
 let reopened = try AccountPort.reserve(in: folder) { _ in

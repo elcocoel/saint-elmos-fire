@@ -14,10 +14,13 @@ from pathlib import Path
 import pytest
 
 from boxes_fakes import FakeServer, make_venv, tiny_recipe
-from fire_engine import desktop_vcrt
-from fire_engine.boxes import receipts, runner, steps
+from fire_engine import desktop_vcrt, editions
+from fire_engine.boxes import receipts, runner, said, steps
 from fire_engine.boxes import recipes as rc
 from fire_engine.boxes.layout import Layout
+
+#: What a sentence calls the box here: its label, or alpha's own word for it (the public export runs as alpha).
+SAID = editions.box_name("kitten", "Tiny")
 
 
 def ok_check(*_args) -> dict:
@@ -159,12 +162,13 @@ def test_a_failed_self_check_keeps_the_box_missing_not_ready_on_its_old_receipt(
     assert mgr.wait_idle(5)
     (row,) = mgr.list()
     assert row == {"id": "kitten", "state": "failed", "bytesDone": 8000, "bytesTotal": 8000,
-                   "error": "Tiny's self-check failed after the rebuild: it spoke 0.00 s"}
+                   "error": said.CHECK.format(name="Tiny"), "errorDetails": row["errorDetails"], "errorShort": "Downloaded, but it didn’t work."}
+    assert "Tiny's self-check failed after the rebuild: it spoke 0.00 s" in row["errorDetails"]
     assert steps.venv_state(new, "kitten") == "ours"  # a finished venv is kept for the next try
     # Unchanged recipe digest, old receipt, a new interpreter: still not ready, and it says why.
     assert receipts.read(new, "kitten") == before and before["recipe"] == recipe.digest
     assert receipts.status(new, recipe) == receipts.Status(
-        "missing", "Tiny isn't set up again after the update: Download · 0 MB.")
+        "missing", f"{SAID} isn't set up again after the update: Download · 0 MB.")
     assert receipts.status(old, recipe).state == "ready"  # the release before: its own venv, its receipt, untouched
     # The next start checks it again, on the venv already there (no rebuild), and it comes back.
     updated["uv"].calls.clear()
@@ -185,7 +189,7 @@ def test_a_shared_venv_with_one_good_and_one_failing_box(tmp_path, monkeypatch):
     assert sorted(mgr.restore_venvs()) == ["unified", "whisper"]
     assert mgr.wait_idle(5)
     assert uv.verbs() == ["venv", "pip sync"]  # built once, by whichever ran first
-    assert sorted(checks.seen) == ["unified", "whisper"]
+    assert sorted(checks.seen) == ["unified", "unified", "whisper"]  # the failing one once more by itself
     assert {r["id"]: r["state"] for r in mgr.list()} == {"unified": "failed", "whisper": "ready"}
     assert receipts.status(new, whisper).state == "ready" and receipts.status(new, unified).state == "missing"
     assert steps.venv_state(new, "asr-latest") == "ours"  # whisper speaks on it
@@ -278,7 +282,8 @@ def test_a_folder_that_appears_before_the_job_runs_is_never_taken(updated):
         target = protected(new.venvs["kitten"])  # someone's, between the queue and the job
     assert mgr.wait_idle(5)
     (row,) = mgr.list()
-    assert row["state"] == "failed" and "is already on this machine; left as it is" in row["error"]
+    assert row["state"] == "failed" and row["error"] == said.IN_THE_WAY.format(name="Tiny")
+    assert "is already on this machine; left as it is" in row["errorDetails"]
     assert updated["uv"].calls == [] and sorted(p.name for p in target.iterdir()) == ["keep.txt"]
     assert receipts.status(new, updated["recipe"]).state == "missing"
 
@@ -291,7 +296,8 @@ def test_a_failed_build_removes_only_the_folder_it_made_and_is_tried_again(updat
     assert mgr.restore_venvs() == ["kitten"]
     assert mgr.wait_idle(5)
     (row,) = mgr.list()
-    assert row["state"] == "failed" and "no cached wheel for onnxruntime" in row["error"]
+    assert row["state"] == "failed" and row["error"] == said.SETUP.format(name="Tiny")
+    assert "no cached wheel for onnxruntime" in row["errorDetails"]
     assert not os.path.lexists(new.venvs["kitten"])  # gone, not a venv that would look ready
     assert receipts.status(new, recipe).state == "missing" and receipts.read(new, "kitten") == before
     assert not receipts.resync_failed(new, "kitten")  # resync_stale's own once-per-lock mark is not this one's
@@ -342,7 +348,8 @@ def test_a_folder_whose_identity_cant_be_read_is_never_removed(updated, monkeypa
     again = downloads(updated)
     assert again.restore_venvs() == ["kitten"] and again.wait_idle(5)
     (row,) = again.list()
-    assert row["state"] == "failed" and "is already on this machine; left as it is" in row["error"]
+    assert row["state"] == "failed" and row["error"] == said.IN_THE_WAY.format(name="Tiny")
+    assert "is already on this machine; left as it is" in row["errorDetails"]
     assert receipts.status(updated["new"], updated["recipe"]).state == "missing"
 
 
@@ -385,11 +392,11 @@ def test_a_restore_cancelled_before_it_runs_says_so(updated):
     mgr = downloads(updated)
     with mgr._lock:
         assert mgr.restore_venvs() == ["kitten"]
-        assert receipts.status(new, recipe).reason == "Tiny is setting up again after the update."
+        assert receipts.status(new, recipe).reason == f"{SAID} is setting up again after the update."
         assert mgr.cancel("kitten") is True
     assert mgr.wait_idle(5) and updated["uv"].calls == []
     assert receipts.status(new, recipe) == receipts.Status(
-        "missing", "Tiny isn't set up again after the update: Download · 0 MB.")
+        "missing", f"{SAID} isn't set up again after the update: Download · 0 MB.")
     assert mgr.restore_venvs() == ["kitten"] and mgr.wait_idle(5)  # the next start brings it back
     assert receipts.status(new, recipe).state == "ready"
 
@@ -464,5 +471,6 @@ def test_a_plain_folder_put_in_place_of_a_half_made_one_is_never_removed(updated
     assert sorted(p.name for p in target.iterdir()) == ["keep.txt"]  # the user's folder, as it was
     assert updated["uv"].calls == []
     (row,) = mgr.list()
-    assert row["state"] == "failed" and "is already on this machine; left as it is" in row["error"]
+    assert row["state"] == "failed" and row["error"] == said.IN_THE_WAY.format(name="Tiny")
+    assert "is already on this machine; left as it is" in row["errorDetails"]
     assert receipts.status(updated["new"], updated["recipe"]).state == "missing"

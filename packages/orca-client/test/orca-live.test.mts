@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { applyLiveChildFrame, applyLiveFrame, attentionObservation, liveChat, liveConnection, liveTree, type LiveStatuses } from '../src/orca-live.ts';
-import { liveCrewRows, managerOf, mergeLiveCrew } from '../src/crew.ts';
+import { crewLine, liveCrewRows, managerOf, mergeLiveCrew, type CrewSnapshot } from '../src/crew.ts';
 import type { OrcaTree, TreeChat } from '../src/orca-tree.ts';
 
 const row = (over: Partial<TreeChat> = {}): TreeChat => ({
@@ -133,4 +133,11 @@ test("Orca's connection: up from a status snapshot, down from a closed or failed
   assert.equal(liveConnection(false, { type: 'status', replace: false, sessions: {} }), false);
   assert.equal(liveConnection(false, { type: 'status', replace: true, sessions: {} }), true);
   assert.equal(liveConnection(true, { type: 'runtime', runtimeId: 'second', restarted: true }), false);
+});
+
+test("a crew's words name Orca for Orca's own chats only", () => {
+  const lead = (sessionId: string) => ({ role: 'manager', sections: { managedBy: [], talkingWith: [], managing: [
+    { partyKey: sessionId, role: 'worker', label: 'Count', agentKind: 'codex', status: 'idle', source: 'home', openTarget: { kind: 'chat', sessionId } }] } }) as unknown as CrewSnapshot;
+  assert.equal(crewLine(lead('codex_w1'), () => null), 'Coordinator · 1 worker · from Orca');
+  assert.equal(crewLine(lead('someapp~w1'), () => null), 'Coordinator · 1 worker');
 });

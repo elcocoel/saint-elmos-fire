@@ -26,6 +26,10 @@ export type PlainVoice = Readonly<{ id: string; label: string; detail: string; m
 
 const installed = (answer: ChooserAnswer, part: VoiceChoice) => !!answer.options.find((option) => option.id === part.box)?.installed;
 
+/** This machine hasn't the memory for a voice (the engine's `canRun`: editions.runs): its card is greyed and says so
+ *  (VOICE_COPY.cantRun), in setup and in Voice settings alike. One that is here already is offered as any other. */
+export const tooBig = (part: VoiceChoice | undefined, here: boolean): boolean => part?.canRun === false && !here;
+
 /** The computer's language as the chooser lists it. */
 export function ownLanguage(answer: ChooserAnswer): ChooserLanguage | undefined {
   return answer.languages.find((row) => row.code === answer.choice.language) ?? answer.languages.find((row) => row.mac)
@@ -117,7 +121,7 @@ export function usePlainVoice({ open, base, plan, pipeline, memoryGb, fetcher }:
   const answerOf = (voice: string | null, addOn = ticked) => (voice && answers?.get(keyOf(voice, addOn))) || null;
   const answer = answerOf(picked);
   const rows: PlainVoice[] = !answers ? [] : voices.map((part) => {
-    const blocked = part.canRun === false && !!base && !installed(base, part);
+    const blocked = !!base && tooBig(part, installed(base, part));
     const its = answerOf(part.id);
     return { id: part.id, label: part.label, blocked, memory: its ? VOICE_COPY.memory(gb(its.choice.peakGb)) : undefined, detail: blocked || !its ? VOICE_COPY.cantRun : detailOf(its) };
   });

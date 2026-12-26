@@ -572,3 +572,19 @@ def test_a_chat_left_open_after_disconnect_writes_one_line_in_the_log_not_one_a_
     run(scenario())
     said = [r for r in caplog.records if "history read" in r.getMessage()]
     assert len(said) == 1 and not said[0].exc_info, [r.getMessage() for r in said]
+
+
+def test_words_for_a_chat_whose_app_was_disconnected_come_back_as_not_sent(tmp_path):
+    """The chat stays on screen after Disconnect. What is written there was lost: the refusal escaped as an exception
+    and ended the voice connection the words came in on, so no page ever heard they were not sent."""
+    async def scenario():
+        async with fixture_door(tmp_path) as (_client, lane, fixture, homes, orca):
+            await lane.select(HISTORY)
+            homes.connected = lambda _home: None
+            for origin in ("typed", "voice"):
+                receipt = await lane.submit("are you still there", origin=origin)
+                assert not receipt.ok and receipt.worded and receipt.error == homes.away("fx")
+            assert "are you still there" not in fixture.prompts
+            _orca_free(orca)
+
+    run(scenario())

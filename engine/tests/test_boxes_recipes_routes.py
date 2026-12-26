@@ -100,7 +100,7 @@ def test_the_routes_start_list_and_cancel_a_download(client):
     assert started["bytesTotal"] == 8000
     assert manager.wait_idle(5)
     assert c.get("/api/voice-boxes/downloads").json() == [
-        {"id": "kitten", "label": "Tiny", "kind": "voice", "group": "small", "state": "ready", "bytesDone": 8000,
+        {"id": "kitten", "label": editions.box_name("kitten", "Tiny"), "kind": "voice", "group": "small", "state": "ready", "bytesDone": 8000,
          "bytesTotal": 8000}]
     assert c.post("/api/voice-boxes/kitten/download", headers=ORIGIN).json()["state"] == "ready"
     assert c.post("/api/voice-boxes/kitten/cancel", headers=ORIGIN).json() == {"id": "kitten", "cancelled": False}

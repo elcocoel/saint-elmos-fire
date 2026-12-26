@@ -5,6 +5,7 @@ reply, an old chat whole, effort, the app's own titles and its "/" commands. A s
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import os
 import time
@@ -546,6 +547,77 @@ def test_a_new_chat_starts_at_the_effort_it_was_given(root, model, effort, sent)
     assert [(m["params"]["configId"], m["params"]["value"]) for m in log if m.get("method") == "session/set_config_option"] == sent
 
 
+@pytest.mark.parametrize("asked, starts", [("gone", "m-deep"), ("other", None)])
+def test_a_new_chat_follows_the_app_to_its_new_default_model(root, asked, starts):  # noqa: F811
+    """Another provider was chosen in the app: New chat still has the default it knew, which the app hasn't any more. A model
+    the user picked themselves is never replaced."""
+    kept = root / "state" / "opencode" / "models.json"
+    kept.parent.mkdir(parents=True)
+    kept.write_text(json.dumps({"models": [{"id": "gone", "name": "Gone"}, {"id": "other", "name": "Other"}],
+                                "how": ["config", "model"], "current": "gone", "settings": []}))
+
+    async def play(chats, _chat, homes):
+        async def new():
+            return (await Layers(homes).start(f"opencode~{root / 'work'}", "opencode", model=asked, effort=None))["sessionId"]
+        if starts:
+            assert (await chats.chat_options(await new()))["models"][0]["id"] == starts
+        else:
+            with pytest.raises(OrcaCallError, match="is not one of this app's models"):
+                await new()
+
+    _talk(root, "opencode", {"new": [{"result": {"sessionId": "{session}", **_options("m-deep", "low")}}]}, play, own_chat=False)
+
+
+def test_an_old_chat_on_another_provider_keeps_its_models_and_new_chats_keep_theirs(root):  # noqa: F811
+    """Goose lists the models of a chat's provider. Opening a chat of a provider used before made its models the ones New chat
+    offers, and a chat's menu offered models its provider hasn't."""
+    def of(provider, model, *more):
+        return {"configOptions": [*_provider(provider), {"id": "model", "name": "Model", "category": "model", "type": "select",
+                                  "currentValue": model, "options": [{"value": m, "name": m} for m in (model, *more)]}]}
+    listed = {"sessions": [{"sessionId": "old", "title": "An old one", "cwd": "{cwd}", "updatedAt": "2026-12-01T00:00:00Z"}]}
+    script = {"new": [{"result": {"sessionId": "{session}", **of("openai", "big", "small")}}], "list": listed,
+              "load": [words("Before.", "u1", "user_message_chunk"), words("Yes."), {"result": of("ollama", "local", "tiny")}]}
+
+    async def play(chats, chat, homes):
+        layers, place = Layers(homes), f"goose~{root / 'work'}"
+        row = await _until(lambda: next((s for s in homes.connected("goose").link.sessions.values() if s["title"] == "An old one"), None),
+                           10, "the old chat")
+        old = f"goose~{row['resource'].removeprefix('ahp-session:/')}"
+        await _done(chats, old)
+        view = await chats.chat_options(old)
+        assert (view["model"], [m["id"] for m in view["models"]]) == ("local", ["local", "tiny"])
+        assert not any(m["isDefault"] for m in view["models"]) and "pinsDefault" not in view
+        assert [m["id"] for m in (await layers.models(place, "goose"))["models"]] == ["big", "small"]
+        view = await chats.chat_options(chat)
+        assert (view["model"], [m["id"] for m in view["models"]]) == ("big", ["big", "small"])
+        await chats.set_chat_option(old, "model", "tiny")
+        with pytest.raises(Exception):
+            await chats.set_chat_option(old, "model", "small")
+
+    log = _talk(root, "goose", script, play)
+    assert [m["params"]["value"] for m in log if m.get("method") == "session/set_config_option"] == ["tiny"]
+
+
+def test_a_sub_agent_read_in_an_old_chat_is_as_old_as_that_chat(root):  # noqa: F811
+    """Its row said "now" after every start of Fire, above the chats the user had just used."""
+    when = "2026-12-01T00:00:00Z"
+    listed = {"sessions": [{"sessionId": "old", "title": "An old one", "cwd": "{cwd}", "updatedAt": when, "_meta": {"lastMessageAt": when}}]}
+    script = {"list": listed, "load": [
+        words("Ask a helper.", "u1", "user_message_chunk"),
+        call("t1", "completed", "tool_call", title="delegate", rawInput={"instructions": "Count the notes"}, _meta={"goose": {"subagentSessionId": "helper"}}),
+        words("Three."), {"result": {}}]}
+
+    async def play(chats, _chat, homes):
+        sessions = homes.connected("goose").link.sessions
+        titled = lambda title: next((s for s in sessions.values() if s["title"] == title), None)  # noqa: E731
+        old = await _until(lambda: titled("An old one"), 10, "the old chat")
+        await _done(chats, f"goose~{old['resource'].removeprefix('ahp-session:/')}")
+        helper = await _until(lambda: titled("Count the notes"), 10, "its helper")
+        assert helper["modifiedAt"][:10] == titled("An old one")["modifiedAt"][:10] == "2026-12-01"
+
+    _talk(root, "goose", script, play, own_chat=False)
+
+
 # ── whether it asks first: the permission control ──────────────────────────────────────────────────────────────
 
 RECORDINGS = Path(__file__).parent / "recordings" / "acp"
@@ -771,6 +843,58 @@ def test_an_old_chat_keeps_its_own_times(tmp_path):
     asyncio.run(run())
 
 
+PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+
+
+def test_a_chat_that_went_on_in_the_app_keeps_what_fire_saw_of_it(tmp_path):
+    """Goose tells when each message was said, and plays a picture back. Going on with a Fire chat in goose's terminal took the
+    file, the times and the picture off the turns before."""
+    from fire_engine import acp_home
+
+    told = 1_780_000_000
+
+    def said(text, message, after, kind="agent_message_chunk", **content):
+        update = words(text, message, kind)
+        if content:
+            update["update"]["content"] = content
+        update["update"]["_meta"] = {"goose": {"created": told + after}}
+        return update
+    first = [said("When is it closed?\n\n# /tmp/times.md\n```\nSaturday\n```", "u0", 0, "user_message_chunk"), said("Saturday.", "m0", 4)]
+    more = [said("", "u1", 60, "user_message_chunk", type="image", data=PIXEL, mimeType="image/png"),
+            said("What is this?", "u1", 60, "user_message_chunk"), said("A dot.", "m1", 65)]
+    seen = {"id": "me-1", "startedAt": "2026-05-28T20:26:39.000+00:00", "duration": 4_500, "message": {
+        "text": "When is it closed?", "attachments": [{"type": "resource", "uri": "file:///tmp/times.md", "label": "times.md", "displayKind": "document"}]},
+        "responseParts": [{"kind": "markdown", "id": "a", "content": "Saturday."}], "state": "complete"}
+
+    class App:
+        capabilities, steers = {"loadSession": True}, False
+
+        async def call(self, _method, params, **_kwargs):
+            for update in (*first, *more):
+                self.on_update({"sessionId": params["sessionId"], **update})
+            return {}
+
+    async def run():
+        host = acp_home.AcpHost(token="t", server_info={}, profile={})
+        home = acp_home.AcpHome(host, App(), "goose", tmp_path / "sessions.json")
+        read = {}
+        for name, turns in (("fires", [seen]), ("gooses", None), ("another", [{**seen, "message": {"text": "Something else"}}])):
+            home.add(chat := acp_home.Chat(name, name, tmp_path, "Old"), turns=turns)
+            await home.load(chat)
+            read[name] = host.states[chat.channel]["turns"]
+        times = [("2026-05-28T20:26:40.000+00:00", 4000), ("2026-05-28T20:27:40.000+00:00", 5000)]
+        for name, turns in read.items():
+            [picture] = turns[1]["message"]["attachments"]
+            assert (turns[1]["message"]["text"], picture["displayKind"]) == ("What is this?", "image")
+            assert Path(acp_home._uri_path(picture["uri"])).read_bytes() == base64.b64decode(PIXEL)
+            assert home._readable(acp_home._uri_path(picture["uri"]))
+            assert [(turn["startedAt"], turn["duration"]) for turn in turns][name == "fires":] == times[name == "fires":]
+        assert read["fires"][0] == seen
+        assert len(read["fires"]) == len(read["gooses"]) == len(read["another"]) == 2 and read["another"][0]["id"] != "me-1"
+
+    asyncio.run(run())
+
+
 def test_a_chat_says_when_it_was_used_after_fire_starts_again(tmp_path):
     from fire_engine import acp_home
 
@@ -843,6 +967,19 @@ def test_an_app_without_a_method_of_its_own_is_not_said_to_have_it(root):  # noq
     assert len(asked) == len(OWN) and all(message["params"] == {} for message in asked), "asked for, and nothing done"
 
 
+def test_an_app_is_asked_for_its_methods_once_for_each_version(root):  # noqa: F811
+    """Each ask leaves an error in Goose's log, and its /doctor told the user of a mismatch between it and Fire after every start."""
+    def asked(version, own=OWN):
+        async def play(_chats, _chat, homes):
+            assert homes.allows("goose", "steer") is (STEER in own)
+        (root / "heard.jsonl").unlink(missing_ok=True)
+        log = _talk(root, "goose", {"own": own, "initialize": {"protocolVersion": 1, "agentCapabilities": {"loadSession": True, "sessionCapabilities": {"list": {}}},
+                                                               "agentInfo": {"name": "goose", "version": version}}}, play, own_chat=False)
+        return len([message for message in log if message.get("method") in OWN])
+    older = {method: HAS for method in OWN if method != STEER}
+    assert [asked("1.64.0", older), asked("1.64.0", older), asked("1.65.0"), asked("1.65.0")] == [len(OWN), 0, len(OWN), 0]
+
+
 @pytest.mark.parametrize("read", [True, False])
 def test_words_show_where_the_app_reads_them_and_wait_when_the_turn_ends_first(root, read):  # noqa: F811
     played_back = {"update": {"sessionUpdate": "user_message_chunk", "messageId": "steer_1", "content": {"type": "text", "text": "also this"}}}
@@ -881,6 +1018,92 @@ def test_a_tool_named_beside_the_call_is_the_kind_it_is_and_an_approval_that_say
         assert ("diff", "/w/a.md") in shape(await _done(chats, chat))
 
     _talk(root, "goose", {"prompts": prompts}, play)
+
+
+def test_a_command_the_app_cuts_in_its_title_is_shown_whole_to_whoever_allows_it(root):  # noqa: F811
+    whole = "echo 'a long line that says nothing at all' && rm -rf ./everything"
+    cut = {"title": "shell \u00b7 echo 'a long line that says noth...\u2026", "rawInput": {"command": whole}}
+    prompts = {"RUN": [call("t", "pending", "tool_call", _meta={"goose": {"toolCall": {"toolName": "shell"}}}, **cut),
+                       {"ask": "session/request_permission", "params": {"sessionId": "{session}", "options": [
+                           {"optionId": name, "name": name, "kind": name} for name in ("allow_once", "reject_once")],
+                           "toolCall": {"toolCallId": "t", "kind": "other", **cut}}},
+                       call("t", "completed", content=printed("done")), END]}
+
+    async def play(chats, chat, _homes):
+        assert (await chats.send(chat, "RUN")).ok
+        item = await _item(chats, chat, lambda body: body["kind"] == "approval", "the approval")
+        assert item["body"]["title"] == whole
+        await chats.respond_approval(chat, item["itemId"], item["revision"], "allow_once")
+        assert [body["input"] for body in bodies(await _done(chats, chat)) if body["kind"] == "tool-call"] == [whole]
+
+    _talk(root, "goose", {"prompts": prompts}, play)
+
+
+def test_a_chat_works_from_the_moment_its_message_is_sent_though_the_app_says_nothing_yet(root):  # noqa: F811
+    """A model on the user's own machine can read for half a minute before its first word."""
+    prompts = {"QUIET": [{"wait": STEER, "reply": {}}, words("At last."), END]}
+
+    async def play(chats, chat, homes):
+        assert (await chats.send(chat, "QUIET")).ok
+        await _until(lambda: _listed(homes, "goose", chat).get("state") == "working", 5, "the list says it works")
+
+    _talk(root, "goose", {"prompts": prompts}, play)
+
+
+def _provider(value="openai"):
+    return [{"id": "provider", "name": "Provider", "type": "select", "currentValue": value,
+             "options": [{"value": "goose", "name": "Default"}, {"value": value, "name": value}]}]
+
+
+def test_an_app_whose_account_was_put_right_after_a_failed_turn_reads_it_again(root):  # noqa: F811
+    """Goose keeps the key it read when it started: corrected in goose itself, the next message must go with the new one."""
+    prompts = {"FIRST": [words("Ran into this error: 401"), {"error": {"code": -32000, "message": "Authentication required"}}],
+               "AGAIN": [words("Hello."), END], "MORE": [words("Hello again."), END]}
+
+    async def play(chats, chat, _homes):
+        for turn, message in enumerate(("FIRST", "AGAIN", "MORE"), 1):
+            assert (await chats.send(chat, message)).ok
+            page = await _done(chats, chat, turn)
+            if turn == 1:
+                assert bodies(page)[-1]["text"] == "Check your provider in Goose."
+
+    log = _talk(root, "goose", {"new": [{"result": {"sessionId": "{session}", "configOptions": _provider()}}], "prompts": prompts}, play)
+    asked = [m["method"] for m in log if m.get("method") in ("session/prompt", "session/set_config_option")]
+    assert asked == ["session/prompt", "session/set_config_option", "session/prompt", "session/prompt"]
+    assert next(m for m in log if m.get("method") == "session/set_config_option")["params"] == {
+        "sessionId": "session-1", "configId": "provider", "value": "openai"}
+
+
+def test_an_app_that_says_what_is_wrong_beside_its_error_is_heard(root):  # noqa: F811
+    """Goose answers "Internal error" and keeps the reason in the error's data."""
+    def internal(reason):
+        return {"error": {"code": -32603, "message": "Internal error", "data": reason}}
+
+    async def play(chats, chat, _homes):
+        assert (await chats.send(chat, "TURN")).ok
+        assert bodies(await _done(chats, chat))[-1]["text"] == "Error getting agent reply: Unknown provider: nonesuch"
+
+    _talk(root, "goose", {"prompts": {"TURN": [internal("Error getting agent reply: Unknown provider: nonesuch")]}}, play)
+
+    async def none(_chats, _chat, homes):
+        layers, place = Layers(homes), f"goose~{root / 'work'}"
+        with pytest.raises(Exception) as refused:
+            await layers.start(place, (await layers.agents(place))[0], model=None, effort=None)
+        assert "Choose a provider in Goose." in str(refused.value)
+
+    _talk(root, "goose", {"new": [internal("Failed to resolve provider and model: Configuration value not found: GOOSE_PROVIDER")]},
+          none, own_chat=False)
+
+
+def test_a_chat_keeps_its_first_words_while_the_app_has_only_a_placeholder_for_it(root):  # noqa: F811
+    named = {"update": {"sessionUpdate": "session_info_update", "title": "New Chat"}}
+
+    async def play(chats, chat, homes):
+        assert (await chats.send(chat, "TITLE the till")).ok
+        await _done(chats, chat)
+        assert _listed(homes, "goose", chat)["title"] == "TITLE the till"
+
+    _talk(root, "goose", {"prompts": {"TITLE": [named, words("Yes."), END]}}, play)
 
 
 def test_settings_the_row_leaves_out_or_names_and_one_level_of_effort():

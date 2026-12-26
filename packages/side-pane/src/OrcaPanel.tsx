@@ -771,8 +771,7 @@ export function OrcaPanel({
 }) {
   const filterField = useRef<HTMLInputElement>(null);
   useEffect(() => { if (filterAsked) filterField.current?.focus(); }, [filterAsked]);
-  const [filterQuery, setQuery] = useState('');
-  const query = projectNavigation ? '' : filterQuery;
+  const [query, setQuery] = useState('');
   // Per-app memory: the folds (sections, workspaces opened or closed by hand, "earlier") are kept per app
   // on the rail and come back when it is picked again, and after a reload (panel-folds.ts).
   const home = usePickedHome();

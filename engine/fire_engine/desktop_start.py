@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .desktop_bootstrap import bootstrap, environment
+from .desktop_bootstrap import environment, setup
 
 
 def main():
@@ -16,9 +16,8 @@ def main():
         raise ValueError("Invalid saved account port")
     if not (Path(env["FIRE_WEB_DIST"]) / "index.html").is_file():
         raise ValueError("Fire’s page is missing from the payload")
-    try:
-        python = bootstrap(engine, env)
-    except subprocess.CalledProcessError:
+    python = setup(engine, env)
+    if python is None:
         return 78
     cmd = [str(python), "-m", "fire_engine", *sys.argv[1:]]
     # Shells key the end of setup on this exact line; the plain one after it, in the same write, is what the splash keeps.

@@ -5,7 +5,8 @@
 """One file, downloaded the way Orca's ModelManager downloads a speech model.
 
 * HTTPS only, redirects followed by hand (at most 5, each HTTPS), every retry from the pinned URL (signed CDN redirects
-  expire), an idle timeout of 120 s without network activity.
+  expire), an idle timeout of 120 s without network activity; 30 s once the file is coming in (Fire's own: a line that
+  went away in the middle is noticed, and the next request carries on from the same byte).
 * Resume with ``Range: bytes=<offset>-``. A 206 counts only if its Content-Range starts at the offset (else the part is
   discarded: appending unverified ranges could silently corrupt the model); a 200 overwrites the part; a 416 deletes it.
 * Retries: 1, 2, 4 s; at most 4 attempts in a row without progress, 4,096 requests in all; a Retry-After longer than
@@ -31,9 +32,12 @@ from pathlib import Path
 from typing import Protocol
 from urllib.parse import urljoin, urlsplit
 
+from fire_engine.boxes.said import Dropped, WebPage, WrongFile
 from fire_engine.desktop_platform import download_tls_context
 
 DOWNLOAD_IDLE_TIMEOUT_S = 120
+# A file that was coming in and says nothing for this long has lost its line.
+DOWNLOAD_STALL_TIMEOUT_S = 30
 # Range-resume tolerates proxies that cut long CDN transfers.
 DOWNLOAD_RETRY_DELAYS_S = (1, 2, 4)
 # Count consecutive stalls; progressing retries remain subject to the absolute request ceiling.
@@ -77,12 +81,22 @@ class Aborted(Exception):
     pass
 
 
-class IntegrityError(Exception):
-    pass
+class IntegrityError(WrongFile):
+    def __init__(self, message: str, *, url: str = "") -> None:
+        super().__init__(message)
+        self.host = urlsplit(url).hostname
 
 
-class TooLong(DownloadError):
+class TooLong(DownloadError, WrongFile):
     """More came than the file has bytes: another file, or a server that never ends."""
+
+
+class EndedEarly(DownloadError, Dropped):
+    """The server or the network closed the answer before the file's end, and asking for the rest brought nothing."""
+
+
+class PageInstead(DownloadError, WebPage):
+    """A web page where the file should be: a network's sign-in page."""
 
 
 class Abort:
@@ -154,7 +168,10 @@ def open_https(url: str, headers: dict, *, timeout: float = DOWNLOAD_IDLE_TIMEOU
                                        context=download_tls_context())
     path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
     conn.request("GET", path, headers={"User-Agent": "fire-voice-boxes", "Accept-Encoding": "identity", **headers})
+    sock = conn.sock  # the connection lets go of it once a "Connection: close" answer is read
     raw = conn.getresponse()
+    if sock is not None:
+        sock.settimeout(min(timeout, DOWNLOAD_STALL_TIMEOUT_S))
     return _HttpResponse(conn, raw, raw.status, {k.lower(): v for k, v in raw.getheaders()})
 
 
@@ -220,7 +237,19 @@ def _unlink(path: Path) -> None:
 # ── one request (speech-model-http-download.ts) ─────────────────────────────────────
 
 
-def download_file(url: str, dest: Path, expected_size: int, *, opener: Opener, abort: Abort,
+def download_file(url: str, dest: Path, expected_size: int, **how) -> None:
+    """One request, with its redirects. A failure carries the server it was at (``host``), for said.py."""
+    try:
+        _download_file(url, dest, expected_size, **how)
+    except Aborted:
+        raise
+    except Exception as err:  # noqa: BLE001 - passed on as it is
+        if getattr(err, "host", None) is None:
+            err.host = urlsplit(url).hostname
+        raise
+
+
+def _download_file(url: str, dest: Path, expected_size: int, *, opener: Opener, abort: Abort,
                   on_progress: Callable[[int], None] | None = None, resume_offset: int = 0,
                   redirect_count: int = 0) -> None:
     if abort.aborted:
@@ -264,6 +293,9 @@ def download_file(url: str, dest: Path, expected_size: int, *, opener: Opener, a
                 _unlink(dest)
             raise DownloadError(f"HTTP {status}", http_status=status,
                                 retry_after_s=parse_retry_after_s(response.headers.get("retry-after")))
+        kind = str(response.headers.get("content-type") or "").lower()
+        if status == 200 and kind.startswith("text/html") and parsed_length != expected_size:
+            raise PageInstead("a web page came instead of the file")
         # 200 ignored Range and restarted at zero; overwrite the partial.
         dest.parent.mkdir(parents=True, exist_ok=True)
         with dest.open("ab" if resumed else "wb") as out:
@@ -274,7 +306,7 @@ def download_file(url: str, dest: Path, expected_size: int, *, opener: Opener, a
                 try:
                     chunk = response.read(CHUNK)
                 except (TimeoutError, socket.timeout) as err:
-                    raise DownloadError(f"Model download timed out after {DOWNLOAD_IDLE_TIMEOUT_S} seconds without "
+                    raise DownloadError(f"Model download timed out after {DOWNLOAD_STALL_TIMEOUT_S} seconds without "
                                         "network activity", retryable=True) from err
                 except (OSError, ValueError, http.client.HTTPException):
                     if abort.aborted:
@@ -329,7 +361,7 @@ def download_file_with_retry(url: str, dest: Path, expected_size: int, *, opener
                 # Range-capping proxies require another segment immediately; progress resets stalls.
                 no_progress = 0
                 continue
-            raise DownloadError(f"Model download response ended at {received} of {total} bytes", retryable=True)
+            raise EndedEarly(f"Model download response ended at {received} of {total} bytes", retryable=True)
         except Aborted:
             raise
         except Exception as err:  # noqa: BLE001 - classified below, as Orca does

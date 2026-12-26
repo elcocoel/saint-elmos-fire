@@ -8,11 +8,12 @@ struct AccountPort {
     var origin: URL { URL(string: "http://127.0.0.1:\(number)")! }
 
     enum Failure: LocalizedError {
-        case busy(Int), exhausted
+        case busy, exhausted
         var errorDescription: String? {
             switch self {
-            case .busy(let port): return "Another app is using Fire’s saved port \(port)."
-            case .exhausted: return "Fire could not find a free port."
+            // apps/desktop/broker.py says the same.
+            case .busy: return "Another program on this computer is using the connection Fire needs. Restart this computer, then open Fire again."
+            case .exhausted: return "Fire found no free connection on this computer. Restart this computer, then open Fire again."
             }
         }
     }
@@ -42,7 +43,7 @@ struct AccountPort {
             while true {
                 do { return try AccountPort(number: number, socket: listenOn(number)) }
                 catch POSIXError.EADDRINUSE {
-                    guard Date() < until else { throw Failure.busy(number) }
+                    guard Date() < until else { throw Failure.busy }
                     Thread.sleep(forTimeInterval: 0.1)
                 }
             }

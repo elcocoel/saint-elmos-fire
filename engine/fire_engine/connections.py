@@ -26,6 +26,7 @@ import asyncio
 import functools
 import json
 import logging
+import mmap
 import os
 import re
 import shutil
@@ -366,15 +367,40 @@ def _find_folders(spec, hint):
 _HINTS = {"stamp": _find_stamp, "sidecar": _find_sidecar, "folders": _find_folders}
 
 
+@functools.lru_cache(maxsize=32)
+def _holds(path, words, _size, _changed):
+    """Whether this file holds these words (read once, until the file changes)."""
+    try:
+        with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            return data.find(words.encode()) >= 0
+    except (OSError, ValueError):
+        return False
+
+
+def _another(spec, program):
+    """A program with the agent's name that isn't the agent, told without running it: the agent's own desktop app (a
+    Linux package links the app itself as /usr/bin/<name>), or another vendor's program (the row's ``notA``)."""
+    path = Path(program).resolve()
+    if spec["app"] and (path.parent / "resources/app.asar").is_file():
+        return True
+    if not (words := spec.get("notA")):
+        return False
+    try:
+        now = path.stat()
+    except OSError:
+        return False
+    return _holds(str(path), words, now.st_size, now.st_mtime_ns)
+
+
 def find_agent(agent_id: str) -> str | None:
     """Find an ACP agent's program from its row in the table: the names on the user's own PATH first (login shell,
     version managers, npm prefixes, WinGet: ``_which``), then the places its row names."""
     spec = acp_agents.row(agent_id)
     for name in spec["programs"]:
-        if program := _which(name):
+        if (program := _which(name)) and not _another(spec, program):
             return program
     for hint in spec["find"]:
-        if found := _HINTS[hint["kind"]](spec, hint):
+        if (found := _HINTS[hint["kind"]](spec, hint)) and not _another(spec, found):
             return found
     return None
 
@@ -398,7 +424,7 @@ def bridge_suggestions(homes: list[dict]) -> list[dict]:
             for key, spec in acp_agents.rows().items()
             if spec["bundles"] and key not in listed and acp_agents.shown(key)
             and (any((folder / bundle).is_dir() for folder in APP_DIRS for bundle in spec["bundles"])
-                 or _which(spec["programs"][0]))]
+                 or ((program := _which(spec["programs"][0])) and not _another(spec, program)))]
 
 
 @dataclass(frozen=True)

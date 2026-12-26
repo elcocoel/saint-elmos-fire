@@ -102,6 +102,39 @@ def kill_tree(proc):
         os.killpg(proc.pid, signal.SIGKILL)
 
 
+def kill_session(proc):
+    """End a child started with ``group_options(session=True)`` and everything it started, workers in groups of their own
+    included (``kill_tree`` ends its own group alone on POSIX)."""
+    if os.name == "nt":
+        kill_tree(proc)
+        return
+    import contextlib
+    import signal
+    for _ in range(5):  # again while something of it was still starting
+        with contextlib.suppress(OSError):  # it is going already
+            kill_tree(proc)
+        left = [pid for pid in _pids() if pid != proc.pid and _session(pid) == proc.pid]
+        if not left:
+            return
+        for pid in left:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.kill(pid, signal.SIGKILL)
+
+
+def _pids():
+    if os.path.isdir("/proc/self"):
+        return [int(name) for name in os.listdir("/proc") if name.isdigit()]
+    out = subprocess.run(["ps", "-axo", "pid="], capture_output=True, text=True, timeout=5).stdout
+    return [int(pid) for pid in out.split()]
+
+
+def _session(pid):
+    try:
+        return os.getsid(pid)
+    except (ProcessLookupError, PermissionError):
+        return None
+
+
 def readline(process, timeout, name):
     """One line from a worker's stdout within ``timeout`` seconds: TimeoutError when none comes, RuntimeError when the
     worker ended. ``name`` says which worker. POSIX waits on the pipe; a Windows pipe can't be waited on, so a reader

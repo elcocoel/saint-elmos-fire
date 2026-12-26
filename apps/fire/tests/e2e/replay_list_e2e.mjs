@@ -42,7 +42,7 @@ const api = async (p) => (await fetch(`${BASE}${p}`, { headers: { Origin: BASE }
 
 let browser;
 try {
-  const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--mute-audio',
+  const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-audio-output',
     '--autoplay-policy=no-user-gesture-required', `--use-file-for-fake-audio-capture=${CLIP}`];
   browser = await launchBrowser(chromium, { headless: true, args });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ['microphone'] });

@@ -46,6 +46,8 @@ logger = logging.getLogger(__name__)
 ROOT = "ahp-root://"
 #: What Fire adds to AHP's ``subscribe`` (``_meta``) to read a chat for its row in the list: nobody opened it.
 FOR_ROW = "saint-elmo/row"
+#: On a chat's "model" setting: its choices are this chat's own, not those of the app's new chats (another provider's).
+OWN_MODELS = "x-saint-elmo/ownModels"
 # AHP error codes (types/common/errors.ts)
 PARSE_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, INVALID_PARAMS, INTERNAL_ERROR = -32700, -32600, -32601, -32602, -32603
 SESSION_NOT_FOUND, SESSION_EXISTS, UNSUPPORTED_VERSION = -32001, -32003, -32005

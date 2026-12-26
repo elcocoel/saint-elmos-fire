@@ -78,7 +78,8 @@
           "kind": "number",
           "default": 0.8,
           "minimum": 0.01,
-          "maximum": 0.99
+          "maximum": 0.99,
+          "percent": true
         },
         {
           "id": "GOOSE_AUTO_COMPACT_TOKEN_LIMIT",

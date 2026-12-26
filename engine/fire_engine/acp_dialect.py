@@ -10,8 +10,17 @@ engine/connections/acp/agents.json (``dialect``), never a branch here or in the 
 - ``replaySkips``: openings of recorded user messages the app wrote itself;
 - ``outputTidy``: ``[[pattern, replacement]]`` on what a finished call printed;
 - ``titleTidy``: the same on a call's title, for an app that writes more there than what it does (Hermes' "terminal: ");
+- ``commandIn``: the argument that holds a command call's whole command, for an app that cuts it in the title (Goose): the
+  user sees all of what runs, and all of what they allow;
 - ``failedReply``: how a reply reads that is the app's error, for an app that says it there and calls the turn finished;
 - ``approvalCalls``: how the ids of approvals begin, for an app that asks under another id than the call's;
+- ``errorData``: an app whose errors say what is wrong in their ``data`` when the message is only JSON-RPC's own (Goose);
+- ``errorNames``: ``[[pattern, words]]``, an error only the app's makers can read, as what the user can do about it;
+- ``providerSetting``: the setting that says which provider a chat runs on, for an app with several (Goose). A chat's models are
+  its provider's, so one on another provider than a new chat's has a list of its own. Set again to what it is, it makes the app
+  read that provider's key and server again, which it keeps from when it started: Fire does so before the first message after a
+  turn that failed, because the user may have put right in the app what failed;
+- ``saidAt``: where in ``_meta`` it says when a message of an old chat was said, in seconds;
 - ``typedChoices``: a choice in its questions also takes typed words;
 - ``emptyMessages``: words its question forms open with that say nothing (OpenCode's "Questions");
 - ``tools``: ``{"name": [where in _meta], "kinds": {tool: ACP kind}}``, for an app that names a call's tool there and leaves
@@ -19,7 +28,7 @@ engine/connections/acp/agents.json (``dialect``), never a branch here or in the 
 - ``withheldSettings``: settings of its own Fire leaves out of a chat's;
 - ``choiceNames``: ``{setting: {value: name}}``, the names the app's own window gives a setting's choices;
 - ``methods``: what the app does by a method of its own because ACP has no word for it: ``steer``, ``rename``, ``close``,
-  ``reopen`` and ``info``, each asked for when it connects (``own_methods``), never read off a version;
+  ``reopen`` and ``info``, each asked of the app itself (``own_methods``), once for each version of it;
 - ``steerRun``: ``{"at": [where in _meta], "as": parameter}``, the running turn's id, which its ``steer`` wants back;
 - ``subagents``: ``{"at": [where in _meta], "task": argument}``: the session of the agent a call started, and the call's
   argument with what that agent was asked. The app's own agent waits for them, so its next words mean they are done;
@@ -27,7 +36,9 @@ engine/connections/acp/agents.json (``dialect``), never a branch here or in the 
   then; ``title``, ``why``, ``yes`` and ``no``, its own question about it, which Fire asks on the approval form; ``refused``,
   why no chat started after a no; ``launch``, the arguments that tell it yes, for the one folder it is started in;
 - ``listSearch``, ``listArchived``: the word in ``session/list``'s ``_meta`` that looks for words, and the one in a row's that
-  marks an archived chat.
+  marks an archived chat;
+- ``listChanged``: where a row says when its last message came, for an app that moves ``updatedAt`` each time a chat is only
+  opened (Goose): Fire would take its own reading for another program's change, and read the chat again and again.
 """
 from __future__ import annotations
 
@@ -53,10 +64,18 @@ def at(source, path):
     return source
 
 
-def said_at(update) -> datetime | None:
-    """When a replayed message was said. ACP has no word for it: a bridge that knows puts ``saidAt`` (ms) in ``_meta``."""
-    ms = at(update, ("_meta", "saidAt"))
-    return datetime.fromtimestamp(ms / 1000, UTC) if isinstance(ms, int | float) and ms > 0 else None
+def changed_at(row, dialect: dict) -> str | None:
+    """When a listed chat last changed, as the app's list says it."""
+    path = dialect.get("listChanged")
+    return path and at(row, path) or row.get("updatedAt")
+
+
+def said_at(update, dialect: dict | None = None) -> datetime | None:
+    """When a replayed message was said. ACP has no word for it: a bridge that knows puts ``saidAt`` (ms) in ``_meta``, and an
+    app that tells puts it where its row says (``saidAt``, in seconds)."""
+    ms, own = at(update, ("_meta", "saidAt")), at(update.get("_meta"), (dialect or {}).get("saidAt") or ("",))
+    said = ms / 1000 if isinstance(ms, int | float) else own
+    return datetime.fromtimestamp(said, UTC) if isinstance(said, int | float) and 0 < said < 1e11 else None
 
 
 # ── methods of the app's own ──
@@ -65,21 +84,41 @@ def said_at(update) -> datetime | None:
 NO_SUCH_METHOD = -32601
 
 
-async def own_methods(client, dialect: dict) -> dict[str, str]:
-    """Which of the row's ``methods`` this app has. It is asked each one with nothing in it: an app that has it says what is
-    missing, one that hasn't says so. Nothing is done by asking."""
-    from fire_engine.acp_client import AcpError
-    found = {}
+async def own_methods(client, dialect: dict) -> tuple[dict[str, str], bool]:
+    """Which of the row's ``methods`` this app has, and whether it answered for each. It is asked each one with nothing in it:
+    an app that has it says what is missing, one that hasn't says so. Nothing is done by asking."""
+    from fire_engine.acp_client import AcpClosed, AcpError
+    found, sure = {}, True
     for name, method in (dialect.get("methods") or {}).items():
         try:
             await client.call(method, {})
+        except (AcpClosed, OSError, TimeoutError):
+            sure = False
+            continue
         except AcpError as exc:
             if exc.code == NO_SUCH_METHOD:
                 continue
-        except (OSError, TimeoutError):
-            continue
         found[name] = method
-    return found
+    return found, sure
+
+
+# ── errors ──
+
+#: JSON-RPC's own message for "something went wrong in the app".
+INTERNAL_ERROR = "Internal error"
+
+
+def error_words(error: dict, dialect: dict) -> str:
+    """What an app's error says is wrong."""
+    words, more = str(error.get("message", "ACP request failed.")), error.get("data")
+    if dialect.get("errorData") and words == INTERNAL_ERROR and isinstance(more, str) and more.strip():
+        return more
+    return words
+
+
+def error_name(words: str, dialect: dict) -> str | None:
+    """What the user can do about an error, for one the app's row knows (``errorNames``)."""
+    return next((named for pattern, named in dialect.get("errorNames") or [] if re.search(pattern, words)), None)
 
 
 # ── questions: an app's request, as AHP's input request, and the user's answer in the app's own form ──
@@ -285,8 +324,12 @@ def with_kind(update: dict, dialect: dict) -> dict:
     return {**update, "kind": kind} if kind and update.get("kind") in (None, UNSAID) else update
 
 
-def call_title(title, dialect: dict) -> str:
+def call_title(title, dialect: dict, facts: dict | None = None) -> str:
     """What a call says it does, without the marks or the tool's name its app writes around it."""
+    arguments = (facts or {}).get("rawInput")
+    whole = arguments.get(dialect.get("commandIn")) if isinstance(arguments, dict) and facts.get("kind") == "execute" else None
+    if isinstance(whole, str) and whole.strip():
+        return whole.strip()
     title = title if isinstance(title, str) else ""
     for pattern, replacement in dialect.get("titleTidy") or []:
         title = re.sub(pattern, replacement, title)

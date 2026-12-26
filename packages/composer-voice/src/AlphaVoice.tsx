@@ -17,8 +17,12 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Check } from '@phosphor-icons/react';
-import type { Download } from '@elmo/first-run/downloads';
-import { turnLanguageAddOn } from '@elmo/first-run/chooser';
+import { failureOf, type Download, type Failure } from '@elmo/first-run/downloads';
+import { FailedLine } from '@elmo/first-run/FailedLine';
+import { fetchChooser, turnLanguageAddOn } from '@elmo/first-run/chooser';
+import { tooBig, VOICE_COPY } from '@elmo/first-run/plain-voice';
+import { ChoiceCard } from '@elmo/first-run/ChoiceCard';
+import { gb, type VoiceChoice as SetupChoice } from '@elmo/first-run/frames';
 import { OwnVoices } from './OwnVoices';
 import { secondaryOf, VoiceLanguagePicker, VoiceRow } from './ChatVoicePicker';
 import { useChatSpeech, useVoicePreview, voicesFor } from './voice-per-chat';
@@ -42,6 +46,7 @@ export const ALPHA_VOICE_COPY = {
   standard: 'Standard',
   parakeet: 'Parakeet',
   addOn: 'Language add-on',
+  fetch: 'Download',
   parakeetLine: 'English only. Other languages keep Standard.',
   own: 'Your voices',
 } as const;
@@ -50,9 +55,10 @@ export const ALPHA_VOICE_COPY = {
 export const speaksOwn = (data: VoiceBoxes): boolean =>
   data.voice === 'chatterbox' && data.boxes.some((row) => row.id === 'chatterbox' && row.installed);
 
-function Row({ chosen, disabled, name, line, onPick, action, describedBy }: {
+function Row({ chosen, disabled, name, line, onPick, action, describedBy, under }: {
   chosen: boolean; disabled?: boolean; name: string; line?: string | null; onPick: () => void; action?: ReactNode;
   /** Its line drawn under the whole choice instead (the English listener's). */ describedBy?: string;
+  /** Drawn under the row, across it. */ under?: ReactNode;
 }) {
   return (
     <div className="fm-voice-box" data-installed="true">
@@ -67,6 +73,7 @@ function Row({ chosen, disabled, name, line, onPick, action, describedBy }: {
         </button>
         {action}
       </div>
+      {under}
     </div>
   );
 }
@@ -111,9 +118,9 @@ export function EnglishListener({ data, pending, onPick, onFetch, onCancel, down
 /** The language add-on (engine/fire_engine/language_addon.py), for a person who left it out of setup: pressed, its
  *  languages join the ones above, and the listener that hears them downloads where it isn't here. Pressed again, they
  *  are no longer offered; a chat already in one keeps it, and no file is removed. */
-export function LanguageAddOnRow({ data, onFetch, onCancel, downloads, downloadLine, onChanged, turn = turnLanguageAddOn }: {
+export function LanguageAddOnRow({ data, onFetch, onCancel, downloads, errors = {}, downloadLine, onChanged, turn = turnLanguageAddOn }: {
   data: VoiceBoxes; onFetch: (id: string) => void; onCancel: (id: string) => void; downloads: readonly Download[];
-  downloadLine: (download: Download) => string; onChanged: () => void; turn?: (on: boolean) => Promise<void>;
+  errors?: Readonly<Record<string, Failure>>; downloadLine: (download: Download) => string; onChanged: () => void; turn?: (on: boolean) => Promise<void>;
 }) {
   const addOn = data.languageAddOn;
   const [on, setOn] = useState(!!addOn?.on);
@@ -125,6 +132,7 @@ export function LanguageAddOnRow({ data, onFetch, onCancel, downloads, downloadL
   const here = addOn.installed || row.installed;
   const download = here ? null : downloads.find((d) => d.id === row.id) ?? null;
   const going = !!download && download.state !== 'ready' && download.state !== 'failed';
+  const failure = here || going ? null : errors[row.id] ?? failureOf(download);
   const set = async (next: boolean) => {
     setPending(true);
     setError(null);
@@ -138,7 +146,8 @@ export function LanguageAddOnRow({ data, onFetch, onCancel, downloads, downloadL
     } finally { setPending(false); }
   };
   return <Row chosen={on} disabled={pending} name={ALPHA_VOICE_COPY.addOn}
-    line={error ?? (going && download ? downloadLine(download) : download?.state === 'failed' && download.error ? download.error : addOn.languages.join(', '))}
+    line={error ?? (going && download ? downloadLine(download) : addOn.languages.join(', '))}
+    under={failure ? <FailedLine failure={failure} press={ALPHA_VOICE_COPY.fetch} /> : null}
     onPick={() => void set(!on)}
     action={here ? null : (
       <button type="button" className="fm-voice-box-download" disabled={pending} onClick={() => (going ? onCancel(row.id) : on ? onFetch(row.id) : void set(true))}>
@@ -147,9 +156,30 @@ export function LanguageAddOnRow({ data, onFetch, onCancel, downloads, downloadL
     )} />;
 }
 
-export function AlphaVoice({ data, choices, sessionId, pending, onPick, downloads, onDownload, onCancel, downloadLine, onChanged = () => {}, personal = null }: {
+/** Each choice as setup's page gets it, by its id: the memory it uses at once, and whether this machine has it at all
+ *  (plain-voice.ts, tooBig). Null where the engine didn't answer; missing until it does. */
+function useChoiceMemory(choices: readonly VoiceChoice[], addOn?: boolean): Readonly<Record<string, Readonly<{ memory: string; part?: SetupChoice }> | null>> {
+  const [answers, setAnswers] = useState<Readonly<Record<string, Readonly<{ memory: string; part?: SetupChoice }> | null>>>({});
+  const ids = choices.map((choice) => choice.id).join(',');
+  useEffect(() => {
+    const controller = new AbortController();
+    const keep = (voice: string, its: Readonly<{ memory: string; part?: SetupChoice }> | null) => {
+      if (!controller.signal.aborted) setAnswers((was) => ({ ...was, [voice]: its }));
+    };
+    for (const voice of ids.split(',').filter(Boolean)) {
+      fetchChooser({ voice, addOn }, fetch, controller.signal).then(
+        ({ choice, voiceChoices }) => keep(voice, { memory: VOICE_COPY.memory(gb(choice.peakGb)), part: voiceChoices?.find((part) => part.id === voice) }),
+        () => keep(voice, null), // the card goes without its figure
+      );
+    }
+    return () => controller.abort();
+  }, [ids, addOn]);
+  return answers;
+}
+
+export function AlphaVoice({ data, choices, sessionId, pending, onPick, downloads, errors = {}, onDownload, onCancel, downloadLine, onChanged = () => {}, personal = null }: {
   data: VoiceBoxes; choices: readonly VoiceChoice[]; sessionId: string | null | undefined; pending: boolean;
-  onPick: (pipeline: string) => void; downloads: readonly Download[]; onDownload: (id: string) => void; onCancel: (id: string) => void;
+  onPick: (pipeline: string) => void; downloads: readonly Download[]; errors?: Readonly<Record<string, Failure>>; onDownload: (id: string) => void; onCancel: (id: string) => void;
   downloadLine: (download: Download) => string;
   /** The language add-on was added or taken off: the rows are read again. */ onChanged?: () => void;
   /** The slot under Voice ID (VoiceBoxesInSettings) for the English listener and the user's own voices; without one
@@ -161,6 +191,7 @@ export function AlphaVoice({ data, choices, sessionId, pending, onPick, download
   const voices = speech && language ? voicesFor(speech, language).recorded : [];
   const unspoken = speech?.languages.find((row) => row.code === language)?.engines.length === 0;
   const rowOf = (choice: VoiceChoice): VoiceBoxRow | undefined => data.boxes.find((row) => row.id === choice.voice);
+  const memory = useChoiceMemory(choices, data.languageAddOn?.on);
   // A choice downloaded from here is the one wanted: once it lands, it is picked.
   const [wanted, setWanted] = useState<string | null>(null);
   useEffect(() => {
@@ -190,24 +221,36 @@ export function AlphaVoice({ data, choices, sessionId, pending, onPick, download
       <div className="settings-card__body fm-voice-boxes-body">
         {personal ? createPortal(mine, personal) : mine}
         <div className="fm-alpha-voice-layout">
-          <div className="fm-alpha-voice-pair">
+          <div className="fm-alpha-voice-cards">
             <h4 className="fm-alpha-voice-label">{ALPHA_VOICE_COPY.quality}</h4>
-            {choices.map((choice) => {
-              const row = rowOf(choice);
-              if (!row) return null;
-              const download = row.installed ? null : downloads.find((d) => d.id === row.id) ?? null;
-              const going = !!download && download.state !== 'ready' && download.state !== 'failed';
-              const line = going && download ? downloadLine(download) : row.installed ? null : row.memoryNote ?? null;
-              return <Row key={choice.id} chosen={row.selected && row.installed} disabled={pending} name={choice.label} line={line}
-                onPick={() => (row.installed ? onPick(row.select) : fetchChoice(row.id))}
-                action={row.installed ? null : (
-                  <button type="button" className="fm-voice-box-download" onClick={() => (going ? onCancel(row.id) : fetchChoice(row.id))}>
-                    {going ? 'Cancel' : ALPHA_VOICE_COPY.download(row.size)}
-                  </button>
-                )} />;
-            })}
+            <div className="fr-tiles" role="radiogroup" aria-label={ALPHA_VOICE_COPY.quality}>
+              {choices.map((choice) => {
+                const row = rowOf(choice);
+                if (!row) return null;
+                const download = row.installed ? null : downloads.find((d) => d.id === row.id) ?? null;
+                const going = !!download && download.state !== 'ready' && download.state !== 'failed';
+                const failure = row.installed || going ? null : errors[row.id] ?? failureOf(download);
+                const its = memory[choice.id];
+                const blocked = tooBig(its?.part, row.installed);
+                // The engine's advice (memoryNote) is for a machine that has the memory, but not much more.
+                const about = row.installed ? VOICE_COPY.installed : blocked ? VOICE_COPY.cantRun
+                  : its !== undefined ? row.memoryNote ?? undefined : undefined;
+                // One comment at a time: what its download is doing, or why it failed, stands in the place of that.
+                const comment = going && download ? <span aria-live="polite">{downloadLine(download)}</span>
+                  : failure ? <FailedLine card failure={failure} press={ALPHA_VOICE_COPY.fetch} /> : null;
+                return <ChoiceCard key={choice.id} data={{ 'data-voice-choice': choice.id }} label={choice.label} figure={its?.memory}
+                  chosen={row.selected && row.installed} disabled={pending}
+                  detail={about} comment={comment} blocked={blocked}
+                  onPick={() => (row.installed ? onPick(row.select) : fetchChoice(row.id))}
+                  action={row.installed ? null : (
+                    <button type="button" className="fm-overlay-control" onClick={() => (going ? onCancel(row.id) : fetchChoice(row.id))}>
+                      {going ? 'Cancel' : ALPHA_VOICE_COPY.download(row.size)}
+                    </button>
+                  )} />;
+              })}
+            </div>
           </div>
-          <LanguageAddOnRow data={data} onFetch={onDownload} onCancel={onCancel} downloads={downloads} downloadLine={downloadLine}
+          <LanguageAddOnRow data={data} onFetch={onDownload} onCancel={onCancel} downloads={downloads} errors={errors} downloadLine={downloadLine}
             onChanged={() => { reread(); onChanged(); }} />
           {speech ? (
             <VoiceLanguagePicker speech={speech} language={language ?? ''} pending={speechPending}

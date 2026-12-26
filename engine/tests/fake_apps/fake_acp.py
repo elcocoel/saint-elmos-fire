@@ -90,6 +90,10 @@ for msg in messages():
         if os.getenv("FAKE_ACP_CLOSE"):
             OPEN.add(args["sessionId"])
         store = json.loads(open(os.environ["FAKE_ACP_STORE"]).read())
+        if os.getenv("FAKE_ACP_TOUCHES"):  # Goose: a chat that is only opened is "updated" in its list
+            for row in store["sessions"]:
+                row["updatedAt"] += "1" if row["sessionId"] == args["sessionId"] else ""
+            open(os.environ["FAKE_ACP_STORE"], "w").write(json.dumps(store))
         result = model_block(args["sessionId"])
         for question, answer in store["history"].get(args["sessionId"], []):
             update(args["sessionId"], "user_message_chunk", content={"type": "text", "text": question})

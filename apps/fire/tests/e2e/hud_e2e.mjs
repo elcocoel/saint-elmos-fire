@@ -9,7 +9,7 @@ import { hudV1 } from './hud_v1_e2e.mjs';
 const base = `http://127.0.0.1:${process.env.FIRE_HUD_E2E_PORT ?? '8950'}`;
 const shots = process.argv[2] ?? '.gate/hud';
 await fs.mkdir(shots, { recursive: true });
-const browser = await launchBrowser(chromium, { headless: true, args: ['--mute-audio', '--disable-gpu'] });
+const browser = await launchBrowser(chromium, { headless: true, args: ['--disable-audio-output', '--disable-gpu'] });
 const errors = [];
 const surface = async (action, args = {}) => {
   const res = await fetch(base + '/api/surface', { method: 'POST',

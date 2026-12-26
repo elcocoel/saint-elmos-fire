@@ -169,8 +169,11 @@ class VoiceIdController:
         if self.detector.voice_id_strategy == "faithful_pvad":
             return self._install_ecapa_verifier(emb)
         try:
+            from fire_engine.resources import listen_on_one_thread
+            from voice.config import PVAD_MODEL_DIR
             from voice.vad import PersonalizedVAD
 
+            listen_on_one_thread(f"{PVAD_MODEL_DIR}/pvad.onnx")
             self.detector.set_speaker_gate(PersonalizedVAD(speaker_embedding=emb))
             logger.info("Voice ID gate active for %s", _vid.principal_slug(self._principal))
             return True

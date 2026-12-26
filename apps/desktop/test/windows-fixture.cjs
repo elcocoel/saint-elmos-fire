@@ -20,6 +20,8 @@ process.resourcesPath = path.join(root, 'resources');
 const main = path.join(__dirname, '..', 'main.cjs');
 const ORIGIN = 'http://127.0.0.1:18848';
 const display = {x: 0, y: 0, width: 1536, height: 834};
+// The displays: one as Windows and X11 describe it, with a taskbar, unless the test gives others.
+const screens = JSON.parse(process.env.WINDOWS_SCREENS || 'null') ?? [{bounds: {...display, height: 864}, workArea: display}];
 const all = [];
 let mayCheck = null, mayRequest = null; // the shell's two permission handlers
 let focused = null, ids = 0, command = null, tray = null, broker = null;
@@ -36,7 +38,10 @@ class BrowserWindow extends EventEmitter {
   constructor(options) {
     super();
     this.options = options;
-    this.bounds = {x: options.x, y: options.y, width: options.width, height: options.height};
+    // As Electron: never smaller than its minimum, whatever is asked.
+    this.setMinimumSize(options.minWidth ?? 0, options.minHeight ?? 0);
+    const scaled = Number(process.env.WINDOWS_SCALED || 1); // the size worked out by another display's scaling
+    this.bounds = this.atLeast({x: options.x, y: options.y, width: options.width * scaled, height: options.height * scaled});
     this.destroyed = false; this.visible = false; this.maximized = false; this.fullScreen = false;
     this.webContents = new WebContents();
     this.webContents.window = this;
@@ -56,7 +61,9 @@ class BrowserWindow extends EventEmitter {
   isMaximized() { return this.maximized; } isFullScreen() { return this.fullScreen; }
   isDestroyed() { return this.destroyed; }
   getBounds() { return {...this.bounds}; }
-  setBounds(bounds) { this.bounds = {...bounds}; this.emit('move'); }
+  setMinimumSize(width, height) { this.least = {width, height}; }
+  atLeast(b) { return {...b, width: Math.max(b.width, this.least.width), height: Math.max(b.height, this.least.height)}; }
+  setBounds(bounds) { this.bounds = this.atLeast(bounds); this.emit('move'); }
   close() {
     const event = {defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }};
     this.emit('close', event);
@@ -91,8 +98,7 @@ const electron = {
   net: {isOnline: () => true},
   Notification: class { static isSupported() { return true; } show() {} },
   powerMonitor: {on() {}}, powerSaveBlocker: {start: () => 1, stop() {}},
-  screen: {getPrimaryDisplay: () => ({workArea: display}), getDisplayMatching: () => ({workArea: display}),
-    getAllDisplays: () => [{workArea: display}]},
+  screen: Object.assign(new EventEmitter(), {getPrimaryDisplay: () => screens[0], getDisplayMatching: () => screens[0], getAllDisplays: () => screens}),
   session: {fromPartition: () => ({webRequest: {onBeforeRequest() {}}, setPermissionCheckHandler(handler) { mayCheck = handler; },
     setPermissionRequestHandler(handler) { mayRequest = handler; }, on() {}, cookies: {set: async () => {}}})},
   shell: {openPath: async () => '', openExternal: async () => {}},
@@ -158,7 +164,7 @@ async function first() {
   seen.secondState = await ask(second, {type: 'window.state'});
   seen.list = await ask(third, {type: 'window.list'});
   seen.closeMain = await ask(second, {type: 'window.close', key: 'main'});
-  third.setBounds({x: 300, y: 200, width: 900, height: 600});
+  third.setBounds({x: 300, y: 150, width: 900, height: 600});
   second.close();
   await settle();
   seen.afterClose = saved();
@@ -175,6 +181,35 @@ async function first() {
   seen.saved = saved();
   seen.allClosed = all.every(w => w.destroyed);
   return seen;
+}
+
+// Every way a window opens, on the test's displays and with its saved list.
+async function opening() {
+  const look = w => ({bounds: {...w.bounds}, maximized: w.maximized});
+  await until(() => splashes().length);
+  const splash = look(splashes()[0]);
+  await until(() => mainPage()?.visible && open().length >= 2);
+  await settle();
+  const seen = {splash, main: look(mainPage()), saved: look(open()[1])};
+  await ask(mainPage(), {type: 'window.open'});
+  await until(() => open().length === 3);
+  await settle();
+  return {...seen, added: look(open()[2])};
+}
+
+// The large display goes away while three windows are open: one plain, one maximized, one that fits what is left.
+async function unplugged() {
+  await until(() => mainPage()?.visible && open().length >= 3);
+  await until(() => !splashes().length);
+  const [m, big, fits] = open();
+  const before = open().map(w => w.getBounds());
+  screens.splice(0, 1);
+  electron.screen.emit('display-removed', {}, {});
+  await new Promise(resolve => setTimeout(resolve, 700));
+  const after = open().map(w => w.getBounds());
+  big.maximized = false; big.emit('unmaximize');
+  await new Promise(resolve => setTimeout(resolve, 200));
+  return {before, after, unmaximized: big.getBounds(), kept: fits.getBounds(), main: m.getBounds()};
 }
 
 async function relaunch() {
@@ -228,8 +263,12 @@ async function permissions() {
   return seen;
 }
 
+if (process.env.WINDOWS_SAVED) {
+  const folder = path.join(root, 'share', 'Fire', 'shell');
+  fs.mkdirSync(folder, {recursive: true}); fs.writeFileSync(path.join(folder, 'windows.json'), process.env.WINDOWS_SAVED);
+}
 require(main);
-({first, relaunch, restart, permissions})[scenario]().then(seen => {
+({first, opening, unplugged, relaunch, restart, permissions})[scenario]().then(seen => {
   process.stdout.write(JSON.stringify(seen) + '\n');
   process.exit(0);
 }, error => {

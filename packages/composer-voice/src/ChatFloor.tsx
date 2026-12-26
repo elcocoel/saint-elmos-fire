@@ -21,6 +21,7 @@ import { EMPTY_SESSION_RUNTIME_STATE } from '@/lib/domain/session-runtime-state'
 import { AgentConversationComposer } from '@/components/AgentConversationComposer';
 import { OrcaConversationTranscript, type OrcaConversationTranscriptProps } from '@elmo/transcript/OrcaConversationTranscript';
 import { ComposerFit } from './ComposerFit';
+import { copyOf } from './microphone-failure';
 import { TurnQuiet, useTurnQuietPlayer, withTurnQuietPlayer } from './TurnQuiet';
 import { withVoiceHome } from './voice-home';
 import './composer-fit.css';
@@ -159,7 +160,7 @@ export function AttentionRow({ vm }: { vm: FloorViewModel }) {
         onClick={async () => {
           if (!vm.error) return;
           try {
-            await navigator.clipboard.writeText(vm.error);
+            await navigator.clipboard.writeText(copyOf(vm.error));
             notify?.('Error copied');
           } catch {
             notify?.('Could not copy the error.');

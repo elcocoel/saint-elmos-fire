@@ -368,7 +368,7 @@ class _Picker:
 
 @pytest.mark.parametrize(("picker", "want"), [
     (_Picker(0, b"/srv/work/Work/\n"), "/srv/work/Work/"),
-    (_Picker(1, err=b"execution error: User canceled. (-128)"), None),
+    (_Picker(0, b"\n"), None),  # cancelled
     (_Picker(0, b"", hang=True), None),
 ])
 def test_the_macs_picker(monkeypatch, picker, want):
@@ -381,9 +381,8 @@ def test_the_macs_picker(monkeypatch, picker, want):
 
     monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
     assert asyncio.run(dp.pick_folder('/srv/work/"x"', "Choose a folder", 0.05)) == want
-    assert seen[0] == ("osascript", "-e", "activate", "-e",
-                       'POSIX path of (choose folder with prompt "Choose a folder" default location (POSIX file '
-                       '"/srv/work/\\"x\\""))')
+    assert seen[0] == ("osascript", "-l", "JavaScript", "-e", dp.MAC_PICKER, "Choose a folder", '/srv/work/"x"')
+    assert "activateIgnoringOtherApps" in dp.MAC_PICKER  # else the first click only wakes the window (macOS 14 on)
 
 
 def test_the_macs_picker_says_why_it_failed(monkeypatch):

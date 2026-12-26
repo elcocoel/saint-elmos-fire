@@ -13,7 +13,8 @@
 3. **Set up.** The box's venv from its hashed lock, the libraries it brings into the window's venv (``libraries.py``:
    the core box's turn detection, Kokoro's stack), then its named steps (``steps.py``).
 4. **Self-check**, in its own process on the core venv (``checks.py``): ears transcribe the bundled clip, a voice speaks
-   one phrase. Only then the **receipt** (``receipts.py``).
+   one phrase; once more by itself when it fails, and never beside the box's own loaded worker (``one_copy.py``). Only
+   then the **receipt** (``receipts.py``).
 
 ``Downloads`` is the engine's queue behind the routes: start (or join one in flight), cancel at once, list, in the order
 ``tiers.py`` gives (the first launch's boxes, then ears, small, medium, the rest, large). The person's first
@@ -32,7 +33,7 @@ archive downloads. Stdlib only.
 
 from __future__ import annotations
 
-from fire_engine.worker_process import group_options, kill_tree, lower_priority
+from fire_engine.worker_process import group_options, kill_session, lower_priority
 
 import json
 import logging
@@ -49,9 +50,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from fire_engine.boxes import libraries, parts, receipts, steps, tiers, voice_packs
+from fire_engine.boxes import libraries, one_copy, parts, receipts, steps, tiers, voice_packs
 from fire_engine.boxes import recipes as rc
+from fire_engine.boxes.said import DOWNLOAD, NO_ROOM, SETUP, InTheWay, Said, details, no_room, said, short, sort
+from fire_engine.boxes.said import CheckFailed as SelfCheck
 from fire_engine.boxes.download import (
+    CHUNK,
     Abort,
     Aborted,
     IntegrityError,
@@ -70,10 +74,29 @@ STATES = ("queued", "downloading", "verifying", "setting-up", "ready", "failed")
 VENV_ROOM = 2_000_000_000
 STEP_ROOM = {"convert-parakeet": 3_500_000_000}
 CHECK_TIMEOUT_S = 900
+#: How often a check that waits for its voice to be quiet looks whether it is.
+QUIET_EVERY_S = 60.0
 
 
 class BoxError(Exception):
     pass
+
+
+class NoRoom(BoxError, Said):
+    """Too little disk for the download: said before anything is fetched, or with its figures once the disk is full."""
+
+    def __init__(self, name: str, need: int, free: int, folder: Path) -> None:
+        super().__init__(no_room(name, rc.gb(need), rc.gb(free)))
+        self.output = f"{need} bytes needed, {free} bytes free at {folder}"
+
+
+class NotOurs(BoxError, InTheWay):
+    pass
+
+
+class CheckFailed(BoxError, SelfCheck):
+    """Everything is in place and the self-check failed, twice: not tried again until the person asks, or the recipe
+    changes."""
 
 
 class BoxLocked(BoxError):
@@ -142,15 +165,15 @@ def restore_venv(ctx: steps.Ctx, recipe: rc.Recipe) -> str:
     target = layout.venvs[name]
     if os.path.lexists(target):
         if linked(target) or not target.is_dir():
-            raise BoxError(f"{target} isn't a folder Fire made; left as it is")
+            raise NotOurs(f"{target} isn't a folder Fire made; left as it is")
         if steps.venv_state(layout, name) != "ours":
             if not made_by_a_restore(layout, name):
-                raise BoxError(f"{target} is already on this machine; left as it is")
+                raise NotOurs(f"{target} is already on this machine; left as it is")
             shutil.rmtree(target)  # half made by an earlier start's restore: that very folder, its own
     made = None
     if not os.path.lexists(target):
         if not new_place(layout, name):
-            raise BoxError(f"{target} isn't in this version's own folder; left as it is")
+            raise NotOurs(f"{target} isn't in this version's own folder; left as it is")
         target.mkdir()  # never a folder that appeared meanwhile
         made = folder_identity(target)  # None: never removed by a restore (it can't tell it is still this one)
         receipts.mark_restoring(layout, recipe, made=made)
@@ -180,11 +203,13 @@ def run_check(layout: Layout, recipe: rc.Recipe, abort: Abort, background: bool 
         env["FIRE_STATE"] = state
         proc = subprocess.Popen(cmd, cwd=layout.engine, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 stdin=subprocess.DEVNULL, text=True, **group_options(session=True, background=background))
-        detach = abort.on_abort(lambda: kill_tree(proc))
+        detach = abort.on_abort(lambda: kill_session(proc))  # the model is in a worker of its own, one process further
+        if abort.aborted:  # stopped while its process began
+            kill_session(proc)
         try:
             out, err = proc.communicate(timeout=CHECK_TIMEOUT_S)
         except subprocess.TimeoutExpired:
-            kill_tree(proc)
+            kill_session(proc)
             proc.communicate()
             return {"ok": False, "error": f"the self-check took longer than {CHECK_TIMEOUT_S} s"}
         finally:
@@ -198,6 +223,30 @@ def run_check(layout: Layout, recipe: rc.Recipe, abort: Abort, background: bool 
     return json.loads(lines[-1])
 
 
+def prove(layout: Layout, recipe: rc.Recipe, abort: Abort, background: bool, check: CheckRunner) -> dict:
+    """The box's self-check, never beside a loaded worker of the box (``one_copy.py``). One that fails is run once more by
+    itself, and no more than that: a voice that said nothing by chance is a voice that works.
+
+    A box that is available speaks, or hears, meanwhile: then ``one_copy.InUse``, and its check waits for a quiet moment.
+    One that isn't can't be in use: a worker still loaded holds what this install replaced, and is closed."""
+    tries = 0
+    while True:
+        try:
+            with one_copy.checking(recipe.id, abort) as own:
+                result = check(layout, recipe, own, background)
+        except one_copy.InUse:
+            if receipts.status(layout, recipe).available:
+                raise
+            one_copy.rest(recipe.id)
+            if abort.wait(0.2):
+                raise Aborted("Aborted") from None
+            continue
+        tries += 1
+        if result.get("ok") or tries == 2:
+            return result
+        logger.warning("voice box %s: its self-check failed (%s); once more", recipe.id, result.get("error") or result)
+
+
 # ── one box ─────────────────────────────────────────────────────────────────────────
 
 
@@ -206,6 +255,14 @@ class Plan:
     present: list[dict] = field(default_factory=list)  # on this Mac already: hash-checked in place
     fetch: list[dict] = field(default_factory=list)  # to stage
     skip_steps: set[str] = field(default_factory=set)
+
+
+def _staged(part: Path, size: int) -> int:
+    """How much of a file its part file holds."""
+    try:
+        return min(part.stat().st_size, size)
+    except OSError:
+        return 0
 
 
 def _at_size(path: Path, size: int) -> bool:
@@ -239,7 +296,7 @@ def plan(layout: Layout, recipe: rc.Recipe, *, adopt: bool) -> Plan:
             raise BoxError(f"{rc.name(f)} isn't on this computer")
         elif (path.exists() or path.is_symlink()) and not layout.owns(path):
             # Someone else's file at this place (other bytes): never replaced, and nothing is downloaded for nothing.
-            raise BoxError(f"{path} is already on this computer with other bytes; left as it is")
+            raise NotOurs(f"{path} is already on this computer with other bytes; left as it is")
         else:
             out.fetch.append(f)
     if pack is not None and not adopt and not voice_packs.installed(layout, recipe) and voice_packs.missing(layout, pack):
@@ -271,8 +328,8 @@ def _check_refs(layout: Layout, recipe: rc.Recipe) -> None:
         except OSError:
             continue
         if found != rev and not layout.owns(ref):  # in Fire's own cache it is an older Fire's: moved on when placed
-            raise BoxError(f"this computer's Hugging Face cache points {repo} at another revision ({found[:10]}); "
-                           "left as it is")
+            raise NotOurs(f"this computer's Hugging Face cache points {repo} at another revision ({found[:10]}); "
+                          "left as it is")
 
 
 def _place(src: Path, dest: Path) -> None:
@@ -306,15 +363,17 @@ def install(recipe: rc.Recipe, layout: Layout, *, adopt: bool = False, abort: Ab
         return receipts.read(layout, recipe.id) or {}
     if adopt and found.state != "adoptable":
         raise BoxError(found.reason or f"{recipe.label} isn't installed here")
+    if found.available and one_copy.in_use(recipe.id):
+        raise one_copy.InUse(recipe.id)  # before its files are read for nothing
     todo = plan(layout, recipe, adopt=adopt)
     _check_refs(layout, recipe)
     if not adopt:
         need, free = _room_needed(layout, recipe, todo), _free_bytes(layout.models)
         if need > free:
-            raise BoxError(f"{recipe.label} needs about {rc.gb(need)} free on this computer; it has {rc.gb(free)}.")
+            raise NoRoom(recipe.label, need, free, layout.models)
 
     total = sum(f["size"] for f in todo.present + todo.fetch)
-    done = 0
+    done = sum(f["size"] for f in todo.present)  # here already: only the rest is still to come
     staging = layout.staging / f"{recipe.id}.partial"
     ctx = steps.Ctx(layout=layout, abort=abort, log=log, uv=uv, adopt=adopt)
 
@@ -332,20 +391,20 @@ def install(recipe: rc.Recipe, layout: Layout, *, adopt: bool = False, abort: Ab
                 continue
             for attempt in (1, 2):
                 base = done
-                report("downloading", base, total)
+                report("downloading", base + _staged(part, f["size"]), total)  # what an earlier start left counts at once
                 download_file_with_retry(rc.url(f), part, f["size"], opener=opener, abort=abort,
                                          on_progress=lambda n, base=base: report("downloading", base + n, total))
                 report("verifying", base + f["size"], total)
                 try:
                     if sha256_of(part, abort) != f["sha256"]:
-                        raise IntegrityError("Downloaded model file failed integrity verification")
+                        raise IntegrityError("Downloaded model file failed integrity verification", url=rc.url(f))
                     break
-                except IntegrityError:
+                except IntegrityError as err:
                     part.unlink(missing_ok=True)
                     log(f"{name} from {rc.source(f)} didn't match its hash (attempt {attempt}); deleted")
                     if attempt == 2:
                         raise BoxError(f"{name} from {rc.source(f)} didn't match its recipe's hash twice; "
-                                       "nothing was installed") from None
+                                       "nothing was installed") from err
             done += f["size"]
             verified[key] = f["sha256"]
             ctx.staged[key] = part
@@ -354,7 +413,7 @@ def install(recipe: rc.Recipe, layout: Layout, *, adopt: bool = False, abort: Ab
 
     # Files already here: checked where they are, never changed.
     for f in todo.present:
-        report("verifying", done, total)
+        report("verifying", total, total)
         path = rc.target(layout, f)
         if sha256_of(path, abort) != f["sha256"]:
             if not adopt and layout.owns(path):  # Fire's own copy, damaged: fetched again (what is staged stays)
@@ -362,9 +421,8 @@ def install(recipe: rc.Recipe, layout: Layout, *, adopt: bool = False, abort: Ab
                 path.unlink()
                 return install(recipe, layout, abort=abort, opener=opener, uv=uv, check=check, report=report, log=log,
                                background=background)
-            raise BoxError(f"{path} on this computer doesn't match the recipe's hash; left as it is")
-        done += f["size"]
-    report("verifying", done, total)
+            raise NotOurs(f"{path} on this computer doesn't match the recipe's hash; left as it is")
+    report("verifying", total, total)
 
     # 2. Move, all at once, only now that everything has passed.
     placed: list[str] = []
@@ -399,12 +457,13 @@ def install(recipe: rc.Recipe, layout: Layout, *, adopt: bool = False, abort: Ab
         if archive is not None:
             voice_packs.place(layout, recipe, archive, abort=abort, log=log)
         elif not voice_packs.settle_present(layout, recipe, abort=abort, log=log):
-            raise BoxError(f"{recipe.label}'s voices aren't on this machine after setup")
+            raise BoxError(f"{receipts.name(recipe)}'s voices aren't on this machine after setup")
 
     # 4. The self-check, then the receipt.
-    result = check(layout, recipe, abort, background)
+    report("verifying", total, total)
+    result = prove(layout, recipe, abort, background, check)
     if not result.get("ok"):
-        raise BoxError(f"{recipe.label}'s self-check failed: {result.get('error') or result}")
+        raise CheckFailed(f"{recipe.label}'s self-check failed: {result.get('error') or result}")
     receipt = receipts.write(layout, recipe, check=result, venv=how, placed=placed, adopted=adopt)
     shutil.rmtree(staging, ignore_errors=True)
     report("ready", total, total)
@@ -456,7 +515,9 @@ class Entry:
     state: str = "queued"
     bytes_done: int = 0
     bytes_total: int = 0
+    #: Why it failed, as a sentence, and the machine's text behind its Copy (said.py): always both.
     error: str | None = None
+    details: str | None = None
     #: A background adoption nobody asked for: not listed until someone asks for that box.
     background: bool = False
 
@@ -464,7 +525,43 @@ class Entry:
         out = {"id": self.id, "state": self.state, "bytesDone": self.bytes_done, "bytesTotal": self.bytes_total}
         if self.error:
             out["error"] = self.error
+            out["errorDetails"] = self.details or ""
+            if brief := short(self.error):
+                out["errorShort"] = brief
         return out
+
+
+class Pace:
+    """How fast the downloads arrive, for an honest time left: only bytes that came over the network, over the time they
+    took, the last ``HALF_LIFE_S`` counting most. Nothing before ``ENOUGH_S`` of it, or once it has stood still."""
+
+    HALF_LIFE_S = 20.0
+    ENOUGH_S = 8.0
+    STILL_S = 10.0
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self._clock = clock
+        self._last: tuple[float, int] | None = None
+        self._bytes = self._seconds = self._measured = 0.0
+
+    def saw(self, state: str, done: int) -> None:
+        now = self._clock()
+        if state != "downloading":
+            self._last = None  # a check or a setup is no download time
+            return
+        if self._last is not None:
+            took, came = now - self._last[0], done - self._last[1]
+            if 0 <= came <= CHUNK:  # more than one read at once is a part file taken up again
+                fade = 0.5 ** (took / self.HALF_LIFE_S)
+                self._bytes, self._seconds = self._bytes * fade + came, self._seconds * fade + took
+                self._measured += took
+        self._last = (now, done)
+
+    def speed(self) -> float | None:
+        still = self._last is not None and self._clock() - self._last[0] > self.STILL_S
+        if still or self._measured < self.ENOUGH_S or self._bytes <= 0:
+            return None
+        return self._bytes / self._seconds
 
 
 @dataclass
@@ -508,10 +605,19 @@ class Downloads:
         self._idle = threading.Event()
         self._idle.set()
         self.listeners: set[Callable[[bool], None]] = set()
+        self._pace = Pace()
+        #: Checks that wait until their box's own worker isn't loaded (``one_copy.py``).
+        self._waiting: dict[str, Job] = {}
+        self._again: threading.Timer | None = None
 
     def _changed(self, settled: bool = False) -> None:
         for listener in self.listeners.copy():
             listener(settled)
+
+    def speed(self) -> float | None:
+        """Bytes a second, as measured on what is arriving now; None until it has been for some seconds."""
+        with self._lock:
+            return self._pace.speed()
 
     def layout(self) -> Layout:
         return self._layout() if callable(self._layout) else self._layout
@@ -559,6 +665,9 @@ class Downloads:
             if locked:
                 raise BoxLocked(locked)
             self._entries[box_id] = entry
+            if not receipts.status(layout, recipe).available:  # one that speaks already keeps speaking meanwhile
+                receipts.coming(layout, box_id, True)
+                receipts.mark_unproven(layout, box_id)
             self._enqueue(Job(recipe, entry, adopt=False))
             return entry.view()
 
@@ -616,12 +725,20 @@ class Downloads:
         return self._core_back(by_itself=True)
 
     def carry_on(self) -> list[str]:
-        """What isn't here yet of the first boxes a press began, started again (a relaunch)."""
+        """What a press began and isn't here yet, started again (a relaunch): the first boxes, then what was asked for."""
         layout = self.layout()
         started = []
-        for box_id in tiers.pending(layout):
+        for box_id in dict.fromkeys([*tiers.pending(layout), *receipts.begun(layout)]):
             try:
-                if receipts.status(layout, rc.load(box_id)).state == "ready":
+                recipe = rc.load(box_id)
+                if receipts.status(layout, recipe).state == "ready":
+                    continue
+                failed = receipts.check_failed(layout, recipe)
+                if failed is not None:  # its check failed twice: said, with its Retry, and not loaded at every start
+                    with self._lock:
+                        if self._job(box_id) is None:
+                            self._entries[box_id] = Entry(box_id, "failed", 0, recipe.bytes_total, error=failed)
+                    self._changed()
                     continue
                 self.start(box_id)
             except KeyError:
@@ -752,7 +869,7 @@ class Downloads:
             for recipe in rc.all_recipes():
                 if self._job(recipe.id) is not None or not parts.missing(layout, recipe):
                     continue
-                if receipts.status(layout, recipe).state != "ready":
+                if receipts.status(layout, recipe).state != "ready" and recipe.id not in self._waiting:
                     continue  # not installed (its Download brings them), or still to adopt (its adoption queues this)
                 size = sum(f["size"] for f in parts.missing(layout, recipe))
                 self._queue.append(Job(recipe, Entry(recipe.id, "queued", 0, size, background=True), adopt=False,
@@ -798,12 +915,53 @@ class Downloads:
             job.abort.trigger()
             if job in self._queue:
                 self._queue.remove(job)
+                receipts.coming(self.layout(), box_id, False)
                 if job.restore:  # never ran: still missing, and says so
                     receipts.mark_restoring(self.layout(), job.recipe, error="cancelled")
             self._entries.pop(box_id, None)
+            if receipts.is_unproven(self.layout(), box_id):
+                receipts.mark_unproven(self.layout(), box_id, goes_on=False)
             tiers.drop(self.layout(), box_id)
             self._changed()
             return True
+
+    def _wait_for_quiet(self, job: Job) -> None:
+        """The box speaks or hears now: its check comes when its worker has closed, in the background."""
+        recipe = job.recipe
+        logger.info("voice box %s: in use; its check waits", recipe.id)
+        with self._lock:
+            self._waiting[recipe.id] = Job(recipe, Entry(recipe.id, "queued", 0, recipe.bytes_total, background=True),
+                                           adopt=not job.venv_only, venv_only=job.venv_only)
+            if job.entry.background:
+                self._entries.pop(recipe.id, None)
+            else:  # asked for, and it works
+                job.entry.state, job.entry.bytes_done = "ready", job.entry.bytes_total
+            self._look_later()
+
+    def _look_later(self) -> None:
+        if self._again is None:
+            self._again = threading.Timer(QUIET_EVERY_S, self.look_again)
+            self._again.daemon = True
+            self._again.start()
+
+    def look_again(self) -> list[str]:
+        """Queue the waiting checks whose box isn't loaded any more; the others keep waiting."""
+        layout, queued = self.layout(), []
+        with self._lock:
+            self._again = None
+            for box_id, job in list(self._waiting.items()):
+                state = receipts.status(layout, job.recipe).state
+                if state != ("ready" if job.venv_only else "adoptable"):
+                    del self._waiting[box_id]  # it is proven by now, or it is gone
+                elif self._job(box_id) is None and not one_copy.in_use(box_id):
+                    del self._waiting[box_id]
+                    self._queue.append(job)
+                    queued.append(box_id)
+            if self._waiting:
+                self._look_later()
+            if queued:
+                self._kick()
+        return queued
 
     def remove(self, box_id: str) -> dict:
         """Remove a box from this machine (setup's page one): ``remove`` above, never while it downloads, nor while an
@@ -825,6 +983,7 @@ class Downloads:
             if box_id in entry.requires and entry.id != box_id and self._available(entry.id):
                 raise ValueError(f"Required by {entry.label}.")
         gone = remove(recipe, layout)
+        receipts.unproven_path(layout, box_id).unlink(missing_ok=True)
         with self._lock:
             self._entries.pop(box_id, None)
         self._changed()
@@ -874,7 +1033,8 @@ class Downloads:
                 tiers.settle(self.layout(), self._available)
             except OSError:
                 logger.exception("first launch: its record couldn't be written")
-            if job.adopt and job.entry.state == "ready":  # adopted: its voices, if they aren't here, come next
+            if (job.adopt and job.entry.state == "ready") or job.recipe.id in self._waiting:
+                # Adopted, or waiting for that while it speaks: its voices, if they aren't here, come next.
                 with self._lock:
                     self._current = None
                 self.top_up_voices()
@@ -883,9 +1043,25 @@ class Downloads:
     def _report(self, job: Job, state: str, done: int, total: int) -> None:
         with self._lock:
             previous = (job.entry.state, job.entry.bytes_done, job.entry.bytes_total)
+            if job is self._current:
+                self._pace.saw(state, done)
             job.entry.state, job.entry.bytes_done, job.entry.bytes_total = state, done, total
             if previous != (state, done, total) and state != "ready" and not job.entry.background:
                 self._changed()
+
+    @staticmethod
+    def _why(layout: Layout, recipe: rc.Recipe, err: BaseException, fetched: bool) -> tuple[str, str]:
+        """The sentence for the row, and the machine text behind its Copy."""
+        otherwise = DOWNLOAD if fetched else SETUP
+        line = said(err, otherwise, name=recipe.label)
+        if sort(err, otherwise) == NO_ROOM:  # the disk filled on the way: with the figures a retry would check
+            try:
+                need, free = _room_needed(layout, recipe, plan(layout, recipe, adopt=False)), _free_bytes(layout.models)
+                if need > free:
+                    line = no_room(recipe.label, rc.gb(need), rc.gb(free))
+            except Exception:  # noqa: BLE001 - the sentence without its figures
+                logger.info("voice box %s: the room it needs couldn't be worked out", recipe.id)
+        return line, details(err)
 
     def _run(self, job: Job) -> None:
         layout = self.layout()
@@ -901,10 +1077,11 @@ class Downloads:
                 how = restore_venv(ctx, job.recipe) if job.restore else steps.ensure_venv(ctx, job.recipe.venv)
                 if job.restore:
                     libraries.ensure_for(ctx, job.recipe)
-                result = self._check(layout, job.recipe, job.abort, not job.restore)
+                self._report(job, "verifying", total, total)
+                result = prove(layout, job.recipe, job.abort, not job.restore, self._check)
                 if not result.get("ok"):
-                    raise BoxError(f"{job.recipe.label}'s self-check failed after the "
-                                   f"{'rebuild' if job.restore else 're-sync'}: {result.get('error') or result}")
+                    raise CheckFailed(f"{job.recipe.label}'s self-check failed after the "
+                                      f"{'rebuild' if job.restore else 're-sync'}: {result.get('error') or result}")
                 old = receipts.read(layout, job.recipe.id) or {}
                 receipts.write(layout, job.recipe, check=result, venv=how, placed=list(old.get("placed") or []),
                                adopted=bool(old.get("adopted")))
@@ -934,8 +1111,12 @@ class Downloads:
             logger.info("voice box %s: cancelled; its part files stay for the next download", job.recipe.id)
             if job.restore:
                 receipts.mark_restoring(layout, job.recipe, error="cancelled")
+        except one_copy.InUse:
+            self._wait_for_quiet(job)
         except Exception as err:  # noqa: BLE001 - every failure becomes the row's one line
             message = str(err) or err.__class__.__name__
+            fetched = not (job.venv_only or job.restore or job.libraries_only) and job.entry.state != "setting-up"
+            line, text = self._why(layout, job.recipe, err, fetched)
             logger.warning("voice box %s (%s) failed: %s", job.recipe.id, label, message)
             if job.adopt and job.entry.background:
                 receipts.mark_adopt_failed(layout, job.recipe, message)
@@ -943,9 +1124,13 @@ class Downloads:
                 receipts.mark_resync_failed(layout, job.recipe.venv, message)
             if job.restore:  # still missing, and why; the next start tries again
                 receipts.mark_restoring(layout, job.recipe, error=message)
+            if isinstance(err, CheckFailed) and receipts.is_unproven(layout, job.recipe.id):
+                receipts.mark_unproven(layout, job.recipe.id, failed=(job.recipe, message))
             with self._lock:
-                job.entry.state, job.entry.error = "failed", message
+                job.entry.state, job.entry.error, job.entry.details = "failed", line, text
+                self._pace = Pace()  # what it was before it stopped says nothing of the next try
         finally:
+            receipts.coming(layout, job.recipe.id, False)
             with self._lock:
                 if job.entry.background and job.entry.state == "ready":
                     self._entries.pop(job.recipe.id, None)

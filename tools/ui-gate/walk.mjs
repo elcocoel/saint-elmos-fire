@@ -184,7 +184,7 @@ async function main() {
   fs.mkdirSync(path.join(OUT, 'distance'), { recursive: true });
   fs.mkdirSync(BASELINES, { recursive: true });
   fs.writeFileSync(path.join(OUT, 'new-chats.json'), '[]');
-  const browser = await launchBrowser(chromium, { headless: true, args: ['--mute-audio', '--force-color-profile=srgb', '--disable-lcd-text', '--disable-gpu', '--disable-partial-raster', '--js-flags=--max-old-space-size=512'] });
+  const browser = await launchBrowser(chromium, { headless: true, args: ['--disable-audio-output', '--force-color-profile=srgb', '--disable-lcd-text', '--disable-gpu', '--disable-partial-raster', '--js-flags=--max-old-space-size=512'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: HEIGHT }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: 'light', timezoneId: 'UTC', locale: 'en-US' });
   // Settings › Sidebar: the baselines show Fire's earlier panel ('fire'); FIRE_WALK_ORGANIZER=orca walks Orca's organization.
   const organizer = process.env.FIRE_WALK_ORGANIZER === 'orca' ? 'orca' : 'fire';

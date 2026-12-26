@@ -5,7 +5,7 @@ valid git repository" the page asks "Open as Folder" and the yes is ``repo.add {
 is ``repo.create {parentPath, name, kind: "git"}`` (parent: Orca's default ``~/orca/projects``). The new workspace is
 the project's own (``<repoId>::<path>`` in ``worktree.list``); a folder Orca already has is used as it is. Another app
 needs no add: its chat starts in the folder (``<home>~<folder>``, createSession), and "Create new project" makes the
-folder first. The folder picker is the Mac's own (``choose folder``). Whatever Orca or the app answers is passed on in
+folder first. The folder picker is the Mac's own (``NSOpenPanel``). Whatever Orca or the app answers is passed on in
 its words; nothing is checked here."""
 
 from __future__ import annotations
@@ -178,10 +178,9 @@ def test_the_picker_script_asks_for_a_folder_and_reads_a_cancel(monkeypatch):
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(asyncio, "create_subprocess_exec", run)
     assert asyncio.run(projects.choose_folder(f"{HOME}")) == f"{HOME}/code/x/"
-    script = " ".join(seen[0])
-    assert seen[0][0] == "osascript" and "choose folder" in script and f'POSIX file "{HOME}"' in script
+    assert seen[0][0] == "osascript" and "canChooseDirectories = true" in seen[0][4] and seen[0][-1] == HOME
 
-    answer[0] = (1, "", "execution error: User canceled. (-128)")
+    answer[0] = (0, "\n", "")
     assert asyncio.run(projects.choose_folder(None)) is None
     answer[0] = (1, "", "syntax error")
     with pytest.raises(projects.OrcaCallError, match="^syntax error$"):

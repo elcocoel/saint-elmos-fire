@@ -7,9 +7,10 @@ import json
 from pathlib import Path
 
 from fire_engine import acp_agents
-from fire_engine.acp_dialect import QUESTIONS, dialect_of, own_methods
+from fire_engine.acp_dialect import QUESTIONS, dialect_of, error_words, own_methods
 from fire_engine.cli_launch import launch
 from fire_engine.fire_folder import fire_folder
+from saint_elmo_kit import registry
 
 #: Every agent in the table (engine/connections/acp/agents.json): id -> display name.
 AGENTS = acp_agents.names()
@@ -44,11 +45,16 @@ class AcpClient:
         self.steers = False
         #: What the app does by a method of its own (``acp_dialect.own_methods``): Fire's name for it -> the method.
         self.own = {}
+        #: The app's version, as it says when it connects.
+        self.version = ""
+        #: The app's row (``acp_dialect``): where its errors say what is wrong.
+        self.dialect = {}
 
     async def start(self, program, env=None, agent=None, args=None, folder=None):
         """Start the vendor's ACP process. ``agent`` is its row in the table, which says how ACP starts for it;
         ``args`` replaces the row's launch arguments (one of the app's own groups: ``hermes -p <profile> acp``);
         ``folder`` is where it starts, when that means something to the app (a folder the user trusts)."""
+        self.dialect = dialect_of(agent)
         argv, child_env = launch([program, *(acp_agents.launch_args(agent) if args is None else args)], env, app=agent)
         self.process = await asyncio.create_subprocess_exec(
             *argv, env=child_env, cwd=folder or fire_folder(),
@@ -66,8 +72,21 @@ class AcpClient:
         self.capabilities = info.get("agentCapabilities") or {}
         steering = (info.get("_meta") or {}).get("steering")
         self.steers = isinstance(steering, dict) and steering.get("supported") is True
-        self.own = await own_methods(self, dialect_of(agent))
+        self.version = str((info.get("agentInfo") or {}).get("version") or "")
         return info
+
+    async def learn_own(self, kept):
+        """What the app does by methods of its own. Asking leaves errors in the app's log, which the user (or the app's own
+        check of itself) reads as a fault: each version is asked once, and ``kept`` is the file with what it said."""
+        if not (methods := self.dialect.get("methods")):
+            return
+        known = registry.read_json(kept) or {}
+        if self.version and known.get("version") == self.version and known.get("asked") == methods and isinstance(known.get("own"), dict):
+            self.own = known["own"]
+            return
+        self.own, sure = await own_methods(self, self.dialect)
+        with contextlib.suppress(OSError):
+            registry.write_private_json(kept, {"version": self.version, "asked": methods, "own": self.own if sure else None})
 
     async def _read_stderr(self):
         while chunk := await self.process.stderr.read(4096):
@@ -122,7 +141,7 @@ class AcpClient:
                 elif request in self.pending and not self.pending[request].done():
                     future = self.pending[request]
                     if error := message.get("error"):
-                        future.set_exception(AcpError(str(error.get("message", "ACP request failed.")), error.get("code")))
+                        future.set_exception(AcpError(error_words(error, self.dialect), error.get("code")))
                     else:
                         future.set_result(message.get("result") or {})
                     await asyncio.sleep(0)  # who asked goes on first: the app's next words come after its answer

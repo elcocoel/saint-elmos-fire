@@ -9,7 +9,7 @@ turning red, while the engine rendered and sent every reply. This runs that sequ
   voice on again, Stop audio, then a new turn whose reply must play, at full output, and the mute button must react;
 * checks the engine log: the new reply was rendered and sent, and the reload fetched no phrase nobody asked for.
 
-Headless bundled Chromium with a silent fake mic and --mute-audio: nothing is spoken into the chat, nothing reaches the speakers.
+Headless bundled Chromium with a silent fake mic and --disable-audio-output: nothing is spoken into the chat, nothing reaches the speakers.
 Two typed turns go into the run's own throwaway chat.
 
     FIRE_WEB_DIST=<abs build> perl -e 'alarm shift; exec @ARGV' 600 \\

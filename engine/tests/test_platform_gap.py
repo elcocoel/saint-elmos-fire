@@ -101,7 +101,7 @@ def test_a_platform_without_the_core_box_plans_and_chooses_without_it(monkeypatc
         plan = fr.installation_plan(["unified", "kitten"], True, ["unified", "kitten"])
         assert not plan.get("error") and [row["id"] for row in plan["rows"]] == ["unified", "kitten"]
         assert "core" not in plan["ids"] and plan["coreInstalled"] is False
-        assert tiers._size("core") == 0 and tiers.queue_order(["kitten", "core", "unified"], layout)  # no raise
+        assert tiers.size("core") == 0 and tiers.queue_order(["kitten", "core", "unified"], layout)  # no raise
         monkeypatch.setattr(fr, "sense_mac", lambda: {"chip": "x", "memoryGb": 16, "languages": ["en-US"]})
         app = FastAPI()
 

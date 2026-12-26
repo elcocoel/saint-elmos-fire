@@ -47,7 +47,7 @@ async function waitFor(predicate, timeoutMs, stepMs = 100) {
 const api = async (path) => (await fetch(`${BASE}${path}`)).json();
 const words = (text) => (text.toLowerCase().match(/[a-z']+/g) ?? []);
 
-const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--mute-audio',
+const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-audio-output',
   '--autoplay-policy=no-user-gesture-required', `--use-file-for-fake-audio-capture=${clip}`];
 const browser = await launchTestBrowser(chromium, { headless: true, args });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ['microphone'] });

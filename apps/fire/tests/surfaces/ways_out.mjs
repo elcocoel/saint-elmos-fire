@@ -16,7 +16,7 @@ const MUTE_WEBKIT = () => {
   const Base = window.AudioContext || window.webkitAudioContext;
   if (Base) window.AudioContext = window.webkitAudioContext = class extends Base { constructor(...args) { super(...args); this.suspend(); } resume() { return Promise.resolve(); } };
 };
-for (const [name, type, options] of [['WebKit', webkit, { headless: true }], ['Chromium', chromium, { headless: true, args: ['--mute-audio'] }]]) {
+for (const [name, type, options] of [['WebKit', webkit, { headless: true }], ['Chromium', chromium, { headless: true, args: ['--disable-audio-output'] }]]) {
   const browser = await launchBrowser(type, options);
   for (const scheme of ['light', 'dark']) {
     const context = await browser.newContext({ viewport: { width: 1100, height: 760 }, colorScheme: scheme });

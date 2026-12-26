@@ -27,8 +27,9 @@ import { AppsFrame, COPY, Later, Next, SettleFrame, WelcomeVoice, type AppRow, t
 import { PLAIN_COPY, PlainSetup, SetupLine } from './PlainSetup';
 import { SetupSurface } from './SetupSurface';
 import { usePlainVoice } from './plain-voice';
-import { cancelDownload, removeBox, startDownload, type Download } from './downloads';
-import { engineFetch, engineRequest, failedRequest, plainReason, requestLine } from '@elmo/orca-client/request-error';
+import { cancelDownload, pressFailure, removeBox, startDownload, type Download, type Failure } from './downloads';
+import { useVoiceNews, useVoiceReady, useVoiceReadyFeed } from './voice-ready';
+import { engineFetch, engineRequest, failedRequest, plainReason, RequestError, requestLine } from '@elmo/orca-client/request-error';
 import { fetchChooser, isPreset, languageAdvice, selectLanguages, pickedBoxes, saveLanguages, turnLanguageAddOn, type ChooserAnswer, type Mode, type Preset } from './chooser';
 import { askedInAddress, closeSetup, followHere, followingHere, forgetAddressFlag, openSetup, useOutside, useSetupOpen } from './setup-store';
 import { RunSetupInVoiceSettings } from './RunSetupInVoiceSettings';
@@ -71,17 +72,27 @@ function withHeld(answer: ChooserAnswer, advice?: ReadonlyMap<string, string>): 
   return new Map([...(advice ?? []), ...answer.held.flatMap((id) => { const said = line(id); return said ? [[id, said] as const] : []; })]);
 }
 
-export function appRows(homes: readonly Home[], connecting: ReadonlySet<string>, errors: Readonly<Record<string, string>>): AppRow[] {
+/** An app's press that failed: the engine's own words, else what is known, with the short sentence for its tile. */
+export function appFailure(name: string, failed: unknown): Failure {
+  const failure = pressFailure(failed, PLAIN_COPY.unanswered, PLAIN_COPY.timedOut(name));
+  const short = failure.error === PLAIN_COPY.unanswered ? PLAIN_COPY.unansweredShort : failure.error === PLAIN_COPY.timedOut(name) ? PLAIN_COPY.timedOutShort : undefined;
+  return { ...failure, ...(short ? { errorShort: short } : {}) };
+}
+
+export function appRows(homes: readonly Home[], connecting: ReadonlySet<string>, errors: Readonly<Record<string, string>>, failures: Readonly<Record<string, Failure>> = {}): AppRow[] {
   return homes.filter((h) => h.state !== 'leaving').map((h) => {
     const action = h.action === 'connect' ? undefined : h.action;
     const connected = h.state === 'connected' && !action;
     const waiting = !action && h.state === 'available' && connecting.has(h.id) && !errors[h.id];
     const words = connected || action ? undefined : waiting ? 'Connecting' : h.state === 'available' ? undefined
-      : h.state === 'not connected' ? (h.reason || progressWords(h)) : progressWords(h);
-    return { id: h.id, name: h.name, agent: h.agent, offered: (!!action || h.state === 'available') && !waiting, connected, words,
-      ...(action ? { action, reason: h.reason, ...(h.program ? { program: h.program } : {}) } : connected && h.note ? { reason: h.note } : {}),
+      : h.state === 'not connected' || h.state === 'waiting' ? (h.reason || progressWords(h)) : progressWords(h);
+    const press = errors[h.id] && failures[h.id]?.error === errors[h.id] ? failures[h.id] : undefined;
+    const details = press?.errorDetails || h.details;
+    const short = { [PLAIN_COPY.timedOut(h.name)]: PLAIN_COPY.timedOutShort, ...(h.reason && h.short ? { [h.reason]: h.short } : {}), ...(press?.errorShort ? { [press.error]: press.errorShort } : {}) };
+    return { id: h.id, name: h.name, agent: h.agent, short, offered: (!!action || h.state === 'available') && !waiting, connected, words,
+      ...(action ? { action, reason: h.reason, ...(h.step ? { step: h.step } : {}) } : connected && h.note ? { reason: h.note } : {}),
       ...(h.secondaryAction ? { secondaryAction: h.secondaryAction } : {}),
-      ...(h.account ? {account: h.account} : {}), error: errors[h.id] };
+      ...(h.account ? {account: h.account} : {}), ...(details ? { details } : {}), error: errors[h.id] };
   });
 }
 
@@ -344,17 +355,24 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
   /** The apps whose download Continue started, as the downloads list names them, and a start the engine refused. */
   const [requested, setRequested] = useState<ReadonlyMap<string, AppDownload>>(() => new Map());
   const [appErrors, setAppErrors] = useState<Readonly<Record<string, string>>>({});
+  /** An app's press that failed, whole: the sentence, the short one for its tile, and the request for Copy. */
+  const [pressFailures, setPressFailures] = useState<Readonly<Record<string, Failure>>>({});
+  const pressFailed = (id: string, name: string, failed: unknown): string => {
+    const failure = appFailure(name, failed);
+    setPressFailures((was) => ({ ...was, [id]: failure }));
+    return failure.error;
+  };
   const startApps = (ids: readonly string[]) => {
     for (const id of ids) {
       setAppErrors(({ [id]: _gone, ...rest }) => rest);
       void downloadApp(id, fetcher).then(async () => setHomes((await fetchHomes(fetcher)).homes))
-        .catch((failed) => setAppErrors((was) => ({ ...was, [id]: failed instanceof Error ? failed.message : String(failed) })));
+        .catch((failed) => { const said = pressFailed(id, offers.find((app) => app.id === id)?.name ?? id, failed); setAppErrors((was) => ({ ...was, [id]: said })); });
     }
   };
 
   // Only page one approval starts or updates the reviewed installation.
   const started = useRef<Set<string>>(new Set());
-  const [startErrors, setStartErrors] = useState<Record<string, string>>({});
+  const [startErrors, setStartErrors] = useState<Record<string, Failure>>({});
   const proposed = answer?.installation?.ids ?? answer?.choice.downloads ?? [];
   const [wanted, setWanted] = useState<readonly string[]>([]);
   const [installationBoxes, setInstallationBoxes] = useState<ReturnType<typeof pickedBoxes>>([]);
@@ -392,7 +410,7 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
           await startDownload(id, fetcher);
         } catch (failed) {
           started.current.delete(id);
-          setStartErrors((was) => ({ ...was, [id]: failed instanceof Error ? failed.message : String(failed) }));
+          setStartErrors((was) => ({ ...was, [id]: pressFailure(failed) }));
           return;
         }
         if (obsolete) return;
@@ -407,9 +425,9 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
   const downloads: readonly Download[] = useMemo(() => [
     ...queue,
     ...appInstalls(requested, homes ?? [], appErrors),
-    ...Object.entries(startErrors).filter(([id]) => !queue.some((row) => row.id === id)).map(([id, error]): Download => {
+    ...Object.entries(startErrors).filter(([id]) => !queue.some((row) => row.id === id)).map(([id, failure]): Download => {
       const box = installationBoxes.find((item) => item.id === id);
-      return { id, label: box?.label ?? id, state: 'failed', bytesDone: 0, bytesTotal: Math.round((box?.sizeGb ?? 0) * 1e9), error };
+      return { id, label: box?.label ?? id, state: 'failed', bytesDone: 0, bytesTotal: Math.round((box?.sizeGb ?? 0) * 1e9), ...failure };
     }),
   ], [queue, startErrors, installationBoxes, requested, homes, appErrors]);
   const retryDownload = useCallback((id: string) => {
@@ -422,7 +440,11 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
     if (readyIds) setReadings((n) => n + 1);
   }, [readyIds]);
 
-  const downloadPanel = <DownloadsPill rows={downloads} onRetry={retryDownload} />;
+  const refused = useMemo(() => Object.fromEntries(Object.entries(startErrors).map(([id, failure]) => [id, failure.error])), [startErrors]);
+  useVoiceReadyFeed(prefs.speechPipeline, { fetcher, refused });
+  const voiceIs = useVoiceReady();
+  const news = useVoiceNews();
+  const downloadPanel = <DownloadsPill rows={downloads} voice={voiceIs} setup={open} onRetry={retryDownload} />;
 
   // ── the recorded welcome, for the first language needed, where a clip exists ──
   const first = answer?.languages.find((row) => row.id === answer.need[0]);
@@ -488,7 +510,7 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
   }, [followingHomes, open, step, fetcher]);
   // Orca's own install line gives way to its row among the other apps.
   const shownHomes = (homes ?? []).filter((h) => !(h.id === 'orca' && h.action === 'install' && offers.some((o) => o.id === 'orca')));
-  const rows = appRows(shownHomes, connecting, connectErrors);
+  const rows = appRows(shownHomes, connecting, connectErrors, pressFailures);
   const activeActions = useRef(new Set<string>());
   const runAction = async (id: string, secondary = false) => {
     const row = rows.find((item) => item.id === id);
@@ -501,7 +523,8 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
       await actOnHome(id, action, fetcher);
       setHomes((await fetchHomes(fetcher)).homes);
     } catch (error) {
-      setConnectErrors((was) => ({ ...was, [id]: error instanceof Error ? error.message : String(error) }));
+      const said = pressFailed(id, row?.name ?? id, error);
+      setConnectErrors((was) => ({ ...was, [id]: said }));
     } finally {
       activeActions.current.delete(id);
     }
@@ -521,7 +544,7 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
     setConnecting((was) => new Set([...was, ...picked.map((row) => row.id)]));
     setConnectErrors((was) => ({ ...was, ...Object.fromEntries(picked.map((row) => [row.id, ''])) }));
     for (const row of picked) {
-      void engineRequest(`Connecting ${row.name ?? row.id}`, fetcher, `/api/homes/${encodeURIComponent(row.id)}/connect`, { method: 'POST' }, { needsOk: true }).catch((failed) => setConnectErrors((was) => ({ ...was, [row.id]: failed instanceof Error ? failed.message : String(failed) })));
+      void engineRequest(`Connecting ${row.name ?? row.id}`, fetcher, `/api/homes/${encodeURIComponent(row.id)}/connect`, { method: 'POST' }, { needsOk: true }).catch((failed) => { const said = pressFailed(row.id, row.name ?? row.id, failed); setConnectErrors((was) => ({ ...was, [row.id]: said })); });
     }
   };
 
@@ -543,11 +566,12 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
       for (const box of body?.boxes ?? []) {
         if (!box.error) continue;
         started.current.delete(box.id);
-        setStartErrors((was) => ({ ...was, [box.id]: box.error! }));
+        setStartErrors((was) => ({ ...was, [box.id]: pressFailure(new RequestError(box.error!, 409, box.error!)) }));
       }
       if (!response.ok) throw await failedRequest(label, requestLine('POST', path), response, body?.home ?? body);
     } catch (failed) {
-      setConnectErrors((was) => ({ ...was, [row.id]: failed instanceof Error ? failed.message : String(failed) }));
+      const said = pressFailed(row.id, row.name ?? row.id, failed);
+      setConnectErrors((was) => ({ ...was, [row.id]: said }));
     } finally {
       if (asking.current.get(row.id) === press) asking.current.delete(row.id);
     }
@@ -668,6 +692,8 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
   // connected; until that answer the engine is still at work on it (Codex can take minutes to index many chats).
   const stepsOpen = useRef(new Set<string>());
   const waits = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const homesNow = useRef(homes);
+  homesNow.current = homes;
   useEffect(() => {
     const following = open && choices ? rows.filter((row) => pressed.has(row.id)) : [];
     const waiting = new Set<string>();
@@ -680,7 +706,9 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
       waiting.add(row.id);
       if (!waits.current.has(row.id)) waits.current.set(row.id, setTimeout(() => {
         waits.current.delete(row.id);
-        setConnectErrors((was) => ({ ...was, [row.id]: PLAIN_COPY.timedOut(row.name ?? row.id) }));
+        // The engine may know why: its reason then, never only that the minute is over.
+        const why = homesNow.current?.find((home) => home.id === row.id && (home.state !== 'starting' || home.cause))?.reason;
+        setConnectErrors((was) => ({ ...was, [row.id]: why || PLAIN_COPY.timedOut(row.name ?? row.id) }));
       }, CONNECT_WAIT_MS));
     }
     for (const [id, timer] of waits.current) if (!waiting.has(id)) { clearTimeout(timer); waits.current.delete(id); }
@@ -739,9 +767,9 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
   }, [open, step, plan !== null]); // eslint-disable-line react-hooks/exhaustive-deps -- once the plan draws
 
   const voiceSettings = <RunSetupInVoiceSettings onRun={openSetup} />;
-  // Outside setup the pill stays only while something is on its way, or an app the user asked for failed to install (its
-  // Try again is there); the list lives on in Voice settings.
-  if (!open) return <>{voiceSettings}{downloads.some((row) => (row.state !== 'ready' && row.state !== 'failed')
+  // Outside setup the pill stays while something is on its way, an app the user asked for failed to install (its Try again
+  // is there), or the voice waited for stopped or has just become ready; the list lives on in Voice settings.
+  if (!open) return <>{voiceSettings}{news || downloads.some((row) => (row.state !== 'ready' && row.state !== 'failed')
     || (row.kind === 'app' && row.state === 'failed')) ? downloadPanel : null}</>;
 
   const nav = (at: number, next: () => void, onForward?: () => void): FrameNav => ({
@@ -773,7 +801,7 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
     );
   } else if (plain) {
     frame = (
-      <PlainSetup apps={rows} downloads={offers} errors={appErrors}
+      <PlainSetup apps={rows} downloads={offers} errors={appErrors} failures={pressFailures}
         getting={new Set([...requested.keys()].filter((id) => !appErrors[id]))} pressed={followed?.state === 'going' && followed.app ? new Set([...pressed, followed.app.id]) : pressed}
         voices={voice.rows} voice={voice.picked} languages={voice.languages} addOn={voice.addOn} onAddOn={voice.tick}
         onCopied={followHere}

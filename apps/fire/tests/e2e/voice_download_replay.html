@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8"><title>Fire · the voice's download, replayed</title>
+<style>
+  body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto 1fr; font: 14px/1.4 system-ui; background: #111; color: #eee; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 10px 16px; }
+  header div { display: flex; gap: 4px; align-items: center; }
+  button { font: inherit; padding: 5px 10px; border: 0; border-radius: 6px; background: #333; color: #eee; cursor: pointer; }
+  button[aria-pressed=true] { background: #eee; color: #111; }
+  button.go { background: #cbbc9d; color: #111; }
+  main { display: grid; place-items: center; overflow: auto; padding: 0 16px 16px; }
+  iframe { border: 0; border-radius: 10px; background: #000; width: 100%; height: 100%; }
+</style>
+<header>
+  <div><button class="go" data-run='{"voice":"better"}'>Better</button><button class="go" data-run='{"voice":"light"}'>Light</button>
+    <button class="go" data-run='{"voice":"better","have":["core","unified","kitten"]}'>Better, added later</button>
+    <button class="go" data-run='{"voice":"better","fail":"chatterbox"}'>One that fails</button></div>
+  <div>Speed <button data-speed="1">Life</button><button data-speed="10">10×</button><button data-speed="20" aria-pressed="true">20×</button><button data-speed="60">60×</button></div>
+  <div><button data-size="" aria-pressed="true">Window</button><button data-size="640x480">Small</button><button data-size="390x780">Phone</button></div>
+  <div><button data-mode="dark" aria-pressed="true">Dark</button><button data-mode="light">Light mode</button></div>
+</header>
+<main><iframe allow="autoplay"></iframe></main>
+<script>
+  const frame = document.querySelector('iframe'), pick = { speed: 20, mode: 'dark' };
+  const all = (name) => [...document.querySelectorAll(`[data-${name}]`)];
+  const press = (name, el) => all(name).forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
+  let run = { voice: 'better' };
+  const send = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  /* The settings are the engine's, the same on every device; the window takes them as it opens. */
+  const settle = () => send('/api/settings/shared', { values: { 'constellation.appearance.mode': pick.mode,
+    'switchboard:speech-pipeline': run.voice === 'light' ? 'kitten_unified_pvad' : 'chatterbox_unified_pvad' } });
+  async function play() {
+    frame.src = 'about:blank';
+    await send('/api/replay', { ...run, speed: pick.speed });
+    await settle();
+    localStorage.removeItem('fire.voice-moment');
+    frame.src = '/';
+  }
+  all('run').forEach((b) => { b.onclick = () => { run = JSON.parse(b.dataset.run); play(); }; });
+  all('speed').forEach((b) => { b.onclick = () => { pick.speed = Number(b.dataset.speed); press('speed', b); play(); }; });
+  all('mode').forEach((b) => { b.onclick = () => { pick.mode = b.dataset.mode; press('mode', b); settle(); }; });
+  all('size').forEach((b) => { b.onclick = () => { press('size', b); const [w, h] = b.dataset.size.split('x'); frame.style.width = w ? `${w}px` : ''; frame.style.height = h ? `${h}px` : ''; }; });
+  play();
+</script>

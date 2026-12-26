@@ -193,7 +193,7 @@ class PiHome(AcpHome):
                 if written is None:
                     self.list_changed(self.primary)
                 else:
-                    await self.primary.list.came(await self.read_files(sorted(written)))
+                    await self.primary.list.came(self.read_files(sorted(written)))
                 await self.drop_gone(written)
 
     def can_list(self, lane):

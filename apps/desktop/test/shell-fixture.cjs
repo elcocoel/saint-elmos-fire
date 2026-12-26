@@ -31,7 +31,7 @@ class BrowserWindow extends EventEmitter {
   getBounds() { return {x: 0, y: 0, width: 1040, height: 740}; }
   destroy() { if (!this.destroyed) { this.destroyed = true; this.emit('closed'); } }
 }
-const display = {workArea: {x: 0, y: 0, width: 1536, height: 834}};
+const display = {bounds: {x: 0, y: 0, width: 1536, height: 864}, workArea: {x: 0, y: 0, width: 1536, height: 834}};
 const electron = {
   app: {
     commandLine: {appendSwitch: (name, value) => seen.switches.push([name, value])},
@@ -47,7 +47,7 @@ const electron = {
   net: {isOnline: () => true},
   Notification: {isSupported: () => false},
   powerMonitor: {on() {}}, powerSaveBlocker: {start: () => 1, stop() {}},
-  screen: {getPrimaryDisplay: () => display, getDisplayMatching: () => display},
+  screen: {on() {}, getPrimaryDisplay: () => display, getDisplayMatching: () => display},
   session: {fromPartition: () => ({webRequest: {onBeforeRequest() {}}, setPermissionCheckHandler() {},
     setPermissionRequestHandler() {}, on() {}, cookies: {set: async () => {}}})},
   shell: {openPath: async () => '', openExternal: async () => {}},

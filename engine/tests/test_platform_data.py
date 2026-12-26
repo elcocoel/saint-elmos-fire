@@ -133,12 +133,99 @@ def test_a_reason_must_be_a_known_code(code):
 
 @pytest.mark.parametrize("text", ["", "  ", "two\nlines", "x" * 300, None])
 def test_a_reasons_words_are_one_short_line(text):
-    found = faults(lambda d: d["reasons"].update({"runs-on-asr-latest": text}))
+    found = faults(lambda d: d["reasons"]["runs-on-asr-latest"].update(text=text))
     assert said(found, "reasons.runs-on-asr-latest", "one short line")
 
 
 def test_an_unused_reason_fails():
-    assert said(faults(lambda d: d["reasons"].update({"spare": "Nothing uses this."})), "reasons.spare", "no entry uses it")
+    assert said(faults(lambda d: d["reasons"].update({"spare": {"kind": "open", "text": "Nothing uses this."}})), "reasons.spare", "no entry uses it")
+
+
+# ── Fire is the same on every system: a reason is the maker's or the hardware's, or it is open work ─────────────────
+
+#: What was open when the rule came (26 December 2026). Closing one takes it out of OPEN_WORK; nothing is ever added
+#: here or there.
+OPEN_ON_26_DECEMBER = {
+    *(f"installers.apps.{app}.{linux}" for app in ("claude-code", "codex", "cursor", "opencode", "orca")
+      for linux in ("linux-x64", "linux-arm64")),
+    "installers.apps.opencode.win-x64", "orcaHost.win-x64", "orcaHost.linux-x64", "orcaHost.linux-arm64",
+    "updates.hermes-codex.win-x64", "updates.hermes-claude.win-x64", "updates.hermes-gemini.win-x64",
+    "runtimes.chatterbox.linux-arm64.cuda", "runtimes.voxcpm2.linux-arm64.cuda", "boxes.fish.linux-arm64.blocked",
+    "gpuReading.mac-arm64.none"}
+
+
+def test_the_open_work_only_gets_shorter():
+    added = set(checker.OPEN_WORK) - OPEN_ON_26_DECEMBER
+    assert not added, f"build and try it instead of adding it to the open work: {sorted(added)}"
+    assert len(set(checker.OPEN_WORK)) == len(checker.OPEN_WORK)
+
+
+@pytest.mark.parametrize("code", ["orca-linux-x64-appimage", "no-windows-installer", "gpu-needs-mactop"])
+def test_an_open_reason_on_a_new_entry_fails(code):
+    """"Not tried" and "not built" are no reason, not even with words an older entry already uses."""
+    found = faults(lambda d: d["updates"]["codex"].update({"linux-x64": {"reason": code}}))
+    assert said(found, "updates.codex.linux-x64", "is open work, not a reason")
+    found = faults(lambda d: d["installers"]["apps"]["codex"]["platforms"]["win-x64"].update(offered=False, reason=code))
+    assert said(found, "installers.apps.codex.win-x64", "is open work, not a reason")
+
+
+def test_a_new_open_reason_fails():
+    def add(data):
+        data["reasons"]["later"] = {"kind": "open", "text": "Not tried yet."}
+        data["capture"]["win-x64"] = {"reason": "later"}
+    assert said(faults(add), "capture.win-x64", "is open work, not a reason")
+
+
+def test_closed_work_leaves_the_list():
+    def close(data):
+        cell = data["installers"]["apps"]["orca"]["platforms"]["linux-x64"]
+        del cell["offered"], cell["reason"]
+    assert said(faults(close), "installers.apps.orca.linux-x64", "no longer open")
+
+
+@pytest.mark.parametrize("reason", ["Only words.", {"text": "No kind."}, {"kind": "later", "text": "x"}, None])
+def test_a_reason_without_a_known_kind_fails(reason):
+    assert said(faults(lambda d: d["reasons"].update({"nod-no-linux-arm64": reason})), "reasons.nod-no-linux-arm64", "a kind")
+
+
+@pytest.mark.parametrize("change, words", [
+    ({"sources": []}, "sources"), ({"sources": "https://nod.n8n.io"}, "sources"), ({"sources": ["our own notes"]}, "sources"),
+    ({"sources": ["http://nod.n8n.io"]}, "sources"), ({"checked": "last week"}, "checked"), ({"checked": None}, "checked"),
+    ({"checked": "2999-01-01"}, "checked"), ({"why": "because"}, "needs exactly")])
+def test_impossible_needs_its_sources_and_the_day_they_were_checked(change, words):
+    assert said(faults(lambda d: d["reasons"]["nod-no-linux-arm64"].update(change)), "reasons.nod-no-linux-arm64", words)
+    for key in ("sources", "checked"):
+        assert said(faults(lambda d, k=key: d["reasons"]["nod-no-linux-arm64"].pop(k)), "reasons.nod-no-linux-arm64")
+
+
+def test_internal_is_only_for_an_environment_and_says_why():
+    assert said(faults(lambda d: d["reasons"]["no-conversion-here"].pop("why")), "reasons.no-conversion-here", "needs exactly")
+    found = faults(lambda d: d["boxes"]["kitten"].update({"win-x64": {"reason": "no-conversion-here"}}))
+    assert said(found, "boxes.kitten.win-x64", "is internal")
+    # What they say: the voices and the listener themselves are offered on every system.
+    for box in ("chatterbox", "voxcpm2", "parakeet"):
+        assert all("recipe" in cell for cell in real()["boxes"][box].values()), box
+
+
+def test_the_weekly_list_shows_what_is_impossible_the_longest_unchecked_first(tmp_path):
+    repo = scratch_repo(tmp_path)
+    path = repo / "engine" / "fire_engine" / "platform_data.json"
+    data = json.loads(path.read_text())
+    data["reasons"]["nod-no-linux-arm64"]["checked"] = "2020-01-01"
+    path.write_text(json.dumps(data))
+    done = subprocess.run([sys.executable, str(CHECK), "--weekly", "--repo", str(repo)], capture_output=True, text=True)
+    assert done.returncode == 0  # a look, never a gate, however old
+    assert done.stdout.startswith("2020-01-01  nod-no-linux-arm64: ")
+    for code, reason in data["reasons"].items():
+        listed = f"  {code}: " in done.stdout
+        assert listed == (reason["kind"] == "impossible"), code
+        assert all(source in done.stdout for source in reason.get("sources", ()))
+    assert not said(checker.check(repo), "checked")  # and an old date fails no release
+
+
+def test_the_words_a_user_reads_are_only_the_words():
+    from fire_engine import platform_data
+    assert platform_data.reason("gpu-not-reported") == "No GPU reading on this machine."
 
 
 def test_a_cell_with_a_reason_and_data_fails():
@@ -408,8 +495,8 @@ def test_an_app_with_no_installer_on_a_platform_says_why():
     assert data["installers"]["apps"]["opencode"]["platforms"]["win-x64"] == {"reason": "no-windows-installer"}
     assert said(faults(lambda d: d["installers"]["apps"]["opencode"]["platforms"].update({"win-x64": {"reason": ""}})),
                 "opencode.win-x64", "unknown reason")
-    assert said(faults(lambda d: d["installers"]["apps"]["codex"]["platforms"]["linux-x64"].pop("reason")),
-                "codex.linux-x64.reason", "unknown reason")
+    assert said(faults(lambda d: d["installers"]["apps"]["orca"]["platforms"]["linux-x64"].pop("reason")),
+                "orca.linux-x64.reason", "unknown reason")
     assert said(faults(lambda d: d["installers"]["apps"]["codex"]["platforms"]["win-x64"].update({"reason": "x"})),
                 "a reason on an app setup offers")
 
@@ -456,10 +543,11 @@ def test_installer_selection_reads_the_data(monkeypatch):
                            "linux-x64": ("linux", "x86_64"), "linux-arm64": ("linux", "aarch64")}[platform]
         import re
         assert re.fullmatch(setup._orca_asset(system, machine, package), asset)
-    # setup offers nothing on Linux yet: the data says so, with its reason, and the code follows it
-    monkeypatch.setattr(platform_data, "platform_key", lambda: "linux-x64")
-    assert setup._app_cell("claude-code")["offered"] is False and not setup._offered("claude-code")
-    assert setup.installs_here("claude-code")
+    # Linux offers what the Mac does: the vendors' scripts were run there from setup's own button
+    for platform in ("linux-x64", "linux-arm64"):
+        monkeypatch.setattr(platform_data, "platform_key", lambda platform=platform: platform)
+        for app in ("claude-code", "codex", "cursor", "opencode"):
+            assert setup._offered(app) and setup.installs_here(app), (platform, app)
     monkeypatch.setattr(platform_data, "platform_key", lambda: "win-x64")
     assert setup._offered("claude-code") and not setup.installs_here("opencode")
     assert setup._script("cursor")[0] == "https://cursor.com/install?win32=true"
@@ -505,17 +593,13 @@ def test_every_orca_asset_pattern_matches_the_published_release():
     assert re.fullmatch(cells["source"]["mac-x64"]["assets"]["dmg"], "orca-macos-x64.dmg")
 
 
-def test_linux_offers_are_held_with_a_reason_for_each_app_and_chip():
+def test_linux_holds_back_no_app_but_orcas_appimage_and_says_why():
     apps = real()["installers"]["apps"]
     reasons = real()["reasons"]
-    seen = set()
-    for app, entry in apps.items():
-        for platform in ("linux-x64", "linux-arm64"):
-            cell = entry["platforms"][platform]
-            assert cell["offered"] is False
-            seen.add(cell["reason"])
-            assert platform.split("-")[1] in cell["reason"] and reasons[cell["reason"]]
-    assert seen == {"linux-x64-not-run", "linux-arm64-not-run", "orca-linux-x64-appimage", "orca-linux-arm64-appimage"}
+    held = {(app, platform): cell["reason"] for app, entry in apps.items() for platform in ("linux-x64", "linux-arm64")
+            if (cell := entry["platforms"][platform]).get("offered") is False}
+    assert held == {("orca", "linux-x64"): "orca-linux-x64-appimage", ("orca", "linux-arm64"): "orca-linux-arm64-appimage"}
+    assert all(reasons[code] for code in held.values())
 
 
 # ── the GPU reading (machine_readings.GpuReader; the readings contract is test_machine_readings_contract.py) ──────────
@@ -544,7 +628,7 @@ def test_a_gpu_reason_never_names_another_system():
     assert said(found, "gpuReading.win-x64", "name another system")
     found = faults(lambda d: d["gpuReading"].update({"linux-arm64": {"reason": "gpu-needs-mactop"}}))
     assert said(found, "gpuReading.linux-arm64", "name another system")
-    found = faults(lambda d: d["reasons"].update({"gpu-not-reported": "No GPU reading on this Windows machine."}))
+    found = faults(lambda d: d["reasons"]["gpu-not-reported"].update(text="No GPU reading on this Windows machine."))
     assert said(found, "gpuReading.linux-x64", "name another system") and not said(found, "gpuReading.win-x64")
     assert not said(faults(lambda d: None), "name another system")  # the Mac's own words stay on the Mac
 

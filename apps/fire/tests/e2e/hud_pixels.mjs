@@ -8,7 +8,7 @@ const [live, candidate, out] = process.argv.slice(2);
 const types = { '.js':'text/javascript', '.html':'text/html', '.css':'text/css', '.svg':'image/svg+xml',
   '.woff2':'font/woff2', '.png':'image/png', '.json':'application/json' };
 const browser = await launchBrowser(chromium, { headless:true,
-  args:['--mute-audio','--disable-gpu','--disable-partial-raster','--force-color-profile=srgb','--disable-lcd-text'] });
+  args:['--disable-audio-output','--disable-gpu','--disable-partial-raster','--force-color-profile=srgb','--disable-lcd-text'] });
 try {
   await fs.mkdir(out, {recursive:true});
   for (const width of [1440,1024]) {

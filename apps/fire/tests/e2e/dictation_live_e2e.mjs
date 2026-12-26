@@ -11,7 +11,7 @@ const base = process.argv[2];
 const engineName = process.argv[3] ?? 'chromium';
 const pictures = process.env.DICTATION_PICTURES;
 const browser = await launchTestBrowser(engineName === 'webkit' ? webkit : chromium, { headless: true,
-  args: engineName === 'webkit' ? [] : ['--disable-gpu', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
+  args: engineName === 'webkit' ? [] : ['--disable-gpu', '--disable-audio-output', '--autoplay-policy=no-user-gesture-required'] });
 const started = await fetch(`${base}/api/workspaces/start`.replace(/([^:])\/\//, '$1/'), { method: 'POST',
   headers: { Origin: base.replace(/\/$/, ''), 'Content-Type': 'application/json' },
   body: JSON.stringify({ worktree: 'fx~fixture', agent: 'fixture', prompt: 'date live words' }) });

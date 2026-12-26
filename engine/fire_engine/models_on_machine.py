@@ -55,7 +55,7 @@ from typing import Any, Callable
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from fire_engine.machine_readings import gpu as read_gpu, machine, process_table, usage_of
+from fire_engine.machine_readings import gpu as read_gpu, machine, process_table, usage_of, worked_by
 
 logger = logging.getLogger(__name__)
 
@@ -569,13 +569,15 @@ class Models:
         pids.add(me)
         if engine_use:
             rows.append(Row(id="fire:engine", source="fire", name="Fire",
-                            detail="always loaded · includes the Kokoro voice",
+                            detail="always loaded",
                             bytes=engine_use[0], bytesKind=engine_use[2], pid=me, action=None, actionLabel="",
                             chosen=True, catalogGb=self._catalog("kokoro"), ledgerKey="fire:engine"))
         for key, worker in sorted(fire_workers(self.resources).items()):
             pid = _alive_pid(worker)
             if pid is None:
                 continue
+            pids.add(pid)
+            pid = worked_by(pid, table)
             pids.add(pid)
             name, kind, catalog = _fire_label(key)
             use = self.usage(pid)

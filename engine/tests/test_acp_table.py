@@ -157,6 +157,68 @@ def test_the_finder_follows_the_rows_places(root, monkeypatch, tmp_path):
     assert connections.find_cursor() is None
 
 
+def _made(path, words="#!/bin/sh\n"):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(words)
+    path.chmod(0o755)
+    return path
+
+
+@pytest.mark.parametrize("system, app, inside", [
+    ("darwin", "Goose.app", "Contents/Resources/bin/goose"),
+    ("win32", "Goose/Goose.exe", "Goose/resources/bin/goose.exe"),
+    ("linux", "goose/Goose", "goose/resources/bin/goose")])
+def test_goose_is_found_when_only_its_desktop_app_is_here(root, monkeypatch, tmp_path, system, app, inside):
+    """The desktop app brings its own goose: nothing else has to be installed."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(connections, "_which", lambda name: None)
+    monkeypatch.setattr(connections.sys, "platform", system)
+    here = tmp_path / app
+    here.mkdir(parents=True) if system == "darwin" else _made(here)
+    program = _made(here / inside if system == "darwin" else tmp_path / inside)
+    monkeypatch.setattr(connections.desktop, "registered_app", lambda name: here if name == "goose" else None)
+    assert connections.find_agent("goose") == str(program)
+
+
+def test_a_linux_package_linking_the_app_as_goose_still_gives_the_program(root, monkeypatch, tmp_path):
+    """Goose's .deb makes /usr/bin/goose the desktop app: started with "acp" it would open a window."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(connections.sys, "platform", "linux")
+    app = _made(tmp_path / "lib/goose/Goose")
+    _made(app.parent / "resources/app.asar")
+    program = _made(app.parent / "resources/bin/goose")
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin/goose").symlink_to(app)
+    monkeypatch.setattr(connections, "_which", lambda name: str(tmp_path / "bin/goose"))
+    monkeypatch.setattr(connections.desktop, "registered_app", lambda name: app if name == "goose" else None)
+    assert connections.find_agent("goose") == str(program)
+    # The maker's command-line tool beside it is taken first: the one the user runs in a terminal.
+    own = _made(tmp_path / "home/.local/bin/goose")
+    assert connections.find_agent("goose") == str(own)
+
+
+def test_the_database_tool_called_goose_is_not_goose(root, monkeypatch, tmp_path):
+    """Another program has the name (github.com/pressly/goose): Fire passes it over, without running it."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(connections.desktop, "registered_app", lambda name: None)
+    other = _made(tmp_path / "go/bin/goose", "\x7fELF … path\tgithub.com/pressly/goose/v3/cmd/goose …")
+    monkeypatch.setattr(connections, "_which", lambda name: str(other))
+    assert connections.find_agent("goose") is None
+    own = _made(tmp_path / "home/.local/bin/goose")
+    assert connections.find_agent("goose") == str(own)
+
+
+@pytest.mark.parametrize("system, entry", [("linux", "goose.desktop"), ("linux", "Goose.desktop"), ("win32", None)])
+def test_the_goose_app_is_known_where_its_installer_puts_it(monkeypatch, tmp_path, system, entry):
+    app = _made(tmp_path / ("Programs/Goose/Goose.exe" if system == "win32" else "lib/goose/Goose"))
+    if entry:
+        _made(tmp_path / "share/applications" / entry, f"[Desktop Entry]\nName=Goose\nExec={app} %U\n")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
+    connections.desktop._registered_app.cache_clear()
+    assert connections.desktop._registered_app("goose", system, -3) == app.resolve()
+
+
 def test_the_sign_in_check_is_the_rows_own_command(root, monkeypatch):
     from fire_engine import connection_setup
 
@@ -264,6 +326,31 @@ def test_a_gemini_whose_key_is_missing_is_told_by_the_session_it_refuses(root, m
     assert asyncio.run(connection_setup.account("gemini", program)) == (None, None)
     assert (log.read_text().split() if log.exists() else []) == (["new", "close"] if asked else [])
     assert acp_agents.probe_env("gemini", {"GEMINI_CLI_HOME": str(root / "gemini")}) == ({"NO_BROWSER": "true"} if asked else None)
+
+
+@pytest.mark.parametrize("kept, needs", [({"providerId": None, "modelId": None}, "sign-in"), ({"providerId": "ollama", "modelId": None}, "sign-in"),
+                                         ({"providerId": "ollama", "modelId": "m"}, None), (None, None)])
+def test_a_goose_without_a_provider_asks_for_one_before_it_connects(root, monkeypatch, kept, needs):
+    """It starts, answers and refuses only the first chat ("Internal error"): its own word for what it is set up with says so
+    before. One without that word (None) connects."""
+    from fire_engine import connection_setup
+
+    method = ROWS["goose"]["signIn"]["asks"]["method"]
+    script = root / "script.json"
+    script.write_text(json.dumps({"initialize": {"protocolVersion": 1}, "own": {} if kept is None else {method: {"asked": {"result": kept}}}}))
+    monkeypatch.setenv("RECORDED_ACP", str(script))
+    monkeypatch.setenv("RECORDED_ACP_LOG", str(root / "heard.jsonl"))
+    assert asyncio.run(connection_setup.account("goose", _program(root, "goose", "recorded_acp.py"))) == (needs, None)
+    assert '"session/new"' not in (root / "heard.jsonl").read_text(), "no chat is made in goose to find out"
+
+
+def test_an_app_with_a_setup_instead_of_a_sign_in_says_so_in_its_own_words():
+    from fire_engine.connection_setup import ConnectionSetup, own_words
+
+    assert ConnectionSetup._row("goose", "sign-in")["reason"] == "Choose a provider in Goose."
+    assert own_words("goose", "sign-in", "step") == "Set up" and own_words("goose", "install", "step") is None
+    assert ConnectionSetup._row("copilot", "sign-in")["reason"] == "Sign in to connect this account."
+    assert own_words("orca", "sign-in", "step") is None
 
 
 @pytest.mark.parametrize("agent", ["cursor", "copilot"])
@@ -413,12 +500,24 @@ UNVERIFIED = [key for key, row in ROWS.items() if row["verified"] is not True]
 
 
 def test_a_row_is_verified_only_by_the_live_check():
-    """True only for the rows engine/tests/live/test_acp_live.py passed on a real program (Cursor and
-    OpenCode; Hermes was kept as it was shown, outside that night's scope). Every other row stays in the table."""
-    assert VERIFIED == ["hermes", "cursor", "opencode"]
-    for key in ("cursor", "opencode"):
+    """True only for the rows engine/tests/live/test_acp_live.py passed on a real program (Cursor, OpenCode and
+    Goose; Hermes was kept as it was shown, outside that night's scope). Every other row stays in the table."""
+    assert VERIFIED == ["hermes", "cursor", "opencode", "goose"]
+    for key in ("cursor", "opencode", "goose"):
         assert ROWS[key]["checked"].startswith("Passed engine/tests/live/test_acp_live.py"), key
     assert "copilot" in UNVERIFIED and "gemini" in UNVERIFIED and len(ROWS) == 14
+
+
+def test_the_live_check_fails_when_the_stopped_answer_comes_back():
+    """Live with Goose, "Reply with the single word: done" after a stop was answered with the whole count, and passed."""
+    from live.test_acp_live import old_answer
+
+    stopped, count = "1\n2\n3\n4\n5\n6\n7\n8\n9\n", lambda first: "\n".join(map(str, range(first, 301)))
+    assert "began again: stopped at 9, now 1 to 300" in old_answer(stopped, count(1), "done")
+    assert "went on: stopped at 9, now 10 to 300" in old_answer(stopped, count(10), "done")
+    assert "went on" in old_answer(stopped, count(10) + "\ndone", "done")  # late words in front of the right answer
+    assert "not the word asked for" in old_answer("", "done", "pong")
+    assert old_answer(stopped, "Done.", "done") is None
 
 
 @pytest.mark.parametrize("agent", UNVERIFIED)

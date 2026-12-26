@@ -10,10 +10,12 @@ const packaging = path.join(__dirname, 'packaging', 'linux');
 // libasound2t64 is Debian 13 and Ubuntu 24.04's name), as Orca's packages declare them. Nothing else: uv brings its own
 // Python, and the payload's libraries ship inside it. glibc 2.28 is what the newest symbol any binary uses needs (uv's).
 // The microphone and the speakers come through libpulse (PipeWire's desktops have it too); Electron loads it by name, so
-// nothing else asks for it, and without it there is no microphone.
+// nothing else asks for it, and without it there is no microphone. libgomp is the Better voice's: torchaudio links the
+// system's, the one library of the payload's or the voices' that doesn't come with them, and without it the voice's
+// self-check fails (a fresh Ubuntu 24.04 has none).
 const debDepends = ['libc6 (>= 2.28)', 'libgtk-3-0t64 | libgtk-3-0', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils',
   'libatspi2.0-0t64 | libatspi2.0-0', 'libuuid1', 'libsecret-1-0', 'libasound2t64 | libasound2',
-  'libpulse0', 'libgbm1'];
+  'libpulse0', 'libgbm1', 'libgomp1'];
 const synopsis = 'Voice front end for the AI agents on this machine';
 // The .deb's extended description and the menu entry's Comment both: one line, under Debian's 80 columns.
 const description = 'Talk by voice with the AI agents on this machine: Orca, Claude Code, Codex.';
@@ -28,11 +30,12 @@ const iconSizes = [16, 24, 32, 48, 64, 128, 256, 512];
 const hicolor = ['/usr/share/icons/hicolor',
   ...iconSizes.flatMap(n => [`/usr/share/icons/hicolor/${n}x${n}`, `/usr/share/icons/hicolor/${n}x${n}/apps`])];
 const rpmDepends = ['hicolor-icon-theme', 'gtk3', 'libnotify', 'nss', 'libXScrnSaver', '(libXtst or libXtst6)', 'xdg-utils', 'at-spi2-core',
-  '(libuuid or libuuid1)', 'libsecret', 'alsa-lib', '(pulseaudio-libs or libpulse0)', '(mesa-libgbm or libgbm1)'];
+  '(libuuid or libuuid1)', 'libsecret', 'alsa-lib', '(pulseaudio-libs or libpulse0)', '(mesa-libgbm or libgbm1)',
+  '(libgomp or libgomp1)'];
 module.exports = {
   appId:'com.elementarycomplexity.fire',productName:'Fire',asar:true,npmRebuild:false,afterPack,
   ...(linux && {extraMetadata:{desktopName:'com.elementarycomplexity.fire.desktop'}}),
-  files:['main.cjs','preload.cjs','payload.cjs','desktop-integration.cjs','windows.cjs','package.json'],
+  files:['main.cjs','preload.cjs','payload.cjs','said.cjs','desktop-integration.cjs','windows.cjs','package.json'],
   extraResources:[
     {from:path.join(input,'FirstPayload'),to:'FirstPayload'},
     {from:path.join(input,'helpers'),to:'helpers'},
@@ -46,7 +49,7 @@ module.exports = {
   // Windows' windows draw icon.ico, which holds every size they use (desktop-integration.cjs windowIcon).
   win:{target:'nsis',icon:path.join(input,'icon.ico'),signExecutable:false,executableName:'Fire',
     extraResources:[{from:path.join(input,'icon.ico'),to:'icon.ico'}]},
-  nsis:{oneClick:true,perMachine:false,allowElevation:false,artifactName:'Fire-Setup-x64.${ext}'},
+  nsis:{oneClick:true,perMachine:false,allowElevation:false,include:path.join(__dirname,'packaging/windows/installer.nsh'),artifactName:'Fire-Setup-x64.${ext}'},
   // One build, three formats: the AppImage runs from anywhere and integrates through the user's own tool (Gear Lever,
   // AppImageLauncher); the .deb and .rpm install to /opt/Fire with the menu entry and hicolor icons, and leave with the
   // package manager. Payload updates stay in the user's data folder either way. `icons` holds one PNG per hicolor size.

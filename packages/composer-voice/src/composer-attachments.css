@@ -28,9 +28,10 @@
 .fm-attach-strip {
   position: absolute;
   position-anchor: --fm-card;
-  left: calc(anchor(left) + 2 * var(--s2) + var(--s1));
-  right: calc(anchor(right) + var(--s2));
-  top: anchor(top);
+  /* --fm-card-*: only where the browser has no anchors (macOS 15 before Safari 26), from cardEdges in ComposerAttachments.tsx */
+  left: calc(var(--fm-card-left, anchor(left)) + 2 * var(--s2) + var(--s1));
+  right: calc(var(--fm-card-right, anchor(right)) + var(--s2));
+  top: var(--fm-card-top, anchor(top));
   z-index: 3;
   display: flex;
   align-items: center;

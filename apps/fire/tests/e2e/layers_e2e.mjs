@@ -39,7 +39,7 @@ async function waitFor(predicate, timeoutMs, stepMs = 150) {
   return null;
 }
 
-const browser = await launchBrowser(chromium, { headless: true, args: ['--mute-audio'] });
+const browser = await launchBrowser(chromium, { headless: true, args: ['--disable-audio-output'] });
 const errors = [];
 const failed = [];
 const expected = []; // requests whose 4xx is the protocol (a close of a working chat asks first)

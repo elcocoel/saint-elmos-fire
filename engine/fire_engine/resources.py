@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
+import time
+from pathlib import Path
 
 from fire_engine.desktop_platform import mlx_runtimes
-import time
 
 import numpy as np
 
@@ -48,9 +50,28 @@ async def run_locked(lock: asyncio.Lock, work: Callable[[], object]):
             raise
 
 
+def listen_on_one_thread(model: str) -> None:
+    """Load ``model`` (its path in voice/config.py) for voice/vad.py with one thread. The models that hear every chunk
+    are tiny: more threads answer no sooner, and between two chunks the helpers spin. On a 4-processor Windows machine
+    that took more than two processors for as long as Fire listened, to silence too."""
+    import onnxruntime as ort
+
+    from voice import vad
+
+    folder = os.getenv("FIRE_MODELS")
+    path = (Path(folder) / Path(model).relative_to("models") if folder
+            else Path(vad.__file__).parent.parent / model)
+    if path.exists():  # missing: the detector itself says so
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 1
+        vad.load_cached_onnx_session(str(path), sess_options=options)
+
+
 def _turn_detection() -> None:
+    from voice.config import SILERO_VAD_MODEL
     from voice.vad import EndOfUtteranceDetector, SileroVAD
 
+    listen_on_one_thread(SILERO_VAD_MODEL)
     SileroVAD()
     EndOfUtteranceDetector()
 

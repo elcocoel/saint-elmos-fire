@@ -4,6 +4,7 @@
 // source ('home': the app recorded it, here Orca; 'user': named in Fire). A door fetches it on its tree's beat and provides it; the side panel nests workers under
 // their coordinator from it, and the agent's actions read the same.
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { homeOfId } from './offers';
 import type { Fetch } from './orca-tree';
 
 // The shape is Orca's crew model (orchestration-crew.js @ 1.4.255: managedBy / managing / talkingWith, roles manager |
@@ -169,15 +170,16 @@ export const useCrew = () => useContext(CrewContext);
 /** Words for a row's title: what this chat is, to whom, and who says so. */
 export function crewLine(snap: CrewSnapshot | undefined, titleOf: (id: string) => string | null): string | null {
   if (!snap?.role) return null;
-  const by = (rows: readonly CrewRow[]) => (rows.some((r) => r.source === 'user') && !rows.some((r) => r.source !== 'user') ? 'named by you' : 'from Orca');
+  const by = (rows: readonly CrewRow[]) => (rows.some((r) => r.source === 'user') && !rows.some((r) => r.source !== 'user') ? ' · named by you'
+    : rows.some((r) => homeOfId(rowChat(r)) !== null) ? '' : ' · from Orca'); // another app's chats: its row's mark says whose
   if (snap.role === 'worker') {
     const lead = snap.sections.managedBy[0];
     const name = lead ? (rowChat(lead) ? titleOf(rowChat(lead)!) : null) ?? lead.label : 'a coordinator';
     const task = lead?.task?.title ?? null;
-    return `Works for ${name}${task ? ` · ${task}` : ''} · ${by(snap.sections.managedBy)}`;
+    return `Works for ${name}${task ? ` · ${task}` : ''}${by(snap.sections.managedBy)}`;
   }
   const count = snap.sections.managing.length;
-  return `Coordinator${count ? ` · ${count} worker${count === 1 ? '' : 's'}` : ''} · ${count ? by(snap.sections.managing) : 'named by you'}`;
+  return `Coordinator${count ? ` · ${count} worker${count === 1 ? '' : 's'}` : ''}${count ? by(snap.sections.managing) : ' · named by you'}`;
 }
 
 /** Orca's crew tab groups, in its order (OrchestrationCrewPanel @ 1.4.255: needsYou, working, idle, failed), from a

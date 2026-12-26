@@ -155,6 +155,8 @@
 //  31. The same with Push to Talk as the chosen mode and the dictation started by its shortcut (24 Dec). The mode is
 //      still dictation until the last words are in, and a hold begun meanwhile never started (let go, it muted the
 //      microphone). It now waits, as a hold whose line is opening does, and starts once the mode is Push to Talk again.
+//  32. A microphone that is refused, missing or in use (26 Dec) says so and what to do (src/microphone-failure.ts), never
+//      the browser's own words, which stay behind the line's Copy.
 'use client';
 
 import type { DraftCompositionTarget } from '../../../src/draft-composition-target';
@@ -202,6 +204,7 @@ import { subscribeAskedToHear } from '@/shared/voice-web/playback-authority';
 import { useMessageSpeechPlayback } from '@/lib/voice/use-message-speech-playback';
 import { voiceCloseNotice } from '@/lib/voice/voice-close-notice';
 import { describeError } from '@/lib/errors';
+import { microphoneFailure } from '../../../src/microphone-failure';
 import { voiceSubprotocols } from '@/lib/voice/edge-ws';
 import {
   fireConversationRuntime,
@@ -520,6 +523,8 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     },
     [],
   );
+  /** Modification 32: what a session said of its microphone; the error its start ends on is the same one, raw. */
+  const microphoneSaidRef = useRef(new WeakMap<object, string>());
   /** Modification 27: why a chat's message box holds words nobody typed, until they are sent or the row is dismissed. */
   const [leftWordsBySession, setLeftWordsBySession] = useState<Record<string, string>>({});
   const noteLeftWords = useCallback((scope: string, reason: string | null) => setLeftWordsBySession((prev) => {
@@ -1631,7 +1636,9 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
           if (ownsSharedVoiceSlots(session, endpoint, sessionRef.current)) setVoiceIdStatus(status);
         },
         onError: (msg) => {
-          setSessionError(endpoint, sessionRef.current, msg);
+          const microphone = microphoneFailure(msg);
+          if (microphone) microphoneSaidRef.current.set(session, microphone);
+          setSessionError(endpoint, sessionRef.current, microphone ?? msg);
         },
         onBargeIn: () => {
           bargeInRef.current(conversationOf(endpoint, sessionRef.current));
@@ -1941,7 +1948,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
       setSessionError(
         endpoint,
         sessionKey,
-        `Voice: ${describeError(err, 'Failed to start the voice session.')}`,
+        microphoneSaidRef.current.get(session) ?? `Voice: ${describeError(err, 'Failed to start the voice session.')}`,
       );
       if (sessionsRef.current.size === 0) {
         setIsListening(false);

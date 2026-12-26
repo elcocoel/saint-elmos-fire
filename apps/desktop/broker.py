@@ -12,6 +12,15 @@ import time
 from pathlib import Path
 
 
+#: What the person reads when Fire's own place on this machine is taken (AccountPort.swift says the same).
+BUSY = "Another program on this computer is using the connection Fire needs. Restart this computer, then open Fire again."
+NO_PLACE = "Fire found no free connection on this computer. Restart this computer, then open Fire again."
+
+
+class Taken(RuntimeError):
+    """The saved port can't be had; its words are the person's."""
+
+
 def bind(number, wait):
     """The listener on ``number``. A taken port is tried again for ``wait`` seconds."""
     until = time.monotonic() + wait
@@ -58,7 +67,7 @@ def reserve(data, uid, wait=6):
             if error.errno not in (errno.EADDRINUSE, 10048, 10013):
                 raise
             if raw is not None:
-                raise RuntimeError(f"Another app is using Fire’s saved port {number}") from error
+                raise Taken(BUSY) from error
             continue
         if raw is None:
             try:
@@ -69,7 +78,7 @@ def reserve(data, uid, wait=6):
                 sock.close()
                 raise
         return sock
-    raise RuntimeError("No free Fire account port")
+    raise Taken(NO_PLACE)
 
 
 def own_windows_job():
@@ -135,6 +144,8 @@ def main():
                 waiting_for_socket = False
             elif line.startswith("progress: "):
                 emit(progress=line[10:].strip()[:256], generation=generation)
+            elif line.startswith("stopped: "):
+                emit(stopped=line[9:].strip()[:256], generation=generation)
             print(line, end="", file=sys.stderr, flush=True)
         emit(exit=child.wait(), generation=generation)
 
@@ -161,5 +172,5 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as error:
-        emit(error=str(error))
+        emit(error=f"{type(error).__name__}: {error}", **({"said": str(error)} if isinstance(error, Taken) else {}))
         raise

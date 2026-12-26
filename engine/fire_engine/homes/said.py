@@ -28,10 +28,32 @@ BUTTON = {
     "access": "Your {name} account doesn’t have access. View its access to see why.",
     "quota": "{name} has reached its usage limit. View its access to see when it resets.",
     "update": "{name} needs an update. Update it to bring its chats back.",
-    "start": "{name} didn’t start. Try again.",
-    "silent": "{name} didn’t answer. Try again.",
-    "error": "{name} answered with an error. Try again.",
+    "start": "{name} didn’t start. Check that it opens by itself, then press Try again.",
+    "silent": "{name} didn’t answer. Check that it opens by itself, then press Try again.",
+    "error": "{name} answered with an error. Check that it works by itself, then press Try again.",
+    "unsafe": "Other accounts on this computer can change {name}’s connection, so Fire didn’t start it. "
+              "Make Fire’s folder yours alone, then press Try again.",
+    "odd": "{name} didn’t answer in a way Fire understands. Check that it opens by itself, then press Try again.",
 }
+#: The same for setup's tile, which has the app's name above it and its button beside it: what happened, and what to check,
+#: on two lines at most, so no tile grows (packages/first-run/src/first-run.css). Copy there takes the whole sentence.
+SHORT = {
+    "missing": "Isn’t on this computer. Install it.",
+    "sign-in": "Is signed out. Sign in to it.",
+    "access": "This account has no access.",
+    "quota": "Its usage limit is reached.",
+    "update": "Needs an update.",
+    "start": "Didn’t start. Check it opens by itself.",
+    "silent": "Didn’t answer. Check it opens by itself.",
+    "error": "Gave an error. Check it works by itself.",
+    "old": "Made for an older Fire. Ask its agent.",
+    "unfinished": "Isn’t finished. Ask its agent.",
+    "unsafe": "Can’t start: Fire’s folder isn’t private.",
+    "again": "Stopped. Fire is starting it again.",
+    "agent": "Its agent is starting it.",
+    "odd": "Fire can’t read its reply. Check it opens.",
+}
+AGAIN = ". Fire is trying again."
 #: What a refused read or write says of an app that isn't connected.
 AWAY = "{name} is not connected to Fire right now. Click its icon on the rail to see why."
 
@@ -42,11 +64,20 @@ def because(sentence: str, own: str) -> str:
     return f"{first}: {own.rstrip('.')}{stop}{rest}" if own else sentence
 
 
+def short(sentence: str, name: str) -> str | None:
+    """``SHORT`` for one of the sentences above, by how it begins; None for any other words."""
+    begins = {words[why].partition(". ")[0].format(name=name): why for words in (ICON, BUTTON) for why in words}
+    why = next((begins[first] for first in sorted(begins, key=len, reverse=True) if sentence.startswith(first)), None)
+    if why and sentence.endswith(AGAIN):
+        return SHORT[why].partition(". ")[0] + AGAIN
+    return SHORT[why] if why else None
+
+
 def trying(why: str) -> str:
     """The sentence while Fire tries again by itself after ``why``: what is wrong stays in view. Where the person has
     something to do first, that stays too."""
     sentence = ICON[why]
-    return sentence.partition(". ")[0] + ". Fire is trying again." if why in ("start", "silent", "error") else sentence
+    return sentence.partition(". ")[0] + AGAIN if why in ("start", "silent", "error") else sentence
 
 
 def blocker(error) -> str:

@@ -64,7 +64,7 @@ def test_the_release_check_fails_a_capture_profile_left_out(mutate, words):
 
 def test_a_capture_cell_may_be_a_reason():
     def mutate(d):
-        d["capture"]["linux-arm64"] = {"reason": "orca-host-linux"}
+        d["capture"]["linux-arm64"] = {"reason": "nod-no-linux-arm64"}
     assert faults(mutate) == []
 
 

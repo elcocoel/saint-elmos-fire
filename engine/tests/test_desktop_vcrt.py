@@ -128,6 +128,7 @@ def splash(tmp_path, monkeypatch):
         return subprocess.CompletedProcess(cmd, 0)
 
     monkeypatch.setattr(desktop_bootstrap.subprocess, "run", run)
+    monkeypatch.setattr(desktop_bootstrap, "step", lambda cmd, env: run(cmd, env=env, check=True))
     full = desktop_bootstrap.environment(engine, env)
     return engine, full, venv, calls, state
 

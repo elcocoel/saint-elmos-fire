@@ -9,7 +9,7 @@ import { launchTestBrowser } from './test_browser.mjs';
 const [base, noise, presses = '3', mode = 'conversation'] = process.argv.slice(2);
 const FRAME_MS = 32;
 const browser = await launchTestBrowser(chromium, { headless: true, args: [
-  '--disable-gpu', '--mute-audio', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
+  '--disable-gpu', '--disable-audio-output', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
   `--use-file-for-fake-audio-capture=${noise}`, '--autoplay-policy=no-user-gesture-required',
 ] });
 

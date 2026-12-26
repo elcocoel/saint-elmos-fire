@@ -694,8 +694,6 @@
    panel's button, and the button at its end goes back. */
 :root[data-phone] .fm-bot-group-surface { position: absolute; inset: 0; z-index: calc(var(--layer-line) - 1); border: 0; background: var(--surface-card); }
 :root[data-phone] .fm-bot-group-surface > .fm-sash { display: none; }
-/* iOS zooms the window in on a field whose words are smaller than 16 points. */
-:root[data-phone] :is(.fm-bot-group-page :is(input, textarea), .fm-bots-form-name, .fm-new-bot-name, .fm-new-bot-purpose) { font-size: var(--font-size-lg); }
 :root[data-phone] .fm-bot-group-page .fm-bot-tabs { min-height: var(--size-control); padding: 0 0 0 var(--size-control); }
 
 /* The item view's keys, pick-several rows, Pick a time…, a wait's card and the box's files (BotItemView.tsx). */

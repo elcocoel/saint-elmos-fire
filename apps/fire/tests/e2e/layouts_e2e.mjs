@@ -26,7 +26,7 @@ async function surface(action, args = {}) {
   return answer;
 }
 
-const browser = await launchBrowser(chromium, { headless: true, args: ['--mute-audio', '--js-flags=--max-old-space-size=512'] });
+const browser = await launchBrowser(chromium, { headless: true, args: ['--disable-audio-output', '--js-flags=--max-old-space-size=512'] });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: mode });
 await context.addInitScript(([theme, mode]) => {
   localStorage.setItem('constellation.appearance.themeId', theme);

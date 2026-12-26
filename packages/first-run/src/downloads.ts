@@ -2,21 +2,56 @@
 //   POST /api/voice-boxes/<id>/download   starts it, or joins one in flight
 //   POST /api/voice-boxes/<id>/cancel
 //   POST /api/voice-boxes/<id>/remove     {confirm: true}: an installed box's downloaded files leave this machine
-//   GET  /api/voice-boxes/downloads       [{id, label, kind, group, state, bytesDone, bytesTotal, error?}], in the order
+//   GET  /api/voice-boxes/downloads       [{id, label, kind, group, state, bytesDone, bytesTotal, error?, errorDetails?, errorShort?}], in the order
 //                                         they arrive (the downloads list, DownloadsList.tsx, draws it as it comes)
 // The first run starts downloads when the person accepts page one's plan, and they keep going while the user moves
 // on. Nothing here downloads: it asks the engine, and says what the engine answers, failures included, in words.
 import { onViewChange } from '@elmo/ui/view-changes';
-import { engineFetch, failedRequest, reasonFromBody, requestLine, RequestError, unreadableAnswer } from '@elmo/orca-client/request-error';
+import { engineFetch, failedRequest, reasonForPeople, reasonFromBody, requestLine, RequestError, unreadableAnswer } from '@elmo/orca-client/request-error';
 import type { Fetch, VoiceSet } from './voice-set';
 
 /** `installing`: an app's vendor installer is running (setup's other apps): it tells no percent. */
 export type DownloadState = 'queued' | 'downloading' | 'verifying' | 'setting-up' | 'installing' | 'ready' | 'failed';
 export type Download = Readonly<{
-  id: string; state: DownloadState; bytesDone: number; bytesTotal: number; error?: string;
+  id: string; state: DownloadState; bytesDone: number; bytesTotal: number;
+  /** Why it failed, as a sentence for the person, and the machine's own text, shown behind its Copy (FailedLine.tsx). */
+  error?: string; errorDetails?: string; errorShort?: string;
   /** The box's name, its kind (core, ears, voice) and its group in the list (ears, small, medium, others, large). */
   label?: string; kind?: string; group?: string;
 }>;
+
+/** A failure as every list draws it: always the sentence and the machine's text together. `errorShort`: the sentence for a
+ *  card, where it has two lines. */
+export type Failure = Readonly<{ error: string; errorDetails: string; errorShort?: string }>;
+
+export const FAILURE_COPY = {
+  unknown: 'Something went wrong that Fire doesn’t recognise. Copy the details and ask your AI.',
+  notStarted: 'Fire didn’t answer, so the download didn’t start. Press Retry.',
+  notStopped: 'Fire didn’t answer, so the download goes on. Press Cancel again.',
+} as const;
+const SHORT: Readonly<Record<string, string>> = {
+  [FAILURE_COPY.unknown]: 'Something went wrong. Ask your AI why.',
+  [FAILURE_COPY.notStarted]: 'Fire didn’t answer.',
+  [FAILURE_COPY.notStopped]: 'Still downloading. Press Cancel again.',
+};
+/** A failure's sentence for a card: what happened, and what to check. */
+export const shortOf = (failure: Failure): string => failure.errorShort ?? SHORT[failure.error] ?? failure.error;
+
+/** A download that failed, from its row. Text without a sentence of its own is the machine's: it goes behind Copy. */
+export function failureOf(row: Download | null | undefined): Failure | null {
+  if (row?.state !== 'failed') return null;
+  if (row.error && row.errorDetails !== undefined) return { error: row.error, errorDetails: row.errorDetails, ...(row.errorShort ? { errorShort: row.errorShort } : {}) };
+  return { error: FAILURE_COPY.unknown, errorDetails: row.error ?? '' };
+}
+
+/** A press the engine refused or never answered: the engine's own sentence when it gave one, else what is known. */
+export function pressFailure(failed: unknown, unanswered: string = FAILURE_COPY.notStarted, unknown: string = FAILURE_COPY.unknown): Failure {
+  const errorDetails = failed instanceof Error ? failed.message : String(failed);
+  if (!(failed instanceof RequestError)) return { error: unknown, errorDetails };
+  if (failed.status === 0) return { error: unanswered, errorDetails };
+  const own = failed.status < 500 ? reasonForPeople(failed.reason) : null;
+  return { error: own && /^[A-Z]/.test(own) ? own : unknown, errorDetails };
+}
 
 /** An engine without the runner yet answers 404 or 405, with no words of its own. */
 export const NOT_HERE = "This Fire can't download voice engines yet.";

@@ -114,7 +114,7 @@ export function Welcome({ workspace }: { workspace?: string | null }) {
 
   if (!loaded) return null;
   if (!home) return <p className="font-body text-sm text-[var(--text-secondary)]">Select a chat.</p>;
-  const step = !ready && home.action ? actionLabel(home.action, home.name) : undefined;
+  const step = !ready && home.action ? actionLabel(home.action, home.name, home.step) : undefined;
   const addFolder = () => lifecycle?.startIn({ worktreeId: '', name: '', path: null, app });
   const said = ready ? trouble?.reason : home.reason || (home.state === 'starting' ? 'Connecting…' : undefined);
   // The headline, and the one sentence under it: a reason has the ask's place.

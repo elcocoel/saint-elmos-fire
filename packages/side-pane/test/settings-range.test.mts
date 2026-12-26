@@ -9,6 +9,7 @@ const number = (extra: object) => ({ id: 'x', label: 'X', help: '', kind: 'numbe
 
 test('a slider for a short known range or a percent; a wide one stays a field', () => {
   assert.deepEqual(rangeOf(number({ percent: true, minimum: 0, maximum: 1 })), { minimum: 0, maximum: 1, step: 0.01 });
+  assert.equal(rangeOf(number({ percent: true, minimum: 0.01, maximum: 0.99 }))?.step, 0.01); // whole percents, for ends of its own too
   assert.deepEqual(rangeOf(number({ integer: true, minimum: 1, maximum: 10 })), { minimum: 1, maximum: 10, step: 1 });
   assert.equal(rangeOf(number({ integer: true, minimum: 1, maximum: 4096 })), undefined);
   assert.equal(rangeOf(number({ minimum: 1 })), undefined);

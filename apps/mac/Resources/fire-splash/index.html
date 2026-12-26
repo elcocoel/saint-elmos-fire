@@ -89,6 +89,7 @@
     .caption{margin-top:1.8vh;font-size:var(--say)}
     .status{left:16px;width:auto;right:16px;bottom:calc(var(--foot) + var(--under) + var(--room));padding-left:.18em;
             font-size:var(--line,10px);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+    .status.said{-webkit-line-clamp:none}  /* why it stopped, over the buttons: all of it */
     .status.waiting{padding-left:0}  /* no letter spacing after the dots to even out */
   }
   /* Close to square there is little height: the mark and the sentence are one row over the line, and the print keeps more
@@ -194,6 +195,7 @@
       }
       $('dots').hidden = !waits;
       status.classList.toggle('waiting', !!waits);
+      status.classList.toggle('said', roomy > 0);
     }
 
     window.FireSplash = {

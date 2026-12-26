@@ -103,6 +103,7 @@ final class LaunchScreen: NSObject, WKNavigationDelegate {
         controls.spacing = 10
         for (title, selector, id) in [("Try again", #selector(retry), "launch.retry"),
                                       ("Use the previous version", #selector(previous), "launch.previous"),
+                                      ("Copy details", #selector(copyDetails), "launch.copy"),
                                       ("Show the logs", #selector(logs), "launch.logs")] {
             let button = NSButton(title: title, target: self, action: selector)
             button.setAccessibilityIdentifier(id)
@@ -222,5 +223,10 @@ final class LaunchScreen: NSObject, WKNavigationDelegate {
     }
     @objc private func retry() { host.start() }
     @objc private func previous() { host.usePreviousByHand() }
+    /// The line, the machine's own words, and which Fire and system: for whoever has to find out why.
+    @objc private func copyDetails() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(host.details(shown.line), forType: .string)
+    }
     @objc private func logs() { NSWorkspace.shared.open(ShellContract.logs) }
 }

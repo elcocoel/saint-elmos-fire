@@ -4,17 +4,57 @@ set -euo pipefail
 : "${FIRE_UV:?The app is missing its setup helper.}" "${FIRE_DIR:?}"
 # One plain line for the splash; a share at the end of it drives the bar (older apps show it as written).
 setup='Setting up on this machine. This happens once.'
+# Why it stopped, when that is this machine's or its network's doing: one line the splash shows with its buttons. The same
+# words as fire_engine/boxes/said.py, which needs the Python this script is still fetching (test_setup_stopped.py
+# compares them). Anything else is the release's own, and says nothing here.
+stopped() {
+    local words="$1" free host line=
+    free="$(/bin/df -Pk "$FIRE_DIR" 2>/dev/null | /usr/bin/awk 'NR == 2 {print $4}' || true)"
+    host="$(/usr/bin/grep -oE 'https?://[^ /`)]+' <<<"$words" | /usr/bin/head -1 | /usr/bin/sed -E 's#^https?://([^@]*@)?##; s#:.*##' || true)"
+    said() { /usr/bin/grep -qiE "$1" <<<"$words"; }
+    if said 'no space left|os error 28\b|quota exceeded' || [[ "$free" =~ ^[0-9]+$ && "$free" -lt 20480 ]]; then
+        line="This computer ran out of room for Fire. Free up some space, then press Try again."
+    elif said 'invalid peer certificate: (expired|notvalidyet|certificate (has )?(expired|not valid))'; then
+        line="This computer’s date is wrong, so the download can’t be verified. Set the date, then press Try again."
+    elif said 'invalid peer certificate|certificate verify failed|unknownissuer'; then
+        line="Fire can’t make a safe connection to ${host:-the server}, so it stopped the download. Try another network, then press Try again."
+    elif said '\b(401|403|407|451) (unauthorized|forbidden|proxy|unavailable)|status client error \((401|403|407|451)'; then
+        line="${host:-The server} refused the download, or this network blocks it. Try another network, then press Try again."
+    elif said 'status client error \((404|410)|hash mismatch|invalid (zip|gzip|deflate)|failed to extract'; then
+        line=
+    elif said 'status client error \((408|429)|status server error'; then
+        line="${host:-The server} can’t send the download right now. Wait a few minutes, then press Try again."
+    elif said '\btimed? ?out\b'; then
+        line="The download stopped because nothing arrived for a while. Check your connection, then press Try again."
+    elif said 'dns error|failed to lookup|tcp connect error|connection refused|network is unreachable|no route to host'; then
+        line="Fire can’t reach the internet. Check your connection, then press Try again."
+    elif said 'connection (reset|closed|aborted)|unexpected eof|incompletemessage|error sending request'; then
+        line="The connection dropped before the download was done. Check your connection, then press Try again."
+    elif said 'permission denied|read-only file system|os error (5|13|30)\b'; then
+        line="Fire isn’t allowed to save files in its folder on this computer. Check the folder’s permissions, then press Try again."
+    fi
+    [[ -n "$line" ]] || return 0
+    echo "stopped: $line"
+}
+# A step of setup: its words go to the log as they are, and on a failure the person hears why. Kept in memory, never in a
+# file: the disk may be the reason.
+step() {
+    local words result=0
+    { words="$("$@" 2>&1 >&3 3>&-)" || result=$?; } 3>&1
+    [[ -z "$words" ]] || printf '%s\n' "$words" >&2
+    [[ "$result" == 0 ]] || { stopped "$words"; exit "$result"; }
+}
 if [[ "$(uname -s)" == Linux ]]; then
     export UV_CACHE_DIR="$FIRE_UV_HOME/cache" UV_PYTHON_INSTALL_DIR="$FIRE_UV_HOME/python" UV_NO_CONFIG=1
     echo "progress: $setup"
-    "$FIRE_UV" python install --no-bin 3.12.13
+    step "$FIRE_UV" python install --no-bin 3.12.13
     exec "$("$FIRE_UV" python find --managed-python 3.12.13)" -m fire_engine.desktop_bootstrap
 fi
 rt="$FIRE_DIR/rt"
 export UV_CACHE_DIR="$FIRE_UV_HOME/cache" UV_PYTHON_INSTALL_DIR="$FIRE_UV_HOME/python"
 export UV_NO_CONFIG=1 UV_PYTHON_PREFERENCE=only-managed UV_NO_PROGRESS=1
 version=3.12.13
-mkdir -p "$rt/engine/models" "$HF_HOME"
+step mkdir -p "$rt/engine/models" "$HF_HOME"
 # Existing loaders resolve models relative to their source. Only the installed
 # copy gets these links. Its archive and the signed bundle contain regular files.
 link_runtime() {
@@ -44,14 +84,14 @@ echo "progress: $setup 1%"
 install_path="$PATH"
 if ! xcode-select -p >/dev/null 2>&1; then
     quiet="$FIRE_UV_HOME/without-developer-tools"
-    mkdir -p "$quiet"
+    step mkdir -p "$quiet"
     printf '#!/bin/sh\nexit 0\n' > "$quiet/install_name_tool"
     chmod 755 "$quiet/install_name_tool"
     install_path="$quiet:$PATH"
 fi
-PATH="$install_path" "$FIRE_UV" python install --no-bin "$version"
+PATH="$install_path" step "$FIRE_UV" python install --no-bin "$version"
 if [[ ! -x "$rt/.venv/bin/python" || "$("$rt/.venv/bin/python" -I -V)" != "Python $version" ]]; then
-    "$FIRE_UV" venv --clear --python "$version" "$rt/.venv"
+    step "$FIRE_UV" venv --clear --python "$version" "$rt/.venv"
 fi
 echo "progress: $setup 4%"
 # Real progress: uv prepares each package it downloads into its own folder of the archive cache.
@@ -73,7 +113,7 @@ if [[ "$total" =~ ^[1-9][0-9]*$ ]]; then
     watcher=$!
     trap '[[ -z "$watcher" ]] || kill "$watcher" 2>/dev/null || true' EXIT
 fi
-"$FIRE_UV" pip sync --python "$rt/.venv/bin/python" --require-hashes requirements.lock
+step "$FIRE_UV" pip sync --python "$rt/.venv/bin/python" --require-hashes requirements.lock
 [[ -z "$watcher" ]] || kill "$watcher" 2>/dev/null || true
 watcher=
 echo "progress: $setup 100%"

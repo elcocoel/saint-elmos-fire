@@ -6,13 +6,17 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from fire_engine import resources as resources_module
 from fire_engine.boxes import receipts
 from fire_engine.resources import Resources
+from fire_engine.voice_id_controller import LOCAL_PRINCIPAL, VoiceIdController
 from test_app import THROWAWAY, WS, _select, _ws_url, served  # noqa: F401  (the served app on a fake chat)
+from voice import voice_id
 
 
 @pytest.fixture
@@ -81,3 +85,24 @@ def test_start_up_warms_no_voice_on_a_mac_and_logs_no_traceback(loads, monkeypat
         asyncio.run(resources.warm())
     assert called == [] and resources.warm_status["kokoro"] == "idle"
     assert not any(r.exc_info for r in caplog.records) and not any(r.levelno >= logging.WARNING for r in caplog.records)
+
+
+def test_the_models_that_hear_every_chunk_use_one_thread(tmp_path, monkeypatch):
+    """With ONNX's own choice, a thread for each processor, the helpers spin between two chunks: more than two processors
+    of a 4-processor Windows machine for as long as Fire listened."""
+    from voice_behaviour_support import write_pvad, write_silero
+    from voice import vad
+
+    write_silero(tmp_path / "silero_vad.onnx")
+    monkeypatch.setenv("FIRE_MODELS", str(tmp_path))
+    monkeypatch.setattr(vad, "_ONNX_SESSION_CACHE", {})
+    asyncio.run(resources_module.load_turn_detection())
+    assert vad.SileroVAD().session.get_session_options().intra_op_num_threads == 1
+
+    (tmp_path / "pvad").mkdir()
+    write_pvad(tmp_path / "pvad")
+    controller = VoiceIdController(send_json=None, state_root=tmp_path)
+    voice_id.save_embedding(tmp_path, LOCAL_PRINCIPAL, np.ones((1, 192), dtype=np.float32))
+    detector = SimpleNamespace(voice_id_strategy="voice_id", set_speaker_gate=lambda gate: setattr(detector, "gate", gate))
+    assert controller.install_gate(detector) is True
+    assert detector.gate._session.get_session_options().intra_op_num_threads == 1

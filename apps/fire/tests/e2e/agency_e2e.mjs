@@ -222,7 +222,7 @@ try {
 
 if (clips) {
   // The user answers the question by voice: "Go ahead." on the mic stops and closes the busy chat.
-  const voice = await launchBrowser(chromium, { headless: true, args: ['--mute-audio', '--use-fake-ui-for-media-stream',
+  const voice = await launchBrowser(chromium, { headless: true, args: ['--disable-audio-output', '--use-fake-ui-for-media-stream',
     '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', `--use-file-for-fake-audio-capture=${clips}/approve.wav`] });
   try {
     const page = await voice.newPage({ viewport: { width: 1440, height: 900 } });

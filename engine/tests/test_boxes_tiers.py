@@ -223,7 +223,10 @@ def test_a_fresh_install_downloads_nothing_until_the_person_presses(engine, lay)
     assert waiting(mgr) == []
     assert page.post("/api/voice-boxes/chatterbox/download").status_code == 200
     assert waiting(mgr) == ["core", "unified", "kitten", "chatterbox"], "listening, the light voice, then the rest"
-    _page, mgr = engine()  # a relaunch while they download carries on, with no new press
+    page, mgr = engine()  # a relaunch while they download carries on, with no new press: the voice they picked too
+    assert waiting(mgr) == ["core", "unified", "kitten", "chatterbox"]
+    assert page.post("/api/voice-boxes/chatterbox/cancel").json()["cancelled"]
+    _page, mgr = engine()  # what they stopped stays stopped
     assert waiting(mgr) == ["core", "unified", "kitten"]
 
 

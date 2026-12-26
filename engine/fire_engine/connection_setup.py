@@ -21,11 +21,12 @@ from pathlib import Path
 import yaml
 
 from connections.codex.native import RPC
+from fire_engine.boxes.said import about, clean
 from fire_engine import desktop_platform as desktop
 from fire_engine.cli_launch import launch
 from fire_engine.connected_updates import PROGRAM_APPS, update_environment
 from fire_engine.fire_folder import fire_folder
-from fire_engine import acp_agents, platform_data, worker_process
+from fire_engine import acp_agents, acp_dialect, platform_data, worker_process
 from fire_engine.acp_client import AGENTS as ACP_AGENTS, AcpClient, AcpClosed, AcpError
 from fire_engine.connections import AVAILABLE, claude_roots, program_env, rescan
 from fire_engine.homes import said
@@ -46,7 +47,7 @@ REASONS = {
     "sign-in": "Sign in to connect this account.",
     "access": "This account’s policy prevents access.",
     "quota": "This account has reached its usage limit.",
-    "retry": "The app didn’t answer.",
+    "retry": "The app didn’t answer. Check that it opens by itself, then press Try again.",
     "update": "This version needs an update to connect.",
     "open-code": "Open Code to connect Claude.",
     "open-claude": "Select Code once in Claude.",
@@ -55,6 +56,23 @@ REASONS = {
     "install": "Install the app to connect it here.",
     "retry-install": "The installer didn’t finish.",
 }
+
+
+#: The reasons above that say what went wrong, as setup's tile has them.
+SHORT = {"access": said.SHORT["access"], "quota": said.SHORT["quota"], "retry": said.SHORT["silent"]}
+
+
+def with_program(details, program):
+    """A failure's details with the program Fire picked (the user may have several; the home folder as ~) above their last
+    line, Fire's version."""
+    *lines, version = details.splitlines()
+    return "\n".join([*lines, *([f"program: {clean(program)}"] if program else []), version])
+
+
+def own_words(key, action, what):
+    """An app's own name for its sign-in (``step``) and what it asks (``reason``), where it has a setup instead (Goose)."""
+    return acp_agents.sign_in(key).get(what) if action == "sign-in" and key in ACP_AGENTS else None
+
 
 #: How long Codex may take to start. The first start after an install or an update puts every old chat in Codex's index
 #: (24,000 took 87 s beside the voice's download), and one that is stopped halfway refuses the next starts for minutes.
@@ -162,6 +180,10 @@ async def command(*args, timeout=12, env=None, cwd=None, detached=False, app=Non
         await worker_process.end_command(proc, detached=detached, finished=finished)
 
 
+class DidNotStart(RuntimeError):
+    """The app's program ended before it answered; its own last words."""
+
+
 async def account(home_id, program, env=None):
     """Whether someone is signed in to the app, by its own status: (what it needs or None, the account's name or None).
     No app is ever sent a message to find out: a problem only a message shows comes up at the person's first one."""
@@ -170,7 +192,9 @@ async def account(home_id, program, env=None):
         try:
             data = json.loads(out)
         except ValueError:
-            return blocker(err or out), None
+            if (asks := blocker(err or out)) == "retry":
+                raise RuntimeError(err or out or f"it ended with code {code} and without a word") from None
+            return asks, None
         if not isinstance(data, dict):
             return "update", None
         if data.get("loggedIn") is False:
@@ -198,6 +222,15 @@ async def account(home_id, program, env=None):
             methods = info.get("authMethods") or []
             if home_id == "hermes" and {method.get("id") for method in methods} == {"hermes-setup"}:
                 return "sign-in", None
+            if asks := acp_agents.sign_in(home_id).get("asks"):
+                try:
+                    kept = await client.call(asks["method"], {})
+                except AcpError as exc:
+                    if exc.code != acp_dialect.NO_SUCH_METHOD:
+                        raise
+                else:
+                    if not all(kept.get(name) for name in asks["needs"]):
+                        return "sign-in", None
             if probe is not None:
                 # An agent with no account command refuses a new session when nobody is signed in (nothing is sent to a model).
                 try:
@@ -218,7 +251,9 @@ async def account(home_id, program, env=None):
                         return "repair-hermes", None
                     if "protocol packages are missing" in startup_error.lower():
                         return "enable-hermes-acp", None
-                return blocker(startup_error), None
+                if (asks := blocker(startup_error)) == "retry":
+                    raise DidNotStart(startup_error or "it ended without a word") from exc
+                return asks, None
             raise
         finally:
             await client.close()
@@ -450,6 +485,7 @@ class ConnectionSetup:
         self.next_check = {}
         self.repeats = {}
         self.started_at = {}
+        self.raw = {}  # key -> what its last check failed on, for Copy beside the sentence
         self.signing = {}  # key -> until when a sign-in the person is finishing is watched closely
         self.locks = {key: asyncio.Lock() for key in NAMES}
         self.changed = changed
@@ -582,13 +618,14 @@ class ConnectionSetup:
                 row["account"] = self.accounts[key]
             if row["state"] == "connected" and (note := (self.tools(key) or {}).get("said")):
                 row["note"] = note
-            if key in NAMES and row["state"] == "unreachable" and self._owned(key):
+            refused = row["state"] == "unreachable" or (row["state"] == "waiting" and row.get("cause") == "unsafe")
+            if key in NAMES and refused and self._owned(key):
                 why = row.pop("cause", None) or said.cause(row.get("reason", ""), "silent")
                 why = why if why in said.BUTTON else "start"
-                row.update(action=STEPS.get(why, why),
+                row.update(action="retry" if why == "unsafe" else STEPS.get(why, why),
                            reason=said.because(said.BUTTON[why].format(name=NAMES[key]), row.pop("own", "") if why == "start" else ""))
-                if row["action"] == "retry" and (program := self._program(key)):
-                    row["program"] = program  # which one Fire picked: the user may have several
+                if row["action"] == "retry" and why != "unsafe" and (program := self._program(key)):
+                    row["details"] = with_program(row.get("details") or about(), program)
             if key in NAMES and row.get("lastError") and self._owned(key):
                 action = blocker(row["lastError"].get("text", ""))
                 if action in ("sign-in", "access", "quota", "update"):
@@ -597,8 +634,15 @@ class ConnectionSetup:
             if by_id.get(key, {}).get("action") == "start-orca":
                 continue  # the keeper owns this failure and its explicit recovery action
             by_id[key] = {**by_id.get(key, {}), **self._row(key, action, reason)}
-            if action == "retry" and (program := self.programs.get(key)):
-                by_id[key]["program"] = program
+            if action == "retry":
+                by_id[key]["details"] = with_program(f"{clean(self.raw.get(key) or f'{key}: {reason}')}\n{about()}", self.programs.get(key))
+        for key, row in by_id.items():
+            if step := own_words(key, row.get("action"), "step"):
+                row["step"] = step
+            reason = row.get("reason") or ""
+            brief = SHORT.get(row.get("action")) if reason == REASONS.get(row.get("action")) else said.short(reason, row["name"])
+            if brief:
+                row["short"] = brief  # the same on setup's tile
         # An agent app that hasn't passed the end-to-end check is never shown, whatever state it is in.
         return [row for key, row in by_id.items() if acp_agents.shown(key)]
 
@@ -607,7 +651,7 @@ class ConnectionSetup:
         if action == "install" and not reason:
             reason = "Install Orca to connect your first agent." if key == "orca" else f"Install {NAMES[key]} to connect it here."
         return {"id": key, "name": NAMES[key], "agent": AGENTS[key], "state": "available",
-                "action": action, "reason": reason or REASONS.get(action, ""), "builtIn": True}
+                "action": action, "reason": reason or own_words(key, action, "reason") or REASONS.get(action, ""), "builtIn": True}
 
     def _set(self, key, action, reason=None):
         # The same answer again means nobody changed anything: ask less often each time (each check starts the app's
@@ -625,6 +669,12 @@ class ConnectionSetup:
         if self.pending[key] != previous:
             self.changed()
         self._schedule()
+
+    def _trouble(self, key, exc):
+        """The sentence for an app whose check failed; what it failed on is kept for Copy (``rows``, details)."""
+        self.raw[key] = f"{key}: {str(exc).strip() if isinstance(exc, DidNotStart) else f'{type(exc).__name__}: {exc}'}"
+        kind = "silent" if isinstance(exc, TimeoutError) else "start" if isinstance(exc, (OSError, DidNotStart)) else "error"
+        return said.BUTTON[kind].format(name=NAMES[key])
 
     def _job(self, key, coroutine, failure=None):
         """``failure``: the action a failure leaves (a download's: Try again, with what failed)."""
@@ -644,7 +694,7 @@ class ConnectionSetup:
                           "signing-in": "Sign in again to finish connecting."}.get(action)
                 if isinstance(exc, RuntimeError) and action == "updating":
                     reason = str(exc)
-                self._set(key, retry, reason)
+                self._set(key, retry, reason or (retry == "retry" and self._trouble(key, exc)) or None)
             finally:
                 self.jobs.pop(key, None)
                 if self.pending.get(key) != previous:
@@ -694,13 +744,17 @@ class ConnectionSetup:
                 self._set(key, self._missing_action(key, here))
             return
         self.programs[key] = program
+        self.raw.pop(key, None)
         env = self._profile_env(key)
         try:
             action, label = await account(key, program, env)
         except (OSError, TimeoutError, RuntimeError, ValueError) as exc:
             action, label = blocker(exc), None
+            if action == "retry":
+                self._set(key, action, self._trouble(key, exc))
+                return
         if action:
-            self._set(key, action)
+            self._set(key, action, said.BUTTON["odd"].format(name=NAMES[key]) if action == "retry" else None)
             return
         self.accounts[key] = label
         status, body = self.homes.connect(key, program=program)
