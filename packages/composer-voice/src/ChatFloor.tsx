@@ -49,7 +49,7 @@ import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { ChatConfirmation, LiveComposer, LiveGoal, LiveQuestions, LiveRecovery, cancelRequest } from './LiveChatControls';
 import { heardOf, imagesOfItem, orcaTranscript } from '@elmo/transcript/orca-transcript';
 import { useHeardRows } from './heard-rows';
-import type { PlacedChat } from '@elmo/orca-client/orca-tree';
+import { agentName, type PlacedChat } from '@elmo/orca-client/orca-tree';
 import { VoiceOutputMute } from './VoiceOutputMute';
 import { ChatVoicePicker } from './ChatVoicePicker';
 import { VoiceBoxesInSettings } from './VoiceBoxes';
@@ -60,8 +60,8 @@ import { useSelectedDraft, useWithSelectedDraft } from './draft-store';
 import type { DraftCompositionTarget } from './draft-composition-target';
 import { QueuedMessages } from './QueuedMessages';
 import { OrcaApprovalCard } from '@elmo/transcript/orca/components/native-chat/prompts/OrcaApprovalCard';
-import { plannedChanges } from '@elmo/transcript/orca/shared/native-chat-edit-diff';
-import { homeOfId } from '@elmo/orca-client/offers';
+import { pendingPlan, plannedChanges } from '@elmo/transcript/orca/shared/native-chat-edit-diff';
+import { agentOf, homeOfId } from '@elmo/orca-client/offers';
 import { PaneAttentionRow, WatchedPaneFoot } from './WatchedPaneState';
 import { useWorkerDock, WorkerChip, WorkerChipRoom } from './WorkerChip';
 import { WorkerApprovals } from './WorkerApprovals';
@@ -188,7 +188,7 @@ function watchedAgent(agentViews: FloorViewModel['agentViews'], sessionId: strin
   const endpoint = orcaChatEndpoint(sessionId);
   const known = agentViews.find((agent) => agent.endpoint === endpoint);
   if (known) return known;
-  const label = chat?.agent || chat?.title || appNameOf(sessionId);
+  const label = (chat?.agent && agentName(agentOf(sessionId, chat.agent))) || chat?.title || appNameOf(sessionId);
   return {
     endpoint,
     agentId: sessionId,
@@ -378,6 +378,7 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
   const requestItems = useMemo(() => (journal || !otherApps ? journal?.requestItems : questionsOfItems(watchItems)),
     [journal, otherApps, watchItems]);
   const consentChanges = useMemo(() => plannedChanges(navigator.items, pendingConsent?.requestId), [navigator.items, pendingConsent?.requestId]);
+  const consentPlan = useMemo(() => pendingPlan(navigator.items, pendingConsent?.requestId), [navigator.items, pendingConsent?.requestId]);
   const notify = lifecycle?.notify;
   const onPaneError = useCallback((error: string | null) => setPaneError(error ? { sessionId, error } : null), [sessionId]);
   // Orca 1.4.309's worker chip, over the transcript's end while the chat has work (WorkerChip.tsx); the transcript keeps
@@ -390,7 +391,7 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
       {sessionId && usage ? <LiveRecovery key={JSON.stringify([sessionId, usage.turnItemId, usage.resetsAt])}
         chat={sessionId} usage={usage} /> : null}
       {pendingConsent ? (
-        <OrcaApprovalCard key={pendingConsent.requestId} consent={pendingConsent} changes={consentChanges} onAnswer={answerConsent}
+        <OrcaApprovalCard key={pendingConsent.requestId} consent={pendingConsent} changes={consentChanges} plan={consentPlan} onAnswer={answerConsent}
           onCancel={sessionId && pendingApproval ? async () => {
             try { await cancelRequest(sessionId, pendingApproval)(); }
             catch (error) { notify?.(error instanceof Error ? error.message : `${appNameOf(sessionId)} did not cancel this request.`); throw error; }
@@ -399,7 +400,7 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
       <QueuedMessages vm={queueVM} />
       {chipShown ? <WorkerChipRoom /> : null}
     </>
-  ) : null), [live, sessionId, journal, navigator.items, options, usage, pendingConsent, consentChanges, answerConsent, pendingApproval, notify, queueVM, chipShown]);
+  ) : null), [live, sessionId, journal, navigator.items, options, usage, pendingConsent, consentChanges, consentPlan, answerConsent, pendingApproval, notify, queueVM, chipShown]);
   const watchedFoot = useMemo(() => (!live && sessionId ? (
     <>
       <LiveQuestions chat={sessionId} requests={requestItems} />

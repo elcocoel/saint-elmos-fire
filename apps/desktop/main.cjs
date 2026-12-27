@@ -8,9 +8,15 @@ const path = require('node:path');
 const os = require('node:os');
 const readline = require('node:readline');
 const {Payloads} = require('./payload.cjs');
+const {AppUpdate, finish, Door, knock} = require('./app-update.cjs');
 const desktop = require('./desktop-integration.cjs');
 const windows = require('./windows.cjs');
 const said = require('./said.cjs');
+const {copyScreen} = require('./updating-screen.cjs');
+
+// An update asks a new app whether it starts here before it takes the old one's place (app-update.cjs). Every version
+// answers this, before anything else happens.
+if (process.argv.includes('--update-check')) { fs.writeSync(1, 'Fire ' + app.getVersion() + '\n'); process.exit(0); }
 
 // Linux: GTK's own windows take the app id too, so every window Fire opens has one WM_CLASS (desktop-integration.cjs).
 for (const [name, value] of desktop.linuxSwitches()) app.commandLine.appendSwitch(name, value);
@@ -28,9 +34,12 @@ const resources = process.resourcesPath;
 const windowIcon = desktop.windowIcon(resources);
 const target = (win ? 'win' : 'linux') + '-' + process.arch;
 const store = new Payloads(path.join(data, 'payload'), path.join(resources, 'FirstPayload'), target, app.getVersion());
+const appUpdate = new AppUpdate({data, target, version: app.getVersion(), feeds: store.feeds, log: line => engineLog(line)});
+// This is the old app's copy that shows the updating screen, and on Windows installs the new one (app-update.cjs finish, cover).
+const finishing = process.argv.includes('--finish-update');
 const secret = crypto.randomBytes(32).toString('hex');
 const capabilities = ['versions','openExternal','window.state','keepAwake','voice.state','voice.background',
-  'menuBar','sleep','wake','update.status','update.install','update.apply','file.open','file.save',
+  'menuBar','sleep','wake','update.status','update.install','update.apply','update.app','file.open','file.save',
   'window.open','window.focus','window.close','window.list','windows'];
 // Only the main window notifies, so a second window never repeats a notification.
 const MAIN_ONLY = new Set(['notify']);
@@ -94,13 +103,22 @@ function firstPlace(previous) {
     ? screen.getDisplayMatching(previous.getBounds()) : screen.getPrimaryDisplay();
   return windows.firstPlace(display, !win, displays()); // Electron uses logical pixels for both workArea and window bounds.
 }
+const settings = () => {try {return fs.readFileSync(path.join(data, 'state/fire_settings.json'), 'utf8');} catch {return '';}};
+// The frame around Fire's windows is the system's: it is dark when Fire is, and follows the system when Fire does. The
+// saved mode until a page is up; from then on the page says what it paints (preload.cjs).
+function followMode(mode) { nativeTheme.themeSource = mode === 'light' || mode === 'dark' ? mode : 'system'; }
+function followSavedMode() {
+  let mode;
+  try {mode = JSON.parse(settings()).values['constellation.appearance.mode'];} catch {}
+  followMode(mode);
+}
 // What the splash shows: one of the eight prints and the saved Fire theme's colours, read from the engine's own settings
 // file, so they are known before it is up, by the same script as the Mac's (fire-splash/launch.js).
 function launchLook() {
   const folder = path.join(resources, 'fire-splash');
   const text = file => {try {return fs.readFileSync(file, 'utf8');} catch {return '';}};
   try {
-    return require(path.join(folder, 'launch.js')).fireLaunch(text(path.join(data, 'state/fire_settings.json')),
+    return require(path.join(folder, 'launch.js')).fireLaunch(settings(),
       text(path.join(folder, 'themes.json')), text(path.join(folder, 'eight.json')), nativeTheme.shouldUseDarkColors);
   } catch (error) {console.error('Splash: ' + error.message); return {colours: null, print: null};}
 }
@@ -137,13 +155,41 @@ function showSplash() {
   splash.on('closed', () => { splash = null; nativeTheme.off('updated', recolour); });
   nativeTheme.on('updated', recolour);
   splash.webContents.on('did-finish-load', showLine);
+  splash.webContents.once('did-finish-load', shown);
   splash.loadFile(path.join(resources, 'fire-splash/index.html'), {hash: encodeURIComponent(JSON.stringify(own ? {...look, strip: SPLASH_BAR} : look))});
 }
-// The system changed between light and dark while the splash is up.
+// While the new app takes the old one's place: the updating screen the page showed when it closed, in a window like the page's and
+// where that stood. The old app closes once this one is drawn, however long that takes, so nothing comes in between.
+async function showUpdating() {
+  Menu.setApplicationMenu(null);
+  followSavedMode();
+  app.setAppUserModelId(desktop.APP_ID);
+  const {bounds, maximized} = mainPlace();
+  const w = splash = new BrowserWindow({...bounds, minWidth: windows.MINIMUM.width, minHeight: windows.MINIMUM.height, icon: windowIcon, title: NAME,
+    show: false, backgroundColor: launchLook().colours?.background, webPreferences: {sandbox: true, contextIsolation: true, nodeIntegration: false}});
+  const drawn = new Promise(done => w.once('ready-to-show', done));
+  w.on('closed', () => { splash = null; nativeTheme.off('updated', recolour); });
+  nativeTheme.on('updated', recolour);
+  // Without the page's screen, the window in Fire's own colour stands all the same.
+  const missing = new Promise(done => Promise.resolve(w.loadFile(appUpdate.screen)).catch(error => {
+    engineLog('App update: ' + error.message);
+    done();
+  }));
+  await Promise.race([drawn, missing]);
+  if (maximized) w.maximize();
+  w.show();
+  fs.writeFileSync(appUpdate.standing, '');
+}
+// The system changed between light and dark while the splash, or the updating screen, is up.
 function recolour() {
   const {colours} = launchLook();
   if (!splash || !colours) return;
   splash.setBackgroundColor(colours.background);
+  if (finishing) {
+    splash.webContents.executeJavaScript('for (const [name, value] of Object.entries(' + JSON.stringify(colours)
+      + ")) document.documentElement.style.setProperty('--' + name, value)").catch(() => {});
+    return;
+  }
   if (win) splash.setTitleBarOverlay(splashBar(colours));
   splash.webContents.executeJavaScript('window.FireSplash && FireSplash.colours(' + JSON.stringify(colours) + ')').catch(() => {});
 }
@@ -534,6 +580,64 @@ async function managedPython(run, uv, opts) {
     await wait(Math.min(5 * 2 ** (tries - 1), 40) * 1000,null,{signal:shutdown.signal});
   }
 }
+// The app's first window of this launch is up: after an app update, the sign that the new app works here.
+let opened = false;
+async function shown() {
+  if (opened) return;
+  opened = true;
+  try {
+    await updateReady;
+    const stopped = await appUpdate.opened();
+    if (!stopped) return;
+    engineLog('App update: ' + stopped);
+    updateFailed = failure(stopped);
+    emit('update.status', updateStatus());
+  } catch (error) { engineLog('App update: ' + error.message); }
+}
+let updateReady = null;
+// An app update that didn't go through, for the main window's failure notice (packages/side-pane/src/UpdateLink.tsx),
+// until the user closes it: the sentence, and behind Copy what Copy details gives.
+let updateFailed = null;
+const about = () => 'Fire ' + app.getVersion() + ' with ' + store.name() + ', ' + process.platform + ' ' + os.release() + ', ' + process.arch;
+function failure(error) {
+  return {error, errorDetails: said.details('', lastOfLog(), about(), os.homedir()).trim()};
+}
+// What the page reads. An app update restarts the app, which switches a staged payload too. One this copy can't
+// install itself is a download, which never stands in the way of a payload that is ready.
+function updateStatus() {
+  const now = store.status(), offer = appUpdate.offer;
+  if (!offer) return now;
+  return offer.manual ? {...now, download:appUpdate.url(offer.file)} : {...now, frame:true, page:false};
+}
+async function lookForApp() { await updateReady; if (await appUpdate.look()) emit('update.status', updateStatus()); }
+async function applyApp() {
+  if (appUpdate.busy) throw Error('The update is already being applied.');
+  updateFailed = null;
+  try {
+    saveList();  // the updating window stands where this one does
+    const screen = page && await page.webContents.executeJavaScript('(' + copyScreen + ')()').catch(error => engineLog('App update: ' + error.message));
+    if (typeof screen === 'string') fs.writeFileSync(appUpdate.screen, screen, {mode: 0o600});
+    await appUpdate.install();
+  }
+  catch (error) {
+    // Refused, or not possible after all: the app stays as it is, and the press opens this system's download. A password
+    // window the user closed is a change of mind: nothing opens, and the link stays. It stays too when the update didn't
+    // go through (`stopped`), which Fire's own notice says: the next press tries again, and after two the download opens.
+    engineLog('App update: ' + (error.closed ? error.message : error.stack || error.message));
+    if (error.stopped) updateFailed = failure(error.message);
+    if (!error.closed && !error.stopped) await external(appUpdate.url(appUpdate.offer?.file)).catch(problem => engineLog('App update: ' + problem.message));
+    emit('update.status', updateStatus());
+    return {stays:true};
+  }
+  // The new app opens once this one is closed; the updating window stands over this one by now.
+  // The engine lets go of its port first.
+  saveList();
+  quitting = true;
+  const closed = broker && new Promise(done => broker.once('close', done));
+  broker?.stdin.end();
+  Promise.race([closed, wait(15000)]).then(() => app.quit());
+  return true;
+}
 // The update link's click (one behaviour, one click), never while voice is on (the page turns
 // listening off before it asks). A release that changes only the page becomes current and the page reloads from the
 // engine: the screen blips. Any other one restarts: the engine stops, the staged payload becomes current, and it starts
@@ -541,6 +645,7 @@ async function managedPython(run, uv, opts) {
 // splash that waits forever.
 async function applyUpdate() {
   if (listening) throw Error('Voice is on.');
+  if (updateStatus().frame) return applyApp();
   if (!store.state.staged) throw Error('No update is ready.');
   if (page && await store.applyPage()) {
     for (const w of pageWindows()) w.webContents.reloadIgnoringCache();
@@ -589,12 +694,13 @@ async function setupStopped() {
   status(online ? reason ? said.meanwhile(reason) : LINE.setupRetry : LINE.offline);
   timer = setTimeout(start, Math.min(5 * 2 ** (setupFailures - 1), 40) * 1000);
 }
-// An offered payload downloads by itself; once it is ready the rail's update link shows.
+// An offered payload downloads by itself, and so does a newer app; once either is ready the rail's update link shows.
 async function checkUpdates() {
+  lookForApp().catch(() => {});
   await store.check();
   const offered = store.status();
   if (offered.available && !offered.needsShell) await store.stage().catch(() => {});
-  emit('update.status', store.status());
+  emit('update.status', updateStatus());
 }
 /** The log's end, where the machine's own words of a launch that stopped are. */
 function lastOfLog() {
@@ -608,8 +714,7 @@ async function recover(message, retry = launch) {
   if (quitting) return;
   if (response === 0) retry();
   else if (response === 1) {
-    clipboard.writeText(said.details(message, lastOfLog(), 'Fire ' + app.getVersion() + ' with ' + (store.state?.current || 'no payload')
-      + ', ' + process.platform + ' ' + os.release() + ', ' + process.arch, os.homedir()));
+    clipboard.writeText(said.details(message, lastOfLog(), about(), os.homedir()));
     recover(message, retry);
   }
   else if (response === 2) {await shell.openPath(logs); if (!quitting) recover(message, retry);}
@@ -633,8 +738,11 @@ ipcMain.handle('fire:command',async (event,m) => {
       w.close(); break;
     }
     case 'window.list': return {windows:openEntries()};
-    case 'update.status': return store.status();
-    case 'update.install': return store.stage();
+    case 'update.status':
+      if (sender !== page) return updateStatus();
+      if (m.seen === true) updateFailed = null;
+      return updateFailed ? {...updateStatus(), failed:updateFailed} : updateStatus();
+    case 'update.install': lookForApp().catch(() => {}); await store.stage(); return updateStatus();
     case 'update.apply': return applyUpdate();
     case 'openExternal': await external(m.url); break;
     case 'notify': new Notification({title:String(m.title),body:String(m.body || '')}).show(); break;
@@ -647,24 +755,45 @@ ipcMain.handle('fire:command',async (event,m) => {
   }
   return true;
 });
+ipcMain.on('fire:mode',(event,mode) => {if (windowOf(event.sender) && trusted(event.senderFrame)) followMode(mode);});
 app.setPath('userData',path.join(data,'shell'));
-if (!app.requestSingleInstanceLock()) app.quit();
+if (finishing) {
+  const signedIn = process.argv.includes('--signed-in');
+  list = readList();  // the updating screen stands where Fire's window stood
+  app.setPath('userData',path.join(appUpdate.dir,'guard'));
+  if (win) app.on('window-all-closed',() => {});  // elsewhere closing it closes only the updating screen
+  app.whenReady().then(async () => {
+    if (!win) { await showUpdating(); return appUpdate.uncovered(); }
+    const door = new Door(data, show);
+    await door.hold().catch(error => engineLog('App update: ' + error.message));
+    if (!signedIn) await showUpdating();  // without it nothing is installed: Fire is still open, and says so
+    await finish({data,signedIn,door,log:line => engineLog('App update: ' + line)});
+  }).catch(error => engineLog('App update: ' + error.message)).finally(() => app.exit());
+}
+else if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance',show);
   // At quit every window keeps its place in the list, for the next launch.
   app.on('before-quit',() => {saveList();quitting=true;shutdown.abort();epoch++; clearTimeout(timer);clearTimeout(probation);broker?.stdin.end();});
   app.on('window-all-closed',() => {if (!quitting && !page && !splash) app.quit();});
   app.whenReady().then(async () => {
+    // Started while an update is being installed: its window comes forward, and this Fire closes again.
+    if (win && await knock(data)) return app.exit();
     // Windows and Linux otherwise put Electron's stock File / Edit / View bar on every window; Fire's menu is the tray's.
     Menu.setApplicationMenu(null);
+    desktop.startFolder(app);
+    followSavedMode();
     fs.mkdirSync(logs,{recursive:true,mode:0o700});
     app.setAppUserModelId(desktop.APP_ID);
     if (Notification.isSupported()) capabilities.push('notify');
     secureSession(); updateTray();
+    updateReady = appUpdate.start();
+    updateReady.catch(error => engineLog('App update: ' + error.message));
     for (const event of ['display-added','display-removed','display-metrics-changed']) screen.on(event, displaysChanged);
     powerMonitor.on('resume',() => emit('wake')); powerMonitor.on('suspend',() => emit('sleep'));
     await launch();
     const check = () => checkUpdates().catch(() => {});
     check(); setInterval(check,86400000).unref();
+    setTimeout(() => appUpdate.look().then(() => appUpdate.tidy()).catch(() => {}),60000).unref();
   });
 }

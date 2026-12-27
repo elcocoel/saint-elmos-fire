@@ -2,20 +2,21 @@ import { useEffect, useState } from 'react';
 import { SettingsNote } from '@elmo/ui/settings/parts';
 import { SettingsGroups, type SettingRow } from '@elmo/ui/settings/described';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
-import { applyUpdate, readyKind } from '@elmo/side-pane/update-link';
+import { applyUpdate, lookForUpdate, newerAppDownload, readyKind } from '@elmo/side-pane/update-link';
 import { UpdatingLine } from '@elmo/side-pane/UpdatingLine';
 import { invokeViewCommand } from '@elmo/side-pane/view-command';
 import { fireApp } from '@elmo/ui/client-platform';
+import { changelog, releaseNumber, releasesAnswer } from './release';
 
-const caps = { preferences: 'update.preferences', control: 'update.control', status: 'update.status' };
+const caps = { preferences: 'update.preferences', control: 'update.control', status: 'update.status', versions: 'versions' };
 const channels = { stable: 'Stable', beta: 'Beta' };
 const delays = [0, 1, 3, 7, 14, 30].map(days => ({
   value: String(days), label: days ? `${days} day${days === 1 ? '' : 's'}` : 'None',
 }));
-type ReleasePreferences = { channel: keyof typeof channels; delayDays: number; version?: string; shell?: string };
+type ReleasePreferences = { channel?: keyof typeof channels; delayDays?: number; version?: string };
 type ReleaseStatus = { available?: boolean; availableAt?: string; release?: string; releaseIdentity?: string;
   stagedVersion?: string; stagedIdentity?: string;
-  needsShell?: boolean; shellRelease?: boolean; restart?: boolean; frame?: boolean; frameVersion?: string; page?: boolean };
+  download?: string; needsShell?: boolean; shellRelease?: boolean; restart?: boolean; frame?: boolean; frameVersion?: string; page?: boolean };
 type PairedServer = { id: string; name: string; managed: boolean };
 type ServerStatus = { activeVersion?: string | null; outcome?: string; reason?: string; terminals?: { live?: number | null } };
 type Pending = { label: string; detail?: string; trigger: HTMLElement; work: () => Promise<void> };
@@ -27,14 +28,16 @@ async function shell<T>(method: string, fields: Record<string, unknown> = {}) {
   if (!support(method)) throw new Error('Requires a newer Fire desktop app.');
   return await window.fireShell?.send({ type: method, ...fields }) as T;
 }
+const UP_TO_DATE = 'Up to date';
 function statusLine(status: ReleaseStatus) {
   if (status.frame || status.restart) return status.page && !status.frame ? 'Ready to reload' : 'Ready to restart';
   if (status.availableAt) {
     const date = new Date(status.availableAt);
     return Number.isNaN(date.valueOf()) ? 'Release on hold' : 'On hold until ' + date.toLocaleDateString(undefined, { dateStyle: 'medium' });
   }
+  if (status.download) return 'Update available';
   if (status.needsShell) return 'Requires a newer Fire desktop app.';
-  return status.available ? 'Update available' : 'Up to date';
+  return status.available ? 'Update available' : UP_TO_DATE;
 }
 
 export function ReleaseUpdates() {
@@ -46,20 +49,24 @@ export function ReleaseUpdates() {
   const [busy, setBusy] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [notice, setNotice] = useState('');
-  const desktop = support(caps.preferences) && support(caps.control);
+  const settable = support(caps.preferences) && support(caps.control);
+  // Every desktop app says which one it is and what is ready; the delay, the channel and the build need an app that sets them.
+  const desktop = settable || (support(caps.versions) && support(caps.status));
+  const [reached, setReached] = useState<boolean>();
   // Fire for iPad and iPhone: which build of the app is showing this page (every build says version 0.1.0)
   const [app] = useState(fireApp);
   useEffect(() => {
     const abort = new AbortController();
     if (desktop) {
-      void Promise.all([shell<ReleasePreferences>(caps.preferences), shell<ReleaseStatus>(caps.status)]).then(([next, release]) => {
+      void Promise.all([readPreferences(), readStatus()]).then(([next, release]) => {
         if (!abort.signal.aborted) { setPrefs(next); setStatus(release); }
       }).catch(() => { if (!abort.signal.aborted) setNotice('Could not read Fire update settings.'); });
+      if (!settable) void releasesAnswer(abort.signal).then(answer => { if (!abort.signal.aborted) setReached(answer); });
       window.addEventListener('fire:update.status', update);
     }
     function update(event: Event) {
       const value = (event as CustomEvent<ReleaseStatus>).detail;
-      if (value && typeof value === 'object') setStatus(value);
+      if (value && typeof value === 'object') setStatus(previous => ({ ...(previous?.download ? { download: previous.download } : {}), ...value }));
     }
     void fetch('/api/settings/updates/servers', { signal: abort.signal }).then(async response => {
       if (!response.ok) throw new Error('Could not read paired servers.');
@@ -67,13 +74,37 @@ export function ReleaseUpdates() {
       if (!abort.signal.aborted) setServers(body.servers);
     }).catch(() => { if (!abort.signal.aborted) setNotice('Could not read paired servers.'); });
     return () => { abort.abort(); window.removeEventListener('fire:update.status', update); };
-  }, [desktop]);
+  }, [desktop, settable]);
   function request(label: string, trigger: HTMLElement, work: Pending['work'], detail?: string) {
     setPending({ label, trigger, work, detail });
   }
+  async function readPreferences(): Promise<ReleasePreferences> {
+    const [number, own] = await Promise.all([releaseNumber(), settable ? shell<ReleasePreferences>(caps.preferences)
+      : shell<{ payload?: string }>(caps.versions).then(now => ({ version: now.payload }))]);
+    return { ...own, version: number ?? own.version };
+  }
+  async function readStatus(): Promise<ReleaseStatus> {
+    const now = await shell<ReleaseStatus>(caps.status);
+    const download = settable || now.download || !window.fireShell ? now.download : await newerAppDownload(window.fireShell);
+    return { ...now, ...(download ? { download } : {}) };
+  }
+  /** An app without update.control looks the way the rail's link has it look, and the link hears what it found. */
+  async function look() {
+    if (settable) return control('check');
+    const answer = await releasesAnswer();
+    setReached(answer);
+    if (!answer) throw new Error('Update unavailable.');
+    if (window.fireShell) await lookForUpdate(window.fireShell);
+    window.dispatchEvent(new CustomEvent('fire:update.status', { detail: await readStatus() }));
+  }
+  async function releaseNotes() {
+    if (settable) return control('releaseNotes');
+    const number = await releaseNumber();
+    await shell('openExternal', { url: number ? `${changelog}/tag/v${number}` : changelog });
+  }
   async function save(fields: Record<string, unknown>) {
     await shell(caps.preferences, { ...fields, confirmed: true });
-    const [saved, release] = await Promise.all([shell<ReleasePreferences>(caps.preferences), shell<ReleaseStatus>(caps.status)]);
+    const [saved, release] = await Promise.all([readPreferences(), readStatus()]);
     setPrefs(saved);
     setStatus(release);
   }
@@ -122,19 +153,22 @@ export function ReleaseUpdates() {
   const release = status?.release, short = release?.slice(0, 12);
   const fire: (SettingRow | false | '' | undefined)[] = [
     { kind: 'actions', name: `Version ${prefs?.version?.slice(0, 12) || '—'}`,
-      help: status && !status.availableAt ? statusLine(status) + (prefs?.shell ? ` · App ${prefs.shell}` : '') : 'Reading…', actions: [
-        press('Check', false, trigger => request('Check for updates', trigger, () => control('check')), 'Check for updates'),
-        press('Release notes', false, trigger => request('Release notes', trigger, () => control('releaseNotes'))),
+      help: status && !status.availableAt && (settable || reached !== undefined)
+        // Offline, nobody can say it is up to date: the line keeps to what is known.
+        ? (settable || reached || statusLine(status) !== UP_TO_DATE ? statusLine(status) : '')
+        : 'Reading…', actions: [
+        press('Check', false, trigger => request('Check for updates', trigger, look), 'Check for updates'),
+        press('Release notes', false, trigger => request('Release notes', trigger, releaseNotes)),
       ] },
-    choose('Update delay', 'How long a release waits before Fire installs it.', delays, prefs && String(prefs.delayDays), 'Set update delay',
+    settable && choose('Update delay', 'How long a release waits before Fire installs it.', delays, prefs && String(prefs.delayDays), 'Set update delay',
       value => ({ setting: 'delay', days: Number(value) })),
     status?.availableAt && { kind: 'actions', name: `Release ${short ?? ''}`, help: statusLine(status), actions: [
       !!release && press('Skip delay once', !status.releaseIdentity, trigger => request('Skip delay once', trigger,
         () => control('skipDelay', release, status.releaseIdentity), short)),
     ] },
-    choose('Release channel', 'Which releases Fire installs.', Object.entries(channels).map(([value, label]) => ({ value, label })), prefs?.channel,
+    settable && choose('Release channel', 'Which releases Fire installs.', Object.entries(channels).map(([value, label]) => ({ value, label })), prefs?.channel,
       'Change release channel', channel => ({ setting: 'channel', channel })),
-    !!(staged || (release && !status?.availableAt)) && { kind: 'actions', name: 'Release build', help: (staged ?? release)?.slice(0, 12), actions: [
+    settable && !!(staged || (release && !status?.availableAt)) && { kind: 'actions', name: 'Release build', help: (staged ?? release)?.slice(0, 12), actions: [
       !!ready && press(ready === 'page' ? 'Reload to update' : 'Restart to update', !staged || !status?.stagedIdentity,
         trigger => request(ready === 'page' ? 'Reload to update' : 'Restart to update', trigger, apply, staged?.slice(0, 12))),
       !ready && !!release && !status?.needsShell && !status?.shellRelease && press('Download', !status?.releaseIdentity,

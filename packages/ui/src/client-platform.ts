@@ -64,3 +64,27 @@ export const TOUCH_QUERY = '(hover: none) and (pointer: coarse)';
 export function touchLayout(): boolean {
   return !!fireApp() || (typeof window !== 'undefined' && !!window.matchMedia?.(TOUCH_QUERY).matches);
 }
+
+/** Whether there are keys here to press, for every shortcut the page shows (shortcuts.ts): always at a computer; on touch
+ *  only on an iPad whose app says a real keyboard is attached (apps/ios, Keys.swift: `html[data-real-keyboard="attached"]`). */
+export function keysAtHand(): boolean {
+  return !touchLayout() || (!!fireApp() && document.documentElement.getAttribute('data-real-keyboard') === 'attached');
+}
+
+/** Marks the page `html[data-keys="none"]` where there are none, now and as that changes: overlay.css then leaves out
+ *  whatever is drawn with `data-key-hint`. `changed` hears of each change after the first. */
+export function followKeys(changed: () => void): void {
+  if (typeof document === 'undefined' || typeof window === 'undefined' || !document.documentElement?.getAttribute) return;
+  let last = true;
+  const mark = () => {
+    const now = keysAtHand();
+    if (now === last) return;
+    last = now;
+    if (now) document.documentElement.removeAttribute('data-keys');
+    else document.documentElement.setAttribute('data-keys', 'none');
+    changed();
+  };
+  mark();
+  window.addEventListener?.('fire:real-keyboard', mark);
+  window.matchMedia?.(TOUCH_QUERY)?.addEventListener?.('change', mark);
+}

@@ -87,6 +87,6 @@ test('Add project opens Fire’s dialog for this app, and the list is read again
 
 test('no list has an app’s name written into its failure line', () => {
   assert.ok(trees.length > 5);
-  const names = /\b(Orca|Codex|Claude|Gemini|Hermes|OpenCode|Copilot|Pi|Nod|Cursor)\b/;
+  const names = /\b(Orca|Codex|Claude|Gemini|Hermes|OpenCode|Copilot|Pi|Nod|Cursor|Grok Build)\b/;
   assert.deepEqual(trees.filter((row) => names.test(row.states.actionFailed)).map((row) => `${row.home}/${row.section}`), []);
 });

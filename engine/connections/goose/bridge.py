@@ -1,8 +1,10 @@
 """Goose in Fire: its chats over ACP, by the shared bridge; what differs is its row in engine/connections/acp/agents.json.
 Its pages are its own lists, by pages.json; the two rows it has no plain list for are made here."""
 import asyncio
+from contextlib import aclosing
 from datetime import datetime
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -16,7 +18,9 @@ from fire_engine.acp_home import main
 from fire_engine.acp_pages import UNANSWERED, PagedHome, profile_for, row
 from fire_engine.cli_launch import launch
 from fire_engine.homes.supervisor import chat_id
+from fire_engine.store_watch import file_changes
 from saint_elmo_kit import usage as shape
+from saint_elmo_kit.chat_list import EVERY_S
 from saint_elmo_kit.host import INVALID_PARAMS, RpcError
 
 HERE = Path(__file__).parent
@@ -26,13 +30,15 @@ CONTEXT = "_goose/unstable/context/report"
 PARTS = {"system_prompt": "System prompt", "additional_instructions": "Instructions & hints",
          "extension_instructions": "Extension instructions", "tool_definitions": "Tool definitions", "turn_context": "Turn context",
          "compaction_summary": "Compaction summary", "messages": "Conversation"}
+#: How soon its list is read again while something keeps writing in its store.
+READ_AGAIN_S = 2.0
 
 
 def data_folder(program) -> Path | None:
     """Where this Goose keeps its data, by its own word: it differs by system and by GOOSE_PATH_ROOT."""
     argv, env = launch([program, "info"], app="goose")
     said = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=15).stdout.decode("utf-8", "replace")
-    found = re.search(r":\s+(\S.*?[\\/]sessions)[\\/]sessions\.db\b", said)
+    found = re.search(r":[ \t]+(\S.*?[\\/]sessions)[\\/]sessions\.db\b", said)
     return Path(found[1]).parent if found else None
 
 
@@ -73,6 +79,32 @@ class GooseHome(PagedHome):
     def summary_metadata(self, chat, writable):
         return {"saint-elmo/agentRef": {"agent": "goose", "id": chat.vendor_id, "transport": "acp"}}
 
+    async def own_folder(self):
+        self.folder = self.folder or await asyncio.to_thread(data_folder, os.environ[program_env(self.agent)])
+        return self.folder
+
+    async def follow_app(self):
+        """Goose's own store: a chat made in its window or its terminal is listed at once. Goose tells of none of them over ACP."""
+        while True:
+            try:
+                folder = await self.own_folder()
+                break
+            except (OSError, subprocess.SubprocessError) as exc:  # a computer that just started can be too busy for it
+                logging.warning("Goose did not say where it keeps its chats (%s)", exc)
+                await asyncio.sleep(EVERY_S)
+        if folder is None:
+            return
+        async with aclosing(file_changes(folder / "sessions" / "sessions.db-wal")) as changes:
+            async for _ in changes:
+                self.list_changed(self.primary)
+                await asyncio.sleep(READ_AGAIN_S)
+
+    def changed_elsewhere(self, chat, updated):
+        if chat.task is not None:  # its store changes all through a turn of Fire's own: that is no other program's
+            chat.updated = updated or chat.updated
+            return
+        super().changed_elsewhere(chat, updated)
+
     async def mcp_names(self):
         try:
             listed = await self.read_own(EXTENSIONS)
@@ -84,8 +116,7 @@ class GooseHome(PagedHome):
         rows = []
         if "automation" in kinds:
             try:
-                self.folder = self.folder or await asyncio.to_thread(data_folder, os.environ[program_env(self.agent)])
-                if self.folder is None:
+                if await self.own_folder() is None:
                     raise ValueError("it did not say where it keeps them")
                 rows.extend(await asyncio.to_thread(schedule_rows, self.folder))
             except (OSError, ValueError, subprocess.SubprocessError) as exc:

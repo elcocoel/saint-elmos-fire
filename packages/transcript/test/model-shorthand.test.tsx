@@ -10,4 +10,5 @@ test('model shorthand drops the app name or the common model prefix, never the e
   assert.equal(short('Fable 5.2', 'Claude Code', ['Claude Opus 5.5', 'Fable 5.2']), 'Fable 5.2');
   assert.equal(short('omlx/model', 'Codex', ['omlx/model']), 'omlx/model');
   assert.equal(short('Claude', 'Claude Code', ['Claude']), 'Claude');
+  assert.equal(short('made-up', 'Goose', ['made-up']), 'made-up');
 });

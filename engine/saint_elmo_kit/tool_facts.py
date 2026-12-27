@@ -102,6 +102,10 @@ def output(text: str) -> tuple[list[dict], dict]:
 #: Beside a call that waits for the user's yes: why the app asks, in its own words. The card shows it over the call.
 ASKED_BECAUSE = "saint-elmo/reason"
 
+#: On a call that waits for the user's yes to a plan: its ``toolInput`` is the plan, whole, as Markdown. The card draws it
+#: as it draws an answer; any other call's words stay in the card's code box.
+PLAN = "saint-elmo/plan"
+
 
 #: On a call that only asks the user something: its questions' words, from its own arguments. The page shows it as the
 #: question that was asked, and shows no second row for the card's answer.
@@ -140,4 +144,4 @@ def steered_id(message: str) -> str:
     return f"{message}-steer"
 
 
-__all__ = ["ASKED_BECAUSE", "ASKS", "CHANGES", "OUTPUT_CUT", "OUTPUT_MAX", "asks_meta", "changes_meta", "output", "patch_change", "steered_id", "steered_part", "text_change"]
+__all__ = ["ASKED_BECAUSE", "ASKS", "CHANGES", "OUTPUT_CUT", "OUTPUT_MAX", "PLAN", "asks_meta", "changes_meta", "output", "patch_change", "steered_id", "steered_part", "text_change"]

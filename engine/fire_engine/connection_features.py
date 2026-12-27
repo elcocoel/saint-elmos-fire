@@ -8,8 +8,8 @@ names an app (its logo, setup, updates). The file has a section for each, and ev
 - ``app-cant``: name -> ``reason``, and the ``interface``, ``version`` and date (``checked``) it was seen on. Never a guess.
 - ``not-built``: name -> a short reason. Fire's own gap, or not known.
 
-``told``: the capabilities whose reason the page tells the user (the profile's ``notOffered``). ``apps`` (the shared ACP
-folder only): an app's own answers over the shared ones. ``messageBox``: why a place of the message box's control row is empty
+``told``: the capabilities whose reason the page tells the user (the profile's ``notOffered``). ``apps``: an app's own
+answers over the shared ones (the shared ACP folder), or those of the program an app was before (cursor's ``cursor-agent``). ``messageBox``: why a place of the message box's control row is empty
 at one moment though the app has it (moment -> name -> reason), or ``notPlayed``, why no stand-in of the app can show its row;
 engine/tests/test_message_box_row.py holds every connection to it. ``notPlayed`` by itself: Fire's own behaviours that are
 ``yes`` by the code though nobody has run them in this app (name -> what is known). ``helperChats``: how the app marks the chats it

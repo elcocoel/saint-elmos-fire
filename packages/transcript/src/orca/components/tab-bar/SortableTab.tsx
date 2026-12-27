@@ -30,6 +30,7 @@ import type * as React from 'react'
 import { useCallback, useContext, useMemo, useRef } from 'react'
 import { useDraggable, useDroppable } from '@dnd-kit/core'
 import { PushPin, X } from '@phosphor-icons/react'
+import { FINGER_HOLD } from '@elmo/ui/finger-hold'
 import { Tooltip } from '@elmo/ui/Tooltip'
 import { chatTitleText } from '@elmo/orca-client/chat-title'
 import type { ChatTabFacts } from '@elmo/orca-client/live-chat-controls'
@@ -119,6 +120,7 @@ export default function SortableTab({
     <div
       ref={setRootRef}
       data-testid="sortable-tab"
+      {...FINGER_HOLD}
       data-tab-id={tab.id}
       data-tab-title={label}
       data-tab-pinned={tab.hostTab?.pinned ? '' : undefined}

@@ -4,12 +4,17 @@
 // leaves only its shortcut bar, well under a keyboard's height, so it marks nothing, and a Mac, which hovers, never
 // marks. The keyboard never narrows the page: a change of width (a rotation, a window resized) keeps the mark as it was
 // until the field lets go.
+// A field that lets go leaves the keyboard on the screen for a moment more, and the page as short. The mark stays until
+// the page has its height back: a finger's tap on a button takes the cursor from the field with its press, and what
+// came back under the finger before its click (the phone's usage line) got the click instead of the button.
 import { useLayoutEffect, useState } from 'react';
 
 import { TOUCH_QUERY } from './phone';
 
 /** Less than this lost is a shortcut bar or a window's own resize, not the keyboard. */
 export const KEYBOARD_MIN = 150; // ui-gate-ok: a measure of the page in CSS pixels, not a drawn size
+/** The longest a keyboard that lost its field takes to leave; after it the mark goes, whatever the page's height says. */
+export const LEAVING_MS = 700; // ui-gate-ok: a wait for iOS's keyboard, nothing drawn
 
 export interface KeyboardWatch {
   /** The page's height before the field took focus (at this width), the tallest since. */
@@ -21,12 +26,16 @@ export interface KeyboardWatch {
 export interface PageNow {
   touch: boolean;
   typing: boolean;
+  /** A field let go a moment ago (within LEAVING_MS): its keyboard may still be on the screen. */
+  leaving?: boolean;
   width: number;
   height: number;
 }
 
 /** The next state of the watch, from what the page is now. */
 export function watchKeyboard(last: KeyboardWatch | null, now: PageNow): KeyboardWatch {
+  // On its way out: no field any more, the page still short by a keyboard, at the same width.
+  if (now.touch && !now.typing && now.leaving && last?.up && last.width === now.width && last.tall - now.height >= KEYBOARD_MIN) return last;
   if (!now.touch || !now.typing || last == null) return { tall: now.height, width: now.width, up: false };
   if (last.width !== now.width) return { tall: last.up ? now.height + KEYBOARD_MIN : now.height, width: now.width, up: last.up };
   const tall = Math.max(last.tall, now.height);
@@ -77,15 +86,23 @@ export function useKeyboard(): boolean {
   useLayoutEffect(() => {
     if (typeof window.matchMedia !== 'function' || typeof document === 'undefined' || !document.addEventListener) return;
     let watch: KeyboardWatch | null = null;
+    let left = -LEAVING_MS;
+    let leaving: ReturnType<typeof setTimeout> | undefined;
     const update = () => {
       if (led) return;
-      watch = watchKeyboard(watch, pageNow());
+      watch = watchKeyboard(watch, { ...pageNow(), leaving: performance.now() - left < LEAVING_MS });
       if (appKeyboard !== undefined) watch = { ...watch, up: appKeyboard };
       markKeyboard(watch.up);
       setUp(watch.up);
     };
     // Focus moving from one field to the next passes through the page: read it once the next field has it.
-    const away = () => { setTimeout(update, 0); };
+    // The keyboard it leaves is gone when the page has its height back ("resize"), or after LEAVING_MS at the latest.
+    const away = () => {
+      left = performance.now();
+      setTimeout(update, 0);
+      clearTimeout(leaving);
+      leaving = setTimeout(update, LEAVING_MS);
+    };
     update();
     look = update;
     const view = window.visualViewport;
@@ -95,6 +112,7 @@ export function useKeyboard(): boolean {
     document.addEventListener('focusout', away);
     return () => {
       look = null;
+      clearTimeout(leaving);
       window.removeEventListener('resize', update);
       view?.removeEventListener('resize', update);
       document.removeEventListener('focusin', update);

@@ -51,6 +51,7 @@ scope.CSS ??= { escape: (value: string) => value };
 const { TabBarNewChat, paneNewChatTarget, useNewChatShortcut, NEW_AGENT_SHORTCUT } = await import(
   '../src/orca/components/tab-bar/TabBarNewChat.tsx'
 );
+const { ASK_AGAIN_MS } = await import('@elmo/orca-client/ask-again.ts');
 const { LifecycleContext } = await import('../src/lifecycle-context.ts');
 const { ChatLifecycleProvider, useChatLifecycle } = await import('../src/ChatLifecycle.tsx');
 const { orderAgentLaunchPickerAgents, pickTuiAgent } = await import('@elmo/ui/orca/shared/agent-launch/catalog/tui-agent-selection.ts');
@@ -180,6 +181,22 @@ test('the menu: Orca’s order with ⌘⌥T on the default; a row starts that ag
   } finally {
     net.restore();
   }
+});
+
+test('an agent installed while the menu says No agents detected gets its row', async (t) => {
+  let agents: string[] = [];
+  const net = stubFetch(() => json({ worktreeId: 'w-empty', agents, defaultAgent: null }));
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  try {
+    const { renderer } = await openMenu(recorder().lifecycle, target('w-empty'));
+    const menu = () => renderer.root.find((n) => n.props.role === 'menu');
+    assert.match(text(menu()), /No agents detected/);
+    agents = ['claude'];
+    await act(async () => { t.mock.timers.tick(ASK_AGAIN_MS); await settle(); });
+    assert.deepEqual(rows(menu()).map((r) => r.props['data-agent']), ['claude']);
+    assert.doesNotMatch(text(menu()), /No agents detected/);
+    act(() => renderer.unmount());
+  } finally { net.restore(); }
 });
 
 test('Orca’s "Open agents as": a row starts its agent where Orca says, a terminal where the pane offers one; › passes it on', async () => {

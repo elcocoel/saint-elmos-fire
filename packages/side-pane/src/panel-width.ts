@@ -2,6 +2,7 @@
 
 import { useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from 'react';
 import { edgeTap, type EdgeTap } from '@elmo/ui/edge-tap';
+import { fingerEdge } from '@elmo/ui/finger-hold';
 
 type SizeKey = 'panel-width' | 'panel-height' | 'tools-width';
 type Sizes = Partial<Record<SizeKey, string>>;
@@ -45,6 +46,8 @@ type Drag = {
   moved: boolean;
   /** A finger's tap goes to the control under the edge (edge-tap.ts). */
   tap: EdgeTap;
+  /** A finger on the edge holds the page as a lifted thing does (finger-hold's fingerEdge); this gives it back. */
+  finger: () => void;
   /** The elements holding the held size, cleared on release. */
   holders: HTMLElement[];
 };
@@ -115,6 +118,7 @@ export function usePanelSize(shell: RefObject<HTMLElement | null>) {
       const held = active(e);
       if (!held) return;
       drag.current = null;
+      held.finger();
       const size = held.moved && save ? sizeOf(held.handle) : undefined;
       held.handle.removeAttribute('data-dragging');
       if (size === undefined) {
@@ -145,7 +149,7 @@ export function usePanelSize(shell: RefObject<HTMLElement | null>) {
         passed.current = false;
         e.currentTarget.setPointerCapture(e.pointerId);
         drag.current = { pointerId: e.pointerId, handle: e.currentTarget, coordinate: coordinateOf(e), from, moved: false, holders: [],
-          tap: edgeTap(e.currentTarget, e) };
+          tap: edgeTap(e.currentTarget, e), finger: fingerEdge(e) };
         e.currentTarget.setAttribute('data-dragging', '');
         shell.current?.setAttribute('data-sizing', axis);
       },

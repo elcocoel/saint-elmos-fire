@@ -16,9 +16,12 @@
 //   4. Imports: React's types come from a type import (Orca's tsconfig provides the React namespace globally).
 //   5. A split and its two sides are marked (`fm-split`, `fm-split-side`), so a host can hold them at their panes'
 //      minimum and scroll instead of crushing a pane (Fire's floor: fire-floor/src/window-group-frame.css).
+//   6. A finger on the line holds the page as a lifted thing does (@elmo/ui/finger-hold's fingerEdge): iOS selects no
+//      text while the line is held, between this finger and a second one neither.
 import type * as React from 'react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { edgeTap } from '@elmo/ui/edge-tap'
+import { fingerEdge } from '@elmo/ui/finger-hold'
 import type { TabGroupLayoutNode } from '../../shared/tab-types'
 
 export const MIN_RATIO = 0.15
@@ -117,6 +120,7 @@ export function ResizeHandle({
       // fit their controls once, on release (ComposerFit's afterSashRelease), not on every move.
       container.setAttribute('data-sizing', 'pane')
       handle.setPointerCapture(event.pointerId)
+      const releaseFinger = fingerEdge(event)
       const startRect = container.getBoundingClientRect()
       const handleRect = handle.getBoundingClientRect()
       const handlePx = isHorizontal ? handleRect.width : handleRect.height
@@ -163,6 +167,7 @@ export function ResizeHandle({
           return
         }
         cleaned = true
+        releaseFinger()
         container.removeAttribute('data-sizing')
         onResizeEnd?.()
         if (draggedRatio !== null) {

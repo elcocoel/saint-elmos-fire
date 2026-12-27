@@ -14,6 +14,7 @@
 // icon-only control shows its title cut to a name (before a "(", ": ", ". " or " — "); an element with visible text
 // shows nothing unless that text is truncated, then the text itself. The system's slow, unstyled tooltip never shows.
 import { cloneElement, isValidElement, type ReactElement, type SyntheticEvent } from 'react'
+import { hovers } from './finger-hover'
 import { createTooltipTiming } from './tooltip-timing'
 
 export type TooltipSide = 'top' | 'bottom' | 'left' | 'right'
@@ -158,7 +159,7 @@ export function Tooltip({ label, side = 'top', children }: { label: string | nul
   }
   return cloneElement(children as ReactElement<Record<string, unknown>>, {
     onPointerEnter: chain('onPointerEnter', (e) => {
-      if ((e as unknown as PointerEvent).pointerType !== 'touch') hoverTooltip(e.currentTarget as Element, label, side)
+      if (hovers(e as unknown as PointerEvent)) hoverTooltip(e.currentTarget as Element, label, side) // a finger has no hover
     }),
     onPointerLeave: chain('onPointerLeave', () => hideNow()),
     onPointerDown: chain('onPointerDown', () => hideNow()), // pressed: the bubble has done its job
@@ -245,7 +246,7 @@ export function installTitleTooltips(doc: Document = document): () => void {
     if (now) focusTooltip(hit.el, label, 'top')
     else hoverTooltip(hit.el, label, 'top')
   }
-  const over = (event: Event) => open(event, false)
+  const over = (event: Event) => { if (hovers(event as PointerEvent)) open(event, false) } // a finger has no hover
   const out = (event: Event) => {
     const related = (event as PointerEvent).relatedTarget
     const el = event.target instanceof Element ? event.target.closest('[data-tip-held]') : null

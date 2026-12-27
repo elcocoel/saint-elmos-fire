@@ -6,7 +6,7 @@
   "families": [
     "plugins"
   ],
-  "source": "https://docs.grok.com/build/agents-window/plugins",
+  "source": "https://docs.grok.com/build/features/skills-plugins-marketplaces",
   "header": {
     "title": "Plugins",
     "search": {
@@ -66,8 +66,8 @@
     "empty": "No plugins found.",
     "noMatches": "No matching plugins.",
     "loading": "Loading plugins…",
-    "unavailable": "Cursor could not load plugins.",
+    "unavailable": "Grok Build could not load plugins.",
     "previewEmpty": "No plugin details.",
-    "actionFailed": "Cursor could not load this plugin."
+    "actionFailed": "Grok Build could not load this plugin."
   }
 }

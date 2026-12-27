@@ -137,6 +137,38 @@ def test_cursors_version_is_its_release_folder_on_each_system(tmp_path):
     assert connected_updates.installation(row, _program(tmp_path / "else/agent"), tmp_path)["version"] is None
 
 
+def test_grok_builds_version_is_its_release_file_on_each_system(tmp_path):
+    from fire_engine import connected_updates
+
+    row = connected_updates.sources()["cursor"]
+    # Mac and Linux: ~/.local/bin/grok -> ~/.grok/bin/grok -> ../downloads/agent-host-<release>-<system>.
+    for release in ("2.0.9-linux-aarch64", "2.0.25-linux-aarch64"):
+        _program(tmp_path / ".grok/downloads" / f"agent-host-{release}")
+    link = tmp_path / ".grok/bin/grok"
+    link.parent.mkdir()
+    link.symlink_to("../downloads/agent-host-2.0.9-linux-aarch64")
+    assert connected_updates.installation(row, link, tmp_path)["version"] == "2.0.9"
+    # Windows: a copy beside the downloads; the newest of them is what the installer copied.
+    assert connected_updates.installation(row, _program(tmp_path / ".grok/bin/agent-host.exe"), tmp_path)["version"] == "2.0.25"
+
+
+def test_updates_names_the_newest_of_the_program_that_is_here(tmp_path, monkeypatch):
+    import asyncio
+
+    from fire_engine import connected_updates, connections
+
+    present = _program(tmp_path / "downloads/agent-host-2.0.25-macos-aarch64")
+    before = _program(tmp_path / "versions/2026.12.15-99da7c2/cursor-agent")
+    asked = []
+    monkeypatch.setattr(connected_updates, "release_endpoint", lambda kind, source, _: asked.append(source))
+    for here, page in ((present, "https://x.ai/cli/unified/latest"), (before, "https://cursor.com/install"),
+                       (None, "https://x.ai/cli/unified/latest")):
+        asked.clear()
+        monkeypatch.setattr(connections, "find_agent", lambda ident, login=True, here=here: str(here) if here else None)
+        asyncio.run(connected_updates.latest_versions())
+        assert [url for url, _ in (source for source in asked if isinstance(source, tuple))] == [page]
+
+
 def test_the_newest_cursor_is_read_from_its_makers_install_page(monkeypatch):
     import contextlib
     import io
@@ -144,21 +176,23 @@ def test_the_newest_cursor_is_read_from_its_makers_install_page(monkeypatch):
     from fire_engine import connected_updates
 
     page = b"#!/bin/bash\necho 'Installing...'\nDOWNLOAD_URL=\"https://downloads.cursor.com/lab/2026.12.23-045d656/${OS}/${ARCH}/a.tar.gz\"\n"
-    script = connected_updates.sources()["cursor"]["releaseScript"]
-    for body, said in ((page, "2026.12.23-045d656"), (b"<html>busy</html>", None)):
+    row = connected_updates.sources()["cursor"]
+    before, now = row["earlier"]["releaseScript"], row["releaseScript"]
+    for script, body, said in ((before, page, "2026.12.23-045d656"), (before, b"<html>busy</html>", None),
+                               (now, b"2.0.25\n", "2.0.25"), (now, b"<html>1.2.3</html>", None)):
         monkeypatch.setattr(connected_updates, "urlopen", lambda url, timeout, context: contextlib.closing(io.BytesIO(body)))
         connected_updates.release_endpoint.cache_clear()
         assert connected_updates.release_endpoint("script", (script["url"], script["version"]), 0) == said
     connected_updates.release_endpoint.cache_clear()
 
 
-def test_nothing_fire_starts_of_goose_or_cursor_is_changed_for_updates():
+def test_what_fire_starts_of_goose_and_grok_build_never_updates_itself():
     from fire_engine import connected_updates
 
-    for app in ("goose", "cursor"):
+    for app, held in (("goose", {}), ("cursor", {"GROK_DISABLE_AUTOUPDATER": "1"})):
         command, env = [f"/x/{app}", "acp"], {"A": "b"}
         connected_updates.hold_updates(command, env, app)
-        assert (command, env) == ([f"/x/{app}", "acp"], {"A": "b"})
+        assert (command, env) == ([f"/x/{app}", "acp"], {"A": "b", **held})
 
 
 def test_status_reads_are_owner_only_and_have_no_write_route(monkeypatch):
@@ -406,7 +440,9 @@ def _world(tmp_path, monkeypatch, system):
                  "npm_config_prefix", "XDG_CONFIG_HOME"):
         monkeypatch.delenv(name, raising=False)
     found = {ident: _program(commands / ident) for ident in ("codex", "copilot", "gemini", "pi", "opencode", "hermes", "goose")}
-    found["cursor"] = _program(commands / "cursor-agent")
+    release = _program(home / ".grok/downloads/agent-host-2.0.25-any")
+    found["cursor"] = commands / "grok"
+    found["cursor"].symlink_to(release)
     registered = {}
     if system != "win32":
         # Hermes's installer keeps its own Node in $HERMES_HOME/node/bin (hermes-agent tests/hermes_cli/test_uninstall_node_symlinks.py).
@@ -549,3 +585,46 @@ def test_claude_codes_newest_download_in_the_windows_app_is_found_with_its_versi
     row = _rows(tmp_path)["claude-code"]
 
     assert row["installed"] == {"path": str(newest), "version": "2.1.150", "available": True}
+
+
+def _installed(tmp_path, monkeypatch, ident, path):
+    from fire_engine import connected_updates
+
+    monkeypatch.setattr(connected_updates, "_discover", lambda *_: {ident: path})
+    return next(row for row in connected_updates.inventory(home=tmp_path) if row["id"] == ident)["installed"]["version"]
+
+
+@pytest.mark.parametrize("release", ["2.1.358", "2.2.0-beta.1"])
+def test_claude_codes_version_is_read_from_the_copy_its_windows_installer_makes(tmp_path, monkeypatch, release):
+    # On Windows ~/.local/bin/claude.exe is a copy, not a link to versions/<version>. The words are 2.1.358's own.
+    words = f"third-party providersClaude-User (claude-code/{release}; +https://support.anthropic.com/)[gateway"
+    program = _program(tmp_path / ".local/bin/claude.exe", "update available: 9.9.9\0" + words)
+    assert _installed(tmp_path, monkeypatch, "claude-code", program) == release
+
+
+@pytest.mark.parametrize("ident", ["codex", "chatgpt-codex"])
+@pytest.mark.parametrize("release, after", [("0.180.0-alpha.5.1", "version response exceeds"), ("0.179.0", "version response exceeds"),
+                                            ("0.180.0", "cli\\src\\doctor\\updates.rs")])
+def test_codexs_version_is_read_from_the_program_when_nothing_is_written_beside_it(tmp_path, monkeypatch, ident, release, after):
+    # ChatGPT for Linux and Windows brings resources/codex alone. What follows the number is what follows it in those programs.
+    program = _program(tmp_path / "usr/lib/chatgpt/resources/codex", f"~0.1.0`\0codex-doctor/{release}{after}")
+    assert _installed(tmp_path, monkeypatch, ident, program) == release
+
+
+@pytest.mark.parametrize("ident, inside", [("chatgpt-codex", "CodexCLI.app/Contents/MacOS/codex"), ("codex", "bin/codex")])
+def test_codexs_version_is_read_where_its_package_writes_it(tmp_path, monkeypatch, ident, inside):
+    # ChatGPT.app's codex-cli, and OpenAI's own installer: ~/.codex/packages/standalone/releases/<release>/bin/codex.
+    program = _program(tmp_path / "codex-cli" / inside)
+    if ident == "chatgpt-codex":
+        program = _program(tmp_path / "codex-cli/CodexCLI.app/Contents/MacOS/codex")
+    (tmp_path / "codex-cli/codex-package.json").write_text('{"version": "0.180.0-alpha.5.1"}')
+    assert _installed(tmp_path, monkeypatch, ident, program) == "0.180.0-alpha.5.1"
+
+
+def test_a_command_fire_registered_is_not_another_codex(tmp_path, monkeypatch):
+    from fire_engine import command_line_tools
+
+    found = _world(tmp_path, monkeypatch, "linux")
+    found["codex"].write_text(command_line_tools.launcher_text(found["chatgpt-codex"]))
+    rows = _rows(tmp_path)
+    assert rows["codex"]["installed"] is None and rows["chatgpt-codex"]["installed"]["path"] == str(found["chatgpt-codex"])

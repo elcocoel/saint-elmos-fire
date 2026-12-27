@@ -85,6 +85,6 @@ export function FilePicker({chat, workspace, initialMode, onPick, onClose}: {
     {(!items.length || error || results?.truncated) && <div role="status" className="fm-overlay-label">
       {error || results?.error || (!results ? 'Searching…' : results.truncated ? 'Refine your search for more matches.' : !query && mode === 'content' ? 'Enter a search term.' : 'No matching files.')}
     </div>}
-    <div className="fm-file-picker-footer"><kbd>Enter</kbd> Open <kbd>Esc</kbd> Close <kbd>↑↓</kbd> Move</div>
+    <div className="fm-file-picker-footer" data-key-hint=""><kbd>Enter</kbd> Open <kbd>Esc</kbd> Close <kbd>↑↓</kbd> Move</div>
   </div>;
 }

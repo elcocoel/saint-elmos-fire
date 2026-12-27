@@ -6,6 +6,7 @@
 import { bootFireWindow } from '@elmo/composer-voice/fire-window';
 import { installSharedSettings, loadSharedSettings } from '@elmo/surface/shared-settings';
 import { installWorldCommands } from '@elmo/surface/world-commands';
+import { installFingerMenus } from '@elmo/ui/finger-hold';
 import { followPage, recoverLostPart } from '@elmo/ui/page-follow';
 import { holdSplash } from './opening';
 import { carryPanes } from './pane-carry';
@@ -17,6 +18,7 @@ export function startFireWindow(render: () => void) {
   installSharedSettings();
   void installWorldCommands(); // a button or key naming an app's own command runs it from the engine's list
   bootFireWindow();
+  installFingerMenus(); // a finger that rests opens the menu a right-click opens
   // Fire for iPad and iPhone: the page reloads into the Mac's newer page at a calm moment, keeping its place.
   followPage();
   recoverLostPart(); // a part of the page that could not be loaded never leaves the window white

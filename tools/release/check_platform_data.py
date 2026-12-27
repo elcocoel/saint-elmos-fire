@@ -67,6 +67,12 @@ OPEN_WORK = (
     # The Mac reads its GPU only through mactop, which the user has to install.
     "gpuReading.mac-arm64.none",
 )
+#: Apps setup offers without their size: each still has to be measured there. This only gets shorter.
+UNMEASURED = (
+    # Hermes's installer stopped on the Windows machine with an ARM chip, building a part of its own; an Intel one is needed.
+    "installers.apps.hermes.win-x64",
+    "installers.apps.hermes.linux-x64",
+)
 KINDS = {"impossible": {"kind", "text", "sources", "checked"}, "internal": {"kind", "text", "why"}, "open": {"kind", "text"}}
 #: The only entries an internal reason may stand on: an environment, which the user never chooses or sees.
 INTERNAL = re.compile(r"runtimes\.[^.]+\.[^.]+")
@@ -378,7 +384,7 @@ class Check:
                 self.fault(f"{where}: needs a family (posix or win32) and a suffix")
             families[platform] = cell.get("family")
             if not isinstance(run, list) or not run or not all(isinstance(w, str) and w for w in run) \
-                    or run.count("{script}") != 1 or run.count("{execution-policy}") > 1:
+                    or run.count("{script}") + run.count("{quiet-script}") != 1 or run.count("{execution-policy}") > 1:
                 self.fault(f"{where}.run: a command with {{script}} once")
         try:
             acp = {row["id"]: row for row in json.loads(
@@ -415,6 +421,8 @@ class Check:
                     self.fault(f"{where}: a reason on an app setup offers")
                 if "mb" in cell and not (isinstance(cell["mb"], int) and cell["mb"] > 0):
                     self.fault(f"{where}.mb: a size in MB")
+                if platform in self.platforms and offered and ("mb" in cell) == (where in UNMEASURED):
+                    self.fault(f"{where}.mb: " + ("measured, so take it off UNMEASURED" if "mb" in cell else "setup shows an app's size beside Get on every system: measure it"))
                 if cell.get("kind") == "script":
                     url = cell.get("url")
                     if url == "acp":
@@ -424,10 +432,7 @@ class Check:
                     if not all(isinstance(word, str) and word for word in cell.get("args", [])) \
                             or not isinstance(cell.get("seconds", 1), int):
                         self.fault(f"{where}: args are words for the script, seconds is how long it may take")
-                    needs = cell.get("needs")
-                    if needs is not None and not (isinstance(needs, dict) and set(needs) == {"program", "version", "reason"}
-                                                  and re.fullmatch(r"\d+(\.\d+){2}", str(needs["version"]))):
-                        self.fault(f"{where}.needs: a program, its oldest version (x.y.z) and what to say without it")
+                    self.needs(f"{where}.needs", cell.get("needs", []))
                     parsed = urlparse(url if isinstance(url, str) else "")
                     if parsed.scheme != "https" or parsed.hostname not in hosts:
                         self.fault(f"{where}: {url!r} is not an https address on a known host {hosts}")
@@ -454,6 +459,35 @@ class Check:
                                 self.fault(f"{where}.assets.{kind}: not a pattern")
                 else:
                     self.fault(f"{where}: kind is script, release or desktop")
+
+    def needs(self, where, needs) -> None:
+        """What the maker's installer needs first and Fire brings (fire_engine/needed.py): each from its own maker, checked."""
+        if not isinstance(needs, list) or not all(isinstance(need, dict) for need in needs):
+            self.fault(f"{where}: a list of what the installer needs")
+            return
+        for at, need in enumerate(needs):
+            here = f"{where}[{at}]"
+            if not all(re.fullmatch(r"[\w. -]+", str(need.get(word) or "")) for word in ("name", "program", "folder")) \
+                    or not (isinstance(need.get("mb"), int) and need["mb"] > 0):
+                self.fault(f"{here}: its name as the person reads it, a program, the folder its files go in, and a size in MB")
+            if "setting" in need:  # told by the app's own settings file, in its home
+                if not str(need.get("home") or "").startswith("~/"):
+                    self.fault(f"{here}.home: the app's own folder in the user's home")
+            elif not re.fullmatch(r"\d+(\.\d+){2}", str(need.get("version"))):
+                self.fault(f"{here}.version: the oldest one that will do (x.y.z)")
+            if "repo" in need:
+                if not re.fullmatch(r"[\w.-]+/[\w.-]+", str(need["repo"])):
+                    self.fault(f"{here}.repo: owner/name")
+            elif not (str(need.get("from")).startswith("https://") and str(need["from"]).endswith("/") and need.get("sums")):
+                self.fault(f"{here}: its maker's https folder (from) and the list of checksums there (sums)")
+            files = need.get("files")
+            try:
+                if set(files) != {"x64", "arm64"}:
+                    raise TypeError
+                for pattern in files.values():
+                    re.compile(pattern)
+            except (re.error, TypeError):
+                self.fault(f"{here}.files: a file name's pattern for x64 and for arm64")
 
     def orca_host(self) -> None:
         """Where Fire keeps Orca's headless server and hands the profile to Orca's app: ``{"keeps": "headless"}``."""

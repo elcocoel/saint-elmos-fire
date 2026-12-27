@@ -30,10 +30,10 @@ from fire_engine.homes.supervisor import Homes, chat_id, short_title, split_chat
 from fire_engine.orca_chat import ChatInfo, OptionRefused, OrcaCallError, SendReceipt, _context_view, payload_fingerprint
 from fire_engine.orca_rpc import OrcaUnavailable
 from saint_elmo_kit.helper_chats import is_helper
-from saint_elmo_kit.host import FOR_ROW, OWN_MODELS
+from saint_elmo_kit.host import FOR_ROW, NO_ANSWER, OWN_MODELS
 from saint_elmo_kit.plain_error import NO_REASON, plain_error
 from saint_elmo_kit.retry import RETRY
-from saint_elmo_kit.tool_facts import ACP_KIND, ASKED_BECAUSE, ASKS, CHANGES, FILES_MAX, OUTPUT_CUT
+from saint_elmo_kit.tool_facts import ACP_KIND, ASKED_BECAUSE, ASKS, CHANGES, FILES_MAX, OUTPUT_CUT, PLAN
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +63,10 @@ PATCH_HEAD = 16_000
 STALE_QUESTION = "That request has changed. Review the current request."
 #: A yes-or-no question's two answers, as the question card's options.
 YES_NO = ({"id": "true", "label": "Yes"}, {"id": "false", "label": "No"})
+
+
+class NoAnswerYet(OrcaCallError):
+    """The app was asked for the chat and hasn't answered yet. It may still, so the chat can be asked for again."""
 
 
 async def _confirm_write(client, seq: int, operation: str, timeout: float, observed=None):
@@ -191,6 +195,8 @@ def _call_items(call: dict, item_id: str, *, tool_details: bool) -> list[dict]:
         said = call.get("toolInput") or _text(call.get("invocationMessage"))
         if call.get("toolName") == "execute":  # an ACP app's command: named as one, with what it runs beside it
             name, said = "execute", said or name
+        elif status == "pending-confirmation" and (call.get("_meta") or {}).get(PLAN):  # the plan is on the card below it
+            said = ""
         elif said and name and name.endswith(said):  # ACP gives a call one title, its name and its words: said once
             said = ""
         rows = [{"kind": "tool-call", "name": name, "state": state, "input": said}]
@@ -331,9 +337,13 @@ class HomesChat:
                 raise OrcaCallError("The home's session has no chat.")
             if channel not in client.states:
                 await client.subscribe(channel, **({"_meta": {FOR_ROW: True}} if for_row else {}))
-        except HomeRpcError as exc:
+        except (HomeRpcError, TimeoutError) as exc:
+            if isinstance(exc, TimeoutError) or exc.message == NO_ANSWER:
+                raise NoAnswerYet(f"{home.name} didn't answer in time.") from exc
             # The app couldn't open the chat (an ACP agent refusing session/load, say): its words, never a crash.
             raise OrcaCallError(f"The app couldn't open this chat: {exc.message or exc}") from exc
+        except ConnectionError as exc:
+            raise OrcaCallError(self._homes.away(home.id)) from exc
         return channel, client.states.get(channel) or {}
 
     def _refuse(self, home_id: str, what: str) -> str | None:
@@ -1028,6 +1038,9 @@ def page_of(state: dict, limit: int = 30, *, tool_details: bool = False, app: st
                         "detail": "\n\n".join(filter(None, ((call.get("_meta") or {}).get(ASKED_BECAUSE), call.get("toolInput")))) or call.get("toolInput"),
                         "options": [_approval_choice(o) for o in call.get("options") or []],
                         "resolution": {"state": "pending"} if pending else {"state": "resolved", "selectedOptionId": chosen},
+                        # a plan, as Orca's journal names one: the card draws its Markdown
+                        **({"subject": {"kind": "plan", "text": call["toolInput"]}}
+                           if (call.get("_meta") or {}).get(PLAN) and call.get("toolInput") else {}),
                         # what it would write, shown before the user says yes
                         **({"changes": [{"path": c["path"], "patch": _patch(c)} for c in _call_changes(call)]}
                            if pending and _call_changes(call) else {})},

@@ -1,6 +1,7 @@
 // The approval card in the inter-agent card's language (OrcaApprovalCard.tsx), with Fire's consent
 // card's behaviour: the request's own choices in its order, one answer at a time, "Answering…" on the primary while it
 // goes, a failed answer leaves the card to answer again, and a request with no choices says so.
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import test from 'node:test';
@@ -15,6 +16,7 @@ register(
     ),
 );
 const { OrcaApprovalCard, approvalCardText } = await import('../src/orca/components/native-chat/prompts/OrcaApprovalCard.tsx');
+const { pendingPlan } = await import('../src/orca/shared/native-chat-edit-diff.ts');
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** Orca's Codex approval as Fire's engine hands it over (engine/fire_engine/app.py _consent_card). */
@@ -101,4 +103,24 @@ test('a request that says what it would write shows each file as a diff before t
   assert.equal(r.root.findAll((n) => n.props.className === 'fm-approval-detail').length, 0, 'the path alone is not said twice');
   assert.ok(buttons(r).some((b) => b.props['data-consent-choice'] === 'accept'));
   act(() => r.unmount());
+});
+
+test('a plan is drawn as an answer is, not in the code box; a command keeps the box', () => {
+  const item = (body: object) => ({ itemId: 'p', orca: { body } }) as unknown as Parameters<typeof pendingPlan>[0][number];
+  const plan = pendingPlan([item({ kind: 'approval', subject: { kind: 'plan', text: '# Beds\n\n1. **Dig** `deep`.' } })], 'p');
+  assert.equal(pendingPlan([item({ kind: 'approval', subject: { kind: 'url', url: 'https://example.test' } })], 'p'), null);
+  assert.equal(pendingPlan([item({ kind: 'approval' })], 'p'), null);
+  let r!: TestRenderer.ReactTestRenderer;
+  act(() => { r = TestRenderer.create(<OrcaApprovalCard consent={{ ...CODEX, command: 'Finish planning?', description: plan! }} plan={plan} onAnswer={() => {}} />); });
+  assert.equal(r.root.findAll((n) => n.props.className === 'fm-approval-detail').length, 0);
+  const drawn = textOf(r.root.find((n) => n.props.className === 'fm-approval-plan'));
+  assert.ok(drawn.includes('Beds') && drawn.includes('Dig deep.') && !/[#*`]/.test(drawn), drawn);
+  act(() => r.unmount());
+});
+
+test('a long plan scrolls in the card, so its title and its answers stay in view', () => {
+  const css = readFileSync(new URL('../src/orca/native-chat-notices.css', import.meta.url), 'utf8');
+  const rule = css.match(/\.fm-approval-plan \{([^}]*)\}/)?.[1] ?? '';
+  assert.match(rule, /max-height: calc\(var\(--space-\d+\) \* \d+\);/);
+  assert.match(rule, /overflow: auto;/);
 });

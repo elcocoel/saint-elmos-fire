@@ -130,7 +130,7 @@ function useReplyKeys(root: React.RefObject<HTMLElement | null>): void {
 }
 
 /** A row's key (BotItemQuickReplyRows' Key): the digit that presses it. */
-const KeyMark = ({ n }: { n: number }) => <kbd className="fm-bot-item-key" aria-hidden="true">{n}</kbd>;
+const KeyMark = ({ n }: { n: number }) => <kbd className="fm-bot-item-key" data-key-hint="" aria-hidden="true">{n}</kbd>;
 
 /** One quick reply row (BotItemQuickReplyRows): its key, its label and detail, Suggested on the recommended one; a held
  *  pick is pressed. On a pick-several question it carries a checkbox, checked while it is picked. */

@@ -34,6 +34,8 @@
     {"id":"input-shortcuts","format":"yaml","root":"profile","file":"config.yaml","fields":["GOOSE_CLI_NEWLINE_KEY","EDIT_MODE"],"shape":"settings","reference":"https://goose-docs.ai/docs/guides/goose-cli-commands#keyboard-shortcuts"}
   ],
   "cursor": [
+    {"id":"grok-keybindings","format":"toml","root":"profile","rootEnv":"GROK_HOME","file":"keybindings.toml","fields":[],"shape":"context-map","reference":"https://docs.grok.com/build/settings/reference"},
+    {"id":"grok-editing-mode","format":"toml","root":"profile","rootEnv":"GROK_HOME","file":"config.toml","fields":["keys.vim","features.keybindings"],"shape":"settings","reference":"https://docs.grok.com/build/settings/reference"},
     {"id":"editing-mode","format":"json","root":"profile","rootEnv":"CURSOR_CONFIG_DIR","file":"cli-config.json","fields":["editor.vimMode"],"shape":"settings","reference":"https://cursor.com/docs/cli/reference/configuration"}
   ],
   "nod": []

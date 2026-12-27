@@ -1,15 +1,17 @@
 // An edge a finger drags is grabbed across 44 points (--size-touch), so it lies over the controls beside it. A drag is
 // the edge's; a tap that goes nowhere belongs to what the user sees there, so it is passed on to the control under it.
 // A mouse grabs the narrow edge itself and never gets here. The page's edge (BotGroupSurface), the panel's and the
-// tools' (panel-width) and the line between two panes (TabGroupSplitNodeTree) all use this.
+// tools' (panel-width), the line between two panes (TabGroupSplitNodeTree), the one between two parts of a layout
+// (layout's sash.tsx) and the one above the list of commits (ChangeHistory) all use this.
 
 /** How far a finger may wander and still be tapping. */
 const SLOP = 8;
 
 const CONTROLS = 'button, a[href], input, textarea, select, summary, label, [role="button"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="switch"], [contenteditable="true"]';
 
-/** The edges themselves: the sashes of the shell and the pages, and the line between two panes. */
-const EDGES = '.fm-sash, .tab-group-split-resize-handle';
+/** The edges themselves: the sashes of the shell, the pages and the layouts, the line between two panes, the one above
+ *  the list of commits. */
+const EDGES = '.fm-sash, .tab-group-split-resize-handle, .fm-history-sash';
 
 type Point = Readonly<{ clientX: number; clientY: number }>;
 type Press = Point & Readonly<{ pointerType: string; pointerId: number }>;

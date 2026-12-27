@@ -34,6 +34,7 @@ for (const target of plan.apps) {
     await box.press('Enter');
     await sleep(500);
     await waitFor(async () => !(await page.locator('.se-composer-turn-stop').count()), 30000);
+    if (!(await page.getByText(target.name.toUpperCase(), { exact: true }).count())) wrong.push(`chat: the reply is not under ${target.name}`);
     await shot('chat');
     for (const { id, label, placement, form, rows } of target.sections) {
       const kept = placement === 'settings', settings = page.locator('.fm-connected-settings');  // set once: in Settings, under the app
@@ -50,6 +51,10 @@ for (const target of plan.apps) {
       const text = async () => (await page.locator('body').innerText()).replace(/\s+/g, ' ');
       const stands = (words) => waitFor(async () => { const now = await text(); return words.every((word) => now.includes(word)); }, 15000);
       if (await stands(rows.slice(0, 1)) && form.kind === 'list-with-details') await page.getByText(rows[0], { exact: true }).first().click({ timeout: 5000 }).catch(() => wrong.push(`${id}: ${rows[0]} can't be picked`));
+      if (kept) {  // each page once: an app's settings hold those of the program that is here, and no other's
+        const names = (await links.allInnerTexts()).map((name) => name.trim()), twice = names.filter((name, at) => names.indexOf(name) !== at);
+        if (twice.length) wrong.push(`${id}: twice in the list: ${twice.join(', ')}`);
+      }
       if (!(await stands(rows))) wrong.push(`${id}: ${JSON.stringify(rows)} is not in ${JSON.stringify((await text()).slice(0, 600))}`);
       await sleep(600);
       await shot(id);

@@ -428,6 +428,6 @@ export function agentGlyph(agent: string): string {
 }
 
 export function agentName(agent: string): string {
-  const known: Record<string, string> = { claude: 'Claude', codex: 'Codex', opencode: 'OpenCode' };
+  const known: Record<string, string> = { claude: 'Claude', codex: 'Codex', opencode: 'OpenCode', cursor: 'Grok Build', 'cursor-agent': 'Cursor' };
   return known[agent] ?? agent;
 }

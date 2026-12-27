@@ -229,15 +229,15 @@ class ServerChats(AcpHome):
             if self.inbox_id(thread, message["id"]) in thread.waiting:
                 self.keep_steered(chat, message["id"])  # the turn ended before it took them in: they wait there, and here
         waiting = {thread.pages.get(ident, ident): item for ident, item in thread.waiting.items()
-                   if item["type"] == "user" and (stopped or item["delivery"] == "queue")}
-        on_page = [m["id"] for m in self.queued(chat)]
+                   if item["type"] == "user" and ident not in thread.removed and (stopped or item["delivery"] == "queue")}
+        on_page, sent = [m["id"] for m in self.queued(chat)], {m["id"] for m in self.steering(chat)}
         for ident, page in list(thread.pages.items()):
             if ident in thread.gone or ident in thread.handled:
                 del thread.pages[ident]
                 if page in on_page:
                     self.host.emit(chat.channel, {"type": "chat/pendingMessageRemoved", "kind": "queued", "id": page})
         for page, item in waiting.items():
-            if page not in on_page:
+            if page not in on_page and page not in sent:  # the user sent it, and the app hasn't said so yet
                 thread.pages[item["id"]] = page
                 self.host.emit(chat.channel, {"type": "chat/pendingMessageSet", "kind": "queued", "id": page,
                                               "message": {"text": forms.said(item["payload"]), "origin": {"kind": "user"}}})
@@ -319,6 +319,7 @@ class ServerChats(AcpHome):
                     await self.server.drop_waiting(thread, ident)
                 except NativeError:
                     return self.host.reject(conn, channel, action, seq, "OpenCode didn't remove the message.")
+                thread.removed.add(ident)
         elif ident:
             if action.get("kind") != "steering":
                 return self.host.reject(conn, channel, action, seq, "OpenCode can't change a waiting message.")

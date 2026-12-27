@@ -183,6 +183,11 @@ Source: https://github.com/aaif-goose/goose at `v1.64.0`, `documentation/static/
 Used in: goose's logo, `GooseIcon` in `packages/ui/src/orca/components/agent/AgentIcon.tsx`. The path is unchanged; it takes the colour of the text around it. The mark belongs to its makers.
 Licence: Apache License 2.0, printed in full under pdf.js below. The repository has no NOTICE file.
 
+## Grok
+
+Source: https://grok.com/grok-marketing-site/favicon.svg, the icon of grok.com and docs.grok.com, as it was on 26 December 2026. Copyright X.AI Corp.
+Used in: the logo of Grok, `GrokIcon` in `packages/ui/src/orca/components/agent/AgentIcon.tsx`. The two shapes are unchanged; the background is left out, and they take the colour of the text around them. The mark belongs to its makers and is used only to name their model and account. No program code.
+
 ## KittenML
 
 Source: https://github.com/KittenML/KittenTTS, the `kittenml` package 0.9.8, `kittentts2_tiny/frontend/english.py`.

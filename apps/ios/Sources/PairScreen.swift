@@ -116,6 +116,17 @@ private struct Paste: UIViewRepresentable {
     }
 }
 
+/// The code the camera is held to is said once; pointed at it again, it is said again (the Wi-Fi may be right now).
+struct Seen {
+    static let gone: TimeInterval = 2
+    private var last: (text: String, at: Date)?
+
+    mutating func anew(_ text: String, at now: Date = Date()) -> Bool {
+        defer { last = (text, now) }
+        return last.map { $0.text != text || now.timeIntervalSince($0.at) > Self.gone } ?? true
+    }
+}
+
 /// The camera, reading QR codes only.
 struct Scanner: UIViewRepresentable {
     let found: (String) -> Void
@@ -159,15 +170,14 @@ struct Scanner: UIViewRepresentable {
     final class Coordinator: NSObject, AVCaptureMetadataOutputObjectsDelegate {
         let session = AVCaptureSession()
         let found: (String) -> Void
-        private var last: String?
+        private var seen = Seen()
         init(found: @escaping (String) -> Void) { self.found = found }
 
         func metadataOutput(
             _ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject],
             from connection: AVCaptureConnection
         ) {
-            guard let text = (objects.first as? AVMetadataMachineReadableCodeObject)?.stringValue, text != last else { return }
-            last = text
+            guard let text = (objects.first as? AVMetadataMachineReadableCodeObject)?.stringValue, seen.anew(text) else { return }
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             found(text)
         }

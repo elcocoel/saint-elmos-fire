@@ -53,7 +53,7 @@ def test_every_opening_path_refuses(no_open):
         assert launched == [] and selected == [True], "the spot is picked over RPC; the app is not opened"
         for opening in (connection_setup.open_url("https://example.com"), connection_setup.open_app("claude"),
                         connection_setup.open_vendor_terminal(["/bin/echo"], {}), connection_setup.install_orca(),
-                        desktop_platform.folder_dialog(None), desktop_platform.pick_folder(None, "Pick", 1),
+                        desktop_platform.folder_dialog(None, "Pick"), desktop_platform.pick_folder(None, "Pick", 1),
                         desktop_platform.open_link("https://example.com"),
                         open_in_apps.launch_command(["/usr/bin/true", "/tmp"])):
             with pytest.raises(OSError, match="does not open"):

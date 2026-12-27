@@ -1,5 +1,6 @@
-"""Cursor in Fire: its chats over ACP, by the shared bridge; what differs is its row in engine/connections/acp/agents.json.
-Its pages are read from the files Cursor keeps (cursor_files.py), as its ACP has methods for chats only."""
+"""Grok Build in Fire: its chats over ACP, by the shared bridge; what differs is its row in engine/connections/acp/agents.json.
+Its pages come from what it says it uses (grok_files.py). Where only cursor-agent is here, the program it was before, they
+are read from the files that one keeps (cursor_files.py): its ACP has methods for chats only, and no command lists them."""
 import asyncio
 import json
 from pathlib import Path
@@ -8,8 +9,12 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import cursor_files
+import grok_files
+import grok_usage
 from fire_engine.acp_home import main
-from fire_engine.acp_pages import SETTINGS, PagedHome, profile_for
+from fire_engine.acp_pages import SETTINGS, UNANSWERED, PagedHome, profile_for, row
+from fire_engine.settings_files import form_of
+from saint_elmo_kit import usage as shape
 
 HERE = Path(__file__).parent
 PROJECT = "cursor~project:"
@@ -21,11 +26,49 @@ class CursorHome(PagedHome):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.host.requests[SETTINGS] = self.update_settings
+        #: The program that leads says whose pages these are: with both here, the present one's.
+        self.own_files = grok_files if self.primary.key else cursor_files
+        if self.primary.key:
+            self.host.requests["x-saint-elmo/accountUsage"] = self.account_usage
+
+    async def account_usage(self, _conn, _params):
+        """What is used of the plan; signed out, Grok Build says so."""
+        try:
+            return shape.account(grok_usage.plan_limits(await self.read_own(grok_usage.METHOD)))
+        except UNANSWERED as exc:
+            return shape.account(refused=str(exc) or "Grok Build gave no usage.")
+
+    def summary_metadata(self, chat, writable):
+        """The program's own id of the chat. Nothing asks for one of cursor-agent's."""
+        return {"saint-elmo/agentRef": {"agent": self.agent, "id": chat.vendor_id, "transport": "acp"}} if chat.lane and chat.vendor_id else {}
 
     async def own_rows(self, kinds, params, failed):
-        home, folder, files = Path.home(), self.looked_at(params.get("workspace")), self.pages["files"]
+        home, folder = Path.home(), self.looked_at(params.get("workspace"))
+        found = []
+        if "settingsScope" in kinds:
+            try:
+                found = await asyncio.to_thread(self.own_files.settings_rows, home, folder)
+            except OSError as exc:
+                failed("settingsScope", exc)
+        if "settingsForm" in kinds:  # the page of the program that is here, and not the other's
+            found.append(row("settingsForm", "cursor~settings", **form_of(self.own_files.SETTINGS)))
+        read = self.inspected if self.primary.key else self.from_files
+        return [*found, *await read(kinds, home, folder, failed)]
+
+    async def inspected(self, kinds, home, folder, failed):
+        """What Grok Build says it uses in the folder, or in the home folder where none is looked at."""
+        if not (asked := [kind for kind in grok_files.READERS if kind in kinds]):
+            return []
+        said = await asyncio.to_thread(self.program_says, self.primary, grok_files.INSPECT, folder or home)
+        if not isinstance(said, dict):
+            failed("grok inspect", "no list")
+            return []
+        return await asyncio.to_thread(lambda: [record for kind in asked for record in grok_files.rows(said, kind, folder)])
+
+    async def from_files(self, kinds, home, folder, failed):
+        files = self.pages["files"]
         readers = {**{kind: (cursor_files.listed, files, kind) for kind in files}, "hookScope": (cursor_files.hook_rows,),
-                   "permissionScope": (cursor_files.permission_rows,), "settingsScope": (cursor_files.settings_rows,)}
+                   "permissionScope": (cursor_files.permission_rows,)}
 
         async def read(kind):
             try:
@@ -40,7 +83,7 @@ class CursorHome(PagedHome):
         """The user's own change to a setting. An agent never reaches this (settings.cursor.update is `userOnly`)."""
         folder = self.looked_at(f"cursor~{str(params.get('target')).removeprefix(PROJECT)}")
         async with self.settings_lock:
-            return await asyncio.to_thread(cursor_files.settings_update, Path.home(), folder, params)
+            return await asyncio.to_thread(self.own_files.settings_update, Path.home(), folder, params)
 
 
 if __name__ == "__main__":

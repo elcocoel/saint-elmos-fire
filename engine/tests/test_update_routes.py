@@ -447,3 +447,58 @@ def test_the_engines_own_restart_arms_it_too(served, monkeypatch):
     monkeypatch.setattr(handoff, "bridges_stay", lambda kind="payload", **kw: (False, "new packages"))
     assert served.post("/api/update/restart", headers=page).json() == {"ok": True}
     assert homes.calls == ["disarm"], "the bridges stop with this restart: nothing armed"
+
+
+def announced(version="0.3.0", target="linux-x64", **files):
+    import base64
+    files = files or {"deb": {"name": "Fire.deb"}, "appimage": {"name": "Fire.AppImage"}}
+    content = json.dumps({"kind": "app", "target": target, "version": version, "files": files}).encode()
+    return lambda url: json.dumps({"content": base64.b64encode(content).decode(), "signature": "x"}).encode()
+
+
+def test_an_app_that_cannot_replace_itself_is_told_the_right_file(monkeypatch):
+    from fire_engine import desktop_platform
+    monkeypatch.setattr(desktop_platform.sys, "platform", "linux")
+    monkeypatch.setattr(desktop_platform.platform, "machine", lambda: "x86_64")
+    installed = {"dpkg-query": "fire-desktop: /opt/Fire/resources/helpers/uv"}
+    monkeypatch.setattr(desktop_platform, "_query", lambda *argv: installed.get(argv[0], ""))
+    env = {"FIRE_SHELL_VERSION": "0.2.10", "FIRE_UV": "/opt/Fire/resources/helpers/uv"}
+    feed = update_routes.DESKTOP_FEED
+    assert update_routes.newer_app(env, announced()) == {"version": "0.3.0", "url": feed + "Fire.deb"}
+    mounted = {**env, "APPIMAGE": "/home/u/Fire.AppImage", "APPDIR": "/tmp/.mount_Fire", "FIRE_UV": "/tmp/.mount_Fire/resources/helpers/uv"}
+    assert update_routes.newer_app(mounted, announced())["url"] == feed + "Fire.AppImage"
+    # Another AppImage's variables, inherited: this Fire is still the package.
+    assert update_routes.newer_app({**mounted, "FIRE_UV": env["FIRE_UV"]}, announced())["url"].endswith(".deb")
+    installed.clear()
+    assert update_routes.newer_app(env, announced())["url"] == update_routes.DESKTOP_DOWNLOADS, "unknown: the page of files"
+    assert update_routes.newer_app(env, announced(deb={"name": "../x"}))["url"] == update_routes.DESKTOP_DOWNLOADS
+    none = {"version": None, "url": None}
+    for version in ("0.2.10", "0.2.9", "0.2.10.0", "x"):
+        assert update_routes.newer_app(env, announced(version)) == none, version
+    assert update_routes.newer_app(env, announced(target="win-x64")) == none, "another system's announcement"
+    assert update_routes.newer_app({"FIRE_UV": env["FIRE_UV"]}, announced()) == none, "a browser, not an app"
+    assert update_routes.newer_app(env) == none, "a test never reaches a real feed"
+    monkeypatch.setattr(desktop_platform.sys, "platform", "win32")
+    monkeypatch.setattr(desktop_platform.platform, "machine", lambda: "AMD64")
+    exe = announced(target="win-x64", nsis={"name": "Fire-Setup-x64.exe"})
+    assert update_routes.newer_app(env, exe)["url"] == feed + "Fire-Setup-x64.exe"
+    monkeypatch.setattr(desktop_platform.sys, "platform", "darwin")
+    assert update_routes.newer_app(env, announced()) == none, "Sparkle's"
+
+
+def test_offline_nobody_hears_of_a_newer_app_and_nothing_claims_to_be_the_newest(served):
+    def offline(url):
+        raise OSError("no internet")
+
+    env = {"FIRE_SHELL_VERSION": "0.2.10", "FIRE_UV": "/opt/Fire/resources/helpers/uv"}
+    assert update_routes.newer_app(env, offline) == {"version": None, "url": None}
+    assert update_routes.reach(offline) is False
+    asked = []
+    assert update_routes.reach(lambda url: asked.append(url) or b"{}") is True
+    assert asked == [update_routes.DESKTOP_FEED + "fire-manifest.json"]
+    assert served.get("/api/update/reach", headers=AUTH).json() == {"reached": False}, "a test never reaches a real feed"
+
+
+def test_the_engine_and_the_shell_read_one_feed():
+    shell = (Path(__file__).parents[2] / "apps/desktop/payload.cjs").read_text()
+    assert f"const FEEDS = ['{update_routes.DESKTOP_FEED}'];" in shell

@@ -3,6 +3,8 @@
 import { ArrowClockwise, ArrowSquareOut, ArrowUpRight, CaretRight, DotsThree, FileText, Question, X } from '@phosphor-icons/react';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { edgeTap, type EdgeTap } from '@elmo/ui/edge-tap';
+import { FINGER_HOLD, fingerEdge } from '@elmo/ui/finger-hold';
 import { useFrameLatest } from '@elmo/ui/frame-latest';
 import { DiffView } from '@/shared/transcript-widgets/DiffView';
 import { normalizeTextDiff, type NormalizedDiff } from '@/shared/transcript-widgets/diff';
@@ -240,7 +242,7 @@ function HistoryGraph({ spec, graph, selected, select, details, footer, describe
         return <div key={item.id} className="fm-history-graph-row">
           <button type="button" className="fm-history-graph-columns"
             aria-pressed={commit?.id === item.id} onClick={() => select(item.id)}
-            onContextMenu={event => {
+            {...FINGER_HOLD} onContextMenu={event => {
               if (!showMenu) return;
               event.preventDefault();
               select(item.id);
@@ -343,7 +345,7 @@ export function ChangeHistory({ spec, home, workspace, describe, statuses, mutat
   const helpId = useId();
   const lastTrigger = useRef<HTMLButtonElement>();
   const graphTrigger = useRef<HTMLButtonElement>(null);
-  const drag = useRef<{ y: number; height: number }>();
+  const drag = useRef<{ y: number; height: number; finger: () => void; tap: EdgeTap }>();
   // the sash's height, applied once per frame from the latest move
   const heightFrame = useFrameLatest(setHeight);
   useEffect(() => {
@@ -500,12 +502,14 @@ export function ChangeHistory({ spec, home, workspace, describe, statuses, mutat
         if (event.button !== 0) return;
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
-        drag.current = { y: event.clientY, height };
+        drag.current = { y: event.clientY, height, finger: fingerEdge(event), tap: edgeTap(event.currentTarget, event) };
       }}
       onPointerMove={event => {
-        if (drag.current) heightFrame.push(fitHistoryHeight(drag.current.height + drag.current.y - event.clientY));
+        if (drag.current?.tap.dragging(event)) heightFrame.push(fitHistoryHeight(drag.current.height + drag.current.y - event.clientY));
       }}
-      onLostPointerCapture={() => { drag.current = undefined; heightFrame.flush(); }}
+      // A finger's 44 points lie over the list's own header: its tap is the title's or the button's under it (edge-tap.ts).
+      onPointerUp={event => { drag.current?.tap.pass(event); }}
+      onLostPointerCapture={() => { drag.current?.finger(); drag.current = undefined; heightFrame.flush(); }}
       onKeyDown={event => {
         const step = event.shiftKey ? 32 : 16;
         const next = { ArrowUp: height + step, ArrowDown: height - step, Home: minimumHeight, End: maximumHeight }[event.key];

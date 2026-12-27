@@ -9,8 +9,10 @@ class FakeWindow extends EventTarget {
   setTimeout = setTimeout;
   clearTimeout = clearTimeout;
 }
+const marks = new Set<string>();
 class FakeDocument extends EventTarget {
   defaultView = new FakeWindow();
+  documentElement = { setAttribute: (name: string) => marks.add(name), removeAttribute: (name: string) => marks.delete(name) };
   getSelection() { return { removeAllRanges() {} }; }
 }
 const doc = new FakeDocument();
@@ -25,12 +27,12 @@ const { TabDragPointerSensor, tabDragActivationFor, TAB_DRAG_TOUCH_HOLD_MS, TAB_
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const at = (type: string, x: number, y: number) => Object.assign(new Event(type, { cancelable: true }), { clientX: x, clientY: y });
 
-function press(pointerType: 'touch' | 'mouse', x = 100, y = 100) {
+function press(pointerType: 'touch' | 'mouse', x = 100, y = 100, pointerId?: number) {
   const calls: string[] = [];
   const sensor = new TabDragPointerSensor({
     active: 'tab:g1:a',
     activeNode: { current: null },
-    event: { type: 'pointerdown', pointerType, clientX: x, clientY: y, target: doc, isPrimary: true, button: 0 },
+    event: { type: 'pointerdown', pointerType, pointerId, clientX: x, clientY: y, target: doc, isPrimary: true, button: 0 },
     context: {} as never,
     options: { activationConstraint: { distance: 12 } },
     onStart: () => calls.push('start'),
@@ -58,6 +60,7 @@ test('touch: a held finger lifts the tab, and from then on its moves are kept fr
   assert.ok(!calls.includes('start'));
   await sleep(TAB_DRAG_TOUCH_HOLD_MS + 50);
   assert.ok(calls.includes('start'), 'the hold lifts it');
+  assert.ok(marks.has('data-finger-lift'), 'the copy that follows the finger is no text iOS may select: no magnifier over it');
   const late = new Event('touchmove', { cancelable: true });
   doc.dispatchEvent(late);
   assert.equal(late.defaultPrevented, true, 'a lifted tab\'s touch moves never become a pan');
@@ -68,6 +71,7 @@ test('touch: a held finger lifts the tab, and from then on its moves are kept fr
   const after = new Event('touchmove', { cancelable: true });
   doc.dispatchEvent(after);
   assert.equal(after.defaultPrevented, false, 'the next gesture is the browser\'s again');
+  assert.equal(marks.size, 0, 'and text can be selected again');
 });
 
 test('touch: a swipe before the hold is a scroll, never a drag', async () => {
@@ -84,4 +88,42 @@ test('mouse: Orca\'s 12 px distance, no hold', async () => {
   doc.dispatchEvent(at('pointermove', 125, 100));
   assert.ok(calls.includes('start'));
   doc.dispatchEvent(at('pointerup', 125, 100));
+});
+
+test('the window getting the focus ends a mouse\'s drag, never a finger\'s: iOS gives it in the middle of a hold', async () => {
+  const finger = press('touch');
+  await sleep(TAB_DRAG_TOUCH_HOLD_MS + 50);
+  doc.defaultView.dispatchEvent(new Event('focus'));
+  doc.dispatchEvent(at('pointermove', 300, 400));
+  assert.equal(finger.calls.at(-1), 'move');
+  doc.dispatchEvent(at('pointercancel', 300, 400));
+  assert.equal(finger.calls.at(-1), 'cancel');
+  const mouse = press('mouse');
+  doc.defaultView.dispatchEvent(new Event('focus'));
+  assert.equal(mouse.calls.at(-1), 'cancel');
+});
+
+test('a second finger is not the drag\'s: iOS says "pointerup" for it as it lands, and the tab stays with the first', async () => {
+  const { calls } = press('touch', 100, 100, 7);
+  await sleep(TAB_DRAG_TOUCH_HOLD_MS + 50);
+  assert.ok(calls.includes('start'));
+  const of = (pointerId: number, type: string, x: number, y: number) => Object.assign(at(type, x, y), { pointerId });
+  const everywhere = (event: () => Event) => { doc.dispatchEvent(event()); doc.defaultView.dispatchEvent(event()); };
+  doc.dispatchEvent(of(7, 'pointermove', 100, 200));
+  const before = calls.length;
+  everywhere(() => of(8, 'pointerup', 300, 500));
+  everywhere(() => of(9, 'pointermove', 300, 520));
+  everywhere(() => of(9, 'pointercancel', 300, 520));
+  everywhere(() => Object.assign(new Event('touchend'), { touches: [{}] }));
+  assert.deepEqual(calls.slice(before), [], 'nothing dropped, cancelled or carried to the other finger');
+  const late = new Event('touchmove', { cancelable: true });
+  doc.dispatchEvent(late);
+  assert.equal(late.defaultPrevented, true, 'the first finger still holds the tab: nothing scrolls under it');
+  assert.ok(marks.has('data-finger-lift'));
+  doc.dispatchEvent(of(7, 'pointermove', 100, 300));
+  assert.equal(calls.at(-1), 'move');
+  everywhere(() => of(7, 'pointerup', 100, 300));
+  assert.equal(calls.at(-1), 'end', 'its own finger drops it');
+  assert.equal(calls.filter((call) => call === 'end').length, 1);
+  assert.equal(marks.size, 0);
 });

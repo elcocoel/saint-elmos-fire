@@ -15,7 +15,9 @@
 //   - An edit that can no longer be saved goes back into the chat box after its draft (`handBack`, Orca's hand-back),
 //     and the notice is said by the host (`notice`) instead of a toast. Orca's reopen-on-newer-text after "changed"
 //     is not ported: the edit is in the chat box, and Edit opens the newer text.
+//   - A finger's keyboard comes with the press on Edit and waits for the engine's answer (@elmo/ui/finger-focus).
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { holdKeyboard } from '@elmo/ui/finger-focus';
 import type { QueuedMessage } from '@elmo/orca-client/companion-api';
 import { queuedMessageEditText } from '@elmo/orca-chat/generated/chat.js';
 import type { QueuedMessageCard } from '../../../shared/queued-cards';
@@ -148,7 +150,12 @@ export function useOrcaQueuedEdit(args: {
     if (!message || text === null) return;
     const edit: Edit = { messageId, editId: newEditId(), base: text, text, fingerprint: null, acquiring: true, saving: false, closed: false };
     render(edit);
-    void actionsRef.current?.editHold(messageId, edit.editId, 'acquire').then((answer) => keepAlive(edit, answer));
+    // The field takes words once the engine has answered; a finger's keyboard comes with the press and waits for it.
+    const letGo = holdKeyboard();
+    void actionsRef.current?.editHold(messageId, edit.editId, 'acquire').then((answer) => {
+      keepAlive(edit, answer);
+      if (active.current !== edit) letGo();
+    });
   }, [capable, keepAlive, messages, render]);
 
   const save = useCallback(async () => {

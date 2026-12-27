@@ -8,15 +8,20 @@ struct FirePhoneApp: App {
     @StateObject private var phone = Phone.shared
     @Environment(\.scenePhase) private var phase
 
+    /// Before anything reads the pairing.
+    init() { Vault.launched() }
+
     var body: some Scene {
         WindowGroup {
             Root()
                 .environmentObject(phone)
                 .onOpenURL { phone.open($0) }
         }
-        .onChange(of: phase) { _, now in
-            if now == .active { phone.checkForUpdate() }
-        }
+        #if !FIRE_STORE
+            .onChange(of: phase) { _, now in
+                if now == .active { phone.checkForUpdate() }
+            }
+        #endif
     }
 }
 
@@ -75,24 +80,26 @@ struct Root: View {
         } message: {
             Text("Pair again with a new code from the Mac.")
         }
-        .alert(
-            phone.update.map { "Fire build \($0.build) is ready" } ?? "", isPresented: $phone.offeringUpdate
-        ) {
-            Button("Install") { phone.installUpdate() }
-                .accessibilityIdentifier("update.install")
-            Button("Later", role: .cancel) {}
-        } message: {
-            Text("It installs once Fire is closed.")
-        }
-        .overlay(alignment: .bottom) {
-            if phone.installing {
-                // iOS 26 waits for the running app to close before it installs the new build.
-                LinePill(text: "Close Fire to finish the update")
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 56)
-                    .accessibilityIdentifier("update.close")
+        #if !FIRE_STORE
+            .alert(
+                phone.update.map { "Fire build \($0.build) is ready" } ?? "", isPresented: $phone.offeringUpdate
+            ) {
+                Button("Install") { phone.installUpdate() }
+                    .accessibilityIdentifier("update.install")
+                Button("Later", role: .cancel) {}
+            } message: {
+                Text("It installs once Fire is closed.")
             }
-        }
+            .overlay(alignment: .bottom) {
+                if phone.installing {
+                    // iOS 26 waits for the running app to close before it installs the new build.
+                    LinePill(text: "Close Fire to finish the update")
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 56)
+                        .accessibilityIdentifier("update.close")
+                }
+            }
+        #endif
     }
 }
 
@@ -108,45 +115,51 @@ final class Phone: ObservableObject {
     @Published var askingToForget = false
     /// The light or dark Fire's page has on this device; nil for System.
     @Published var pageScheme: ColorScheme?
-    /// A newer build on the updates page, and whether its question is up.
-    @Published private(set) var update: AvailableUpdate?
-    @Published var offeringUpdate = false
-    /// The install was started: iOS waits for Fire to close.
-    @Published private(set) var installing = false
-    private var updateChecked: Date?
-    private var updateDeclined: Int?
+    #if !FIRE_STORE
+        /// A newer build on the updates page, and whether its question is up.
+        @Published private(set) var update: AvailableUpdate?
+        @Published var offeringUpdate = false
+        /// The install was started: iOS waits for Fire to close.
+        @Published private(set) var installing = false
+        private var updateChecked: Date?
+        private var updateDeclined: Int?
+    #endif
+    private let noteSeconds: Double
 
-    init(pairing: Pairing? = Vault.pairing) {
+    init(pairing: Pairing? = Vault.pairing, noteSeconds: Double = 6) {
         self.pairing = pairing
+        self.noteSeconds = noteSeconds
         updateShortcut()
     }
 
-    /// On coming to the front, at most every 30 minutes: the manifest's build against this app's own.
-    func checkForUpdate() {
-        guard !installing, !offeringUpdate, updateChecked.map({ Date().timeIntervalSince($0) > 1800 }) ?? true else { return }
-        updateChecked = Date()
-        Task {
-            let bundleID = Bundle.main.bundleIdentifier ?? ""
-            guard let found = await AvailableUpdate.check(own: FireLink.build, bundleID: bundleID) else { return }
-            update = found
-            // "Later" holds for this build until Fire is opened again.
-            if updateDeclined != found.build { offeringUpdate = true }
-            updateDeclined = found.build
+    #if !FIRE_STORE
+        /// On coming to the front, at most every 30 minutes: the manifest's build against this app's own.
+        func checkForUpdate() {
+            guard !installing, !offeringUpdate, updateChecked.map({ Date().timeIntervalSince($0) > 1800 }) ?? true else { return }
+            updateChecked = Date()
+            Task {
+                let bundleID = Bundle.main.bundleIdentifier ?? ""
+                guard let found = await AvailableUpdate.check(own: FireLink.build, bundleID: bundleID) else { return }
+                update = found
+                // "Later" holds for this build until Fire is opened again.
+                if updateDeclined != found.build { offeringUpdate = true }
+                updateDeclined = found.build
+            }
         }
-    }
 
-    /// Starts the install (iOS asks to confirm), then asks for Fire to be closed.
-    func installUpdate() {
-        guard let update else { return }
-        Task {
-            if await UIApplication.shared.open(update.install) { installing = true }
+        /// Starts the install (iOS asks to confirm), then asks for Fire to be closed.
+        func installUpdate() {
+            guard let update else { return }
+            Task {
+                if await UIApplication.shared.open(update.install) { installing = true }
+            }
         }
-    }
+    #endif
 
     /// A firephone:// link, from the camera, the Camera app, a paste or `simctl openurl`.
     func open(_ url: URL) {
         guard let link = PairingLink(url) else {
-            if url.scheme == "firephone" { pairLine = "Not a Fire pairing link." }
+            if url.scheme == "firephone" { say("Not a Fire pairing link.") }
             return
         }
         Task { await pair(link) }
@@ -168,7 +181,7 @@ final class Phone: ObservableObject {
             tunnel = try Tunnel(authority: authority, book: RouteBook(routes))
             door = Door(host: link.host, port: link.port, fingerprint: link.fingerprint, proxy: try await tunnel.start())
         } catch {
-            pairLine = Self.words(.unreachable, name: link.name)
+            say(Self.words(.unreachable, name: link.name))
             return
         }
         defer {
@@ -193,11 +206,16 @@ final class Phone: ObservableObject {
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
             } catch { last = .refused(error.localizedDescription) }
         }
-        let words = Self.words(last, name: link.name)
+        say(Self.words(last, name: link.name))
+    }
+
+    /// How a pairing ended. Over Fire's page the line is a passing note: the paired Mac is still there. Nothing waits
+    /// for the note to go, a new code least of all.
+    private func say(_ words: String) {
         pairLine = words
-        // Over Fire's page, the line is a passing note: the paired Mac is still there.
-        if pairing != nil {
-            try? await Task.sleep(nanoseconds: 6_000_000_000)
+        guard pairing != nil else { return }
+        Task {
+            try? await Task.sleep(nanoseconds: UInt64(noteSeconds * 1_000_000_000))
             if pairLine == words { pairLine = nil }
         }
     }

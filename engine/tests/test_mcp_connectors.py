@@ -38,6 +38,10 @@ def test_project_config_deduplicates_shared_file_and_reads_native_formats():
     codex = next(file for file in catalog if file.path == ".codex/config.toml")
     assert mcp_configs.inspect(codex, '[mcp_servers.worker]\ncommand = "private"')['servers'] == [
         {"name": "worker", "transport": "stdio", "status": "enabled"}]
+    [_, grok] = mcp_configs.files({"cursor"})
+    assert grok.path == ".grok/config.toml"
+    assert mcp_configs.inspect(grok, '[mcp_servers.worker]\nurl = "https://example.invalid"\nenabled = false')['servers'] == [
+        {"name": "worker", "transport": "http", "status": "disabled"}]
     opencode = next(file for file in catalog if file.path == ".opencode/opencode.jsonc")
     assert mcp_configs.inspect(opencode, '{"mcp":{"servers":{"notes":{"type":"remote","url":"https://example.invalid"}},}}')['servers'] == [
         {"name": "notes", "transport": "http", "status": "enabled"}]
@@ -85,13 +89,15 @@ def test_project_configs_read_only_existing_files_on_the_requested_host():
     ("gemini", ".gemini/settings.json", '{"mcpServers":{"sample":{"includeTools":["read"]}}}'),
     ("hermes", ".hermes/config.yaml", 'mcp_servers:\n  sample:\n    command: test\n'),
     ("opencode", ".config/opencode/opencode.jsonc", '{"mcp":{ /* comment */ "sample":{"type":"local","command":["test"]},}}'),
+    ("cursor", ".grok/config.toml", '[mcp_servers.sample]\ncommand = "test"\n'),
+    ("cursor", ".cursor/mcp.json", '{"mcpServers":{"sample":{"command":"test"}}}'),
     ("pi", ".pi/agent/mcp.json", '{"mcpServers":{"sample":{"command":"test","toolExposure":{"read":"direct"}}}}'),
     ("orca", "project/.mcp.json", '{"mcpServers":{"sample":{"command":"test"}}}'),
 ])
 def test_inventory_does_not_launch_or_rewrite_configs(tmp_path, monkeypatch, app, relative, body):
     monkeypatch.setenv("HOME", str(tmp_path))
     for key in ("CODEX_HOME", "CLAUDE_CONFIG_DIR", "GEMINI_CLI_HOME", "HERMES_HOME", "COPILOT_HOME",
-                "PI_CODING_AGENT_DIR", "XDG_CONFIG_HOME", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG"):
+                "PI_CODING_AGENT_DIR", "XDG_CONFIG_HOME", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG", "GROK_HOME"):
         monkeypatch.delenv(key, raising=False)
     path = tmp_path / relative
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -327,3 +333,41 @@ def test_a_default_never_hides_fires_window(tmp_path, monkeypatch):
     assert window_mcp.allowed_tools() == window_mcp.TOOLS
     assert [t["name"] for t in window_mcp.handle({"id": 1, "method": "tools/list"})["result"]["tools"]] == list(
         window_mcp.TOOLS)
+
+
+def _claude_folder(monkeypatch, uri):
+    """The project folders Fire checks for a Claude Code chat whose project is ``uri``."""
+    from types import SimpleNamespace
+
+    home = SimpleNamespace(entry={}, link=SimpleNamespace(sessions={"a": {"project": {"uri": uri}}}, client=SimpleNamespace(states={})))
+    app = SimpleNamespace(state=SimpleNamespace(world_homes=SimpleNamespace(connected=lambda _id: home)))
+    return mcp_connectors.app_rows(app, [{"id": "claude-code"}], [], 0)[0][1]
+
+
+def test_a_chats_folder_is_the_path_its_address_names_on_each_system(monkeypatch):
+    """/C:/Users/… is no folder on Windows: reading .mcp.json in it is an error, not a file that isn't there."""
+    from fire_engine import desktop_paths, desktop_platform
+
+    assert [str(p) for p in _claude_folder(monkeypatch, "file:///home/someone/My%20Fire")] == ["/home/someone/My Fire"]
+    monkeypatch.setattr(desktop_platform, "path_from_uri", desktop_paths.from_uri)
+    assert [str(p) for p in _claude_folder(monkeypatch, "file:///C:/work/Fire")] == ["C:/work/Fire"]
+
+
+@pytest.mark.parametrize("settings", [True, False])
+def test_fires_window_seen_in_a_chat_is_the_one_in_the_apps_settings(settings):
+    from fire_engine.mcp_inventory import server_identity
+
+    window = {"command": "/fire/window"}
+    identity = server_identity(window_mcp.NAME, window)
+    own = {"id": "user:1", "scope": "user", "origin": "User", "name": window_mcp.NAME, "identity": identity, "enabled": True,
+           "status": "Configured", "toolDefinitions": [], "toolInventory": "unavailable"}
+    notes = {**own, "id": "user:2", "name": "notes", "identity": "@notes"}
+    rows = [own, notes] if settings else [notes]
+    seen = {"origin": "Session", "status": "Connected", "toolInventory": "listed"}
+    mcp_connectors.add_observed(rows, [
+        {**seen, "name": window_mcp.NAME, "toolDefinitions": [{"name": "chats_panes_act", "enabled": True, "estimatedTokens": None}]},
+        {**seen, "name": "notes", "toolDefinitions": [{"name": "read", "enabled": True, "estimatedTokens": None}]}], window)
+    windows = [row for row in rows if row["name"] == window_mcp.NAME]
+    assert [(row["identity"], row["status"], [t["name"] for t in row["toolDefinitions"]]) for row in windows] == [
+        (identity, "Connected", ["chats_panes_act"])]
+    assert len([row for row in rows if row["name"] == "notes"]) == 2  # any other server of that name stays apart

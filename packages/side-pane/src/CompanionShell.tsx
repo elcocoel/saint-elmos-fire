@@ -12,6 +12,7 @@
 'use client';
 
 import { ModeChoices } from '@elmo/first-run/frames';
+import { FINGER_HOLD } from '@elmo/ui/finger-hold';
 import { ThemePicker, pickerThemes } from '@elmo/ui/ThemePicker';
 import { createPortal } from 'react-dom';
 import { touchLayout } from '@elmo/ui/client-platform';
@@ -781,7 +782,7 @@ export const CompanionShell = memo(function CompanionShell({
                   data-progress-trigger=""
                   data-menu-trigger=""
                   {...commandButton('apps.select', { app: h.id })}
-                  onContextMenu={openMenu(h)}
+                  {...FINGER_HOLD} onContextMenu={openMenu(h)}
                 >
                   <AgentIcon agent={h.agent} size={18} />
                 </button>
@@ -796,7 +797,7 @@ export const CompanionShell = memo(function CompanionShell({
                   data-home={h.id}
                   data-progress={reconnecting ? 'busy' : undefined}
                   data-menu-trigger=""
-                  onContextMenu={openMenu(h)}
+                  {...FINGER_HOLD} onContextMenu={openMenu(h)}
                   {...(homesPick ? commandButton('apps.select', { app: h.id }) : {})}
                 >
                   <AgentIcon agent={h.agent} size={18} />

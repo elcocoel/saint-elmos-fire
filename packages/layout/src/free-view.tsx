@@ -10,6 +10,7 @@
 // Nothing here is drawn in a door that leaves free arranging off: no free float passes its checker, and no block of its
 // says built: false.
 import { useContext, useRef, type PointerEvent } from 'react';
+import { fingerEdge, fingerLift, FINGER_HOLD, type FingerLift } from '@elmo/ui/finger-hold';
 import { CloseButton } from '@elmo/ui/CloseButton';
 import { runCommand } from '@elmo/surface/commands';
 import { ArrangeContext } from './arrange-view';
@@ -56,7 +57,7 @@ export function dockZone(rx: number, ry: number): Where | null {
   return near < 0.12 ? where : null;
 }
 
-type Hold = { pointerId: number; x: number; y: number; at: At; resize: boolean; moved: boolean; target: HTMLElement | null; where: Where | null };
+type Hold = { pointerId: number; x: number; y: number; at: At; resize: boolean; moved: boolean; target: HTMLElement | null; where: Where | null; lift: FingerLift | null; edge: (() => void) | null };
 
 /** A free float: its pane at its place, dragged by its head and resized by its corner; let go over a block in arrange
  *  mode, it docks there. */
@@ -94,12 +95,14 @@ export function FreeFloatView({ float, parts }: { float: FreeFloat; parts: Parts
     if (e.button !== 0 || (!resize && (e.target as Element).closest('button'))) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    hold.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, at: float.at, resize, moved: false, target: null, where: null };
+    hold.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, at: float.at, resize, moved: false, target: null, where: null,
+      lift: resize ? null : fingerLift(e.nativeEvent), // a finger rests on the head to lift it; the corner is an edge, its at once
+      edge: resize ? fingerEdge(e) : null };
   };
   const move = (e: PointerEvent<HTMLElement>) => {
     const d = hold.current;
     const el = pane.current;
-    if (!d || d.pointerId !== e.pointerId || !el) return;
+    if (!d || d.pointerId !== e.pointerId || !el || d.lift?.carries(e) === false) return;
     d.moved = true;
     const at = next(d, e.clientX, e.clientY);
     // only this pane's own style, as the hand moves; the layout changes once, on release
@@ -110,6 +113,8 @@ export function FreeFloatView({ float, parts }: { float: FreeFloat; parts: Parts
     const d = hold.current;
     if (!d || d.pointerId !== e.pointerId) return;
     hold.current = null;
+    d.lift?.end();
+    d.edge?.();
     d.target?.removeAttribute('data-drop');
     const to = d.target?.dataset.arrangeNode;
     if (drop && d.moved && to && d.where) {
@@ -124,7 +129,7 @@ export function FreeFloatView({ float, parts }: { float: FreeFloat; parts: Parts
   return (
     <section ref={pane} className="ml-free" data-layout-float={float.id} data-free="" aria-label={title}
       style={{ left: `min(${x}px, max(0px, calc(100% - ${w}px)))`, top: `min(${y}px, max(0px, calc(100% - ${h}px)))`, width: `min(${w}px, 100%)`, height: `min(${h}px, 100%)` }}>
-      <div className="ml-free-head" data-free-head={float.id} onPointerDown={start(false)} onPointerMove={move}
+      <div className="ml-free-head" {...FINGER_HOLD} data-free-head={float.id} onPointerDown={start(false)} onPointerMove={move}
         onPointerUp={end(true)} onPointerCancel={end(false)} onLostPointerCapture={end(false)}>
         <span className="ml-free-title">{title}</span>
         <CloseButton small label={`Close ${title}`} onClose={() => { void runCommand('layout.hide', { id: float.id }); }} />

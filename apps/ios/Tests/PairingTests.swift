@@ -54,6 +54,48 @@ final class PairingTests: XCTestCase {
         }
     }
 
+    /// Over Fire's page a failed pairing is a passing note, whatever failed; the next code is taken while it shows.
+    @MainActor func testAFailedCodeLeavesANoteThatPassesAndTakesTheNextOne() async throws {
+        let paired = Pairing(host: "h", port: 1, fingerprint: "f", token: "t", deviceID: "d", name: "n")
+        let phone = Phone(pairing: paired, noteSeconds: 1)
+        phone.open(URL(string: "firephone://nothing")!)
+        XCTAssertEqual(phone.pairLine, "Not a Fire pairing link.")
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        XCTAssertNil(phone.pairLine, "it covers Pair again for as long as it stands")
+
+        // Nothing answers on port 1 of this machine.
+        let link = try XCTUnwrap(PairingLink(text: "firephone://pair?v=1&h=127.0.0.1&p=1&fp=x&t=y&n=Studio"))
+        await phone.pair(link)
+        XCTAssertEqual(phone.pairLine, "Can't reach Studio. Same Wi-Fi?")
+        XCTAssertFalse(phone.pairingInFlight, "a new code is taken at once")
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        XCTAssertNil(phone.pairLine)
+
+        let unpaired = Phone(pairing: nil, noteSeconds: 0.1)
+        unpaired.open(URL(string: "firephone://nothing")!)
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertEqual(unpaired.pairLine, "Not a Fire pairing link.", "the pairing screen keeps its line")
+    }
+
+    func testTheCameraReadsTheSameCodeAgainOnceItWasPointedAway() {
+        var seen = Seen()
+        let start = Date()
+        XCTAssertTrue(seen.anew("a", at: start))
+        for beat in 1...50 { XCTAssertFalse(seen.anew("a", at: start.addingTimeInterval(Double(beat) / 10))) }
+        XCTAssertTrue(seen.anew("a", at: start.addingTimeInterval(5 + Seen.gone + 0.1)))
+        XCTAssertTrue(seen.anew("b", at: start.addingTimeInterval(7.2)))
+    }
+
+    /// Apple refuses an upload that keeps settings without saying why.
+    func testTheAppCarriesApplesPrivacyManifest() throws {
+        let file = try XCTUnwrap(Bundle.main.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"))
+        let said = try XCTUnwrap(NSDictionary(contentsOf: file))
+        XCTAssertEqual(said["NSPrivacyTracking"] as? Bool, false)
+        let kinds = try XCTUnwrap(said["NSPrivacyAccessedAPITypes"] as? [[String: Any]])
+        XCTAssertEqual(kinds.first?["NSPrivacyAccessedAPIType"] as? String, "NSPrivacyAccessedAPICategoryUserDefaults")
+        XCTAssertEqual(kinds.first?["NSPrivacyAccessedAPITypeReasons"] as? [String], ["CA92.1"])
+    }
+
     func testRelayRequiresASealedVersionedRoute() throws {
         let base = "firephone://pair?v=1&h=10.0.0.1&p=8851&fp=f&t=t"
         XCTAssertNil(try XCTUnwrap(PairingLink(text: base)).relay)

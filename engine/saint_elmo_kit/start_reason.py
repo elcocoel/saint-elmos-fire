@@ -13,7 +13,7 @@ START_MAX = 300
 _COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 _LOGGED = re.compile(r"^\d{4}-\d\d-\d\dT\S+\s+(?P<level>[A-Z]+)\s+[\w:.]+:\s*")
 _ERRING = re.compile(r"error|cannot|can't|could not|failed|invalid|not found|no such|denied|refused|unsupported", re.IGNORECASE)
-_STACK = re.compile(r"^(?:at |File \"|Traceback|\^|Node\.js v|node:|throw |[{}\[\]])")
+_STACK = re.compile(r"^(?:at |File \"|Traceback|\^|Node\.js v|node:|throw |[{}\[\]]|(?:code|errno|syscall|path): )")
 
 
 def start_reason(printed: str) -> str:

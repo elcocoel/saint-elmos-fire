@@ -24,7 +24,9 @@
         "format": "text",
         "order": [
           "Project",
-          "User"
+          "User",
+          "Plugin",
+          "Built-in"
         ]
       }
     ]
@@ -70,9 +72,9 @@
     "empty": "No subagents found.",
     "noMatches": "No matching subagents.",
     "loading": "Loading subagents…",
-    "unavailable": "Cursor could not load subagents.",
+    "unavailable": "Grok Build could not load subagents.",
     "previewEmpty": "No subagent details.",
-    "actionFailed": "Cursor could not load this subagent."
+    "actionFailed": "Grok Build could not load this subagent."
   },
-  "source": "https://docs.grok.com/build/agents-window/subagents"
+  "source": "https://docs.grok.com/build/features/subagents"
 }

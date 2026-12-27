@@ -130,6 +130,7 @@ class Server:
         self.listeners = []
         #: chat -> the run on this server, as the real one's: another server of the same home knows nothing of it
         self.runs, self.asked, self.always = {}, {}, set()
+        self.said = {}  # message -> how many pieces of its text have been said
         with self.lock:
             self.state = self.read()
             self.bring_acp()
@@ -194,6 +195,7 @@ class Server:
         with self.lock:
             if sid not in self.runs and self.state["inbox"].get(sid):
                 stop = self.runs[sid] = threading.Event()
+                self.note(f"wakes {sid}")
                 threading.Thread(target=self.run, args=(sid, stop), daemon=True).start()
 
     def run(self, sid, stop):
@@ -223,6 +225,17 @@ class Server:
         if stop.wait(step.get("after", 0) / 1000 / SPEED):
             return False
         kind, data = step["type"], step["data"]
+        if self.held(what := f"step {kind} {json.dumps(data)}"):
+            self.note(f"holds {what}")
+        while self.held(what):
+            if stop.wait(0.02):
+                return False
+        if kind == "session.text.delta":
+            message = data["assistantMessageID"]
+            self.said[message] = self.said.get(message, 0) + 1
+            while self.said[message] > self.may_say():
+                if stop.wait(0.02):
+                    return False
         if kind == "hold":  # the recording was stopped here
             stop.wait()
             return False
@@ -241,11 +254,31 @@ class Server:
         answered = threading.Event()
         self.asked[ask["id"]] = (kind.partition(".")[0], ask, answered, stop)
         self.emit(kind, **data)
+        self.note(f"asks {ask['sessionID']}")
         while not answered.wait(0.02):
             if stop.is_set():
                 self.asked.pop(ask["id"], None)
                 return False
         return True
+
+    def may_say(self):
+        """How many pieces of text a message may have by now: a test holds a turn there until it has done what it came for."""
+        try:
+            return int(Path(self.home, ".recorded-opencode-pieces").read_text())
+        except OSError:
+            return float("inf")
+
+    def note(self, what):
+        with self.lock, Path(self.home, ".recorded-opencode-log").open("a", encoding="utf-8") as log:
+            log.write(what + "\n")
+
+    def held(self, what):
+        """Whether a test holds this back by now: a request before it is taken in, an event before it is told, a step of a
+        turn before it is made. What comes after it on the same line waits behind it."""
+        try:
+            return any(word in what for word in json.loads(Path(self.home, ".recorded-opencode-held").read_text(encoding="utf-8")))
+        except OSError:
+            return False
 
     def cut_short(self, sid):
         last = self.state["messages"][sid][-1]
@@ -409,7 +442,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(401, {"message": "Unauthorized"})
         if url.path == "/api/event":
             return self.events([value for key, value in parse_qsl(url.query) if key == "types"])
-        self.reply(*self.server.app.answer(self.command, url.path, dict(parse_qsl(url.query)), body))
+        app, what = self.server.app, f"{self.command} {url.path} {json.dumps(body)}"
+        app.note(f"hears {what}")
+        while app.held(what):
+            time.sleep(0.02)
+        answer = app.answer(self.command, url.path, dict(parse_qsl(url.query)), body)
+        app.note(f"answers {what}")
+        self.reply(*answer)
 
     do_POST = do_PATCH = do_PUT = do_DELETE = do_GET
 
@@ -434,6 +473,8 @@ class Handler(BaseHTTPRequestHandler):
             while True:
                 while mine:
                     event = mine.pop(0)
+                    while self.server.app.held(f"event {event['type']} {json.dumps(event['data'])}"):
+                        time.sleep(0.02)
                     if not types or event["type"] in types:
                         self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
                         self.wfile.flush()

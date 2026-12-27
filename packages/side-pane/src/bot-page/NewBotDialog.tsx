@@ -7,12 +7,13 @@
 // added from the picker. Every write is the user's own (writeBot: the window command bots.change, userOnly).
 'use client';
 
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import {
   CaretDown, CaretLeft, CaretRight, Check, CoatHanger, Desktop, ImageSquare, MagnifyingGlass, PencilSimple, Plus, Robot,
   ShieldCheck, SpinnerGap, X,
 } from '@phosphor-icons/react';
+import { useAskAgain } from '@elmo/orca-client/ask-again';
 import { readNewBot, readNewBotModels, writeBot } from '@elmo/orca-client/bot-settings';
 import {
   NEW_BOT, agentPermissions, agentSetup, blocked, chatDefaultAgent, chatDefaultChosen, createErrorMessage, createWrite,
@@ -21,6 +22,7 @@ import {
 } from '@elmo/orca-bots/generated/bot-settings';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
 import { useDismiss } from '@elmo/ui/dismiss';
+import { focusOpened, pressedByFinger } from '@elmo/ui/finger-focus';
 import { appleKeyboard } from '@elmo/ui/client-platform';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
 import { BotAvatar } from './BotAvatar';
@@ -47,6 +49,7 @@ export function NewBotDialog({ onClose, onCreated }: { onClose: () => void; onCr
     void readNewBot<NewBotRead>().then((answer) => { if (live) setRead(answer); }, () => undefined);
     return () => { live = false; };
   }, []);
+  useAskAgain(read && !read.agentChoices?.agents.length ? 'new-bot' : null, () => readNewBot<NewBotRead>(), setRead);
   // Closing never asks: Orca's New bot closes on Escape, ×, or a press outside, with nothing kept.
   useDismiss(true, () => { if (!creating) onClose(); }, [frame]);
   const change = (next: Partial<NewBotForm>) => { setDraft((was) => ({ ...was, ...next })); setSaid(null); };
@@ -57,8 +60,9 @@ export function NewBotDialog({ onClose, onCreated }: { onClose: () => void; onCr
     event?.preventDefault();
     if (creating) return;
     if (blocked(blocks) || reading) {
-      setSubmitted(true);
-      requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      // Drawn now for a finger, whose field must take the cursor inside the touch (@elmo/ui/finger-focus).
+      if (pressedByFinger()) flushSync(() => setSubmitted(true)); else setSubmitted(true);
+      focusOpened(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
       return;
     }
     let made: ReturnType<typeof createWrite>;
@@ -153,7 +157,7 @@ export function NewBotDialog({ onClose, onCreated }: { onClose: () => void; onCr
             disabled={creating} aria-busy={creating || undefined}>
             {creating ? <SpinnerGap className="fm-status-spin" aria-hidden /> : null}
             {label('bots.new.create')}
-            <kbd className="fm-new-bot-keys" aria-hidden>{appleKeyboard() ? '⌘↩' : 'Ctrl ↩'}</kbd>
+            <kbd className="fm-new-bot-keys" data-key-hint="" aria-hidden>{appleKeyboard() ? '⌘↩' : 'Ctrl ↩'}</kbd>
           </button>
         </footer>
       </form>
@@ -214,7 +218,7 @@ function PicturePicker({ picture, onChange, onFile, said, onClose }: {
         <input type="file" accept={NEW_BOT.accept} hidden data-new-bot-upload=""
           onChange={(event) => { onFile(event.target.files?.[0]); event.target.value = ''; }} />
       </label>
-      <span className="fm-bot-note">{said ?? label('bots.new.pasteHint', { shortcut: appleKeyboard() ? '⌘V' : 'Ctrl+V' })}</span>
+      <span className="fm-bot-note" data-key-hint={said ? undefined : ''}>{said ?? label('bots.new.pasteHint', { shortcut: appleKeyboard() ? '⌘V' : 'Ctrl+V' })}</span>
     </div>
   );
 }

@@ -14,6 +14,7 @@ import { createContext, useContext, useRef, useState, type CSSProperties, type P
 import { DotsThree, Plus } from '@phosphor-icons/react';
 import { CloseButton } from '@elmo/ui/CloseButton';
 import { PopupMenu, type PopupMenuItem } from '@elmo/ui/PopupMenu';
+import { fingerLift, FINGER_HOLD, type FingerLift } from '@elmo/ui/finger-hold';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { commandButton, runCommand } from '@elmo/surface/commands';
 import { closedBlocks, titleOf, type Where } from './arrange';
@@ -103,7 +104,7 @@ export function dropZone(rx: number, ry: number): Where {
   return edges.reduce((best, edge) => (edge[0] < best[0] ? edge : best))[1];
 }
 
-type Drag = { pointerId: number; x: number; y: number; moving: boolean; ghost: HTMLElement | null; target: HTMLElement | null; where: Where | null };
+type Drag = { pointerId: number; x: number; y: number; moving: boolean; ghost: HTMLElement | null; target: HTMLElement | null; where: Where | null; lift: FingerLift };
 /** How far the hand goes before a press becomes a drag. */
 const DRAG_START = 4;
 
@@ -130,6 +131,7 @@ export function ArrangeBlock({ layout, node, style }: { layout: Layout; node: Bl
     const d = drag.current;
     if (!d || d.pointerId !== e.pointerId) return;
     drag.current = null;
+    d.lift.end();
     d.ghost?.remove();
     d.target?.removeAttribute('data-drop');
     e.currentTarget.removeAttribute('data-moving');
@@ -138,16 +140,17 @@ export function ArrangeBlock({ layout, node, style }: { layout: Layout; node: Bl
   };
 
   return (
-    <div className="ml-arrange-block" data-arrange-node={node.id} style={style} aria-label={title}
+    <div {...FINGER_HOLD} className="ml-arrange-block" data-arrange-node={node.id} style={style} aria-label={title}
       onPointerDown={(e) => {
         if (e.button !== 0 || (e.target as Element).closest('button')) return;
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, moving: false, ghost: null, target: null, where: null };
+        drag.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, moving: false, ghost: null, target: null, where: null, lift: fingerLift(e.nativeEvent) };
       }}
       onPointerMove={(e) => {
         const d = drag.current;
         if (!d || d.pointerId !== e.pointerId) return;
+        if (!d.lift.carries(e)) return; // a finger rests on the block to lift it
         if (!d.moving) {
           if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < DRAG_START) return;
           d.moving = true;

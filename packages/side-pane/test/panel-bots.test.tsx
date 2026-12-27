@@ -88,3 +88,14 @@ test("the caret sits in its own target inside the row, so the row's fold state t
   const css = await import('node:fs').then((fs) => fs.readFileSync(new URL('../src/bot-page/bot-page.css', import.meta.url), 'utf8'));
   assert.match(css, /\.fm-row\[aria-expanded='true'\] > \.fm-bot-fold > \.fm-caret \{ rotate: 0deg; \}/);
 });
+
+test("on a touch screen the Bots section's open menu stands over the rows' \"…\" below it (bot-page.css)", async () => {
+  // Both stand over the panel's edge at one height, and the rows come later: the first bot's "…" showed through the
+  // open menu and took the tap meant for the menu's row (iPhone, 27 December).
+  const css = await import('node:fs').then((fs) => fs.readFileSync(new URL('../src/bot-page/bot-page.css', import.meta.url), 'utf8'));
+  const touch = css.slice(css.lastIndexOf('@media (pointer: coarse) {'));
+  const height = (selector: string) => Number(new RegExp(`${selector.replace(/[.[\]()>]/g, '\\$&')} \\{ z-index: (\\d+);`).exec(touch)?.[1]);
+  const rows = height('.fm-row-wrap:has(> .fm-row[data-bot-id]) > .fm-ws-actions');
+  assert.equal(height('.fm-ws-actions.fm-bots-add'), rows, 'closed, the + stands as the rows\' "…" do');
+  assert.ok(height('.fm-ws-actions.fm-bots-add[data-open]') > rows, 'open, its menu stands over them');
+});

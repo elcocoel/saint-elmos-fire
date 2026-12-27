@@ -300,7 +300,7 @@ def main(argv: list[str] | None = None) -> int:
     global typed_add_on
     parser = argparse.ArgumentParser(prog="setup", description="Set Fire up: connect one app and download a voice.",
                                      epilog="Exit codes: 0 done, 3 still under way (run it again), 1 stopped, 2 typed wrong.")
-    parser.add_argument("--app", help="the app to connect: codex, claude-code, cursor, opencode, goose, hermes, pi, orca")
+    parser.add_argument("--app", help="the app to connect: codex, claude-code, cursor (Grok Build), opencode, goose, hermes, pi, orca")
     parser.add_argument("--voice", nargs="?", const="", help="light or better; with no choice, show both and their downloads")
     parser.add_argument("--language-add-on", action=argparse.BooleanOptionalAction, default=None,
                         help="Danish, Hindi, Turkish and Swahili too, or not; left out, Fire goes by this machine's languages")

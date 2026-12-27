@@ -185,7 +185,10 @@ export function appPermissionLabel(options: ChatSettingsOptions): string | null 
   return setting.choices.find((choice) => choice.value === setting.value)?.label ?? setting.value ?? setting.title;
 }
 
-function ChatPermissionPicker({ options, pending, onSet, onOpen }: {
+/** The app's own message box picked a permission (AppBox.tsx). */
+export const PERMISSION_CHOSEN = 'fire:permission';
+
+export function ChatPermissionPicker({ options, pending, onSet, onOpen }: {
   options: ChatSettingsOptions; pending: ChatOptionKey | null; onSet: OnSet; onOpen: () => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
@@ -195,6 +198,20 @@ function ChatPermissionPicker({ options, pending, onSet, onOpen }: {
     if (popover.open) popover.panel.current?.querySelector<HTMLElement>('[aria-checked="true"], button:not(:disabled)')?.focus();
   }, [popover.open, popover.panel]);
   const own = options.permission;
+  // Fire for iPhone's and iPad's own message box shows these choices itself (native-box/dock-state.ts): the trigger says
+  // them, and hears the one the user picked there. No value: they are being opened.
+  const chosen = useRef<(value: string | null) => void>(() => {});
+  chosen.current = (value) => {
+    if (value === null) onOpen();
+    else if (pending !== 'permissionMode' && value !== (own?.choices.length ? own.value : options.permissionMode)) onSet('permissionMode', value);
+  };
+  const shown = modes.length > 0 || !!own?.choices.length;
+  useEffect(() => {
+    const node = trigger.current;
+    const hear = (event: Event) => chosen.current((event as CustomEvent<string | null>).detail);
+    node?.addEventListener(PERMISSION_CHOSEN, hear);
+    return () => node?.removeEventListener(PERMISSION_CHOSEN, hear);
+  }, [shown]);
   if (own && own.choices.length > 0) {
     const label = appPermissionLabel(options) ?? NATIVE_CHAT_PERMISSION_PICKER_TITLE;
     return (
@@ -207,6 +224,7 @@ function ChatPermissionPicker({ options, pending, onSet, onOpen }: {
           aria-haspopup="dialog"
           aria-expanded={popover.open}
           title={own.title}
+          data-choices={JSON.stringify(own.choices.map(({ value, label }) => ({ id: value, name: label, mode: '', chosen: value === own.value, on: own.editable && pending !== 'permissionMode' })))}
           onClick={() => {
             if (!popover.open) onOpen();
             popover.setOpen((was) => !was);
@@ -247,6 +265,7 @@ function ChatPermissionPicker({ options, pending, onSet, onOpen }: {
         aria-haspopup="dialog"
         aria-expanded={popover.open}
         title={NATIVE_CHAT_PERMISSION_PICKER_TITLE}
+        data-choices={JSON.stringify(modes.map((mode) => ({ id: mode, name: nativeChatPermissionModeLabel(mode), mode, chosen: mode === current, on: pending !== 'permissionMode' })))}
         onClick={() => {
           if (!popover.open) onOpen();
           popover.setOpen((was) => !was);
@@ -680,20 +699,25 @@ export function modelTriggerLabel(options: ChatSettingsOptions): string | null {
   return label || options.model;
 }
 
-/** Remove a repeated app word, or a prefix shared by all of this app's model names. */
+/** Remove a repeated app word, or a prefix shared by all of this app's model names (one name alone shares nothing). */
 export function modelShorthand(label: string, agentLabel: string, modelLabels: readonly string[]): string {
   const leading = label.match(/^([^\s-]+)[\s-]+(.+)$/);
   if (!leading) return label;
   const word = leading[1].toLowerCase();
   const appWords = agentLabel.toLowerCase().split(/[\s-]+/);
-  const common = modelLabels.length > 0 && modelLabels.every(name =>
+  const common = modelLabels.length > 1 && modelLabels.every(name =>
     name.match(/^([^\s-]+)[\s-]+.+$/)?.[1].toLowerCase() === word);
   return appWords.includes(word) || common ? leading[2] : label;
 }
 
+/** The effort beside the model's name; not when the name already says it ("Default (recommended)", "default"). */
+function triggerEffort(options: ChatSettingsOptions): string | null {
+  return options.effort === 'default' && /\bdefault\b/i.test(modelTriggerLabel(options) ?? '') ? null : options.effort;
+}
+
 /** What Fire's trigger shows after the model id: the effort rung, and fast when it's on. Exported for tests. */
 export function modelTriggerFacts(options: ChatSettingsOptions): string[] {
-  return [options.effort, options.fastMode ? COPY.fast.toLowerCase() : null].filter((v): v is string => Boolean(v));
+  return [triggerEffort(options), options.fastMode ? COPY.fast.toLowerCase() : null].filter((v): v is string => Boolean(v));
 }
 
 /**
@@ -744,7 +768,7 @@ function ChatModelPicker({ sessionId, options, pending, onSet, agentLabel, live,
         aria-haspopup="dialog"
         aria-expanded={popover.open}
         {...(switched ? { 'aria-description': switched.description } : {})}
-        title={switched?.title ?? [options.model, options.effort, options.fastMode ? COPY.fastMode : null].filter(Boolean).join(' · ')}
+        title={switched?.title ?? [options.model, triggerEffort(options), options.fastMode ? COPY.fastMode : null].filter(Boolean).join(' · ')}
         onClick={() => {
           if (!popover.open) void loadChoices();
           popover.setOpen((was) => !was);

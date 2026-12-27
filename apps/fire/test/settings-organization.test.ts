@@ -59,7 +59,9 @@ test('every other app with settings data gets its own pages from its own groups'
   assert.deepEqual(own.hermes.pages, []);
   assert.deepEqual(own.codex.pages.map(page => page.label), ['Configuration', 'MCP servers', 'Account']);
   assert.deepEqual(own.nod.pages.map(page => page.label), ['General', 'Automatic preparation', 'Models', 'Voice & audio', 'Memory', 'Computer use', 'Privacy & data']);
-  assert.deepEqual(own.cursor.pages.map(page => page.label), ['General', 'Editor', 'Permissions', 'Attribution']);
+  // Grok Build's are those of the program that is here, Grok Build or cursor-agent (engine/connections/cursor/settings.json).
+  assert.equal(shipped.find(description => description.home === 'cursor')!.fieldsFrom, 'app');
+  assert.deepEqual(own.cursor.pages, []);
   assert.deepEqual(own.goose.pages.map(page => page.label), ['Chat', 'Agent', 'Privacy']);
   // Apps whose own screen is one list keep one page, under the app's own title.
   assert.deepEqual(own['claude-code'].pages.map(page => [page.label, page.groups]), [['Settings', ['preferences', 'permissions']]]);

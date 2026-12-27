@@ -91,6 +91,14 @@ export function plannedChanges(items: readonly ItemView[], requestId: string | u
 }
 const NO_CHANGES: readonly PlannedChange[] = [];
 
+/** The plan a pending request waits with (`subject`, as Orca's journal names it; Fire's engine writes the same for its
+ *  other apps), or null for any other request. */
+export function pendingPlan(items: readonly ItemView[], requestId: string | undefined): string | null {
+  const item = requestId === undefined ? undefined : items.findLast((entry) => entry.itemId === requestId);
+  const subject = item?.orca?.body.subject as { kind?: unknown; text?: unknown } | undefined;
+  return subject?.kind === 'plan' && typeof subject.text === 'string' && subject.text.trim() ? subject.text : null;
+}
+
 /** The diff a finished edit call shows, or null for any other call. */
 export function editDiffOfCall(call: OrcaToolCall): OrcaEditDiff | null {
   if (call.state === 'running' || call.state === 'failed') return null;

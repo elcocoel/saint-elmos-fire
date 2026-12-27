@@ -1,6 +1,7 @@
 #!/bin/bash
 # Build an unsigned test installer, with no upload step.
 set -euo pipefail
+umask 022   # what a package installs for root must be readable by everyone who opens Fire
 here="$(cd "$(dirname "$0")/.." && pwd -P)"
 repo="$(cd "$here/../.." && pwd -P)"
 target="${1:?win-x64, linux-x64 or linux-arm64}" feed="${2:?signed feed directory}" out="${3:?output directory}"
@@ -30,5 +31,11 @@ if [[ "$platform" == --linux ]]; then
     # The static AppImage runtime, on both chips: the legacy one needs libfuse.so.2 (and on arm64 an unversioned
     # libz.so), which fresh Ubuntu 22.04 and later don't have, so the AppImage wouldn't open there.
     args+=(-c.toolsets.appimage=1.0.3)
+    # electron-builder runs rpmbuild in en_US.UTF-8 on a Mac, where its file recognition fails on the packages' own
+    # scripts ("invalid character range") and no .rpm is made: rpmbuild itself runs in the C locale.
+    if rpmbuild="$(command -v rpmbuild)"; then
+        mkdir "$work/bin"; printf '#!/bin/sh\nLC_ALL=C exec "%s" "$@"\n' "$rpmbuild" > "$work/bin/rpmbuild"; chmod +x "$work/bin/rpmbuild"
+        export PATH="$work/bin:$PATH"
+    fi
 fi
 node_modules/.bin/electron-builder "${args[@]}"

@@ -8,6 +8,12 @@ if (process.isMainFrame) {
     const identity = named ? JSON.parse(named.slice(14)) : {key: 'main', number: 1};
     contextBridge.exposeInMainWorld('fireShell', {version: 1, capabilities, window: identity,
       send: message => ipcRenderer.invoke('fire:command', message)});
+    // Light, dark or the system's, as the page paints it: the window's own frame follows (main.cjs followMode).
+    window.addEventListener('DOMContentLoaded', () => {
+      const root = document.documentElement, say = () => ipcRenderer.send('fire:mode', root.dataset.constellationMode);
+      new MutationObserver(say).observe(root, {attributes: true, attributeFilter: ['data-constellation-mode']});
+      say();
+    }, {once: true});
     ipcRenderer.on('fire:event', (_event, name, detail) =>
       window.dispatchEvent(new CustomEvent('fire:' + name, {detail})));
   }

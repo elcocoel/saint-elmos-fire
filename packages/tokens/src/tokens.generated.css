@@ -290,6 +290,19 @@ html[data-constellation-theme][data-constellation-mode],
   --standard-ease: var(--ease-default);
 }
 
+:root:not([data-constellation-theme]),
+[data-constellation-mode='light'] {
+  color-scheme: light;
+}
+
+[data-constellation-mode='dark'] {
+  color-scheme: dark;
+}
+
+[data-constellation-mode='system'] {
+  color-scheme: light dark;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html[data-constellation-theme][data-constellation-mode],
   :root,

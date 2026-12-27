@@ -9,6 +9,7 @@
 // the group that takes focus (a chat opened, the voice going there) scrolls into view, whole, on a snap point.
 import { memo, useEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { X } from '@phosphor-icons/react';
+import { FINGER_HOLD } from '@elmo/ui/finger-hold';
 import TabGroupDropOverlay from '@elmo/transcript/orca/components/tab-group/TabGroupDropOverlay';
 import type { GroupSide } from './window-group-drag';
 import { revealInRow } from './group-snap';
@@ -62,7 +63,7 @@ export const WindowGroupFrame = memo(function WindowGroupFrame({ groupKey, name,
     <section ref={frame} className="fm-window-group" data-window-group={groupKey} data-framed={framed || undefined}
       data-focused={framed && focused ? '' : undefined} data-selected={framed && selected ? '' : undefined}
       data-dragging={dragging || undefined} aria-label={name}>
-      <header className="fm-window-group-head"
+      <header className="fm-window-group-head" {...framed ? FINGER_HOLD : undefined}
         onPointerDown={(event) => { onFocus(groupKey); if (framed) strip?.onPointerDown(groupKey, event); }}
         onPointerMove={framed ? strip?.onPointerMove : undefined} onPointerUp={framed ? strip?.onPointerUp : undefined}
         onPointerCancel={framed ? strip?.onPointerCancel : undefined}>

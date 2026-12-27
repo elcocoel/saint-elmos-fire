@@ -16,7 +16,8 @@ export const VOICE_COPY = {
   nothing: 'No download',
   size: (size: string) => `${size} download`,
   memory: (size: string) => `${size} RAM`,
-  cantRun: 'Needs more memory than this machine has',
+  cantRun: 'Likely too heavy for this machine',
+  slow: 'Will run slower than a normal conversation',
   noExtra: 'No extra download',
   noLanguage: (name: string) => `Doesn’t speak ${name}`,
 } as const;
@@ -29,6 +30,11 @@ const installed = (answer: ChooserAnswer, part: VoiceChoice) => !!answer.options
 /** This machine hasn't the memory for a voice (the engine's `canRun`: editions.runs): its card is greyed and says so
  *  (VOICE_COPY.cantRun), in setup and in Voice settings alike. One that is here already is offered as any other. */
 export const tooBig = (part: VoiceChoice | undefined, here: boolean): boolean => part?.canRun === false && !here;
+
+/** What the engine's rating of a voice on this machine (`runs`: editions.runs) says on its card, in setup and in Voice
+ *  settings alike. Nothing where it runs well, or is here already. */
+export const ratingWords = (part: VoiceChoice | undefined, here: boolean): string | undefined =>
+  tooBig(part, here) ? VOICE_COPY.cantRun : part?.runs === 'slowly' && !here ? VOICE_COPY.slow : undefined;
 
 /** The computer's language as the chooser lists it. */
 export function ownLanguage(answer: ChooserAnswer): ChooserLanguage | undefined {
@@ -121,9 +127,9 @@ export function usePlainVoice({ open, base, plan, pipeline, memoryGb, fetcher }:
   const answerOf = (voice: string | null, addOn = ticked) => (voice && answers?.get(keyOf(voice, addOn))) || null;
   const answer = answerOf(picked);
   const rows: PlainVoice[] = !answers ? [] : voices.map((part) => {
-    const blocked = !!base && tooBig(part, installed(base, part));
+    const here = !!base && installed(base, part);
     const its = answerOf(part.id);
-    return { id: part.id, label: part.label, blocked, memory: its ? VOICE_COPY.memory(gb(its.choice.peakGb)) : undefined, detail: blocked || !its ? VOICE_COPY.cantRun : detailOf(its) };
+    return { id: part.id, label: part.label, blocked: tooBig(part, here), memory: its ? VOICE_COPY.memory(gb(its.choice.peakGb)) : undefined, detail: ratingWords(part, here) ?? (its ? detailOf(its) : VOICE_COPY.cantRun) };
   });
   const [without, withIt] = [answerOf(picked, false), answerOf(picked, true)];
   const more = without && withIt ? bytesOf(withIt) - bytesOf(without) : 0;

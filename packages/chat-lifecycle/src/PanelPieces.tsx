@@ -10,16 +10,19 @@
 'use client';
 
 import { chatTitleText } from '@elmo/orca-client/chat-title';
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { DotsThree, EyeSlash, Plus, X } from '@phosphor-icons/react';
+import { FINGER_HOLD } from '@elmo/ui/finger-hold';
 import { Tooltip } from '@elmo/ui/Tooltip';
 import { useDismiss } from '@elmo/ui/dismiss';
+import { keepMenuWhole } from '@elmo/ui/menu-whole';
 import { CornerClose } from '@elmo/ui/SurfaceHead';
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
 import { asksBeforeAction } from '@elmo/ui/deletion-preferences';
 import { agentName, relativeAge, rowState, STATE_WORDS, type RowState, type TreeChat, type TreeClosedChat, type TreeWorkspace } from '@elmo/orca-client/orca-tree';
 import { useChatLifecycle } from './lifecycle-context';
 import { homeOfId, useNotOffered, useOffers } from '@elmo/orca-client/offers';
+import { agentOf } from '@elmo/orca-client/offers';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
 
 export const HIDDEN_IN_ORCA = 'hidden in Orca';
@@ -81,6 +84,9 @@ export function WorkspaceActions({ workspace, path, preferAgent, launchCommand, 
   const root = useRef<HTMLSpanElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   useDismiss(open, () => setOpen(false), [root]);
+  // The menu hangs under its row inside the list: near the list's end it would show one line of itself.
+  const menu = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => { if (open && menu.current) keepMenuWhole(menu.current); }, [open]);
   // Every layer for any app: another app's workspace has the + when that app offers new chats, and no Orca menu.
   const canStart = useOffers(workspace.id, 'start');
   const cannot = useNotOffered(workspace.id, 'start'); // a new chat is core: an app that can't says why on its +
@@ -137,7 +143,7 @@ export function WorkspaceActions({ workspace, path, preferAgent, launchCommand, 
         </button>
       </Tooltip> : null}
       {open && hasMenu ? (
-        <span className="fm-ws-menu fm-has-corner-close" role="menu">
+        <span className="fm-ws-menu fm-has-corner-close" role="menu" ref={menu}>
           <CornerClose onClose={() => setOpen(false)} />
           {extra?.(() => setOpen(false))}
           {onOpenIn && <button type="button" role="menuitem" className="fm-ws-menu-item" onClick={() => {
@@ -222,7 +228,7 @@ export function ClosedFold({
             aria-busy={busy || undefined}
             title={[
               title,
-              `${agentName(chat.agent)} · closed${age ? ` · ${age}` : ''}${chat.messageCount ? ` · ${chat.messageCount} messages` : ''}`,
+              `${agentName(agentOf(chat.sessionId, chat.agent))} · closed${age ? ` · ${age}` : ''}${chat.messageCount ? ` · ${chat.messageCount} messages` : ''}`,
               chat.selectable ? (lifecycle.previewClosed ? 'Click to preview' : 'Click to reopen (history intact)') : 'Not reopenable on this instance (outside FIRE_ALLOWED_CHATS)',
             ].join('\n')}
             onClick={(event) => {
@@ -232,7 +238,7 @@ export function ClosedFold({
               else lifecycle.reopen(chat.sessionId);
             }}
           >
-            <span className="fm-glyph" aria-label={agentName(chat.agent)}><AgentIcon agent={chat.agent} /></span>
+            <span className="fm-glyph" aria-label={agentName(agentOf(chat.sessionId, chat.agent))}><AgentIcon agent={chat.agent} /></span>
             <span className="fm-label">{title}</span>
             <span className="fm-trail">{busy ? '…' : age}</span>
           </button>
@@ -312,13 +318,14 @@ export function HiddenFold({
             aria-busy={busy || undefined}
             title={[
               title,
-              `${agentName(chat.agent)} · hidden here, still running · ${STATE_WORDS[state]}${age ? ` · ${age}` : ''}`,
+              `${agentName(agentOf(chat.sessionId, chat.agent))} · hidden here, still running · ${STATE_WORDS[state]}${age ? ` · ${age}` : ''}`,
               chat.selectable ? 'Click to bring it back into a pane' : 'Not selectable on this instance (outside FIRE_ALLOWED_CHATS)',
             ].join('\n')}
             onClick={(event) => {
               event.currentTarget.blur();
               if (chat.selectable && !busy) lifecycle.show?.(chat.sessionId);
             }}
+            {...FINGER_HOLD}
             onContextMenu={(event) => {
               if (!chat.selectable || !lifecycle.openChatMenu) return;
               event.preventDefault();
@@ -326,7 +333,7 @@ export function HiddenFold({
                 { hidden: true, state: chat.state, anchor: event.currentTarget as unknown as Element });
             }}
           >
-            <span className="fm-glyph" aria-label={agentName(chat.agent)}><AgentIcon agent={chat.agent} /></span>
+            <span className="fm-glyph" aria-label={agentName(agentOf(chat.sessionId, chat.agent))}><AgentIcon agent={chat.agent} /></span>
             <span className="fm-label">{title}</span>
             {renderDot(state, chat.background)}
             <span className="fm-trail">{busy ? '…' : age}</span>

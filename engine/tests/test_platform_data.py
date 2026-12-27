@@ -533,6 +533,12 @@ def test_a_desktop_installer_names_real_assets():
     assert said(faults(lambda d: cell(d).update({"kind": "magic"})), "kind is script, release or desktop")
 
 
+def test_every_app_setup_offers_has_its_size():
+    cell = lambda d, app: d["installers"]["apps"][app]["platforms"]["win-x64"]
+    assert said(faults(lambda d: cell(d, "codex").pop("mb")), "codex.win-x64.mb: setup shows an app's size")
+    assert said(faults(lambda d: cell(d, "hermes").update({"mb": 1})), "hermes.win-x64.mb: measured, so take it off")
+
+
 def test_a_release_names_its_repo_its_file_and_its_program():
     cell = lambda d: d["installers"]["apps"]["goose"]["platforms"]["win-x64"]
     assert said(faults(lambda d: cell(d).update({"repo": "https://example.invalid"})), "goose.win-x64: a release names its repo")
@@ -540,9 +546,17 @@ def test_a_release_names_its_repo_its_file_and_its_program():
     assert said(faults(lambda d: cell(d).update({"asset": "("})), "asset: not a pattern")
 
 
-def test_what_a_script_needs_first_has_words():
-    cell = lambda d: d["installers"]["apps"]["pi"]["platforms"]["mac-arm64"]
-    assert said(faults(lambda d: cell(d)["needs"].pop("reason")), "pi.mac-arm64.needs")
+def test_what_a_script_needs_first_comes_checked_from_its_maker():
+    cell = lambda d: d["installers"]["apps"]["pi"]["platforms"]["win-x64"]
+    node, shell = lambda d: cell(d)["needs"][0], lambda d: cell(d)["needs"][1]
+    assert said(faults(lambda d: cell(d).update({"needs": {"program": "node"}})), "pi.win-x64.needs")
+    assert said(faults(lambda d: node(d).pop("version")), "needs[0].version")
+    assert said(faults(lambda d: node(d).pop("sums")), "needs[0]: its maker's https folder")
+    assert said(faults(lambda d: node(d)["files"].pop("arm64")), "needs[0].files")
+    assert said(faults(lambda d: node(d).update({"folder": "../pi-node"})), "needs[0]: its name as the person reads it")
+    assert said(faults(lambda d: node(d).pop("name")), "needs[0]: its name as the person reads it")
+    assert said(faults(lambda d: shell(d).update({"repo": "git"})), "needs[1].repo")
+    assert said(faults(lambda d: shell(d).update({"home": "/pi"})), "needs[1].home")
     assert said(faults(lambda d: cell(d).update({"args": [""]})), "args are words for the script")
 
 
@@ -563,9 +577,9 @@ def test_installer_selection_reads_the_data(monkeypatch):
             assert setup._offered(app) and setup.installs_here(app), (platform, app)
     monkeypatch.setattr(platform_data, "platform_key", lambda: "win-x64")
     assert setup._offered("claude-code") and not setup.installs_here("opencode")
-    assert setup._script("cursor")[0] == "https://cursor.com/install?win32=true"
+    assert setup._script("cursor")[0] == "https://x.ai/cli/unified/install.ps1"
     monkeypatch.setattr(platform_data, "platform_key", lambda: "mac-arm64")
-    assert setup._script("opencode")[0] == "https://opencode.ai/install" and setup._app_cell("cursor")["mb"] == 590
+    assert setup._script("opencode")[0] == "https://opencode.ai/install" and setup._app_cell("cursor")["mb"] == 329
 
 
 def test_an_intel_mac_source_run_keeps_orcas_x64_asset():

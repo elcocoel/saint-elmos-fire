@@ -28,7 +28,9 @@
 'use client';
 
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { FINGER_HOLD } from '@elmo/ui/finger-hold';
 import { PopupMenu } from '@elmo/ui/PopupMenu';
+import { keyHint } from '@elmo/ui/shortcuts';
 import { FileOpenContext } from '../../../../../file-open-context';
 import { ArrowSquareOut, Copy, File as FileIcon, FileImage, FileText } from '@phosphor-icons/react';
 import { chatTextAttachmentName, hasBinaryFileExtension, isCommittedChatAttachmentPath, nativeChatTextAttachmentPaths } from '../../../../shared/native-chat-text-attachment-references';
@@ -130,6 +132,7 @@ function AttachmentButton({ path, sessionId, onNotice }: { path: string; session
       <div
         className="fm-file-card"
         data-text-attachment=""
+        {...FINGER_HOLD}
         onContextMenu={openMenu}
         onKeyDown={(event) => {
           if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) openMenu(event);
@@ -141,7 +144,7 @@ function AttachmentButton({ path, sessionId, onNotice }: { path: string; session
           type="button"
           className="fm-file-card-open"
           aria-label={`Open ${name}`}
-          title={viewer ? 'Open beside the chat (⌘-click: preview)' : undefined}
+          title={viewer ? 'Open beside the chat' + keyHint(' (⌘-click: preview)') : undefined}
           onClick={(event) => openFile(event.metaKey || event.ctrlKey)}
         />
         <span className="fm-file-card-icon" aria-hidden="true">

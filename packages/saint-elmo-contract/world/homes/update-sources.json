@@ -64,11 +64,15 @@
       "sources": ["https://github.com/aaif-goose/goose/blob/v1.64.0/crates/goose-cli/src/commands/update.rs", "https://github.com/aaif-goose/goose/blob/v1.64.0/ui/desktop/src/utils/autoUpdater.ts"]
     },
     {
-      "id": "cursor", "home": "cursor", "name": "Cursor", "mechanism": "self-updater",
-      "releaseScript": {"url": "https://cursor.com/install", "version": "https://downloads\\.cursor\\.com/lab/([^/\"$]+)/"},
-      "control": {"kind": "none"},
-      "reason": "Cursor checks for updates only in its own terminal screen, which Fire doesn’t open.",
-      "sources": ["https://cursor.com/install", "https://cursor.com/docs/cli/installation"]
+      "id": "cursor", "home": "cursor", "name": "Grok Build", "mechanism": "self-updater",
+      "releaseScript": {"url": "https://x.ai/cli/unified/latest", "version": "\\A\\s*([0-9]+\\.[0-9]+\\.[0-9]+)\\s*\\Z"},
+      "control": {"kind": "environment", "values": {"GROK_DISABLE_AUTOUPDATER": "1"}},
+      "reason": "Fire starts Grok Build with its automatic updater off.",
+      "sources": ["https://x.ai/cli/unified/install.sh", "https://docs.grok.com/build/overview"],
+      "earlier": {
+        "releaseScript": {"url": "https://cursor.com/install", "version": "https://downloads\\.cursor\\.com/lab/([^/\"$]+)/"},
+        "reason": "This is Cursor Agent, which Grok Build replaces. It checks for updates only in its own terminal screen, which Fire doesn’t open."
+      }
     },
     {
       "id": "hermes", "home": "hermes", "name": "Hermes", "mechanism": "manual",

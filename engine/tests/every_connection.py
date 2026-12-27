@@ -25,6 +25,7 @@ BEHAVIOURS = json.loads((HERE / "app_behaviours.json").read_text(encoding="utf-8
 
 
 def folder(app: str) -> Path:
+    app = home_of(app)
     return Library(HERE).bridge(app).parent if app in SHIPPED else LIBRARY_DIR / app
 
 
@@ -33,6 +34,16 @@ def apps() -> list[str]:
     mine = [app for app in SHIPPED if folder(app).name != "acp" or acp_agents.row(app).get("verified")]
     shown = {folder(app).name for app in mine}
     return sorted([*mine, *(path.parent.name for path in LIBRARY_DIR.glob("*/bridge.py") if path.parent.name not in {*shown, "acp"})])
+
+
+def programs() -> list[str]:
+    """Each app, and each program one of them was before, for people who still have only that."""
+    return [*apps(), *real_acp_apps.BEFORE]
+
+
+def home_of(name: str) -> str:
+    """The app whose connection plays this program."""
+    return real_acp_apps.BEFORE.get(name, name)
 
 
 def shown() -> list[str]:
@@ -119,4 +130,4 @@ def missing(app: str, seen: dict[str, bool | str], said: dict | None = None) -> 
     return out
 
 
-__all__ = ["BEHAVIOURS", "ROW", "apps", "features", "folder", "install", "left_out", "missing", "reasons", "shown", "unverified", "wrong"]
+__all__ = ["BEHAVIOURS", "ROW", "apps", "features", "folder", "home_of", "install", "left_out", "missing", "programs", "reasons", "shown", "unverified", "wrong"]

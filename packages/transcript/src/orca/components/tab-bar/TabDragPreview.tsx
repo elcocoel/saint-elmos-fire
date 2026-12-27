@@ -16,7 +16,7 @@ export default function TabDragPreview({ drag }: { drag: TabDragItemData }): Rea
   return (
     <div data-testid="tab-drag-preview" className="fm-tab-drag-preview pointer-events-none flex h-full w-full items-center gap-1.5 px-2">
       <span className="inline-flex shrink-0">
-        <span className="fm-glyph"><AgentIcon agent={drag.agent ?? null} /></span>
+        <span className="fm-glyph"><AgentIcon agent={drag.agent ?? ''} /></span>
       </span>
       <span className="truncate">{drag.label}</span>
       {drag.color ? (

@@ -1,4 +1,5 @@
 import { rowState, type PlacedChat } from '@elmo/orca-client/orca-tree';
+import { agentOf } from '@elmo/orca-client/offers';
 import { agentIconName } from '@elmo/ui/orca/components/agent/AgentIcon';
 import { isChatTab, type SplitState } from '@elmo/transcript/orca/store/split-model';
 import type { TabGroupLayoutNode } from '@elmo/transcript/orca/shared/tab-types';
@@ -46,7 +47,7 @@ export function paneCensus(state: SplitState, chats: ReadonlyMap<string, PlacedC
     const signal = status in signals ? signals[status as keyof typeof signals] : undefined;
     return { ref: { home, id, kind: 'paneAgent' }, entity: {
       ...base, id, pane, chat: tab, workspace: chat.workspace.id, workspaceName: chat.workspace.name,
-      projectName: chat.project.name, agent: chat.agent, agentName: agentIconName(chat.agent),
+      projectName: chat.project.name, agent: chat.agent, agentName: agentIconName(agentOf(tab, chat.agent)),
       title: chat.title || chat.workspace.name, active, status,
       bucket: bucketOf(status, unseen), stateChangedAt: chat.lastActiveAt,
       unseen, monitoring: chat.background,

@@ -39,7 +39,7 @@ apps/mac/scripts/test-shell.sh                                              # th
 | `engine/fire_engine/` | The engine: a local FastAPI server on 127.0.0.1. Routes, connections, chats, voice boxes, first run, doors |
 | `engine/voice/` | The voice pipeline: capture, voice activity, turn taking, Voice ID, speech out |
 | `engine/saint_elmo_kit/` | The Python kit a bridge builds on; it imports nothing from `fire_engine` |
-| `engine/connections/` | One folder per connected app: Orca, Claude Code, Codex, Copilot, Gemini CLI, Goose, Hermes, Nod, OpenCode, Pi, and agents that speak ACP |
+| `engine/connections/` | One folder per connected app: Orca, Claude Code, Codex, Copilot, Gemini CLI, Goose, Grok Build (`cursor`), Hermes, Nod, OpenCode, Pi, and agents that speak ACP |
 | `engine/tools/` | Speech workers and engine tools |
 | `engine/tests/` | The engine's tests (pytest) |
 | `apps/fire/` | Fire's page (Vite, React), `run.sh`, and the end-to-end suites in `tests/e2e/` |

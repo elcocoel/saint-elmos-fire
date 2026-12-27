@@ -302,10 +302,10 @@ def test_box_venvs_on_mac_and_linux_get_nothing_and_keep_their_retry(boxes, monk
     assert steps.ensure_venv(ctx, "kitten") == "built"
     assert [c[1:3] for c in calls] == [["venv", "--clear"], ["pip", "sync"]]
     assert registered(lay.venvs["kitten"]) == {}
-    state["fail_sync"] = True  # a half-made venv: no marker before its sync, as before this change
+    state["fail_sync"] = True  # a half-made venv is Fire's own, and synced again at the next try
     with pytest.raises(steps.StepError):
         steps.ensure_venv(ctx, "asr-latest")
-    assert not (lay.venvs["asr-latest"] / steps.VENV_MARKER).exists()
+    assert steps.venv_state(lay, "asr-latest") == "stale"
 
 
 def test_a_windows_source_run_needs_no_app_local_runtime(boxes, monkeypatch):
@@ -320,7 +320,7 @@ def test_a_windows_source_run_needs_no_app_local_runtime(boxes, monkeypatch):
     state["fail_sync"] = True
     with pytest.raises(steps.StepError):
         steps.ensure_venv(ctx, "asr-latest")
-    assert not (lay.venvs["asr-latest"] / steps.VENV_MARKER).exists()
+    assert steps.venv_state(lay, "asr-latest") == "stale"
 
 
 # ── the payload's pin ──────────────────────────────────────────────────────────────

@@ -96,10 +96,13 @@ async function device(browser, viewport = DESKTOP, stored = {}) {
     requestAnimationFrame(frame);
   }, stored);
   const page = await context.newPage();
-  page.on('pageerror', (e) => problems.push(e.message));
+  // WebKit reports a fetch that a reload cuts short as "… due to access control checks"; that is no refusal.
+  const webkit = browser.browserType().name() === 'webkit';
+  const cutShort = (text) => webkit && /due to access control checks/.test(text);
+  page.on('pageerror', (e) => { if (!cutShort(e.message)) problems.push(e.message); });
   // WebKit doesn't know the viewport's interactive-widget key; a context closed while the page's socket dials cuts it.
   const benign = /Viewport argument key "interactive-widget"|WebSocket is closed before the connection is established/;
-  page.on('console', (m) => { if (m.type() === 'error' && !benign.test(m.text())) problems.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !benign.test(m.text()) && !cutShort(m.text())) problems.push(m.text()); });
   page.on('response', (r) => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`); });
   return { context, page };
 }

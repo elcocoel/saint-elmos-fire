@@ -6,6 +6,12 @@ every app. ``BUTTON``: a connection that comes with Fire has its own button besi
 
 from __future__ import annotations
 
+from saint_elmo_kit.plain_error import app_reason
+from saint_elmo_kit.start_reason import start_reason
+
+#: What setup keeps of a program that ended and said nothing.
+SILENT_END = "it ended without a word"
+
 ICON = {
     "missing": "Fire can’t find {name} on this computer. Install it, then click its icon on the rail.",
     "sign-in": "{name} is signed out. Sign in to it, then click its icon on the rail.",
@@ -35,6 +41,13 @@ BUTTON = {
               "Make Fire’s folder yours alone, then press Try again.",
     "odd": "{name} didn’t answer in a way Fire understands. Check that it opens by itself, then press Try again.",
 }
+#: A program with no window of its own that didn't start or didn't answer: nothing to open and look at, so the way out is to
+#: get it again when it said nothing, or what it said itself (``own_reason``). Words no person can read stay behind Copy:
+#: getting it again wouldn't change what they say.
+TOOL = "{name} didn’t start. Get it again."
+TOOL_UNREAD = "{name} didn’t start."
+TOOL_WHY = "{name} didn’t start: {own}."
+OWN_MAX = 80
 #: The same for setup's tile, which has the app's name above it and its button beside it: what happened, and what to check,
 #: on two lines at most, so no tile grows (packages/first-run/src/first-run.css). Copy there takes the whole sentence.
 SHORT = {
@@ -64,8 +77,24 @@ def because(sentence: str, own: str) -> str:
     return f"{first}: {own.rstrip('.')}{stop}{rest}" if own else sentence
 
 
+def ended_with(code: int | None) -> str:
+    """What is known of a program that ended and said nothing. A code past 255 is Windows' own: the system stopped it, as it
+    does when a part the program needs isn't on this computer. Getting the program again doesn't bring that part."""
+    return f"the system stopped it (0x{code:x})" if code is not None and code > 255 else SILENT_END
+
+
+def own_reason(words) -> str:
+    """What a program said as it ended, when that is a short line a person can read; else ""."""
+    own = app_reason(start_reason(str(words)), "").rstrip(".")
+    return own if len(own) <= OWN_MAX and own != SILENT_END else ""
+
+
 def short(sentence: str, name: str) -> str | None:
     """``SHORT`` for one of the sentences above, by how it begins; None for any other words."""
+    said_why = sentence.startswith(TOOL_WHY.partition("{own}")[0].format(name=name)) and not sentence.endswith(
+        (AGAIN, "Try again.", "to try again."))
+    if said_why or sentence in (TOOL.format(name=name), TOOL_UNREAD.format(name=name)):
+        return f"D{sentence.removeprefix(name).strip()[1:]}"  # the tile has the name above it
     begins = {words[why].partition(". ")[0].format(name=name): why for words in (ICON, BUTTON) for why in words}
     why = next((begins[first] for first in sorted(begins, key=len, reverse=True) if sentence.startswith(first)), None)
     if why and sentence.endswith(AGAIN):
@@ -78,6 +107,10 @@ def trying(why: str) -> str:
     something to do first, that stays too."""
     sentence = ICON[why]
     return sentence.partition(". ")[0] + AGAIN if why in ("start", "silent", "error") else sentence
+
+
+#: The steps that stand between the person and an answer: one of them is over the moment the app answers.
+BLOCKS = ("sign-in", "access", "quota", "update")
 
 
 def blocker(error) -> str:

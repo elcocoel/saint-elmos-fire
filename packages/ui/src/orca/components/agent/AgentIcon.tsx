@@ -2,7 +2,7 @@
 //   src/renderer/src/lib/agent-catalog.tsx (AgentIcon: which mark each agent gets, and the letter fallback)
 //   src/renderer/src/components/status-bar/icons.tsx (ClaudeIcon, OpenAIIcon for Codex)
 //   src/renderer/src/lib/agent-icon-glyphs.tsx (OpenCodeIcon, OmpIcon, AgentLetterIcon)
-//   src/shared/agent-icons/*.png (the bundled favicons: Grok, Antigravity, Gemini, Hermes, Cursor, Kimi)
+//   src/shared/agent-icons/*.png (the bundled favicons: Antigravity, Gemini, Hermes, Cursor, Kimi)
 // MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md). The marks themselves
 // belong to their makers; Orca bundles them to name the agent, and so does this.
 // GooseIcon is goose's own: aaif-goose/goose v1.64.0, documentation/static/img/goose.svg, Apache-2.0,
@@ -10,6 +10,9 @@
 // NodIcon is Nod's own: n8n-io/nod nod-v0.11.3, docs/src/assets/landing/nod-mark.svg, Apache-2.0, Copyright 2026 n8n GmbH
 // (THIRD-PARTY-NOTICES.md); its shapes unchanged, the ring in currentColor, as its makers draw it dark on light and light on dark.
 // PiIcon is Pi's own (pi.dev/favicon.svg), as Orca ships it (agent-icon-glyphs.tsx): its paths unchanged, a closer viewBox.
+// GrokIcon is Grok's own: https://grok.com/grok-marketing-site/favicon.svg (the same file is docs.grok.com's icon), read
+// 26 December 2026: its two shapes unchanged, in currentColor in place of its black tile. It is the mark of Grok the model
+// and of the Grok account, never of the app Grok Build (CURSOR_CUBE below says why).
 // Changes: only the agents Fire's chats run, with Orca's letter mark for any
 // other; the favicons load through `new URL(…, import.meta.url)` (Vite bundles them, and node tests read the
 // path); no Google favicon service (nothing leaves the machine); `cn` dropped.
@@ -74,6 +77,15 @@ function NodIcon({ size, className }: { size: number; className?: string }) {
   );
 }
 
+function GrokIcon({ size, className }: { size: number; className?: string }) {
+  return (
+    <svg className={className} fill="currentColor" height={size} width={size} viewBox="40 40 432 432" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M210.484 312.759L343.465 210.383C349.984 205.364 359.302 207.322 362.408 215.117C378.758 256.231 371.454 305.64 338.925 339.563C306.397 373.487 261.137 380.927 219.768 363.983L174.577 385.803C239.394 432.008 318.104 420.581 367.289 369.251C406.303 328.564 418.386 273.104 407.088 223.091L407.19 223.198C390.807 149.726 411.218 120.359 453.03 60.3072C454.02 58.8833 455.01 57.4595 456 56L400.978 113.382V113.204L210.45 312.794" />
+      <path d="M183.042 337.641C136.519 291.294 144.54 219.567 184.236 178.203C213.59 147.59 261.683 135.096 303.666 153.464L348.755 131.75C340.632 125.627 330.221 119.042 318.275 114.414C264.277 91.2407 199.63 102.774 155.735 148.516C113.513 192.549 100.236 260.254 123.036 318.027C140.069 361.206 112.148 391.748 84.0229 422.575C74.0561 433.503 64.0553 444.431 56 456L183.007 337.677" />
+    </svg>
+  );
+}
+
 function OmpIcon({ size, className }: { size: number; className?: string }) {
   const gradientId = `${useId().replace(/:/g, '')}-omp-gradient`;
   return (
@@ -108,14 +120,21 @@ const ALIASES: Readonly<Record<string, string>> = {
 };
 const canonical = (agent: string | null | undefined) => agent ? ALIASES[agent] ?? agent : agent;
 
+// THE LOGO OF GROK BUILD (Fire's app `cursor`) IS CURSOR'S CUBE, everywhere the app stands: setup, the rail, tabs, chat rows, the
+// chat, Updates, settings, notices, the chooser. Its name is Grok Build. The rule: an app wears the logo its maker's own app wears,
+// and Cursor.app (3.36.4, 26 December 2026) still has the cube, though its program is called Grok Build. The Grok mark names Grok
+// itself: the model, and the Grok account in the usage bar. So don't "correct" this one to the Grok mark because the name says
+// Grok; it changes on the day the icon of the maker's own app does, and then here alone.
+const CURSOR_CUBE = new URL('../../assets/agent-icons/cursor.png', import.meta.url).href;
+
 const FAVICONS: Readonly<Record<string, string>> = {
   copilot: '/service-marks/github.svg',
   minimax: new URL('../../assets/agent-icons/minimax.svg', import.meta.url).href,
-  grok: new URL('../../assets/agent-icons/grok.png', import.meta.url).href,
   antigravity: new URL('../../assets/agent-icons/antigravity.png', import.meta.url).href,
   gemini: new URL('../../assets/agent-icons/gemini.png', import.meta.url).href,
   hermes: new URL('../../assets/agent-icons/hermes.png', import.meta.url).href,
-  cursor: new URL('../../assets/agent-icons/cursor.png', import.meta.url).href,
+  cursor: CURSOR_CUBE,
+  'cursor-agent': CURSOR_CUBE,
   kimi: new URL('../../assets/agent-icons/kimi.png', import.meta.url).href,
   // Fire: Orca as a home in the side panel's rail; its app icon (Orca 1.4.255's icon.icns, 64 px).
   orca: new URL('../../assets/agent-icons/orca.png', import.meta.url).href,
@@ -131,7 +150,8 @@ const NAMES: Readonly<Record<string, string>> = {
   antigravity: 'Antigravity',
   gemini: 'Gemini',
   hermes: 'Hermes',
-  cursor: 'Cursor',
+  cursor: 'Grok Build',
+  'cursor-agent': 'Cursor',
   kimi: 'Kimi',
   goose: 'Goose',
   pi: 'Pi',
@@ -139,8 +159,12 @@ const NAMES: Readonly<Record<string, string>> = {
   orca: 'Orca',
 };
 
+/** An agent as Orca names it. Orca's "cursor" is cursor-agent, which it calls Cursor; Fire's own app of that id is Grok Build.
+ *  For the name alone: both wear Cursor's cube. */
+export const orcaAgent = <Agent extends string | null | undefined>(agent: Agent) => agent === 'cursor' ? 'cursor-agent' : agent;
+
 /** Which mark an agent gets (Orca's order): its own SVG, else its bundled favicon, else its letter. Exported for tests. */
-export function agentIconKind(agent: string | null | undefined): 'claude' | 'openai' | 'opencode' | 'goose' | 'pi' | 'nod' | 'omp' | 'favicon' | 'letter' {
+export function agentIconKind(agent: string | null | undefined): 'claude' | 'openai' | 'opencode' | 'goose' | 'pi' | 'nod' | 'grok' | 'omp' | 'favicon' | 'letter' {
   agent = canonical(agent);
   if (agent === 'claude' || agent === 'claude-agent-teams') return 'claude';
   if (agent === 'codex') return 'openai';
@@ -148,6 +172,7 @@ export function agentIconKind(agent: string | null | undefined): 'claude' | 'ope
   if (agent === 'goose') return 'goose';
   if (agent === 'pi') return 'pi';
   if (agent === 'nod') return 'nod';
+  if (agent === 'grok') return 'grok';
   if (agent === 'omp') return 'omp';
   if (agent && FAVICONS[agent]) return 'favicon';
   return 'letter';
@@ -175,6 +200,8 @@ export function AgentIcon({ agent, size = 14, className }: AgentIconProps) {
       return <PiIcon size={size} className={className} />;
     case 'nod':
       return <NodIcon size={size} className={className} />;
+    case 'grok':
+      return <GrokIcon size={size} className={className} />;
     case 'omp':
       return <OmpIcon size={size} className={className} />;
     case 'favicon':

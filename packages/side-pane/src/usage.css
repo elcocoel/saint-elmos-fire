@@ -137,6 +137,7 @@
   box-shadow: var(--overlay-shadow);
   font: var(--type-caption);
   white-space: normal;
+  user-select: none; /* as in the strip it opened from: it is drawn in the body now */
 }
 .fm-usage-panel-title { color: var(--overlay-label-tone); font: var(--overlay-label); }
 .fm-usage-panel-tools { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-secondary); }

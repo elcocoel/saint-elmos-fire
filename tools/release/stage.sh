@@ -1,6 +1,9 @@
 #!/bin/bash
 # Build and sign all four payloads (mac-arm64, win-x64, linux-x64, linux-arm64) from one clean export of one commit.
-# usage: [FIRE_EDITION=alpha|dev] stage.sh <commit> <output folder> <native root>
+# usage: FIRE_RELEASE=X.Y.Z [FIRE_EDITION=alpha|dev] stage.sh <commit> <output folder> <native root>
+#   FIRE_RELEASE is the number the release goes out under (its tag without the v), and this is the one place it is given: every
+#   payload carries it (web/release.json; Settings and the Mac's Check for Updates show it), provenance.json records it, and
+#   candidate.cjs refuses another tag. Only a dev build may go without.
 #   The edition (engine/fire_engine/editions.json) is alpha unless FIRE_EDITION says dev; provenance.json records it, and
 #   candidate.cjs assembles a release only from an alpha stage: every release on fire-releases is alpha.
 #   Every release carries all four targets at the same commit and sequence; there is no Mac-only stage.
@@ -18,6 +21,9 @@ out="${2:?output folder}" native="${3:?native root (all four targets are require
 targets=(mac-arm64 win-x64 linux-x64 linux-arm64)
 export FIRE_EDITION="${FIRE_EDITION:-alpha}"
 [[ "$FIRE_EDITION" == alpha || "$FIRE_EDITION" == dev ]] || { echo "Unknown edition: $FIRE_EDITION (alpha or dev)" >&2; exit 1; }
+export FIRE_RELEASE="${FIRE_RELEASE:-}"
+[[ "$FIRE_RELEASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || ( -z "$FIRE_RELEASE" && "$FIRE_EDITION" == dev ) ]] || {
+    echo "Give the number this release goes out under: FIRE_RELEASE=X.Y.Z (got '$FIRE_RELEASE')" >&2; exit 1; }
 [[ ! -e "$out" ]] || { echo "Output exists: $out" >&2; exit 1; }
 native="$(cd "$native" && pwd -P)"
 for t in win-x64 linux-x64 linux-arm64; do
@@ -49,10 +55,10 @@ done
 git -C "$repo" show "$commit:THIRD-PARTY-NOTICES.md" > "$work/notices.md"
 python3 -I "$repo/tools/release/check_notices.py" "$work/notices.md" "$partial"/payload-*.tar.gz
 (cd "$partial" && shasum -a 256 manifest*.json payload-*.tar.gz) | tee "$log/sha256.log"
-python3 -I - "$repo" "$commit" "$sequence" "$partial" "$native" "$FIRE_EDITION" "${targets[@]}" > "$partial/provenance.json" <<'PY'
+python3 -I - "$repo" "$commit" "$sequence" "$partial" "$native" "$FIRE_EDITION" "$FIRE_RELEASE" "${targets[@]}" > "$partial/provenance.json" <<'PY'
 import hashlib, json, os, platform, subprocess, sys
 from pathlib import Path
-repo, commit, sequence, out, native, edition, *targets = sys.argv[1:]
+repo, commit, sequence, out, native, edition, release, *targets = sys.argv[1:]
 digest = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
 git = lambda *a: subprocess.check_output(["git", "-C", repo, *a], text=True).strip()
 files = {}
@@ -63,11 +69,11 @@ for t in targets:
                 "archive": archive, "archiveSha256": digest(Path(out, archive))}
     if t != "mac-arm64":
         files[t]["native"] = {f.name: digest(f) for f in sorted(Path(native, t).iterdir()) if f.is_file()}
-print(json.dumps({"kind": "stage", "edition": edition, "commit": commit, "tree": git("rev-parse", commit + "^{tree}"), "sequence": int(sequence),
+print(json.dumps({"kind": "stage", "edition": edition, "release": release or None, "commit": commit, "tree": git("rev-parse", commit + "^{tree}"), "sequence": int(sequence),
                   "targets": files, "host": {"platform": sys.platform, "machine": platform.machine()},
                   "stagedAt": subprocess.check_output(["date", "-u", "+%Y-%m-%dT%H:%M:%SZ"], text=True).strip()},
                  indent=1, sort_keys=True))
 PY
 [[ ! -e "$out" ]] || { echo "Output appeared while staging: $out" >&2; exit 1; }
 mv "$partial" "$out"; partial=""
-echo "Staged all four targets at $commit (sequence $sequence, $FIRE_EDITION edition): $out"
+echo "Staged all four targets at $commit (sequence $sequence, $FIRE_EDITION edition${FIRE_RELEASE:+, release $FIRE_RELEASE}): $out"

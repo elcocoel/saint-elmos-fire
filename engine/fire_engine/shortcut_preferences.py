@@ -74,6 +74,8 @@ PROFILE_ROOTS = {
 }
 #: The apps whose settings folder more than one variable moves; each says it itself.
 OWN_FOLDERS = {app: adapter.folder for app, adapter in mcp_files.ADAPTERS.items()}
+#: A second settings folder of an app, by the variable that moves it (Grok Build's, beside the one it had as cursor-agent).
+ENV_ROOTS = {"GROK_HOME": ".grok"}
 TYPING_KEYS = re.compile(r"Key[A-Z]|Digit[0-9]|Space|Tab|Enter|Escape|Backspace")
 
 
@@ -84,6 +86,8 @@ def _path(row, home):
         base = Path(os.environ.get(env) or home / ".config").expanduser()
     elif root == "application":  # a desktop app's own data folder
         base = desktop_platform.app_data("")
+    elif root == "profile" and env in ENV_ROOTS:
+        base = Path(os.environ.get(env) or home / ENV_ROOTS[env]).expanduser()
     elif root == "profile" and row["home"] in OWN_FOLDERS:
         base = OWN_FOLDERS[row["home"]]({**os.environ, "HOME": str(home)})
     elif root == "profile":
@@ -167,7 +171,7 @@ def observe(row, home=None, runtime_file=None):
         common = document.get("keybindings", {key: value for key, value in document.items() if key in orca_catalog()})
         groups = {"common": _group(common), **{platform: _group(get(document, "platforms." + platform)) for platform in PLATFORMS}}
     elif shape == "context-map":
-        contexts = get(document, fields[0])
+        contexts = get(document, fields[0]) if fields else document
         if isinstance(contexts, dict):
             groups = {context: _group(values) for context, values in list(contexts.items())[:80] if isinstance(context, str)}
     elif shape == "context-array":

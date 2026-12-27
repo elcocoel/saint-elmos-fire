@@ -26,9 +26,9 @@ from fire_engine import desktop_platform as desktop
 from fire_engine.cli_launch import launch
 from fire_engine.connected_updates import PROGRAM_APPS, update_environment
 from fire_engine.fire_folder import fire_folder
-from fire_engine import acp_agents, acp_dialect, platform_data, release_app, worker_process
+from fire_engine import acp_agents, acp_dialect, curl_stand_in, needed, platform_data, release_app, sign_in_link, worker_process
 from fire_engine.acp_client import AGENTS as ACP_AGENTS, AcpClient, AcpClosed, AcpError
-from fire_engine.connections import AVAILABLE, claude_roots, find_programs, program_env, rescan
+from fire_engine.connections import AVAILABLE, claude_roots, other_program, present_program, program_env, rescan
 from fire_engine.homes import said
 from fire_engine.homes.said import blocker
 from fire_engine.orca_rpc import OrcaUnavailable
@@ -86,16 +86,24 @@ def own_words(key, action, what):
 CODEX_START_S = 300
 #: How long a started Codex may take to say whose account it is: it can ask ChatGPT first.
 CODEX_ACCOUNT_S = 30
+#: How long an app may take to say who is signed in while a sign-in is open; then it is asked again.
+SIGNED_IN_CHECK_S = 30
 
 #: The button for each thing said of an app that can't be reached (homes/said.py); the rest are named as their step is.
 STEPS = {"missing": "install", "start": "retry", "silent": "retry", "error": "retry"}
+
+#: An app whose window is on this machine and whose command isn't: what its tile says, beside Get.
+NEEDS_TOOL = "Needs its command-line tool"
+#: How long an app's program may take to answer the first time: its first start after an install unpacks and is checked by
+#: the system. Later it has ``ANSWER_S``.
+FIRST_ANSWER_S, ANSWER_S = 55, 12
 
 #: Page two's other apps: the apps with a built-in bridge that aren't on this machine, each installed
 #: by its vendor's own per-user installer or release (no admin password) once the user selects it and presses Continue, then
 #: connected like a found app. What each platform installs, and whether setup offers it there, is data
 #: (``platform_data.json``, installers): a vendor's script, a program from the vendor's release (``release_app.py``), or
 #: Orca's desktop installer, which opens for the user. ``mb``
-#: is the space an app takes once installed, where it was measured (on a Mac, arm64, in a scratch home).
+#: is the space an app takes once installed there.
 DOWNLOADS = tuple(platform_data.data()["installers"]["apps"])
 
 
@@ -107,7 +115,8 @@ def _app_cell(key, system=None, machine=None):
         app = platform_data.data()["installers"]["apps"][key]
         cell = platform_data.cell(("installers", "apps", key, "platforms"), platform_data.here())
         if cell.get("kind") in ("desktop", "release"):
-            chip = desktop.machine_key(system, machine)
+            # The running build's chip: on Windows on ARM that is x64, whose programs run there as Fire itself does.
+            chip = desktop.machine_key(system, desktop.build_chip(system, machine))
             cell = app["platforms"].get(chip) or app.get("source", {}).get(chip)
             if cell is None or set(cell) == {"reason"}:
                 return None
@@ -121,13 +130,21 @@ def _offered(key):
     return cell is not None and cell.get("offered", True)
 
 
+def takes(cell):
+    """What an app's installer adds to this machine, for the line beside its button: the space, where it was measured, and
+    the names of what comes along because it is missing here (Pi's Node.js)."""
+    along = needed.missing(cell)
+    return {**({"bytes": (cell["mb"] + sum(need["mb"] for need in along)) * 1_000_000} if cell.get("mb") else {}),
+            **({"with": [need["name"] for need in along]} if along else {})}
+
+
 #: Actions the person is in the middle of (a sign-in open in the terminal, an install running): checked soon, never
 #: slower than RECHECK_ACTIVE_MAX. Every other answer waits for the person, and is asked about less and less.
 ACTIVE = ("waiting-code", "opening", "installing", "updating", "checking-access", "signing-in")
 RECHECK_FIRST, RECHECK_ACTIVE_MAX, RECHECK_IDLE_FIRST, RECHECK_IDLE_MAX = 4.0, 20.0, 15.0, 120.0
 #: The answers setup looks at again by itself, on its own deadline (next_check).
-RECHECK_ACTIONS = ("waiting-code", "opening", "installing", "install", "open-orca", "open-code", "sign-in", "retry",
-                   "updating", "checking-access")
+RECHECK_ACTIONS = ("waiting-code", "opening", "installing", "install", "retry-install", "open-orca", "open-code", "sign-in",
+                   "retry", "updating", "checking-access")
 
 
 #: While the person finishes a sign-in in the app itself (pressed in setup or on a row), Fire looks every second (two for
@@ -143,8 +160,8 @@ def signing_delay(key):
     """Seconds between checks while a sign-in is open: 1, or 2 where the check starts the app's own process."""
     if key == "claude-code":
         return 1.0  # `claude auth status`
-    check = acp_agents.sign_in(key).get("check") if key in ACP_AGENTS else None
-    return 1.0 if check and check.get("args") else 2.0
+    ways = acp_agents.sign_in(key) if key in ACP_AGENTS else {}
+    return 1.0 if (ways.get("check") or {}).get("args") and not ways.get("probe") else 2.0
 
 
 def recommended(rows):
@@ -188,15 +205,33 @@ async def command(*args, timeout=12, env=None, cwd=None, detached=False, app=Non
         await worker_process.end_command(proc, detached=detached, finished=finished)
 
 
+class InstallerStopped(RuntimeError):
+    """A maker's installer that didn't get to its end: the sentence for the person, and for Copy what it said itself."""
+
+    def __init__(self, details):
+        super().__init__(REASONS["retry-install"])
+        self.details = details
+
+
 class DidNotStart(RuntimeError):
     """The app's program ended before it answered; its own last words."""
 
 
-async def account(home_id, program, env=None):
+async def signed_in(home_id, program) -> bool:
+    """Whether the app's own account command says somebody is signed in to it; no when it can't be told."""
+    check = acp_agents.sign_in(home_id, program).get("check")
+    try:
+        code, output, error = await command(program, *check["args"], timeout=5, app=home_id)
+    except (OSError, TimeoutError, ValueError):
+        return False
+    return code == 0 and blocker(output + error) == "retry"
+
+
+async def account(home_id, program, env=None, wait=ANSWER_S):
     """Whether someone is signed in to the app, by its own status: (what it needs or None, the account's name or None).
     No app is ever sent a message to find out: a problem only a message shows comes up at the person's first one."""
     if home_id == "claude-code":
-        code, out, err = await command(program, "auth", "status", env=env, app=home_id)
+        code, out, err = await command(program, "auth", "status", timeout=wait, env=env, app=home_id)
         try:
             data = json.loads(out)
         except ValueError:
@@ -216,21 +251,29 @@ async def account(home_id, program, env=None):
 
     if home_id in ACP_AGENTS:
         child_env = {**os.environ, **program_env(program), **(env or {})}
-        check = acp_agents.sign_in(home_id).get("check")
+        ways = await asyncio.to_thread(acp_agents.sign_in, home_id, program)
+        check, probe = ways.get("check"), None
         if check and not any(child_env.get(name) for name in check.get("skipEnv", ())):
             # The vendor's own account command: it sends no message.
-            code, output, error = await command(program, *check["args"], env=env, app=home_id)
+            code, output, error = await command(program, *check["args"], timeout=wait, env=env, app=home_id)
             result = blocker(output + error)
-            if result != "retry" or (code and check.get("exitMeansSignedOut")):
-                return (result if result != "retry" else "sign-in"), None
-        probe = await asyncio.to_thread(acp_agents.probe_env, home_id, child_env)
+            if result == "retry" and code and check.get("exitMeansSignedOut"):
+                result = "sign-in"
+            # Signed out, it may still work with a key or a model of the user's own: a new session tells (``probe``).
+            if result != "retry" and (result != "sign-in" or not ways.get("probe")):
+                return result, None
+            asked = result == "sign-in"
+        else:
+            asked = True
+        if asked:
+            probe = await asyncio.to_thread(acp_agents.probe_env, home_id, child_env, program)
         client = AcpClient()
         try:
-            info = await client.start(program, {**child_env, **(probe or {})}, agent=home_id)
+            info = await client.start(program, {**child_env, **(probe or {})}, agent=home_id, wait=wait)
             methods = info.get("authMethods") or []
             if home_id == "hermes" and {method.get("id") for method in methods} == {"hermes-setup"}:
                 return "sign-in", None
-            if asks := acp_agents.sign_in(home_id).get("asks"):
+            if asks := ways.get("asks"):
                 try:
                     kept = await client.call(asks["method"], {})
                 except AcpError as exc:
@@ -260,7 +303,9 @@ async def account(home_id, program, env=None):
                     if "protocol packages are missing" in startup_error.lower():
                         return "enable-hermes-acp", None
                 if (asks := blocker(startup_error)) == "retry":
-                    raise DidNotStart(startup_error or "it ended without a word") from exc
+                    with contextlib.suppress(TimeoutError):
+                        await asyncio.wait_for(client.process.wait(), 1)
+                    raise DidNotStart(startup_error or said.ended_with(client.process.returncode)) from exc
                 return asks, None
             raise
         finally:
@@ -290,7 +335,9 @@ async def account(home_id, program, env=None):
 def _orca_asset(system, machine, package):
     """The pattern of the release asset for this system and chip (None: this machine's own): a package manager's file
     where there is one, else the AppImage."""
-    assets = _app_cell("orca", system, machine)["assets"]
+    if (cell := _app_cell("orca", system, machine)) is None:
+        raise RuntimeError("This app has no installer here.")
+    assets = cell["assets"]
     return assets[package if package in assets else "appimage" if "appimage" in assets else next(iter(assets))]
 
 
@@ -377,19 +424,12 @@ def installs_here(key):
     return cell is not None if key == "orca" else _script(key) is not None or (cell or {}).get("kind") == "release"
 
 
-async def _needs(cell):
-    """What a vendor's installer needs on the machine first (``needs``: a program and its oldest version that will do):
-    the environment that has it, or the words that say it is missing. Pi's installer adds Node.js only after a question
-    in a terminal, so without one it stops."""
-    if not (needs := cell.get("needs")):
-        return {}
-    for found in await asyncio.to_thread(find_programs, needs["program"]):
-        env = program_env(found)
-        with contextlib.suppress(OSError, TimeoutError):
-            _, out, _ = await command(found, "--version", env=env)
-            if [int(n) for n in re.findall(r"\d+", out)[:3]] >= [int(n) for n in needs["version"].split(".")]:
-                return env
-    raise RuntimeError(needs["reason"])
+def quiet_script(script, args):
+    """PowerShell's command for a maker's script with the progress display off (Windows PowerShell draws it for every few
+    bytes: Cursor's download took over four minutes with it and under two without), its exit code kept as -File gives it."""
+    path = str(script).replace("'", "''")
+    return (f"$ProgressPreference = 'SilentlyContinue'; & {' '.join([f"'{path}'", *args])}; "
+            "if (-not $?) { exit [Math]::Max(1, [int]$LASTEXITCODE) }; exit 0")
 
 
 # The system's own software manager for an install it placed: WinGet's on Windows, GNOME Software for /usr/bin on Linux.
@@ -417,7 +457,8 @@ async def vendor_install(home_id, existing=None):
         await asyncio.to_thread(release_app.install, cell)
         return
     if existing and home_id == "pi":
-        code, out, err = await command(existing, "update", timeout=240)  # Pi knows how it was installed
+        env = needed.beside(cell, program_env(existing).get("PATH") or os.environ.get("PATH", ""))
+        code, out, err = await command(existing, "update", env=env, timeout=release_app.INSTALL_S)  # Pi knows how it was installed
     elif existing:
         app = await asyncio.to_thread(desktop.registered_app, name)
         path = Path(existing).resolve()
@@ -440,13 +481,13 @@ async def vendor_install(home_id, existing=None):
         else:
             # Leave distribution and managed installs with their owner.
             raise RuntimeError("Update this app through its existing software manager.")
-        code, out, err = await command(*args, timeout=240)
+        code, out, err = await command(*args, timeout=release_app.INSTALL_S)
     else:
         found = _script(home_id)
         if not found:
             raise RuntimeError("This app has no installer here.")
         url, how = found
-        needed = await _needs(cell)
+        env = await asyncio.to_thread(needed.ready, cell)
         with tempfile.TemporaryDirectory() as folder:
             script = Path(folder) / ("install." + how["suffix"])
             def download():
@@ -458,21 +499,30 @@ async def vendor_install(home_id, existing=None):
                         raise RuntimeError("The installer download was incomplete.")
                     script.write_bytes(content)
             await asyncio.to_thread(download)
-            args = []
+            args, given, seconds = [], list(cell.get("args", ())), cell.get("seconds", release_app.INSTALL_S)
             for word in how["run"]:
                 if word == "{execution-policy}":
                     # The vendor's own script, from this file only. When no scope set a policy, this one process runs
                     # it under RemoteSigned (a local file without a download mark runs); a chosen policy is never
                     # overridden.
                     args += ["-ExecutionPolicy", "RemoteSigned"] if await policy_unset() else []
+                elif word == "{quiet-script}":
+                    args.append(quiet_script(script, given))
+                    given = []
                 else:
                     args.append(str(script) if word == "{script}" else word)
-            # NON_INTERACTIVE keeps Codex's installer from asking to start the CLI.
-            code, out, err = await command(*args, *cell.get("args", ()), timeout=cell.get("seconds", 240),
-                                           env={**needed, "NON_INTERACTIVE": "1"}, detached=True)
+            if how["family"] == "posix":
+                env = {**env, **curl_stand_in.path(Path(folder), env.get("PATH") or program_env(args[0]).get("PATH"))}
+            try:
+                # NON_INTERACTIVE keeps Codex's installer from asking to start the CLI.
+                code, out, err = await command(*args, *given, timeout=seconds,
+                                               env={**env, "NON_INTERACTIVE": "1"}, detached=True)
+            except TimeoutError:
+                raise InstallerStopped(f"its installer was stopped after {seconds} seconds") from None
     if code:
-        log.warning("%s: its installer ended with %s: %s", home_id, code, (err or out).strip()[-600:])
-        raise RuntimeError("The installer didn’t finish.")
+        words = (err or out).strip()[-600:]
+        log.warning("%s: its installer ended with %s: %s", home_id, code, words)
+        raise InstallerStopped(f"its installer ended with {code}: {words}")
 
 
 async def open_url(url):
@@ -510,8 +560,13 @@ class ConnectionSetup:
         self.next_check = {}
         self.repeats = {}
         self.started_at = {}
+        self.adds = {}  # key -> what its installer adds here (takes), as the last listing found it
         self.raw = {}  # key -> what its last check failed on, for Copy beside the sentence
+        self.answered = set()  # the programs that answered once: from then on they are known to start fast
+        self.no_window = set()  # the apps that can't be reached and are a program alone here (_windowless)
         self.signing = {}  # key -> until when a sign-in the person is finishing is watched closely
+        self.signed_out = set()  # the apps whose own status said nobody is signed in
+        self.orca_first = False  # Orca was offered as the first app
         self.locks = {key: asyncio.Lock() for key in NAMES}
         self.changed = changed
         self.timer = None
@@ -565,9 +620,29 @@ class ConnectionSetup:
             return {"claude-code": "open-code", "hermes": "finish-hermes"}.get(key, "install")
         return "install"
 
+    def _missing(self, key, here):
+        """The step for an app whose program isn't on this machine, and what is said of it. ``here``: its window is."""
+        action = self._missing_action(key, here)
+        return action, NEEDS_TOOL if here and action == "install" else None
+
+    def _windowless(self, key):
+        """Whether the app is a program alone here: nothing for the user to open and look at."""
+        app = self.homes.library.shipped.get(key) if self.homes.library else None
+        return app is not None and not app.here()
+
+    def _not_started(self, key, words):
+        """The step and the sentence for a program without a window that didn't start or answer. ``words``: what it said."""
+        own = said.own_reason(words)
+        reason = (said.TOOL_WHY if own else said.TOOL_UNREAD if words else said.TOOL).format(name=NAMES[key], own=own)
+        return "retry-install" if not words and key in DOWNLOADS and _offered(key) and installs_here(key) else "retry", reason
+
     async def listing(self):
         offers = await asyncio.to_thread(self.homes.library.rows) if self.homes.library else []
-        return self.rows(self.homes.listing(offers=offers))
+        listed = self.homes.listing(offers=offers)
+        self.adds = await asyncio.to_thread(lambda: {key: takes(cell) for key in DOWNLOADS if (cell := _app_cell(key))})
+        for key in [row["id"] for row in listed if row["state"] == "unreachable" and row["id"] in NAMES]:
+            (self.no_window.add if await asyncio.to_thread(self._windowless, key) else self.no_window.discard)(key)
+        return self.rows(listed)
 
     def _downloadable(self, listed):
         """The apps page two offers to download: a built-in bridge, its vendor's installer for this system, not on this
@@ -587,10 +662,8 @@ class ConnectionSetup:
                 app = library.shipped.get(key) if library else None
                 if (app is None or library._entry(key) is not None or app.find() or app.here()):
                     continue
-            cell = _app_cell(key)
             out.append({"id": key, "name": NAMES[key], "agent": AGENTS[key],
-                        "what": platform_data.data()["installers"]["apps"][key]["what"],
-                        **({"bytes": cell["mb"] * 1_000_000} if cell.get("mb") else {})})
+                        "what": platform_data.data()["installers"]["apps"][key]["what"], **self.adds.get(key, {})})
         return out
 
     async def downloads(self, listed):
@@ -628,12 +701,17 @@ class ConnectionSetup:
                 by_id[key] = {**self._row(key, "joining", "Connecting to the app."), "state": "starting"}
             else:
                 self.joining.discard(key)
-        if not by_id and not self.pending:
-            by_id["orca"] = self._row("orca", "install")
+        if "orca" not in by_id and "orca" not in self.pending and installs_here("orca"):
+            if not by_id and not self.pending:
+                self.orca_first = True
+                by_id["orca"] = self._row("orca", "install")
+            elif self.orca_first and not _offered("orca"):
+                # Where ``downloads`` doesn't list it, its row stays while the person gets another app.
+                by_id["orca"] = self._row("orca", "install", f"Install {NAMES['orca']} to connect it here.")
         for key, row in by_id.items():
             if key in NAMES and key != "orca" and row["state"] == "available" and row["reason"] != AVAILABLE and not row.get("action"):
-                action = self._missing_action(key, True)
-                row.update(action=action, reason=REASONS[action])
+                action, reason = self._missing(key, True)
+                row.update(action=action, reason=reason or REASONS[action])
             elif row.get("action") in ("open-orca", "reconnect"):
                 row["reason"] = REASONS[row["action"]]
             elif key in NAMES and key != "orca" and row["state"] == "available" and not row.get("action"):
@@ -641,30 +719,40 @@ class ConnectionSetup:
                 row.update(action="connect", reason=reason)
             if key in self.accounts and row["state"] == "connected":
                 row["account"] = self.accounts[key]
-            if row["state"] == "connected" and (note := (self.tools(key) or {}).get("said")):
-                row["note"] = note
+            if row["state"] == "connected" and (told := self.tools(key) or {}).get("said"):
+                row.update(note=told["said"], noteShort=told["short"], details=f"{key}: {clean(told['why'])}\n{about()}")
             refused = row["state"] == "unreachable" or (row["state"] == "waiting" and row.get("cause") == "unsafe")
             if key in NAMES and refused and self._owned(key):
                 why = row.pop("cause", None) or said.cause(row.get("reason", ""), "silent")
                 why = why if why in said.BUTTON else "start"
-                row.update(action="retry" if why == "unsafe" else STEPS.get(why, why),
-                           reason=said.because(said.BUTTON[why].format(name=NAMES[key]), row.pop("own", "") if why == "start" else ""))
-                if row["action"] == "retry" and why != "unsafe" and (program := self._program(key)):
+                own = row.pop("own", "") if why == "start" else ""
+                if key in self.no_window and why in ("start", "silent"):
+                    action, reason = self._not_started(key, own)
+                else:
+                    action, reason = "retry" if why == "unsafe" else STEPS.get(why, why), said.because(said.BUTTON[why].format(name=NAMES[key]), own)
+                row.update(action=action, reason=reason)
+                if row["action"] in ("retry", "retry-install") and why != "unsafe" and (program := self._program(key)):
                     row["details"] = with_program(row.get("details") or about(), program)
             if key in NAMES and row.get("lastError") and self._owned(key):
                 action = blocker(row["lastError"].get("text", ""))
-                if action in ("sign-in", "access", "quota", "update"):
+                if action in said.BLOCKS:
                     row.update(action=action, reason=said.BUTTON[action].format(name=NAMES[key]))
         for key, (action, reason) in self.pending.items():
             if by_id.get(key, {}).get("action") == "start-orca":
                 continue  # the keeper owns this failure and its explicit recovery action
             by_id[key] = {**by_id.get(key, {}), **self._row(key, action, reason)}
-            if action == "retry":
+            if action in ("retry", "retry-install") or (action == "update" and key in self.raw):
                 by_id[key]["details"] = with_program(f"{clean(self.raw.get(key) or f'{key}: {reason}')}\n{about()}", self.programs.get(key))
         for key, row in by_id.items():
             if step := own_words(key, row.get("action"), "step"):
                 row["step"] = step
             reason = row.get("reason") or ""
+            if row.get("action") in ("install", "retry-install") and _offered(key):
+                adds = self.adds.get(key, {})
+                if reason == NEEDS_TOOL or "with" in adds:  # never something along that its button doesn't say first
+                    row.update(adds)
+            if row.get("action") == "retry-install" and reason == said.TOOL.format(name=NAMES.get(key)):
+                row["step"] = "Get"  # what the sentence says to do
             brief = SHORT.get(row.get("action")) if reason == REASONS.get(row.get("action")) else said.short(reason, row["name"])
             if brief:
                 row["short"] = brief  # the same on setup's tile
@@ -708,14 +796,17 @@ class ConnectionSetup:
             deadline = self.next_check.get(key)
             try:
                 await coroutine
-            except (RuntimeError, OSError, TimeoutError, ValueError, KeyError) as exc:
+            except Exception as exc:  # whatever it was, the row says that it stopped
                 log.warning("%s: %s stopped: %s: %s", key, self.pending.get(key, ("setup",))[0], type(exc).__name__, exc)
+                if failure or self.pending.get(key, ("",))[0] == "updating":
+                    self.raw[key] = f"{key}: {getattr(exc, 'details', '') or f'{type(exc).__name__}: {exc}'}"
                 if failure:
                     self._set(key, failure, str(exc) if isinstance(exc, RuntimeError) else None)
                     return
                 action = self.pending.get(key, ("retry", ""))[0]
                 retry = {"installing": "install", "signing-in": "sign-in", "updating": "update"}.get(action, "retry")
                 reason = {"installing": "The installation didn’t finish.",
+                          "updating": f"The {NAMES[key]} update didn’t finish.",
                           "signing-in": "Sign in again to finish connecting."}.get(action)
                 if isinstance(exc, RuntimeError) and action == "updating":
                     reason = str(exc)
@@ -741,7 +832,12 @@ class ConnectionSetup:
             if acp_agents.hidden(key):
                 continue
             if key not in self.jobs and action in ("installing", "updating") and time.monotonic() - self.started_at[key] > 120:
-                self._set(key, "install" if action == "installing" else "update")
+                # A maker's script or program that ended and left no app didn't do its work; a desktop installer may still
+                # be open in front of the person.
+                stopped = action == "installing" and (_app_cell(key) or {}).get("kind") in ("script", "release")
+                if stopped:
+                    self.raw[key] = f"{key}: its installer ended, and the app isn’t on this machine"
+                self._set(key, "retry-install" if stopped else "install" if action == "installing" else "update")
                 continue
             if key not in self.jobs and time.monotonic() >= self.next_check[key] and action in RECHECK_ACTIONS:
                 self.next_check[key] = time.monotonic() + 5  # _set sets the next one when the check ends
@@ -767,25 +863,34 @@ class ConnectionSetup:
             return self.homes.connect(key)
         program = await asyncio.to_thread(self._program, key)
         if not program:
-            if key not in self.pending or self.pending[key][0] not in ("installing", "waiting-code", "open-claude", "open-code", "opening"):
+            if key not in self.pending or self.pending[key][0] not in ("installing", "retry-install", "waiting-code", "open-claude", "open-code", "opening"):
                 library = self.homes.library
                 app = library.shipped.get(key) if library else None
                 here = app and await asyncio.to_thread(app.here)
-                self._set(key, self._missing_action(key, here))
+                self._set(key, *self._missing(key, here))
             return
         self.programs[key] = program
         self.raw.pop(key, None)
         env = self._profile_env(key)
         try:
-            action, label = await account(key, program, env)
+            action, label = await account(key, program, env, **({} if program in self.answered else {"wait": FIRST_ANSWER_S}))
+            self.answered.add(program)
         except (OSError, TimeoutError, RuntimeError, ValueError) as exc:
             action, label = blocker(exc), None
             if action == "retry":
-                self._set(key, action, self._trouble(key, exc))
+                reason = self._trouble(key, exc)
+                if isinstance(exc, (OSError, DidNotStart)) and await asyncio.to_thread(self._windowless, key):  # a TimeoutError too
+                    action, reason = self._not_started(key, str(exc).replace(said.SILENT_END, "") if isinstance(exc, DidNotStart) else "")
+                self._set(key, action, reason)
                 return
+        if action == "sign-in" and (found := await self._with_the_other(key, program, env)):
+            program, action, label = found
         if action:
             self._set(key, action, said.BUTTON["odd"].format(name=NAMES[key]) if action == "retry" else None)
+            if action == "sign-in":
+                self.signed_out.add(key)
             return
+        self.signed_out.discard(key)
         self.accounts[key] = label
         status, body = self.homes.connect(key, program=program)
         if status == 200:
@@ -794,6 +899,15 @@ class ConnectionSetup:
                 self.homes.homes[key].last_error = None
             self.pending.pop(key, None)
         return status, body
+
+    async def _with_the_other(self, key, program, env):
+        """Signed out in one program of an app that was another before: the other one, when the user is signed in to that."""
+        other = await asyncio.to_thread(other_program, key, program) if key in ACP_AGENTS else None
+        with contextlib.suppress(OSError, TimeoutError, RuntimeError, ValueError):
+            action, label = await account(key, other, env) if other else ("sign-in", None)
+            if action is None:
+                return other, None, label
+        return None
 
     async def connect(self, key):
         if acp_agents.hidden(key):
@@ -818,13 +932,14 @@ class ConnectionSetup:
                 else:
                     lib = self.homes.library
                     app = lib.shipped.get(key) if lib else None
-                    self._set(key, self._missing_action(key, app and await asyncio.to_thread(app.here)))
+                    self._set(key, *self._missing(key, app and await asyncio.to_thread(app.here)))
         return 200, {"ok": True, "id": key, "name": NAMES[key]}
 
     async def act(self, key, action):
         if key not in NAMES or acp_agents.hidden(key):
             return 404, {"error": "Unknown app."}
-        if action == "retry-install" and self.pending.get(key, (None,))[0] == "retry-install" and key not in self.jobs:
+        if (action == "retry-install" and self.pending.get(key, (None,))[0] == "retry-install" and key not in self.jobs
+                and _offered(key) and installs_here(key)):
             return await self.download(key)
         self.repeats.pop(key, None)
         async with self.locks[key]:
@@ -840,6 +955,9 @@ class ConnectionSetup:
             again = action == current == "signing-in"
             if again:  # the page was closed, or never came: the sign-in that waits ends, and a new one starts
                 await self._stop_job(key)
+                if await self._signed_in_by_now(key):
+                    await self._check(key)
+                    return 200, {"ok": True, "id": key, "name": NAMES[key]}
                 action = "sign-in"
             elif action not in (current, row.get("secondaryAction")) or key in self.jobs:
                 return 409, {"error": "The connection has changed."}
@@ -910,7 +1028,7 @@ class ConnectionSetup:
             args = ("pm", "repair") if action == "repair-hermes" else ("pm", "install", "--extra", "acp")
 
             async def prepare_hermes():
-                code, _, _ = await command(program, *args, timeout=240, env=self._profile_env(key))
+                code, _, _ = await command(program, *args, timeout=release_app.INSTALL_S, env=self._profile_env(key))
                 if code:
                     self._set(key, action, "Hermes couldn’t finish this step.")
                     return
@@ -919,19 +1037,19 @@ class ConnectionSetup:
 
             self._set(key, "updating", "Waiting for Hermes to finish.")
             self._job(key, prepare_hermes())
-        elif action in ("install", "update"):
+        elif action in ("install", "retry-install", "update"):
             if key == "orca":
                 self._set(key, "installing", "Finish installing Orca to connect it here.")
-                self._job(key, self._settled(key, install_orca()))
+                self._job(key, self._settled(key, install_orca()), failure="retry-install")
             elif key in ACP_AGENTS:
                 existing = self._program(key) if action == "update" else None
                 installer = acp_agents.row(key).get("installer")  # only agents whose row offers an installer
                 if installer and not existing:
                     self._set(key, "installing", f"Waiting for the {NAMES[key]} installer.")
-                    self._job(key, self._settled(key, vendor_install(key)))
+                    self._job(key, self._settled(key, vendor_install(key)), failure="retry-install")
                 elif installer and existing:
                     async def update_agent():
-                        code, _, _ = await command(existing, *installer["update"], timeout=240, env=self._profile_env(key))
+                        code, _, _ = await command(existing, *installer["update"], timeout=release_app.INSTALL_S, env=self._profile_env(key))
                         if code:
                             raise RuntimeError(f"The {NAMES[key]} update didn’t finish.")
                         rescan()
@@ -939,12 +1057,12 @@ class ConnectionSetup:
                     self._set(key, "updating", f"Waiting for {NAMES[key]} to update.")
                     self._job(key, self._settled(key, update_agent()))
                 else:
-                    await open_url(VENDOR_SETUP[key])
-                    self._set(key, "installing" if action == "install" else "updating", "Finish this step with the app.")
+                    result["url"] = VENDOR_SETUP[key]
+                    self._set(key, "updating" if action == "update" else "installing", "Finish this step with the app.")
             else:
                 existing = self._program(key) if action == "update" else None
                 self._set(key, "updating" if existing else "installing", "Waiting for the installer.")
-                self._job(key, self._settled(key, vendor_install(key, existing)))
+                self._job(key, self._settled(key, vendor_install(key, existing)), failure=None if existing else "retry-install")
         elif action in ("access", "quota"):
             result["url"] = VENDOR_ACCESS.get(key) or ("https://claude.ai/settings/usage" if key == "claude-code"
                                                           else "https://chatgpt.com/codex/settings/usage")
@@ -954,11 +1072,13 @@ class ConnectionSetup:
             if not program:
                 self._set(key, "install")
                 return 200, result
+            if key in ACP_AGENTS:  # to what the app is now, also where Fire still runs the program it was before
+                program = await asyncio.to_thread(present_program, key, program)
             if key == "pi":  # its sign-in is a command on its own screen
                 try:
                     await open_vendor_terminal([program], self._profile_env(key), app=key)
                 except OSError:
-                    await open_url(VENDOR_ACCESS[key])
+                    result["url"] = VENDOR_ACCESS[key]
                 self._set(key, "sign-in")
                 return 200, result
             login = acp_agents.sign_in(key).get("login") if key in ACP_AGENTS else None
@@ -971,9 +1091,9 @@ class ConnectionSetup:
                     try:
                         await open_vendor_terminal([program, *login["args"]], self._profile_env(key), app=key)
                     except OSError:
-                        await open_url(VENDOR_ACCESS[key])
+                        result["url"] = VENDOR_ACCESS[key]
                 else:
-                    await open_url(VENDOR_ACCESS[key])
+                    result["url"] = VENDOR_ACCESS[key]
                 self._set(key, "sign-in", "Finish setting up the provider in the app.")
                 return 200, result
             if key == "codex":
@@ -1004,18 +1124,52 @@ class ConnectionSetup:
                     await self.resume(key)
             else:
                 async def login_done():
-                    args = tuple(acp_agents.sign_in(key)["login"]["args"]) if key in ACP_AGENTS else ("auth", "login")
-                    code, _, _ = await command(program, *args, timeout=300, env=self._profile_env(key), app=key)
+                    args = tuple(acp_agents.sign_in(key, program)["login"]["args"]) if key in ACP_AGENTS else ("auth", "login")
+                    env = {**program_env(program), **self._profile_env(key)}
+                    async with page.environment(env.get("PATH") or os.environ.get("PATH", os.defpath)) as extra:
+                        code, _, _ = await command(program, *args, timeout=300, env={**env, **extra}, app=key)
                     if code:
                         raise RuntimeError("Sign-in cancelled")
                     await self.resume(key)
+            page = None if key == "codex" else sign_in_link.Catcher(open_url)
             self._set(key, "signing-in", "Finish signing in to connect this account.")
-            self._job(key, login_done())
+            self._job(key, self._signing_in(key, program, login_done()))
+            if page and (link := await page.link(self.jobs[key])):
+                result["url"] = link
         elif action == "retry":
             await self._check(key)
         else:
             return 409, {"error": "The connection is already in progress."}
         return 200, result
+
+    async def _signed_in_by_now(self, key, program=None):
+        """An app that said nobody was signed in says somebody is, however they did it: in its own window, in a terminal.
+        (One that never said so has a sign-in that is refused: only a new one helps.)"""
+        if key not in self.signed_out or not (program := program or await asyncio.to_thread(self._program, key)):
+            return False
+        try:
+            async with asyncio.timeout(SIGNED_IN_CHECK_S):
+                return (await account(key, program, self._profile_env(key)))[0] is None
+        except Exception:
+            return False
+
+    async def _signing_in(self, key, program, login):
+        """The sign-in Fire opened, to its end, or until the app says somebody is signed in."""
+        async def elsewhere():
+            while True:
+                await asyncio.sleep(signing_delay(key))
+                if await self._signed_in_by_now(key, program):
+                    return
+        login, seen = asyncio.create_task(login), asyncio.create_task(elsewhere())
+        try:
+            await asyncio.wait((login, seen), return_when=asyncio.FIRST_COMPLETED)
+            if login.done():
+                return await login
+        finally:
+            login.cancel()
+            seen.cancel()
+            await asyncio.gather(login, seen, return_exceptions=True)
+        await self.resume(key)
 
     async def handoff(self, key, failed=False):
         url = self.links.pop(key, None)

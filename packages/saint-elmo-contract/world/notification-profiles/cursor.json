@@ -1,7 +1,12 @@
 {
   "home": "cursor",
-  "sourceUrl": "https://cursor.com/docs/cli/reference/configuration",
+  "sourceUrl": "https://docs.grok.com/build/settings/reference",
   "settings": [
+    {
+      "key": "ui.notifications.condition",
+      "type": "string",
+      "default": "unfocused"
+    },
     {
       "key": "notifications",
       "type": "boolean",
@@ -23,6 +28,8 @@
       "kind": "needsInput",
       "native": [
         "session/request_permission",
+        "_x.ai/mcp/elicit",
+        "_x.ai/ask_user_question",
         "cursor/ask_question"
       ]
     },

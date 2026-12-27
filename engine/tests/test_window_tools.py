@@ -849,7 +849,20 @@ def test_an_entry_that_could_not_be_added_is_a_sentence_for_setup(world, tmp_pat
     assert tools.reconcile() == {"claude-code": "error", "codex": "ours"}
     assert tools.answer("codex") is None
     assert tools.answer("claude-code") == {"state": "failed", "said": (
-        "Fire couldn’t add fire_window to Claude Code’s settings, so only chats started in Fire can use Fire’s window.")}
+        "Fire couldn’t add fire_window to Claude Code’s settings, so only chats started in Fire can use Fire’s window."),
+        "short": "Only chats started in Fire can control it.", "why": "refusing said no (1)."}
     tools.env = env  # an update of the app fixed it
     tools.reconcile()
     assert tools.answer("claude-code") is None
+
+
+def test_setups_row_has_the_note_its_short_words_and_what_the_app_said(tmp_path):
+    from fire_engine.connection_setup import ConnectionSetup
+    from fire_engine.homes.supervisor import Homes
+
+    told = {"state": "failed", "said": "The whole sentence.", "short": "The short one.", "why": "config.toml isn't readable TOML"}
+    setup = ConnectionSetup(Homes(tmp_path), tools=lambda key: told if key == "codex" else None)
+    rows = {row["id"]: row for row in setup.rows([{"id": key, "name": key, "state": "connected", "reason": ""} for key in ("codex", "hermes")])}
+    assert (rows["codex"]["note"], rows["codex"]["noteShort"]) == ("The whole sentence.", "The short one.")
+    assert rows["codex"]["details"].startswith("codex: config.toml isn't readable TOML\n")
+    assert not {"note", "noteShort", "details"} & set(rows["hermes"])

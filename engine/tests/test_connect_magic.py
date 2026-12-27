@@ -311,6 +311,52 @@ def test_first_actual_vendor_denial_reaches_the_setup_row():
     assert errors and "403" in errors[0] and "policy" in errors[0]
 
 
+@pytest.mark.parametrize("ended,over", [
+    ({"kind": "markdown", "id": "p", "content": "Heard you."}, True),
+    (None, False),  # a notice in the chat (Codex's "this chat is gone") carries nothing the app wrote
+])
+@pytest.mark.parametrize("words", ["429 You have hit your usage limit.", "401 Not logged in", "403 Account policy denies this model"])
+def test_what_stood_between_the_person_and_an_answer_is_over_when_the_app_answers(tmp_path, words, ended, over):
+    """The step (View access, Sign in …) an app's refusal put on its row goes with the next answer, in any of its chats."""
+    from fire_engine.connection_setup import ConnectionSetup
+    from fire_engine.homes.supervisor import Home, HomeLink, Homes
+
+    key = "claude-code"
+    library = lib.Library(tmp_path, shipped={key: lib.SHIPPED[key]})
+    library.connect(key)
+    homes = Homes(tmp_path, library=library)
+    homes.homes[key] = Home(key, entry=library._entry(key), state="connected")
+    link = HomeLink(key, {"url": "ws://127.0.0.1:1", "token": "fixture"},
+                    on_error=lambda text: homes.note_error(key, text), on_answer=lambda: homes.note_answer(key))
+    setup = ConnectionSetup(homes)
+    row = lambda: {"id": key, "name": "Claude Code", "state": "connected", "reason": "", **(
+        {"lastError": homes.homes[key].last_error} if homes.homes[key].last_error else {})}
+    said_action = lambda: setup.rows([row()])[0].get("action")
+    code, _, message = words.partition(" ")
+    link._heard({"method": "action", "params": {"channel": "ahp-chat:/a", "action": {
+        "type": "chat/error", "turnId": "1", "part": {"kind": "error", "error": {"errorType": code, "message": message}}}}})
+    asked = said_action()
+    assert asked in ("quota", "sign-in", "access")
+
+    changes = []
+    homes.on_change = lambda: changes.append(1)
+    link.client.states["ahp-chat:/b"] = {"turns": [{"id": "2", "state": "complete", "responseParts": [ended] if ended else []}]}
+    link._heard({"method": "action", "params": {"channel": "ahp-chat:/b", "action": {
+        "type": "chat/turnComplete", "turnId": "2", "duration": 5}}})
+    assert said_action() == (None if over else asked)
+    assert bool(changes) is over  # the rail is told
+
+
+def test_an_answer_keeps_the_last_error_that_was_no_step(tmp_path):
+    from fire_engine.homes.supervisor import Home, Homes
+
+    homes = Homes(tmp_path)
+    homes.homes["echo"] = Home("echo", state="connected")
+    homes.note_error("echo", "the outline came back empty")
+    homes.note_answer("echo")
+    assert homes.homes["echo"].last_error["text"] == "the outline came back empty"
+
+
 def test_claude_code_connects_by_its_account_status_with_no_message(tmp_path):
     from fire_engine.connection_setup import ConnectionSetup
     from fire_engine.homes.supervisor import Homes
@@ -334,12 +380,12 @@ sys.exit(1)
     assert not (tmp_path / "sent").exists(), "its account status is the whole check"
 
 
-@pytest.mark.parametrize("key", ["claude-code", "copilot", "cursor", "gemini", "hermes", "kiro", "opencode"])
+@pytest.mark.parametrize("key", ["claude-code", "copilot", "cursor", "gemini", "hermes", "opencode"])
 def test_no_app_is_sent_a_message_to_check_its_sign_in(tmp_path, monkeypatch, key):
     """Each app's own check, against a stand-in that answers every message it gets and writes it down."""
     from fire_engine.connection_setup import account
 
-    name = {"claude-code": "claude", "kiro": "kiro-cli"}.get(key, key)
+    name = {"claude-code": "claude"}.get(key, key)
     exe = program(tmp_path / "bin" / name, f"#!{sys.executable}\n" + (Path(__file__).parent / "fake_apps/any_agent.py").read_text())
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     for used in ("fire_engine.connection_setup.fire_folder", "fire_engine.acp_client.fire_folder"):

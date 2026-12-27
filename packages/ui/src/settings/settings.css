@@ -99,6 +99,9 @@
 
 .fm-settings-page-head { position: relative; }
 .fm-settings-page-head:has(> .fm-settings-page-actions) { padding-inline-end: calc(2 * var(--size-control)); }
+/* a page whose first section has no title of its own: that section's refresh and save state sit level with the page title,
+   which keeps their room as its own would */
+.fm-settings-page-content:has(> .fm-settings-page-group > .fm-settings-page-head:not([data-copy]) > .fm-settings-page-actions) > .fm-settings-page-head { padding-inline-end: calc(2 * var(--size-control)); }
 .fm-settings-page-head h1 { margin: 0; color: var(--text-primary); font: var(--type-heading); }
 .fm-settings-root :is(.fm-settings-page-head h2, .fm-settings-page-group > h2) {
   display: flex;
@@ -109,6 +112,7 @@
   font: var(--type-section);
   letter-spacing: normal;
   text-transform: none;
+  overflow-wrap: anywhere;
 }
 .fm-settings-page-group > h2 > :is(svg, img) { inline-size: var(--icon-menu); block-size: var(--icon-menu); }
 .fm-settings-page-head > p { margin: var(--space-2) 0 0; }
@@ -348,7 +352,7 @@
 }
 .fm-settings-root .fm-settings-fold > summary.fm-disclosure-summary:hover { background: transparent; }
 .fm-settings-root .fm-settings-fold > summary.fm-disclosure-summary:focus-visible { background: var(--tint); }
-.fm-settings-fold > summary > .fm-settings-fold-value { flex: none; margin-inline-start: auto; }
+.fm-settings-root .fm-settings-page-content .fm-settings-fold > summary > .fm-settings-fold-value { flex: 0 1 auto; max-inline-size: min(60%, 22rem); margin-inline-start: auto; } /* ui-gate-ok: a control's widest measure, as .fm-settings-control's: a long value never takes the name's room */
 .fm-settings-root .fm-settings-fold > summary:has(> .fm-settings-fold-value) > svg { display: none; }
 .fm-settings-root .fm-settings-fold > summary > svg { margin-inline-start: auto; color: var(--text-secondary); }
 .fm-settings-root .fm-settings-fold[open] > summary > :is(svg, .fm-settings-fold-value > .fm-picker-chevron),
@@ -387,7 +391,7 @@
   .fm-settings-root .fm-settings-row > :is(.fm-settings-open, .fm-settings-controls:has(> .fm-settings-open)):last-child { flex: 0 1 auto; flex-wrap: nowrap; max-inline-size: 60%; }
   .fm-settings-root .fm-settings-page-content .fm-settings-open.fm-settings-open.fm-settings-open { min-inline-size: 0; padding: 0; background: transparent; color: var(--text-secondary); font: var(--type-item-secondary); }
   .fm-settings-root .fm-settings-fold > summary.fm-disclosure-summary { justify-content: flex-start; }
-  .fm-settings-fold > summary > .fm-settings-fold-value { margin-inline-start: 0; }
+  .fm-settings-root .fm-settings-page-content .fm-settings-fold > summary > .fm-settings-fold-value { max-inline-size: 100%; margin-inline-start: 0; }
   /* choices too wide for one line grow instead of squeezing two lines into one line's height */
   .fm-settings-root .fm-settings-page-content .fm-segmented { flex-wrap: wrap; justify-content: start; block-size: auto; min-block-size: var(--size-button-small); }
   .fm-settings-root .fm-settings-page-content .fm-segmented button { min-block-size: calc(var(--size-button-small) - var(--space-2)); }
@@ -409,6 +413,9 @@
 @media (max-width: 40rem) {
   :root[data-phone] .fm-settings-page-layout { grid-template: fit-content(70%) minmax(0, 1fr) auto / minmax(0, 1fr); }
   :root[data-phone] .fm-settings-page-sidebar { grid-row: auto; }
+  /* iOS cuts a picker's open menu at the edge of the strip it hangs in, because the strip may scroll: only the first row
+     of the pages showed. While a menu is open in it the strip cuts nothing. */
+  :root[data-phone] .fm-settings-page-sidebar:has(.fm-popup-menu) { overflow: visible; }
   :root[data-phone] .fm-settings-pending { grid-column: auto; }
   :root[data-phone] .fm-settings-owner { grid-template-columns: auto minmax(0, 1fr); }
   :root[data-phone] .fm-settings-page-layout .fm-settings-page-content { padding-inline: 0; }

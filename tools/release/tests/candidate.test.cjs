@@ -79,11 +79,20 @@ function makeRepo(root, {guardExit = 0, shell = ['0.1.2', '3'], extraCommits = 6
   return {dir: r, first, commit: sh(r, 'git', 'rev-parse', 'HEAD'), sequence: Number(sh(r, 'git', 'rev-list', '--count', 'HEAD'))};
 }
 
+// A payload's archive that says its release number, as assemble-payload.sh writes it.
+function saying(release) {
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), 'candidate-test-')); roots.push(tree);
+  fs.mkdirSync(path.join(tree, 'web'));
+  fs.writeFileSync(path.join(tree, 'web/index.html'), crypto.randomBytes(16).toString('hex'));
+  if (release) fs.writeFileSync(path.join(tree, 'web/release.json'), JSON.stringify({release}) + '\n');
+  return execFileSync('tar', ['-czf', '-', '-C', tree, '.']);
+}
+
 // A signed payload in the formats sign-payload.sh / sign-payload.py write.
 function payload(dir, t, version, sequence, {key = privateKey, body, archives} = {}) {
   fs.mkdirSync(dir, {recursive: true});
   const name = aname(t, version);
-  const bytes = body || crypto.randomBytes(2048);
+  const bytes = body || saying('0.1.91');
   fs.writeFileSync(path.join(dir, name), bytes);
   const m = {version, sequence, minimumShell: '0.1', archiveSignature: sign(bytes, key), bytes: bytes.length, sha256: sha(bytes),
              archives: archives ? archives(name) : Array(2).fill(`https://github.com/${REPO}/releases/latest/download/${name}`)};
@@ -91,6 +100,16 @@ function payload(dir, t, version, sequence, {key = privateKey, body, archives} =
   const content = Buffer.from(JSON.stringify(Object.fromEntries(Object.entries(m).sort())));
   fs.writeFileSync(path.join(dir, mname(t)), JSON.stringify({content: content.toString('base64'), signature: sign(content, key)}) + '\n');
   return {manifest: path.join(dir, mname(t)), archive: path.join(dir, name)};
+}
+
+function announce(dir, t, version, files, key = privateKey) {
+  const content = Buffer.from(JSON.stringify({kind: 'app', target: t, version, files}));
+  fs.writeFileSync(path.join(dir, `fire-app-${t}.json`), JSON.stringify({content: content.toString('base64'), signature: sign(content, key)}) + '\n');
+}
+const announcedIn = (dir, t) => JSON.parse(Buffer.from(JSON.parse(fs.readFileSync(path.join(dir, `fire-app-${t}.json`))).content, 'base64'));
+// A public file this fixture adds after the digests were written.
+function publicToo(ctx) {
+  fs.writeFileSync(ctx.digests, JSON.stringify({tagName: 'v0.1.90', assets: fs.readdirSync(ctx.prev).map(n => ({name: n, digest: 'sha256:' + sha(fs.readFileSync(path.join(ctx.prev, n)))}))}));
 }
 
 const roots = [];
@@ -122,7 +141,7 @@ function fixture(opts = {}) {
   const stage = path.join(root, 'stage');
   const staged = {};
   for (const t of TARGETS) staged[t] = payload(stage, t, (opts.versions || {})[t] || repo.commit, (opts.sequences || {})[t] || repo.sequence,
-    t === 'win-x64' ? {key: opts.stageKey, archives: opts.stageArchives} : {});
+    t === 'win-x64' ? {key: opts.stageKey, archives: opts.stageArchives, body: 'release' in opts ? saying(opts.release) : undefined} : {});
   const prov = {kind: 'stage', edition: opts.edition === undefined ? 'alpha' : opts.edition, commit: repo.commit, tree: sh(repo.dir, 'git', 'rev-parse', 'HEAD^{tree}'), sequence: repo.sequence, targets: {}};
   for (const t of TARGETS) prov.targets[t] = {manifest: mname(t), manifestSha256: sha(fs.readFileSync(staged[t].manifest)),
     archive: path.basename(staged[t].archive), archiveSha256: sha(fs.readFileSync(staged[t].archive))};
@@ -144,10 +163,25 @@ function fixture(opts = {}) {
     (iprov.targets[t].packages ||= {})[kind] = {file, sha256: sha(`new ${name}`)};
   }
   fs.writeFileSync(path.join(inst, 'provenance.json'), JSON.stringify(iprov));
+  // As announce-app.py: the installers and packages under their public names, and one signed announcement per target.
+  const app = path.join(root, 'app');
+  fs.mkdirSync(app);
+  const names = {'win-x64': {nsis: 'Fire-Setup-x64.exe'}, 'linux-x64': {appimage: 'Fire.AppImage', deb: 'Fire.deb', rpm: 'Fire.rpm'},
+    'linux-arm64': {appimage: 'Fire-arm64.AppImage', deb: 'Fire-arm64.deb', rpm: 'Fire-arm64.rpm'}};
+  for (const t of DESKTOP) {
+    const files = {};
+    for (const [kind, name] of Object.entries(names[t])) {
+      if (kind === 'deb' || kind === 'rpm') for (const n of [name, packageNames(version).find(p => p[0] === name)[1]]) fs.writeFileSync(path.join(app, n), `new ${name}`);
+      else fs.copyFileSync(path.join(inst, built[t]), path.join(app, name));
+      const bytes = fs.readFileSync(path.join(app, name));
+      files[kind] = {name, bytes: bytes.length, sha256: sha(bytes)};
+    }
+    announce(app, t, version, files);
+  }
   const guardsDir = path.join(root, 'guards');
   const g = run(repo.dir, 'guards', '--commit', repo.commit, '--out', guardsDir);
   const evidence = path.join(root, 'evidence');
-  const ctx = {root, repo, prev, seedDir, digests, stage, staged, inst, built, guardsDir, guardsRun: g, evidence, out: path.join(root, 'out')};
+  const ctx = {root, repo, prev, seedDir, digests, stage, staged, inst, built, app, guardsDir, guardsRun: g, evidence, out: path.join(root, 'out')};
   if (opts.evidence !== false) fullEvidence(ctx);
   return ctx;
 }
@@ -180,7 +214,7 @@ function fullEvidence(ctx) {
 }
 function assemble(ctx, ...extra) {
   return run(ctx.repo.dir, 'assemble', '--commit', ctx.repo.commit, '--tag', 'v0.1.91', '--previous', ctx.prev, '--previous-tag', 'v0.1.90',
-    '--public-digests', ctx.digests, '--stage', ctx.stage, '--installers', ctx.inst, '--guards', ctx.guardsDir,
+    '--public-digests', ctx.digests, '--stage', ctx.stage, '--installers', ctx.inst, '--app', ctx.app, '--guards', ctx.guardsDir,
     '--evidence', ctx.evidence, '--seed', `mac-arm64=${ctx.seedDir}`, '--out', ctx.out, ...extra);
 }
 const blocked = (r, re) => { assert.equal(r.code, 1, r.out); assert.match(r.out, /BLOCKED/); assert.match(r.out, re); };
@@ -202,8 +236,9 @@ test('clean fixture: approved, upload assembled, publish command generated, serv
     ...packageNames('0.2.9').flatMap(([name, twin]) => [name, twin])].sort());
   for (const [name, twin] of packageNames('0.2.9')) for (const n of [name, twin]) assert.equal(plan.assets.find(a => a.name === n).sha256, sha(`new ${name}`), n);
   for (const t of TARGETS) assert.equal(plan.assets.find(a => a.name === mname(t)).kind, 'kept');
-  assert.deepEqual(byKind('added'), TARGETS.flatMap(t => [aname(t, ctx.repo.commit), 'fire-' + mname(t)]).sort());
-  assert.equal(plan.assets.length, prevNames.length + 8);
+  assert.deepEqual(byKind('added'), [...TARGETS.flatMap(t => [aname(t, ctx.repo.commit), 'fire-' + mname(t)]),
+    ...DESKTOP.map(t => `fire-app-${t}.json`)].sort());
+  assert.equal(plan.assets.length, prevNames.length + 11);
   for (const a of plan.assets.filter(a => a.kind === 'kept')) assert.equal(a.sha256, sha(fs.readFileSync(path.join(ctx.prev, a.name))));
   const exe = plan.assets.filter(a => ['Fire-Setup-x64.exe', 'Fire-Setup.exe'].includes(a.name));
   assert.equal(exe[0].sha256, exe[1].sha256);
@@ -262,6 +297,46 @@ test('clean fixture: approved, upload assembled, publish command generated, serv
   assert.equal(run(ctx.repo.dir, 'check', '--plan', path.join(ctx.out, 'release.json')).code, 1);
 });
 
+test('the number a person sees is the tag\'s: a payload that says another, or none, is refused', () => {
+  blocked(assemble(fixture({release: '0.1.90'})), /win-x64: the payload says it is release 0\.1\.90, not 0\.1\.91/);
+  blocked(assemble(fixture({release: null})), /win-x64: the payload says it is release nothing, not 0\.1\.91/);
+});
+
+test('the Windows and Linux apps\' announcements: signed, complete, for these very files, and never older', () => {
+  let ctx = fixture();
+  fs.rmSync(path.join(ctx.app, 'fire-app-linux-x64.json'));
+  blocked(assemble(ctx), /linux-x64: no fire-app-linux-x64\.json \(announce-app\.py writes it\)/);
+
+  ctx = fixture();
+  announce(ctx.app, 'win-x64', '0.2.9', announcedIn(ctx.app, 'win-x64').files, stranger);
+  blocked(assemble(ctx), /fire-app-win-x64\.json: manifest signature does not verify/);
+
+  ctx = fixture();
+  fs.writeFileSync(path.join(ctx.app, 'Fire.deb'), 'rebuilt');
+  blocked(assemble(ctx), /fire-app-linux-x64\.json: Fire\.deb is not in the release with the announced bytes/);
+
+  // The fixed name and the package's own hold the same file.
+  ctx = fixture();
+  fs.writeFileSync(path.join(ctx.app, 'fire-desktop-0.2.9-1.aarch64.rpm'), 'another');
+  blocked(assemble(ctx), /fire-desktop-0\.2\.9-1\.aarch64\.rpm is not in the release with Fire-arm64\.rpm's bytes/);
+
+  ctx = fixture();
+  announce(ctx.prev, 'linux-arm64', '0.3.0', announcedIn(ctx.app, 'linux-arm64').files);
+  announce(ctx.prev, 'win-x64', '0.2.9', {nsis: {name: 'Fire-Setup-x64.exe', bytes: 1, sha256: 'f'.repeat(64)}});
+  publicToo(ctx);
+  const r = assemble(ctx);
+  blocked(r, /fire-app-linux-arm64\.json: 0\.2\.9 is older than the public 0\.3\.0/);
+  blocked(r, /fire-app-win-x64\.json: 0\.2\.9 is already public with other files/);
+
+  // A payload-only release: what is about to go up holds the announcements and all they name.
+  for (const t of TARGETS) { fs.copyFileSync(path.join(ctx.stage, mname(t)), path.join(ctx.app, 'fire-' + mname(t))); fs.copyFileSync(path.join(ctx.stage, aname(t, ctx.repo.commit)), path.join(ctx.app, aname(t, ctx.repo.commit))); }
+  const app = (...a) => run(ctx.repo.dir, 'app', '--tag', 'v0.1.91', '--commit', ctx.repo.commit, '--dir', ctx.app, ...a);
+  assert.equal(app().code, 0, app().out);
+  fs.rmSync(path.join(ctx.app, 'Fire.AppImage'));
+  assert.match(app().out, /Fire\.AppImage is not in the release/);
+  assert.equal(app().code, 1);
+});
+
 // A finished upload folder from another script: every site name, every twin.
 function uploadFolder(repo, version) {
   const dir = path.join(path.dirname(repo.dir), `upload-${version}`); fs.mkdirSync(dir);
@@ -269,6 +344,14 @@ function uploadFolder(repo, version) {
   for (const n of require(path.join(here, 'candidate.cjs')).SITE_NAMES) put(n, n);
   put('Fire-Setup-x64.exe', 'exe'); put('Fire-Setup.exe', 'exe');
   for (const [name, twin] of packageNames(version)) put(twin, name);
+  for (const t of TARGETS) {
+    payload(dir, t, repo.commit, repo.sequence);
+    fs.renameSync(path.join(dir, mname(t)), path.join(dir, 'fire-' + mname(t)));
+  }
+  const named = n => ({name: n, bytes: fs.statSync(path.join(dir, n)).size, sha256: sha(fs.readFileSync(path.join(dir, n)))});
+  announce(dir, 'win-x64', version, {nsis: named('Fire-Setup-x64.exe')});
+  announce(dir, 'linux-x64', version, {appimage: named('Fire.AppImage'), deb: named('Fire.deb'), rpm: named('Fire.rpm')});
+  announce(dir, 'linux-arm64', version, {appimage: named('Fire-arm64.AppImage'), deb: named('Fire-arm64.deb'), rpm: named('Fire-arm64.rpm')});
   return dir;
 }
 function repoOnly(edit) {
@@ -278,27 +361,35 @@ function repoOnly(edit) {
 
 test('upload: a finished folder passes, and each missing or different public name is one line', () => {
   const repo = repoOnly(), dir = uploadFolder(repo, '0.2.9');
-  const upload = (...a) => run(repo.dir, 'upload', '--dir', dir, '--commit', repo.commit, '--previous-commit', repo.first, ...a);
+  const upload = (...a) => run(repo.dir, 'upload', '--tag', 'v0.1.91', '--dir', dir, '--commit', repo.commit, '--previous-commit', repo.first, ...a);
   let r = upload();
   assert.equal(r.code, 0, r.out);
+  // The tag is the number inside: another one is refused, and so is a folder whose apps nobody would hear of.
+  r = upload('--tag', 'v0.1.92');
+  assert.equal(r.code, 1);
+  assert.deepEqual(r.out.trim().split('\n'), TARGETS.map(t => `FAIL: ${t}: the payload says it is release 0.1.91, not 0.1.92 (stage.sh with FIRE_RELEASE=0.1.92)`));
+  const kept = fs.readFileSync(path.join(dir, 'fire-app-win-x64.json'));
+  fs.rmSync(path.join(dir, 'fire-app-win-x64.json'));
+  assert.match(upload().out, /^FAIL: win-x64: no fire-app-win-x64\.json/m);
+  fs.writeFileSync(path.join(dir, 'fire-app-win-x64.json'), kept);
   fs.rmSync(path.join(dir, 'Fire-arm64.deb')); fs.rmSync(path.join(dir, 'fire-desktop-0.2.9-1.x86_64.rpm'));
   fs.writeFileSync(path.join(dir, 'Fire-arm64.rpm'), 'another build');
   r = upload();
   assert.equal(r.code, 1);
-  assert.deepEqual(r.out.trim().split('\n'), [
+  assert.deepEqual(r.out.trim().split('\n').filter(l => !l.includes('fire-app-') && !/announced|is not in the release with/.test(l)), [
     'FAIL: upload lacks the site file Fire-arm64.deb',
     'FAIL: upload lacks fire-desktop-0.2.9-1.x86_64.rpm, the numbered twin of Fire.rpm',
     'FAIL: Fire-arm64.rpm and fire-desktop-0.2.9-1.aarch64.rpm differ: they are one file under two names']);
-  r = run(repo.dir, 'upload', '--dir', dir, '--commit', repo.commit, '--previous-commit', repo.commit);
+  r = run(repo.dir, 'upload', '--tag', 'v0.1.91', '--dir', dir, '--commit', repo.commit, '--previous-commit', repo.commit);
   assert.equal(r.code, 1); assert.match(r.out, /is the release's own commit/);
-  r = run(repo.dir, 'upload', '--dir', dir, '--commit', repo.commit, '--previous-commit', 'c'.repeat(40));
+  r = run(repo.dir, 'upload', '--tag', 'v0.1.91', '--dir', dir, '--commit', repo.commit, '--previous-commit', 'c'.repeat(40));
   assert.equal(r.code, 1); assert.match(r.out, /c{40} can't be read/);
 });
 
 test('a changed Windows or Linux app needs a new version; the payload, tests and docs do not', () => {
   const upload = (edit, version = '0.2.9') => {
     const repo = repoOnly(edit);
-    return run(repo.dir, 'upload', '--dir', uploadFolder(repo, version), '--commit', repo.commit, '--previous-commit', repo.first);
+    return run(repo.dir, 'upload', '--tag', 'v0.1.91', '--dir', uploadFolder(repo, version), '--commit', repo.commit, '--previous-commit', repo.first);
   };
   const pkg = v => `{"version": "${v}"}\n`;
   for (const file of ['apps/desktop/main.cjs', 'apps/desktop/new.cjs', 'apps/desktop/packaging/linux/after-install.sh', 'apps/desktop/scripts/package.sh',
@@ -457,7 +548,7 @@ test('guards, historical assets, seeds, shell and identity', () => {
 
   ctx = fixture();   // the kept DMG's seed must be given and be a published payload
   const r = run(ctx.repo.dir, 'assemble', '--commit', ctx.repo.commit, '--tag', 'v0.1.91', '--previous', ctx.prev, '--previous-tag', 'v0.1.90', '--public-digests', ctx.digests,
-    '--stage', ctx.stage, '--installers', ctx.inst, '--guards', ctx.guardsDir, '--evidence', ctx.evidence, '--out', ctx.out);
+    '--stage', ctx.stage, '--installers', ctx.inst, '--app', ctx.app, '--guards', ctx.guardsDir, '--evidence', ctx.evidence, '--out', ctx.out);
   blocked(r, /the kept Fire\.dmg needs its seed/);
 
   ctx = fixture({shell: ['0.1.3', '4']});
@@ -658,7 +749,7 @@ test('seeds are read from the installers themselves', {skip: !Z && 'no 7zz'}, ()
   const other = path.join(ctx.root, 'other-seed');
   payload(other, 'mac-arm64', 'c'.repeat(40), 3);
   r = run(ctx.repo.dir, 'assemble', '--commit', ctx.repo.commit, '--tag', 'v0.1.91', '--previous', ctx.prev, '--previous-tag', 'v0.1.90',
-    '--public-digests', ctx.digests, '--stage', ctx.stage, '--installers', ctx.inst, '--guards', ctx.guardsDir, '--evidence', ctx.evidence,
+    '--public-digests', ctx.digests, '--stage', ctx.stage, '--installers', ctx.inst, '--app', ctx.app, '--guards', ctx.guardsDir, '--evidence', ctx.evidence,
     '--seed', `mac-arm64=${other}`, '--out', ctx.out);
   blocked(r, /mac-arm64 seed from public Fire\.dmg: its FirstPayload is manifest\.json [0-9a-f]{12}, payload-b{40}\.tar\.gz/);
 
@@ -702,7 +793,7 @@ test('seeds are read from the installers themselves', {skip: !Z && 'no 7zz'}, ()
   // A bad previous tag never reaches publish.sh.
   ctx = fixture();
   r = run(ctx.repo.dir, 'assemble', '--commit', ctx.repo.commit, '--tag', 'v0.1.91', '--previous', ctx.prev, '--previous-tag', 'v0.1.90; rm -rf x',
-    '--public-digests', ctx.digests, '--stage', ctx.stage, '--installers', ctx.inst, '--guards', ctx.guardsDir, '--evidence', ctx.evidence,
+    '--public-digests', ctx.digests, '--stage', ctx.stage, '--installers', ctx.inst, '--app', ctx.app, '--guards', ctx.guardsDir, '--evidence', ctx.evidence,
     '--seed', `mac-arm64=${ctx.seedDir}`, '--out', ctx.out);
   blocked(r, /previous tag v0\.1\.90; rm -rf x is not vX\.Y\.Z/);
   assert.ok(!fs.existsSync(path.join(ctx.out, 'publish.sh')));

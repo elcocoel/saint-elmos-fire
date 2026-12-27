@@ -103,7 +103,7 @@ def test_the_commands_carry_the_scenarios():
 
 def test_the_first_run_runs_its_own_suite_and_the_load():
     picked = plan(["packages/first-run/src/FirstRun.tsx", "engine/fire_engine/first_run.py", "engine/fire_engine/first_run_sets.json"])
-    assert set(picked.suites) == {"first-run", "plain-setup", "fire-e2e"} and picked.suites["fire-e2e"] == {"load"}
+    assert set(picked.suites) == {"first-run", "plain-setup", "squeeze", "fire-e2e"} and picked.suites["fire-e2e"] == {"load"}
     assert set(plan(["apps/fire/tests/e2e/first_run_e2e.mjs"]).suites) == {"first-run"}
     assert plan(["apps/fire/first-run.html", "apps/fire/src/first-run.tsx"]).suites == {}  # the preview page alone
 
@@ -149,3 +149,12 @@ def test_the_spacing_guard_runs_for_a_stylesheet_or_the_rhythm_tokens():
         assert "spacing" not in plan([changed]).suites, changed
     assert set(plan(["apps/fire/tests/e2e/spacing_rhythm_e2e.mjs"]).suites) == {"spacing"}
     assert set(plan(["tools/spacing-allowlist.json"]).suites) == {"spacing"}
+
+
+def test_the_squeezed_text_check_runs_for_what_draws_words_and_for_the_failure_sentences():
+    for changed in ("packages/ui/src/overlay.css", "packages/first-run/src/frames.tsx", "packages/side-pane/src/SectionPage.tsx",
+                    "engine/fire_engine/boxes/said.py"):
+        assert "squeeze" in plan([changed]).suites, changed
+    for changed in ("engine/fire_engine/first_run.py", "packages/composer-voice/lift/src/app/globals.css", "docs/x.md"):
+        assert "squeeze" not in plan([changed]).suites, changed
+    assert set(plan(["tools/squeeze-known.json"]).suites) == {"squeeze"}

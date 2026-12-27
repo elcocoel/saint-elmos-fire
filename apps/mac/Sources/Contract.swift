@@ -31,3 +31,15 @@ struct ShellMessage {
         self.type = type
     }
 }
+
+/// The user pressed an app update: remembered until an app opens again. The same one opening means Sparkle didn't get it
+/// in place. The words are Windows' and Linux's (apps/desktop/app-update.cjs `LINE.stopped`).
+enum AppUpdateRecord {
+    static let line = "The update didn’t go through. Fire is as it was."
+    private static let key = "AppUpdateFrom"
+    static func pressed(in version: String, _ store: UserDefaults = .standard) { store.set(version, forKey: key) }
+    static func failed(as version: String, _ store: UserDefaults = .standard) -> Bool {
+        defer { store.removeObject(forKey: key) }
+        return store.string(forKey: key) == version
+    }
+}

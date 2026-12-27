@@ -7,13 +7,114 @@
     "settings"
   ],
   "title": "Hooks",
-  "source": "https://docs.grok.com/build/agents-window/hooks",
+  "source": "https://docs.grok.com/build/features/hooks",
   "inventory": "hookScope",
   "scope": "workspace",
   "configuredOnly": true,
   "emptyLabel": "No hooks configured.",
-  "note": "Cursor reads these from hooks.json. Change them there.",
+  "note": "Grok Build reads these from its hook files. Change them there.",
   "groups": [
+    {
+      "id": "grok-events",
+      "fields": [
+        {
+          "id": "hooks.SessionStart",
+          "kind": "records",
+          "label": "SessionStart",
+          "help": "when a chat starts or opens again"
+        },
+        {
+          "id": "hooks.SessionEnd",
+          "kind": "records",
+          "label": "SessionEnd",
+          "help": "when a chat ends"
+        },
+        {
+          "id": "hooks.UserPromptSubmit",
+          "kind": "records",
+          "label": "UserPromptSubmit",
+          "help": "when a message is sent"
+        },
+        {
+          "id": "hooks.PreToolUse",
+          "kind": "records",
+          "label": "PreToolUse",
+          "help": "before a tool runs"
+        },
+        {
+          "id": "hooks.PostToolUse",
+          "kind": "records",
+          "label": "PostToolUse",
+          "help": "after a tool ran"
+        },
+        {
+          "id": "hooks.PostToolUseFailure",
+          "kind": "records",
+          "label": "PostToolUseFailure",
+          "help": "after a tool failed"
+        },
+        {
+          "id": "hooks.PermissionDenied",
+          "kind": "records",
+          "label": "PermissionDenied",
+          "help": "when a tool call is denied"
+        },
+        {
+          "id": "hooks.Stop",
+          "kind": "records",
+          "label": "Stop",
+          "help": "when a turn ends"
+        },
+        {
+          "id": "hooks.StopFailure",
+          "kind": "records",
+          "label": "StopFailure",
+          "help": "when a turn ends on an error"
+        },
+        {
+          "id": "hooks.StopCancelled",
+          "kind": "records",
+          "label": "StopCancelled",
+          "help": "when a turn is stopped"
+        },
+        {
+          "id": "hooks.Notification",
+          "kind": "records",
+          "label": "Notification",
+          "help": "when it needs attention"
+        },
+        {
+          "id": "hooks.SubagentStart",
+          "kind": "records",
+          "label": "SubagentStart",
+          "help": "when a subagent starts"
+        },
+        {
+          "id": "hooks.SubagentStop",
+          "kind": "records",
+          "label": "SubagentStop",
+          "help": "when a subagent’s turn ends"
+        },
+        {
+          "id": "hooks.PreCompact",
+          "kind": "records",
+          "label": "PreCompact",
+          "help": "before the context is compacted"
+        },
+        {
+          "id": "hooks.PostCompact",
+          "kind": "records",
+          "label": "PostCompact",
+          "help": "after the context was compacted"
+        },
+        {
+          "id": "hooks.notRun",
+          "kind": "records",
+          "label": "Not run",
+          "help": ""
+        }
+      ]
+    },
     {
       "id": "events",
       "fields": [

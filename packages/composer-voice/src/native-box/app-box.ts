@@ -1,4 +1,4 @@
-// fire: the seam between the page and Fire for iPhone's and iPad's own message box (a test, chosen in Settings there).
+// fire: the seam between the page and Fire for iPhone's and iPad's own message box. It is the box there unless Settings turns it off.
 //
 // The page keeps everything it has today: the draft, the chat it belongs to, the voice and the sending. The app draws a
 // message box and voice controls over the page's place for them and edits the page's draft through here. So turning it
@@ -7,7 +7,7 @@
 // Who says what (apps/ios/Sources/BoxBridge.swift answers; both lists are closed):
 //   page → app  hello · show · open · words · away · hide · place · look · state · level · covered · blur · keys · stay
 //              (words, open: `tail` is where the dictated words stand that may still change, or null)
-//   app → page  hello · ready · words · caret · send · return · paste · orb · hold · mode · press · typing · touch · again · keep · file · key
+//   app → page  hello · ready · words · caret · send · return · paste · orb · hold · mode · permission · press · typing · touch · again · keep · file · key
 // The page asks for the box (show); the app makes it and says how high it is, and whether the chat runs on under it (ready); only then does the page give up
 // its own, and the app shows its box once the page has said where (place). Two boxes are never drawn, nor none.
 //
@@ -36,6 +36,7 @@ export type AppWord =
   | { word: 'orb' }
   | { word: 'hold'; now: 'down' | 'up' | 'cancel' }
   | { word: 'mode'; mode: string }
+  | { word: 'permission'; id?: string }
   | { word: 'press'; what: 'stop' | 'quiet' | 'model' | 'voice' | 'speaker' | 'settings' | 'id' }
   | { word: 'typing'; on: boolean; up?: boolean }
   | { word: 'touch' }
@@ -55,7 +56,7 @@ export const toApp = (word: PageWord): void => { try { door()?.postMessage(word)
 export interface BoxNow {
   /** The app has a box of its own that this page can work with. */
   offered: boolean;
-  /** The user chose it. */
+  /** It is on: unless the user turned it off. */
   chosen: boolean;
   /** The app's box stands in for the page's: how high it is, or null while the page's own is there. */
   height: number | null;
@@ -65,7 +66,7 @@ export interface BoxNow {
   pad: boolean;
 }
 
-const chosenBefore = (): boolean => { try { return localStorage.getItem(KEY) === 'iphone'; } catch { return false; } };
+const chosenBefore = (): boolean => { try { return localStorage.getItem(KEY) !== 'page'; } catch { return true; } };
 let now: BoxNow = { offered: false, chosen: false, height: null, under: false, pad: false };
 const listeners = new Set<() => void>();
 function set(change: Partial<BoxNow>): void {
@@ -113,7 +114,7 @@ function end(): void {
 
 /** Chooses the message box: the app's own, or today's. The draft is the page's either way. */
 export function chooseAppBox(on: boolean): void {
-  try { if (on) localStorage.setItem(KEY, 'iphone'); else localStorage.removeItem(KEY); } catch { /* storage can be blocked: for this visit */ }
+  try { if (on) localStorage.removeItem(KEY); else localStorage.setItem(KEY, 'page'); } catch { /* storage can be blocked: for this visit */ }
   if (!on) end();
   set({ chosen: on });
 }

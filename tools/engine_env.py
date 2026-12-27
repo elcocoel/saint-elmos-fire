@@ -32,6 +32,10 @@ test engine started from there used that hub and began the first run's voice-box
 - No voice-box install starts: ``FIRE_BOXES_ADOPT`` is "0" unless the caller set it. An engine on a checkout with no
   box otherwise began the first launch's downloads (core, the ears, Kitten) from the network.
 
+- No app's other program is looked for: ``FIRE_OTHER_PROGRAM`` is "0" unless the caller set it. An app that was another
+  program before (Grok Build, Cursor Agent) is otherwise tried in both, and a test with a stand-in for the one started the
+  user's own copy of the other, signed in as the user.
+
 ``engine/tests/test_engine_env_fence.py`` (in the gate) holds this, and fails when a file starts an engine without this
 module.
 
@@ -54,7 +58,8 @@ NOWHERE = "/nonexistent/Orca.app"  # orca_live and command_line_tools find no Or
 CHOSEN = "FIRE_FENCE_CHOSEN"       # the FIRE_* (and HF_HOME) names a fence passed on: the next fence down keeps them
 DOWNLOADS = "FIRE_BOXES_ADOPT"      # "0": no first launch's voice-box downloads, no adoption (fire_engine/boxes/routes.py)
 CONNECTED = "FIRE_ORCA_CONNECTED"   # "1": Orca is connected in Fire from the start (fire_engine/earlier_install.py)
-OWN = (LIVE, LIVE_APP, APPS, RUNTIME, CHOSEN, DOWNLOADS, CONNECTED)  # what the fence sets itself
+OTHER_PROGRAM = "FIRE_OTHER_PROGRAM"  # "0": an app that was another program before is only the one it is given (fire_engine/connections.py)
+OWN = (LIVE, LIVE_APP, APPS, RUNTIME, CHOSEN, DOWNLOADS, CONNECTED, OTHER_PROGRAM)  # what the fence sets itself
 #: What only the installed app gives that is not a place: its shells' (apps/mac Contract.swift, apps/desktop main.cjs,
 #: engine/start), and its engine's for the agents it starts (the ones engine/tests/conftest.py drops for the same reason).
 INSTALLED = ("FIRE_SHELL_VERSION", "FIRE_PAYLOAD_VERSION", "FIRE_SESSION_SECRET", "FIRE_PARENT_PID", "FIRE_INHERITED_SOCKET",
@@ -123,6 +128,7 @@ def fence(env: MutableMapping[str, str] | None = None, *, world: bool = True) ->
         if tied(env[name]) or (name not in chosen and (name == "HF_HOME" or name in INSTALLED)):
             env.pop(name)
     env.setdefault(DOWNLOADS, "0")
+    env.setdefault(OTHER_PROGRAM, "0")
     env.setdefault(CONNECTED, "1")
     env.setdefault(RUNTIME, NO_RUNTIME)
     if not (world and scratch_world(env)):

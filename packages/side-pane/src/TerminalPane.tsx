@@ -5,6 +5,7 @@ import { useScopedCommands } from '@elmo/surface/keys';
 import { fail, ok } from '@elmo/surface/command-kit';
 import type { CallContext } from '@elmo/surface/actions';
 import { Tooltip } from '@elmo/ui/Tooltip';
+import { holdKeyboard } from '@elmo/ui/finger-focus';
 import { TerminalQuickCommands } from './TerminalQuickCommands';
 import { TerminalEmulator, type TerminalPaneMenu } from './TerminalEmulator';
 import { WorldCommandConfirm } from './WorldCommandConfirm';
@@ -262,7 +263,8 @@ export default function TerminalPane({ target, dismiss, stepTab, chrome = 'windo
         : <div className="fm-terminal-title" />}
       <div className="fm-terminal-tools">
         <Tooltip label="Find in terminal"><button type="button" className="fm-icon" aria-label="Find in terminal"
-          onClick={() => setFindRequest(value => value + 1)}><MagnifyingGlass aria-hidden size={15} /></button></Tooltip>
+          // The bar is drawn a moment after the tap: for a finger the keyboard comes now and passes to its field.
+          onClick={() => { holdKeyboard(); setFindRequest(value => value + 1); }}><MagnifyingGlass aria-hidden size={15} /></button></Tooltip>
         {canSplit && <>
           <Tooltip label="Split right"><button type="button" className="fm-icon" aria-label="Split right" disabled={busy || isStopped}
             onClick={() => void split('vertical')}><Columns aria-hidden size={15} /></button></Tooltip>

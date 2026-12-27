@@ -6,6 +6,9 @@ set -e
 [ "${1-}" = 0 ] || exit 0
 exe='${executable}'
 
+# What an update cut off by a power cut left beside /opt/Fire (update-package.sh).
+rm -rf /opt/.Fire-before
+
 update-alternatives --remove '${executable}' '/opt/${sanitizedProductName}/${executable}' || true
 
 # The AppArmor profile after-install.sh installed (openSUSE runs AppArmor).

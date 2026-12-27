@@ -1,7 +1,7 @@
-"""What Cursor keeps in files, read for its pages: plugins, rules, skills, subagents, hooks and permissions, and the
-two settings files of its command-line agent.
+"""What cursor-agent, the program Grok Build was before, keeps in files, read for its pages: plugins, rules, skills,
+subagents, hooks and permissions, and its two settings files.
 
-Its ACP has methods for chats only, and its program no command that lists these. Where each kind of file is, is in
+Its ACP has methods for chats only, and its program no command that lists these (Grok Build's has: grok_files.py). Where each kind of file is, is in
 pages.json; the documents that say so are named in each page's description (world/homes/cursor/). Links are not followed:
 a file that points elsewhere is somebody else's. Nothing here writes, but ``settings_update``.
 """
@@ -17,7 +17,7 @@ import yaml
 
 from fire_engine.acp_pages import row
 from fire_engine.desktop_platform import for_system
-from fire_engine.settings_files import Document, SettingsFiles, SettingsScope, _fail, declared_fields
+from fire_engine.settings_files import Document, SettingsFiles, SettingsScope, _fail, fields_of
 
 LIMIT = 512 * 1024
 FRONT = re.compile(r"\A\ufeff?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
@@ -26,6 +26,9 @@ NOT_LOOKED_IN = {"node_modules", ".git"}
 PERMISSIONS = ("mcpAllowlist", "terminalAllowlist", "autoRun.allow_instructions", "autoRun.block_instructions")
 #: The two lists of permissions a project's own cli.json holds, and nothing else.
 RULES = ("permissions.allow", "permissions.deny")
+#: The settings page of each program (settings.json); this one's are in its two files.
+GROUPS = json.loads(Path(__file__).with_name("settings.json").read_text(encoding="utf-8"))
+SETTINGS = GROUPS["cursor-agent"]
 
 
 def text_of(path: Path) -> str | None:
@@ -225,7 +228,7 @@ def permission_rows(home: Path, folder: Path | None) -> list[dict]:
 
 def settings_files(home: Path, folder: Path | None) -> list[SettingsFiles]:
     """The user's cli-config.json, and the cli.json of the project looked at, which holds permissions only."""
-    fields = declared_fields("cursor")
+    fields = fields_of(SETTINGS)
     files = [SettingsFiles("cursor", fields, (SettingsScope("user", "User", config_folder(home) / "cli-config.json"),))]
     if folder is not None and folder != home:
         path = folder / ".cursor/cli.json"

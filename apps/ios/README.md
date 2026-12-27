@@ -7,6 +7,7 @@ set up ([below](#optional-remote-connection)). No account, no third-party softwa
   `engine/fire_engine/phone_door.py`). It trusts the Mac by its key alone: the TLS leaf's SubjectPublicKeyInfo must hash
   to the QR's `fp`. No certificate authority or profile is involved. It redeems the single-use ticket (at the QR's
   address, else through the QR's relay) and keeps the pairing in the Keychain (this device only, never backed up).
+  Deleting the app ends it: the first start after an install forgets what is left there (`Vault.launched`). An update keeps it.
 - **One identity.** The Mac is its key; the phone is its device token. The QR's `h:p` is only a label: it names the
   page's origin (`https://<h>:<p>/`, its cookies and storage) and never changes, wherever the Mac is now.
 - **Fire.** The page loads in a WKWebView pinned to the same key, so Fire's own microphone, playback, SSE and `/api/ws`
@@ -64,13 +65,20 @@ cd apps/ios && xcodegen          # after changing project.yml; FirePhone.xcodepr
 xcodebuild -project FirePhone.xcodeproj -scheme FirePhone -destination 'platform=iOS Simulator,name=<sim>' \
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test
 xcrun simctl launch <sim> com.dearsaintelmo.fire.phone -silent      # -probe also logs secure context + /api/ws
-# Simulator builds only: -offline stands in for a phone with no network; -map <label>=<address> dials a scratch door
+# Simulator builds only: -offline stands in for a phone with no network; -no-keys for an iPad without a keyboard; -map <label>=<address> dials a scratch door
 # on loopback for a private label (loopback labels skip the proxy, see above). Reach logs "FirePhone reach: …".
 xcrun simctl openurl <sim> 'firephone://pair?v=1&h=...'             # pairs without a camera
 ```
 
 The Simulator plays and records through the Mac's own audio devices. In Simulator builds, `-silent` mutes the page's
 audio and blocks its microphone, so a proof run makes no sound and never opens the Mac's mic.
+
+**By finger.** `scripts/finger.sh <sim udid>` uses the paired app with a real finger (`finger/`): a name opened by a
+double tap or from its menu brings the keyboard, a held finger opens the menu a right-click opens, and moving on closes
+it. Run it, on an iPhone and an iPad Simulator, for every change to what a finger opens, holds or drags. A Simulator
+booted by `simctl` has a hardware keyboard attached, and then no field shows the on-screen one: a field that takes the
+cursor too late for iOS looks right there and is dead on an iPhone. The script detaches it; for a look by hand, do that
+first (Simulator, I/O › Keyboard). A browser's touch emulation shows neither.
 
 ## Install on an iPhone (Xcode, once)
 
@@ -91,6 +99,18 @@ audio and blocks its microphone, so a proof run makes no sound and never opens t
    microphone the first time you talk to Fire.
 
 A Development build installed this way runs until its profile expires. If the iPhone stops opening Fire, run it from Xcode again.
+
+## Two kinds of build
+
+One setting, `FIRE_STORE_BUILD` in `project.yml`, and it covers one thing: the app's own updates.
+
+| | `NO`, every build unless said otherwise | `YES`, for the App Store |
+|---|---|---|
+| Updates of its own (`Updates.swift`, the question, the line over the page, `FireUpdatesManifest`) | in it | not in it |
+
+Give it on the command line (`xcodebuild … FIRE_STORE_BUILD=YES`); it is `FIRE_STORE` in Swift and in `Info.plist`. The
+listening test with its log and the web inspector are in debug builds only, of either kind. `StoreBuildTests` reads the
+app as it was built; to run it on a release build, add `-configuration Release ENABLE_TESTABILITY=YES`.
 
 ## Fire's page on the iPad
 
@@ -151,9 +171,11 @@ A Mac's window never matches, at any width.
 - **Closing the keyboard.** There is no system bar with arrows and a checkmark over it, on the iPhone or the iPad
   (`PageView`). On the phone a finger down the chat closes it, once it has gone 16 points, and so does a tap on the chat.
   A tap on a link or a button, and selected text, keep their own meaning.
-- **The app's own message box** (a test, off by default). Settings → Daily use → Message box on the phone or iPad chooses it and
-  goes back at once; the draft stays. The app then draws the field, Send, +, the three speaking modes, the model and
-  voice line, Stop and the orb (`BoxDock.swift`, `BoxControls.swift`, `BoxPickers.swift`); the page keeps the draft, its
+- **The app's own message box** (on by default). Settings → Daily use → Message box on the phone or iPad turns it off, and
+  goes back at once; the draft stays. The app then draws the field, Send, +, the speaking modes and the permission
+  (one circle each, a tap or a hold opens the choices in the system's menu; `BoxFold.swift`), how much of the context is
+  used (the folded box's own meter, under the words), the model and voice line, Stop and the orb (`BoxDock.swift`,
+  `BoxControls.swift`, `BoxPickers.swift`); the page keeps the draft, its
   chat, the voice, the sending and the lists (`packages/composer-voice/src/native-box/`). Both hold the words and tell each
   other only what changed (`TextChange.swift`, `words-link.ts`; one set of cases tests both), so two changes at once both
   stay. The box shows only after both sides have said they know it: an older page or an older app keeps the page's box.
@@ -169,7 +191,9 @@ A Mac's window never matches, at any width.
   While the box is in sight a thread sees that the app answers: after 2 seconds of silence the note is up again, after 5
   the app ends itself, so the phone has a report of where it stood (`BoxWatch`; `-stuck` tries it in the Simulator).
   The pasteboard is another process and may never answer, so nothing in the field asks it on the main thread. UIKit does
-  by itself, to see whether stickers fit, each time a text view takes the keyboard: `BoxField` answers that with no.
+  by itself, to see whether stickers fit, each time a text view of any app takes the keyboard. `BoxField` keeps it from
+  asking twice and says it takes no picture, so there are no stickers; the one time left is iOS's own, and `BoxWatch` is
+  there for it.
 - **The same box on the iPad.** It stands in the pane the user is in. The page says where that pane is, how wide it is and
   how wide the chat's words are (`place`), and the app keeps the box inside: laid out as on the phone up to 480 points,
   wider with the names written out, never wider than the words. A pane under 320 points keeps the page's box
@@ -179,6 +203,8 @@ A Mac's window never matches, at any width.
   own movement (`PageBox`). While a hold lasts, another finger changes no pane. With a real keyboard the page names the
   keys that are Fire's and the app passes those on (`BoxKeys.swift`, `app-keys.ts`); Shift and Return is a new line. The
   iPad's app answers only a page that says it knows panes: with an older Fire on the computer, the page's box stays.
+- **Shortcuts on the page.** An iPhone shows none; an iPad shows them while a real keyboard is attached, which the app says
+  (`Keys.swift`). The page decides it in one place (`packages/ui/src/client-platform.ts`, `keysAtHand`).
 
 Still listed: on touch, the chat row's close button doesn't show (close a chat from its tab's ×).
 

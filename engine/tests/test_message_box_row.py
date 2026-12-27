@@ -43,18 +43,19 @@ def lost(state: dict, options: dict) -> list[str]:
     return out
 
 
-@pytest.mark.parametrize("app", every_connection.apps())
-def test_every_app_fills_its_row_or_says_why_not(root, app, monkeypatch):  # noqa: F811
+@pytest.mark.parametrize("played", every_connection.programs())
+def test_every_app_fills_its_row_or_says_why_not(root, played, monkeypatch):  # noqa: F811
+    app = every_connection.home_of(played)
     monkeypatch.setenv("FIRE_ACP_TRY", "all")
-    if not_played := every_connection.features(app)["messageBox"].get("notPlayed"):
+    if not_played := every_connection.features(played)["messageBox"].get("notPlayed"):
         with pytest.raises(LookupError):  # with a stand-in, the reason goes and the row is checked
-            every_connection.install(app, root / "app", root)
+            every_connection.install(played, root / "app", root)
         pytest.skip(f"{app}: {not_played}")
     work = root / "work"
     (work / "notes").mkdir(parents=True)
     for name in NOTES:
         (work / "notes" / name).write_text("")
-    program, env = every_connection.install(app, root / "app", work)
+    program, env = every_connection.install(played, root / "app", work)
     found, seen = [], {}
 
     async def session(chat, script):
@@ -77,7 +78,7 @@ def test_every_app_fills_its_row_or_says_why_not(root, app, monkeypatch):  # noq
                 async def settled():
                     _, state = await chats._chat_state(home, "ahp-session:/" + chat.partition("~")[2])
                     options = await chats.chat_options(chat)
-                    return options, [*every_connection.wrong(app, moment, filled(options)), *(f"{app}, {moment}: {what}" for what in lost(state, options))]
+                    return options, [*every_connection.wrong(played, moment, filled(options)), *(f"{app}, {moment}: {what}" for what in lost(state, options))]
                 for _ in range(30):  # an app may say it a moment later
                     options, bad = await settled()
                     if not bad:

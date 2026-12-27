@@ -24,7 +24,7 @@ const check = (name, ok, detail = '') => {
 const browser = await launchTestBrowser(chromium, { headless: true });
 
 /** Setup open on one machine, its sizes in; `asked` is every write the page has made since. */
-async function setup(base, colorScheme = 'light', viewport = { width: 1440, height: 900 }) {
+async function setup(base, colorScheme = 'light', viewport = { width: 1440, height: 900 }, before = async () => {}) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 2, colorScheme, permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await context.newPage();
   const asked = [];
@@ -32,6 +32,7 @@ async function setup(base, colorScheme = 'light', viewport = { width: 1440, heig
     const path = new URL(r.url()).pathname;
     if (r.method() !== 'GET' && /^\/api\/(homes|voice-boxes|first-run)/.test(path)) asked.push(path);
   });
+  await before(page);
   await page.goto(`${base}/?first-run`);
   const panel = page.getByRole('dialog', { name: 'Set up Fire', exact: true });
   await panel.locator('[data-voice-choice]').nth(1).waitFor({ timeout: 45_000 });
@@ -185,7 +186,7 @@ try {
     check(`two apps (${scheme}): each has its name and Connect`, /Claude Code Connect Codex Connect/.test(text), text);
     const apps = await at.panel.locator('[data-app]').evaluateAll((tiles) => tiles.map((tile) => tile.innerText.replace(/\s+/g, ' ').trim()));
     check(`two apps (${scheme}): then every other app the public Fire offers, with Get, and no other`,
-      apps.join(' | ') === 'Claude Code Connect | Codex Connect | Cursor Agent 590 MB Get | OpenCode 175 MB Get | Orca Get', apps.join(' | '));
+      apps.join(' | ') === 'Claude Code Connect | Codex Connect | Grok Build 329 MB Get | OpenCode 235 MB Get | Orca 714 MB Get', apps.join(' | '));
     check(`two apps (${scheme}): both voices with their sizes, one picked`, /Light .*(MB|GB) download .*Better .*(MB|GB) download/.test(text)
       && await at.panel.locator('[data-voice-choice][aria-checked="true"]').count() === 1);
     check(`two apps (${scheme}): the line and the button`, /^Set up Fire Already use an AI\? Paste this and it sets up Fire for you\. .*Or connect an app here Connecting adds Fire to that app’s settings and downloads the voice\. Claude Code .*Set up later$/i.test(text), text);
@@ -281,7 +282,7 @@ try {
     const at = await setup(none);
     const text = await at.text();
     check('none found: it says so, and lists the apps to get ', /No app found on this machine/.test(text)
-      && /Claude Code 370 MB Get Codex 450 MB Get Cursor Agent 590 MB Get OpenCode 175 MB Get Orca Get/.test(text), text);
+      && /Claude Code 370 MB Get Codex 450 MB Get Grok Build 329 MB Get OpenCode 235 MB Get Orca 714 MB Get/.test(text), text);
     await grid(at, 'none found');
     await at.shot('e-none-found');
     await at.close();
@@ -302,6 +303,28 @@ try {
   for (const width of [1024, 800, 390]) {
     const at = await setup(many, 'light', { width, height: 900 });
     await grid(at, `every app at ${width} px`, { 1024: 2, 800: 3, 390: 1 }[width]);
+    await at.close();
+  }
+  { // a connected app whose settings didn't take Fire's window tools (connection_setup.py, rows)
+    const note = 'Fire couldn’t add fire_window to Codex’s settings, so only chats started in Fire can use Fire’s window.';
+    const short = 'Only chats started in Fire can control it.';
+    const at = await setup(many, 'light', undefined, async (page) => {
+      const told = await (await fetch(`${many}/api/homes`)).json();
+      // The others without a line of their own: the tiles share one height, and a neighbour's reason may take a third line.
+      const homes = told.homes.map((home) => (home.id !== 'codex' ? { ...home, reason: '' }
+        : { ...home, state: 'connected', action: undefined, reason: '', note, noteShort: short, details: 'codex: said no' }));
+      await page.route('**/api/homes', (route) => route.fulfill({ json: { ...told, homes } }));
+      await page.route('**/api/homes/events*', (route) => route.abort());
+    });
+    const codex = at.panel.locator('[data-app="codex"]');
+    for (const width of [1440, 960, 900, 768, 600, 390]) {
+      await at.page.setViewportSize({ width, height: 900 }); await at.page.waitForTimeout(250);
+      const saw = await codex.evaluate((tile) => [tile.getBoundingClientRect().height, tile.querySelector('.fm-notice-line-text').textContent]);
+      check(`a connected app’s note at ${width} px: its short words, and no tile grows`, Math.round(saw[0]) === 68 && saw[1] === short, saw.join(' · '));
+    }
+    await codex.getByRole('button', { name: 'Copy error' }).click();
+    const copied = await at.page.evaluate(() => navigator.clipboard.readText());
+    check('its Copy takes the whole sentence and what the app said', copied === `${note}\n\ncodex: said no`, copied);
     await at.close();
   }
   {

@@ -832,6 +832,9 @@
   .fm-row-wrap:has(> .fm-row[data-bot-id]) .fm-ws-menu-item { min-height: var(--size-touch); }
   /* The Bots section's + and its menu, over the panel's edge too */
   .fm-ws-actions.fm-bots-add { z-index: 26; }
+  /* its open menu over the rows' "…" below it, which stand at the same height: the first bot's showed through the menu
+     and took the tap meant for the menu's row */
+  .fm-ws-actions.fm-bots-add[data-open] { z-index: 27; }
   .fm-bots-add > .fm-ws-action::before { content: ''; position: absolute; inset-block-start: 50%; inset-inline-start: 50%; width: var(--size-touch); height: var(--size-touch); transform: translate(-50%, -50%); }
   .fm-bots-add .fm-ws-menu-item { min-height: var(--size-touch); }
   /* New bot */

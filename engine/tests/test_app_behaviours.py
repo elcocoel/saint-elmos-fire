@@ -276,10 +276,11 @@ def test_a_yes_nobody_has_run_says_so(app):
     assert all(why.strip() for why in said["notPlayed"].values())
 
 
-@pytest.mark.parametrize("app", every_connection.apps())
-def test_every_app_has_fires_own_behaviours_or_says_why_not(root, app, monkeypatch):  # noqa: F811
+@pytest.mark.parametrize("played", every_connection.programs())
+def test_every_app_has_fires_own_behaviours_or_says_why_not(root, played, monkeypatch):  # noqa: F811
+    app = every_connection.home_of(played)
     monkeypatch.setenv("FIRE_ACP_TRY", "all")
-    if not_played := every_connection.features(app)["messageBox"].get("notPlayed"):
+    if not_played := every_connection.features(played)["messageBox"].get("notPlayed"):
         pytest.skip(f"{app}: {not_played}")
     work = root / "work"
     (work / "notes").mkdir(parents=True)
@@ -304,8 +305,8 @@ def test_every_app_has_fires_own_behaviours_or_says_why_not(root, app, monkeypat
 
     try:
         with made_up_model(work, root / "model.jsonl") as model:
-            seen = asyncio.run(asyncio.wait_for(scenario(*every_connection.install(app, root / "app", work, model)), 120))
+            seen = asyncio.run(asyncio.wait_for(scenario(*every_connection.install(played, root / "app", work, model)), 120))
     finally:
         real_acp_apps.close(root / "app")
     print(json.dumps(seen, indent=1))
-    assert every_connection.missing(app, seen) == []
+    assert every_connection.missing(played, seen) == []

@@ -48,6 +48,8 @@ test('an abort stays an AbortError (the page ignores its own cancels) and a time
 
 test('downloads: each action names itself; the engine\'s words and the not-here line are kept', async () => {
   await assert.rejects(startDownload('chatterbox', reply(500, 'oops')), /^RequestError: Starting the download \(POST \/api\/voice-boxes\/chatterbox\/download\): the engine answered 500 and gave no reason/);
+  assert.equal(await cancelDownload('chatterbox', reply(200, { id: 'chatterbox', cancelled: true })), true);
+  assert.equal(await cancelDownload('chatterbox', reply(200, { id: 'chatterbox', cancelled: false })), false, 'its check had passed: nothing stopped');
   await assert.rejects(cancelDownload('chatterbox', reply(409, { error: 'Nothing is downloading.' })), /Stopping the download: Nothing is downloading\./);
   await assert.rejects(removeBox('chatterbox', reply(400, { error: 'Confirm first.' })), /Removing the voice box: Confirm first\./);
   await assert.rejects(startDownload('chatterbox', reply(404, '')), (e: Error) => e.message === NOT_HERE);

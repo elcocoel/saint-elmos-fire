@@ -94,6 +94,7 @@ import { ChatVisuals } from './orca/components/native-chat/media/visuals/ChatVis
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { cutTurnIds, keptScrollTop } from './keep-place';
 import { agentMessageOfItem } from './orca/shared/agent-message-presentation';
+import { fileUriToFilesystemPath } from './orca/shared/native-chat-href-routing';
 import { workRunSegments } from './orca/shared/native-chat-tool-run';
 import { OrcaReasoningRow, OrcaTurnBar } from './orca/components/native-chat/OrcaTurnRows';
 import { OrcaImageOperationRow, OrcaToolRun } from './orca/components/native-chat/OrcaToolRun';
@@ -891,7 +892,7 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
 /** The local path of a `file://` URL, or undefined. */
 function fileUrlPath(url: string): string | undefined {
   try {
-    return decodeURIComponent(new URL(url).pathname) || undefined;
+    return fileUriToFilesystemPath(new URL(url)) || undefined;
   } catch {
     return undefined;
   }

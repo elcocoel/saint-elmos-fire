@@ -1,5 +1,5 @@
-"""Setup's Install button for a vendor CLI on Windows: the vendor's own install.ps1 runs with -File, and the
-default policy of Windows clients (Restricted, every scope Undefined) refuses every -File script. The fix lets this one
+"""Setup's Install button for a vendor CLI on Windows: the vendor's own install.ps1 runs as a file, and the
+default policy of Windows clients (Restricted, every scope Undefined) refuses every script file. The fix lets this one
 process run it under RemoteSigned only when no scope set a policy. These tests go through the real setup branch with an
 inert script served in place of the vendor's and a fake powershell.exe that applies PowerShell's documented precedence
 (about_Execution_Policies). No real installer is fetched or run."""
@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -22,7 +23,7 @@ from fire_engine.homes.supervisor import Homes
 
 INERT = {"ps1": b"Write-Output 'inert fake installer'\r\nexit 0\r\n", "sh": b"echo inert fake installer\nexit 0\n"}
 URLS = {"claude-code": "https://claude.ai/install.", "codex": "https://chatgpt.com/codex/install.",
-        "cursor": "https://cursor.com/install"}
+        "cursor": "https://x.ai/cli/unified/install."}
 # PowerShell 5.1's Get-ExecutionPolicy -List, in its order: Group Policy's two scopes first.
 SCOPES = ("MachinePolicy", "UserPolicy", "Process", "CurrentUser", "LocalMachine")
 UNSET = {scope: "Undefined" for scope in SCOPES}
@@ -71,13 +72,13 @@ class Machine:
                 return 0, "#< CLIXML\r\n", ""
             # PowerShell's own table, in its order, CRLF as on Windows.
             return 0, "".join(f"{scope}={value}\r\n" for scope, value in self.scopes.items()), ""
-        assert args[-2] == "-File" and len(args) in (4, 6)
+        assert args[-2] == "-Command" and len(args) in (4, 6)
+        path = Path(re.fullmatch(r"\$ProgressPreference = 'SilentlyContinue'; & '([^']+)'; if .*; exit 0", args[-1])[1])
         assert detached and env == {"NON_INTERACTIVE": "1"}
         cli_policy = args[args.index("-ExecutionPolicy") + 1] if "-ExecutionPolicy" in args else None
-        path = Path(args[-1])
         if self.effective(cli_policy) in ("Restricted", "AllSigned"):
             return 1, "", f"File {path} cannot be loaded because running scripts is disabled on this system."
-        # The file the vendor served, unchanged: the argv carries only its path, never its contents.
+        # The file the vendor served, unchanged: the command carries only its path, never its contents.
         assert path.name == "install.ps1" and path.read_bytes() == INERT["ps1"]
         self.ran.append(path.read_bytes())
         return 0, "inert fake installer\r\n", ""
@@ -134,6 +135,7 @@ def press_install(root, key):
 def windows(monkeypatch, machine):
     as_platform(monkeypatch, "win32")
     monkeypatch.setattr(connection_setup, "command", machine.command)
+    monkeypatch.setattr(connection_setup.needed, "here", lambda need: {})  # test_needed.py has it
     monkeypatch.setattr(connection_setup.urllib.request, "urlopen", serve(machine, "ps1"))
 
 
@@ -142,17 +144,18 @@ def test_default_windows_policy_runs_the_vendor_script_in_this_process_only(root
     machine = Machine()
     windows(monkeypatch, machine)
     assert press_install(root, key)[0] == "installing"  # no failure: the job finished and setup waits for the app
-    assert machine.urls == [URLS[key] + ("ps1" if key != "cursor" else "?win32=true")]
+    assert machine.urls == [URLS[key] + "ps1"]
     probe, run = machine.calls
     assert probe[:4] == ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand"]
-    assert run[:5] == ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "RemoteSigned", "-File"]
+    assert run[:5] == ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "RemoteSigned", "-Command"]
     assert machine.ran == [INERT["ps1"]]
 
 
 def test_without_the_fix_the_default_policy_refuses_the_script(root, monkeypatch):
-    """The bug as the fake models it: the old argv, -File alone, on a client where no scope is set."""
+    """The bug as the fake models it: the old argv, no policy named, on a client where no scope is set."""
     machine = Machine()
-    code, _, error = asyncio.run(machine.command("powershell.exe", "-NoProfile", "-File", str(root / "install.ps1"),
+    code, _, error = asyncio.run(machine.command("powershell.exe", "-NoProfile", "-Command",
+                                                 connection_setup.quiet_script(root / "install.ps1", []),
                                                  env={"NON_INTERACTIVE": "1"}, detached=True))
     assert code == 1 and "running scripts is disabled" in error
 
@@ -167,9 +170,9 @@ def test_without_the_fix_the_default_policy_refuses_the_script(root, monkeypatch
 def test_a_configured_restriction_is_kept(root, monkeypatch, scopes):
     machine = Machine(scopes)
     windows(monkeypatch, machine)
-    assert press_install(root, "claude-code") == ("install", "The installation didn’t finish.")
+    assert press_install(root, "claude-code") == ("retry-install", "The installer didn’t finish.")
     run = machine.calls[-1]
-    assert run == ["powershell.exe", "-NoProfile", "-File", run[-1]]
+    assert run == ["powershell.exe", "-NoProfile", "-Command", run[-1]]
     assert machine.ran == []
 
 
@@ -180,7 +183,7 @@ def test_a_configured_permission_runs_under_that_policy_unchanged(root, monkeypa
     windows(monkeypatch, machine)
     assert press_install(root, "codex")[0] == "installing"
     run = machine.calls[-1]
-    assert run == ["powershell.exe", "-NoProfile", "-File", run[-1]]
+    assert run == ["powershell.exe", "-NoProfile", "-Command", run[-1]]
     assert machine.ran == [INERT["ps1"]]
 
 
@@ -188,9 +191,9 @@ def test_a_configured_permission_runs_under_that_policy_unchanged(root, monkeypa
 def test_a_failed_probe_adds_nothing(root, monkeypatch, failure):
     machine = Machine(probe=failure)
     windows(monkeypatch, machine)
-    assert press_install(root, "claude-code") == ("install", "The installation didn’t finish.")
+    assert press_install(root, "claude-code") == ("retry-install", "The installer didn’t finish.")
     run = machine.calls[-1]
-    assert run == ["powershell.exe", "-NoProfile", "-File", run[-1]]
+    assert run == ["powershell.exe", "-NoProfile", "-Command", run[-1]]
     assert machine.ran == []
 
 

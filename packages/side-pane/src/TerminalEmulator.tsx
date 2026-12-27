@@ -1,3 +1,4 @@
+import { askedByFinger, fingerTap } from '@elmo/ui/finger-hold';
 import { middleClickPasteEnabled, readPrimarySelection, recordPrimarySelection } from '@elmo/ui/primary-selection';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { CaretDown, CaretUp, Copy, MagnifyingGlass, X } from '@phosphor-icons/react';
@@ -31,6 +32,7 @@ import { TERMINAL_OPEN_FILE_EVENT, type TerminalOpenFile } from './terminal-open
 import { invokeViewCommand } from './view-command';
 import { readField } from './list-with-details';
 import type { TerminalLive } from './terminal-tabs';
+import { fileUriToFilesystemPath } from '@elmo/transcript/orca/shared/native-chat-href-routing';
 import type { PopupMenuItem } from '@elmo/ui/PopupMenu';
 import { workspaceAgentChoices } from '@elmo/orca-client/chat-lifecycle-api';
 import {
@@ -83,7 +85,8 @@ function linkRange(first: number, cols: number, start: number, end: number): ILi
 function osc7Folder(data: string) {
   try {
     const url = new URL(data);
-    return url.protocol === 'file:' ? decodeURIComponent(url.pathname) : undefined;
+    url.hostname = ''; // the shell names its own machine here: the folder is on it, never a share
+    return fileUriToFilesystemPath(url) ?? undefined;
   } catch { return undefined; }
 }
 
@@ -701,7 +704,7 @@ export function TerminalEmulator({ home, handle, title, focused, hidden, findReq
     const menu = (event: MouseEvent) => {
       if (event.shiftKey) return;
       event.preventDefault();
-      if (prefs.rightClickPaste && !event.ctrlKey && ready && navigator.clipboard) {
+      if (prefs.rightClickPaste && !event.ctrlKey && !askedByFinger(event) && ready && navigator.clipboard) {
         pasteFromClipboard();
       } else {
         setLinkRequest(undefined);
@@ -774,6 +777,8 @@ export function TerminalEmulator({ home, handle, title, focused, hidden, findReq
     node.addEventListener('pointerenter', hover);
     node.addEventListener('auxclick', middle);
     node.addEventListener('contextmenu', menu);
+    // The screen keeps a finger's touches to scroll with, so no click comes of a tap: the tap gives it the keyboard.
+    const untap = fingerTap(node, () => term.focus());
     node.addEventListener('wheel', tuiWheel, { capture: true, passive: false });
     if (focused) term.focus();
     return () => {
@@ -794,6 +799,7 @@ export function TerminalEmulator({ home, handle, title, focused, hidden, findReq
       node.removeEventListener('pointerenter', hover);
       node.removeEventListener('auxclick', middle);
       node.removeEventListener('contextmenu', menu);
+      untap();
       node.removeEventListener('wheel', tuiWheel, true);
       term.element?.removeEventListener('copy', nativeCopy, { capture: true });
       linkProvider.dispose();
@@ -868,7 +874,7 @@ function TerminalLinkActions({ request, close }: { request: TerminalLinkActionRe
     : shortcut === 'primary' ? `${mac ? '⌘' : 'Ctrl'} Click` : null;
   const row = (action: TerminalLinkActionRequest['primary'], shortcut: 'primary' | 'alternate' | null) =>
     <button type="button" key={action.label} className="fm-overlay-item" role="menuitem" onClick={() => run(action)}>
-      <span className="fm-overlay-item-name">{action.label}</span>{keys(shortcut) && <kbd>{keys(shortcut)}</kbd>}
+      <span className="fm-overlay-item-name">{action.label}</span>{keys(shortcut) && <kbd data-key-hint="">{keys(shortcut)}</kbd>}
     </button>;
   return <div ref={box} className="fm-overlay fm-overlay--menu fm-popup-menu fm-terminal-link-actions" role="menu"
     aria-label={request.destination} data-terminal-link-action-popover="">

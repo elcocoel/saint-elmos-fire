@@ -4,15 +4,17 @@
 //   node updating_line_e2e.mjs <base>
 // In Chromium and WebKit, light and dark: before the click no line; the rail's update link pressed, the app's apply
 // never answers (the app is restarting): one line, in the window's centre, over everything, in Fire's tokens, with a
-// screenshot each (.gate/updating-line/); then an apply that fails: the line goes and the link says what went wrong.
+// screenshot each (.gate/updating-line/). What the Windows app keeps of it for the install (updating-screen.cjs), opened
+// alone with no engine, is the same picture, pixel for pixel, also in a small window. Then an apply that fails: the line goes and the link says what went wrong.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launchBrowser } from '../../../../tools/test-browser.mjs';
 
 const require = createRequire(new URL('../../../../package.json', import.meta.url));
 const { chromium, webkit } = require('playwright-core');
+const { copyScreen } = require('./apps/desktop/updating-screen.cjs');
 
 const base = process.argv[2] ?? 'http://127.0.0.1:8872';
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -105,6 +107,24 @@ for (const [name, type] of engines) {
       check(`${tag}: the hand-off, then the app's apply`, handoffs.length === 1 && seen.sent.at(-1) === 'update.apply',
         `${handoffs} ${seen.sent}`);
       await page.screenshot({ path: path.join(shots, `${name}-${mode}.png`) });
+      if (name === 'chromium') {  // what that app is made of
+        const kept = await page.evaluate(`(${copyScreen})()`);
+        const file = path.join(shots, `${name}-${mode}-kept.html`);
+        fs.writeFileSync(file, kept ?? '');
+        const alone = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: mode, offline: true });
+        const window_ = await alone.newPage();
+        await window_.goto(pathToFileURL(file).href);
+        await window_.evaluate(() => document.fonts.ready);
+        check(`${tag}: the window during a Windows install has its title and words`, await window_.title() === await page.title()
+          && await window_.locator('p').textContent() === seen.words);
+        for (const [size, viewport] of [['wide', { width: 1280, height: 800 }], ['small', { width: 480, height: 360 }]]) {
+          await page.setViewportSize(viewport);
+          await window_.setViewportSize(viewport);
+          const [shown, same] = [await page.screenshot(), await window_.screenshot({ path: path.join(shots, `${name}-${mode}-kept-${size}.png`) })];
+          check(`${tag}: and is the same picture, ${size}`, shown.equals(same));
+        }
+        await alone.close();
+      }
       check(`${tag}: no page error`, errors.length === 0, errors.join(' | '));
       await context.close();
     }

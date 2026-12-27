@@ -73,6 +73,11 @@ export function emitCss(layer: Layer, defaultThemeId: string): string {
    sizes, touch, and its glass and elevation painted in each theme's colours. Not wired into the app yet.
    Default at :root without attributes = '${defaultThemeId}' light, as Fire's file. */`,
     block(ANY, shared),
+    // What the browser draws itself, its scroll bars first, is light or dark with the theme. By mode, not by theme, so a
+    // theme the user made before this has it too.
+    block([BARE_ROOT, "[data-constellation-mode='light']"], ['  color-scheme: light;']),
+    block(["[data-constellation-mode='dark']"], ['  color-scheme: dark;']),
+    block(["[data-constellation-mode='system']"], ['  color-scheme: light dark;']),
     `@media (prefers-reduced-motion: reduce) {\n${block(ANY, declarations(layer.reduced), '  ')}\n}`,
   ];
 

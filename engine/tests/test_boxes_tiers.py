@@ -5,6 +5,7 @@ needs, small, medium (Chatterbox), the full chooser's others, large. Never all t
 
 from __future__ import annotations
 
+import threading
 import time
 
 import pytest
@@ -316,3 +317,27 @@ def test_a_box_another_installed_box_needs_stays(lay, boxes):
     mgr.start("kitten")
     with pytest.raises(ValueError, match="downloading"):
         mgr.remove("kitten")
+
+
+def test_two_requests_marking_the_first_launch_at_once_both_succeed(lay, monkeypatch):
+    """Setup's first two chooser calls each find a box here and mark it: neither takes the other's half-written file."""
+    both, real, errors = threading.Barrier(2, timeout=5), tiers.desktop_platform.replace, []
+
+    def replace(source, target):
+        both.wait()  # each has written its file, and neither has moved it yet
+        real(source, target)
+
+    def write():
+        try:
+            tiers.write(lay, {"state": "skipped"})
+        except OSError as err:
+            errors.append(err)
+
+    monkeypatch.setattr(tiers.desktop_platform, "replace", replace)
+    threads = [threading.Thread(target=write) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(10)
+    assert errors == [] and tiers.read(lay) == {"state": "skipped"}
+    assert [path.name for path in lay.receipts.glob(tiers.MARKER + "*")] == [tiers.MARKER], "no file left behind"

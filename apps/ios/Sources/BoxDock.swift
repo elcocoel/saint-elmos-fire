@@ -7,6 +7,9 @@ final class BoxDock: UIView, UITextViewDelegate {
         static let side: CGFloat = 12, gap: CGFloat = 8
         /// A finger's size: every button is at least this.
         static let round: CGFloat = 44
+        /// The row of the words, with one line in them. The context's meter is at its foot, with a step of room under it, and the
+        /// line stands in the middle of what is left over the meter.
+        static let row = round + FireLook.Row.more, foot = FireLook.Meter.height + FireLook.Row.more
         static let orb = FireLook.Wheel.size, send = FireLook.Send.size
         /// Fire's wheel, a little smaller here than the page draws it, for the voice bay's left column beside it.
         static let scale: CGFloat = 88 / orb, wheel = orb * scale
@@ -41,7 +44,9 @@ final class BoxDock: UIView, UITextViewDelegate {
     private var writing = false
     private var turned: Bool?
 
-    private let modes = BoxModes()
+    private let modes = BoxFold(id: "box.mode", face: .init(icon: .mic))
+    private let permission = BoxFold(id: "box.permission", face: .init(icon: .settings))
+    private let meter = BoxMeter()
     private let names = BoxNames()
     private let stop = BoxStop()
     private let stopPlate = BoxPlate(corner: FireLook.Stop.height / 2)
@@ -50,7 +55,7 @@ final class BoxDock: UIView, UITextViewDelegate {
     private let ground = BoxFade()
     private let plus = UIButton(type: .system)
     private let plusPlate = BoxPlate(answers: true)
-    private let box = BoxPlate()
+    private let box = BoxPlate(corner: Size.row / 2)
     private let orbPlate = BoxPlate(corner: FireLook.Wheel.size / 2)
     private let field = BoxField()
     /// What the words are seen through: in the box's own edges, and while they scroll never past the last whole line.
@@ -69,15 +74,17 @@ final class BoxDock: UIView, UITextViewDelegate {
         tall.isActive = true
         addSubview(ground)
         addSubview(group)
-        for view in [modes, stopPlate, names, strip, plusPlate, box, orbPlate] { group.contentView.addSubview(view) }
+        for view in [modes, permission, stopPlate, names, strip, plusPlate, box, orbPlate] { group.contentView.addSubview(view) }
         plusPlate.contentView.addSubview(plus)
         words.addSubview(field)
-        for view in [words, hint, wave, send] { box.contentView.addSubview(view) }
+        for view in [words, hint, wave, meter, send] { box.contentView.addSubview(view) }
         // The wave's line is the box's too: a tap there is one on the words.
         box.contentView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(write(from:))))
         for view in [stop, orb, aside] { addSubview(view) }
         aside.press = { [weak self] in self?.bridge?.press($0) }
         modes.choose = { [weak self] in self?.bridge?.mode($0) }
+        permission.choose = { [weak self] in self?.bridge?.permission($0) }
+        permission.opens = { [weak self] in self?.bridge?.permission(nil) }
         names.press = { [weak self] in self?.bridge?.press($0) }
         stop.addAction(UIAction { [weak self] _ in self?.bridge?.press("stop") }, for: .touchUpInside)
         send.addAction(UIAction { [weak self] _ in self?.bridge?.send() }, for: .touchUpInside)
@@ -266,7 +273,7 @@ final class BoxDock: UIView, UITextViewDelegate {
         boxHigh = boxHeight(width)
         let long = wordsHeight(width) > boxHigh - line + 1
         if field.isScrollEnabled != long { field.isScrollEnabled = long }
-        words.whole = long ? field.textContainerInset.top : 0
+        words.whole = long ? field.textContainerInset : .zero
         let room = namesRoom(width).width
         let moves = moves && laidWidth == width
         if moves, room != names.room { names.fades() }
@@ -306,7 +313,7 @@ final class BoxDock: UIView, UITextViewDelegate {
     private var stopStands = false
     private var letsGo = false
 
-    private var boxHigh = Size.round
+    private var boxHigh = Size.row
     /// Never higher than it asks for, whatever lays it out.
     private lazy var tall = heightAnchor.constraint(equalToConstant: 0)
 
@@ -334,7 +341,8 @@ final class BoxDock: UIView, UITextViewDelegate {
     private var holding: Bool { !strip.isHidden }
 
     private func showState() {
-        modes.modes = state.modes
+        showFolds()
+        meter.said = state.context
         stop.isEnabled = state.stop?.on ?? false
         showStop()
         names.set(model: state.model, voice: state.voice, quiet: state.quiet)
@@ -350,6 +358,18 @@ final class BoxDock: UIView, UITextViewDelegate {
         grow()
     }
 
+    /// The speaking modes and the permission, each under one circle with the chosen one's icon.
+    private func showFolds() {
+        let mode = state.modes.first(where: \.chosen)
+        modes.set(.init(icon: .mode(mode?.id ?? state.orb.mode), lit: mode != nil, name: "Voice mode", value: mode?.name ?? ""),
+                  state.modes.map { .init(id: $0.id, name: $0.name, icon: .mode($0.id), chosen: $0.chosen, on: $0.on) })
+        let said = state.permission, ink = { (mode: String) in mode == "full-access" ? FireLook.Permission.full : FireLook.Permission.ink }
+        // Only Fire's four have icons in its list; another app's choices are its own words.
+        permission.set(.init(icon: .permission(said?.mode ?? ""), ink: ink(said?.mode ?? ""), name: said?.name ?? "Permissions"),
+                       (said?.choices ?? []).map { .init(id: $0.id, name: $0.name, icon: $0.mode.isEmpty ? nil : .permission($0.mode), chosen: $0.chosen, on: $0.on,
+                                                         ink: $0.mode == "full-access" ? FireLook.Permission.full : nil) })
+    }
+
     /// Spaces and empty lines are no message, to the page as here: a kept draft of nothing else would hide the hint and the
     /// voice's picture, and show a Send that sends nothing.
     private var blank: Bool { text.allSatisfy(\.isWhitespace) }
@@ -357,7 +377,7 @@ final class BoxDock: UIView, UITextViewDelegate {
     /// Fire listens, and goes on until it is told otherwise: an open microphone, or dictation.
     private var listens: Bool { ["conversation", "dictation"].contains(state.orb.mode) && state.orb.state == "listening" }
     /// While it listens the wave is always there: in an empty box all of it, and under words a line of its own, with Send.
-    private var line: CGFloat { listens && !blank ? Size.round - 2 : 0 }
+    private var line: CGFloat { listens && !blank ? (Size.row + Size.send) / 2 - 2 : 0 }
 
     private func showWords() {
         let empty = blank
@@ -374,13 +394,13 @@ final class BoxDock: UIView, UITextViewDelegate {
         overrideUserInterfaceStyle = look.dark ? .dark : .light
         if turned != look.dark {
             turned = look.dark
-            for plate in [modes, stopPlate, names, strip, plusPlate, box, orbPlate] { plate.turn(overrideUserInterfaceStyle) }
+            for plate in [modes, permission, stopPlate, names, strip, plusPlate, box, orbPlate] { plate.turn(overrideUserInterfaceStyle) }
             // The pieces are drawn by their group, and it too keeps the look it had.
             group.effect = nil
             group.effect = BoxPlate.together()
         }
         ground.colour = look.chat
-        for view in [modes, names, stop, strip, orb, wave, aside] as [BoxPainted] { view.paint(look) }
+        for view in [modes, permission, names, stop, strip, orb, wave, aside, meter] as [BoxPainted] { view.paint(look) }
         plus.tintColor = look.ink
         field.paint(look)
         field.tintColor = look.lit
@@ -426,7 +446,7 @@ final class BoxDock: UIView, UITextViewDelegate {
         strip.reached = false
         strip.isHidden = !on
         orbPlate.isHidden = !orb.lit
-        for view in [modes, names] { view.isHidden = on }
+        for view in [modes, permission, names] { view.isHidden = on }
         showStop()
         showWords()
         setNeedsLayout()
@@ -444,7 +464,7 @@ final class BoxDock: UIView, UITextViewDelegate {
     }
 
     /// What the words leave at the field's end for Send.
-    private var end: CGFloat { send.isHidden || line > 0 ? 0 : Size.round }
+    private var end: CGFloat { send.isHidden || line > 0 ? 0 : Size.row }
 
     private var inset: UIEdgeInsets {
         if let pane {
@@ -461,25 +481,28 @@ final class BoxDock: UIView, UITextViewDelegate {
 
     private func boxHeight(_ width: CGFloat) -> CGFloat {
         let edges = field.textContainerInset.top + field.textContainerInset.bottom
-        return min(max(Size.round, ceil(wordsHeight(width))), field.high * Size.lines + edges) + line
+        return min(max(Size.row, ceil(wordsHeight(width))), field.high * Size.lines + edges) + line
     }
+
+    /// Where the names begin: after the modes' circle and the permission's.
+    private var start: CGFloat { inset.left + Size.side + 2 * (Size.round + Size.gap) }
 
     /// Fire's long Stop where the names keep their whole width beside it; the round one where they don't.
     private func stopWidth(_ width: CGFloat) -> CGFloat {
-        let long = stop.fullWidth, start = inset.left + Size.side + modes.width + Size.gap
+        let long = stop.fullWidth
         return width - inset.right - column(width) - Size.gap - long - start >= names.whole ? long : Size.round
     }
 
-    /// Between the modes and Stop, or the wheel's column while there is no Stop.
+    /// Between the circles and Stop, or the wheel's column while there is no Stop.
     private func namesRoom(_ width: CGFloat) -> (x: CGFloat, width: CGFloat) {
-        let start = inset.left + Size.side + modes.width + Size.gap
         let room = max(0, width - inset.right - column(width) - (state.stop == nil ? 0 : Size.gap + stopWidth(width)) - start)
-        return (start, pane != nil && width > Size.phone ? min(room, names.whole) : room)
+        // Beside Stop on the narrowest there may be less than a finger's width left: then the names are away until it goes.
+        return (start, room < Size.round ? 0 : pane != nil && width > Size.phone ? min(room, names.whole) : room)
     }
 
     /// How high the box is at this width: the page leaves it this much room.
     func wantedHeight(width: CGFloat) -> CGFloat {
-        Size.clear + max(Size.wheel, Size.round + Size.gap + (width > 0 ? boxHeight(width) : Size.round)) + Size.clear
+        Size.clear + max(Size.wheel, Size.round + Size.gap + (width > 0 ? boxHeight(width) : Size.row)) + Size.clear
     }
 
     private var laidWidth: CGFloat = 0
@@ -497,7 +520,8 @@ final class BoxDock: UIView, UITextViewDelegate {
         ground.frame = CGRect(x: 0, y: -BoxFade.over, width: bounds.width, height: bounds.height + BoxFade.over)
 
         let height = boxHigh, upper = foot - height - Size.gap - Size.round
-        modes.frame = CGRect(x: left, y: upper, width: modes.width, height: Size.round)
+        modes.frame = CGRect(x: left, y: upper, width: Size.round, height: Size.round)
+        permission.frame = modes.frame.offsetBy(dx: Size.round + Size.gap, dy: 0)
         strip.frame = CGRect(x: left, y: upper, width: right - left, height: Size.round)
         let room = namesRoom(bounds.width)
         names.frame = CGRect(x: room.x, y: upper, width: room.width, height: Size.round)
@@ -505,23 +529,26 @@ final class BoxDock: UIView, UITextViewDelegate {
         let wheel = bounds.width - inset.right - Size.column
         // Fire's wheel as it is, drawn smaller: in the middle of the rows' height, against the clear at the right.
         orb.bounds = CGRect(x: 0, y: 0, width: Size.orb, height: Size.orb)
-        orb.center = CGPoint(x: wheel + Size.clear + Size.wheel / 2, y: foot - (Size.round + Size.gap + Size.round) / 2)
+        orb.center = CGPoint(x: wheel + Size.clear + Size.wheel / 2, y: foot - (Size.round + Size.gap + Size.row) / 2)
         orb.transform = CGAffineTransform(scaleX: Size.scale, y: Size.scale)
         orbPlate.frame = orb.frame
         // The column stands in the middle between the rows' end and the wheel's disc, and level with the wheel.
         let disc = orb.frame.minX + (Size.orb - FireLook.Wheel.face) / 2 * Size.scale, middle = (right + disc) / 2
-        let rest = Size.round + Size.gap + Size.round + 2 * Size.clear  // the box's height at rest: a third of it for each
+        let rest = Size.round + Size.gap + Size.row + 2 * Size.clear  // the box's height at rest: a third of it for each
         // In a phone's layout it is nearer the wheel, and answers less far to that side: the wheel keeps its own.
         aside.trim = (Size.aside - asideRoom(bounds.width)) / 2
         aside.frame = CGRect(x: middle - Size.round / 2, y: orb.center.y - rest / 2, width: Size.round - aside.trim, height: rest)
-        plusPlate.frame = CGRect(x: left, y: foot - Size.round, width: Size.round, height: Size.round)
+        plusPlate.frame = CGRect(x: left, y: foot - (Size.row + Size.round) / 2, width: Size.round, height: Size.round)
         plus.frame = plusPlate.bounds
         box.frame = CGRect(x: plusPlate.frame.maxX + Size.gap, y: foot - height, width: boxWidth(bounds.width), height: height)
 
-        let wide = box.frame.width, edge = (Size.round - Size.send) / 2
+        let wide = box.frame.width, edge = (Size.row - Size.send) / 2
         words.frame = CGRect(x: 0, y: 0, width: wide - end, height: height - self.line)
         field.frame = words.bounds
         send.frame = CGRect(x: wide - Size.send - edge, y: height - Size.send - edge, width: Size.send, height: Size.send)
+        // At the box's middle, as in Fire's folded box: Send is clear of it.
+        let meters = CGSize(width: FireLook.Meter.width, height: FireLook.Meter.height)
+        meter.frame = CGRect(x: (wide - meters.width) / 2, y: height - Size.foot, width: meters.width, height: meters.height)
         let stopWide = stopWidth(bounds.width)
         stop.square = stopWide == Size.round
         stop.frame = CGRect(x: right - stopWide, y: upper, width: stopWide, height: Size.round)
@@ -529,9 +556,9 @@ final class BoxDock: UIView, UITextViewDelegate {
         stopPlate.frame = stop.frame.insetBy(dx: stop.square ? spare : 0, dy: spare)
 
         let side = field.textContainerInset.left + field.textContainer.lineFragmentPadding
-        let free = wide - side - (send.isHidden ? side : Size.round)
-        hint.frame = CGRect(x: side, y: height - Size.round, width: free, height: Size.round)
-        wave.frame = CGRect(x: 0, y: height - Size.round, width: 0, height: Size.round)
+        let free = wide - side - (send.isHidden ? side : Size.row)
+        hint.frame = CGRect(x: side, y: height - Size.row, width: free, height: Size.row - Size.foot)
+        wave.frame = CGRect(x: 0, y: height - Size.row, width: 0, height: Size.row - Size.foot)
         if listens {
             // In the middle of an empty box; beside Send it begins where the words do.
             let room = send.isHidden ? wide - 2 * Size.gap : send.frame.minX - 2 * Size.gap, full = min(FireLook.Wave.width, room)
@@ -551,7 +578,7 @@ final class BoxDock: UIView, UITextViewDelegate {
     /// system's, is not in the way: there the page has it.
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard !isHidden, isUserInteractionEnabled, alpha > 0.01 else { return nil }
-        for piece in [aside, orb, stop, box, plusPlate, names, modes] as [UIView] {
+        for piece in [aside, orb, stop, box, plusPlate, names, permission, modes] as [UIView] {
             guard let hit = piece.hitTest(piece.convert(point, from: self), with: event) else { continue }
             if event?.type == .touches { touchedSoon() }
             return hit
@@ -583,7 +610,9 @@ final class BoxField: UITextView {
         super.init(frame: .zero, textContainer: nil)
         backgroundColor = .clear
         isScrollEnabled = false
-        textContainerInset = UIEdgeInsets(top: 10.5, left: 11, bottom: 11.5, right: 7)  // a line has its spare room over the letters: they stand in the middle
+        // As much over a line as between it and the meter. A line has its spare room over the letters: they stand in the middle.
+        let over = (BoxDock.Size.row - BoxDock.Size.foot - high) / 2 - 0.5
+        textContainerInset = UIEdgeInsets(top: over, left: 11, bottom: BoxDock.Size.row - high - over, right: 7)
         // The keyboard's grey guesses would stand in the message until taken; the words in it are only the user's.
         inlinePredictionType = .no
         allowsEditingTextAttributes = false
@@ -730,8 +759,14 @@ final class BoxField: UITextView {
         set {}
     }
 
-    /// The same question, as the keyboard also asks it without the one above. UIKit's own name for it.
-    @objc(_supportsImagePaste) func takesPictures() -> Bool { false }
+    // The keyboard also asks it without the one above: would this field take a picture that is pasted? If so the emoji
+    // keyboard has stickers.
+    // UIKit puts a picture on the pasteboard and asks who takes a paste, from nobody in particular: not this field. A paste
+    // of the user's has a sender. That UIKit goes to the pasteboard for it is its own doing, as in any app, and nothing
+    // public stops it: BoxWatch is there for a pasteboard that never answers.
+    override func target(forAction action: Selector, withSender sender: Any?) -> Any? {
+        action == #selector(paste(_:)) && sender == nil ? nil : super.target(forAction: action, withSender: sender)
+    }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         switch action {
@@ -774,7 +809,7 @@ final class BoxField: UITextView {
 final class BoxPage: UIView {
     private let edge = CAGradientLayer()
     /// How far in the edges are; 0 while all of the words are there.
-    var whole: CGFloat = 0 { didSet { if whole != oldValue { layer.mask = whole > 0 ? edge : nil; setNeedsLayout() } } }
+    var whole = UIEdgeInsets.zero { didSet { if whole != oldValue { layer.mask = whole != .zero ? edge : nil; setNeedsLayout() } } }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -786,13 +821,13 @@ final class BoxPage: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard whole > 0, bounds.height > 2 * whole else { return }
+        guard whole != .zero, bounds.height > whole.top + whole.bottom else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         edge.frame = bounds
         // Where nothing is written: over the first line's letters, and under the last line.
         let high = bounds.height
-        edge.locations = [0, whole, whole + 2, high - whole, high - whole + 3, high].map { NSNumber(value: Double($0 / high)) }
+        edge.locations = [0, whole.top, whole.top + 2, high - whole.bottom, high - whole.bottom + 3, high].map { NSNumber(value: Double($0 / high)) }
         CATransaction.commit()
     }
 }

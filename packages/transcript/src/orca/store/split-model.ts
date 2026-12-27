@@ -34,6 +34,9 @@
 //      when its last tab closes (the floor draws it as Fire's empty floor: emptyFloor). What stays Fire's is marked
 //      "Fire on top" where it runs: a file or terminal never takes focus, a pinned file stays pinned where it lands, a file
 //      opened with nothing open fills the empty group, and a chat dragged in from the side panel's rows (no Orca tab yet).
+//   9. A phone shows one pane, the focused one (side-pane's shell.css), so it has no beside: a file opens in that pane
+//      (openFileInView), and a view of it in a pane out of sight comes over. Before, a file link's file opened in a pane
+//      a phone never shows, and the tap showed nothing. Focus stays, as with every file.
 import type { TabGroup, TabGroupLayoutNode } from '../shared/tab-types'
 import {
   buildSplitNode,
@@ -277,6 +280,16 @@ export function openFileInPane(state: SplitState, tabId: string, groupId: string
   return { ...state, groups: { ...state.groups, [target]: next } }
 }
 
+/** Where a file opens when one pane is all there is to see (a phone): in the focused pane, in front. A view of it in
+ *  another pane, which is out of sight there, comes over; with no pane in focus it opens as ever. Focus stays. */
+export function openFileInView(state: SplitState, tabId: string): SplitState {
+  const view = state.focusedGroupId
+  if (!view || !state.groups[view]) return openFileBeside(state, tabId)
+  const from = groupOfTab(state, tabId)
+  const base = from && from !== view ? { ...closeTab(state, tabId), focusedGroupId: view } : state
+  return openFileInPane(base, tabId, view)
+}
+
 /**
  * A terminal as a tab (Orca's tab.newTerminal: a new tab in the active group): in `groupId` when that pane is there, else
  * the focused pane, else the first; with no panes it is the first pane. A terminal already open anywhere is shown where it
@@ -355,9 +368,10 @@ export function openFileBeside(state: SplitState, tabId: string, sourceGroupId?:
 }
 
 /** A previously saved tab without a preview marker is a permanent tab. */
-export function openPreview(state: SplitState, tabId: string, from?: string | null, inPane = false): SplitState {
+export function openPreview(state: SplitState, tabId: string, from?: string | null, inPane: boolean | 'view' = false): SplitState {
   const existing = groupOfTab(state, tabId)
-  let next = inPane && from ? openFileInPane(state, tabId, from) : openFileBeside(state, tabId, from)
+  let next = inPane === 'view' ? openFileInView(state, tabId)
+    : inPane && from ? openFileInPane(state, tabId, from) : openFileBeside(state, tabId, from)
   const target = groupOfTab(next, tabId)
   if (existing || !target) return next
   const previous = next.groups[target]!.previewFileId

@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { Plugs } from '@phosphor-icons/react';
 import { CornerClose, SurfaceHead } from '@elmo/ui/SurfaceHead';
+import { takesLine } from '@elmo/ui/size';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
 import { actionLabel, actOnHome, connectHome, disconnectHome, fetchSetupChat, ORCA_HOME, progressWords, type Home, type SetupChat } from '@elmo/orca-client/homes';
 
@@ -44,6 +45,7 @@ export function BuiltInRow({ home, onDone, quiet, titled }: { home: Home; onDone
       {/* With no button to name it, the app's name comes first: among other apps a reason alone names none. */}
       {(!label || (home.action === 'signing-in' && !titled)) && <p className={quiet ? 'fm-empty__title' : 'fm-connect-lead'}>{home.name}</p>}
       {home.action && home.reason ? <p className={quiet ? 'fm-empty__hint' : 'fm-connect-lead'}>{home.reason}</p> : null}
+      {home.with && <p className={quiet ? 'fm-empty__hint' : 'fm-connect-lead'}>{takesLine(home)}</p>}
       <div className="fm-connect-actions" data-has-secondary={home.secondaryAction ? true : undefined}
         style={quiet ? { justifyContent: 'center', marginTop: 'var(--space-2)' } : undefined}>
         {label && <button type="button" className="fm-connect-copy" disabled={busy}

@@ -14,6 +14,7 @@ import functools
 import json
 import os
 import re
+import subprocess
 from pathlib import Path
 
 from fire_engine.settings_files import MISSING, _read
@@ -32,8 +33,64 @@ def rows() -> dict[str, dict]:
     return out
 
 
-def row(agent_id: str) -> dict:
-    return rows()[agent_id]
+#: What an earlier program doesn't take from the present one's row.
+OF_THE_PRESENT = ("dialect", "says", "modelDefault", "modelDefaultWhy", "chatsUnder", "earlier", "notA")
+
+
+def row(agent_id: str, program: str | None = None) -> dict:
+    """The app's row; as it holds for ``program`` when that is the one the app was before (``earlier``)."""
+    spec = rows()[agent_id]
+    return earlier(spec) if program is not None and spec.get("earlier") and not is_present(spec, program) else spec
+
+
+def earlier(spec: dict) -> dict:
+    """An app's row for the program it was before."""
+    return {**{key: value for key, value in spec.items() if key not in OF_THE_PRESENT}, **spec["earlier"]}
+
+
+def programs_of(agent_id: str) -> list[dict]:
+    """The app's row, and the one for the program it was before."""
+    spec = rows().get(agent_id) or {}
+    return [spec, *([earlier(spec)] if spec.get("earlier") else [])]
+
+
+def command_name(agent_id: str, program: str) -> str:
+    """What a terminal calls this program: the row's first name, or the one of the program the app was before."""
+    return row(agent_id, program)["programs"][0]
+
+
+def answers_as(agent_id: str, program: str) -> str:
+    """The name in its features.json that has the answers for this program: the app's, or the one of the program it was before."""
+    spec = rows().get(agent_id) or {}
+    return command_name(agent_id, program) if spec.get("earlier") and not is_present(spec, program) else agent_id
+
+
+def is_present(spec: dict, program: str) -> bool:
+    """Is this program the app as it is now (the row's ``says``)? What can't be told isn't: it is spoken to as the earlier one."""
+    if not (says := spec.get("says")):
+        return True
+    path = os.path.realpath(program)
+    if re.search(says["file"], path):
+        return True
+    if re.search(spec["earlier"]["file"], path):
+        return False
+    try:
+        found = os.stat(path)
+    except OSError:
+        return False
+    return bool(re.search(says["is"], _answer(program, tuple(says["args"]), found.st_size, found.st_mtime_ns)))
+
+
+@functools.lru_cache(maxsize=32)
+def _answer(program, args, _size, _changed) -> str:
+    """What a program says to these arguments (asked once, until its file changes)."""
+    from fire_engine.cli_launch import launch
+    try:
+        argv, env = launch([program, *args])
+        said = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return ""
+    return said.stdout.decode(errors="replace").strip()
 
 
 def names() -> dict[str, str]:
@@ -93,14 +150,14 @@ def program_env(agent_id: str) -> str:
     return row(agent_id)["programEnv"]
 
 
-def sign_in(agent_id: str) -> dict:
-    return row(agent_id).get("signIn") or {}
+def sign_in(agent_id: str, program: str | None = None) -> dict:
+    return row(agent_id, program).get("signIn") or {}
 
 
-def probe_env(agent_id: str, env: dict) -> dict | None:
+def probe_env(agent_id: str, env: dict, program: str | None = None) -> dict | None:
     """What opening a session to see whether someone is signed in needs in its environment; None: the row doesn't ask for
     it, or not with the way to sign in chosen in the app (or a settings file that can't be read)."""
-    spec = sign_in(agent_id)
+    spec = sign_in(agent_id, program)
     if spec.get("probe") != "session":
         return None
     when = spec.get("probeWhen")
@@ -117,7 +174,7 @@ def link(agent_id: str, kind: str) -> str | None:
 
 
 def program_names() -> set[str]:
-    return {name for value in rows().values() for name in value["programs"]}
+    return {name for value in rows().values() for name in (*value["programs"], *(value.get("earlier") or {}).get("programs", ()))}
 
 
 #: The rows being checked (engine/tests/live/test_acp_live.py): shown although their flag isn't earned yet.

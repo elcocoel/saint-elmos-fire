@@ -24,7 +24,7 @@ function render(boxes: VoiceBoxes, downloads: Download[] = [], fails = false) {
       downloads={downloads} downloadLine={() => 'Downloading'} onChanged={() => asked.push('read again')}
       turn={async (on) => { asked.push(`turn ${on}`); if (fails) throw new Error('It wasn’t saved.'); }} />);
   });
-  const button = (name: string) => renderer.root.findAll((n) => n.type === 'button' && n.props.className === `fm-voice-box-${name}`)[0];
+  const button = (name: string) => renderer.root.findAll((n) => n.type === 'button' && n.props.className.split(' ').includes(`fm-voice-box-${name}`))[0];
   const text = () => JSON.stringify(renderer.toJSON());
   return { button, text, asked };
 }

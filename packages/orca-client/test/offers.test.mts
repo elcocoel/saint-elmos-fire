@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-const { homeOfId, notOfferedReason, offers, setOffers } = await import('../src/offers.ts');
+const { agentOf, homeOfId, notOfferedReason, offers, setOffers } = await import('../src/offers.ts');
 
 test("Orca's own ids offer everything; another app's ids offer what it switched on", () => {
   setOffers([
@@ -40,4 +40,14 @@ test("a core feature an app can't do carries its bridge's reason; Orca's own nev
   assert.equal(notOfferedReason('claude_abc', 'start'), null, "Orca's own chats");
   setOffers([{ id: 'hermes', state: 'connected', switchedOn: ['see', 'drive', 'start'], notOffered: {} }]);
   assert.equal(notOfferedReason('hermes~/x/project', 'start'), null, 'it learned to start a chat');
+});
+
+test("Orca's Cursor chats keep Cursor's name; the chats of the app Fire has under that id are Grok Build's", async () => {
+  const { agentIconName } = await import('@elmo/ui/orca/components/agent/AgentIcon');
+  const name = (id: string) => agentIconName(agentOf(id, 'cursor'));
+  assert.equal(name('cursor~grok-1234'), 'Grok Build');
+  assert.equal(name('cursor~/work/project'), 'Grok Build', 'its workspaces too');
+  assert.equal(name('cursor_8b92aa6c_30be'), 'Cursor');
+  assert.equal(name('r1::/work/project'), 'Cursor');
+  assert.equal(agentIconName(agentOf('grok_8b92aa6c_30be', 'grok')), 'Grok', "Orca's Grok is its own agent");
 });

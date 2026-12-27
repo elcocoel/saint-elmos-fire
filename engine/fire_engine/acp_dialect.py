@@ -14,13 +14,16 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+import yaml
+
 from fire_engine import acp_agents
 from saint_elmo_kit.attached import own_words
 from saint_elmo_kit.tool_facts import ACP_KIND, changes_meta, output, patch_change, text_change
 
 
-def dialect_of(agent: str) -> dict:
-    return acp_agents.rows().get(agent, {}).get("dialect") or {}
+def dialect_of(agent: str, program: str | None = None) -> dict:
+    """The app's dialect; ``program``: the one it is spoken to through, where the app was another one before."""
+    return acp_agents.row(agent, program).get("dialect") or {} if agent in acp_agents.rows() else {}
 
 
 def at(source, path):
@@ -36,9 +39,11 @@ def changed_at(row, dialect: dict) -> str | None:
     return path and at(row, path) or row.get("updatedAt")
 
 
-def said_at(update, dialect: dict | None = None) -> datetime | None:
+def said_at(update, dialect: dict | None = None, beside=None) -> datetime | None:
     """When a replayed message was said. ACP has no word for it: a bridge that knows puts ``saidAt`` (ms) in ``_meta``, and an
-    app that tells puts it where its row says (``saidAt``, in seconds)."""
+    app that tells puts it where its row says (``saidAt``, in seconds; ``saidBeside``, in ms in the ``_meta`` ``beside`` it)."""
+    if isinstance(told := at(beside, ((dialect or {}).get("saidBeside") or "",)), int | float):
+        return datetime.fromtimestamp(told / 1000, UTC) if 0 < told < 1e14 else None
     ms, own = at(update, ("_meta", "saidAt")), at(update.get("_meta"), (dialect or {}).get("saidAt") or ("",))
     said = ms / 1000 if isinstance(ms, int | float) else own
     return datetime.fromtimestamp(said, UTC) if isinstance(said, int | float) and 0 < said < 1e11 else None
@@ -70,14 +75,15 @@ async def own_methods(client, dialect: dict) -> tuple[dict[str, str], bool]:
 
 # ── errors ──
 
-#: JSON-RPC's own message for "something went wrong in the app".
-INTERNAL_ERROR = "Internal error"
+#: JSON-RPC's own messages, which say nothing of what is wrong.
+RPC_WORDS = ("Internal error", "Invalid params", "Invalid request", "Resource not found", "Rate limited")
 
 
 def error_words(error: dict, dialect: dict) -> str:
     """What an app's error says is wrong."""
     words, more = str(error.get("message", "ACP request failed.")), error.get("data")
-    if dialect.get("errorData") and words == INTERNAL_ERROR and isinstance(more, str) and more.strip():
+    more = more.get("message") if isinstance(more, dict) else more
+    if dialect.get("errorData") and words in RPC_WORDS and isinstance(more, str) and more.strip():
         return more
     return words
 
@@ -104,6 +110,8 @@ class Question:
     cancel: dict
     #: And when the user says no to it.
     decline: dict
+    #: The page the user's yes opens in their browser, for a question that is about one.
+    link: str = ""
 
 
 def _choices(field: dict) -> list[dict] | None:
@@ -116,7 +124,9 @@ def _choices(field: dict) -> list[dict] | None:
                  **({"description": str(c["description"])} if c.get("description") else {})}
                 for c in listed if isinstance(c, dict) and isinstance(c.get("const"), str)]
     if isinstance(source.get("enum"), list):
-        return [{"id": value, "label": value} for value in source["enum"] if isinstance(value, str)]
+        names = source.get("enumNames")  # MCP's older way to say what each value is called
+        names = names if isinstance(names, list) and len(names) == len(source["enum"]) else source["enum"]
+        return [{"id": value, "label": str(name)} for value, name in zip(source["enum"], names) if isinstance(value, str)]
     return None
 
 
@@ -156,7 +166,11 @@ def form_question(params: dict, dialect: dict) -> Question | None:
     """ACP's form question (``elicitation/create``, mode "form"); None for one the question card can't hold."""
     schema = params.get("requestedSchema")
     fields = schema.get("properties") if isinstance(schema, dict) else None
-    if params.get("mode", "form") != "form" or not isinstance(fields, dict) or not fields:
+    if params.get("mode", "form") == "form" and isinstance(schema, dict) and not fields and not schema.get("required"):
+        return yes_or_no(params)
+    if params.get("mode") == "url":
+        return link_question(params)
+    if params.get("mode", "form") != "form" or not isinstance(fields, dict):
         return None
     required = {key for key in schema.get("required") or [] if isinstance(key, str)}
     if required - fields.keys():
@@ -221,6 +235,38 @@ def form_question(params: dict, dialect: dict) -> Question | None:
                     {"action": "cancel"}, {"action": "decline"})
 
 
+def yes_or_no(params: dict) -> Question | None:
+    """A form with nothing to fill in: the server only wants a yes ("Delete all the notes?"), in MCP's own two words."""
+    message = str(params.get("message") or "").strip()
+    if not message:
+        return None
+    question = {"id": "answer", "kind": "single-select", "message": message, "required": True,
+                "options": [{"id": "accept", "label": "Accept"}, {"id": "decline", "label": "Decline"}]}
+    no = {"action": "decline"}
+    return Question({"questions": [question]},
+                    lambda answers: {"action": "accept", "content": {}} if given(answers.get("answer"))[0] == ["accept"] else no,
+                    {"action": "cancel"}, no)
+
+
+def link_question(params: dict) -> Question | None:
+    """A page the server wants the user to visit (a sign-in): its whole address to read, then theirs to open or not."""
+    link, message = str(params.get("url") or ""), str(params.get("message") or "").strip()
+    if not link.startswith(("https://", "http://")):
+        return None
+    question = {"id": "answer", "kind": "single-select", "message": message or "Open link", "required": True,
+                "options": [{"id": "accept", "label": "Open link", "description": link}, {"id": "decline", "label": "Decline"}]}
+    no = {"action": "decline"}
+    return Question({"questions": [question]},
+                    lambda answers: {"action": "accept"} if given(answers.get("answer"))[0] == ["accept"] else no,
+                    {"action": "cancel"}, no, link)
+
+
+def words_question(message: str) -> Question:
+    """One line of the user's own; the reply is what they typed, empty when they left it."""
+    return Question({"questions": [{"id": "words", "kind": "text", "message": message, "required": True}]},
+                    lambda answers: str(given(answers.get("words"))[1] or "").strip(), "", "")
+
+
 def listed_question(params: dict, dialect: dict) -> Question | None:
     """Cursor's ``cursor/ask_question``: questions with choices only. From Orca's public source (1.4.319)."""
     asked = [q for q in params.get("questions") or [] if isinstance(q, dict) and isinstance(q.get("id"), str)]
@@ -244,8 +290,56 @@ def listed_question(params: dict, dialect: dict) -> Question | None:
     return Question({"questions": questions}, accept, no, no)
 
 
-#: The requests an app asks the user with, by their method.
+def worded_question(params: dict, dialect: dict) -> Question | None:
+    """Questions with choices, answered by the question's and the choices' own words; typed words go beside them."""
+    questions, asked = [], params.get("questions") or []
+    for place, question in enumerate(asked if isinstance(asked, list) else ()):
+        words = question.get("question") if isinstance(question, dict) else None
+        options = [{"id": o["label"], "label": o["label"], **({"description": o["description"]} if o.get("description") else {})}
+                   for o in (question.get("options") if isinstance(question, dict) else None) or []
+                   if isinstance(o, dict) and isinstance(o.get("label"), str) and o["label"]]
+        if not isinstance(words, str) or not words.strip():
+            return None
+        questions.append({"id": f"q{place}", "message": words, "required": False,
+                          **({"kind": "multi-select" if question.get("multiSelect") else "single-select", "options": options,
+                              "allowFreeformInput": True} if options else {"kind": "text"})})
+    if not questions:
+        return None
+
+    def accept(answers):
+        said, notes = {}, {}
+        for question in questions:
+            picked, typed = given(answers.get(question["id"]))
+            if typed is not None:
+                notes[question["message"]] = {"notes": str(typed)}
+                picked = picked or ["Other"]
+            if picked:
+                said[question["message"]] = picked if question["kind"] == "multi-select" else picked[0]
+        return {"outcome": "accepted", "answers": said, **({"annotations": notes} if notes else {})}
+
+    no = {"outcome": "cancelled"}
+    return Question({"questions": questions}, accept, no, no)
+
+
+def outcome_form(params: dict, dialect: dict) -> Question | None:
+    """ACP's form question under a method of the app's own, which reads the answer's ``action`` as ``outcome``."""
+    if (asked := form_question(params, dialect)) is None:
+        return None
+
+    def renamed(reply):
+        return {"outcome": reply["action"], **{key: value for key, value in reply.items() if key != "action"}}
+    return Question(asked.request, lambda answers: renamed(asked.accept(answers)), renamed(asked.cancel), renamed(asked.decline),
+                    asked.link)
+
+
+#: The requests an app asks the user with, by their method; those of its own are in its row (``questions``).
 QUESTIONS = {"elicitation/create": form_question, "cursor/ask_question": listed_question}
+OWN_QUESTIONS = {"words": worded_question, "form": outcome_form}
+
+
+def question_reader(method: str, dialect: dict) -> Callable[[dict, dict], Question | None] | None:
+    """What reads the request an app asks the user with; None for any other request."""
+    return QUESTIONS.get(method) or OWN_QUESTIONS.get((dialect.get("questions") or {}).get(method))
 
 
 # ── approvals ──
@@ -263,6 +357,27 @@ def approval_choices(options) -> list[dict]:
     return [{"id": choice["optionId"], "label": APPROVAL_NAMES.get(choice["name"], choice["name"]), "kind": "approve" if choice["kind"].startswith("allow_") else "deny",
              "_meta": {ACP_KIND: choice["kind"]}}
             for choice in sorted(asked, key=lambda choice: APPROVAL_KINDS.index(choice["kind"]))]
+
+
+#: The header an app's plan file opens with (YAML between two lines of dashes).
+PLAN_HEADER = re.compile(r"\A---\n(.*?)\n---(?:\n+|\Z)", re.S)
+
+
+def plan_text(plan) -> str:
+    """A plan as the user reads it: without its file's header, whose to-dos follow the plan."""
+    if not isinstance(plan, str):
+        return ""
+    if header := PLAN_HEADER.match(plan):
+        plan = plan[header.end():]
+        try:
+            told = yaml.safe_load(header[1])
+        except yaml.YAMLError:
+            told = None
+        todos = told.get("todos") if isinstance(told, dict) else None
+        listed = [" ".join(str(todo["content"]).split()) for todo in (todos if isinstance(todos, list) else ())
+                  if isinstance(todo, dict) and todo.get("content")]
+        plan = "\n\n".join(filter(None, (plan.strip(), "\n".join(f"- [ ] {words}" for words in listed))))
+    return plan.strip()
 
 
 # ── tool calls: what a call says it does, printed and changed ──
@@ -306,6 +421,13 @@ def failed_reply(text, dialect: dict) -> str | None:
     """The error a reply is, for an app that has no other word for it."""
     pattern = dialect.get("failedReply")
     return text.strip() if pattern and isinstance(text, str) and re.match(pattern, text.strip()) else None
+
+
+def with_way_out(error: str, raw, dialect: dict) -> str:
+    """``error`` with what else the person can do, when the app refused the model because the plan doesn't have it
+    (``modelNeedsPlan``: how the app says that)."""
+    pattern = dialect.get("modelNeedsPlan")
+    return f"{error.rstrip('.')}. Or pick another model." if pattern and re.search(pattern, str(raw)) else error
 
 
 #: ACP's kind for a call that says no kind.
@@ -435,5 +557,5 @@ def title_of(text) -> str:
 
 
 __all__ = ["EFFORT", "EFFORT_IDS", "QUESTIONS", "Question", "approval_choices", "at", "call_of_approval", "command_names", "commands", "dialect_of",
-           "given", "is_effort", "merge_facts", "own_methods", "setting_key", "title_of", "tool_changes", "tool_end", "tool_text",
+           "given", "is_effort", "merge_facts", "own_methods", "question_reader", "setting_key", "title_of", "tool_changes", "tool_end", "tool_text",
            "with_kind"]

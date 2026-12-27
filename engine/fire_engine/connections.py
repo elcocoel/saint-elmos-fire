@@ -78,7 +78,7 @@ def _windows_places():
     """Where Windows keeps programs the engine's PATH may miss: the registry's PATH, then the Store, WinGet and npm."""
     env, local = os.environ, Path(os.environ["LOCALAPPDATA"])
     return [*desktop.windows_path(), local / "Microsoft/WindowsApps", local / "Microsoft/WinGet/Links",
-            Path(env["APPDATA"]) / "npm", local / "cursor-agent", local / "hermes/bin"]
+            Path(env["APPDATA"]) / "npm", Path.home() / ".grok/bin", local / "cursor-agent", local / "hermes/bin"]
 
 
 def _which(name: str, *, login: bool = True) -> str | None:
@@ -273,10 +273,12 @@ def _codex_linux(app):
     return paths
 
 
-def find_codex() -> str | None:
+def find_codex(*, login: bool = True) -> str | None:
+    """Codex as the ChatGPT app keeps it, else on the user's own PATH, else an editor's. ``login=False`` asks no login shell."""
     app = desktop.registered_app("codex")
     paths = desktop.for_system(mac=_codex_mac, windows=_codex_windows, linux=_codex_linux)(app)
-    return next((str(p) for p in paths if p.is_file() and os.access(p, os.X_OK)), None) or _which("codex") or _extension_cli("codex")
+    return next((str(p) for p in paths if p.is_file() and os.access(p, os.X_OK)), None) \
+        or (_which("codex") if login else _which("codex", login=False)) or _extension_cli("codex")
 
 
 def claude_roots():
@@ -290,7 +292,7 @@ def _claude_windows_roots():
             *(p / "LocalCache/Roaming/Claude" for p in (local / "Packages").glob("Claude_*"))]
 
 
-def find_claude() -> str | None:
+def find_claude(*, login: bool = True) -> str | None:
     leaf = desktop.for_system(mac="claude.app/Contents/MacOS/claude", windows="claude.exe", linux="claude")
     candidates = []
     for root in claude_roots():
@@ -302,7 +304,9 @@ def find_claude() -> str | None:
                 path = folder / leaf
                 if path.is_file() and os.access(path, os.X_OK):
                     candidates.append((tuple(map(int, version.name.split("."))), str(path)))
-    return max(candidates)[1] if candidates else _which("claude") or _extension_cli("claude")
+    if candidates:
+        return max(candidates)[1]
+    return (_which("claude") if login else _which("claude", login=False)) or _extension_cli("claude")
 
 
 def claude_app() -> bool:
@@ -351,13 +355,15 @@ def _find_stamp(spec, hint):
 
 
 def _find_sidecar(spec, hint):
-    """The agent's own executable inside its desktop app."""
-    resources = _resources(spec["app"])
-    leaf = hint["files"].get(desktop.node_platform())  # agents.json names systems as Node does
-    if resources is None or leaf is None:
+    """The agent's own executable inside its desktop app, or where the app's package puts it (the row's ``packaged``)."""
+    system = desktop.node_platform()  # agents.json names systems as Node does
+    app, leaf = desktop.registered_app(spec["app"]), hint["files"].get(system)
+    if app is None or leaf is None:
         return None
-    path = resources / leaf
-    return str(path) if _usable(path) else None
+    places = [_resources(spec["app"]) / leaf]
+    if beside := hint.get("packaged", {}).get(system):
+        places.append((app if app.is_dir() else app.parent) / beside)
+    return next((os.path.normpath(path) for path in places if _usable(path)), None)
 
 
 def _find_folders(spec, hint):
@@ -391,11 +397,18 @@ def _holds(path, words, _size, _changed):
         return False
 
 
+def _is_window(spec, path):
+    """The program the agent's desktop app is opened with, where that app has the agent's own program apart."""
+    sidecar = next((hint for hint in spec["find"] if hint["kind"] == "sidecar"), None)
+    app = sidecar and desktop.registered_app(spec["app"])
+    return bool(app and app.resolve() == path and (own := _find_sidecar(spec, sidecar)) and Path(own) != path)
+
+
 def _another(spec, program):
     """A program with the agent's name that isn't the agent, told without running it: the agent's own desktop app (a
     Linux package links the app itself as /usr/bin/<name>), or another vendor's program (the row's ``notA``)."""
     path = Path(program).resolve()
-    if spec["app"] and (path.parent / "resources/app.asar").is_file():
+    if spec["app"] and ((path.parent / "resources/app.asar").is_file() or _is_window(spec, path)):
         return True
     if not (words := spec.get("notA")):
         return False
@@ -408,15 +421,45 @@ def _another(spec, program):
 
 def find_agent(agent_id: str, *, login: bool = True) -> str | None:
     """Find an ACP agent's program from its row in the table: the names on the user's own PATH first (login shell,
-    version managers, npm prefixes, WinGet: ``_which``), then the places its row names. ``login=False`` asks no login shell."""
+    version managers, npm prefixes, WinGet: ``_which``), then the places its row names. ``login=False`` asks no login shell.
+    An app that was another program before (``earlier``) is looked for as what it is now, then as that."""
     spec = acp_agents.row(agent_id)
+    return _find(spec, login) or (_find(acp_agents.earlier(spec), login) if spec.get("earlier") else None)
+
+
+#: "0": an app that was another program before is only the program it is given (tools/engine_env.py: every test).
+OTHER_PROGRAM = "FIRE_OTHER_PROGRAM"
+
+
+def present_program(agent_id: str, program: str) -> str:
+    """The app as it is now, where this machine has it, else ``program``: the one the app was before."""
+    spec = acp_agents.row(agent_id)
+    return program if os.environ.get(OTHER_PROGRAM) == "0" or acp_agents.is_present(spec, program) else _find(spec, True) or program
+
+
+def other_program(agent_id: str, program: str) -> str | None:
+    """For an app that was another program before: the present one's earlier, or the earlier one's present; None: not here."""
+    spec = acp_agents.row(agent_id)
+    if not spec.get("earlier") or os.environ.get(OTHER_PROGRAM) == "0":
+        return None
+    if not acp_agents.is_present(spec, program):
+        return _find(spec, True)
+    found = _find(acp_agents.earlier(spec), True)
+    return found if found and not acp_agents.is_present(spec, found) else None
+
+
+def _find(spec, login):
     for name in spec["programs"]:
-        if (program := _which(name) if login else _which(name, login=False)) and not _another(spec, program):
+        if (program := _which(name) if login else _which(name, login=False)) and _is_it(spec, program):
             return program
     for hint in spec["find"]:
-        if (found := _HINTS[hint["kind"]](spec, hint)) and not _another(spec, found):
+        if (found := _HINTS[hint["kind"]](spec, hint)) and _is_it(spec, found):
             return found
     return None
+
+
+def _is_it(spec, program):
+    return not _another(spec, program) and acp_agents.is_present(spec, program)
 
 
 def find_hermes():
@@ -434,11 +477,15 @@ def find_opencode():
 def bridge_suggestions(homes: list[dict]) -> list[dict]:
     """Recognize a few local coding agents by app or executable presence, without launching them."""
     listed = {row.get(key) for row in homes for key in ("id", "agent")}
+    def here(spec):
+        return (any((folder / bundle).is_dir() for folder in APP_DIRS for bundle in spec["bundles"])
+                or ((program := _which(spec["programs"][0]))
+                    and (_is_it(spec, program) or _is_window(spec, Path(program).resolve())))
+                or (spec.get("earlier") and here({**acp_agents.earlier(spec), "bundles": []})))
+
     return [{"id": key, "name": spec.get("shortName") or spec["name"], "agent": key}
             for key, spec in acp_agents.rows().items()
-            if spec["bundles"] and key not in listed and acp_agents.shown(key)
-            and (any((folder / bundle).is_dir() for folder in APP_DIRS for bundle in spec["bundles"])
-                 or ((program := _which(spec["programs"][0])) and not _another(spec, program)))]
+            if spec["bundles"] and key not in listed and acp_agents.shown(key) and here(spec)]
 
 
 @dataclass(frozen=True)
@@ -613,9 +660,10 @@ class Library:
         if not program:
             return entry
         updated = self.recipe(home_id, program, previous=recipe)
-        if updated == recipe:
+        renamed = home_id in ACP_AGENTS and entry.get("name") in acp_agents.row(home_id).get("namesBefore", ())
+        if updated == recipe and not renamed:
             return entry
-        replacement = {**entry, "recipe": updated}
+        replacement = {**entry, "recipe": updated, **({"name": app.name} if renamed else {})}
         if save:
             latest = self._entry(home_id)
             if latest != entry:
@@ -641,6 +689,7 @@ class Library:
             legacy = self.root / "bridges" / home_id
             if entry.get("library") == home_id:
                 self.refresh_recipe(home_id, entry)
+                await self._onto_present(home_id, program)
                 continue
             if home_id in ACP_AGENTS or not _runs_bridge(recipe, legacy / "bridge.py"):
                 continue  # an agent's own bridge elsewhere: its agent's to change
@@ -653,6 +702,17 @@ class Library:
             logger.info("library: %s moved over to the shipped connection (was %s)", app.name, legacy)
             moved.append(home_id)
         return moved
+
+    async def _onto_present(self, home_id: str, program: str | None) -> None:
+        """A connection to the program an app was before goes to what the app is now, once that is here and somebody is
+        signed in to it. Its chats stay: the bridge opens those of the earlier program with that program."""
+        if not program or not (home_id in ACP_AGENTS and acp_agents.row(home_id).get("earlier")):
+            return
+        from fire_engine.connection_setup import signed_in
+
+        present = await asyncio.to_thread(present_program, home_id, program)
+        if present != program and await signed_in(home_id, present):
+            self.connect(home_id, program=present)
 
     def _carry_state(self, home_id: str, legacy: Path) -> None:
         """A bridge that kept its state in its own folder: copy it to <root>/state/<id>/, once (Claude Code's

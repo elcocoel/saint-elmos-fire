@@ -1,4 +1,4 @@
-// An app with no chat yet (Cursor connected, and no way to a new chat): its panel says "No chats yet" with
+// An app with no chat yet (Grok Build connected, and no way to a new chat): its panel says "No chats yet" with
 // one New chat button, which opens New chat in the folder the app's tree names (`start`, the Fire folder). Not for Orca,
 // not for an app that can't start chats, not once it has a chat, and not while filtering.
 import assert from 'node:assert/strict';

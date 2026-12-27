@@ -13,9 +13,11 @@ import base64
 import hashlib
 import http.client
 import json
+import select
 import socket
 import ssl
 import sys
+import threading
 import uuid
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -50,7 +52,7 @@ def pin_of(sock: ssl.SSLSocket) -> str:
 
 
 class Pinned(http.client.HTTPSConnection):
-    def __init__(self, host: str, port: int, fp: str, timeout: float = 10) -> None:
+    def __init__(self, host: str, port: int, fp: str, timeout: float = 60) -> None:
         super().__init__(host, port, timeout=timeout, context=_context())
         self.fp = fp
 
@@ -91,17 +93,59 @@ def first_sse(code: dict, headers: dict) -> str:
         conn.close()
 
 
-def open_ws(code: dict, headers: dict, path: str = "/api/ws?instance=phone&conversation_id=phone"):
+class _OneAtATime:
+    """A TLS socket for websockets' two threads, one that reads and one that writes. Python 3.12 lets both into OpenSSL at
+    once, which one connection can't take: now and then, on a busy computer, the request never arrives whole."""
+
+    def __init__(self, tls: ssl.SSLSocket) -> None:
+        self._tls, self._lock, self._timeout = tls, threading.Lock(), None
+        tls.setblocking(False)
+
+    def __getattr__(self, name):
+        return getattr(self._tls, name)
+
+    def settimeout(self, seconds: float | None) -> None:
+        self._timeout = seconds
+
+    def _once_ready(self, act):
+        while True:
+            with self._lock:
+                try:
+                    return act()
+                except ssl.SSLWantReadError:
+                    reads, writes = [self._tls], []
+                except ssl.SSLWantWriteError:
+                    reads, writes = [], [self._tls]
+            try:
+                ready = select.select(reads, writes, [], self._timeout)
+            except ValueError as exc:  # closed meanwhile
+                raise OSError("the connection is closed") from exc
+            if not any(ready):
+                raise TimeoutError("timed out")
+
+    def recv(self, size: int) -> bytes:
+        return self._once_ready(lambda: self._tls.recv(size))
+
+    def sendall(self, data: bytes) -> None:
+        rest = memoryview(data)
+        while rest:
+            rest = rest[self._once_ready(lambda: self._tls.send(rest)):]
+
+
+def open_ws(code: dict, headers: dict, path: str = "/api/ws?instance=phone&conversation_id=phone", *,
+            label: str | None = None):
+    """A pinned WebSocket to the door; ``label``: the Host it asks for, when that isn't the address it dials."""
     from websockets.sync.client import connect
 
-    sock = socket.create_connection((code["h"], code["p"]), timeout=10)
+    sock = socket.create_connection((code["h"], code["p"]), timeout=60)
     tls = _context().wrap_socket(sock, server_hostname=None)
     if pin_of(tls) != code["fp"]:
         tls.close()
         raise PinMismatch("the server's key is not the paired Mac's")
     host = f"[{code['h']}]" if ":" in code["h"] else code["h"]
     # ws:// over the pinned TLS socket: websockets uses the socket as given (no second TLS layer, no CA check).
-    return connect(f"ws://{host}:{code['p']}{path}", sock=tls, additional_headers=headers, open_timeout=10)
+    return connect(f"ws://{label or f'{host}:{code["p"]}'}{path}", sock=_OneAtATime(tls), additional_headers=headers,
+                   open_timeout=60)
 
 
 def main(argv: list[str]) -> int:

@@ -3,6 +3,7 @@ against the no-Orca engine with stand-in ears.
 
 It speaks, so it needs the voice's own file (Silero's VAD, never committed). Without it this suite fails and says so: a
 skip read as a pass, and nobody saw that the words of an iPad's two panes were not being tested."""
+import os
 import subprocess
 from pathlib import Path
 
@@ -20,4 +21,4 @@ def voice_model():
 
 def test_no_word_is_lost_doubled_or_in_another_chat(voice_model, engine):  # noqa: F811
     driver = Path(__file__).with_name("app_box_e2e.mjs")
-    subprocess.run(["node", "--max-old-space-size=768", "--import", "tsx", str(driver), BASE], check=True, timeout=400)
+    subprocess.run(["node", "--max-old-space-size=768", "--import", "tsx", str(driver), BASE, *filter(None, [os.environ.get("APP_BOX_SHOTS")])], check=True, timeout=400)

@@ -2,7 +2,9 @@
 file URIs, paths inside a folder and opening things, each answered for the Mac, Windows and Linux."""
 import asyncio
 import os
+import re
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -399,11 +401,11 @@ def test_the_macs_picker_says_why_it_failed(monkeypatch):
 def test_other_systems_use_their_dialog(monkeypatch):
     monkeypatch.setattr(sys, "platform", "linux")
 
-    async def dialog(start):
-        return f"picked from {start}"
+    async def dialog(start, title):
+        return f"{title}: picked from {start}"
 
     monkeypatch.setattr(dp, "folder_dialog", dialog)
-    assert asyncio.run(dp.pick_folder("/home/me", "Choose a folder", 1)) == "picked from /home/me"
+    assert asyncio.run(dp.pick_folder("/home/me", "Choose a folder", 1)) == "Choose a folder: picked from /home/me"
 
 
 @pytest.fixture
@@ -412,15 +414,19 @@ def linux_picker(monkeypatch):
     answers (exit status, output, errors); nothing opens."""
     from fire_engine import desktop_portal
 
-    asked, programs, portal = [], {}, []
+    asked, programs, portal, started = [], {}, [], []
 
     async def spawn(*argv, **kwargs):
-        asked.append(argv)
-        code, out, err = programs[argv[0]]
+        under = dp.named("/usr/bin/zenity")
+        zenity = list(argv[:len(under)]) == under
+        program, *rest = ("zenity", *argv[len(under):]) if zenity else argv
+        asked.append((program, *rest))
+        started.append((under[-1] if zenity else program, kwargs.get("cwd")))
+        code, out, err = programs[program]
         return _Picker(code, out.encode(), err.encode())
 
-    async def ask(start):
-        asked.append(("portal", start))
+    async def ask(start, title):
+        asked.append(("portal", start, title))
         if isinstance(portal[0], BaseException):
             raise portal[0]
         return portal[0]
@@ -430,7 +436,9 @@ def linux_picker(monkeypatch):
     monkeypatch.setattr(dp.shutil, "which", lambda name, **_: f"/usr/bin/{name}" if name in programs else None)
     monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
     monkeypatch.setattr(desktop_portal, "_ask", ask)
-    return lambda: asyncio.run(dp.pick_folder("/home/me", "Choose a folder", 1)), programs, portal, asked
+    pick = lambda start="/home/me": asyncio.run(dp.pick_folder(start, "Choose a folder", 1))  # noqa: E731
+    pick.started = started
+    return pick, programs, portal, asked
 
 
 def test_linux_opens_the_desktops_window_and_a_cancel_is_no_error(linux_picker):
@@ -438,11 +446,63 @@ def test_linux_opens_the_desktops_window_and_a_cancel_is_no_error(linux_picker):
     programs["zenity"] = (0, "/home/me/my site\n", "Gtk-Message: mapped without a transient parent")
     assert pick() == "/home/me/my site"
     (*command, name), = asked
-    assert command == ["zenity", "--file-selection", "--directory", "--filename"]
+    assert command == ["zenity", "--file-selection", "--directory", "--title", "Choose a folder", "--filename"]
     # A name that isn't there: zenity opens in /home/me. Given the folder, it opens in /home with that folder selected.
     assert os.path.dirname(name) == "/home/me" and os.path.basename(name)
     programs["zenity"] = (1, "", "Gtk-WARNING **: Unknown key gtk-modules in settings.ini")
     assert pick() is None and len(asked) == 2
+
+
+def test_linuxs_window_is_fires_own_and_never_stands_among_its_files(linux_picker, monkeypatch, tmp_path):
+    """GTK's window lists the folder its program stands in: it was the engine's, under "engine", beside Home and Music.
+    And the dock knows a window by its program's name: a zenity of its own has a grey cog there."""
+    pick, programs, _portal, _asked = linux_picker
+    monkeypatch.setattr(dp.Path, "home", lambda: tmp_path)
+    (tmp_path / "code").mkdir()
+    programs["zenity"] = (1, "", "")
+    for start in (str(tmp_path / "code"), None, str(tmp_path / "gone")):
+        pick(start)
+    shell = Path(__file__).parents[2] / "apps/desktop/desktop-integration.cjs"
+    name = re.search(r"APP_ID = '([^']+)'", shell.read_text(encoding="utf-8")).group(1)
+    assert pick.started == [(name, str(tmp_path / "code")), (name, str(tmp_path)), (name, str(tmp_path))]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Linux's folder window only")
+def test_a_program_runs_under_fires_name_on_the_engines_own_loop():
+    uvloop = pytest.importorskip("uvloop")
+
+    async def said():
+        child = await asyncio.create_subprocess_exec(*dp.named("/bin/sh"), "-c", "ps -o args= -p $$; :", stdout=asyncio.subprocess.PIPE)
+        return (await child.communicate())[0].decode()
+
+    with asyncio.Runner(loop_factory=uvloop.new_event_loop) as runner:
+        assert runner.run(said()).startswith(dp.APP_ID + " ")
+
+
+def test_windows_opens_its_own_folder_window_with_a_title(monkeypatch, tmp_path):
+    """The window every app's folder question opens in, not the folder tree of .NET Framework's FolderBrowserDialog."""
+    from types import SimpleNamespace
+
+    asked, answers = [], [(0, "C:\\Users\\me\\code\r\n"), (0, "\r\n"), (1, ""), (0, str(tmp_path))]
+
+    async def spawn(*argv, **kwargs):
+        asked.append(argv)
+        code, out = answers.pop(0)
+        return _Picker(code, out.encode(), b"")
+
+    monkeypatch.setattr(dp, "os", SimpleNamespace(**{**vars(os), "name": "nt"}))
+    monkeypatch.setattr(dp, "refuse_opening", lambda what: None)
+    monkeypatch.setattr(dp.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    pick = lambda start: asyncio.run(dp.pick_folder(start, "Choose a folder", 1))  # noqa: E731
+    assert pick("C:\\work") == "C:\\Users\\me\\code"
+    assert asked == [(sys.executable, "-m", "fire_engine.desktop_folder_window", "C:\\work", "Choose a folder", dp.APP_ID)]
+    assert pick("C:\\work") is None, "cancelled"
+    with pytest.raises(dp.PickerFailed, match="Type the folder’s path instead"):
+        pick("C:\\work")
+    with pytest.raises(dp.PickerFailed, match="^No folder was chosen."):
+        pick(None)
 
 
 def test_linux_tries_the_next_window_when_one_cannot_open_and_says_so_when_none_can(linux_picker):
@@ -525,11 +585,12 @@ def test_the_portal_is_asked_for_a_folder_and_each_way_it_ends_is_told_apart(mon
 
     def pick(end):
         ends[:] = [end]
-        return asyncio.run(desktop_portal.pick_folder("/home/me"))
+        return asyncio.run(desktop_portal.pick_folder("/home/me", "Choose a folder"))
 
     chosen = lambda uri: [0, {"uris": Row(value=[uri])}]  # noqa: E731
     assert pick(chosen("file:///home/me/my%20site")) == "/home/me/my site"
     options = sent[0].body[2]
+    assert sent[0].body[1] == "Choose a folder"
     assert sent[0].member == "OpenFile" and options["directory"].value is True and options["current_folder"].value == b"/home/me\0"
     assert pick([1, {}]) is None  # cancelled
     assert pick([2, {"uris": Row(value=[])}]) is None  # closed with Escape: Ubuntu 24.04's own answer

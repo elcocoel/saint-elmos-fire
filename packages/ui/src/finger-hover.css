@@ -1,0 +1,15 @@
+/* A control that shows when the pointer comes over its row (a message's Copy, its Rewind) waits unseen. For a mouse it
+   waits at nothing. For a finger it cannot: iOS gives a tap a hover first, and when that hover brings a control out of
+   nothing (opacity 0, display none, visibility hidden) iOS ends the tap there, as a hover, and sends no click (WebKit's
+   ContentChangeObserver: "Observed meaningful visible change -> hover"). So the first tap on a file link in a message
+   only showed the message's Copy button, and the link opened on the second. Where there is no hover such a control
+   waits at an opacity no eye tells from none, and takes no touch until it shows, so a tap where it waits is the row's:
+
+     .thing { opacity: var(--unseen-opacity, 0); pointer-events: var(--unseen-events, auto); }
+     .row:hover .thing { opacity: 1; pointer-events: auto; }
+
+   A finger's tap still shows it (the hover iOS gives the tap), and the tap is a click as well. */
+:root { --unseen-opacity: 0; --unseen-events: auto; }
+@media (hover: none) {
+  :root { --unseen-opacity: 0.001; --unseen-events: none; }
+}

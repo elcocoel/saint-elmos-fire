@@ -12,6 +12,7 @@ import { ChatSettingsButton } from '@elmo/transcript/orca/components/native-chat
 import TabGroupPanel from '@elmo/transcript/orca/components/tab-group/TabGroupPanel';
 import type { PaneTab } from '@elmo/transcript/orca/components/tab-bar/SortableTab';
 import { isAgentTab, isChatTab, isFileTab } from '@elmo/transcript/orca/store/split-model';
+import { agentOf } from '@elmo/orca-client/offers';
 import { agentName, rowState, STATE_WORDS, type PlacedChat } from '@elmo/orca-client/orca-tree';
 import { chatTitleText } from '@elmo/orca-client/chat-title';
 import { appAgentOf, appNameOf, useNoTerminalReason } from '@elmo/orca-client/homes';
@@ -37,7 +38,7 @@ export function chatPaneTab(id: string, chat: PlacedChat | undefined, voiceOn: s
   return {
     id,
     title,
-    hint: chat?.tab ? `${chatTitleText(title)}\n${agentName(agent)} · ${STATE_WORDS[rowState(chat)]}` : undefined,
+    hint: chat?.tab ? `${chatTitleText(title)}\n${agentName(agentOf(id, agent))} · ${STATE_WORDS[rowState(chat)]}` : undefined,
     labelPrefix: options?.labelPrefix,
     agent,
     glyph: bot ? <span className="mr-1.5 shrink-0 inline-flex" data-bot-tab-glyph=""><BotAvatar bot={bot} /></span>

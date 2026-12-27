@@ -42,6 +42,7 @@
 //      page to its own address, which reloaded the window.
 'use client';
 
+import { FINGER_HOLD } from '@elmo/ui/finger-hold';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
@@ -240,6 +241,7 @@ export function NativeChatMarkdownLink({ href, children }: { href?: string; chil
         className={FIRE_LINK}
         data-native-chat-file-link={target.pathText}
         onClick={link.onClick}
+        {...FINGER_HOLD}
         onContextMenu={link.onContextMenu}
         onAuxClick={(event) => {
           if (event.button === 1) event.preventDefault(); // a middle click must not open the engine's address either
@@ -324,7 +326,7 @@ function NativeChatLinkActionPopover({
         >
           {row.external ? <ArrowSquareOut aria-hidden /> : null}
           <span className="fm-overlay-item-name">{row.label}</span>
-          {row.shortcut ? <kbd className="fm-link-actions-keys">{row.shortcut === 'click' ? 'Click' : '⌘ Click'}</kbd> : null}
+          {row.shortcut ? <kbd className="fm-link-actions-keys" data-key-hint="">{row.shortcut === 'click' ? 'Click' : '⌘ Click'}</kbd> : null}
         </button>
       ))}
     </div>,

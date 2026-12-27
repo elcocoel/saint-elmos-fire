@@ -17,7 +17,7 @@ const sh = (cwd, cmd, ...a) => execFileSync(cmd, a, {cwd, encoding: 'utf8'}).tri
 // A builder stub with publish-payload.sh's contract: writes the signed files for <target> into FIRE_PUBLISH_OUT.
 const BUILDER = `#!/bin/bash
 set -eu
-echo "$2" >> "$STAGE_TEST_MARKS"
+echo "$2" >> "$STAGE_TEST_MARKS"; echo "$FIRE_RELEASE" >> "$STAGE_TEST_MARKS.release"
 [[ "$2" != "\${STAGE_TEST_FAIL:-}" ]] || { echo "builder failed for $2" >&2; exit 1; }
 mkdir -p "$FIRE_PUBLISH_OUT"
 if [[ "$2" == mac-arm64 ]]; then m=manifest.json a="payload-$1.tar.gz"; else m="manifest-$2.json" a="payload-$2-$1.tar.gz"; fi
@@ -52,7 +52,7 @@ function scratch({dataExit = 0, boundaryExit = 0, guards} = {}) {
   const marks = path.join(root, 'builder-ran.txt'), outParent = path.join(root, 'gate');
   const stage = (env = {}) => {
     const p = spawnSync(path.join(r, 'tools/release/stage.sh'), ['HEAD', path.join(outParent, 'stage'), native], {cwd: r, encoding: 'utf8',
-      env: {...process.env, FIRE_BUILD_PYTHON: 'python3', STAGE_TEST_MARKS: marks, ...env}});
+      env: {...process.env, FIRE_BUILD_PYTHON: 'python3', STAGE_TEST_MARKS: marks, FIRE_RELEASE: '0.2.109', ...env}});
     return {code: p.status, out: p.stdout + p.stderr};
   };
   const ran = () => fs.existsSync(marks) ? fs.readFileSync(marks, 'utf8').trim().split('\n') : [];
@@ -106,6 +106,22 @@ test('the Windows and Linux apps carry the notices, and the check reads an app f
     fs.appendFileSync(path.join(root, app, folder, 'THIRD-PARTY-NOTICES.md'), 'x');
     assert.equal(check(app), 1);
   }
+});
+
+test('the release number is given once: every builder gets it, provenance records it, and without one nothing is built', () => {
+  let s = scratch();
+  assert.equal(s.stage().code, 0);
+  assert.deepEqual(fs.readFileSync(path.join(s.root, 'builder-ran.txt.release'), 'utf8').trim().split('\n'), Array(4).fill('0.2.109'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(s.outParent, 'stage/provenance.json'), 'utf8')).release, '0.2.109');
+  for (const wrong of ['', 'v0.2.109', '0.2']) {
+    s = scratch();
+    const r = s.stage({FIRE_RELEASE: wrong});
+    assert.notEqual(r.code, 0); assert.match(r.out, /Give the number this release goes out under: FIRE_RELEASE=X\.Y\.Z/);
+    assert.deepEqual(s.ran(), []);
+  }
+  s = scratch();
+  assert.equal(s.stage({FIRE_RELEASE: '', FIRE_EDITION: 'dev'}).code, 0, 'a dev build may go without');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(s.outParent, 'stage/provenance.json'), 'utf8')).release, null);
 });
 
 test('refusals before any builder runs', () => {

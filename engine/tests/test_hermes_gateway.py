@@ -86,6 +86,11 @@ class Fire:
             await asyncio.sleep(0.05)
         raise AssertionError(f"never ended: {json.dumps(page)[-2000:]}")
 
+    async def picture(self, chat):
+        started = await self.layers.upload("Start", chat, {"name": "dot.png", "byteLength": len(PNG)})
+        await self.layers.upload("Append", chat, {"uploadId": started["uploadId"], "offset": 0, "contentBase64": base64.b64encode(PNG).decode()})
+        return (await self.layers.upload("Commit", chat, {"uploadId": started["uploadId"]}))["path"]
+
     async def queue(self, chat):
         page = await self.chats.history(chat, 1)
         return [card["body"]["blocks"][0]["text"] for card in page["queuedMessages"]]
@@ -167,6 +172,17 @@ class World:
         else:  # the made-up one
             self.home.mkdir(parents=True, exist_ok=True)
             (self.home / "waits").write_text(str(seconds))
+
+    def hold(self, *words):
+        """The made-up gateway holds back every message with one of these in it; none: it lets all go. The real one goes on."""
+        if not REAL:
+            file = self.home / "held"
+            file.with_suffix(".new").write_text(json.dumps(words))
+            file.with_suffix(".new").replace(file)
+
+    def asked(self, method):
+        """What Fire asked of the gateway by this name."""
+        return [message["params"] for who, message in self.frames() if who == "fire" and message.get("method") == method]
 
     def frames(self):
         """What went over the gateway: (who, message), in order."""
@@ -303,6 +319,39 @@ def test_a_stop_holds_the_queue_until_the_user_goes_on(world):
             await fire.chats.queued_message(chat, "resume", "")
             await fire.idle(chat)
             assert [row for row in await fire.said(chat)][-2:] == [("user", "after the stop"), ("assistant", "Here is a short answer.")]
+    run(script())
+
+
+def test_a_stop_right_after_a_picture_was_queued_holds_the_queue(world):
+    """The picture is still on its way to Hermes when the user presses Stop, and its words go after it."""
+    async def script():
+        async with world.fire() as fire:
+            chat = await fire.new()
+            await fire.say(chat, "Count from one to thirty")
+            await _item(fire.chats, chat, _said("One, two"), "the count")
+            path = await fire.picture(chat)
+            world.hold("image.attach_bytes")
+            await fire.say(chat, "after the stop", queue=True, attachments=[{"path": path, "name": "dot.png"}])
+            await _until(lambda: world.asked("image.attach_bytes"), 60, "the picture on its way")
+            stopping = asyncio.create_task(fire.chats.cancel(chat))
+            with contextlib.suppress(AssertionError):  # only when Fire is wrong
+                await _until(lambda: world.asked("session.interrupt"), 3, "the fault")
+            world.hold()
+            await stopping
+            await _until(lambda: world.asked("prompt.submit")[1:], 60, "its words")
+            for _ in range(600):
+                page = await fire.chats.history(chat, 0)
+                if not page["working"] and page["queuePause"]:
+                    break
+                await asyncio.sleep(0.05)
+            assert not page["working"] and page["queuePause"] and await fire.queue(chat) == ["after the stop"], page["queuePause"]
+            assert [row for row in await fire.said(chat) if row[0] == "user"] == [("user", "Count from one to thirty")]
+            await fire.chats.queued_message(chat, "resume", "")
+            await _item(fire.chats, chat, _said("Here is a short answer."), "the answer")
+            items = (await fire.idle(chat))["items"]
+            assert text(items).count("Here is a short answer.") == 1
+            assert [item["body"]["role"] for item in items if item["body"].get("role") == "user"] == ["user", "user"], "each of them once"
+            assert len({sent["submission_id"] for sent in world.asked("prompt.submit")}) == 2
     run(script())
 
 
@@ -522,9 +571,7 @@ def test_a_picture_goes_with_the_words(world):
     async def script():
         async with world.fire() as fire:
             chat = await fire.new()
-            started = await fire.layers.upload("Start", chat, {"name": "dot.png", "byteLength": len(PNG)})
-            await fire.layers.upload("Append", chat, {"uploadId": started["uploadId"], "offset": 0, "contentBase64": base64.b64encode(PNG).decode()})
-            path = (await fire.layers.upload("Commit", chat, {"uploadId": started["uploadId"]}))["path"]
+            path = await fire.picture(chat)
             rows = await fire.turn(chat, "Hello, look at this", attachments=[{"path": path, "name": "dot.png"}])
             assert text(rows) == "Here is a short answer."
         asked = [message for who, message in world.frames() if who == "fire"]
@@ -849,3 +896,16 @@ def test_what_fire_started_ends_with_fire_and_the_users_own_stays(world):
                 await asyncio.sleep(1)
                 assert world.gateway() == mine
     run(script())
+
+
+def test_an_attached_files_path_is_this_systems_own(monkeypatch):
+    from types import SimpleNamespace
+
+    from connections.hermes import gateway_client
+    from fire_engine import desktop_paths
+
+    chat, block = SimpleNamespace(id="c"), {"type": "resource_link", "name": "a.txt", "uri": "file:///C:/work/a%20b.txt"}
+    monkeypatch.setattr(gateway_client, "path_from_uri", desktop_paths.from_uri)
+    owner = next(value for value in vars(gateway_client).values() if isinstance(value, type) and "content" in vars(value))
+    words, _ = asyncio.run(owner.content(SimpleNamespace(), chat, [block]))
+    assert words == "[Attached file: a.txt](C:/work/a b.txt)"

@@ -157,6 +157,9 @@
 //      microphone). It now waits, as a hold whose line is opening does, and starts once the mode is Push to Talk again.
 //  32. A microphone that is refused, missing or in use (26 Dec) says so and what to do (src/microphone-failure.ts), never
 //      the browser's own words, which stay behind the line's Copy.
+//  33. A chat whose app hasn't answered yet (27 Dec). `selectOrcaChat` answers true for it, so whoever asked can ask again
+//      (Fire: lane-follows-pane.ts). An app's refusal is still shown and never retried.
+//  34. A chat is labelled with its app's name (26 Dec): an app's id can differ from its name ("cursor" is Grok Build).
 'use client';
 
 import type { DraftCompositionTarget } from '../../../src/draft-composition-target';
@@ -266,6 +269,8 @@ import {
   type ItemView,
   type OrcaChat,
 } from '@elmo/orca-client/companion-api';
+import { agentOf } from '@elmo/orca-client/offers';
+import { agentName } from '@elmo/orca-client/orca-tree';
 import {
   discardHeardRow,
   endHeardRows,
@@ -337,7 +342,7 @@ export function orcaChatEndpoint(sessionId: string, origin = window.location.ori
 }
 
 function orcaChatProfile(chat: OrcaChat): AgentProfile {
-  const label = chat.agent || chat.title || chat.sessionId;
+  const label = (chat.agent && agentName(agentOf(chat.sessionId, chat.agent))) || chat.title || chat.sessionId;
   return {
     id: chat.sessionId,
     label,
@@ -684,13 +689,14 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
   }, []);
   useEffect(() => { void refreshOrcaChats(); }, [refreshOrcaChats]);
 
-  /** The chat picker's choice: POST /api/chats/select. A refusal is shown, never retried. */
-  const selectOrcaChat = useCallback(async (sessionId: string) => {
-    if (!sessionId) return;
+  /** The chat picker's choice: POST /api/chats/select. A refusal is shown, never retried. True: its app hasn't
+   *  answered yet (modification 33). */
+  const selectOrcaChat = useCallback(async (sessionId: string): Promise<boolean> => {
+    if (!sessionId) return false;
     const result = await selectChat(sessionId);
     if (!result.ok) {
       setCompanionError(result.error);
-      return;
+      return result.status === 504;
     }
     setCompanionError(null);
     setChosen(true);
@@ -698,6 +704,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     commitLane(prev.chat?.sessionId === result.chat.sessionId
       ? { ...prev, chat: result.chat }
       : { chat: result.chat, items: new Map(), working: false, actionable: [] });
+    return false;
   }, [commitLane]);
 
   // The Orca turn running now, as a Fire turn address (replaces turnProjection).

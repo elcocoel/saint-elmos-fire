@@ -26,4 +26,11 @@ def fire_folder() -> Path:
     return folder
 
 
-__all__ = ["NAME", "fire_folder"]
+def project_folders(folder: Path) -> list[Path]:
+    """The folder and those above it, up to its repository; never the home folder: what is in there is the user's own."""
+    above = [folder, *folder.parents]
+    root = next((at for at in above if (at / ".git").exists()), folder)
+    return [at for at in above[:above.index(root) + 1] if at != Path.home()]
+
+
+__all__ = ["NAME", "fire_folder", "project_folders"]

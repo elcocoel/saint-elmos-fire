@@ -6,6 +6,7 @@
 // The homes poll (homes.ts useHomes) feeds this store; a component reads it with useOffers.
 'use client';
 
+import { orcaAgent } from '@elmo/ui/orca/components/agent/AgentIcon';
 import { useSyncExternalStore } from 'react';
 
 type Offered = Readonly<{ id: string; state: string; switchedOn?: readonly string[]; notOffered?: Readonly<Record<string, string>> }>;
@@ -24,6 +25,9 @@ export function homeOfId(id: string | null | undefined): string | null {
   const home = id.slice(0, at);
   return /^[a-z0-9][a-z0-9-]{0,31}$/.test(home) ? home : null;
 }
+
+/** The agent whose name a chat gets: Orca's own ids name its agents, and its Cursor is not Fire's (`orcaAgent`). */
+export const agentOf = (id: string | null | undefined, agent: string) => homeOfId(id) ? agent : orcaAgent(agent);
 
 /** The open chat, for one app's page: another app's chat says nothing about it. */
 export function chatOfApp(app: string, id: string | null | undefined): string | null {

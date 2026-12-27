@@ -47,10 +47,16 @@ export type Home = Readonly<{
   action?: string;
   /** The app's own name for that action, where it isn't the usual one (Goose has a setup, not a sign-in). */
   step?: string;
+  /** What that action adds to this machine, where it is known (an app's command-line tool). */
+  bytes?: number;
+  /** What it brings along because it is missing here (Pi's Node.js). */
+  with?: readonly string[];
   secondaryAction?: string;
   account?: string;
   /** Connected, with one thing that didn't work, in one sentence (its settings didn't take Fire's window tools). */
   note?: string;
+  /** That sentence for setup's tile: two lines at most. */
+  noteShort?: string;
   /** What it offers: the core, and every capability its bridge declares. */
   switchedOn?: readonly string[];
   /** Each capability its bridge doesn't offer, in the bridge's own words. */
@@ -89,8 +95,9 @@ export async function fetchSetupChat(id: string, fetcher: Fetch = fetch): Promis
 export type BridgeSuggestion = Readonly<{ id: string; name: string; agent: string }>;
 export type HomesSetup = Readonly<{ message: string; guide?: string; suggestions?: readonly BridgeSuggestion[] }>;
 /** An app with a built-in bridge that isn't on this machine: setup's page two offers to download it (its vendor's own
- *  installer), then it connects like a found one. `what` is what it is ("Command line"); `bytes` the space it takes. */
-export type AppDownload = Readonly<{ id: string; name: string; agent: string; what: string; bytes?: number }>;
+ *  installer), then it connects like a found one. `what` is what it is ("Command line"); `bytes` the space it takes, with what comes
+ *  along because it is missing here (`with`, their names). */
+export type AppDownload = Readonly<{ id: string; name: string; agent: string; what: string; bytes?: number; with?: readonly string[] }>;
 export type HomesAnswer = Readonly<{ homes: readonly Home[]; setup: HomesSetup | null; downloads?: readonly AppDownload[];
   /** The one app setup puts forward (connection_setup.recommended), or null. */ recommended?: string | null;
   /** an answer has come */ loaded?: boolean }>;
@@ -335,7 +342,7 @@ export function actionLabel(action: string, name: string, step?: string): string
   switch (action) {
     case 'connect': return `Connect ${name}`;
     case 'reconnect': return `Reconnect ${name}`;
-    case 'install': return name === 'Cursor Agent' ? 'Add Cursor Agent' : `Install ${name}`;
+    case 'install': return `Install ${name}`;
     case 'finish-hermes': return 'Finish Hermes setup';
     case 'enable-hermes-acp': return 'Enable Hermes connection';
     case 'repair-hermes': return 'Repair Hermes';
@@ -345,7 +352,7 @@ export function actionLabel(action: string, name: string, step?: string): string
     case 'open-orca': return 'Open Orca';
     case 'sign-in':
       return ({ Codex: 'Sign in with ChatGPT', 'Claude Code': 'Continue in Claude', Hermes: 'Set up Hermes',
-        OpenCode: 'Connect your provider in OpenCode', 'Cursor Agent': 'Sign in to Cursor' } as Record<string, string>)[name]
+        OpenCode: 'Connect your provider in OpenCode' } as Record<string, string>)[name]
         ?? `Sign in to ${name}`;
     case 'access': case 'quota': return `View access in ${name === 'Codex' ? 'ChatGPT' : name === 'Claude Code' ? 'Claude' : name}`;
     case 'opening': case 'waiting-code': case 'signing-in': case 'retry': case 'retry-install': case 'start-orca': return 'Try again';

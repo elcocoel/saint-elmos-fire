@@ -13,7 +13,7 @@ import re
 import struct
 import time
 
-from fire_engine import desktop_platform
+from fire_engine import acp_agents, desktop_platform
 from fire_engine.desktop_platform import download_tls_context, for_system
 from typing import TYPE_CHECKING, Literal, TypedDict
 from urllib.request import urlopen
@@ -29,7 +29,8 @@ SYSTEM_PATHS = {"darwin": "/Library/Application Support/GeminiCli/settings.json"
                 "win32": r"C:\ProgramData\gemini-cli\settings.json"}
 PROGRAM_APPS = {"codex": "codex", "claude": "claude-code", "claude-agent-teams": "claude-code",
                 "copilot": "copilot",
-                "gemini": "gemini", "pi": "pi", "opencode": "opencode", "opencode2": "opencode", "goose": "goose", "cursor-agent": "cursor"}
+                "gemini": "gemini", "pi": "pi", "opencode": "opencode", "opencode2": "opencode", "goose": "goose",
+                "grok": "cursor", "agent-host": "cursor", "cursor-agent": "cursor"}
 
 
 class Installation(TypedDict):
@@ -158,7 +159,17 @@ def _codex_in_app(app):
     return next((path for path in for_system(mac=list, windows=windows, linux=linux)() if path.is_file()), None)
 
 
+def desktop_app(app, paths=None):
+    """Orca or Nod where it is installed, with or without a command of its own."""
+    paths = (Path("/Applications"), Path.home() / "Applications") if paths is None else paths
+    # Windows and Linux packages install outside an Applications folder; the platform layer finds them.
+    # Where each listed app is found on each platform, or why it isn't: platform_data.json "updates".
+    registered = for_system(mac=None, windows=desktop_platform.registered_app, linux=desktop_platform.registered_app)
+    return _bundle(paths, app.capitalize()) or (registered(app) if registered else None)
+
+
 def _discover(home, paths):
+    from fire_engine.command_line_tools import read_launcher
     from fire_engine.connections import _which, find_agent
 
     # _which normally consults the login shell. Settings reads need no login scripts.
@@ -172,18 +183,20 @@ def _discover(home, paths):
     claude = sorted((p for p in claude_dir.glob("*/*/claude.app/Contents/MacOS/claude")
                      if p.is_file() and version(p.parents[4].name)),
                     key=lambda p: tuple(map(int, p.parents[4].name.split("."))), reverse=True)
-    # Windows and Linux packages install outside an Applications folder; the platform layer finds them.
-    # Where each listed app is found on each platform, or why it isn't: platform_data.json "updates".
     registered = for_system(mac=None, windows=desktop_platform.registered_app, linux=desktop_platform.registered_app)
-    orca = _bundle(paths, "Orca") or (registered("orca") if registered else None)
-    nod = _bundle(paths, "Nod") or (registered("nod") if registered else None)
+    orca = desktop_app("orca", paths)
+    nod = desktop_app("nod", paths)
     bundled = bundled or (_codex_in_app(registered("codex")) if registered else None)
     installs = {"orca": orca, "chatgpt-codex": bundled,
                 "claude-code": claude[0] if claude else _claude_in_app(home) or cli("claude"), "nod": nod}
     for ident in ("codex", "copilot", "gemini", "pi", "opencode", "hermes"):
         installs[ident] = cli(ident)
-    for ident in ("goose", "cursor"):  # another vendor's goose is told apart, and each app's own folders are looked in
+    for ident in ("goose", "cursor"):  # another program of the same name is told apart, and each app's own folders are looked in
         installs[ident] = find_agent(ident, login=False)
+    # A command Fire itself registered (Settings, Command-line tools) is the program it starts, not another install.
+    for ident in PROGRAM_APPS.values():
+        if (command := installs.get(ident)) and (starts := read_launcher(Path(command))[0]):
+            installs[ident] = None if ident == "codex" and starts == bundled else str(starts)
     hermes_node = home / ".hermes/node/bin"
     for ident, row in sources().items():
         if row.get("managedBy") == "hermes":
@@ -213,8 +226,11 @@ def _copilot_build(path: Path, size: int, modified: int):
 
 
 #: How a program names itself to a server; the words are in the program as they stand. OpenCode's own build script writes
-#: its line into every program it makes, for every platform (packages/cli/script/build.ts).
-BUILDS = {"goose": re.compile(rb"goose/([0-9]+\.[0-9]+\.[0-9]+[a-zA-Z0-9.+-]*) \(\+https://github\.com/"),
+#: its line into every program it makes, for every platform (packages/cli/script/build.ts). Claude Code's is its web fetch's,
+#: Codex's its doctor's; Codex keeps no end after the number, so only a release's own form (0.180.0, 0.180.0-alpha.5.1) is read.
+BUILDS = {"claude-code": re.compile(rb"Claude-User \(claude-code/([0-9]+\.[0-9]+\.[0-9]+[a-zA-Z0-9.+-]*); \+https://"),
+          "codex": re.compile(rb"codex-doctor/([0-9]+\.[0-9]+\.[0-9]+(?:-(?:alpha|beta|rc)(?:\.[0-9]+)*)?)"),
+          "goose": re.compile(rb"goose/([0-9]+\.[0-9]+\.[0-9]+[a-zA-Z0-9.+-]*) \(\+https://github\.com/"),
           "opencode": re.compile(rb"--user-agent=opencode/[^/\s]+/([0-9]+\.[0-9]+\.[0-9]+[a-zA-Z0-9.+-]*)/cli")}
 
 
@@ -228,11 +244,39 @@ def _build(ident: str, path: Path, size: int, modified: int):
         return None
 
 
+GROK_BUILD_RELEASE = re.compile(r"agent-host-([0-9]+\.[0-9]+\.[0-9]+)-")
+
+
+def _program_build(ident: str, path: Path):
+    """The version the program itself carries, read from its file without starting it."""
+    try:
+        evidence = path.stat()
+    except OSError:
+        return None
+    return _build(ident, path.resolve(), evidence.st_size, evidence.st_mtime_ns)
+
+
+def _codex_release(path: Path):
+    """Codex's version: written down beside its program (the ChatGPT app on a Mac, OpenAI's own installer), else in the
+    program (the ChatGPT app on Windows and Linux brings the program alone)."""
+    for folder in tuple(path.resolve().parents)[1:4]:
+        if written := version(_object(folder / "codex-package.json").get("version")):
+            return written
+    return _program_build("codex", path)
+
+
 def _cursor_release(path: Path):
-    """The release Cursor's command starts: its link goes to versions/<release>, and on Windows its .cmd starts the newest
-    of the versions beside it."""
-    if (own := path.resolve()).parent.parent.name == "versions":
+    """The release Grok Build's command starts: its link goes to downloads/agent-host-<release>-<system>, and on Windows its
+    installer leaves the newest of those beside the folder with the copy. For Cursor's command, before it: its link goes to
+    versions/<release>, and on Windows its .cmd starts the newest of the versions beside it."""
+    if match := GROK_BUILD_RELEASE.match((own := path.resolve()).name):
+        return match[1]
+    if own.parent.parent.name == "versions":
         return version(own.parent.name)
+    if own.stem in ("grok", "agent-host"):
+        made = [(tuple(map(int, match[1].split("."))), match[1]) for file in own.parent.parent.glob("downloads/agent-host-*")
+                if (match := GROK_BUILD_RELEASE.match(file.name))]
+        return max(made)[1] if made else None
     try:
         return max((release for folder in (path.parent / "versions").iterdir() if folder.is_dir()
                     and (release := version(folder.name))), default=None)
@@ -271,13 +315,16 @@ def installation(row, path, home):
         if ident == "nod" and installed is None:  # Windows and Linux builds keep the app unpacked (asar: false)
             installed = version(_object(path.parent / "resources/app/package.json").get("version"))
     elif ident == "chatgpt-codex":
-        installed = version(_object(path.parents[3] / "codex-package.json").get("version"))
+        installed = _codex_release(path)
+    elif ident == "codex" and installed is None:
+        installed = _codex_release(path)
     elif ident == "claude-code" and path.parent.name == "MacOS":
         installed = _bundle_version(path.parents[2]) or version(path.parents[4].name)
     elif ident == "claude-code" and (release := _claude_code_release(path)):
         installed = release  # the desktop app's own download, on Windows and Linux
-    elif ident == "claude-code" and installed is None and (native := path.resolve()).parent.name == "versions":
-        installed = version(native.name)  # the native installer's launcher links to versions/<version>
+    elif ident == "claude-code" and installed is None:
+        native = path.resolve()  # the native installer's launcher links to versions/<version>; on Windows it is a copy
+        installed = (version(native.name) if native.parent.name == "versions" else None) or _program_build(ident, path)
     elif ident == "copilot" and installed is None:
         try:
             evidence = path.stat()
@@ -287,8 +334,7 @@ def installation(row, path, home):
     elif ident == "pi" and installed is None:
         installed = _pi_release(path)
     elif ident in BUILDS and installed is None:
-        evidence = path.stat()
-        installed = _build(ident, path.resolve(), evidence.st_size, evidence.st_mtime_ns)
+        installed = _program_build(ident, path)
     elif ident == "cursor":
         installed = _cursor_release(path)
     elif ident == "hermes":
@@ -310,6 +356,7 @@ def inventory(*, home=None, paths=None) -> list[Status]:
     result = []
     for row in sources().values():
         ident = row["id"]
+        row = _as_installed(row, installs.get(ident))
         installed = installation(row, installs.get(ident), home)
         can_hold = "control" in row
         available = installed is not None and installed["available"]
@@ -325,6 +372,20 @@ def inventory(*, home=None, paths=None) -> list[Status]:
             "reason": reason,
         })
     return result
+
+
+def _as_installed(row, path):
+    """The app's row, with what holds for the program it was before where that is the one here (``earlier``)."""
+    if path is None or not row.get("earlier") or acp_agents.is_present(acp_agents.row(row["id"]), str(path)):
+        return row
+    return {**row, **row["earlier"]}
+
+
+def _rows_here():
+    from fire_engine.connections import find_agent
+
+    found = {ident: find_agent(ident, login=False) for ident, row in sources().items() if row.get("earlier")}
+    return {ident: _as_installed(row, found.get(ident)) for ident, row in sources().items()}
 
 
 @lru_cache(maxsize=32)
@@ -360,7 +421,7 @@ async def latest_versions():
             return ("script", (script["url"], script["version"]))
         return None
 
-    apps = sources()
+    apps = await asyncio.to_thread(_rows_here)
     by_app = {ident: feed(apps[row.get("cliControl", ident)]) for ident, row in apps.items()
               if ident != "chatgpt-codex"}
     feeds = set(by_app.values()) - {None}

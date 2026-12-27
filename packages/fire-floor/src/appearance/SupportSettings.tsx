@@ -7,6 +7,7 @@ import {
   SettingsRow, SettingsSwitchRow, SettingsTextArea,
 } from '@elmo/ui/settings/parts';
 import { SettingsRows } from '@elmo/ui/settings/described';
+import { changelog } from './release';
 import './support-settings.css';
 
 type Kind = 'feedback' | 'crash' | 'diagnostics';
@@ -18,7 +19,6 @@ type Reviewed = { id: string; destination?: string; payload: { kind: Kind; messa
 type Pending = { label: string; detail?: string; preview?: string; trigger: HTMLElement; work: () => Promise<void> };
 const titles = { feedback: 'Send feedback', crash: 'Report crash', diagnostics: 'Send to support' };
 const routes = '/api/help';
-const changelog = 'https://github.com/elcocoel/fire-releases/releases';
 
 async function request<T>(path: string, data?: object, signal?: AbortSignal): Promise<T> {
   const response = await fetch(routes + path, data ? {

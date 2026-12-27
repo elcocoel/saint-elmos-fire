@@ -7,12 +7,38 @@
     "settings"
   ],
   "title": "Permissions",
-  "source": "https://docs.grok.com/build/agents-window/reference/permissions",
+  "source": "https://docs.grok.com/build/features/permissions",
   "inventory": "permissionScope",
   "workspaceScoped": true,
   "configuredOnly": true,
-  "note": "Cursor reads these from permissions.json. Change them there.",
+  "note": "Grok Build reads these from its permission files. Change them there.",
   "groups": [
+    {
+      "id": "rules",
+      "fields": [
+        {
+          "id": "permission.deny",
+          "kind": "list",
+          "label": "Deny",
+          "help": "",
+          "mark": true
+        },
+        {
+          "id": "permission.ask",
+          "kind": "list",
+          "label": "Ask",
+          "help": "",
+          "mark": true
+        },
+        {
+          "id": "permission.allow",
+          "kind": "list",
+          "label": "Allow",
+          "help": "",
+          "mark": true
+        }
+      ]
+    },
     {
       "id": "allowlists",
       "label": "Runs without asking",
@@ -53,5 +79,5 @@
     }
   ],
   "scopeLabel": "Scope",
-  "emptyLabel": "No permissions.json found."
+  "emptyLabel": "No permission rules found."
 }

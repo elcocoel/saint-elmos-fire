@@ -658,6 +658,8 @@
   line-height: inherit;
   outline: 0;
 }
+/* iOS zooms the window in on a field whose words are smaller than 16 points. */
+:root[data-phone] .fm-row > .fm-rename-input { font-size: var(--font-size-lg); }
 /* while the title is edited, the row has no (x) over its age: its light and age stay where they were */
 .fm-row-wrap:hover > .fm-row:has(> .fm-rename-input) :is(.fm-dot, .fm-trail),
 .fm-row-wrap:focus-within > .fm-row:has(> .fm-rename-input) :is(.fm-dot, .fm-trail) { visibility: visible; }
@@ -817,6 +819,7 @@
    3. The rail and the panel come up together as one sheet from the panel button at the top left, over almost the
       whole screen; a chat picked, a tap outside, a swipe back or Escape puts it away. Its motion is the panel's own fold.
    4. On top, the chat in view and nothing else: one pane (a split shows its focused pane), its tab alone in the bar.
+      A file opens in that pane (split-store's setOnePane): a phone has no beside.
    5. No field is small enough for iOS to zoom the window into it. */
 :root[data-phone] .fm-shell {
   --fm-rail-track: 0px;
@@ -916,7 +919,9 @@
 
 /* 4. the bar: one pane, its chat's tab alone, as tall as a control, after the panel button */
 :root[data-phone] .fm-main .tab-group-split-resize-handle { display: none; }
-:root[data-phone] .fm-main div:has(> .tab-group-split-resize-handle):has([data-tab-group-id][data-focused]) > div:not(.tab-group-split-resize-handle):not(:has([data-tab-group-id][data-focused])) { display: none; }
+/* The pane in view is the one the window's focus is in, whatever it shows (data-in-view): a file in front takes the
+   chat's `data-focused` from it, and it stays the one pane. */
+:root[data-phone] .fm-main div:has(> .tab-group-split-resize-handle):has([data-tab-group-id][data-in-view]) > div:not(.tab-group-split-resize-handle):not(:has([data-tab-group-id][data-in-view])) { display: none; }
 /* the pane left in view takes the whole width, whatever its share of the split (an inline flex the split writes) */
 :root[data-phone] .fm-main div:has(> .tab-group-split-resize-handle) > div { flex: 1 1 0% !important; }
 :root[data-phone] .fm-main [data-tab-group-id] { border: 0; opacity: 1 !important; }
@@ -937,6 +942,7 @@
 :root[data-phone] .fm-shell .fm-usage-strip {
   height: auto;
   min-height: max(var(--fm-safe-bottom), var(--space-4));
+  flex-wrap: wrap; /* a state beside the reading that doesn't fit stands under it, never on it */
   justify-content: center;
   align-items: flex-end;
   padding: 0 max(var(--space-8), var(--fm-screen-corner, var(--fm-safe-bottom))) var(--space-3);
@@ -1063,6 +1069,9 @@
   white-space: nowrap;
 }
 .fm-ws-status { color: var(--text-secondary); font: var(--type-item); white-space: nowrap; }
+/* a state's mark stands beside its words, and neither gives way to a long name */
+.fm-ws-status[data-orca-part='TitleStatus'] { display: inline-flex; flex: none; align-items: center; gap: var(--space-1); }
+.fm-ws-status > svg.fm-ws-icon { display: inline-block; margin-inline-end: var(--space-1); vertical-align: text-bottom; }
 .fm-ws-unread {
   flex: none;
   width: var(--space-2);

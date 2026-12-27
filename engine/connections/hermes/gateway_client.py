@@ -28,6 +28,7 @@ import websockets
 
 from fire_engine.acp_client import AcpClient, AcpError
 from fire_engine.cli_launch import launch
+from fire_engine.desktop_platform import path_from_uri
 from fire_engine.fire_folder import fire_folder
 
 logger = logging.getLogger(__name__)
@@ -990,7 +991,7 @@ class HermesClient:
                 attached.append({"path": stored["path"], "mime": stored.get("mime") or block["mimeType"]})
             elif block.get("uri"):
                 parsed = urlsplit(block["uri"])
-                path = unquote(parsed.path) if parsed.scheme == "file" else block["uri"]
+                path = (path_from_uri(block["uri"]) or unquote(parsed.path)) if parsed.scheme == "file" else block["uri"]
                 words.append(f"[Attached file: {block.get('name') or Path(path).name}]({path})")
         return "\n".join(words), attached
 

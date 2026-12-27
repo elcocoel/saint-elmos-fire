@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import partial
 import hashlib
 import json
 import math
@@ -45,7 +46,7 @@ class Node:
 class Document:
     """Parse JSON with source offsets, retaining untouched bytes on a property edit."""
 
-    def __init__(self, text: str, jsonc: bool, *, trailing_commas=False):
+    def __init__(self, text: str = "{}\n", jsonc: bool = False, *, trailing_commas=False):
         self.text = text
         self.trailing_commas = trailing_commas
         self.space = JSONC_SPACE if jsonc else SPACE
@@ -157,9 +158,18 @@ class SettingsScope:
 def declared_fields(home, section="settings", *, reading_options=False):
     """The description's fields a file can hold. A choice whose options only the app knows (its models) comes along when
     the caller names them (`SettingsFiles(options=…)`)."""
-    spec = json.loads((DESCRIPTIONS / home / f"{section}.json").read_text(encoding="utf-8"))
-    return [field for group in spec["groups"] for field in group["fields"]
+    return fields_of(json.loads((DESCRIPTIONS / home / f"{section}.json").read_text(encoding="utf-8"))["groups"], reading_options=reading_options)
+
+
+def fields_of(groups, *, reading_options=False):
+    return [field for group in groups for field in group["fields"]
             if field["kind"] not in ("handoff", "records") and (reading_options or not field.get("optionsFromReading"))]
+
+
+def form_of(groups) -> dict:
+    """The settingsForm row of an app whose settings depend on what is installed: a page for each group, which has its name."""
+    return {"origin": "files", "groups": [{key: value for key, value in group.items() if key != "label"} for group in groups],
+            "pages": [{"id": group["id"], "label": group["label"], "groups": [group["id"]]} for group in groups]}
 
 
 def valid(field, value):
@@ -197,7 +207,10 @@ def _fail(message, status=400):
     return RpcError(INVALID_PARAMS, message, {"status": status})
 
 
-def _read(path, jsonc, *, trailing_commas=False):
+def _read(path, jsonc=False, *, trailing_commas=False, document=None):
+    """The file as ``document`` reads it (JSON, unless the caller has another reader); one that isn't there is empty, one
+    that can't be read is None."""
+    document = document or partial(Document, jsonc=jsonc, trailing_commas=trailing_commas)
     if path is None:
         return None
     try:
@@ -207,9 +220,9 @@ def _read(path, jsonc, *, trailing_commas=False):
             raw = file.read(4 * 1024 * 1024 + 1)
         if len(raw) > 4 * 1024 * 1024:
             return None
-        return Document(raw.decode("utf-8"), jsonc, trailing_commas=trailing_commas)
+        return document(raw.decode("utf-8"))
     except FileNotFoundError:
-        return Document("{}\n", jsonc)
+        return document()
     except (OSError, ValueError, RecursionError):
         return None
 
@@ -218,9 +231,10 @@ class SettingsFiles:
     """`options`: what the app itself offers for a choice, by field (its models): on the reading, and all that is
     written. `overlays`: the files read over a scope's own; a value a "managed" one sets can't change in this scope.
     `lock_file`: the app locks `<file>.lock` through the operating system and leaves it there, where others make a folder
-    of that name for as long as they write."""
+    of that name for as long as they write. `document`: what reads the file where it isn't JSON (`TomlDocument`)."""
 
-    def __init__(self, home, fields, scopes, *, jsonc=False, overlays=None, trailing_commas=False, options=None, lock_file=False):
+    def __init__(self, home, fields, scopes, *, jsonc=False, overlays=None, trailing_commas=False, options=None, lock_file=False,
+                 document=None):
         self.home = home
         self.lock_file = lock_file
         self.options = options or {}
@@ -228,12 +242,12 @@ class SettingsFiles:
                        for field in fields}
         self.scopes = scopes
         self.jsonc = jsonc
-        self.trailing_commas = trailing_commas
+        self.document = document or partial(Document, jsonc=jsonc, trailing_commas=trailing_commas)
         self.overlays = overlays or {}
 
     def _documents(self, scope):
         scopes = (scope, *self.overlays.get(scope.id, ()))
-        return [(layer, _read(layer.path, self.jsonc, trailing_commas=self.trailing_commas)) for layer in scopes]
+        return [(layer, _read(layer.path, document=self.document)) for layer in scopes]
 
     def _revision(self, documents):
         digest = hashlib.sha256()
@@ -338,14 +352,14 @@ class SettingsFiles:
                 raise _fail("Choose an editable setting.")
             if value is not None and not valid(field, value):
                 raise _fail(f"Enter a valid value for {field.get('label', key)}.")
-            text = Document(text, self.jsonc, trailing_commas=self.trailing_commas).edit(self._path(field), value)
-        Document(text, self.jsonc, trailing_commas=self.trailing_commas)
+            text = self.document(text).edit(self._path(field), value)
+        self.document(text)
         if self._revision(self._documents(scope)) != args["revision"] or scope.path.resolve() != path:
             raise _fail("Settings changed. Review the current values and try again.", 409)
         if text != document.text:
             self._replace(path, text)
             # "Saved" is said of what the file says now, not of what was sent to it.
-            written = _read(path, self.jsonc, trailing_commas=self.trailing_commas)
+            written = _read(path, document=self.document)
             if written is None or any(written.lookup(self._path(self.fields[key]))[1] != (MISSING if value is None else value)
                                       for key, value in args["changes"].items()):
                 raise _fail("The setting didn’t stay. Another program changed the file.", 409)

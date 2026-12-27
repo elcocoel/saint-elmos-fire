@@ -30,6 +30,27 @@ enum Vault {
 
     private static func delete(_ account: String) { SecItemDelete(query(account) as CFDictionary) }
 
+    /// The Keychain outlives a deleted app. On the first launch after an install, a pairing left from an earlier one is
+    /// forgotten; an update keeps it. What tells them apart is the app's own folder, which goes with the app and stays
+    /// through an update: a mark in it, or, for a build from before the mark, what WebKit and the settings left there.
+    /// Only whether a file is there is asked, never what it says: iOS may start the app before the phone's first unlock,
+    /// and then nothing can be read. The phone's own id stays, so a computer lists the phone paired again once.
+    static func launched(home: URL = URL(fileURLWithPath: NSHomeDirectory())) {
+        let files = FileManager.default, support = home.appending(path: "Library/Application Support")
+        let mark = support.appending(path: "installed")
+        guard !files.fileExists(atPath: mark.path) else { return }
+        if !ranBefore(home) { pairing = nil }
+        try? files.createDirectory(at: support, withIntermediateDirectories: true)
+        files.createFile(atPath: mark.path, contents: nil)
+    }
+
+    private static func ranBefore(_ home: URL) -> Bool {
+        let settings = "Library/Preferences/\(Bundle.main.bundleIdentifier ?? "").plist"
+        return ["Library/WebKit", settings].contains {
+            FileManager.default.fileExists(atPath: home.appending(path: $0).path)
+        }
+    }
+
     static var pairing: Pairing? {
         get { read("pairing").flatMap { try? JSONDecoder().decode(Pairing.self, from: $0) } }
         set {

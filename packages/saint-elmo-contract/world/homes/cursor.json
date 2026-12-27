@@ -1,8 +1,8 @@
 {
   "home": "cursor",
   "provider": "cursor",
-  "version": "2026.12.23",
-  "nativeContract": "Cursor Agent over ACP, and the files its documentation names",
+  "version": "2.0.25",
+  "nativeContract": "Grok Build over ACP, and what `grok inspect` lists; for cursor-agent, the files its documentation names",
   "offers": {
     "startedByName": false
   },
@@ -21,7 +21,7 @@
         "Workspace"
       ],
       "source": [
-        "Cursor session cwd"
+        "ACP session cwd"
       ]
     },
     "chats": {
@@ -81,6 +81,7 @@
     },
     "settings": {
       "entities": [
+        "SettingsForm",
         "SettingsScope",
         "HookScope",
         "PermissionScope"
@@ -89,6 +90,9 @@
         "settings.cursor.update"
       ],
       "source": [
+        "~/.grok/config.toml",
+        ".grok/config.toml",
+        "grok inspect",
         "cli-config.json",
         ".cursor/cli.json",
         "hooks.json",

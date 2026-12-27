@@ -44,7 +44,6 @@ try {
     await page.addInitScript(([chat]) => {
       localStorage.setItem('fire.home', 'fx');
       localStorage.setItem('fire.last-chat', chat);
-      localStorage.setItem('fire.message-box.v1', 'iphone');
     }, [chat]);
     const app = new App(page, {});
     await app.install();

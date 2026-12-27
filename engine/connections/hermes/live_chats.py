@@ -59,6 +59,7 @@ class GatewayChats(AcpHome):
         #: chat -> the waiting messages Hermes has, in its order: id in Fire -> number in Hermes; and those of them that came
         #: from another program, of which Hermes tells the words only.
         self.rows, self.theirs, self.sending = {}, {}, {}
+        self.queueing = {}  # chat -> what puts its messages there, while one of them is on its way (``sending``)
         #: chat -> the messages the running turn began with or took in: Hermes runs those that wait together as one turn.
         self.joined = {}
         self.looking, self.looked, self.read_at = set(), {}, {}
@@ -359,7 +360,7 @@ class GatewayChats(AcpHome):
             return super().advance_queue(chat)
         if chat.key not in self.sending:
             self.sending[chat.key] = set()
-            self.host.spawn(self.queue_up(chat))
+            self.queueing[chat.key] = self.host.spawn(self.queue_up(chat))
 
     async def queue_up(self, chat):
         client = self.live(chat)
@@ -403,10 +404,13 @@ class GatewayChats(AcpHome):
             self.advance_queue(chat)  # refused: into Hermes' queue
 
     async def stop(self, chat, lane):
-        for _ in range(100):  # a message on its way into the queue is there before the stop holds it
-            if chat.key not in self.sending:
-                break
-            await asyncio.sleep(0.02)
+        if chat.key not in self.sending:
+            return await super().stop(chat, lane)
+        self.host.spawn(self.stop_after(self.queueing[chat.key], chat, lane))  # nothing else waits for a slow picture
+
+    async def stop_after(self, queueing, chat, lane):
+        """A message on its way into the queue is there before the stop holds it."""
+        await asyncio.wait({queueing})
         await super().stop(chat, lane)
 
     async def dispatch(self, conn, channel, action, seq):

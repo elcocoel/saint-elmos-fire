@@ -1,6 +1,7 @@
 """Hermes profiles scope native IDs while the ACP surface owns hosted chat addresses."""
 import json
 from pathlib import Path
+import re
 import runpy
 import sqlite3
 import sys
@@ -141,6 +142,27 @@ def test_cron_command_stays_on_its_declared_home(served, monkeypatch):
     body["target"]["home"] = "orca"
     assert not client.post("/api/commands", headers=ORIGIN, json=body).json()["ok"]
     assert len(received) == 1
+
+
+def test_a_page_waits_for_hermes_as_long_as_its_connection_does(served, monkeypatch):
+    """Hermes needs seconds for its Messaging page. The engine gave up after ten, the connection after fifteen."""
+    from types import SimpleNamespace
+
+    client, _, lane, app = served
+    monkeypatch.setattr(lane, "allowed", None)
+    waited = []
+
+    async def request(_method, params, *, timeout_s=10.0):
+        waited.append((params["kinds"], timeout_s))
+        return {"rows": []}
+
+    home = SimpleNamespace(link=SimpleNamespace(sessions={}, client=SimpleNamespace(profile={"world": 1}, states={}, request=request)))
+    monkeypatch.setattr(app.state, "world_homes", SimpleNamespace(
+        connected=lambda home_id: home if home_id == "hermes" else None), raising=False)
+    assert client.get("/api/world?home=hermes&kind=messagingPlatform").json()["unavailable"] == []
+    bridge = (Path(__file__).resolve().parents[1] / "connections/hermes/bridge.py").read_text()
+    native = int(re.search(r"async def native_call\(.*timeout=(\d+)", bridge)[1])
+    assert [(kinds, seconds > native) for kinds, seconds in waited] == [(["messagingPlatform"], True)]
 
 
 def test_native_script_run_title_does_not_expose_the_job_store_header():

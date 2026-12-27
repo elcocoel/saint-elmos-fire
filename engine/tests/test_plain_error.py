@@ -28,7 +28,14 @@ OFFLINE = "stream disconnected before completion: error sending request"
     (f"Error code: 400 - {{'type': 'error', 'error': {{'message': '{LOW}'}}}}", LOW),
     (f"400 {LOW}", LOW),
     (LOW, LOW),
+    # Grok Build's, with the status and the address in front; Cursor Agent's, with its own kind and code
+    ("API error (status 402 Payment Required): insufficient_quota: Upgrade your plan to continue", "Upgrade your plan to continue"),
+    ("Unauthorized (401) from https://api.example/v1/chat/completions: Please sign in to continue\n\n  Model:     one\n  Auth:      ApiKey",
+     "Please sign in to continue"),
+    ("Error: ConnectError: [resource_exhausted] You've hit your usage limit", "You've hit your usage limit"),
+    ("Error: [unauthenticated] Backend rejected authentication.", "Backend rejected authentication."),
     # what a JavaScript app says with no network
+    ("Error: RetriableError: [unavailable] connect ECONNREFUSED 127.0.0.1:9", "Could not connect to the model service."),
     ("exception TypeError: fetch failed sending request", "Could not connect to the model service."),
     ("TypeError: fetch failed", "Could not connect to the model service."),
     # nothing a person can read

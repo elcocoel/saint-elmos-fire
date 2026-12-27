@@ -74,18 +74,24 @@ test('The shell ships what it loads: every local module main.cjs requires is in 
 });
 
 // main.cjs itself, under the stand-in Electron (shell-fixture.cjs), in a scratch home.
-function runShell(platform: string) {
+function runShell(platform: string, {documents = true, settings = null as object | null} = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'fire-desktop-')));
   try {
     const resources = path.join(root, 'resources');
     fs.mkdirSync(resources);
     const home = path.join(root, 'home');
     fs.mkdirSync(home);
+    if (documents) fs.mkdirSync(path.join(root, 'documents'));
+    if (settings) {
+      const state = path.join(platform === 'win32' ? path.join(root, 'local') : path.join(home, '.local/share'), 'Fire/state');
+      fs.mkdirSync(state, {recursive: true});
+      fs.writeFileSync(path.join(state, 'fire_settings.json'), JSON.stringify(settings));
+    }
     const env = {PATH: process.env.PATH!, HOME: home, SHELL_FIXTURE: platform, SHELL_ROOT: root,
       APPIMAGE: path.join(root, 'Fire.AppImage'), LOCALAPPDATA: path.join(root, 'local'),
       XDG_STATE_HOME: path.join(root, 'state'), XDG_CACHE_HOME: path.join(root, 'cache')};
     const out = execFileSync(process.execPath, [path.join(here, 'shell-fixture.cjs')], {encoding: 'utf8', env, timeout: 30000});
-    return {resources, seen: JSON.parse(out.trim().split('\n').at(-1)!), wroteEntry: fs.existsSync(path.join(home, '.local', 'share', 'applications'))};
+    return {root, resources, seen: JSON.parse(out.trim().split('\n').at(-1)!), wroteEntry: fs.existsSync(path.join(home, '.local', 'share', 'applications'))};
   } finally { fs.rmSync(root, {recursive: true, force: true}); }
 }
 
@@ -106,4 +112,47 @@ test('Windows shell: both windows carry the .ico, no Linux switches, overlay scr
   for (const w of seen.windows) assert.equal(w.icon, path.join(resources, 'icon.ico'));
   assert.deepEqual(seen.switches, [['enable-features', 'OverlayScrollbar']]);
   assert.equal(seen.appUserModelId, APP_ID);
+});
+
+for (const platform of ['win32', 'linux']) {
+  test(`${platform}: Fire stands in Documents, so every window for a file starts there, never among Fire's own files`, () => {
+    // Windows' start menu opens Fire inside its program folder, and a page's file field starts where the app stands.
+    const {root, seen} = runShell(platform);
+    assert.equal(seen.stands, path.join(root, 'documents'));
+    const without = runShell(platform, {documents: false});
+    assert.equal(without.seen.stands, path.join(without.root, 'home'), 'no Documents folder: the home folder');
+  });
+
+  test(`${platform}: the frame of every window is dark when Fire is, from the splash on, and follows the page`, () => {
+    const kept = (mode: string) => ({settings: {values: {'constellation.appearance.mode': mode}}});
+    const {seen} = runShell(platform, kept('dark'));
+    assert.deepEqual(seen.windows.map((w: any) => w.themeSource), ['dark', 'dark'], 'the splash and the page');
+    assert.deepEqual(seen.modes, ['light', 'system', 'dark', 'system'], 'each mode the page paints');
+    assert.equal(seen.themeSource, 'system', 'another page is not heard');
+    assert.equal(runShell(platform, kept('light')).seen.windows[0].themeSource, 'light');
+    assert.equal(runShell(platform, kept('system')).seen.windows[0].themeSource, 'system');
+    assert.equal(runShell(platform).seen.windows[0].themeSource, 'system', 'nothing saved yet');
+  });
+}
+
+test('The page\'s mode reaches the shell when it loads and at every change, from Fire\'s own page only', () => {
+  const run = (at: string) => {
+    const sent: unknown[][] = [], listeners: Record<string, () => void> = {};
+    let changed = () => {}, watched: any;
+    const root = {dataset: {constellationMode: 'dark'} as Record<string, string>};
+    new Function('require', 'process', 'location', 'window', 'document', 'MutationObserver', fs.readFileSync(path.join(shell, 'preload.cjs'), 'utf8'))(
+      () => ({contextBridge: {exposeInMainWorld() {}}, ipcRenderer: {on() {}, invoke() {}, send: (...said: unknown[]) => sent.push(said)}}),
+      {isMainFrame: true, argv: ['--fire-origin=http://127.0.0.1:1', '--fire-caps=[]']}, {origin: at},
+      {addEventListener: (name: string, act: () => void) => { listeners[name] = act; }}, {documentElement: root},
+      class { constructor(act: () => void) { changed = act; } observe(target: unknown, how: any) { watched = {target, how}; } });
+    listeners.DOMContentLoaded?.();
+    root.dataset.constellationMode = 'light';
+    changed();
+    return {sent, watched, root};
+  };
+  const {sent, watched, root} = run('http://127.0.0.1:1');
+  assert.deepEqual(sent, [['fire:mode', 'dark'], ['fire:mode', 'light']]);
+  assert.equal(watched.target, root);
+  assert.deepEqual(watched.how.attributeFilter, ['data-constellation-mode']);
+  assert.deepEqual(run('https://example.com').sent, []);
 });

@@ -1,7 +1,9 @@
 // Fields on the phone: a tap on the side panel's "Filter chats" puts the cursor there, the words stay and the list
 // follows them, and the panel is left as before. Orca's own pages stand around the projects, as with the real app.
 // iOS zooms the window into a field whose words are under 16 points and stays there; headless WebKit doesn't zoom, so
-// every field the phone shows is measured instead, and the user's own pinch zoom must stay allowed.
+// every field the phone shows is measured instead. Fire on a phone or an iPad is an app, not a web page: its page never
+// zooms, by a pinch or two quick taps neither (the viewport says so; a zoomed layout broke the drags). The size of the
+// words is the user's own setting in Fire.
 // Run by test_phone_typing.py. Shots in <out> when given.
 import assert from 'node:assert/strict';
 import { webkit } from 'playwright-core';
@@ -97,8 +99,8 @@ try {
   }
   assert.ok(names.length > 3 && seen > 0, 'Settings has pages with fields to measure');
 
-  // The user's own pinch zoom is never switched off.
-  assert.doesNotMatch(await page.locator('meta[name=viewport]').getAttribute('content'), /maximum-scale|user-scalable/);
+  // The page never zooms on a phone or an iPad: text size is the user's own setting in Fire.
+  assert.match(await page.locator('meta[name=viewport]').getAttribute('content'), /(^|,\s*)user-scalable=no(,|$)/);
   await context.close();
 
   // An iPad and a Mac keep the field as it was.

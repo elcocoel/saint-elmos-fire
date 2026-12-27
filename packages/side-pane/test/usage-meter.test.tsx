@@ -107,6 +107,15 @@ test("Gemini shows its Flash and Pro buckets by name; its experimental pools sta
   assert.equal(usedSections(gemini).length, 3); // the details keep all three; the weekly placeholder (null) drops
 });
 
+test("An app whose only window has a name of its own shows it in both bars", () => {
+  const plan = {
+    provider: 'grok', session: null, weekly: null, updatedAt: NOW, error: null, status: 'ok',
+    buckets: [{ name: 'Plan', usedPercent: 25, windowMinutes: 0, resetsAt: NOW + 86_400_000, resetDescription: null }],
+  } as P;
+  assert.equal(chipText(plan, 'compact'), '25% Plan');
+  assert.equal(chipText(plan, 'verbose'), '25% Plan');
+});
+
 test("Cursor's headline is its Cursor Models pool even when another is tighter", () => {
   const cursor = {
     provider: 'cursor', session: null, weekly: null, updatedAt: NOW, error: null, status: 'ok',
@@ -327,4 +336,22 @@ test('an account snapshot refreshes the merged strip without waiting for the pol
   assert.deepEqual(reads, ['/api/usage']);
   assert.ok(r.root.findAllByProps({ 'data-usage-chip': 'codex' }).length);
   act(() => { r.unmount(); receiveUsageFrame({ type: 'state' }); });
+});
+
+test('the panel shows whole on an iPhone, and an iPhone’s or iPad’s own message box makes way for it', async () => {
+  // The trigger stands at mid screen on an iPhone (182 of 402 points): from there the 360 point panel ran 140 points
+  // past the right edge. And it was drawn inside the strip, where the app's box, lying over the page, never saw it.
+  const { panelLeft } = await import('../src/UsageMeter.tsx');
+  assert.equal(panelLeft(182, 360, 402), 34, 'moved in until its right edge is 8 from the window’s');
+  assert.equal(panelLeft(30, 360, 834), 30, 'an iPad: from its trigger, as it was');
+  assert.equal(panelLeft(28, 360, 1440), 28, 'a Mac: from its trigger, as it was');
+  assert.equal(panelLeft(2, 360, 1440), 8, 'never nearer than 8 to the left edge, as it was');
+  assert.equal(panelLeft(182, 304, 320), 8, 'a window narrower than the panel: from the left edge');
+  const meter = fs.readFileSync(new URL('../src/UsageMeter.tsx', import.meta.url), 'utf8');
+  assert.match(meter, /anchor \? createPortal\(panel, document\.body\) : panel/, 'drawn in the body, where the box looks');
+  assert.match(meter, /useDismiss\(open, close, \[root, PANEL\]\)/, 'a press in the panel is not a press outside');
+  const box = fs.readFileSync(new URL('../../composer-voice/src/native-box/AppBox.tsx', import.meta.url), 'utf8');
+  assert.match(box, /over\.observe\(document\.body, \{ childList: true \}\)/, 'the box looks when the body’s children change');
+  const css = fs.readFileSync(new URL('../src/usage.css', import.meta.url), 'utf8');
+  assert.match(/\.fm-usage-panel \{[^}]*\}/.exec(css)![0], /user-select: none;/, 'its words are no more selectable than in the strip');
 });

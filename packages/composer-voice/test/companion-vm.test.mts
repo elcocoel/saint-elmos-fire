@@ -156,7 +156,7 @@ test('the floor starts empty even when the server already holds a chat', async (
   assert.equal(vm.orcaChats.length, 2);
   await act(async () => { await vm.selectOrcaChat(TEST); });
   assert.equal(vm.selectedEndpoint, EP);
-  assert.equal(vm.selectedView?.profile?.label, 'opencode');
+  assert.equal(vm.selectedView?.profile?.label, 'OpenCode');
   assert.deepEqual(vm.selectedView?.profile?.capabilities, ['text', 'audio']);
   renderer.unmount();
 });

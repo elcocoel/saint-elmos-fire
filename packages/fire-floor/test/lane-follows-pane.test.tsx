@@ -10,7 +10,7 @@ import { useLaneFollowsPane } from '../src/lane-follows-pane.ts';
 const CHAT = 'claude-code~me-1';
 
 /** The window around the hook: an engine that knows the chats in `knows`, and a lane that moves when it says yes. */
-async function floor(knows: Set<string>, first: { connected: string | null; listed: boolean; ready?: boolean; app?: boolean; startedAgain?: number }) {
+async function floor(knows: Set<string>, first: { connected: string | null; listed: boolean; ready?: boolean; app?: boolean; startedAgain?: number }, unanswered = new Set<string>()) {
   const asked: string[] = [];
   let lane: string | null = null;
   let letGo = () => {};
@@ -21,7 +21,9 @@ async function floor(knows: Set<string>, first: { connected: string | null; list
     useLaneFollowsPane({ connected, lane: on, listed, ready, app, startedAgain, select: async (id) => {
       asked.push(id);
       await Promise.resolve();
+      if (unanswered.has(id)) return true;
       if (knows.has(id)) setOn(id);
+      return false;
     } });
     return null;
   }
@@ -62,6 +64,27 @@ test('a listed chat the engine keeps refusing is not asked for over and over', a
   for (let turn = 0; turn < 5; turn += 1) await window.show({ connected: CHAT, listed: true });
   assert.deepEqual(window.asked, [CHAT, CHAT]);
   window.close();
+});
+
+test('a chat whose app has not answered yet is asked for until it has, with a pause, and never once another is on screen', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const unanswered = new Set([CHAT]);
+  const window = await floor(new Set([CHAT, 'b']), { connected: CHAT, listed: true }, unanswered);
+  const second = () => act(async () => { t.mock.timers.tick(1000); await Promise.resolve(); });
+  assert.deepEqual(window.asked, [CHAT, CHAT]);
+  for (let turn = 0; turn < 3; turn += 1) await second();
+  assert.deepEqual([window.asked.length, window.lane()], [5, null]);
+  unanswered.clear();
+  await second();
+  await second();
+  assert.deepEqual([window.asked.length, window.lane()], [6, CHAT]);
+  window.close();
+
+  const left = await floor(new Set(['b']), { connected: CHAT, listed: true }, new Set([CHAT]));
+  await left.show({ connected: 'b', listed: true });
+  await second();
+  assert.deepEqual([left.asked, left.lane()], [[CHAT, CHAT, 'b'], 'b']);
+  left.close();
 });
 
 test('nothing is asked before the engine can answer, and another pane\'s chat is asked for at once', async () => {

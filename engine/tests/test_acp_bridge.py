@@ -15,7 +15,7 @@ import pytest
 
 from fire_engine import acp_agents, acp_dialect
 from fire_engine.connections import Library
-from fire_engine.homes.chat import HomesChat, StaleQuestion
+from fire_engine.homes.chat import HomesChat, NoAnswerYet, StaleQuestion
 from fire_engine.orca_chat import OrcaCallError
 from fire_engine.homes.layers import Layers
 from fire_engine.homes.supervisor import Homes
@@ -51,7 +51,7 @@ def printed(text):
     return [{"type": "content", "content": {"type": "text", "text": text}}]
 
 
-def _talk(root: Path, home_id: str, script: dict, play, *, own_chat=True) -> list[dict]:  # noqa: F811
+def _talk(root: Path, home_id: str, script: dict, play, *, own_chat=True, env=None) -> list[dict]:  # noqa: F811
     """Connect ``home_id`` to an app that plays ``script``; run ``play(chats, chat, homes)``. What Fire sent the app."""
     script = {"initialize": {"protocolVersion": 1, "agentCapabilities": {"loadSession": True, "sessionCapabilities": {"list": {}}},
                              **({"_meta": script.pop("announces")} if "announces" in script else {})}, "prompts": {}, "launch": acp_agents.launch_args(home_id), **script}
@@ -65,7 +65,7 @@ def _talk(root: Path, home_id: str, script: dict, play, *, own_chat=True) -> lis
         await homes.start()
         try:
             assert library.connect(home_id)[0] == 200
-            _with_env(root, home_id, HOME=str(root), RECORDED_ACP=str(path), RECORDED_ACP_LOG=str(log), RECORDED_ACP_CWD=str(folder))
+            _with_env(root, home_id, HOME=str(root), RECORDED_ACP=str(path), RECORDED_ACP_LOG=str(log), RECORDED_ACP_CWD=str(folder), **(env or {}))
             await _until(lambda: homes.connected(home_id), 30, f"{home_id} connected")
             chat = await _new_chat(homes, home_id, folder) if own_chat else None
             await play(HomesChat(object(), homes), chat, homes)
@@ -109,6 +109,16 @@ async def _done(chats, chat, turns=1):
             return page
         await asyncio.sleep(0.05)
     raise AssertionError(f"the turn never ended: {bodies(await chats.history(chat, 0))}")
+
+
+async def _put_away(chats, chat):
+    """Until the question about the folder is answered and gone."""
+    for _ in range(200):
+        page = await chats.history(chat, 0)
+        if not page["items"] and not page["working"]:
+            return page
+        await asyncio.sleep(0.05)
+    raise AssertionError(f"it is still there: {bodies(page)}")
 
 
 # ── questions ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -265,7 +275,7 @@ def test_a_question_without_its_chat_shows_in_the_chat_whose_call_asks(root):  #
 
 def test_a_form_the_card_cannot_hold_is_refused_and_choices_take_words_only_where_the_app_says_so():
     form = acp_dialect.form_question
-    assert form({"mode": "url", "url": "https://example.com"}, {}) is None
+    assert form({"mode": "url", "url": "file:///etc/hosts"}, {}) is None
     assert form({"requestedSchema": {"properties": {"a": {"type": "object"}}}}, {}) is None
     assert form({"requestedSchema": {"properties": {"a": {"type": "string"}}, "required": ["b"]}}, {}) is None
     copilot = {"message": "Which colour?", "requestedSchema": {"properties": {"colour": {"type": "string", "title": "Colour", "enum": ["Red"]}}}}
@@ -412,19 +422,25 @@ def test_a_reply_keeps_its_order(root):  # noqa: F811
     _talk(root, "opencode", {"prompts": {"WORK": [*WORK, END]}}, play)
 
 
-def test_an_error_said_as_a_reply_ends_the_turn_as_failed(root):  # noqa: F811
-    """Cursor writes why it couldn't answer as its reply, and calls the turn finished."""
-    lost = "Error: RetriableError: [unavailable] connect ECONNREFUSED 127.0.0.1:9"
-    prompts = {"LOST": [words(lost), END], "Why": [words("An Error: RetriableError: [x] means the network."), END]}
+@pytest.mark.parametrize(("lost", "line"), [
+    ("Error: RetriableError: [unavailable] connect ECONNREFUSED 127.0.0.1:9", "Could not connect to the model service."),
+    ("Upgrade your plan to continue", "Upgrade your plan to continue. Or pick another model."),
+    *((f"{do} to continue", f"{do} to continue") for do in ("Please sign in", "Add a payment method", "Check your settings"))])
+def test_an_error_said_as_a_reply_is_the_turns_failure(root, lost, line):  # noqa: F811
+    """Cursor writes why it couldn't answer as its reply, and calls the turn finished: never the agent's words, so never read aloud."""
+    talk = "Upgrade your plan to continue is what it says without one."
+    prompts = {"LOST": [words("Let me look. "), words(f"\n\n{lost}"), END], "Why": [words(talk), END]}
 
     async def play(chats, chat, _homes):
         assert (await chats.send(chat, "LOST")).ok
         page = await _done(chats, chat)
         assert [i["body"]["state"] for i in page["items"] if i["body"]["kind"] == "turn"] == ["failed"]
-        assert shape(page)[1] == ("assistant", lost) and "did not finish" in shape(page)[2][1]
+        assert [body.get("text") or body["blocks"][0]["text"].strip() for body in bodies(page)] == ["LOST", "Let me look.", line]
+        assert bodies(page)[-1] == {"kind": "status", "type": "text", "text": line, "tone": "error"}
         assert (await chats.send(chat, "Why")).ok
         page = await _done(chats, chat, 2)
         assert [i["body"]["state"] for i in page["items"] if i["body"]["kind"] == "turn"] == ["failed", "completed"], "words about an error are a reply"
+        assert shape(page)[-1] == ("assistant", talk)
 
     _talk(root, "cursor", {"prompts": prompts}, play)
 
@@ -596,6 +612,65 @@ def test_an_old_chat_on_another_provider_keeps_its_models_and_new_chats_keep_the
 
     log = _talk(root, "goose", script, play)
     assert [m["params"]["value"] for m in log if m.get("method") == "session/set_config_option"] == ["tiny"]
+
+
+def test_goose_a_chat_made_in_its_own_window_is_listed_and_fires_own_turn_loads_nothing_again(root):  # noqa: F811
+    """Goose tells of no chat made elsewhere: its store says it. The list was read again every two minutes only."""
+    store, listed = root / "goose data" / "sessions", root / "listed.json"
+    store.mkdir(parents=True)
+
+    def keeps(*rows):
+        listed.write_text(json.dumps({"sessions": [
+            {"sessionId": ident, "title": title, "cwd": str(root / "work"), "updatedAt": f"2026-12-01T00:00:0{second}Z"}
+            for ident, title, second in rows]}))
+        with open(store / "sessions.db-wal", "ab") as wal:  # as SQLite does: a file that stays open and grows
+            wal.write(b"frame")
+
+    keeps(("old", "An old one", 1))
+    script = {"list": "{home}/listed.json", "load": [words("Before.", "u1", "user_message_chunk"), words("Yes."), {"result": {}}],
+              "prompts": {"GO": [words("Working."), {"pause": 5}, words(" Done."), END]}}
+
+    async def play(chats, _chat, homes):
+        sessions = homes.connected("goose").link.sessions
+        titled = lambda title: next((s for s in sessions.values() if s["title"] == title), None)  # noqa: E731
+        old = f"goose~{(await _until(lambda: titled('An old one'), 10, 'the old chat'))['resource'].removeprefix('ahp-session:/')}"
+        keeps(("new", "Made in its window", 2), ("old", "An old one", 1))
+        await _until(lambda: titled("Made in its window"), 25, "the chat made in its window")
+        await _done(chats, old)
+        assert (await chats.send(old, "GO")).ok
+        for second in (3, 4):  # its store changes all through the turn
+            keeps(("old", "An old one", second), ("new", "Made in its window", 2))
+            await asyncio.sleep(2.3)
+        await _done(chats, old, 2)
+        keeps(("old", "An old one", 5), ("new", "Made in its window", 2))
+        await asyncio.sleep(3)
+
+    says = json.dumps({"info": f"Paths:\n  Sessions DB (sqlite):  {store / 'sessions.db'}\n"})
+    log = _talk(root, "goose", script, play, own_chat=False, env={"RECORDED_ACP_SAYS": says})
+    assert len([m for m in log if m.get("method") == "session/load"]) == 1, "Fire's own turn is no other program's"
+
+
+@pytest.mark.parametrize("ends", ["opens", "refuses"])
+def test_an_app_that_asks_the_user_before_it_opens_a_chat_is_asked_once_and_the_chat_comes_back(root, ends):  # noqa: F811
+    """Goose after a restart waits for the keyring's password: the chat read as an error of Fire's own, and stayed closed."""
+    listed = {"sessions": [{"sessionId": "old", "title": "An old one", "cwd": "{cwd}", "updatedAt": "2026-12-01T00:00:00Z"}]}
+    end = {"result": {}} if ends == "opens" else {"error": {"code": -32603, "message": "No key"}}
+    script = {"list": listed, "load": [{"pause": 13}, words("Before.", "u1", "user_message_chunk"), words("Yes."), end]}
+
+    async def play(chats, _chat, homes):
+        row = await _until(lambda: next((s for s in homes.connected("goose").link.sessions.values() if s["title"] == "An old one"), None), 10, "the old chat")
+        old = f"goose~{row['resource'].removeprefix('ahp-session:/')}"
+        with pytest.raises(NoAnswerYet, match="^Goose didn't answer in time.$"):
+            await chats.history(old, 0)
+        if ends == "opens":
+            assert shape(await chats.history(old, 0)) == [("user", "Before."), ("assistant", "Yes.")]
+        else:
+            with pytest.raises(OrcaCallError, match="No key") as refused:
+                await chats.history(old, 0)
+            assert not isinstance(refused.value, NoAnswerYet)
+
+    log = _talk(root, "goose", script, play, own_chat=False)
+    assert len([m for m in log if m.get("method") == "session/load"]) == 1
 
 
 def test_a_sub_agent_read_in_an_old_chat_is_as_old_as_that_chat(root):  # noqa: F811
@@ -1131,7 +1206,7 @@ def test_an_error_the_app_also_says_as_its_reply_is_shown_once(root):  # noqa: F
 
 # ── a folder the app won't work in until the user trusts it (acp_dialect: ``folderTrust``) ────────────────────────
 
-FOLDER = acp_agents.rows()["cursor"]["dialect"]["folderTrust"]
+FOLDER = acp_agents.earlier(acp_agents.rows()["cursor"])["dialect"]["folderTrust"]  # Cursor Agent, before Grok Build
 TRUST = {"launch": FOLDER["launch"], "error": {"code": -32600, "message": "Invalid request: Workspace Trust Required: {cwd} is not trusted."}}
 
 
@@ -1183,7 +1258,7 @@ def test_a_look_at_the_list_asks_nothing_about_a_folder(root):  # noqa: F811
                              return_exceptions=True)
         item = await _asked_trust(chats, first, root / "work")
         await chats.respond_approval(first, item["itemId"], item["revision"], "trust")
-        await _done(chats, first)
+        await _put_away(chats, first)
         assert (await chats.chat_options_summary(others[0]))["sessionId"] == others[0], "and the folder's other rows are read"
 
     _talk(root, "cursor", {"trust": TRUST, "list": old}, play, own_chat=False)
@@ -1194,7 +1269,7 @@ def test_words_sent_while_the_question_about_the_folder_waits_are_said_after_a_y
         item = await _asked_trust(chats, chat, root / "work")
         assert (await chats.send(chat, "GO", queue=True)).ok
         await chats.respond_approval(chat, item["itemId"], item["revision"], "trust")
-        assert shape(await _done(chats, chat, 2))[-1] == ("assistant", "Went.")
+        assert shape(await _done(chats, chat)) == [("user", "GO"), ("assistant", "Went.")]
 
     _talk(root, "cursor", {"trust": TRUST, "prompts": {"GO": [words("Went."), END]}}, play)
 
@@ -1214,8 +1289,8 @@ def test_one_yes_is_enough_for_every_open_chat_of_a_folder(root):  # noqa: F811
         assert (await chats.history(second, 0))["actionablePromptIds"], "a no is that chat's alone"
         assert (await chats.send(second, "GO", queue=True)).ok
         await chats.respond_approval(first, items[first]["itemId"], items[first]["revision"], "trust")
-        assert not (await _done(chats, first))["actionablePromptIds"]
-        page = await _done(chats, second, 2)
+        assert not (await _put_away(chats, first))["items"], "nothing was asked of the agent: no row says it worked"
+        page = await _done(chats, second)
         assert shape(page)[-1] == ("assistant", "Went.") and not page["actionablePromptIds"], "it goes on by itself"
         assert told.read_text().split() == [str((root / "work").resolve())], "said once, for that folder"
         assert (await chats.history(elsewhere, 0))["actionablePromptIds"], "another folder still waits for the user"

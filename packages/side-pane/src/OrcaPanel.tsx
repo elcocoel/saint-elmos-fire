@@ -30,6 +30,7 @@ import { saveHideOtherDeviceWorkspaces, useHideOtherDeviceWorkspaces } from './w
 
 import { Fragment, isValidElement, memo, useCallback, useEffect, useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useDraggable } from '@dnd-kit/core';
+import { FINGER_HOLD } from '@elmo/ui/finger-hold';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { CornerClose } from '@elmo/ui/SurfaceHead';
 import { NoticeLine } from '@elmo/ui/NoticeLine';
@@ -46,7 +47,7 @@ import { OrcaLiveContext } from '@elmo/orca-client/orca-live';
 import { crewLine, liveCrewLine, liveCrewRows, managerOf, useCrew, type CrewRow } from '@elmo/orca-client/crew';
 import { ORCA_HOME, usePickedHome, type Home, type HomeSection } from '@elmo/orca-client/homes';
 import { SectionGlyph } from './HomeSections';
-import { useNotOffered, useOffers } from '@elmo/orca-client/offers';
+import { agentOf, useNotOffered, useOffers } from '@elmo/orca-client/offers';
 import { readOlder, useOlderByWords, useOlderOnScroll } from '@elmo/orca-client/older-chats';
 import { workspaceCommand, type WorkspaceField } from '@elmo/orca-client/workspace-api';
 import { WorkspaceBand, WorkspaceControls, WorkspaceEditor, WorkspaceMenuItems, WorkspacePalette } from './WorkspaceSidebarControls';
@@ -415,6 +416,7 @@ function ChatRowView({
       }}
       {...attributes}
       {...listeners}
+      {...FINGER_HOLD}
       className={hiddenHere ? 'fm-row--now-hidden' : undefined}
       data-depth={depth}
       style={depthStyle(depth)}
@@ -426,7 +428,7 @@ function ChatRowView({
       aria-disabled={chat.selectable ? undefined : 'true'}
       title={[
         title,
-        `${agentName(chat.agent)} · ${where} · ${STATE_WORDS[state]}${age ? ` · ${age}` : ''}`,
+        `${agentName(agentOf(chat.sessionId, chat.agent))} · ${where} · ${STATE_WORDS[state]}${age ? ` · ${age}` : ''}`,
         contextTitle,
         crew?.line ?? null,
         liveParty ? liveCrewLine(liveParty) : null,
@@ -539,6 +541,7 @@ const WorkspaceRow = memo(function WorkspaceRow({ workspace, depth, open, select
       data-group-shown={shown && !selected ? '' : undefined}
       data-workspace-key={listed ? workspace.id : undefined}
       data-orca-card={card ? '' : undefined}
+      {...listed ? FINGER_HOLD : undefined}
       onContextMenu={listed ? (event) => { event.preventDefault(); actions.current.menu(menuKey); } : undefined}
       title={[
         workspace.name,

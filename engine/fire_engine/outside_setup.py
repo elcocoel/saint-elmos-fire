@@ -145,7 +145,7 @@ class OutsideSetup:
         key = app.strip().lower()
         if key in NAMES and acp_agents.shown(key):
             return key
-        here = [{"id": row["id"], "name": row["name"]} for row in rows if row["id"] in NAMES and row.get("action") != "install"]
+        here = [{"id": row["id"], "name": row["name"]} for row in rows if row["id"] in NAMES and row.get("action") not in ("install", "retry-install")]
         raise Refused(404, "unknown-app", app=app, here=here)
 
     def _refuse_if_set_up(self, rows: list[dict]) -> None:

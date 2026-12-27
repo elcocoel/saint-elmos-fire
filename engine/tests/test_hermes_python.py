@@ -3,6 +3,7 @@ own installer writes a launcher that answers ``--print-runtime-command``."""
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import runpy
 import sys
@@ -64,6 +65,31 @@ def test_a_shell_script_that_starts_it_is_followed(installed, tmp_path):
     program = tmp_path / "hermes"
     program.write_text(f'#!/bin/sh\nunset PYTHONPATH\nexec "{entry}" "$@"\n')
     assert asyncio.run(PARTS["runtime"](str(program)))[0] == str(installed)
+
+
+def test_the_desktop_apps_hermes_is_read_from_what_the_app_brought(tmp_path):
+    """Its launcher knows no --print-runtime-command, and its Python finds Hermes only with the folders the launcher sets."""
+    root = tmp_path / "bundles/1.0/agent-payload"
+    for name, words in {"repo/hermes_cli/__init__.py": "", "repo/both.py": "at = 'repo'", "site/both.py": "at = 'site'",
+                        "site/needed.py": "", "bin/hermes": "#!/bin/sh\nexit 2\n"}.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(words)
+    (root / "manifest.json").write_text(json.dumps({"runtime": {
+        "storePython": os.path.relpath(os.path.realpath(sys.executable), root), "repoDir": "repo", "sitePackages": "site"}}))
+    link = tmp_path / "hermes"
+    link.symlink_to(root / "bin/hermes")
+    command = PARTS["brought"](str(link))
+    said = tmp_path / "say.py"
+    said.write_text("import subprocess, sys\nimport hermes_cli, needed, both\nprint(__name__, both.at)\n"
+                    "subprocess.run([sys.executable, '-c', 'import hermes_cli, both; print(both.at)'], check=True)\n")
+
+    async def run():
+        child = await asyncio.create_subprocess_exec(*command, str(said), stdout=asyncio.subprocess.PIPE)
+        return (await child.communicate())[0].decode().split()
+
+    assert sorted(asyncio.run(run())) == ["__main__", "repo", "repo"]
+    (root / "site").rename(root / "gone")
+    assert PARTS["brought"](str(link)) is None, "not what the manifest says: it is asked as any other"
 
 
 def test_a_python_without_hermes_is_not_taken(tmp_path):

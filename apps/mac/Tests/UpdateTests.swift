@@ -246,6 +246,13 @@ func testLaunchChoices(in folder: URL) throws {
     try bytes.write(to: file)
     _ = try store.install(try fixture.envelope(engineChange, sequence: 11, archive: bytes), archive: file, shell: "0.1.1")
     precondition(!store.onlyPage(from: own, to: engineChange), "another engine: a restart")
+    // The release number is the page's: it is read from the payload that runs, and never makes an update a restart.
+    precondition(store.release == nil, "a build without a number")
+    let number = store.root.appendingPathComponent(own + "/web/release.json")
+    try Data(#"{"release":"0.2.109"}"#.utf8).write(to: number)
+    precondition(store.release == "0.2.109" && store.onlyPage(from: own, to: newest))
+    try Data(#"{"release":"soon"}"#.utf8).write(to: number)
+    precondition(store.release == nil)
     print("Every launch: the newest payload under the splash with its share shown, the app's own kept on a first launch; unreachable, too-new and older feeds go on with what is here, a slow one is waited out; one shared download; a page-only release is told apart.")
 }
 
@@ -271,4 +278,16 @@ func testLaunchLines() {
     precondition(LaunchLine.why(POSIXError(.EROFS)) == LaunchLine.cantWrite && LaunchLine.why(CocoaError(.fileWriteNoPermission)) == LaunchLine.cantWrite)
     precondition(LaunchLine.why(PayloadError.archive) == LaunchLine.damaged && LaunchLine.why(POSIXError(.EIO)) == LaunchLine.failed)
     print("Splash lines: one plain line, the old port line hidden, old jargon mapped, a trailing share drives the bar.")
+}
+
+func testAppUpdateRecord() {
+    let name = "fire-app-update-test-\(UUID().uuidString)", store = UserDefaults(suiteName: name)!
+    defer { store.removePersistentDomain(forName: name) }
+    precondition(!AppUpdateRecord.failed(as: "0.2.11", store), "nothing was pressed")
+    AppUpdateRecord.pressed(in: "0.2.11", store)
+    precondition(!AppUpdateRecord.failed(as: "0.2.12", store), "the new app opened")
+    AppUpdateRecord.pressed(in: "0.2.11", store)
+    precondition(AppUpdateRecord.failed(as: "0.2.11", store), "the old app opened")
+    precondition(!AppUpdateRecord.failed(as: "0.2.11", store), "told once")
+    print("An app update that didn't go through is told once, by the old app that opens after it.")
 }

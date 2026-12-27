@@ -75,6 +75,14 @@ export function dismissLayerOpen(): boolean {
   return stack.length > 0;
 }
 
+/** A mark in the order surfaces open; `dismissSince` closes the ones opened after it, front-most first. */
+export function dismissMark(): number {
+  return next;
+}
+export function dismissSince(mark: number): void {
+  for (const layer of [...stack].reverse()) if (layer.id >= mark) layer.close('outside');
+}
+
 export function useDismiss(
   open: boolean,
   onClose: (how: DismissHow) => void,

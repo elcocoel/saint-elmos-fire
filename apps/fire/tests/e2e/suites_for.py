@@ -68,8 +68,10 @@ SUITES: dict[str, Suite] = {
     "agency": Suite("apps/fire/tests/e2e/test_agency.py", "Agent Agency: an agent operates the window (surface)"),
     "mcp-confirm": Suite("apps/fire/tests/e2e/test_mcp_confirm.py", "MCP confirmations name the server and destination alongside the configuration scope"),
     "spacing": Suite("apps/fire/tests/e2e/test_spacing_rhythm.py", "every repeated layout keeps its rhythm: Settings, menus, windows, side panel, first run, bot page, file list, in Chromium and WebKit, light and dark"),
+    "squeeze": Suite("apps/fire/tests/e2e/test_squeeze.py", "no text squeezed beside a control, cut off or run over its neighbour: every notice, menu, window, settings screen, setup, Voice settings and Orca's places, on a desktop, a small window and a phone, as they are and with the longest text they may carry (no tokens)"),
     "settings-ownership": Suite("apps/fire/tests/e2e/test_settings_ownership.py", "Settings uses setup's surface and controls, keeps its frame, and names the owner; every settings screen (Fire's, each app's, a bot's) is drawn alike, wide and on a phone"),
     "updating-line": Suite("apps/fire/tests/e2e/test_updating_line.py", "applying an update: one line, \"Updating, back in a moment\", in the window's centre until the new page; a failed apply gives way to its error; in Chromium and WebKit, light and dark (toy app, no tokens)"),
+    "release-row": Suite("apps/fire/tests/e2e/test_release_row.py", "which Fire this is and what waits: Settings' version row and the rail's update link for the Mac, Windows and Linux app and one too old to replace itself, Check, Release notes, the internet off; in Chromium, light and dark, wide and 390 (toy app, no tokens)"),
     "opening": Suite("apps/fire/tests/e2e/test_opening.py", "Fire opens on its splash until the chat on screen works: nothing connected, an app and Orca that take 15 s, two apps, one that can't, one that never answers, one that drops and returns (a stand-in shell, toy apps, no tokens)"),
     "voice-download": Suite("apps/fire/tests/e2e/test_voice_download.py", "the voice's download in the downloads pill: how far, checking, ready only once the picked voice's check passed, seen once, Retry (the real queue over a played clock, toy app, no model, no sound, no tokens)"),
     "splash-dots": Suite("apps/fire/tests/e2e/test_splash_dots.py", "the launch screen's three dots while Fire waits: on \"Starting\" and \"Connecting to …\" only, centred with the words, which stand still; none with a share, an error or buttons; still with reduced motion; in Chromium and WebKit, wide and narrow, light and dark (no engine, no tokens)"),
@@ -167,6 +169,8 @@ VOICE_SUITES = {"voice-carry": (), "voice-id-press": (), "voice-input": (), "voi
 RULES: list[tuple[tuple[str, ...], object]] = [
     # the spacing guard's own files run it alone
     (("apps/fire/tests/e2e/*spacing_rhythm*", "tools/check-spacing.mjs", "tools/spacing-*.json"), {"spacing": ()}),
+    # the squeezed-text check's own files run it alone
+    (("apps/fire/tests/e2e/*squeeze*", "tools/check-squeeze.mjs", "tools/squeeze*"), {"squeeze": ()}),
     # nothing to run
     (("docs/*", "*.md", ".gate/*", "engine/tests/*", "packages/*/test/*", "packages/composer-voice/lift/test/*",
       "apps/*/test/*", "tools/orca-client/*", ".claude/*", "packages/composer-voice/lift/LIFT-MANIFEST.tsv"), {}),  # the lift check
@@ -441,9 +445,10 @@ RULES: list[tuple[tuple[str, ...], object]] = [
       "packages/fire-floor/src/appearance/MessageBoxSetting.tsx", "apps/fire/tests/e2e/*app_box*"), {"app-box": ()}),
     # applying an update: the window's one line while Fire restarts or reloads into it
     (("apps/fire/tests/e2e/*updating_line*",), {"updating-line": ()}),
-    (("packages/fire-floor/src/appearance/ReleaseUpdates.tsx",), {"updating-line": (), "fire-e2e": ("load",)}),
+    (("apps/fire/tests/e2e/*release_row*", "packages/fire-floor/src/appearance/release.ts"), {"release-row": ()}),
+    (("packages/fire-floor/src/appearance/ReleaseUpdates.tsx",), {"release-row": (), "updating-line": (), "fire-e2e": ("load",)}),
     (("packages/side-pane/src/update-link.ts", "packages/side-pane/src/UpdateLink.tsx", "packages/side-pane/src/UpdatingLine.tsx"),
-     {"updating-line": (), "fire-e2e": ("load",), "two-door": (), APP_DOOR: (), "no-orca": (), "layouts": (),
+     {"updating-line": (), "release-row": (), "fire-e2e": ("load",), "two-door": (), APP_DOOR: (), "no-orca": (), "layouts": (),
       "phone-wobble": (), "ipad-edges": ()}),
     # the side panel's edge and the change history's line: what a finger grabs (touch-drag), and the side pane's own
     (("packages/side-pane/src/shell.css", "packages/side-pane/src/changes-and-diff.css"),
@@ -489,6 +494,12 @@ NOT_PERF = ("*/test/*", "*.md")
 #: the file takes: a gap is set in CSS. Its own files run it alone (a rule above).
 SPACING_CODE = ("*.css", "packages/tokens/src/presentation.ts", "packages/side-pane/src/bot-page/*", "packages/side-pane/src/TreeView.tsx")
 NOT_SPACING = ("*/test/*", "*.md", "packages/composer-voice/lift/*", *(f"{folder}/*" for folder in APP_FOLDERS))
+
+
+#: The squeezed-text check (tools/check-squeeze.mjs) runs for what draws words, and for the engine's failure sentences.
+SQUEEZE_CODE = ("packages/*.css", "packages/*.tsx", "apps/fire/src/*", "apps/fire/tests/surfaces/*", "packages/tokens/src/*",
+                "engine/fire_engine/boxes/said.py")
+NOT_SQUEEZE = ("*/test/*", "*/tests/*.test.*", "packages/composer-voice/lift/*")
 
 
 #: The iPad and iPhone pass (tools/ui-gate/tablet.mjs) runs for what draws the page on a tablet or a phone: the safe
@@ -701,6 +712,11 @@ def _spaces(path: str) -> bool:
             and not any(fnmatch.fnmatchcase(path, glob) for glob in NOT_SPACING))
 
 
+def _squeezes(path: str) -> bool:
+    return (any(fnmatch.fnmatchcase(path, glob) for glob in SQUEEZE_CODE)
+            and not any(fnmatch.fnmatchcase(path, glob) for glob in NOT_SQUEEZE))
+
+
 def _perfs(path: str) -> bool:
     return (any(fnmatch.fnmatchcase(path, glob) for glob in PERF_CODE)
             and not any(fnmatch.fnmatchcase(path, glob) for glob in NOT_PERF))
@@ -890,6 +906,9 @@ def plan(files: list[str], *, everything: bool = False) -> Plan:
         if _spaces(path) and pick != {} and "spacing" not in picked.suites:
             take({"spacing": ()})
             picked.reasons.append(f"{path}: the spacing guard (a stylesheet or the rhythm tokens)")
+        if _squeezes(path) and pick != {} and "squeeze" not in picked.suites:
+            take({"squeeze": ()})
+            picked.reasons.append(f"{path}: the squeezed-text check (what draws words, or what a failure says)")
         if _tablets(path) and "tablet" not in picked.suites:
             take({"tablet": ()})
             picked.reasons.append(f"{path}: the iPad and iPhone pass (what draws the page on a tablet or a phone)")

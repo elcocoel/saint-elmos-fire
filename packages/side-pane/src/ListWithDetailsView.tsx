@@ -3,6 +3,7 @@
 import { lazy, memo, Suspense, useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowClockwise, ArrowUpRight, CaretDown, CaretRight, FileText, ChatCircleText, Chats, Code, Copy, DotsThree, Folder, MagnifyingGlass, Pause, PencilSimple, Play, Plus, SlidersHorizontal, Stop, Trash } from '@phosphor-icons/react';
+import { FINGER_HOLD } from '@elmo/ui/finger-hold';
 import { shortcutsEnabled } from '@elmo/ui/shortcuts';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { PopupMenu } from '@elmo/ui/PopupMenu';
@@ -948,6 +949,7 @@ export function ListWithDetailsView(props: Props) {
     const compact = !spec.meta?.length && !spec.workspace && (choice ? !excerpt : (centered || calendarGroups) && !spec.excerpt);
     return <li className="fm-list-row" key={key} data-selected={expanded || current || undefined} data-compact={compact || undefined}
       data-thread-depth={depth || undefined} {...slot && windowSlot(key, slot)}
+      {...page && (overflow.length || link) ? FINGER_HOLD : undefined}
       onContextMenu={page && (overflow.length || link) ? event => {
         const trigger = event.currentTarget.querySelector<HTMLButtonElement>('.fm-list-menu-anchor > button');
         if (!trigger || busy) return;
@@ -1399,7 +1401,7 @@ export function ListWithDetailsView(props: Props) {
       </section>}
     </div>
     }
-    {shortcuts && <footer className="fm-list-key-hints">
+    {shortcuts && <footer className="fm-list-key-hints" data-key-hint="">
       <span><kbd>Enter</kbd> {shortcuts.open}</span><span><kbd>Esc</kbd> {shortcuts.close}</span>
       <span><kbd>↑↓</kbd> {shortcuts.move}</span><span><kbd>Tab</kbd> {shortcuts.filter}</span>
     </footer>}

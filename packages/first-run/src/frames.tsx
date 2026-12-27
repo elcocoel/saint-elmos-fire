@@ -6,7 +6,7 @@ import { useDismiss } from '@elmo/ui/dismiss';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, Check, Cpu, Memory, Microphone, Pause, Play, SpeakerHigh, TextT } from '@phosphor-icons/react';
 import { actionLabel, type AppDownload } from '@elmo/orca-client/homes';
-import { sizeWords } from './DownloadsList';
+import { gb, receiptSize, takesLine } from '@elmo/ui/size';
 import { DisclosureSummary } from '@elmo/ui/DisclosureSummary';
 import { ThemePicker, type PickerTheme } from '@elmo/ui/ThemePicker';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
@@ -87,17 +87,7 @@ export function WelcomeVoice({ playing, onToggle }: { playing: boolean; onToggle
   );
 }
 
-/** A size the way Voice settings writes one ("744 MB", "4.7 GB"). */
-export function gb(value: number): string {
-  if (value < 1) return `${Math.round(value * 1000)} MB`;
-  return `${value.toFixed(1).replace(/\.0$/, '')} GB`;
-}
-
-export function receiptSize(bytes: number): string {
-  if (bytes < 1000) return `${bytes} B`;
-  if (bytes < 1e6) return `${Math.round(bytes / 1000)} KB`;
-  return gb(bytes / 1e9);
-}
+export { gb, receiptSize };
 
 export function SetupCheck({ checked, disabled, onChange, label }: {
   checked: boolean; disabled?: boolean; onChange: () => void; label?: string;
@@ -192,7 +182,8 @@ export function VoiceDownloads({ answer, addOnBox }: { answer: ChooserAnswer; ad
   if (!installation || installation.error || total <= 0) return null;
   const lines = plainLines(installation.rows, answer, addOnBox);
   if (installation.runtimeBytes) lines.push({ label: COPY.software, bytes: installation.runtimeBytes });
-  return <details className="fr-install-summary">
+  // Its area keeps its height, so nothing around it moves: opened, the receipt comes into view whole.
+  return <details className="fr-install-summary" onToggle={(event) => { if (event.currentTarget.open) event.currentTarget.scrollIntoView({ block: 'nearest' }); }}>
     <DisclosureSummary><span>{COPY.toDownload}</span><strong>{receiptSize(total)}</strong></DisclosureSummary>
     <ul>{lines.filter((line) => line.bytes > 0).map((line) => <li key={line.label} className="fr-receipt-line">
       <span>{line.label}</span><span>{receiptSize(line.bytes)}</span></li>)}</ul>
@@ -521,6 +512,9 @@ export type AppRow = Readonly<{
   action?: string;
   /** The app's own name for that action. */
   step?: string;
+  /** What that action adds, where it is known, and the names of what comes along. */
+  bytes?: number;
+  with?: readonly string[];
   secondaryAction?: string;
   reason?: string;
   account?: string;
@@ -566,9 +560,9 @@ export function agentState(agent: AppRow | null, waiting = false): { line: strin
  *  for download. Micro copy: their names, what they are, their size. */
 export const OTHER_APPS_COPY = { title: 'Other apps' } as const;
 
-/** An app to download, as its row says it: what it is, and its size when known ("Command line · 370 MB"). */
+/** An app to download, as its row says it: what it is, what comes with it, and its size when known ("Command line · 370 MB"). */
 export function downloadLine(app: AppDownload): string {
-  return [app.what, sizeWords(app.bytes ?? 0)].filter(Boolean).join(' · ');
+  return [app.what, takesLine(app)].filter(Boolean).join(' · ');
 }
 
 /** Page two's list: each group under its band, every app named with its state and its own button, then the other apps
@@ -590,9 +584,10 @@ function AppGroups({ groups, downloads, picks, onPick, ticked, onToggle, onActio
               <span className="fr-mark"><AgentIcon agent={app.agent} size={20} /></span>
               {/* Its name first: with many apps, a reason alone ("Sign in to connect this account.") names none. */}
               <span className="fr-row-text"><span className="fr-row-name">{app.name}</span>
-                {app.reason && <span className="fr-row-detail">{app.reason}</span>}
+                {/* What went wrong is said with its name, in the place of the reason: beside it, it took the name's room. */}
+                {app.error ? <AppState app={app} /> : app.reason && <span className="fr-row-detail">{app.reason}</span>}
                 {app.account && <span className="fr-row-detail">{app.account}</span>}</span>
-              <AppState app={app} />
+              {!app.error && <AppState app={app} />}
               <RowAction key={app.action} app={app} onAction={onAction} />
             </>;
             if (tickable) return <label key={app.id} className="fr-row" data-app={app.id}>{body}</label>;

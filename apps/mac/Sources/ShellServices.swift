@@ -214,6 +214,8 @@ extension MacShell {
         guard micPage == nil else { return "Voice is on." }
         guard hudPage == nil else { return "The HUD is open." }
         if let install = frameInstall {
+            AppUpdateRecord.pressed(in: ShellContract.version)
+            updateFailed = nil
             DispatchQueue.main.async { install() }
             return nil
         }
@@ -270,7 +272,16 @@ extension MacShell {
         switch command.type {
         case "versions": reply(["shell": ShellContract.version, "payload": engine.version], nil); return
         case "window.state": reply(state(of: page), nil); return
-        case "update.status": reply(updateState, nil); return
+        case "update.status":
+            var state = updateState
+            if let page, page === mainPage {
+                if data["seen"] as? Bool == true { updateFailed = nil }
+                if updateFailed != nil, updateFailed?["errorDetails"] == nil {
+                    updateFailed?["errorDetails"] = engine.details("").trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+                if let updateFailed { state["failed"] = updateFailed }
+            }
+            reply(state, nil); return
         case "update.install":
             guard let updater = payloadUpdates else { reply(nil, "No update is available."); return }
             Task {
@@ -517,4 +528,16 @@ extension MacShell: SPUUpdaterDelegate {
         emitUpdateStatus()
         return true
     }
+}
+
+/// Sparkle knows the app's own number (0.2.7), which the download page doesn't show. When there is nothing newer, its
+/// sentence names the release instead: "Fire 0.2.109 is currently the newest version available." When there is a newer
+/// app, both numbers stay the app's own: the feed has no release number for it.
+extension MacShell: SPUStandardUserDriverDelegate, SUVersionDisplay {
+    func standardUserDriverRequestsVersionDisplayer() -> (any SUVersionDisplay)? { self }
+    func formatUpdateVersion(fromUpdate update: SUAppcastItem,
+                             andBundleDisplayVersion inOutBundleDisplayVersion: AutoreleasingUnsafeMutablePointer<NSString>,
+                             withBundleVersion bundleVersion: String) -> String { update.displayVersionString }
+    func formatBundleDisplayVersion(_ bundleDisplayVersion: String, withBundleVersion bundleVersion: String,
+                                    matchingUpdate: SUAppcastItem?) -> String { engine.payloadStore.release ?? bundleDisplayVersion }
 }

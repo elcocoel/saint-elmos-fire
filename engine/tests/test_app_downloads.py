@@ -162,7 +162,7 @@ def test_installer_script_is_fetched_with_a_plain_client_name(tmp_path, monkeypa
 
 
 # ── Windows: page two offers what Fire installs on Windows (Orca's setup, Claude Code's, Codex's and Cursor's
-# PowerShell scripts), with the same Continue; nothing without an installer route there, no Mac-measured sizes. ──
+# PowerShell scripts), with the same Continue; nothing without an installer route there, each with its size on Windows. ──
 
 def stub(key, exe, here=lambda: False):
     real = lib.SHIPPED[key]
@@ -182,6 +182,7 @@ def windows(tmp_path, monkeypatch):
     monkeypatch.setattr(connection_setup.desktop, "windows_path", lambda: [])
     monkeypatch.setattr(connection_setup.desktop, "registered_app", lambda name: None)
     monkeypatch.setattr(connection_setup, "rescan", lambda: None)
+    monkeypatch.setattr(connection_setup.needed, "here", lambda need: {})  # test_needed.py has it
     exes = {key: tmp_path / "bin" / f"{key}.exe" for key in ("claude-code", "codex", "cursor", "opencode")}
     here = {key: False for key in exes}
     shipped = {key: stub(key, exe, lambda key=key: here[key]) for key, exe in exes.items()}
@@ -213,12 +214,13 @@ def windows_setup(windows):
 
 
 @pytest.mark.usefixtures("pretended_system_has_its_chip")
-def test_windows_offers_what_fire_installs_there_without_mac_sizes(windows):
+def test_windows_offers_what_fire_installs_there_with_its_own_sizes(windows):
     setup = windows_setup(windows)
     rows = asyncio.run(setup.downloads(asyncio.run(setup.listing())))
     # OpenCode's installer is a shell script only: no route on Windows, so no offer.
     assert [row["id"] for row in rows] == ["orca", "claude-code", "codex", "cursor"]
-    assert all("bytes" not in row for row in rows)
+    cells = connection_setup.platform_data.data()["installers"]["apps"]
+    assert {row["id"]: row["bytes"] for row in rows} == {row["id"]: cells[row["id"]]["platforms"]["win-x64"]["mb"] * 1_000_000 for row in rows}
     assert {row["id"]: row["what"] for row in rows} == {"orca": "Desktop app", "claude-code": "Command line",
                                                          "codex": "Command line", "cursor": "Command line"}
 
@@ -346,10 +348,11 @@ def test_windows_vendor_installer_is_the_vendors_powershell_script(tmp_path, mon
     for key in ("claude-code", "codex", "cursor"):
         asyncio.run(connection_setup.vendor_install(key))
     assert seen == ["https://claude.ai/install.ps1", "https://chatgpt.com/codex/install.ps1",
-                    "https://cursor.com/install?win32=true"]
+                    "https://x.ai/cli/unified/install.ps1"]
     argv = [args for args, _ in ran]
     assert argv[0][:4] == ("powershell.exe", "-NoProfile", "-ExecutionPolicy", "RemoteSigned")
-    assert all(args[-2] == "-File" and args[-1].endswith("install.ps1") for args in argv)
+    assert all(args[-2] == "-Command" and args[-1].startswith("$ProgressPreference = 'SilentlyContinue'; & '")
+               and "install.ps1'; if (-not $?)" in args[-1] for args in argv)
     assert all("-ExecutionPolicy" not in args for args in argv[1:])  # a chosen policy is never overridden
     assert all(kwargs["detached"] and kwargs["env"] == {"NON_INTERACTIVE": "1"} for _, kwargs in ran)
     with pytest.raises(RuntimeError, match="no installer here"):

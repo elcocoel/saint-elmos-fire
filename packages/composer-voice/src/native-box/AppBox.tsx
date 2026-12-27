@@ -19,6 +19,7 @@ import { useSelectedDraft } from '../draft-store';
 import { withVoiceHome } from '../voice-home';
 import { frameLatest } from '@elmo/ui/frame-latest';
 import { heardOf } from '@elmo/transcript/orca-transcript';
+import { PERMISSION_CHOSEN } from '@elmo/transcript/orca/components/native-chat/ChatSettingsPicker';
 import { setBoxKeeper, takeFront, toApp, useBoxNow, type AppWord, type Caret } from './app-box';
 import { useAppKeys } from './app-keys';
 import { ASIDE, LOOK, modeButton, readDock } from './dock-state';
@@ -88,7 +89,7 @@ function watchDock(dock: Element, look: () => void): () => void {
   const soon = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; look(); }); };
   const observer = new MutationObserver(soon);
   observer.observe(dock, { subtree: true, childList: true, characterData: true, attributes: true,
-    attributeFilter: ['disabled', 'aria-label', 'aria-pressed', 'data-state', 'data-mode', 'data-transcribing'] });
+    attributeFilter: ['disabled', 'aria-label', 'aria-pressed', 'data-state', 'data-mode', 'data-transcribing', 'data-choices', 'data-critical'] });
   return () => { observer.disconnect(); cancelAnimationFrame(frame); };
 }
 
@@ -294,6 +295,7 @@ function Front({ vm, height, under, pad }: { vm: FloorViewModel; height: number 
           break;
         }
         case 'mode': { const node = dock(); if (node) modeButton(node, word.mode)?.click(); break; }
+        case 'permission': dock()?.querySelector('.fm-permission-trigger')?.dispatchEvent(new CustomEvent(PERMISSION_CHOSEN, { detail: word.id ?? null })); break;
         case 'press':
           if (word.what === 'quiet') latest.current.vm.interruptFloor();
           else press({ stop: '.se-composer-turn-stop', model: '.fm-model-trigger', voice: '.fm-voice-chip', ...ASIDE }[word.what]);

@@ -44,7 +44,7 @@ def _talk(root: Path, home_id: str, script) -> None:
 
 async def _item(chats: HomesChat, chat: str, found, what: str) -> dict:
     """The first item ``found`` picks, once there."""
-    for _ in range(200):
+    for _ in range(1200):  # a minute at least: a busy computer takes its time
         page = await chats.history(chat)
         item = next((i for i in page["items"] if found(i["body"])), None)
         if item:
@@ -183,6 +183,20 @@ def test_codex_says_what_a_command_printed_and_how_full_its_context_is(root):  #
     _talk(root, "codex", script)
 
 
+def test_claude_shows_its_whole_plan_before_the_yes(root):  # noqa: F811
+    async def script(chats, chat, _homes):
+        assert (await chats.send(chat, "plan")).ok
+        asked = await _item(chats, chat, lambda b: b["kind"] == "approval", "the approval")
+        plan = asked["body"]["subject"]
+        assert asked["body"]["title"] == "Finish planning?" and plan["kind"] == "plan"
+        assert plan["text"].startswith("# Count the notes\n") and plan["text"].endswith("their dates."), "the plan, whole"
+        assert "Count the notes" not in json.dumps([i["body"] for i in (await chats.history(chat))["items"] if i["body"]["kind"] == "tool-call"])
+        await chats.respond_approval(chat, asked["itemId"], asked["revision"], "allow")
+        await _item(chats, chat, _said("started"), "the reply")
+
+    _talk(root, "claude-code", script)
+
+
 def test_claude_shows_the_file_before_the_yes_what_it_ran_and_its_context(root):  # noqa: F811
     async def script(chats, chat, _homes):
         assert (await chats.send(chat, "write")).ok
@@ -289,6 +303,11 @@ def test_an_answer_and_an_output_need_no_orca(tmp_path, monkeypatch):
                              json={"expectedRevision": 7, "answers": [{"questionId": "q", "optionIds": ["a"]}]})
         assert answer.status_code == 200, answer.text
         assert given and given[0][:3] == ("codex~c1", "t1:q1:question", 7)
+        # A tool server's form has a question for each of its fields, more than the four Orca asks at most.
+        many = [{"questionId": f"q{n}", "optionIds": [], "other": "7"} for n in range(9)]
+        assert client.post("/api/chats/codex~c1/requests/t1:q2:question/answer",
+                           json={"expectedRevision": 7, "answers": many}).status_code == 200
+        assert [answer["questionId"] for answer in given[1][3]] == [f"q{n}" for n in range(9)]
         assert client.get("/api/orca/composer/codex~c1/item", params={"itemId": "t1:c1"}).json()["text"] == "t1:c1 printed"
 
 

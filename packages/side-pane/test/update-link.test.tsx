@@ -26,6 +26,7 @@ const doc = Object.assign(page, { hidden: false });
 scope.document = doc;
 
 const { UpdateLink } = await import('../src/UpdateLink.tsx');
+const { LifecycleContext } = await import('@elmo/chat-lifecycle/lifecycle-context.ts');
 
 function fakeApp(status: Record<string, unknown>) {
   const sent: string[] = [];
@@ -176,6 +177,16 @@ test('updating turns on after the download, before the restart, and off only whe
   assert.deepEqual(old, [true], '0.1.1 apps: the engine restart shows it too');
 });
 
+test('nothing changed (the password window closed, or a download opened instead): the link is as it was, with no words of its own', async () => {
+  const sent: string[] = [], states: boolean[] = [], signals: string[] = [];
+  const app = { capabilities: ALL, send: async (m: { type: string }) => { sent.push(m.type); return m.type === 'update.apply' ? { stays: true } : {}; } };
+  const p = posts();
+  assert.equal(await applyUpdate(app, 'frame', p.post, (name) => signals.push(name), quiet, (on) => states.push(on)), '');
+  assert.deepEqual(states, [true, false]);
+  assert.equal(signals.at(-1), 'fire:wake', 'listening comes back');
+  assert.match(p.list.at(-1)!, /handoff.*cancel/, 'a plain Quit again');
+});
+
 test('nothing newer: install returns at once, apply follows', async () => {
   const app = host(ALL, { install: async () => ({ restart: true }) });
   assert.equal(await applyUpdate(app.host, 'payload', posts().post, quiet), null);
@@ -294,4 +305,66 @@ test('no look while a restart is already pending, and the link shows when a look
   await act(async () => { window.dispatchEvent(new Event('focus')); }); await settle();
   assert.equal(link(fresh).length, 1, 'the existing link appears, nothing else');
   fresh.unmount();
+});
+
+// Windows and Linux apps up to 0.2.10 can't replace themselves: the engine names the newer app's file for this system,
+// and the same link opens it. An app with `update.app` never asks: its own `frame` is the link.
+function olderApp(capabilities: string[], status: Record<string, unknown>, url: string | null) {
+  const sent: Record<string, unknown>[] = [], asked: string[] = [];
+  (globalThis as { fireShell?: unknown }).fireShell = { version: 1, capabilities,
+    send: async (message: Record<string, unknown>) => { sent.push(message); return message.type === 'update.status' ? status : true; } };
+  globalThis.fetch = (async (path: string) => { asked.push(path); return new Response(JSON.stringify({ version: url && '0.3.0', url })); }) as typeof fetch;
+  return { sent, asked };
+}
+const OLDER = [...ALL, 'openExternal'];
+const FILE = 'https://github.com/elcocoel/fire-releases/releases/latest/download/fire-desktop_0.3.0_amd64.deb';
+
+test('an app that can\'t replace itself: the same link, and its click opens the download', async () => {
+  const app = olderApp(OLDER, { available: false }, FILE);
+  const view = await rendered();
+  const [button] = link(view);
+  assert.equal(button.props['aria-label'], 'Update available');
+  await act(async () => { button.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  assert.deepEqual(app.sent.at(-1), { type: 'openExternal', url: FILE });
+  assert.ok(!app.sent.some((message) => message.type === 'update.apply' || message.type === 'voice.state'), 'nothing restarts, voice stays');
+  assert.equal(line(view).length, 0, 'no updating line');
+  view.unmount();
+});
+
+test('a payload that is ready goes first; no newer app, no link; an app that replaces itself never asks', async () => {
+  olderApp(OLDER, { restart: true }, FILE);
+  let view = await rendered();
+  assert.equal(link(view)[0].props['data-update-link'], 'payload');
+  view.unmount();
+  olderApp(OLDER, { available: false }, null);
+  view = await rendered();
+  assert.equal(link(view).length, 0);
+  view.unmount();
+  const app = olderApp([...OLDER, 'update.app'], { frame: true }, FILE);
+  view = await rendered();
+  assert.equal(link(view)[0].props['data-update-link'], 'frame');
+  assert.deepEqual(app.asked, []);
+  view.unmount();
+});
+
+test('an update that did not go through is told in the window\'s failure notice, and forgotten once the user closes it', async () => {
+  const failed = { error: 'The update didn’t go through. Fire is as it was.', errorDetails: 'App update: Putting the old app back' };
+  const sent: object[] = [];
+  let status: Record<string, unknown> = { failed };
+  (globalThis as { fireShell?: unknown }).fireShell = {
+    capabilities: ['update.status', 'update.install', 'update.apply'],
+    send: async (message: { type: string }) => { sent.push(message); return message.type === 'update.status' ? status : true; },
+  };
+  const told: [unknown, (() => void) | undefined][] = [];
+  const lifecycle = { notifyFailure: (failure: unknown, closed?: () => void) => { told.push([failure, closed]); } } as never;
+  let view!: TestRenderer.ReactTestRenderer;
+  await act(async () => { view = TestRenderer.create(<LifecycleContext.Provider value={lifecycle}><UpdateLink /></LifecycleContext.Provider>); });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  assert.deepEqual(told.at(-1)?.[0], failed, 'also when the app said it before the page was up');
+  told.at(-1)?.[1]?.();
+  assert.deepEqual(sent.at(-1), { type: 'update.status', seen: true });
+  status = {};
+  await act(async () => { events.dispatchEvent(new Event('fire:update.status')); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  assert.equal(told.at(-1)?.[0], null);
+  view.unmount();
 });

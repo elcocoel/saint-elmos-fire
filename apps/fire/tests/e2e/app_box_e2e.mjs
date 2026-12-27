@@ -66,7 +66,7 @@ async function phone({ late, version, under, chosen = true, box = true, panes = 
     localStorage.setItem('fire.home', 'fx');
     if (sessionStorage.getItem('once')) return;
     sessionStorage.setItem('once', '1');
-    if (on) localStorage.setItem('fire.message-box.v1', 'iphone');
+    if (!on) localStorage.setItem('fire.message-box.v1', 'page');
     if (!panes) return;
     const groups = Object.fromEntries(panes.chats.map((chat, i) => [`g${i}`, { id: `g${i}`, activeTabId: chat, tabOrder: [chat], recentTabIds: [chat] }]));
     const layout = { type: 'split', direction: 'horizontal', first: { type: 'leaf', groupId: 'g0' }, second: { type: 'leaf', groupId: 'g1' }, ratio: panes.ratio ?? 0.5 };
@@ -88,6 +88,19 @@ async function phone({ late, version, under, chosen = true, box = true, panes = 
   const done = async () => { await context.close(); assert.deepEqual(errors, []); };
   return { page, app, voice, sends, field, draft, open, done };
 }
+/** Settings' Message box row, its two choices. */
+const openStyle = async (it) => {
+  await it.app.quiet();
+  const style = it.page.getByRole('radiogroup', { name: 'Style' }).getByRole('radio');
+  const sheet = it.page.locator('.fm-phone-sheet-button');
+  if (await sheet.isVisible()) await sheet.click();
+  await it.page.getByRole('button', { name: /settings/i }).first().click();
+  await it.page.getByRole('dialog', { name: /settings/i }).waitFor();
+  if (!(await style.first().isVisible())) await it.page.getByRole('button', { name: 'Daily use' }).first().click();
+  await style.first().waitFor();
+  await style.first().scrollIntoViewIfNeeded();
+  return style;
+};
 const same = async (it, words) => {
   await it.app.quiet();
   await wait(async () => (await it.draft()) === it.app.text, `${words}: both ends hold the same words ("${it.app.text}" and "${await it.draft()}")`);
@@ -101,8 +114,9 @@ try {
   }
   const [one, two] = chats;
 
-  // today's box is the default, and stays for an app that speaks another version or has no box
-  for (const [name, options] of Object.entries({ 'not chosen': { chosen: false }, 'an older or newer app': { version: 2 }, 'no app': { box: false } })) {
+  // the app's box is the default (nothing is stored below); today's stays where Settings turned the app's off, and for an app
+  // that speaks another version or has no box
+  for (const [name, options] of Object.entries({ 'turned off in Settings': { chosen: false }, 'an older or newer app': { version: 2 }, 'no app': { box: false } })) {
     const it = await phone(options);
     await it.open(one);
     await it.field.waitFor();
@@ -546,27 +560,23 @@ try {
     assert.deepEqual(it.app.text.match(/\d+/g).map(Number).sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     if (out) await it.page.screenshot({ path: `${out}/app-box.png` });
 
-    // the switch: today's box at once, with the draft; and the new one again
+    // the style: the page's own box at once, with the draft; and the app's again
     const draft = it.app.text;
-    await it.page.evaluate(() => window.dispatchEvent(new CustomEvent('fire:settings', { detail: { section: 'daily' } })));
-    await it.app.quiet();
-    const dialog = it.page.getByRole('switch', { name: 'New message box' });
-    if (!(await dialog.isVisible())) {
-      await it.page.locator('.fm-phone-sheet-button').click();
-      await it.page.getByRole('button', { name: /settings/i }).first().click();
-    }
-    await dialog.waitFor();
-    assert.equal(await dialog.getAttribute('aria-checked'), 'true');
+    const style = await openStyle(it);
+    assert.deepEqual(await style.allTextContents(), ['Mobile', 'Desktop']);
+    assert.equal(await style.nth(0).getAttribute('aria-checked'), 'true', 'Mobile is the default');
+    if (out) await it.page.screenshot({ path: `${out}/app-box-style-iphone.png` });
     await wait(() => it.app.covered, 'the app hears that Settings lies over the box');
-    await dialog.click();
+    await style.nth(1).click();
     await wait(() => !it.app.shown, 'the new box goes');
+    assert.equal(await style.nth(1).getAttribute('aria-checked'), 'true');
     assert.equal(await it.draft(), draft, 'with the draft');
     assert.equal(await it.page.evaluate(() => [...document.querySelectorAll('.fm-rail-host, .fm-transcript-viewport')].map((node) => node.style.cssText).join('')), '', 'and the chat ends over it again');
-    await dialog.click();
+    await style.nth(0).click();
     await wait(() => it.app.shown && it.app.text === draft, 'the new box is back, with the draft');
     await it.done();
   }
-  console.log('ok the computer’s own draft, the page’s own changes, and the switch');
+  console.log('ok the computer’s own draft, the page’s own changes, and the style');
 
   // the page draws its dock anew, as it does when the chat's live journal arrives after the app opened: the box shows the
   // new one. One that kept to the first would show a microphone that never goes on, while Fire listens.
@@ -693,6 +703,10 @@ try {
     await app.press({ word: 'return', doc: app.doc.id });
     await wait(() => it.sends.length > before && app.text === '', 'Return sends');
     assert.match(it.sends.at(-1), /for the first/);
+    const style = await openStyle(it);
+    assert.deepEqual(await style.allTextContents(), ['Mobile', 'Desktop'], 'the iPad has the same choice');
+    assert.equal(await style.nth(0).getAttribute('aria-checked'), 'true');
+    if (out) await page.screenshot({ path: `${out}/app-box-style-ipad.png` });
     await it.done();
   }
   // the narrowest pane Fire makes is as wide as the narrowest iPhone, and has the app's box; one narrower still would

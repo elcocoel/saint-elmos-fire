@@ -1,3 +1,4 @@
+#if !FIRE_STORE
 import XCTest
 
 @testable import Fire
@@ -32,3 +33,4 @@ final class UpdateTests: XCTestCase {
         XCTAssertEqual(AvailableUpdate.manifest?.scheme, "https")
     }
 }
+#endif

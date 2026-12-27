@@ -9,6 +9,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { ALPHA_VOICE_COPY, EnglishListener } from '../src/AlphaVoice.tsx';
 import type { VoiceBoxRow, VoiceBoxes } from '../src/VoiceBoxes.tsx';
 import type { Download } from '@elmo/first-run/downloads';
+import { FailedLine } from '@elmo/first-run/FailedLine';
 
 const row = (id: string, kind: string, extra: Partial<VoiceBoxRow> = {}): VoiceBoxRow => ({
   id, kind, label: id, tags: [], size: '1 GB', line: '', installed: true, locked: false, lockReason: null,
@@ -35,7 +36,7 @@ function render(boxes: VoiceBoxes, downloads: Download[] = []) {
     );
   });
   const rows = () => renderer.root.findAll((n) => n.type === 'button' && n.props.className === 'fm-voice-box-pick');
-  const actions = () => renderer.root.findAll((n) => n.type === 'button' && n.props.className === 'fm-voice-box-download');
+  const actions = () => renderer.root.findAll((n) => n.type === 'button' && n.props.className === 'fm-overlay-control fm-voice-box-download');
   const text = (n: TestRenderer.ReactTestInstance) => n.findAll((c) => typeof c.type === 'string')
     .flatMap((c) => c.children.filter((x) => typeof x === 'string')).join(' ');
   // Parakeet's line sits under the choice, the row described by it.
@@ -73,6 +74,24 @@ test('Parakeet not here yet: its row and its button download it, and a running d
   assert.equal(going.line().props['aria-live'], 'polite');
   act(() => going.actions()[0]!.props.onClick());
   assert.deepEqual(going.asked, ['cancel parakeet']);
+});
+
+test('a listener’s download that failed says why in short under the choice, with Copy, until it runs again', async () => {
+  const failed = { id: 'parakeet', state: 'failed', bytesDone: 0, bytesTotal: 2, error: 'Fire can’t reach the internet. Check your connection, then press Retry.',
+    errorDetails: 'gaierror', errorShort: 'No internet. Check your connection.' } as unknown as Download;
+  const view = render(data('unified', { installed: false }), [failed]);
+  assert.equal(view.text(view.actions()[0]!), ALPHA_VOICE_COPY.download('2.5 GB'));
+  assert.doesNotMatch(view.text(view.renderer.root), /English only/);
+  assert.match(view.text(view.renderer.root), /No internet\. Check your connection\./);
+  assert.equal(view.renderer.root.findByType(FailedLine).props.id, view.rows()[1]!.props['aria-describedby'], 'the row is described by it');
+  const copied: string[] = [];
+  Object.defineProperty(globalThis.navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => { copied.push(text); } } });
+  await act(async () => { view.renderer.root.find((n) => n.type === 'button' && n.props['aria-label'] === 'Copy error').props.onClick(); });
+  assert.deepEqual(copied, ['Fire can’t reach the internet. Check your connection, then press Download.\n\ngaierror']);
+  const standard = render(data('unified', {}, { installed: false }), [{ ...failed, id: 'unified' }]);
+  assert.match(standard.text(standard.renderer.root), /No internet/);
+  const again = render(data('unified', { installed: false }), [{ ...failed, state: 'downloading' }]);
+  assert.doesNotMatch(again.text(again.renderer.root), /No internet/);
 });
 
 test('Standard not here yet: it is never shown as chosen, and its row and its button download it', () => {

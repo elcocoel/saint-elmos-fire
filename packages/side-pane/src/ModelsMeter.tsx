@@ -12,6 +12,7 @@ import { onViewChange } from '@elmo/ui/view-changes';
 import { useDismiss } from '@elmo/ui/dismiss';
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowClockwise, Cpu, PushPin, Warning } from '@phosphor-icons/react';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
 import {
@@ -98,13 +99,18 @@ export function useModels(open: boolean) {
   return { view, error, take, unload };
 }
 
+/** The open panel, wherever it is drawn. */
+const PANEL = '.fm-models-panel';
+
 export function ModelsMeter() {
   const [open, setOpen] = useState(false);
   const { view, error, take, unload } = useModels(open);
   const [anchor, setAnchor] = useState<{ right: number; bottom: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
-  useDismiss(open, close, [root]);
+  // The panel is drawn where the window's other menus are, in the body: there an iPhone's or iPad's own message box,
+  // which lies over the page just above the strip, sees it come and makes way (native-box/AppBox.tsx).
+  useDismiss(open, close, [root, PANEL]);
   // The strip's models button as a command (the window as data): models.open.
   const toggleModels = () => {
     const button = root.current?.querySelector<HTMLElement>('.fm-models-trigger');
@@ -154,7 +160,7 @@ export function ModelsMeter() {
         <span className="fm-models-pressure" data-tone={tone} aria-hidden="true" />
         {error ? <Warning className="fm-models-warn" aria-label="The engine isn't answering: the last reading" /> : null}
       </button>
-      {open ? (
+      {open ? ((panel) => anchor ? createPortal(panel, document.body) : panel)(
         <ModelsPanel
           onClose={close}
           view={view}
@@ -163,7 +169,7 @@ export function ModelsMeter() {
           onRefresh={() => void take(() => readModels(fetch, true))}
           onUnload={unload}
           onPolicy={(change) => void take(() => setModelsPolicy(change))}
-        />
+        />,
       ) : null}
     </div>
   );

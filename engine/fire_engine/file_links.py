@@ -70,7 +70,7 @@ from fire_engine.homes.layers import home_of_key
 from fire_engine.file_kinds import BINARY_PROBE_BYTES, file_kind, inspect_linked_file
 from fire_engine.lane import ChatLane
 from fire_engine.named_paths import NamedPaths, clean, clean_ref, resolve_ref, workspace_folder
-from fire_engine.desktop_platform import OrcaOpenError
+from fire_engine.desktop_platform import OrcaOpenError, path_from_uri
 from fire_engine.orca_chat import OrcaCallError
 from fire_engine.orca_rpc import OrcaUnavailable
 from fire_engine.store_watch import file_changes
@@ -234,7 +234,7 @@ def mount(app: FastAPI, lane: ChatLane, named: NamedPaths, refused: Callable[[st
         if isinstance(path, str) and att.is_store_path(path):
             return Readable(path=path, store=True)
         if isinstance(path, str) and path.startswith("file://"):
-            path = unquote(urlparse(path).path)
+            path = path_from_uri(path) or unquote(urlparse(path).path)
         local, ref = where(path)
         if local is None and ref is None:
             return _error(UNRESOLVED.format(path=path), 404)

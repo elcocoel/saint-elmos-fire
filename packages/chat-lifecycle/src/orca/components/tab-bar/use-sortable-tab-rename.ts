@@ -13,12 +13,14 @@
 //   4. `canRename`: Orca's chats always; another app's when it offers rename (offers.ts).
 //   6. A terminal tab renames too (Orca's tab.rename on a terminal): its name goes to terminals.rename
 //      (@elmo/side-pane/terminal-tabs renameTerminalTab), not to the chat lifecycle.
+//   7. A field a finger opened takes the cursor inside the touch, so the iPad and iPhone bring their keyboard.
 //   5. After Enter or Escape nothing keeps keyboard focus (the field goes; a held Space stays push-to-talk), where Orca
 //      returns focus to the chat's composer.
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { normalizeChatName, useShownTitle } from '@elmo/orca-client/chat-rename';
+import { focusOpened } from '@elmo/ui/finger-focus';
 import { useOffers } from '@elmo/orca-client/offers';
 import { useChatLifecycle } from '../../../lifecycle-context';
 import { renameTerminalTab } from '@elmo/side-pane/terminal-tabs';
@@ -104,8 +106,8 @@ export function useChatRename({
       input.select();
     };
     // Why: defer past the menu's teardown; key off input mount so name updates don't re-select edited text.
-    if (typeof requestAnimationFrame === 'function') renameFocusFrameRef.current = requestAnimationFrame(focus);
-    else focus();
+    // A finger's field takes it at once: iOS brings the keyboard only inside the touch (@elmo/ui/finger-focus).
+    renameFocusFrameRef.current = focusOpened(focus);
   }, []);
 
   const onRenameKeyDown = useCallback((event: KeyboardEvent<HTMLInputElement>) => {

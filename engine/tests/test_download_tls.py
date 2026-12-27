@@ -15,8 +15,8 @@ import pytest
 
 from connections.hermes import catalogue
 from connections.nod.native import NodClient
-from fire_engine import (connected_updates, connection_setup, desktop_uv, models_on_machine, notify_away,
-                         release_app, support_feedback, update_routes)
+from fire_engine import (connected_updates, connection_setup, desktop_uv, models_on_machine, needed,
+                         notify_away, release_app, support_feedback, update_routes)
 from fire_engine.boxes import download
 
 ROOTS = {"ISRG Root X1", "Amazon Root CA 1", "Starfield Services Root Certificate Authority - G2"}
@@ -86,6 +86,7 @@ FETCHES = {
     "Get Claude Code": _get("claude-code"),
     "Get Codex": _get("codex"),
     "Get Cursor": _get("cursor"),
+    "the Node.js Pi needs": lambda folder: needed._published(connection_setup._app_cell("pi")["needs"][0]),
     "Get Orca": lambda folder: connection_setup._fetch_orca(),
     "goose's newest release": lambda folder: release_app.latest("aaif-goose/goose", "x"),
     "goose's file": lambda folder: _take({"browser_download_url": "https://github.com/x/goose.zip", "size": 1, "digest": "sha256:0"}, folder),

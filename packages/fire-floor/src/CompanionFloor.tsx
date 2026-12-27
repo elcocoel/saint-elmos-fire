@@ -44,6 +44,8 @@
 //                 (@elmo/files' FileViewer) and nothing of Fire's foot; its ✕ closes it (Orca's "Close"), its right-click is
 //                 Orca's file tab menu. Voice never follows a file: the lane stays on the focused pane's newest chat tab
 //                 (connectedTab), and a file pane is neither focused nor dimmed.
+//                 On a phone, which shows one pane, the file opens in that pane and is the pane in view (setOnePane,
+//                 PaneInViewContext); its ✕ gives the chat back.
 //   - FireSurface, inside the lifecycle provider, gives an
 //                 agent what this page offers (the lifted window controls walk and Fire's essentials), through the
 //                 engine's relay (/api/surface). The coordinator relationship: the crew (Orca's records, then the
@@ -73,7 +75,7 @@
 //                 its chats are Fire's floor whole and change as Fire's do. Fire's own door is FIRE_DOOR.
 'use client';
 
-import { lazy, memo, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { lazy, memo, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import workspaceNavigator from '../../../packages/saint-elmo-contract/world/homes/orca/workspaces.json';
 import type { WorkspaceNavigatorDescription } from '@elmo/side-pane/WorkspaceNavigatorAction';
 import { ActiveFoot, AttentionRow, ChatFloorPane, type FloorViewModel } from '@elmo/composer-voice/ChatFloor';
@@ -110,7 +112,7 @@ import { writeLastChat } from '@elmo/side-pane/last-chat';
 import { useLaneFollowsPane } from './lane-follows-pane';
 import { useOpening } from './opening';
 import { botOpener } from './open-bot';
-import { layoutOfGroup, setBotLookup, setClaimLookup, setWorkspaceLookup, useSplitStore } from '@elmo/transcript/orca/store/split-store';
+import { layoutOfGroup, setBotLookup, setClaimLookup, setOnePane, setWorkspaceLookup, useSplitStore } from '@elmo/transcript/orca/store/split-store';
 import { MAIN_GROUP, claimIn, groupKeys, workspaceIn, type GroupClaim } from '@elmo/transcript/orca/store/window-groups';
 import { workspaceKeyOf } from '@elmo/orca-windows/generated/windows';
 import { GroupWorkspacesContext, OpenBesideContext, type BesideTarget, type GroupWorkspaces } from '@elmo/side-pane/open-beside';
@@ -137,7 +139,7 @@ import { rememberFile, type FileMatch } from '@elmo/files/file-search';
 import { isFileProblem, statFile, workspaceFileOwner, workspaceOfFileOwner } from '@elmo/files/files-api';
 import { FileTabMenu, type FileTabMenuRequest } from '@elmo/files/FileTabMenu';
 import { TabGroupSplitNodeTree, type LeafEdges } from '@elmo/transcript/orca/components/tab-group/TabGroupSplitNodeTree';
-import { RowEndContext } from '@elmo/transcript/orca/components/tab-group/TabGroupPanel';
+import { PaneInViewContext, RowEndContext } from '@elmo/transcript/orca/components/tab-group/TabGroupPanel';
 import { ChatTabGroup, chatPaneTab } from '@elmo/composer-voice/ChatTabGroup';
 import { paneNewChatTarget, useNewChatShortcut } from '@elmo/chat-lifecycle/orca/components/tab-bar/TabBarNewChat';
 import type { NewChatTarget } from '@elmo/chat-lifecycle/NewChatDialog';
@@ -252,6 +254,8 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
   const windowPrefs = useWindowPreferences();
   // A phone gets no terminals and no floating workspace (one pane, a soft keyboard, a sheet for the rail).
   const phone = usePhone();
+  // One pane in view: a file opens in it, never beside it, where a phone shows nothing (split-store).
+  useLayoutEffect(() => { setOnePane(phone); return () => setOnePane(false); }, [phone]);
   useEffect(() => {
     const open = (event: Event) => {
       const section = (event as CustomEvent).detail?.section;
@@ -1356,7 +1360,9 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
     const active = group.activeTabId;
     const file = active ? parseFileTab(active) : null;
     return (
-      <PaneLeaf key={groupId} groupId={groupId} {...edges} group={group}
+      // The pane the window's focus is in, whatever it shows: the one pane a phone draws (TabGroupPanel's data-in-view).
+      <PaneInViewContext.Provider key={groupId} value={inFocus && groupId === layout.focusedGroupId}>
+      <PaneLeaf groupId={groupId} {...edges} group={group}
         // A file or terminal in front: the pane is never the voice's (not focused, not dimmed), and has no chat pieces.
         isFocused={inFocus && groupId === layout.focusedGroupId && isChatTab(active)}
         hasSplitGroups={inFocus ? hasSplitGroups : layout.layout?.type === 'split'} expanded={inFocus && expanded === groupId}
@@ -1365,6 +1371,7 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
         explorer={file && explorerOpen?.tab === active ? explorerOpen : null} reveal={active ? reveals[active] : undefined}
         previewRevision={active && previewRequest?.tab === active ? previewRequest.revision : undefined} hasOpenIn={!!openIn}
         chatsById={chatsById} projectCrewDraft={projectCrewDraft} onHandedOff={onHandedOff} actions={actions} />
+      </PaneInViewContext.Provider>
     );
   };
   const renderLeaf = leavesOf(split, true);

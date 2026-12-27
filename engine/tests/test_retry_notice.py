@@ -165,7 +165,7 @@ def _acp_retries(home, *said) -> list[dict]:
     this.app_title = lambda *_: None
     this.emit = lambda _chat, _kind, _turn, part: told.append(part["_meta"][RETRY])
     for update in said:
-        AcpHome.update(this, SimpleNamespace(key=""), update)
+        AcpHome.update(this, SimpleNamespace(key="", dialect={}), update)
     return told
 
 

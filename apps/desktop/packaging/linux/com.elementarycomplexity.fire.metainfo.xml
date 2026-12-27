@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What the app stores show for Fire (GNOME Software, KDE Discover, Ubuntu's App Center): without this file they do not
+     count Fire as an app. The words are the site's own (elementarycomplexity.com/fire: its title, its description and
+     "Which apps does it work with?"), the same as builder.cjs gives the packages; linux-packages.test.mts holds them equal. -->
+<component type="desktop-application">
+  <id>com.elementarycomplexity.fire</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <name>Fire</name>
+  <summary>Every agent, all at once, in one place</summary>
+  <description>
+    <p>Fire multiplexes the multiplexers, and gives every agent a voice. You've been talking to your agents. Now they talk back.</p>
+    <p>Works with Claude Code, Codex, Cursor, OpenCode, Goose, Pi and Hermes, plus Orca, which runs them.</p>
+  </description>
+  <developer id="com.elementarycomplexity">
+    <name>Elementary Complexity</name>
+  </developer>
+  <launchable type="desktop-id">com.elementarycomplexity.fire.desktop</launchable>
+  <icon type="stock">fire-desktop</icon>
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <url type="homepage">https://elementarycomplexity.com/fire</url>
+  <content_rating type="oars-1.1"/>
+</component>

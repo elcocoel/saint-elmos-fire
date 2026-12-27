@@ -19,6 +19,7 @@
 import { useState } from 'react';
 import { CircleNotch, Copy, FileText, Image as ImageIcon, ImageBroken, X } from '@phosphor-icons/react';
 import { ChatMenu } from '@elmo/chat-lifecycle/ChatMenu';
+import { FINGER_HOLD } from '@elmo/ui/finger-hold';
 import { imageClipboardPngDataUrl } from '@elmo/ui/orca/components/editor/image-png-export';
 import { clipboardImageCopyErrorDescription, imageCopyFailedMessage, writeClipboardPng } from '@elmo/ui/orca/lib/clipboard-image-copy';
 import { PanZoomImageDialog } from '@elmo/ui/orca/components/editor/PanZoomImageDialog';
@@ -134,6 +135,7 @@ function NativeChatImageThumbnail({ attachment, srcOf, onRemove, onNotice, copyI
             if (textPreview) onOpenText(attachment.path);
             else if (!isFile) setIsOpen(true);
           }}
+          {...FINGER_HOLD}
           onContextMenu={copyImage && storedSrc ? (event) => {
             const image = event.currentTarget.querySelector('img');
             if (!image?.naturalWidth || !image.naturalHeight) return;

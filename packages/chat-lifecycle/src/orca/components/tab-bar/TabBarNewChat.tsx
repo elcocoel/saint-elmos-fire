@@ -47,11 +47,12 @@ import { getShortcutState, shortcutLabel, subscribeToShortcuts } from '@elmo/ui/
 import { surfaceActions } from '@elmo/surface/actions';
 import { action, fail, ok } from '@elmo/surface/command-kit';
 import { Tooltip } from '@elmo/ui/Tooltip';
+import { useAskAgain } from '@elmo/orca-client/ask-again';
 import { workspaceAgentChoices, type AgentSurface } from '@elmo/orca-client/chat-lifecycle-api';
-import { notOfferedReason, offers, useNotOffered, useOffers } from '@elmo/orca-client/offers';
+import { homeOfId, notOfferedReason, offers, useNotOffered, useOffers } from '@elmo/orca-client/offers';
 import { tuiAgentDisplayName } from '@elmo/ui/orca/shared/agent-launch/catalog/tui-agent-display-names';
 import { orderAgentLaunchPickerAgents, pickTuiAgent } from '@elmo/ui/orca/shared/agent-launch/catalog/tui-agent-selection';
-import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
+import { AgentIcon, agentIconName } from '@elmo/ui/orca/components/agent/AgentIcon';
 import { launchKey, useChatLifecycle, type ChatLifecycle } from '../../../lifecycle-context';
 import type { NewChatTarget } from '../../../NewChatDialog';
 import '../agent-session-continuation/agent-session-continuation.css'; // .fm-handoff-spin, the hand-off's spinner
@@ -96,7 +97,8 @@ export function paneNewChatTarget(
   return { worktreeId: id, name, ...(branch !== undefined ? { branch } : {}), path: id.split('::')[1] ?? null, preferAgent: chat.agent, groupId };
 }
 
-const label = (agent: string) => tuiAgentDisplayName(agent) ?? agent;
+/** An agent of Orca's by Orca's name; an app's own by the app's. */
+const label = (agent: string, workspace: string) => (homeOfId(workspace) ? null : tuiAgentDisplayName(agent)) ?? agentIconName(agent);
 
 /** Whether `agent` opens in a terminal from this "+": Orca says so, and the pane offers terminals. */
 const inTerminal = (ready: Extract<Choices, { state: 'ready' }>, agent: string, terminals: boolean) =>
@@ -230,6 +232,7 @@ function NewChatMenu({
       live = false;
     };
   }, [target]);
+  useAskAgain(target && choices.state === 'ready' && !choices.agents.length ? target.worktreeId : null, readChoices, setChoices);
 
   // Under the "+", its start edge first, kept inside the window.
   const placeMenu = useCallback(() => {
@@ -363,19 +366,19 @@ function NewChatMenu({
                 className="fm-tab-new-item"
                 data-agent={agent}
                 data-surface={inTerminal(choices, agent, !!newTerminal) ? 'terminal' : 'chat'}
-                title={inTerminal(choices, agent, !!newTerminal) ? `New ${label(agent)} in a terminal in ${target.name}` : `New ${label(agent)} chat in ${target.name}`}
+                title={inTerminal(choices, agent, !!newTerminal) ? `New ${label(agent, worktreeId)} in a terminal in ${target.name}` : `New ${label(agent, worktreeId)} chat in ${target.name}`}
                 onClick={() => start(agent)}
               >
                 <span className="fm-glyph" aria-hidden="true"><AgentIcon agent={agent} /></span>
-                <span className="fm-tab-new-label">{label(agent)}</span>
+                <span className="fm-tab-new-label">{label(agent, worktreeId)}</span>
                 {agent === choices.defaultAgent && shortcut ? <span className="fm-tab-new-shortcut">{shortcut}</span> : null}
               </button>
-              <Tooltip label={`Configure ${label(agent)}`} side="right">
+              <Tooltip label={`Configure ${label(agent, worktreeId)}`} side="right">
                 <button
                   type="button"
                   className="fm-tab-new-configure"
                   tabIndex={-1}
-                  aria-label={`Configure ${label(agent)}`}
+                  aria-label={`Configure ${label(agent, worktreeId)}`}
                   data-configure-agent={agent}
                   onClick={() => configure(agent)}
                 >
@@ -435,7 +438,7 @@ export function useNewChatShortcut(target: NewChatTarget | null, terminals = fal
     const go = (ready: Extract<Choices, { state: 'ready' }>) => {
       const agent = selected ? ready.agents.find(offered => offered === selected) : ready.defaultAgent;
       if (agent) flows.launch?.(where, agent, inTerminal(ready, agent, here) ? { terminal: true } : undefined);
-      else flows.notify?.(selected ? `${label(selected)} is unavailable in this workspace.` : 'No agents detected');
+      else flows.notify?.(selected ? `${label(selected, where.worktreeId)} is unavailable in this workspace.` : 'No agents detected');
     };
     if (cached) {
       go(cached);

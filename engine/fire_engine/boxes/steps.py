@@ -189,10 +189,9 @@ def ensure_venv(ctx: Ctx, name: str) -> str:
         env.update(index_env(name))
     if state == "missing":
         run_uv([ctx.uv, "venv", "--clear", "--python", PYTHON_VERSION, folder], ctx, env=env, timeout_s=900)
-        if desktop_vcrt.packaged():
-            # Ours from here, not synced yet: a sync or runtime check that fails leaves it stale (synced again), not
-            # "theirs" (packaged Windows only; elsewhere a half-made venv is kept as before).
-            (folder / VENV_MARKER).write_text(json.dumps({"lock": "", "python": PYTHON_VERSION}) + "\n")
+        # Ours from here, not synced yet: a sync or runtime check that fails, or that Fire's own end cut off, leaves it
+        # stale (synced again at the next try), not "theirs" (kept as it is, and never finished).
+        (folder / VENV_MARKER).write_text(json.dumps({"lock": "", "python": PYTHON_VERSION}) + "\n")
     run_uv([ctx.uv, "pip", "sync", "--require-hashes", "--python", layout.python(name), rc.lock_path(name)],
            ctx, env=env, timeout_s=3600)
     cpp_runtime(ctx, name, fresh=True)

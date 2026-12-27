@@ -12,11 +12,11 @@ ANSWER_S = 30.0
 OPEN_S = 900.0
 
 
-async def pick_folder(start):
+async def pick_folder(start, title):
     """The folder chosen, or None when cancelled; PickerFailed, in plain words, when no portal opened a window."""
     from fire_engine.desktop_platform import NO_PICKER, PickerFailed
     try:
-        return await _ask(start)
+        return await _ask(start, title)
     except PickerFailed:
         raise
     except Exception as exc:  # no session bus, no portal, no answer: the log has which
@@ -24,7 +24,7 @@ async def pick_folder(start):
         raise PickerFailed(NO_PICKER) from exc
 
 
-async def _ask(start):
+async def _ask(start, title):
     from dbus_next import Message, MessageType, Variant
     from dbus_next.aio import MessageBus
     from fire_engine.desktop_platform import PickerFailed
@@ -48,7 +48,7 @@ async def _ask(start):
                    "current_folder": Variant("ay", os.fsencode(start) + b"\0")}
         answer = await asyncio.wait_for(bus.call(Message(
             destination=portal, path=root, interface="org.freedesktop.portal.FileChooser",
-            member="OpenFile", signature="ssa{sv}", body=["", "Choose a folder", options])), ANSWER_S)
+            member="OpenFile", signature="ssa{sv}", body=["", title, options])), ANSWER_S)
         if answer.message_type == MessageType.ERROR:
             raise OSError(f"the portal refused: {answer.error_name}")
         request = answer.body[0]

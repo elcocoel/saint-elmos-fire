@@ -6,7 +6,10 @@
 # from the repo's apps/desktop (dependencies only; run `npm ci` there if it is missing or the lockfile changed).
 # Writes <output>/provenance.json: each installer's digest, the seed (FirstPayload) it embeds, and the install identity;
 # a Linux target's .deb and .rpm are listed under `packages` with the same seed (they hold the same unpacked app).
+# Then the one who holds the payload key runs announce-app.py on <output>: without its signed announcements the apps out
+# there never hear of these installers.
 set -euo pipefail
+umask 022   # the export's file modes end up in the packages
 repo="$(cd "$(dirname "$0")/../.." && pwd -P)"
 commit="$(git -C "$repo" rev-parse --verify "${1:?commit}^{commit}")"
 payload="$(cd "${2:?payload folder}" && pwd -P)"; mkdir -p "${3:?output folder}"; out="$(cd "$3" && pwd -P)"
@@ -39,7 +42,7 @@ installer = {"win-x64": ("Fire-Setup-x64.exe", "win-unpacked"), "linux-x64": ("F
 identity_js = ("const b=require(process.argv[1]);const p=require(process.argv[2]);"
                "console.log(JSON.stringify({appId:b.appId,productName:b.productName,installFolder:p.name,"
                "executableName:(b.win||{}).executableName,artifact:process.argv[3]==='--win'?b.nsis.artifactName:b.linux.artifactName}))")
-result = {"kind": "installers", "commit": commit, "targets": {}}
+result = {"kind": "installers", "commit": commit, "version": json.loads(Path(desktop, "package.json").read_text())["version"], "targets": {}}
 for t in targets:
     name, unpacked = installer[t]
     exe = Path(out, t, name)

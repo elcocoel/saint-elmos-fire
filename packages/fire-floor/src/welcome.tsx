@@ -5,17 +5,20 @@
 // The press is a pane's "+" (ChatLifecycle's launch): the app's own agent and default model, in the folder its tree names
 // (`start`), else its workspace in use. Only when that can't work does the card say the one thing in the way, with the
 // button that solves it: the app's own next step when it isn't connected, Add project when there is no folder or agent
-// to start with, Try again (and Add project, whose dialog picks another folder and model) when the app refused.
+// to start with, Try again (and Add project, whose dialog picks another folder and model) when the app refused. A folder
+// or an agent that is there after all takes its sentence away by itself.
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
+import { useAskAgain } from '@elmo/orca-client/ask-again';
 import { workspaceAgentChoices } from '@elmo/orca-client/chat-lifecycle-api';
 import { useCompanionValue } from '@elmo/orca-client/companion-projection';
 import { actionLabel, actOnHome, ORCA_HOME, useHomes, usePickedHome } from '@elmo/orca-client/homes';
 import { homeOfId } from '@elmo/orca-client/offers';
 import type { OrcaTree, TreeStart } from '@elmo/orca-client/orca-tree';
 import { reasonForPeople } from '@elmo/orca-client/request-error';
+import { takesLine } from '@elmo/ui/size';
 import { browseWorkspaces } from '@elmo/side-pane/workspace-sidebar';
 import './welcome.css';
 
@@ -69,7 +72,8 @@ function writeInBox(): () => void {
   return () => cancelAnimationFrame(frame);
 }
 
-type Trouble = Readonly<{ reason: string; solve: 'folder' | 'again' }>;
+/** `lacks`: what wasn't there when the press asked; once it is, the sentence is over. */
+type Trouble = Readonly<{ reason: string; solve: 'folder' | 'again'; lacks?: 'folder' | 'agent' }>;
 
 export function Welcome({ workspace }: { workspace?: string | null }) {
   const app = usePickedHome();
@@ -94,13 +98,17 @@ export function Welcome({ workspace }: { workspace?: string | null }) {
   useEffect(() => () => stop(null), [app, stop]);
   // What an earlier connection answered says nothing of the next one.
   useEffect(() => { if (!ready) setTrouble(null); }, [ready]);
+  useEffect(() => { if (placeId) setTrouble((now) => (now?.lacks === 'folder' ? null : now)); }, [placeId]);
+  useAskAgain(ready && trouble?.lacks === 'agent' && placeId ? placeId : null, workspaceAgentChoices, ({ agents }) => {
+    if (agents.length) setTrouble((now) => (now?.lacks === 'agent' ? null : now));
+  });
   // One press, one start: it waits here only while the app's tree is still on its way.
   useEffect(() => {
     const at = latest.current;
     const mine = press.current;
     if (!pressed || !mine || began.current === mine || at === undefined || !launch) return;
     began.current = mine;
-    if (at === null) { stop({ reason: 'A chat needs a folder to work in.', solve: 'folder' }); return; }
+    if (at === null) { stop({ reason: 'A chat needs a folder to work in.', solve: 'folder', lacks: 'folder' }); return; }
     const failed = (reason: string) => {
       if (press.current === mine) stop({ reason: reasonForPeople(reason) ?? 'The chat didn’t start.', solve: 'again' });
     };
@@ -108,7 +116,7 @@ export function Welcome({ workspace }: { workspace?: string | null }) {
       if (press.current !== mine) return;
       const agent = defaultAgent ?? agents[0];
       if (agent) launch({ ...at, app }, agent, { opened: writeInBox, failed });
-      else stop({ reason: 'No chat agents are installed for this workspace.', solve: 'folder' });
+      else stop({ reason: 'No chat agents are installed for this workspace.', solve: 'folder', lacks: 'agent' });
     }, (error: unknown) => failed(error instanceof Error ? error.message : ''));
   }, [pressed, placeId, app, launch, stop]);
 
@@ -127,6 +135,7 @@ export function Welcome({ workspace }: { workspace?: string | null }) {
       <div className="fm-welcome-words">
         <h2 className="fm-welcome-title">{!ready ? home.name : welcomes ? `Welcome to ${home.name} in Fire.` : ASK}</h2>
         {sentence && <p className="fm-welcome-sentence">{sentence}</p>}
+        {step && home.with && <p className="fm-welcome-sentence">{takesLine(home)}</p>}
       </div>
       <div className="fm-window-actions fm-welcome-actions">
         {!ready ? step && <button type="button" className={PRIMARY} data-welcome-step=""

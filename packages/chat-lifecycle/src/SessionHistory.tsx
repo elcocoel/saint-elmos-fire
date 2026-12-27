@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowDown, ArrowUp, ArrowElbowDownLeft, CaretDown, CaretRight, MagnifyingGlass } from '@phosphor-icons/react';
 import { agentName, relativeAge } from '@elmo/orca-client/orca-tree';
+import { agentOf } from '@elmo/orca-client/offers';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
 
 export type HistorySession = Readonly<{
@@ -141,7 +142,7 @@ export function SessionHistory({ focus, onOpen, now = Date.now(), load = readHis
                   )) : null}
                   <div className="fm-history-meta">
                     <span className="fm-glyph" aria-hidden="true"><AgentIcon agent={row.agent} /></span>
-                    {agentName(row.agent)}
+                    {agentName(agentOf(row.sessionId, row.agent))}
                     {row.messageCount !== null ? <span>{row.messageCount} msg{row.messageCount === 1 ? '' : 's'}</span> : null}
                     <span>· {relativeAge(row.updatedAt, now) || 'Just now'}</span>
                   </div>
@@ -151,7 +152,7 @@ export function SessionHistory({ focus, onOpen, now = Date.now(), load = readHis
           </div>
         ))}
       </div>
-      <div className="fm-history-keys" aria-hidden="true">
+      <div className="fm-history-keys" data-key-hint="" aria-hidden="true">
         <kbd><ArrowUp /></kbd><kbd><ArrowDown /></kbd> Select <kbd><ArrowElbowDownLeft /></kbd> Open
       </div>
     </div>

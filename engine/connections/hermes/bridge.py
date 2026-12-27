@@ -68,6 +68,9 @@ class HermesHome(GatewayChats):
         async with self.native_runtime_lock:
             if self.native_runtime:
                 return self.native_runtime
+            if brought := await asyncio.to_thread(native_python.brought, os.environ["HERMES_CLI"]):
+                self.native_runtime = brought
+                return brought
             argv, env = launch([os.environ["HERMES_CLI"], "--print-runtime-command"],
                                {**os.environ, "HERMES_HOME": str(self.data_root)})
             proc = await asyncio.create_subprocess_exec(*argv, env=env, stdout=asyncio.subprocess.PIPE,

@@ -34,7 +34,8 @@ def test_every_row_and_every_word_of_a_dialect_is_one_the_schema_has():
     row, dialect = (SCHEMA["$defs"][name]["properties"] for name in ("row", "dialect"))
     code = "".join(path.read_text(encoding="utf-8") for path in Path(acp_agents.__file__).parent.glob("acp_*.py"))
     assert [word for word in dialect if f'"{word}"' not in code] == [], "a word nothing reads"
-    assert [word for word in dialect if not any(word in (row.get("dialect") or {}) for row in table["agents"])] == [], "a word no app has"
+    assert [word for word in dialect if not any(
+        word in (program.get("dialect") or {}) for row in table["agents"] for program in (row, row.get("earlier") or {}))] == [], "a word no app has"
     assert not any(app in dialect or app in row for app in ROWS), "a word names no app"
 
 
@@ -56,10 +57,8 @@ def test_the_table_is_complete_and_every_row_cites_its_source():
 
 def test_each_launch_shape_is_in_the_table():
     shapes = {tuple(row["launch"]) for row in ROWS.values()}
-    assert {("acp",), ("--acp",), ("agent", "stdio"), ()} <= shapes  # `()`: a separate executable (vibe-acp)
+    assert {("acp",), ("--acp",), ()} <= shapes  # `()`: a separate executable (vibe-acp)
     assert ROWS["vibe"]["programs"] == ["vibe-acp"] and ROWS["vibe"]["launch"] == []
-    # Kiro keeps the vendor's default harness: forcing v3 would break an older-glibc Linux machine.
-    assert ROWS["kiro"]["launch"] == ["acp"] and "agent-engine" in ROWS["kiro"]["launchNote"]
 
 
 @pytest.mark.parametrize("agent", list(ROWS))
@@ -79,7 +78,7 @@ def test_the_client_starts_each_agent_the_way_its_row_says(root, monkeypatch, ag
     asyncio.run(asyncio.wait_for(run(), 10))
 
 
-@pytest.mark.parametrize("agent", ["hermes", "copilot", "grok", "vibe"])  # `acp`, `--acp`, `agent stdio`, vibe-acp
+@pytest.mark.parametrize("agent", ["hermes", "copilot", "vibe"])  # `acp`, `--acp`, vibe-acp
 def test_the_shared_bridge_connects_each_launch_shape_and_runs_a_turn(root, monkeypatch, agent):
     from fire_engine.connection_setup import ConnectionSetup
     from fire_engine.homes.chat import HomesChat
@@ -168,6 +167,27 @@ def test_the_finder_follows_the_rows_places(root, monkeypatch, tmp_path):
     assert connections.find_cursor() is None
 
 
+def test_the_installers_cursor_agent_link_is_grok_build(monkeypatch, tmp_path):
+    """On a machine without the earlier program, Grok Build's installer links its old name to itself."""
+    home = tmp_path / "home"
+    commands = home / ".local/bin"
+    release = _made(home / ".grok/downloads/agent-host-2.0.25-linux-aarch64")
+    commands.mkdir(parents=True)
+    (commands / "grok").symlink_to(release)
+    (commands / "cursor-agent").symlink_to("grok")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv(connections.OTHER_PROGRAM, raising=False)
+    monkeypatch.setattr(connections, "_which", lambda name, **_: str(commands / name) if (commands / name).exists() else None)
+    monkeypatch.setattr(connections.desktop, "registered_app", lambda name: None)
+    assert connections.find_cursor() == str(commands / "grok")
+    assert connections.other_program("cursor", str(commands / "grok")) is None, "no earlier program is here"
+    assert acp_agents.is_present(ROWS["cursor"], str(commands / "cursor-agent"))
+    earlier = _made(home / ".local/share/cursor-agent/versions/1/cursor-agent")
+    (commands / "cursor-agent").unlink()
+    (commands / "cursor-agent").symlink_to(earlier)
+    assert connections.other_program("cursor", str(commands / "grok")) == str(commands / "cursor-agent")
+
+
 def _made(path, words="#!/bin/sh\n"):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(words)
@@ -208,6 +228,40 @@ def test_a_linux_package_linking_the_app_as_goose_still_gives_the_program(root, 
     assert connections.find_agent("goose") == str(own)
 
 
+def test_the_package_of_opencodes_app_gives_its_program_and_not_its_window(root, monkeypatch, tmp_path):
+    """OpenCode's .deb and .rpm make /usr/bin/opencode the window and put the program in /usr/share: Connect started the window."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(connections.sys, "platform", "linux")
+    window = _made(tmp_path / "usr/bin/opencode")
+    monkeypatch.setattr(connections, "_which", lambda name: str(window))
+    monkeypatch.setattr(connections.desktop, "registered_app", lambda name: window if name == "opencode" else None)
+    program = _made(tmp_path / "usr/share/opencode/opencode-cli")
+    assert connections.find_agent("opencode") == str(program)
+    assert "opencode" in {row["id"] for row in connections.bridge_suggestions([])}
+    # The maker's command-line tool is taken first, wherever the PATH has it.
+    own = _made(tmp_path / "home/.opencode/bin/opencode")
+    monkeypatch.setattr(connections, "_which", lambda name: str(own))
+    assert connections.find_agent("opencode") == str(own)
+
+
+@pytest.mark.parametrize("window, program", [("opencode-desktop.exe", "opencode-cli.exe"),
+                                             ("OpenCode.exe", "resources/opencode-cli.exe")])
+def test_opencodes_windows_app_gives_the_program_it_brings(root, monkeypatch, tmp_path, window, program):
+    """OpenCode's Windows installer names its window opencode-desktop.exe and puts the program beside it; the one
+    before named it OpenCode.exe and kept the program in resources."""
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    folder = tmp_path / "Programs/ai.opencode.desktop"
+    app, own = _made(folder / window), _made(folder / program)
+    connections.desktop._registered_app.cache_clear()
+    found = connections.desktop._registered_app("opencode", "win32", -5)
+    connections.desktop._registered_app.cache_clear()
+    assert found == app
+    monkeypatch.setattr(connections.sys, "platform", "win32")
+    monkeypatch.setattr(connections, "_which", lambda name: None)
+    monkeypatch.setattr(connections.desktop, "registered_app", lambda name: app if name == "opencode" else None)
+    assert connections.find_agent("opencode") == str(own)
+
+
 def test_the_database_tool_called_goose_is_not_goose(root, monkeypatch, tmp_path):
     """Another program has the name (github.com/pressly/goose): Fire passes it over, without running it."""
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
@@ -240,8 +294,10 @@ def test_the_sign_in_check_is_the_rows_own_command(root, monkeypatch):
         return 1, "", "Not logged in"
 
     monkeypatch.setattr(connection_setup, "command", fake_command)
-    assert asyncio.run(connection_setup.account("kiro", "/fake/kiro-cli")) == ("sign-in", None)
-    assert calls == [("/fake/kiro-cli", "whoami", "--format", "json")]
+    # A made-up check whose exit code alone says nothing: the words do.
+    monkeypatch.setitem(ROWS["kimi"]["signIn"], "check", {"args": ["whoami", "--format", "json"], "exitMeansSignedOut": False})
+    assert asyncio.run(connection_setup.account("kimi", "/fake/kimi")) == ("sign-in", None)
+    assert calls == [("/fake/kimi", "whoami", "--format", "json")]
     # An agent whose row has no check command starts ACP and reads its auth methods (nothing is sent).
     monkeypatch.setenv("FAKE_ACP_ARGV", json.dumps(["--no-auto-update", *ROWS["copilot"]["launch"]]))
     program = _program(root, "copilot", "fake_acp.py")
@@ -251,7 +307,7 @@ def test_the_sign_in_check_is_the_rows_own_command(root, monkeypatch):
 
 
 def test_one_login_shell_answers_for_every_name_in_the_table(tmp_path, monkeypatch):
-    """Seventeen names must not mean seventeen shell startups: a counting shell is started once for the whole library."""
+    """Many names must not mean as many shell startups: a counting shell is started once for the whole library."""
     count = tmp_path / "count"
     cli = tmp_path / "bin/gemini"
     cli.parent.mkdir()
@@ -312,7 +368,8 @@ def test_the_probe_is_only_for_rows_that_ask_for_it(root, monkeypatch):
     monkeypatch.setenv("FAKE_ACP_SIGNED_OUT", "auth")
     program = _program(root, "opencode", "fake_acp.py")
     assert asyncio.run(connection_setup.account("opencode", program)) == (None, None)
-    assert [key for key, row in ROWS.items() if row["signIn"].get("probe")] == ["copilot", "gemini"]
+    assert [key for key, row in ROWS.items() if row["signIn"].get("probe")] == ["cursor", "copilot", "gemini"]
+    assert not acp_agents.earlier(ROWS["cursor"])["signIn"].get("probe")  # Cursor Agent, before Grok Build: its status says it all
 
 
 @pytest.mark.parametrize("settings, asked", [
@@ -374,7 +431,7 @@ def test_a_signed_out_agent_shows_sign_in_and_is_not_connected(root, monkeypatch
     monkeypatch.setenv("FAKE_ACP_SIGNED_OUT", "auth" if agent == "cursor" else "403")
     monkeypatch.delenv("CURSOR_API_KEY", raising=False)
     monkeypatch.delenv("CURSOR_AUTH_TOKEN", raising=False)
-    library = Library(root, shipped=_shipped(agent, _program(root, ROWS[agent]["programs"][0], "fake_acp.py")))
+    library = Library(root, shipped=_shipped(agent, _program(root, "cursor-agent" if agent == "cursor" else agent, "fake_acp.py")))
 
     async def run():
         homes = Homes(root, root / "engine-state", tick_s=0.05, library=library)

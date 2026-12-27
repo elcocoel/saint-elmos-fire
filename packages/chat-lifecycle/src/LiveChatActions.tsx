@@ -12,6 +12,7 @@ import { OrcaAgentMessageCard } from '@elmo/transcript/orca/components/native-ch
 import { agentMessageOfItem } from '@elmo/transcript/orca/shared/agent-message-presentation';
 import { displayCrewReferenceText } from '@elmo/orca-client/crew-reference';
 import { chatTitleText } from '@elmo/orca-client/chat-title';
+import { agentOf } from '@elmo/orca-client/offers';
 import { agentName } from '@elmo/orca-client/orca-tree';
 import type { CrewRow } from '@elmo/orca-client/crew';
 import type { LiveStatus } from '@elmo/orca-client/orca-live';
@@ -320,7 +321,7 @@ function ClosedPreview({ id, onReopen, copy, reveal }: {
     </div>
   </>;
   const metadata = [
-    ['Agent', data.agent && agentName(data.agent)], ['Model', data.model], ['Branch', data.branch],
+    ['Agent', data.agent && agentName(agentOf(id, data.agent))], ['Model', data.model], ['Branch', data.branch],
     ['Created', dateLabel(data.createdAt)], ['Last active', dateLabel(data.updatedAt)],
     ['Tokens', data.totalTokens ? data.totalTokens.toLocaleString() : null],
   ];
@@ -337,7 +338,7 @@ function ClosedPreview({ id, onReopen, copy, reveal }: {
       renderBody={(text) => <MarkdownView>{text}</MarkdownView>} />];
     if (item.kind !== 'message' || !item.text || (item.role !== 'user' && item.role !== 'assistant')) return [];
     return [<section key={item.itemId}>
-      <strong>{item.role === 'user' ? 'You' : subagentNames.get(item.orca?.agentId ?? '') ?? agentName(data.agent ?? '')}</strong>
+      <strong>{item.role === 'user' ? 'You' : subagentNames.get(item.orca?.agentId ?? '') ?? agentName(agentOf(id, data.agent ?? ''))}</strong>
       <MarkdownView>{item.role === 'user' ? displayCrewReferenceText(item.text) : item.text}</MarkdownView>
     </section>];
   });

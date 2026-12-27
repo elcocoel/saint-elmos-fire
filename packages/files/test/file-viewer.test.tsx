@@ -25,6 +25,9 @@ test('a link inside a markdown file resolves from that file’s folder; web link
   assert.deepEqual(resolveFileRelative(FILE, '../../app.py:40'), { path: '/ws/app.py', line: 40 });
   assert.deepEqual(resolveFileRelative(FILE, '/abs/x.ts'), { path: '/abs/x.ts', line: null });
   assert.deepEqual(resolveFileRelative(FILE, 'file:///abs/y.md'), { path: '/abs/y.md', line: null });
+  // Windows: a file: URL's path has a slash before the drive, and the file's own folder begins with the drive.
+  assert.deepEqual(resolveFileRelative(FILE, 'file:///C:/work/a%20b/y.md'), { path: 'C:/work/a b/y.md', line: null });
+  assert.deepEqual(resolveFileRelative('C:/ws/docs/intro.md', '../img/a.png'), { path: 'C:/ws/img/a.png', line: null });
   for (const href of ['https://example.com', 'mailto:a@b.c', '#top', 'data:text/plain,x', 'javascript:alert(1)', '~/home.md', '']) {
     assert.equal(resolveFileRelative(FILE, href), null, href);
   }

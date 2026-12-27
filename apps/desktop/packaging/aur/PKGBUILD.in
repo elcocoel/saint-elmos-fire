@@ -7,7 +7,7 @@ pkgver=@PKGVER@
 # The fire-releases tag whose assets carry this shell's .deb files.
 _release=@RELEASE@
 pkgrel=1
-pkgdesc='Voice front end for the AI agents on this machine'
+pkgdesc='Every agent, all at once, in one place'
 arch=('x86_64' 'aarch64')
 url='https://elementarycomplexity.com/fire'
 license=('AGPL-3.0-only')
@@ -26,7 +26,7 @@ sha256sums_x86_64=('@SHA256_X86_64@')
 sha256sums_aarch64=('@SHA256_AARCH64@')
 
 package() {
-    # The .deb's files as they are: the app in /opt/Fire, its menu entry and hicolor icons in /usr/share.
+    # The .deb's files as they are: the app in /opt/Fire, its menu entry, hicolor icons and AppStream file in /usr/share.
     bsdtar -xpf data.tar.xz -C "$pkgdir"
     # What the .deb's postinst does with update-alternatives: the command on PATH.
     install -dm755 "$pkgdir/usr/bin"
@@ -36,4 +36,6 @@ package() {
     # Arch keeps licenses apart; lintian and AppArmor are Debian's and Ubuntu's business.
     install -Dm644 "$pkgdir/usr/share/doc/$_pkgname/copyright" "$pkgdir/usr/share/licenses/$pkgname/copyright"
     rm -r "$pkgdir/usr/share/doc" "$pkgdir/usr/share/lintian" "$pkgdir/opt/Fire/resources/apparmor-profile"
+    # The password window's words for Fire's own update: on Arch, pacman updates Fire.
+    rm -rf "$pkgdir/usr/share/polkit-1"
 }

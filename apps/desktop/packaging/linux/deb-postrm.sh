@@ -8,6 +8,9 @@ case "${1-}" in
 esac
 exe='${executable}'
 
+# What an update cut off by a power cut left beside /opt/Fire (update-package.sh).
+rm -rf /opt/.Fire-before
+
 # The AppArmor profile after-install.sh installed.
 profile="/etc/apparmor.d/$exe"
 if [ -f "$profile" ]; then

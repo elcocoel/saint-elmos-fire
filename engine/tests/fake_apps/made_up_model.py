@@ -13,11 +13,19 @@ import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-SHELL = ("shell", "bash", "terminal", "run_shell_command")
-WRITE = ("write", "create", "write_file")
-ASK = ("question", "ask_user", "clarify", "asks__ask_user")
+SHELL = ("Shell", "shell", "bash", "terminal", "run_shell_command")
+WRITE = ("Write", "write", "create", "write_file")
+ASK = ("AskQuestion", "question", "ask_user", "clarify", "asks__ask_user")
 COUNT = "One, two, three, four, five, six, seven, eight, nine, ten. "
 CHOICES = [("Summary", "Send the short version"), ("Transcript", "Send the full text")]
+HEADINGS = ("Meeting notes", "Notes of the week")
+PLAN = """# Count the notes
+
+The folder `notes` has one file for each note.
+
+1. List the files in `notes`.
+2. Write how many there are at the end of `notes.md`.
+"""
 FIRST, SECOND = "How should the notes be delivered?", "What heading should the notes use?"
 
 
@@ -27,6 +35,9 @@ def question(name, properties):
         return {"message": "Two questions about the notes", "requestedSchema": {"type": "object", "required": ["delivery", "heading"], "properties": {
             "delivery": {"type": "string", "title": "Delivery", "description": FIRST, "enum": [label for label, _ in CHOICES]},
             "heading": {"type": "string", "title": "Heading", "description": SECOND}}}}
+    if name == "AskQuestion":  # Grok Build: every question has two choices or more
+        return {"questions": [{"id": ident, "prompt": words, "options": [{"id": label.lower().replace(" ", "-"), "label": label} for label in labels]}
+                              for ident, words, labels in (("delivery", FIRST, [label for label, _ in CHOICES]), ("heading", SECOND, HEADINGS))]}
     if name == "clarify" and "questions" in properties:  # Hermes: the choices' words alone
         return {"questions": [{"question": FIRST, "choices": [label for label, _ in CHOICES]}, {"question": SECOND}]}
     if "questions" in properties:
@@ -81,10 +92,14 @@ def plan(messages, tools, folder):
         return ("slow", "Working on it slowly. " * 8, 5)
     if "final_output" in tools and answered:  # Goose's sub-agent hands its work back with a tool
         return ("call", "", "final_output", {"summary": "The helper is done."})
+    if "WAVE2_A_PLAN" in said and "CreatePlan" in tools:  # Grok Build in its plan mode; the plan has a to-do of its own
+        return ("say", "The plan is back.") if answered else ("call", "", "CreatePlan", {
+            "name": "Count the notes", "overview": "Count the notes and write the number down.", "plan": PLAN, "isProject": False,
+            "todos": [{"id": "count", "content": "Count the notes"}, {"id": "write", "content": "Write the number down"}]})
     if match := re.search(r"Run `([^`]+)`", said):
         return ("say", "Done.") if answered else use(SHELL, command=match[1])
     if "WAVE2_A_SUBAGENT" in said:
-        return ("say", "The sub-agent is on it.") if answered else use(("subagent", "delegate"))
+        return ("say", "The sub-agent is on it.") if answered else use(("Task", "subagent", "delegate"))
     if "Count from" in said:
         return ("slow", COUNT * 30, 60)
     if "ADDED_WORDS" in said:

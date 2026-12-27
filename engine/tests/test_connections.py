@@ -1046,7 +1046,7 @@ def test_the_page_is_told_only_the_reasons_it_was_told_before():
 
 
 #: What a connection's folder holds besides its code. Any other file there is a leftover of somebody's run.
-DATA = {"features.json", "sections.json", "pages.json", "agents.json", "MAPPING.md"}
+DATA = {"features.json", "sections.json", "pages.json", "settings.json", "agents.json", "MAPPING.md"}
 #: The most one app may add to Fire. The largest today (Claude Code) has 276 KB.
 BYTES = 320_000
 

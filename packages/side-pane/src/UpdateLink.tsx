@@ -1,17 +1,20 @@
 // The rail's update link (update-link.ts says the behaviour). Codex's rail pattern, in Fire's tokens: at the foot of the
 // rail, above its bottom buttons, a rail cell holding a small filled accent circle with the download glyph, labelled
 // "Update available". It appears only once a newer release is ready; one click applies it.
+// An app too old to replace itself (Windows, Linux, up to 0.2.10) opens the newer one's download with that same click.
+// An app update that didn't go through is told in the window's failure notice (ChatLifecycle's `notifyFailure`).
 // Offered releases download by themselves, quietly: the app looks at launch and daily; the page asks it to look again
 // only while Fire is in use (update-link.ts: on a return to the window, and with a sent message), never on a timer.
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
 import { DownloadSimple } from '@phosphor-icons/react';
+import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { surfaceActions } from '@elmo/surface/actions';
 import { commandButton } from '@elmo/surface/commands';
 import { action, fail, ok } from '@elmo/surface/command-kit';
 import {
-  applyUpdate, checkDue, heldAllows, lookForUpdate, MESSAGE_SENT, heldCheck, heldUrl, GETTING_LABEL, LINK_LABEL, readyKind, shouldInstall, type Host, type UpdateHeld, type UpdateStatus,
+  applyUpdate, checkDue, heldAllows, lookForUpdate, MESSAGE_SENT, newerAppDownload, heldCheck, heldUrl, GETTING_LABEL, LINK_LABEL, readyKind, seenFailure, shouldInstall, type Host, type UpdateHeld, type UpdateStatus,
 } from './update-link';
 import { UpdatingLine } from './UpdatingLine';
 
@@ -21,7 +24,11 @@ export function UpdateLink() {
   const [getting, setGetting] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState('');
+  const [download, setDownload] = useState<string | null>(null);
   const installing = useRef(false);
+  const tell = useChatLifecycle()?.notifyFailure;
+  const notifyFailure = useRef(tell);
+  notifyFailure.current = tell;
   const host = typeof window === 'undefined' ? undefined : (window as { fireShell?: Host }).fireShell;
 
   useEffect(() => {
@@ -46,7 +53,10 @@ export function UpdateLink() {
       const next = await host.send({ type: 'update.status' }) as UpdateStatus;
       if (!active) return;
       setState(next);
+      notifyFailure.current?.(next.failed ?? null, () => void seenFailure(host).catch(() => {}));
       void install(next, !!event);
+      const file = await newerAppDownload(host);
+      if (active && file !== undefined) setDownload(file);
     };
     const onEvent = (event: Event) => void refresh(event).catch(() => {});
     void refresh().catch(() => {});
@@ -75,23 +85,30 @@ export function UpdateLink() {
     };
   }, [host]);
 
-  const kind = readyKind(state);
+  const kind = readyKind(state) ?? (state.download ?? download ? 'download' as const : null);
   // The link as a command (the window as data): app.update, as Herdr names it. Fire restarts into the
   // update, so it is the user's own.
+  const opens = useRef(false);
+  opens.current = kind === 'download';
   const applyNow = useRef<() => string | null>(() => null);
   applyNow.current = () => {
     if (!host || !kind) return 'No update is ready.';
     if (busy) return 'The update is already being applied.';
+    if (kind === 'download') {
+      setError('');
+      void host.send({ type: 'openExternal', url: state.download ?? download }).catch(() => {});
+      return null;
+    }
     setBusy(true);
     setError('');
     void applyUpdate(host, kind, undefined, undefined, setGetting, setUpdating).then((problem) => {
-      if (problem) { setError(problem); setBusy(false); }
+      if (problem !== null) { setError(problem); setBusy(false); }
     });
     return null;
   };
   useEffect(() => surfaceActions.register(action('app.update', 'Restart Fire into the update it downloaded (the rail’s update link, shown once one is ready).', {}, [], () => {
     const refused = applyNow.current();
-    return refused ? fail('unavailable', refused) : ok({ said: 'Fire is restarting into the update.' });
+    return refused ? fail('unavailable', refused) : ok({ said: opens.current ? 'The download is open.' : 'Fire is restarting into the update.' });
   }, { userOnly: 'Only the user can restart Fire into an update.' })), []);
   if (!host || !kind) return null;
   const label = error || (getting ? GETTING_LABEL : LINK_LABEL);

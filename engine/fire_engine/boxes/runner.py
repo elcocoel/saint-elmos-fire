@@ -464,6 +464,7 @@ def install(recipe: rc.Recipe, layout: Layout, *, adopt: bool = False, abort: Ab
     result = prove(layout, recipe, abort, background, check)
     if not result.get("ok"):
         raise CheckFailed(f"{recipe.label}'s self-check failed: {result.get('error') or result}")
+    abort.finish()
     receipt = receipts.write(layout, recipe, check=result, venv=how, placed=placed, adopted=adopt)
     shutil.rmtree(staging, ignore_errors=True)
     report("ready", total, total)
@@ -609,6 +610,8 @@ class Downloads:
         #: Checks that wait until their box's own worker isn't loaded (``one_copy.py``).
         self._waiting: dict[str, Job] = {}
         self._again: threading.Timer | None = None
+        #: Fire is closing: nothing starts any more (``close``).
+        self._closed = False
 
     def _changed(self, settled: bool = False) -> None:
         for listener in self.listeners.copy():
@@ -902,7 +905,8 @@ class Downloads:
         return queued
 
     def cancel(self, box_id: str) -> bool:
-        """Orca's cancel: abort at once and drop the entry; the part file stays, so the next download resumes."""
+        """Orca's cancel: abort at once and drop the entry; the part file stays, so the next download resumes. False when
+        there is nothing to stop: no such download, or its check has passed and it is installed."""
         with self._lock:
             job = self._job(box_id)
             if job is None:
@@ -912,7 +916,8 @@ class Downloads:
                     self._changed()
                     return True
                 return False
-            job.abort.trigger()
+            if not job.abort.trigger():
+                return False
             if job in self._queue:
                 self._queue.remove(job)
                 receipts.coming(self.layout(), box_id, False)
@@ -1006,10 +1011,28 @@ class Downloads:
             rows = [e for e in self._entries.values() if not e.background]
             return [e.view() for e in sorted(rows, key=lambda e: place(e.id))]
 
+    def close(self, timeout: float = 2.0) -> None:
+        """Fire is closing (a quit, a restart, an update): the job running stops with every process it started, and nothing
+        else starts. Nothing is written down as cancelled or failed, so the next start goes on where this one stopped
+        (``carry_on``, ``restore_venvs`` and the top-ups), alone on the machine: a self-check or a uv that outlived the
+        engine took the memory and the time of the next Fire's own check, or wrote into the venv it was finishing."""
+        with self._lock:
+            self._closed = True
+            self._queue.clear()
+            if self._again is not None:
+                self._again.cancel()
+            job = self._current
+        if job is not None and job.abort.trigger():
+            logger.info("voice box %s: stopped, as Fire is closing; the next start goes on", job.recipe.id)
+            self._idle.wait(timeout)
+
     def wait_idle(self, timeout: float | None = None) -> bool:
         return self._idle.wait(timeout)
 
     def _kick(self) -> None:
+        if self._closed:
+            self._queue.clear()
+            return
         self._idle.clear()
         if self._thread is None or not self._thread.is_alive():
             self._thread = threading.Thread(target=self._work, name="voice-box-downloads", daemon=True)
@@ -1083,6 +1106,7 @@ class Downloads:
                     raise CheckFailed(f"{job.recipe.label}'s self-check failed after the "
                                       f"{'rebuild' if job.restore else 're-sync'}: {result.get('error') or result}")
                 old = receipts.read(layout, job.recipe.id) or {}
+                job.abort.finish()
                 receipts.write(layout, job.recipe, check=result, venv=how, placed=list(old.get("placed") or []),
                                adopted=bool(old.get("adopted")))
                 self._report(job, "ready", total, total)
@@ -1108,12 +1132,16 @@ class Downloads:
                         background=job.entry.background)
             logger.info("voice box %s: ready (%s)", job.recipe.id, label)
         except Aborted:
-            logger.info("voice box %s: cancelled; its part files stay for the next download", job.recipe.id)
-            if job.restore:
+            if not self._closed:
+                logger.info("voice box %s: cancelled; its part files stay for the next download", job.recipe.id)
+            if job.restore and not self._closed:
                 receipts.mark_restoring(layout, job.recipe, error="cancelled")
         except one_copy.InUse:
             self._wait_for_quiet(job)
         except Exception as err:  # noqa: BLE001 - every failure becomes the row's one line
+            if self._closed:  # what it was doing was stopped under it: no failure of the box's
+                logger.info("voice box %s (%s): ended as Fire closed: %s", job.recipe.id, label, err)
+                return
             message = str(err) or err.__class__.__name__
             fetched = not (job.venv_only or job.restore or job.libraries_only) and job.entry.state != "setting-up"
             line, text = self._why(layout, job.recipe, err, fetched)

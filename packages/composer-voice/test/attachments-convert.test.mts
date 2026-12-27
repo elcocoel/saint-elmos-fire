@@ -126,7 +126,7 @@ test('the card stays though the offer comes a render before Fire\'s draft holds 
   const env = globalThis as Record<string, unknown>;
   const actEnvironment = env.IS_REACT_ACT_ENVIRONMENT;
   env.IS_REACT_ACT_ENVIRONMENT = false;
-  let api!: { settle: (file: ConvertFile) => void; send: () => void; offered: readonly ConvertFile[] };
+  let api: { settle: (file: ConvertFile) => void; send: () => void; held: readonly ConvertFile[]; offered: readonly ConvertFile[] } | undefined;
   function Host() {
     const [attachments, setAttachments] = useState<ConvertFile[]>([]);
     const offered = useOfferedFiles(CHAT, attachments);
@@ -136,25 +136,27 @@ test('the card stays though the offer comes a render before Fire\'s draft holds 
         offerConversion(CHAT, file);
       },
       send: () => setAttachments([]),
+      held: attachments,
       offered,
     };
     return null;
   }
-  const settle = async (run: () => void) => {
+  const settle = async (run: () => void, drawn: () => boolean) => {
     await Promise.resolve().then(run);
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    for (const end = Date.now() + 60_000; !drawn() && Date.now() < end;) await new Promise((resolve) => setTimeout(resolve, 2));
+    await new Promise((resolve) => setTimeout(resolve, 30)); // and what that render sets off: the card must outlast it
   };
   const renderer = TestRenderer.create(React.createElement(Host), { unstable_isConcurrent: true });
   try {
-    await settle(() => {});
-    await settle(() => api.settle(HEIC));
+    await settle(() => {}, () => api !== undefined);
+    await settle(() => api!.settle(HEIC), () => api!.held.length === 1);
     assert.deepEqual(convertOfferOf(CHAT)?.files, [HEIC]);
-    assert.deepEqual(api.offered, [HEIC]);
-    await settle(() => api.settle(TIFF)); // attached together: one card
-    assert.deepEqual(api.offered, [HEIC, TIFF]);
-    await settle(() => api.send()); // the send took the files: the card goes
+    assert.deepEqual(api!.offered, [HEIC]);
+    await settle(() => api!.settle(TIFF), () => api!.held.length === 2); // attached together: one card
+    assert.deepEqual(api!.offered, [HEIC, TIFF]);
+    await settle(() => api!.send(), () => convertOfferOf(CHAT) === null && api!.offered.length === 0); // the send took the files: the card goes
     assert.equal(convertOfferOf(CHAT), null);
-    assert.deepEqual(api.offered, []);
+    assert.deepEqual(api!.offered, []);
   } finally {
     renderer.unmount();
     env.IS_REACT_ACT_ENVIRONMENT = actEnvironment;

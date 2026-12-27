@@ -233,14 +233,17 @@ async function checkBand(page, label) {
     const menu = page.getByRole('menu', { name: 'Appearance' });
     await menu.getByText(mode, { exact: true }).click();
     await page.keyboard.press('Escape');
-    await page.waitForFunction((want) => window.__edges.at(-1)?.mode === want, mode.toLowerCase(), { timeout: 5000 }).catch(() => {});
+    // The band's message carries colours only; light or dark reaches the app by itself (LaunchTheme, Splash.swift).
+    await page.waitForFunction((want) => document.documentElement.getAttribute('data-constellation-mode') === want
+      && window.__edges.at(-1)?.band === getComputedStyle(document.querySelector('.fm-usage-strip')).backgroundColor,
+      mode.toLowerCase(), { timeout: 5000 }).catch(() => {});
     const said = await bandSays(page);
     const drawn = await page.evaluate(() => {
       const s = getComputedStyle(document.querySelector('.fm-usage-strip'));
-      return { band: s.backgroundColor, line: s.borderTopColor, stroke: parseFloat(s.borderTopWidth) };
+      return { mode: document.documentElement.getAttribute('data-constellation-mode'), band: s.backgroundColor, line: s.borderTopColor, stroke: parseFloat(s.borderTopWidth) };
     });
     check(`${label}, ${mode}: the band is the page's bar colour, its line the page's hairline (${JSON.stringify(said)})`,
-      said?.mode === mode.toLowerCase() && said.band === drawn.band && said.line === drawn.line && said.stroke === drawn.stroke && said.stroke > 0,
+      drawn.mode === mode.toLowerCase() && said?.band === drawn.band && said.line === drawn.line && said.stroke === drawn.stroke && said.stroke > 0,
       `the page draws ${JSON.stringify(drawn)}`);
   }
 }

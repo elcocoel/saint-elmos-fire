@@ -25,6 +25,7 @@ export function PopupMenu({ anchor, point, label, items, singleChoice, searchLab
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
+  const placeAgain = useRef<() => void>();
   useDismiss(true, (how) => {
     close();
     if (how === 'escape') anchor.focus({ preventScroll: true });
@@ -47,6 +48,7 @@ export function PopupMenu({ anchor, point, label, items, singleChoice, searchLab
       if (placed.top !== y) node.style.top = 2 * y - placed.top + 'px';
     };
     place();
+    placeAgain.current = place;
     node.querySelector<HTMLElement>(searchLabel ? 'input' : 'button')?.focus({ preventScroll: true });
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
@@ -55,6 +57,9 @@ export function PopupMenu({ anchor, point, label, items, singleChoice, searchLab
       window.removeEventListener('scroll', place, true);
     };
   }, [anchor, point, searchLabel]);
+  // Rows that come once the menu is open (a terminal's rows for its agent wait for an answer) make it taller where it
+  // stands: placed again, its last rows don't lie past the window's lower edge, or under a phone's keyboard.
+  useLayoutEffect(() => { placeAgain.current?.(); }, [items.length]);
   const terms = query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
   const options = items.filter(item => terms.every(term => item.label.toLocaleLowerCase().includes(term)));
   const rows = options.map(({ key, label, icon, action, checked, disabled, mark, separatorBefore, title, detail }, index) => [
@@ -84,5 +89,7 @@ export function PopupMenu({ anchor, point, label, items, singleChoice, searchLab
       <div role="menu" aria-label={label}>{rows}</div>
     </> : rows}
   </div>;
-  return point ? createPortal(menu, portal ?? document.body) : menu;
+  // A menu at a point is drawn in the window's body. Under a modal dialog that is behind it and out of reach, for a mouse
+  // and a finger alike: there it is drawn in the dialog its anchor is in.
+  return point ? createPortal(menu, portal ?? anchor.closest<HTMLElement>('dialog:modal') ?? document.body) : menu;
 }

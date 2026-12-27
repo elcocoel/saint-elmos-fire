@@ -153,7 +153,7 @@ final class BoxTests: XCTestCase {
             XCTAssertEqual(dock.frame.minX, left)
             XCTAssertEqual(dock.frame.width, width)
             XCTAssertEqual(dock.frame.maxY, 810)
-            for id in ["box.plus", "box.mode.conversation", "box.orb", "box.stop", "box.field"] {
+            for id in ["box.plus", "box.mode", "box.permission", "box.orb", "box.stop", "box.field"] {
                 XCTAssertTrue(dock.frame.contains(try frame(id)), "\(width): \(id)")
             }
         }
@@ -269,9 +269,9 @@ final class BoxTests: XCTestCase {
             box.layoutIfNeeded()
             bridge.dock.layoutIfNeeded()
             func all(_ view: UIView) -> [UIView] { view.subviews.flatMap { [$0] + all($0) } }
-            let pieces = all(bridge.dock).filter { $0 is BoxModes || $0 is BoxNames || $0 is BoxStop || $0 is BoxOrb }
+            let pieces = all(bridge.dock).filter { $0 is BoxFold || $0 is BoxNames || $0 is BoxStop || $0 is BoxOrb }
             let seen = pieces.map { $0.convert($0.bounds, to: bridge.dock) }
-            XCTAssertEqual(seen.count, 4)
+            XCTAssertEqual(seen.count, 5)
             let title = { (id: String) in (all(bridge.dock).first { $0.accessibilityIdentifier == id } as? UIButton)?.configuration?.title }
             // Where both have no room beside Stop, one button names them and asks which.
             let names = all(bridge.dock).compactMap { $0 as? UIButton }.filter { ["box.model", "box.voice"].contains($0.accessibilityIdentifier) && !$0.isHidden }
@@ -288,13 +288,18 @@ final class BoxTests: XCTestCase {
         }
     }
 
-    private func state(model: String = "Opus 5.5", short: String = "5.5", more: String = "High", voice: String = "Heart", hint: String = "Write, or tap to talk", stop: Bool = true, quiet: Bool = false, aside: Bool = false) -> [String: Any] {
+    private func state(model: String = "Opus 5.5", short: String = "5.5", more: String = "High", voice: String = "Heart", hint: String = "Write, or tap to talk", stop: Bool = true, quiet: Bool = false, aside: Bool = false, permission: String? = "ask") -> [String: Any] {
         var body: [String: Any] = [
             "word": "state", "hint": hint, "send": ["on": false, "name": "Send", "state": "idle"], "plus": true, "files": false,
             "orb": ["mode": "conversation", "state": "idle", "name": "Start", "on": true, "slash": false, "transcribing": false],
             "modes": ["conversation", "push-to-talk", "dictation"].map { ["id": $0, "name": $0, "chosen": $0 == "conversation", "on": true] },
             "model": ["text": model, "short": short, "more": more, "name": "Model"], "voice": ["code": "EN", "text": voice, "name": "Voice"], "quiet": quiet]
         if stop { body["stop"] = ["on": true, "name": "Stop", "text": "Stop"] }
+        if let permission {
+            let all = [("ask", "Ask for approval"), ("accept-edits", "Accept edits"), ("auto", "Approve for me"), ("full-access", "Full access")]
+            body["permission"] = ["name": "Permissions " + all.first { $0.0 == permission }!.1, "mode": permission,
+                                  "choices": all.map { ["id": $0.0, "name": $0.1, "mode": $0.0, "chosen": $0.0 == permission, "on": true] }]
+        }
         if aside {
             body["aside"] = ["speaker": ["name": "Mute the spoken reply", "on": true, "pressed": false],
                              "settings": ["name": "Open voice settings", "on": true, "pressed": false],
@@ -339,16 +344,13 @@ final class BoxTests: XCTestCase {
             XCTAssertEqual(gear.convert(gear.bounds, to: dock).midX, (rows + disc) / 2, accuracy: 0.5, "\(width): in the middle between the rows and the disc")
             XCTAssertGreaterThanOrEqual(disc - column.maxX, 9, "\(width): the wheel keeps its own")
             XCTAssertGreaterThanOrEqual(column.minX, rows - 0.5, "\(width): off the field")
-            // The modes, narrower than a finger and as high as the row; what they leave goes to the model's name.
-            let modes = try ["box.mode.conversation", "box.mode.push-to-talk", "box.mode.dictation"].map(at)
-            for (i, one) in modes.enumerated() {
-                XCTAssertEqual(one.size, CGSize(width: 34, height: 44), "\(width)")
-                if i > 0 { XCTAssertEqual(one.minX, modes[i - 1].maxX, accuracy: 0.5) }
-            }
+            // The modes' circle and the permission's, each a finger wide; what they leave goes to the names.
+            let folds = try ["box.mode", "box.permission"].map(at)
+            for one in folds { XCTAssertEqual(one.size, CGSize(width: 44, height: 44), "\(width)") }
             let model = try at("box.model")
             let title = (all(dock).first { $0.accessibilityIdentifier == "box.model" } as? UIButton)?.configuration?.title ?? ""
             XCTAssertGreaterThanOrEqual(model.width, 44, "\(width)")
-            XCTAssertGreaterThanOrEqual(model.minX, modes[2].maxX, "\(width)")
+            XCTAssertGreaterThanOrEqual(model.minX, folds[1].maxX, "\(width)")
             XCTAssertTrue(title.contains("5.5"), "\(width): \(title)")
             if stop {
                 let stopped = try at("box.stop")
@@ -361,35 +363,137 @@ final class BoxTests: XCTestCase {
         }
     }
 
-    /// The chosen mode's round follows the glass: as far from its end as from its top and bottom, at both ends.
-    func testTheChosenModeFollowsTheGlass() throws {
+    /// The speaking modes and the permission each have one circle, with the chosen one's icon; the choices are in its menu.
+    /// Both circles and the pieces beside them stand as far apart as the rest of the box.
+    func testEachFoldShowsWhatIsChosen() throws {
         func all(_ view: UIView) -> [UIView] { view.subviews.flatMap { [$0] + all($0) } }
-        for width in [375.0, 402, 428, 834] {
+        for width in [375.0, 402, 440, 834] {
             let (box, bridge) = box(), dock = bridge.dock
             box.frame.size.width = width
             bridge.heard(["word": "show"])
             bridge.heard(["word": "open", "doc": 1, "chat": "a", "text": "", "caret": [0, 0]])
             stands(bridge, foot: 30, left: 0, width: width)
-            let ids = ["conversation", "push-to-talk", "dictation"]
-            for (i, id) in ids.enumerated() {
-                var said = state(aside: true)
+            let folds = all(dock).compactMap { $0 as? BoxFold }
+            XCTAssertEqual(folds.count, 2)
+            let modes = folds[0], permission = folds[1], ids = ["conversation", "push-to-talk", "dictation"]
+            for (id, chosen) in zip(ids + ["dictation"], ["ask", "accept-edits", "auto", "full-access"]) {
+                var said = state(aside: true, permission: chosen)
                 said["modes"] = ids.map { ["id": $0, "name": $0, "chosen": $0 == id, "on": true] }
                 bridge.heard(said)
                 box.layoutIfNeeded()
                 dock.layoutIfNeeded()
-                let modes = try XCTUnwrap(all(dock).first { $0 is BoxModes } as? BoxModes)
+                XCTAssertEqual(modes.face.icon, .mode(id))
+                XCTAssertEqual(modes.choices.map(\.id), ids)
+                XCTAssertEqual(permission.face.icon, .permission(chosen))
+                XCTAssertEqual(permission.face.ink, chosen == "full-access" ? FireLook.Permission.full : FireLook.Permission.ink)
+                XCTAssertEqual(permission.choices.count, 4)
                 let lit = try XCTUnwrap(modes.contentView.subviews.first { !($0 is UIButton) }).frame
-                XCTAssertEqual(lit.size, CGSize(width: 30, height: 30))
-                XCTAssertEqual(lit.minY, modes.bounds.height - lit.maxY)
-                if i == 0 { XCTAssertEqual(lit.minX, lit.minY, "\(width)") }
-                if i == 1 { XCTAssertEqual(lit.midX, modes.bounds.midX, "\(width)") }
-                if i == 2 { XCTAssertEqual(modes.bounds.width - lit.maxX, lit.minY, "\(width)") }
-                // The glass's very end is the mode's beside it.
-                for (x, id) in [(CGFloat(1), "conversation"), (modes.bounds.width - 1, "dictation")] {
-                    let hit = modes.hitTest(CGPoint(x: x, y: 22), with: nil)
-                    XCTAssertEqual(hit?.accessibilityIdentifier, "box.mode.\(id)", "\(width)")
-                }
+                XCTAssertEqual(lit, CGRect(x: 7, y: 7, width: 30, height: 30))
             }
+            let at = { (view: UIView) in view.convert(view.bounds, to: dock) }
+            let names = try XCTUnwrap(all(dock).first { $0 is BoxNames }), plus = try XCTUnwrap(all(dock).first { $0.accessibilityIdentifier == "box.plus" })
+            let field = try XCTUnwrap(all(dock).first { $0.accessibilityIdentifier == "box.field" })
+            XCTAssertEqual(at(permission).minX - at(modes).maxX, 8, accuracy: 0.5, "\(width)")
+            XCTAssertEqual(at(names).minX - at(permission).maxX, 8, accuracy: 0.5, "\(width)")
+            XCTAssertEqual(at(field).minY - at(names).maxY, 8, accuracy: 0.5, "\(width)")
+            XCTAssertEqual(at(field).height, 52, "\(width): the words and the meter have their room")
+            XCTAssertEqual(at(plus).midY, at(field).midY, accuracy: 0.5, "\(width)")
+            XCTAssertEqual(at(plus).minX, at(modes).minX, accuracy: 0.5, "\(width)")
+            for fold in folds {
+                XCTAssertEqual(fold.bounds.size, CGSize(width: 44, height: 44))
+                XCTAssertTrue(fold.hitTest(CGPoint(x: 1, y: 22), with: nil) is UIButton, "\(width): to its edge")
+            }
+            // Nothing to choose: the circle keeps its place, and answers nothing.
+            bridge.heard(state(aside: true, permission: nil))
+            XCTAssertFalse(permission.isHidden)
+            XCTAssertFalse(try XCTUnwrap(permission.contentView.subviews.compactMap { $0 as? UIButton }.first).isEnabled)
+        }
+    }
+
+    /// A tap and a hold both open a circle's menu, which has every choice in Fire's order with the chosen one ticked; VoiceOver
+    /// hears what each circle is and what it stands on. A pick goes to the page, the one that is chosen already does not.
+    func testEachFoldSaysWhatItIsAndOffersItsChoices() throws {
+        func all(_ view: UIView) -> [UIView] { view.subviews.flatMap { [$0] + all($0) } }
+        let (_, bridge) = box(), dock = bridge.dock
+        bridge.heard(state(permission: "full-access"))
+        let button = { (id: String) in try XCTUnwrap(all(dock).first { $0.accessibilityIdentifier == id } as? UIButton) }
+        let mode = try button("box.mode"), permission = try button("box.permission")
+        XCTAssertEqual([mode.accessibilityLabel, mode.accessibilityValue], ["Voice mode", "conversation"])
+        XCTAssertEqual(permission.accessibilityLabel, "Permissions Full access")
+        for one in [mode, permission] {
+            XCTAssertTrue(one.showsMenuAsPrimaryAction && one.isContextMenuInteractionEnabled, "the system opens it, by a tap or a hold")
+            XCTAssertEqual(one.preferredMenuElementOrder, .fixed)
+        }
+        let folds = all(dock).compactMap { $0 as? BoxFold }
+        for (fold, names, chosen) in [(folds[0], ["conversation", "push-to-talk", "dictation"], 0), (folds[1], ["Ask for approval", "Accept edits", "Approve for me", "Full access"], 3)] {
+            var picked: [String] = []
+            fold.choose = { picked.append($0) }
+            let rows = fold.rows.compactMap { $0 as? UIAction }
+            XCTAssertEqual(rows.map(\.title), names)
+            XCTAssertEqual(rows.map { $0.state == .on }, names.indices.map { $0 == chosen })
+            XCTAssertTrue(rows.allSatisfy { $0.image != nil && !$0.attributes.contains(.disabled) })
+            for row in rows { row.performWithSender(nil, target: nil) }
+            XCTAssertEqual(picked.count, names.count - 1)
+        }
+    }
+
+    /// In the narrowest pane or phone each piece is whole or away, beside Stop too.
+    func testInTheNarrowestNothingIsASliver() throws {
+        func all(_ view: UIView) -> [UIView] { view.subviews.flatMap { [$0] + all($0) } }
+        for width in [320.0, 340, 360] {
+            for stop in [false, true] {
+                let (box, bridge) = box(), dock = bridge.dock
+                box.frame.size.width = width
+                bridge.heard(["word": "show"])
+                bridge.heard(["word": "open", "doc": 1, "chat": "a", "text": "", "caret": [0, 0]])
+                stands(bridge, foot: 30, left: 0, width: width)
+                bridge.heard(state(stop: stop, aside: true))
+                RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+                box.layoutIfNeeded()
+                dock.layoutIfNeeded()
+                let names = try XCTUnwrap(all(dock).first { $0 is BoxNames } as? BoxNames), folds = all(dock).filter { $0 is BoxFold }
+                XCTAssertTrue(names.frame.width == 0 || names.frame.width >= 44, "\(width) \(stop): \(names.frame.width)")
+                XCTAssertTrue(stop || names.frame.width >= 44, "\(width)")
+                XCTAssertEqual(names.contentView.isHidden, names.frame.width == 0, "\(width) \(stop): no name without its piece")
+                XCTAssertTrue(folds.allSatisfy { $0.frame.width == 44 && !$0.isHidden })
+                if stop { XCTAssertGreaterThanOrEqual(try XCTUnwrap(all(dock).first { $0 is BoxStop }).frame.minX, folds[1].frame.maxX) }
+            }
+        }
+    }
+
+    /// The context's meter is Fire's own size, in the middle of the box, and fills with what is used; it is there when nothing is.
+    func testTheMeterShowsHowMuchIsUsed() throws {
+        func all(_ view: UIView) -> [UIView] { view.subviews.flatMap { [$0] + all($0) } }
+        let (box, bridge) = box(), dock = bridge.dock
+        bridge.heard(["word": "show"])
+        bridge.heard(["word": "open", "doc": 1, "chat": "a", "text": "", "caret": [0, 0]])
+        stands(bridge, foot: 30, left: 0, width: 428)
+        let meter = try XCTUnwrap(all(dock).first { $0 is BoxMeter })
+        for (part, wide) in [(nil, 0), (0.25, 12), (1.0, 48)] as [(Double?, CGFloat)] {
+            var said = state()
+            if let part { said["context"] = ["name": "Context", "part": part, "critical": part >= 0.9] }
+            bridge.heard(said)
+            box.layoutIfNeeded()
+            dock.layoutIfNeeded()
+            meter.layoutIfNeeded()
+            XCTAssertEqual(meter.bounds.size, CGSize(width: 48, height: 4))
+            XCTAssertEqual(meter.frame.midX, try XCTUnwrap(meter.superview).bounds.midX, accuracy: 0.5)
+            XCTAssertEqual(try XCTUnwrap(meter.subviews.first).frame.width, wide, accuracy: 0.01)
+            XCTAssertFalse(meter.isHidden)
+        }
+        // The line stands in the middle of what is over the meter, whatever the number of lines; the meter has its room under it.
+        let field = try XCTUnwrap(all(dock).first { $0 is BoxField } as? BoxField), plate = try XCTUnwrap(meter.superview)
+        for lines in [1, 2, 4] {
+            let text = Array(repeating: "beans", count: lines).joined(separator: "\n")
+            bridge.heard(["word": "open", "doc": lines + 1, "chat": "a", "text": text, "caret": [0, 0]])
+            RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+            box.layoutIfNeeded()
+            dock.layoutIfNeeded()
+            XCTAssertEqual(plate.bounds.height, 30 + 22 * CGFloat(lines), accuracy: 0.5, "\(lines)")
+            XCTAssertEqual(plate.bounds.height - meter.frame.maxY, 8, accuracy: 0.5)
+            let over = field.textContainerInset.top + 0.5  // a line has its spare room over the letters
+            XCTAssertEqual(over, 9, accuracy: 0.1)
+            XCTAssertEqual(meter.frame.minY - (over + 22 * CGFloat(lines)), over, accuracy: 0.6, "\(lines)")
         }
     }
 
@@ -398,7 +502,7 @@ final class BoxTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
         func all(_ view: UIView) -> [UIView] { view.subviews.flatMap { [$0] + all($0) } }
         for (width, stop, quiet, words, downs) in [(402.0, true, false, ["OPUS 5.5"], false), (402, false, true, ["5.5", "Stop audio"], false),
-                                                   (428, true, false, ["5.5", ""], false), (428, false, false, ["OPUS 5.5", "Heart"], true),
+                                                   (428, true, false, ["OPUS 5.5", "Heart"], false), (428, false, false, ["OPUS 5.5", "Heart"], true),
                                                    (428, false, true, ["OPUS 5.5", "Stop audio"], false)] {
             let (box, bridge) = box(), dock = bridge.dock
             box.frame.size.width = width
@@ -459,12 +563,12 @@ final class BoxTests: XCTestCase {
         let page = try XCTUnwrap(box.subviews.first { $0 is PageView })
         let group = try XCTUnwrap(dock.subviews.first { $0 is UIVisualEffectView } as? UIVisualEffectView)
         let check = { (what: String) in
-            for id in ["box.mode.dictation", "box.model", "box.plus", "box.field", "box.orb", "box.stop"] {
+            for id in ["box.mode", "box.permission", "box.model", "box.plus", "box.field", "box.orb", "box.stop"] {
                 let piece = try XCTUnwrap(all(dock).first { $0.accessibilityIdentifier == id })
                 let hit = box.hitTest(piece.convert(CGPoint(x: piece.bounds.midX, y: piece.bounds.midY), to: box), with: nil)
                 XCTAssertTrue(hit?.isDescendant(of: piece) == true, "\(what): \(id) has \(String(describing: hit))")
             }
-            let modes = try XCTUnwrap(all(dock).first { $0 is BoxModes }), low = modes.convert(modes.bounds, to: box)
+            let modes = try XCTUnwrap(all(dock).first { $0 is BoxFold }), low = modes.convert(modes.bounds, to: box)
             // The top bar, the chat, the fade over the box, between the two rows, and under the box.
             for point in [CGPoint(x: 24, y: 71), CGPoint(x: 214, y: 400), CGPoint(x: 100, y: low.minY - 20), CGPoint(x: 100, y: low.maxY + 4), CGPoint(x: 100, y: 920)] {
                 let hit = box.hitTest(point, with: nil)
@@ -509,7 +613,7 @@ final class BoxTests: XCTestCase {
             XCTAssertEqual(top, top.rounded(), accuracy: 0.02, "\(piece): begins at \(field.contentOffset.y)")
         }
         XCTAssertTrue(field.isScrollEnabled)
-        XCTAssertEqual(field.bounds.height, field.high * 6 + 22, accuracy: 0.5, "six lines")
+        XCTAssertEqual(field.bounds.height, field.high * 6 + 22 + FireLook.Row.more, accuracy: 0.5, "six lines")
         XCTAssertEqual(field.contentOffset.y, field.contentSize.height - field.bounds.height, accuracy: 1, "the last words are in sight")
     }
 
@@ -620,7 +724,7 @@ final class BoxTests: XCTestCase {
                 XCTAssertFalse(wave.isHidden, "\(width) \(mode)")
                 XCTAssertLessThanOrEqual(wave.frame.width, FireLook.Wave.width)
                 XCTAssertGreaterThanOrEqual(wave.frame.minX, 0)
-                XCTAssertEqual(wave.frame.maxY, plate.bounds.height, accuracy: 0.5)
+                XCTAssertEqual(wave.frame.maxY, plate.bounds.height - 12, accuracy: 0.5, "over the meter")
                 if text.isEmpty {
                     XCTAssertTrue(send.isHidden)
                     XCTAssertEqual(wave.frame.midX, plate.bounds.midX, accuracy: 0.5)
@@ -739,6 +843,7 @@ final class BoxTests: XCTestCase {
     }
 
     /// The pasteboard is another process, and the phone's once never answered: Fire hung as the field took the keyboard.
+    /// Nothing of Fire's waits for it; one question of iOS's own is left.
     func testTheFieldNeverWaitsForThePasteboard() throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene), field = BoxField()
@@ -749,10 +854,16 @@ final class BoxTests: XCTestCase {
         defer { window.isHidden = true }
 
         try Asked.watching {
+            if #available(iOS 18.0, *) { XCTAssertFalse(field.supportsAdaptiveImageGlyph) }
+            XCTAssertEqual(Asked.names, [], "for the getter, the road of every hang that was reported")
             XCTAssertTrue(field.becomeFirstResponder())
             RunLoop.main.run(until: Date().addingTimeInterval(1))
-            XCTAssertEqual(Asked.names, [], "as it takes the keyboard")
-            if #available(iOS 18.0, *) { XCTAssertFalse(field.supportsAdaptiveImageGlyph) }
+            // UIKit's second question, as of any app's field: one picture pinned as the keyboard comes up, and nobody who
+            // takes it, so there are no stickers.
+            XCTAssertEqual(Set(Asked.names).subtracting(["pin"]), [], "nothing of Fire's asks as it takes the keyboard")
+            XCTAssertNil(field.target(forAction: #selector(UIResponder.paste(_:)), withSender: nil))
+            XCTAssertTrue(field.target(forAction: #selector(UIResponder.paste(_:)), withSender: UICommand(title: "", action: #selector(UIResponder.paste(_:)))) as? BoxField === field)
+            Asked.names = []
             XCTAssertTrue(field.canPerformAction(#selector(UIResponder.paste(_:)), withSender: nil))
             for action in [#selector(UIResponder.pasteAndMatchStyle(_:)), #selector(UIResponder.copy(_:)), #selector(UIResponder.selectAll(_:))] {
                 _ = field.canPerformAction(action, withSender: nil)

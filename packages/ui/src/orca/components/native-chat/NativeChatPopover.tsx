@@ -6,6 +6,8 @@
 // fire: `side: 'bottom'` opens it under its trigger instead (a picker that sits
 // in a top bar), the same distances; 'top' stays the default. The panel ref is typed as a Ref, so the file
 // compiles under React 18's types as well as React 19's (Fire).
+// fire: it stays with its trigger wherever that goes (watch-place.ts), not only on a resize or a scroll. Before, a menu
+// opened while a phone's keyboard was leaving stood where its button had been.
 'use client';
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
@@ -13,6 +15,7 @@ import { createPortal } from 'react-dom';
 import { touchLayout } from '@elmo/ui/client-platform';
 import { useFrameLatest } from '@elmo/ui/frame-latest';
 import { useDismiss } from '@elmo/ui/dismiss';
+import { watchPlace } from '@elmo/ui/watch-place';
 import { CornerClose, SurfaceHead } from '@elmo/ui/SurfaceHead';
 
 export type PopoverPlace =
@@ -96,7 +99,10 @@ export function usePopoverPlace(
     };
     window.addEventListener('resize', update);
     window.addEventListener('scroll', scroll, true);
+    // Or it moves with no resize and no scroll: carried with the chat while a phone's keyboard goes (watch-place.ts).
+    const unwatch = watchPlace(button, update);
     return () => {
+      unwatch();
       watch.disconnect();
       placeFrame.cancel();
       window.removeEventListener('resize', update);

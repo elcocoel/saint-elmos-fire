@@ -319,6 +319,33 @@ def test_cancel_stops_at_once_drops_the_entry_and_the_next_download_resumes(lay,
     assert server.ranges(url)[-1] == "bytes=8192-"
 
 
+@pytest.mark.parametrize("last_moment", ["the check just passed", "its receipt is next"])
+def test_a_cancel_after_the_last_byte_never_leaves_the_voice_installed(lay, monkeypatch, last_moment):
+    """Everything is here, and Cancel lands between the self-check and the receipt: it is cancelled, or it is installed,
+    and what the cancel answered is what the machine says from then on."""
+    server = FakeServer()
+    recipe = tiny_recipe(server)
+    said = []
+    mgr = manager(lay, server, recipe, monkeypatch)
+    if last_moment == "the check just passed":
+        monkeypatch.setattr(mgr, "_check", lambda *a: (said.append(mgr.cancel("kokoro")), ok_check(*a))[1])
+    else:
+        write = receipts.write
+        monkeypatch.setattr(receipts, "write", lambda *a, **k: (said.append(mgr.cancel("kokoro")), write(*a, **k))[1])
+    mgr.start("kokoro")
+    assert mgr.wait_idle(5)
+    installed = receipts.status(lay, recipe).available
+    assert said == [not installed]
+    assert installed == (last_moment == "its receipt is next")
+    assert [row["state"] for row in mgr.list()] == (["ready"] if installed else [])
+    if not installed:  # nothing begins it again by itself; a press does, from the files that are here
+        assert receipts.read(lay, "kokoro") is None and receipts.begun(lay) == []
+        monkeypatch.setattr(mgr, "_check", ok_check)
+        fetched = len(server.requests)
+        mgr.start("kokoro")
+        assert mgr.wait_idle(5) and receipts.status(lay, recipe).state == "ready" and len(server.requests) == fetched
+
+
 def test_one_at_a_time_and_a_failure_is_the_rows_one_line(lay, monkeypatch):
     server = FakeServer()
     recipe = tiny_recipe(server)

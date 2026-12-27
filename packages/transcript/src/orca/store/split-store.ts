@@ -35,6 +35,7 @@ import {
   makeFilePermanent,
   toggleFilePin,
   openFileInPane,
+  openFileInView,
   openTerminal,
   prune,
   replaceTab,
@@ -82,6 +83,13 @@ const claimFor = (workspace: string): GroupClaim => claimLookup?.(workspace) ?? 
 let botLookup: BotLookup | undefined;
 export function setBotLookup(lookup: BotLookup | undefined): void {
   botLookup = lookup;
+}
+
+/** Whether the window shows one pane at a time, the focused one (a phone; set by the host). A file then opens in that
+ *  pane, whoever asks and from wherever: beside it is out of sight (split-model's openFileInView). */
+let onePane = false;
+export function setOnePane(on: boolean): void {
+  onePane = on;
 }
 
 /** Which Orca workspace a tab belongs to (a chat's, a file's chat's, a terminal's), from the tree the window shows (set
@@ -505,12 +513,15 @@ export const useSplitStore = create<SplitStore>((set, get) => {
     setRatio: (nodePath, ratio) => apply((s) => setRatio(s, nodePath, ratio)),
     prune: (known, owners) => applyAll((s) => prune(s, known, owners)),
     remapFileTabs: (resolve) => applyAll((s) => remapFileTabs(s, resolve)),
-    openFile: (tabId, sourceGroupId) => applyIn(groupWithPane(sourceGroupId), (s) => openFileBeside(s, tabId, sourceGroupId)),
-    openPreview: (tabId, groupId, inPane) => applyIn(groupWithPane(groupId), (s) => openPreview(s, tabId, groupId, inPane)),
+    openFile: (tabId, sourceGroupId) => (onePane ? apply((s) => openFileInView(s, tabId))
+      : applyIn(groupWithPane(sourceGroupId), (s) => openFileBeside(s, tabId, sourceGroupId))),
+    openPreview: (tabId, groupId, inPane) => (onePane ? apply((s) => openPreview(s, tabId, groupId, 'view'))
+      : applyIn(groupWithPane(groupId), (s) => openPreview(s, tabId, groupId, inPane))),
     toggleFilePin: (tabId) => atTab(tabId, (s) => toggleFilePin(s, tabId)),
     makeFilePermanent: (tabId) => atTab(tabId, (s) => makeFilePermanent(s, tabId)),
     closeOtherFiles: (tabId) => atTab(tabId, (s) => closeOtherFiles(s, tabId)),
-    openFileInPane: (tabId, groupId) => applyIn(groupWithPane(groupId), (s) => openFileInPane(s, tabId, groupId)),
+    openFileInPane: (tabId, groupId) => (onePane ? apply((s) => openFileInView(s, tabId))
+      : applyIn(groupWithPane(groupId), (s) => openFileInPane(s, tabId, groupId))),
     openTerminal: (tabId, groupId) => applyIn(groupWithPane(groupId), (s) => openTerminal(s, tabId, groupId)),
     replaceTab: (tabId, nextId) => atTab(tabId, (s) => replaceTab(s, tabId, nextId)),
   };

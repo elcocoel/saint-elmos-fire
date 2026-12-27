@@ -24,12 +24,12 @@ const data = (better: Partial<VoiceBoxRow> = {}): VoiceBoxes => ({
 const CHOICES = [{ id: 'light', label: 'Light', preset: 'light', voice: 'kitten' }, { id: 'better', label: 'Better', preset: 'better', voice: 'chatterbox' }];
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
 
-async function render(boxes: VoiceBoxes, downloads: Download[] = [], canRun = true) {
+async function render(boxes: VoiceBoxes, downloads: Download[] = [], runs: 'well' | 'slowly' | 'no' = 'slowly') {
   const asked: string[] = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = ((url: string) => (String(url).includes('chooser')
     ? Promise.resolve(json({ choice: { peakGb: String(url).includes('voice=light') ? 2.9 : 7.5 },
-      voiceChoices: [{ id: 'light', canRun: true }, { id: 'better', canRun }] })) : new Promise(() => {}))) as typeof fetch;
+      voiceChoices: [{ id: 'light', canRun: true }, { id: 'better', runs, canRun: runs !== 'no' }] })) : new Promise(() => {}))) as typeof fetch;
   let renderer!: TestRenderer.ReactTestRenderer;
   try {
     await act(async () => {
@@ -46,13 +46,14 @@ async function render(boxes: VoiceBoxes, downloads: Download[] = [], canRun = tr
 
 test('each card has its name, its memory, and its state or its download; the memory note is in Better’s own card', async () => {
   const view = await render(data());
-  assert.deepEqual(view.said, ['Light|2.9 GB RAM|Installed', `Better|7.5 GB RAM|${NOTE}|Download · 3.1 GB`]);
-  assert.equal(view.renderer.root.findAll((n) => typeof n.type === 'string' && n.children.includes(NOTE)).length, 1);
+  assert.deepEqual(view.said, ['Light|2.9 GB RAM|Installed', `Better|7.5 GB RAM|${VOICE_COPY.slow}|Download · 3.1 GB`]);
+  assert.equal(view.renderer.root.findAll((n) => typeof n.type === 'string' && n.children.includes(NOTE)).length, 0, 'the engine’s whole sentence is for the full list');
   assert.deepEqual(view.cards.map((card) => view.buttons(card)[0]!.props['aria-checked']), [true, false]);
 });
 
 test('a machine with memory to spare has no note, and a running download has its progress and Cancel', async () => {
-  assert.doesNotMatch((await render(data({ memoryNote: null }))).said[1]!, /memory while/);
+  assert.doesNotMatch((await render(data(), [], 'well')).said[1]!, /slower/, 'the engine’s rating decides, not its memory note');
+  assert.match((await render(data({ memoryNote: null }))).said[1]!, /slower/, '12 to 14 GB: rated slowly, and without that note');
   const going = await render(data(), [{ id: 'chatterbox', state: 'downloading', bytesDone: 1, bytesTotal: 2 }]);
   assert.match(going.said[1]!, /Downloading, 1 of 3100 MB \(0%\)\|Cancel$/);
   act(() => going.buttons(going.cards[1]!)[1]!.props.onClick());
@@ -73,16 +74,16 @@ test('a failed download says why in the card, with Copy, and no button stands in
 });
 
 test('where setup greys Better out, Voice settings does too, in setup’s words: it can’t be picked, and still be downloaded', async () => {
-  const idle = await render(data(), [], false);
+  const idle = await render(data(), [], 'no');
   assert.equal(idle.said[1], `Better|7.5 GB RAM|${VOICE_COPY.cantRun}|Download · 3.1 GB`);
   const [pick, download] = idle.buttons(idle.cards[1]!);
   assert.equal(pick!.props.disabled, true);
   assert.ok(!download!.props.disabled);
   act(() => download!.props.onClick());
   assert.deepEqual(idle.asked, ['fetch chatterbox']);
-  const going = await render(data(), [{ id: 'chatterbox', state: 'downloading', bytesDone: 1, bytesTotal: 2 }], false);
+  const going = await render(data(), [{ id: 'chatterbox', state: 'downloading', bytesDone: 1, bytesTotal: 2 }], 'no');
   assert.equal(going.said[1], 'Better|7.5 GB RAM|Downloading, 1 of 3100 MB (0%)|Cancel');
-  const here = await render(data({ installed: true, memoryNote: null }), [], false);
+  const here = await render(data({ installed: true, memoryNote: null }), [], 'no');
   assert.equal(here.said[1], 'Better|7.5 GB RAM|Installed');
   assert.ok(!here.buttons(here.cards[1]!)[0]!.props.disabled);
 });

@@ -16,7 +16,8 @@ import { ProviderIcon } from './orca/components/status-bar/tooltip';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
 import { useDismiss } from '@elmo/ui/dismiss';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowClockwise, Warning } from '@phosphor-icons/react';
 import { useAccountRevision } from '@elmo/orca-client/live-usage';
 import { useCompanionValue } from '@elmo/orca-client/companion-projection';
@@ -57,6 +58,16 @@ export const STALE_MS = 15 * 60_000;
 
 const MODE_KEY = 'elmo.usage.mode';
 const DISPLAY_KEY = 'elmo.usage.display';
+
+/** The open panel, wherever it is drawn. */
+const PANEL = '.fm-usage-panel';
+/** The room kept between the panel and the window's edge, px. */
+const EDGE = 8;
+
+/** The panel's left edge: its trigger's, moved in as far as it takes for all of the panel's width to show. */
+export function panelLeft(trigger: number, width: number, view: number): number {
+  return Math.max(EDGE, Math.min(trigger, view - width - EDGE));
+}
 
 function readPref(key: string): unknown {
   try { return window.localStorage.getItem(key); } catch { return null; }
@@ -169,7 +180,9 @@ export function UsageMeter({ short = false, sessionId, onUsageDetails }: {
   }, [sessionId, chatRevision]);
 
   const [details, setDetails] = useState<ProviderRateLimits['provider'] | null>(null);
-  // The panel opens above its trigger, fixed to the window, so the strip's clipping can't cut it.
+  // The panel opens above its trigger, fixed to the window, so the strip's clipping can't cut it. It is drawn where the
+  // window's other menus are, in the body: there an iPhone's or iPad's own message box, which lies over the page just
+  // above the strip, sees it come and makes way (native-box/AppBox.tsx looks when the body's children change).
   const [anchor, setAnchor] = useState<{ left: number; bottom: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -181,8 +194,15 @@ export function UsageMeter({ short = false, sessionId, onUsageDetails }: {
     return () => window.removeEventListener('resize', close);
   }, [open, close]);
   // Escape closes the open details first (their own layer, over the panel's); a press outside closes both.
-  useDismiss(open, close, [root]);
+  useDismiss(open, close, [root, PANEL]);
   useDismiss(open && details !== null, () => setDetails(null), [root], { outside: false });
+  // Wholly in the window: an iPhone's trigger stands at mid screen, and the panel ran past the right edge from there.
+  useLayoutEffect(() => {
+    const width = open && anchor ? document.querySelector<HTMLElement>(PANEL)?.offsetWidth : undefined;
+    if (!anchor || width === undefined) return;
+    const left = panelLeft(anchor.left, width, window.innerWidth);
+    if (left !== anchor.left) setAnchor({ ...anchor, left });
+  }, [open, anchor]);
 
   const snapshots = (view?.rateLimits ?? {}) as UsageSnapshots;
   const facts = (view?.configured ?? null) as UsageSetupFacts | null;
@@ -206,7 +226,7 @@ export function UsageMeter({ short = false, sessionId, onUsageDetails }: {
     const button = trigger.current;
     if (button) {
       const rect = button.getBoundingClientRect();
-      setAnchor({ left: Math.max(8, rect.left), bottom: Math.max(8, window.innerHeight - rect.top + 8) });
+      setAnchor({ left: Math.max(EDGE, rect.left), bottom: Math.max(EDGE, window.innerHeight - rect.top + EDGE) });
     }
     setOpen((was) => !was);
     setDetails(null);
@@ -300,7 +320,7 @@ export function UsageMeter({ short = false, sessionId, onUsageDetails }: {
       >
         <ArrowClockwise aria-hidden="true" className={fetching ? 'fm-usage-spin' : undefined} />
       </button>}
-      {open ? (
+      {open ? ((panel) => anchor ? createPortal(panel, document.body) : panel)(
         <UsageRosterPanel
           onClose={close}
           providers={providers}
@@ -332,7 +352,7 @@ export function UsageMeter({ short = false, sessionId, onUsageDetails }: {
               ) : null}
             </div>
           )}
-        />
+        />,
       ) : null}
     </div>
   );

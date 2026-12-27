@@ -6,6 +6,7 @@ import { createContext, useContext } from 'react';
 import type { NewChatTarget } from './NewChatDialog';
 import type { CrewRow } from '@elmo/orca-client/crew';
 import type { TabPreferences } from './LiveChatActions';
+import type { Failure } from '@elmo/first-run/downloads';
 import type { BotChatStart, OrcaAction } from '@elmo/orca-client/chat-lifecycle-api';
 
 /** Where a chat's menu opens (the pointer), and what it knows of the chat. */
@@ -78,6 +79,9 @@ export type ChatLifecycle = {
   /** The one-line notice (Orca's toast form), for other pieces' words: attachments A3, the image viewer's
    *  "Copied as PNG" / "Could not copy image". Optional, so older test providers still type. */
   notify?: (text: string) => void;
+  /** A failure of the window's own (an app update that didn't go through), in the notice's place: the sentence, with
+   *  Copy for the machine's text. It stays until the user closes it (`closed`) or null takes it away. */
+  notifyFailure?: (failure: Failure | null, closed?: () => void) => void;
 };
 
 export type LaunchOptions = Readonly<{ terminal?: boolean; opened?: (sessionId: string) => void; failed?: (reason: string) => void }>;

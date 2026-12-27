@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The one gate. Run it from any folder before you send a change; it ends with "check: all green".
+# The whole check: the source checks, the typechecks, the page tests and the engine tests, from any folder. It stops at the
+# first failure, and ends with "check: all green" when everything passed.
 # It needs the setup in AGENTS.md: the venv at .venv (with engine/requirements-test.txt) and npm ci.
 # Everything runs headless and offline: no window, no sound, no installed app.
 # macOS has no `timeout`, so nothing here uses it.

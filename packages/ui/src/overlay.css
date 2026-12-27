@@ -198,13 +198,17 @@
 }
 
 /* a window: the backdrop, the frame, its head (title, ×, the divider) and its body */
+/* The window keeps clear of the screen's safe areas (shell.css's names; a desktop has none, so its 16 px stay): on an
+   iPhone a window as tall as the screen had its head under the status bar, where no tap reaches its ×. */
 .fm-backdrop {
+  --fm-window-clear-top: max(var(--space-4), var(--fm-safe-top, env(safe-area-inset-top)));
+  --fm-window-clear-bottom: max(var(--space-4), var(--fm-safe-bottom, env(safe-area-inset-bottom)));
   position: fixed;
   inset: 0;
   z-index: var(--layer-window);
   display: grid;
   place-items: center;
-  padding: var(--space-4);
+  padding: var(--fm-window-clear-top) var(--space-4) var(--fm-window-clear-bottom);
   background: var(--overlay-backdrop);
 }
 .fm-window {
@@ -212,7 +216,7 @@
   flex-direction: column;
   width: var(--overlay-width-window);
   max-width: 100%;
-  max-height: calc(100dvh - 2 * var(--space-4));
+  max-height: calc(100dvh - var(--fm-window-clear-top, var(--space-4)) - var(--fm-window-clear-bottom, var(--space-4)));
   overflow: hidden;
   background: var(--overlay-surface);
   color: var(--type-item-tone);
@@ -250,6 +254,10 @@
   padding: var(--overlay-panel-padding);
 }
 .fm-window-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+
+/* A word longer than its line (a path, a model's name, an address in an app's own reason) breaks there; every other word
+   stays whole. Inherited by all of the page, so no text runs out of its box. */
+body { overflow-wrap: break-word; }
 
 /* a line: one row of words, its actions, its × */
 .fm-line {
@@ -541,3 +549,6 @@ textarea { resize: none; }
   .fm-tooltip { --tooltip-from: 1; transition: opacity var(--duration-fast) linear, visibility 0s linear var(--duration-fast); }
   .fm-tooltip[data-instant='true'] { transition-duration: 0s; }
 }
+
+/* A key drawn for the user to press, where there are none to press (client-platform.ts, keysAtHand). */
+:root[data-keys='none'] [data-key-hint] { display: none; }

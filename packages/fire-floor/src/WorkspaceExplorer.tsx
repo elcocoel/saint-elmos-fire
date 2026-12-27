@@ -1,5 +1,6 @@
 'use client';
 
+import { FINGER_HOLD } from '@elmo/ui/finger-hold';
 import { openEventStream } from '@elmo/ui/event-streams';
 import { useReadingPreferences } from '@elmo/ui/reading-preferences';
 import { FileTypeIcon } from '@elmo/files/orca/components/FileTypeIcon';
@@ -12,6 +13,7 @@ import { createPortal } from 'react-dom';
 import { CaretRight, DotsThree, FolderSimple, X } from '@phosphor-icons/react';
 import { CloseButton } from '@elmo/ui/CloseButton';
 import { useDismiss } from '@elmo/ui/dismiss';
+import { focusOpened } from '@elmo/ui/finger-focus';
 import { TreeGlyph, TreeHeader, TreeMenu, TreeNodes, TreeNotice, TreeQuery, TreePicker, TreeTool as Tool, treeMenuAt,
   type TreeMenuItem as Item, type TreeMenuState as Menu, type TreeQuerySpec, type TreeToolSpec } from '@elmo/side-pane/TreeView';
 import { actionsAt, treeRows, type TreeActionSpec, type TreeIcon, type TreeRow, type TreeStates } from '@elmo/side-pane/tree';
@@ -533,7 +535,7 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
       project: single && local && absolute(entry.path) !== entry.path && { action: () => addProject(entry.path) },
       find: single && { action: () => {
         rootAt(entry.path); setFilters({ ...filters, includePattern: entry.path + '/**' }); setMode('contents');
-        requestAnimationFrame(() => input.current?.focus());
+        focusOpened(() => input.current?.focus());
       } },
       collapse: single && expanded.includes(entry.path) && { action: () => expand(entry.path) },
       source: single && { action: () => open(entry.path, { mode: 'source' }) },
@@ -675,7 +677,7 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
     return <div key={path}>
       <button type="button" className="fm-world-row fm-explorer-hit-file" aria-expanded={expandedHere}
         onClick={() => setClosedHits((prev) => expandedHere ? [...prev, path] : prev.filter((value) => value !== path))}
-        onContextMenu={matchMenu}>
+        {...FINGER_HOLD} onContextMenu={matchMenu}>
         <CaretRight aria-hidden />{explorerGlyph(path, false)}<span>{basename(path)}{dirname(path) && <small>{dirname(path)}</small>}</span>
         <small>{hit.matches.length}</small>
       </button>
@@ -684,7 +686,7 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
         const start = Math.max(0, match.column - 1);
         return <button type="button" className="fm-world-row fm-explorer-match" key={index}
           onClick={() => open(path, { line: match.line, column: match.column, mode: 'source' })}
-          onContextMenu={(event) => matchMenu(event, match)}>
+          {...FINGER_HOLD} onContextMenu={(event) => matchMenu(event, match)}>
           <small>{match.line}</small><span>{line.slice(0, start)}<mark>{line.slice(start, start + match.matchLength)}</mark>{line.slice(start + match.matchLength)}</span>
         </button>;
       })}

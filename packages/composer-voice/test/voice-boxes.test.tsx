@@ -43,7 +43,7 @@ function render(data: VoiceBoxes, { downloads = [], errors = {} }: { downloads?:
     );
   });
   const rows = () => renderer.root.findAll((n) => n.type === 'button' && n.props.className === 'fm-voice-box-pick');
-  const actions = () => renderer.root.findAll((n) => n.type === 'button' && n.props.className === 'fm-voice-box-download');
+  const actions = () => renderer.root.findAll((n) => n.type === 'button' && n.props.className === 'fm-overlay-control fm-voice-box-download');
   return { root: renderer.root, rows, actions, picked, asked };
 }
 
@@ -149,6 +149,35 @@ test('the downloads: start asks the engine, published snapshots follow it until 
   assert.deepEqual(calls, ['POST /api/voice-boxes/chatterbox/download']);
   await act(async () => { await hook.cancel('whisper'); });
   assert.equal(calls.at(-1), 'POST /api/voice-boxes/whisper/cancel');
+  await act(async () => renderer.unmount());
+  globalThis.window = original;
+});
+
+test('the downloads: a cancel that came too late keeps the row until the engine says the voice is here', async () => {
+  let cancelled = false;
+  const fetcher = async () => json({ id: 'chatterbox', cancelled });
+  const original = globalThis.window;
+  const scope: Record<string, unknown> = {};
+  const viewFeed = fakeViewFeed(scope);
+  globalThis.window = scope as unknown as Window & typeof globalThis;
+  let landed = 0;
+  let hook!: ReturnType<typeof useBoxDownloads>;
+  function Harness() {
+    hook = useBoxDownloads(NOT_INSTALLED, { fetcher, pollMs: 5, onLanded: () => { landed += 1; } });
+    return null;
+  }
+  const row = (state: string) => [{ id: 'chatterbox', state, bytesDone: 3.1e9, bytesTotal: 3.1e9 }];
+  let renderer!: TestRenderer.ReactTestRenderer;
+  await act(async () => { renderer = TestRenderer.create(<Harness />); });
+  await act(async () => { viewFeed.emit('downloads', row('verifying')); });
+  await act(async () => { await hook.cancel('chatterbox'); });
+  assert.deepEqual([hook.downloads.map((d) => d.state), hook.errors, landed], [['verifying'], {}, 0]);
+  await act(async () => { viewFeed.emit('downloads', row('ready')); });
+  assert.equal(landed, 1, 'it lands like any other');
+  await act(async () => { viewFeed.emit('downloads', row('downloading')); });
+  cancelled = true;
+  await act(async () => { await hook.cancel('chatterbox'); });
+  assert.deepEqual(hook.downloads, [], 'a download the engine stopped goes at once');
   await act(async () => renderer.unmount());
   globalThis.window = original;
 });

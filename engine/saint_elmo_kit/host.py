@@ -46,6 +46,8 @@ logger = logging.getLogger(__name__)
 ROOT = "ahp-root://"
 #: What Fire adds to AHP's ``subscribe`` (``_meta``) to read a chat for its row in the list: nobody opened it.
 FOR_ROW = "saint-elmo/row"
+#: A subscribe's error when the app hasn't answered yet, such as while it waits for the user: worth asking again, a refusal isn't.
+NO_ANSWER = "No answer in time."
 #: On a chat's "model" setting: its choices are this chat's own, not those of the app's new chats (another provider's).
 OWN_MODELS = "x-saint-elmo/ownModels"
 # AHP error codes (types/common/errors.ts)

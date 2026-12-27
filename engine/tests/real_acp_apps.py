@@ -15,6 +15,7 @@ import os
 import shlex
 import shutil
 import signal
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -23,7 +24,11 @@ HERE = Path(__file__).resolve().parent
 RECORDINGS = HERE / "recordings"
 #: Hermes over its own gateway: the turns made_up_gateway.py plays, from both test files' runs.
 GATEWAY = RECORDINGS / "hermes-gateway.json"
-APPS = ("opencode", "hermes", "copilot", "gemini", "pi", "goose")
+APPS = ("opencode", "hermes", "copilot", "gemini", "pi", "goose", "cursor")
+#: A program an app was before, played as that app's connection: name -> the app.
+BEFORE = {"cursor-agent": "cursor"}
+#: What the real program is asked beside its chats, for the recording: how it says what it is, and what fills its pages.
+ASKED = {"cursor": (("--version",), ("inspect", "--json"))}
 #: The files about a chat that Fire reads beside ACP, under the app's home: Copilot's journal, Gemini CLI's old chats.
 KEEPS = {"copilot": (".copilot/session-state/*/events.jsonl",),
          "gemini": (".gemini/projects.json", ".gemini/tmp/*/.project_root", ".gemini/tmp/*/chats/session-*.jsonl")}
@@ -37,6 +42,14 @@ PAGES = {"goose": {
         {"id": "weekly-notes", "source": "weekly-notes.yaml", "cron": "0 0 9 * * 1", "last_run": "2026-12-21T09:00:00Z"},
         {"id": "tidy", "source": "tidy.yaml", "cron": "0 30 18 * * *", "last_run": None, "paused": True}])},
     "cursor": {
+    ".grok/plugins/garden/plugin.json": json.dumps({"name": "garden", "version": "1.2.0", "description": "Helps in the garden."}),
+    ".grok/skills/planting/SKILL.md": "---\nname: planting\ndescription: When to plant what\n---\nPlant tulips in autumn.\n",
+    ".grok/agents/gardener.md": "---\nname: gardener\ndescription: Plans the beds\nmodel: fast\n---\nPlan the beds.\n",
+    ".grok/hooks/water.json": json.dumps({"hooks": {"SessionEnd": [{"hooks": [{"type": "command", "command": "true"}]}]}}),
+    ".grok/trusted_folders.toml": '[folders."{work}"]\ntrusted = true\ndecided_at = 1798000000\n',
+    ".grok/config.toml": '# the user\'s own words\n[cli]\nchannel = "unified"\nauto_update = false\n\n[plugins]\nenabled = ["garden"]\n\n'
+                         '[permission]\nallow = ["Bash(git status)"]\ndeny = ["Read(.env)"]\n'},
+    "cursor-agent": {
     ".cursor/plugins/local/garden/.cursor-plugin/plugin.json": json.dumps({"name": "garden", "version": "1.2.0", "description": "Helps in the garden."}),
     ".cursor/skills/planting/SKILL.md": "---\nname: planting\ndescription: When to plant what\n---\nPlant tulips in autumn.\n",
     ".cursor/agents/gardener.md": "---\nname: gardener\ndescription: Plans the beds\nmodel: fast\n---\nPlan the beds.\n",
@@ -46,6 +59,9 @@ PAGES = {"goose": {
 #: What stands in the folder its chats are in.
 WORK = {"cursor": {
     "AGENTS.md": "Water the plants.\n",
+    ".cursor/rules/beds.mdc": "---\ndescription: How the beds are laid out\nglobs:\nalwaysApply: false\n---\nOne crop to a bed.\n"},
+    "cursor-agent": {
+    "AGENTS.md": "Water the plants.\n",
     ".cursor/rules/beds.mdc": "---\ndescription: How the beds are laid out\nglobs:\nalwaysApply: false\n---\nOne crop to a bed.\n",
     ".cursor/rules/garden/seeds.mdc": "---\nglobs: seeds/**\nalwaysApply: false\n---\nName the seeds.\n",
     ".cursor/hooks.json": json.dumps({"version": 1, "hooks": {"beforeShellExecution": [{"command": "./check.sh", "matcher": "rm"}]}})}}
@@ -54,6 +70,7 @@ SAYS = {"goose": {"info": "Sessions DB (sqlite):    {home}/.local/share/goose/se
 
 
 def recording(app: str) -> Path:
+    """``cursor-agent``'s is made up: nobody recorded it before it became Grok Build (its ``about``)."""
     return RECORDINGS / ("pi.json" if app == "pi" else f"acp/{app}.json")
 
 
@@ -61,7 +78,7 @@ def launch(app: str) -> list[str]:
     """The arguments that start the app for a chat."""
     from fire_engine import acp_agents
 
-    return ["--mode", "rpc"] if app == "pi" else list(acp_agents.launch_args(app))
+    return ["--mode", "rpc"] if app == "pi" else list(acp_agents.launch_args(BEFORE.get(app, app)))
 
 
 def real() -> dict[str, dict]:
@@ -94,6 +111,10 @@ def _files(app: str, home: Path, model: str) -> dict[str, str]:
                     "baseUrl": f"{model}/v1", "api": "openai-completions", "apiKey": "none", "models": models}}}),
                 ".pi/agent/settings.json": json.dumps({"defaultProvider": "fake", "defaultModel": "fake-1"}),
                 ".pi/agent/extensions/asks.ts": (HERE / "fake_apps" / "pi_asks.ts").read_text(encoding="utf-8")}
+    if app == "cursor":
+        models = "".join(f'\n[model.{name}]\nmodel = "{name}"\nname = "{name}"\nbase_url = "{model}/v1"\napi_key = "none"\n'
+                         f'context_window = 128000\n{"supports_reasoning_effort = true" if name == "fake-1" else ""}\n' for name in ("fake-1", "fake-2"))
+        return {".grok/config.toml": PAGES[app][".grok/config.toml"] + f'\n[models]\ndefault = "fake-1"\n{models}'}
     if app == "goose":
         # Goose reads from a model's name whether it has effort levels, not from the "reasoning" its own form has. It sends pictures
         # only to a model said to see them (openai.rs:466)
@@ -123,6 +144,7 @@ def environment(app: str, home: Path, model: str) -> dict[str, str]:
                    "GEMINI_CLI_NO_RELAUNCH": "true", "GEMINI_CLI_TRUST_WORKSPACE": "true"},
         "goose": {"GOOSE_PROVIDER": "fake", "GOOSE_MODEL": "fake-claude", "GOOSE_MODE": "approve", "GOOSE_DISABLE_KEYRING": "1",
                   "GOOSE_TELEMETRY_OFF": "1"},
+        "cursor": {"GROK_DISABLE_AUTOUPDATER": "1", "BROWSER": "/usr/bin/true"},
         "pi": {"PI_CODING_AGENT_DIR": str(home / ".pi" / "agent"), "PI_OFFLINE": "1"}}.get(app, {})}
 
 
@@ -138,9 +160,9 @@ def install(app: str, folder: Path, work: Path, model: str) -> tuple[Path, dict[
     env = environment(app, home, model)
     python, tap = shlex.quote(sys.executable), shlex.quote(str(HERE / "fake_apps" / "acp_tap.py"))
     gateway = f"{python} {shlex.quote(str(HERE / 'fake_apps' / 'gateway_tap.py'))} attach {shlex.quote(str(folder / 'gateway.jsonl'))} --"
-    for name, text in {**(_files(app, home, model) if here else {}), **PAGES.get(app, {})}.items():
+    for name, text in {**PAGES.get(app, {}), **(_files(app, home, model) if here else {})}.items():
         (home / name).parent.mkdir(parents=True, exist_ok=True)
-        (home / name).write_text(text, encoding="utf-8")
+        (home / name).write_text(text.replace("{work}", str(work.resolve())), encoding="utf-8")
     for name, text in WORK.get(app, {}).items():
         (work / name).parent.mkdir(parents=True, exist_ok=True)
         (work / name).write_text(text, encoding="utf-8")
@@ -165,6 +187,18 @@ def install(app: str, folder: Path, work: Path, model: str) -> tuple[Path, dict[
     program.write_text(f"#!/bin/sh\n{body}", encoding="utf-8")
     program.chmod(0o700)
     return program, env, raw
+
+
+def ask(app: str, program: Path, work: Path, raw: Path) -> None:
+    """Writes down what the real program says to the commands in ``ASKED``, for the recording."""
+    if app in ASKED:
+        said = {" ".join(args): subprocess.run([program, *args], cwd=work, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30).stdout
+                for args in ASKED[app]}
+        (raw / f"{app}-says.json").write_text(json.dumps(said), encoding="utf-8")
+
+
+def said_to(path: Path) -> dict | None:
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
 def journals(fire: Path) -> list[Path]:
@@ -208,7 +242,8 @@ def record(folder: Path) -> None:
             continue  # this run didn't use its ACP
         work, home, fires = (folder / f"{app}.txt").read_text(encoding="utf-8").splitlines()
         said = (recorded_pi.make(folder / "pi.jsonl", row["version"], work, home, fires, row["program"], folder / "pi-journal.jsonl") if app == "pi" else
-                acp_tap.make(folder / f"{app}.jsonl", app, row["version"], launch(app), row["program"], work, home, fires, folder / f"{app}-home"))
+                acp_tap.make(folder / f"{app}.jsonl", app, row["version"], launch(app), row["program"], work, home, fires, folder / f"{app}-home",
+                             said_to(folder / f"{app}-says.json")))
         recording(app).parent.mkdir(parents=True, exist_ok=True)
         recording(app).write_text(said, encoding="utf-8")
 

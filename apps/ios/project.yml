@@ -8,6 +8,11 @@ settings:
   base:
     DEVELOPMENT_TEAM: 8A58BDNCCC
     CODE_SIGN_STYLE: Automatic
+    # The one switch for a build that goes to the App Store: FIRE_STORE_BUILD=YES. It leaves out the app's
+    # own updates, which Apple refuses, and nothing else. NO is every other build (apps/ios/README.md, "Two kinds of build").
+    FIRE_STORE_BUILD: "NO"
+    FIRE_STORE_CONDITION_YES: FIRE_STORE
+    FIRE_STORE_CONDITION_NO: ""
 targets:
   FirePhone:
     type: application
@@ -16,6 +21,9 @@ targets:
       - Sources
       - path: Resources/Assets.xcassets
       - path: Resources/screen-corners.json
+        buildPhase: resources
+      # What Apple asks every app to declare: no tracking, and why it keeps settings (UserDefaults).
+      - path: Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
       - path: Resources/Syne-SemiBold.ttf
         buildPhase: resources
@@ -29,6 +37,11 @@ targets:
     settings:
       base:
         SWIFT_VERSION: "5.0"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(FIRE_STORE_CONDITION_$(FIRE_STORE_BUILD))
+        # A store build reads the #ifndef line in Info.plist; to any other it is a comment.
+        INFOPLIST_PREPROCESS: $(FIRE_STORE_BUILD)
+        INFOPLIST_PREPROCESSOR_DEFINITIONS: $(FIRE_STORE_CONDITION_$(FIRE_STORE_BUILD))
+        INFOPLIST_OTHER_PREPROCESSOR_FLAGS: -traditional
         PRODUCT_BUNDLE_IDENTIFIER: com.dearsaintelmo.fire.phone
         PRODUCT_NAME: Fire
         INFOPLIST_FILE: Info.plist
@@ -51,6 +64,7 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(FIRE_STORE_CONDITION_$(FIRE_STORE_BUILD))
         PRODUCT_BUNDLE_IDENTIFIER: com.dearsaintelmo.fire.phone.tests
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/Fire.app/Fire
         BUNDLE_LOADER: $(TEST_HOST)

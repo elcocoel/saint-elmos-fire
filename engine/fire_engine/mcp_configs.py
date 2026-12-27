@@ -28,6 +28,7 @@ class Config:
 CATALOG = (
     Config(".mcp.json", "Workspace", frozenset({"orca", "claude-code", "copilot"})),
     Config(".cursor/mcp.json", "Cursor", frozenset({"orca", "cursor"})),
+    Config(".grok/config.toml", "Grok Build", frozenset({"cursor"}), "mcp_servers"),
     Config(".claude.json", "Claude", frozenset({"orca", "claude-code"})),
     Config(".claude/mcp.json", "Claude workspace", frozenset({"orca", "claude-code"})),
     Config(".codex/config.toml", "Codex", frozenset({"codex"}), "mcp_servers"),

@@ -4,6 +4,7 @@ Everything here is fake: no real process is signalled, no real server is asked, 
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import threading
@@ -578,12 +579,13 @@ BIG = "Qwen3.5-397B-A17B-4bit"
 def omlx_models(tmp_path, fake):
     source = mm.OmlxSource(homes=[fake.home(tmp_path / "omlx-home")])
     models, *_ = make(tmp_path, servers=[source], table={})
+    source.http = functools.partial(mm._http, timeout=60)  # a busy computer's fake may answer late; it is there all the same
     models.load_poll_s = 0.01
     models.gpu = lambda: {}  # the open panel's GPU reading stays off this machine's GPU
     return models
 
 
-def wait_for(check, seconds=5.0):
+def wait_for(check, seconds=60.0):
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         if check():
@@ -627,8 +629,8 @@ def test_unload_while_loading_unloads_once_the_load_is_done(tmp_path, omlx):
     assert wait_for(lambda: row_id not in rows(models.snapshot(fresh=True)))
     assert fake.models[BIG] == "idle"
     assert fake.unloads == [(400, "loading"), (200, "loaded")]
+    assert wait_for(lambda: row_id not in models._after_load)  # oMLX has it done before Fire writes it down
     assert models.unloaded_log[-1]["name"] == BIG and models.unloaded_log[-1]["reason"] == "after it loaded"
-    assert row_id not in models._after_load
     # The strip hears it without asking.
     assert wait_for(lambda: feed.published and row_id not in {r["id"] for r in feed.published[-1][1]["models"]})
 

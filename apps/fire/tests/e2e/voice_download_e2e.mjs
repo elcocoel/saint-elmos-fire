@@ -73,6 +73,26 @@ if (process.env.SHOTS) await broken.screenshot({ path: `${process.env.SHOTS}/4-f
 await broken.locator('.fr-download-retry').click();
 await broken.shows('its Retry goes on to ready', /^Voice ready$/);
 await broken.context().close();
+// Voice settings with listeners still to download: in any width no button lies over a name, and each reads by a fill.
+for (const have of [['core', 'unified', 'kitten'], ['core', 'kitten']]) {
+  await begin({ press: false, have });
+  const at = await open({ width: 1440, height: 900 });
+  await at.getByText('An older chat').first().click();
+  await at.locator('.se-voice-settings-trigger').first().click();
+  await at.locator('.fm-alpha-voice-listener .fm-voice-box-download').first().waitFor({ timeout: 20000 });
+  for (const width of [1440, 720, 640, 480, 390, 340]) {
+    await at.setViewportSize({ width, height: 900 }); await at.waitForTimeout(250);
+    const wrong = await at.locator('.fm-alpha-voice .fm-voice-box-row, .fm-alpha-voice-listener .fm-voice-box-row').evaluateAll((all) => all.flatMap((row) => {
+      const button = row.querySelector('.fm-voice-box-download');
+      if (!button) return [];
+      const name = row.querySelector('.fm-voice-box-name'); const [n, b, r] = [name, button, row].map((el) => el.getBoundingClientRect());
+      return [n.right > b.left && `${name.textContent}: under its button`, b.right > r.right + 1 && `${name.textContent}: its button leaves the row`,
+        /, 0\)$|transparent/.test(getComputedStyle(button).backgroundColor) && `${name.textContent}: its button has no fill`].filter(Boolean);
+    }));
+    check(`Voice settings at ${width} px, ${4 - have.length} to download: each button beside its name`, wrong.length === 0, wrong.join(', '));
+  }
+  await at.context().close();
+}
 check('no page errors', errors.length === 0, errors.join(' | '));
 await browser.kill();
 process.exit(failed ? 1 : 0);

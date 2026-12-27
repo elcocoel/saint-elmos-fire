@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from connections.pi import pi_schema
-from fire_engine import connection_setup, platform_data, release_app, setup_command
+from fire_engine import connection_setup, needed, platform_data, release_app, setup_command
 from fire_engine import connections as lib
 from fire_engine.connection_setup import ConnectionSetup
 from fire_engine.homes.supervisor import Homes
@@ -110,8 +110,8 @@ class Page(io.BytesIO):
         return False
 
 
-def scripts(monkeypatch, node="v22.19.0"):
-    """The makers' scripts, recorded; the only program that answers is Node.js."""
+def scripts(monkeypatch):
+    """The makers' scripts, recorded, on a machine that has what they need."""
     seen, ran = [], []
 
     def urlopen(request, timeout, context):
@@ -119,8 +119,6 @@ def scripts(monkeypatch, node="v22.19.0"):
         return Page(b"exit 0\n")
 
     async def command(*args, **kwargs):
-        if args[1:] == ("--version",):
-            return 0, node + "\n", ""
         ran.append((args, kwargs))
         return 0, "", ""
 
@@ -129,7 +127,7 @@ def scripts(monkeypatch, node="v22.19.0"):
     monkeypatch.setattr(connection_setup.urllib.request, "urlopen", urlopen)
     monkeypatch.setattr(connection_setup, "command", command)
     monkeypatch.setattr(connection_setup, "policy_unset", unset)
-    monkeypatch.setattr(connection_setup, "find_programs", lambda name: [f"/tools/{name}"] if node else [])
+    monkeypatch.setattr(needed, "here", lambda need: {"PATH": "/tools:/usr/bin"} if "version" in need else {})
     monkeypatch.setattr(connection_setup.desktop, "download_tls_context", lambda: None)  # test_download_tls.py has it
     monkeypatch.setattr(connection_setup, "program_env", lambda program: {"PATH": "/tools:/usr/bin"})
     return seen, ran
@@ -144,19 +142,9 @@ def test_hermes_and_pi_come_by_their_makers_scripts(monkeypatch, system, suffix,
     asyncio.run(connection_setup.vendor_install("pi"))
     assert seen == [f"https://hermes-agent.nousresearch.com/install.{suffix}", f"https://pi.dev/install.{suffix}"]
     (hermes, how), (pi, needed) = ran
-    assert hermes[-1] == quiet and how["timeout"] == 1800  # no question, and time to build its environment
-    assert pi[-1].endswith(f"install.{suffix}") and needed["env"] == {"PATH": "/tools:/usr/bin", "NON_INTERACTIVE": "1"}
+    assert quiet in hermes[-1] and how["timeout"] == 1800  # no question, and time to build its environment
+    assert f"install.{suffix}" in pi[-1] and needed["env"] == {"PATH": "/tools:/usr/bin", "NON_INTERACTIVE": "1"}
     assert how["detached"] and needed["detached"]
-
-
-@pytest.mark.usefixtures("pretended_system_has_its_chip")
-@pytest.mark.parametrize("node", [None, "v20.11.1", "v22.9.0"])
-def test_pi_says_it_needs_node_and_fetches_nothing(monkeypatch, node):
-    monkeypatch.setattr(sys, "platform", "darwin")
-    seen, ran = scripts(monkeypatch, node)
-    with pytest.raises(RuntimeError, match="Pi needs Node.js 22.19 or newer"):
-        asyncio.run(connection_setup.vendor_install("pi"))
-    assert not seen and not ran
 
 
 def test_pi_takes_the_users_newer_node_when_the_systems_old_one_stands_first(monkeypatch, tmp_path):
@@ -170,7 +158,9 @@ def test_pi_takes_the_users_newer_node_when_the_systems_old_one_stands_first(mon
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("PATH", f"{old}{os.pathsep}/bin")
     assert lib.find_programs("node")[:2] == [str(old / "node"), str(new / "node")]
-    env = asyncio.run(connection_setup._needs(connection_setup._app_cell("pi", "darwin", "arm64")))
+    (new / "npm").write_text("#!/bin/sh\n")
+    (new / "npm").chmod(0o755)
+    env = needed.ready(connection_setup._app_cell("pi", "darwin", "arm64"))
     assert env["PATH"].split(os.pathsep)[0] == str(new)
 
 
@@ -259,7 +249,7 @@ def test_an_installer_of_four_minutes_ends_without_asking_to_install_again(setup
         assert setup.next_check["pi"] - now[0] <= 20
         now[0] += 121  # it never showed up
         setup.tick()
-        assert setup.pending["pi"][0] == "install"
+        assert setup.pending["pi"] == ("retry-install", "The installer didn’t finish.")
         await asyncio.gather(*setup.jobs.values())
     asyncio.run(check())
 

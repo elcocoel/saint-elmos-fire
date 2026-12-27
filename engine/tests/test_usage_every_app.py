@@ -97,6 +97,12 @@ def copilot():
             "history": fields(found["usage_reports"](day))}
 
 
+def cursor():
+    usage = importlib.import_module("grok_usage")
+    return {"limits": usage.plan_limits({"kind": "planUsage", "plan": "a plan", "period": None, "usedPercent": 25.0,
+                                         "resetsAtMs": 1800000000000, "onDemand": {"mode": "disabled"}, "partialFailure": None})}
+
+
 def nod():
     from connections.nod.usage import plan_limits, usage_rows
     trust = {"month": {"start": "2026-12-01T00:00:00.000Z", "days": 31, "spentUsd": 1, "forecastUsd": 2, "daily": [1]},
@@ -106,7 +112,7 @@ def nod():
 
 
 READINGS = {"codex": codex, "claude-code": claude_code, "opencode": opencode, "hermes": hermes, "pi": pi, "gemini": gemini,
-            "copilot": copilot, "nod": nod}
+            "copilot": copilot, "cursor": cursor, "nod": nod}
 
 
 @pytest.fixture

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
+<!-- What the system's password window says when Fire installs its update (pkexec, from app-update.cjs), in place of the
+     command. It allows nothing: an administrator's password every time, never kept (auth_admin, as pkexec asks by itself),
+     for this one script, which checks its own arguments. The package owns this file, and removing Fire removes it. -->
+<policyconfig>
+  <action id="com.elementarycomplexity.fire.update">
+    <description>Fire needs your password to install its update.</description>
+    <message>Fire needs your password to install its update.</message>
+    <icon_name>fire-desktop</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/opt/Fire/resources/update-package.sh</annotate>
+  </action>
+</policyconfig>

@@ -14,7 +14,9 @@ from starlette.websockets import WebSocketDisconnect
 import fire_engine.app as app_module
 from conftest import THROWAWAY, FakeOrcaChat, FakeResources, FakeStack
 from fire_engine.app import create_app
+from fire_engine.homes.chat import NoAnswerYet
 from fire_engine.lane import ChatLane
+from fire_engine.orca_chat import OrcaCallError
 from voice.speech_pipelines import speech_pipeline_catalog
 from test_pipeline import APPROVAL_ID, _approval_page
 
@@ -38,6 +40,17 @@ def served(monkeypatch):
     guard, app = create_app(port=PORT, lane=lane, resources=FakeResources(), warm=False)
     with TestClient(guard, base_url=BASE) as client:
         yield client, chat, lane, app
+
+
+def test_a_chat_whose_app_has_not_answered_yet_is_no_refusal(served, monkeypatch):
+    """The page asks again for the first and never for the second."""
+    client, chat, _lane, _app = served
+    for error, status in ((NoAnswerYet("Goose didn't answer in time."), 504), (OrcaCallError("No key"), 503)):
+        async def history(*_args, error=error, **_more):
+            raise error
+        monkeypatch.setattr(chat, "history", history)
+        answer = client.post("/api/chats/select", json={"sessionId": THROWAWAY}, headers=ORIGIN)
+        assert (answer.status_code, answer.json()["error"]) == (status, str(error))
 
 
 def _select(client, chat_id=THROWAWAY):

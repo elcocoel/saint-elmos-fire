@@ -1,7 +1,8 @@
 // Ported from stablyai/orca @ ccd4592: src/renderer/src/components/status-bar/status-bar-usage-sections.ts
 // MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
 // Changes: English labels in place of i18n; the headline comes from usage-roster-sections.ts (Orca: the panel);
-// `now` passes through to the countdown labels, so one clock drives every chip.
+// `now` passes through to the countdown labels, so one clock drives every chip;
+// an app whose only windows have names of its own shows its headline one in the verbose bar too.
 import type { ProviderRateLimits, RateLimitWindow } from '../../shared/rate-limit-types'
 import type { StatusBarUsageMode } from '../../shared/status-bar-usage-mode'
 import { isCursorUsageBucket } from '../../shared/cursor-usage-buckets'
@@ -46,9 +47,12 @@ export function getStatusBarUsageSections(
       }))
     }
     const fallback = p.session ?? p.monthly ?? p.weekly
-    return fallback
-      ? [{ key: 'fallback', window: fallback, label: formatRateLimitWindowChipLabel(fallback, now) }]
-      : []
+    if (fallback) {
+      return [{ key: 'fallback', window: fallback, label: formatRateLimitWindowChipLabel(fallback, now) }]
+    }
+    // An app's own named windows, when it has no other: the headline one, as in the compact bar.
+    const headline = p.provider === 'gemini' ? null : getUsageHeadlineSection(p, now)
+    return headline ? [{ key: 'headline', ...headline }] : []
   }
   return [
     p.session

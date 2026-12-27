@@ -20,6 +20,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { ArrowSquareOut, Code, Eye, FolderOpen, PencilSimple, NotePencil, TextAlignLeft } from '@phosphor-icons/react';
 import type { Components } from 'react-markdown';
 import { MarkdownView, MarkdownViewHostContext, type MarkdownViewHost } from '@/shared/transcript-widgets/MarkdownView';
+import { fileUriToFilesystemPath } from '@elmo/transcript/orca/shared/native-chat-href-routing';
 import { webPictureLinks } from '@elmo/transcript/web-pictures';
 import { saveEditorSettings, useEditorSettings } from './editor-settings';
 import { fileAction, fileRawUrl, fileWatchUrl, isFileProblem, readFileText, statFile, workspaceOfFileOwner, type FileFacts, type FileProblem } from './files-api';
@@ -65,7 +66,9 @@ export function resolveFileRelative(fromFile: string, href: string): { path: str
   let value = trimmed;
   if (/^file:/i.test(value)) {
     try {
-      value = decodeURIComponent(new URL(value).pathname);
+      const url = new URL(value);
+      url.hostname = '';
+      value = fileUriToFilesystemPath(url) ?? '';
     } catch {
       return null;
     }
@@ -91,7 +94,8 @@ export function resolveFileRelative(fromFile: string, href: string): { path: str
   }
   if (!value) return null;
   const base = fromFile.slice(0, fromFile.lastIndexOf('/') + 1);
-  const joined = value.startsWith('/') ? value : value.startsWith('~/') ? null : `${base}${value}`;
+  const drive = /^[A-Za-z]:\//;
+  const joined = value.startsWith('/') || drive.test(value) ? value : value.startsWith('~/') ? null : `${base}${value}`;
   if (!joined) return null;
   const parts: string[] = [];
   for (const part of joined.split('/')) {
@@ -99,7 +103,7 @@ export function resolveFileRelative(fromFile: string, href: string): { path: str
     if (part === '..') parts.pop();
     else parts.push(part);
   }
-  return { path: `/${parts.join('/')}`, line };
+  return { path: `${drive.test(joined) ? '' : '/'}${parts.join('/')}`, line };
 }
 
 function useFileFacts(sessionId: string, path: string) {

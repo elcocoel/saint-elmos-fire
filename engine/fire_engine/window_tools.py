@@ -16,9 +16,10 @@ where it has one:
 - Pi: its own MCP command handler (``runMcpCommand``, the extension's ``pi mcp add``), in its agent folder;
 - Goose: its ``extensions`` in ``config.yaml``, as text: its own ``add`` writes the whole file anew, without the user's
   comments;
-- Cursor: ``~/.cursor/mcp.json``, as text: ``cursor-agent mcp`` has no word to add a server.
+- Grok Build: ``~/.cursor/mcp.json``, as text. It reads that file beside its own config.toml, and so does cursor-agent, the
+  program it was before: one entry serves both, and an entry from when Fire called the app Cursor stays the one it is.
 
-When the app is disconnected Fire takes out exactly what it added: each app's own ``mcp remove`` (OpenCode, Goose and Cursor: its
+When the app is disconnected Fire takes out exactly what it added: each app's own ``mcp remove`` (OpenCode, Goose and Grok Build: its
 entry comes out of the file) and the two allow rules. What Fire added is kept in
 ``<data folder>/window-tools.json``. Fire used to add its tools to every app on this machine once Orca was connected:
 an app that has them that way (its record has no ``by``) keeps them, listed under ``throughOrca``, until Orca is
@@ -729,7 +730,7 @@ class Goose(InFile):
 
 
 class Cursor(InFile):
-    id, name = "cursor", "Cursor"
+    id, name = "cursor", "Grok Build"
 
 
 APPS: dict[str, type[App]] = {app.id: app for app in (ClaudeCode, Codex, OpenCode, Hermes, Gemini, Copilot, Pi, Goose, Cursor)}
@@ -845,6 +846,7 @@ class WindowTools:
         #: The last pass: the connected apps it looked at, and what each became. ``changed`` is told after each pass.
         self.looked: set[str] = set()
         self.result: dict[str, str] = {}
+        self.errors: dict[str, str] = {}
         self.changed = changed
 
     # ── what's wanted ─────────────────────────────────────────────────────────
@@ -973,8 +975,9 @@ class WindowTools:
             return self.result
 
     def answer(self, app_id: str) -> dict | None:
-        """What setup says of a connected app: ``coming`` (not looked at yet), ``failed`` with one plain sentence, or
-        None (they are there, or this engine doesn't add them)."""
+        """What setup says of a connected app: ``coming`` (not looked at yet), ``failed`` with one plain sentence, its
+        tile's words (``short``) and what the app or its settings said (``why``, for Copy), or None (they are there, or
+        this engine doesn't add them)."""
         if app_id not in APPS or enabled(self.root, self._environ()):
             return None
         if app_id not in self.looked:
@@ -982,7 +985,8 @@ class WindowTools:
         if self.result.get(app_id) != "error":
             return None
         return {"state": "failed", "said": f"Fire couldn’t add {NAME} to {APPS[app_id].name}’s settings, so only chats "
-                                           "started in Fire can use Fire’s window."}
+                                           "started in Fire can use Fire’s window.",
+                "short": "Only chats started in Fire can control it.", "why": self.errors.get(app_id, "")}
 
     def _reconcile(self) -> dict[str, str]:
         why_not = enabled(self.root, self._environ())
@@ -1056,6 +1060,7 @@ class WindowTools:
                 result[app_id] = "adopted" if adopted else OURS
             except WindowToolsError as exc:
                 self._say(f"error:{app_id}:{exc}", logging.WARNING, "window tools: %s: %s", app.name, exc)
+                self.errors[app_id] = str(exc)
                 result[app_id] = "error"
         for app_id in [a for a in records if a not in wanted]:
             record = records[app_id] if isinstance(records[app_id], dict) else {}

@@ -7,10 +7,11 @@
 //   - the voice controls (the orb, its modes, its settings and mute, their running feedback) and the notes above them
 //     (the mic's state, stop audio) float over the terminal as one piece, as they are. It starts at the terminal's top
 //     right, below its bar, where a terminal's lines rarely reach; the user drags it anywhere in the terminal, with a
-//     mouse or a finger, from any part of it that is not a control. Its place is this device's (localStorage), kept as
+//     mouse or a finger that rests on it first, from any part of it that is not a control. Its place is this device's (localStorage), kept as
 //     a share of the room around it, so it stays in the pane as the pane changes size.
 // Words spoken still go into the agent's PTY as one paste, then Enter, once it is ready (engine terminal_agents.py).
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { FINGER_HOLD, fingerLift, type FingerLift } from '@elmo/ui/finger-hold';
 import { frameLatest } from '@elmo/ui/frame-latest';
 import { keepVoicePlace, placeAt, placeIn, readVoicePlace, VOICE_PLACE_KEY, type Box } from './terminal-voice-place';
 import './terminal-voice.css';
@@ -56,6 +57,7 @@ export function TerminalAgentDock({ view, children }: { view: 'chat' | 'terminal
     // Both parts of the piece are placed in the strip's own box (they are drawn in it), the notes above the controls.
     const draw = () => {
       parts = find();
+      for (const part of [parts?.status, parts?.voice]) for (const [name, value] of Object.entries(FINGER_HOLD)) part?.setAttribute(name, value);
       if (!parts) return;
       const { footer, status, voice } = parts;
       const at = placeIn(room(footer), size(status, voice), place);
@@ -90,7 +92,7 @@ export function TerminalAgentDock({ view, children }: { view: 'chat' | 'terminal
     if (terminal) remounts.observe(terminal, { childList: true });
 
     // The drag: from any part of the piece that is not a control, by mouse or touch.
-    let drag: { id: number; x: number; y: number; left: number; top: number; moved: boolean; target: HTMLElement } | null = null;
+    let drag: { id: number; x: number; y: number; left: number; top: number; moved: boolean; target: HTMLElement; lift: FingerLift } | null = null;
     const moveFrame = frameLatest<{ x: number; y: number }>((point) => {
       if (!drag || !parts) return;
       const { footer, status, voice } = parts;
@@ -108,12 +110,12 @@ export function TerminalAgentDock({ view, children }: { view: 'chat' | 'terminal
       const part = piece(event.target);
       if (!part || !parts) return;
       const at = placeIn(room(parts.footer), size(parts.status, parts.voice), place);
-      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: at.left, top: at.top, moved: false, target: part };
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: at.left, top: at.top, moved: false, target: part, lift: fingerLift(event) };
       try { part.setPointerCapture(event.pointerId); } catch { /* the drag still follows the window's moves */ }
       event.preventDefault();
     };
     const move = (event: PointerEvent) => {
-      if (!drag || event.pointerId !== drag.id) return;
+      if (!drag || event.pointerId !== drag.id || !drag.lift.carries(event)) return;
       if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_SLOP) return;
       if (!drag.moved) root.toggleAttribute('data-dragging', true);
       drag.moved = true;
@@ -123,6 +125,7 @@ export function TerminalAgentDock({ view, children }: { view: 'chat' | 'terminal
       if (!drag || event.pointerId !== drag.id) return;
       moveFrame.flush();
       const moved = drag.moved;
+      drag.lift.end();
       try { drag.target.releasePointerCapture(drag.id); } catch { /* already released */ }
       drag = null;
       root.toggleAttribute('data-dragging', false);
@@ -131,6 +134,7 @@ export function TerminalAgentDock({ view, children }: { view: 'chat' | 'terminal
     const cancel = (event: PointerEvent) => {
       if (!drag || event.pointerId !== drag.id) return;
       moveFrame.cancel();
+      drag.lift.end();
       drag = null;
       root.toggleAttribute('data-dragging', false);
       place = readVoicePlace();

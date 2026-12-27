@@ -1,18 +1,11 @@
+#if DEBUG
 import AVFAudio
 import UIKit
 import WebKit
 
-/// A test build only: does Fire keep hearing with the screen off or another app in front?
-///
-/// Two things have to hold in a web view, and a third keeps it smooth. This turns on all three:
-/// 1. the app may run for sound in the background (Info.plist, UIBackgroundModes `audio`): without it WebKit mutes the
-///    microphone the moment the page is hidden;
-/// 2. the page is told the app keeps its voice in the background (`voice.background`, as the Mac app says): without it
-///    Fire's own page lets go of the microphone and mutes the reply when it is hidden;
-/// 3. the page says its sound is `play-and-record` while the microphone is on: without it WebKit interrupts the page's
-///    audio as Fire leaves the screen, and the page has to start it again.
-///
-/// It never turns the microphone on. It writes a plain log, no words and no sound in it, to Files › On My iPhone › Fire.
+/// The listening test: does Fire keep hearing with the screen off or another app in front? The listening itself is
+/// Listening.swift, and goes on without this. It writes a plain log, no words and no sound in it, into the app's own
+/// Documents. Debug builds only.
 @MainActor
 final class PocketTest: NSObject, WKScriptMessageHandler {
     static let handler = "pocket"
@@ -56,7 +49,7 @@ final class PocketTest: NSObject, WKScriptMessageHandler {
         clock.locale = Locale(identifier: "en_US_POSIX")
         clock.dateFormat = "HH:mm:ss"
         super.init()
-        controller.addUserScript(WKUserScript(source: Self.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        Listening.start(controller, test: Self.watching)
         controller.add(Weak(self), name: Self.handler)
         UIDevice.current.isBatteryMonitoringEnabled = true
         watch()
@@ -214,62 +207,45 @@ final class PocketTest: NSObject, WKScriptMessageHandler {
         }
     }
 
-    /// The page's side. It wraps the calls Fire's page already makes and changes none of their answers.
-    private static let script = """
-        (() => {
-          if (location.protocol !== 'https:' || !navigator.mediaDevices) return;
+    /// The test's own lines in the page's script (Listening.swift): what it notes, and what it counts of the sound, the
+    /// pieces sent and the replies. They look, and change nothing.
+    static let watching = Listening.Test(
+        opens: """
           const say = (word, more) => { try { webkit.messageHandlers.\(handler).postMessage({ word, ...more }); } catch {} };
           const note = (text) => say('note', { text });
-          const live = new Set();
-          let asking = 0, voice = false, told = false, second = 0;
-          let frames = 0, sent = 0, answers = 0, replies = 0, peak = 0;
 
-          // The sound's kind follows the microphone: play-and-record while it is on, the page's own choice when off.
-          // It stays while Fire's voice is on, so a microphone opened again underneath it (new headphones) keeps it.
-          const settle = () => {
-            const on = live.size > 0, kind = on || asking || voice ? 'play-and-record' : 'auto';
-            const sound = navigator.audioSession;
-            if (sound && sound.type !== kind) sound.type = kind;
+        """,
+        counts: """
+        , told = false, second = 0;
+          let frames = 0, sent = 0, answers = 0, replies = 0, peak = 0
+        """,
+        settled: """
             if (on !== told) { told = on; say('mic', { on }); }
-          };
+
+        """,
+        sound: """
           navigator.audioSession?.addEventListener?.('statechange', () => {
             if (told && navigator.audioSession.state) note('the phone\\'s sound is ' + navigator.audioSession.state);
           });
 
-          window.fireShell ??= Object.freeze({
-            version: 1, capabilities: Object.freeze(['voice.background']),
-            send: async (message) => {
-              if (message?.type === 'voice.state') {
+        """,
+        spoken: """
                 if (voice !== !!message.active) note('Fire\\'s voice is ' + (message.active ? 'on' : 'off'));
-                voice = !!message.active;
-                settle();
-              }
-              return { visible: !document.hidden };
-            },
-          });
 
-          const devices = navigator.mediaDevices, ask = devices.getUserMedia.bind(devices);
-          devices.getUserMedia = async (wants) => {
-            if (!wants?.audio) return ask(wants);
-            asking += 1;
-            settle();
+        """,
+        asked: """
             if (document.hidden) note('the page asks for the microphone while hidden: iOS answers when Fire is on the screen');
-            try {
-              const stream = await ask(wants);
-              for (const track of stream.getAudioTracks()) {
-                const stop = track.stop.bind(track), over = () => { live.delete(track); settle(); };
-                track.stop = () => { stop(); over(); };
-                track.addEventListener('ended', () => { note('iOS ended the microphone'); over(); });
+
+        """,
+        ended: """
+        () => { note('iOS ended the microphone'); over(); }
+        """,
+        muted: """
                 track.addEventListener('mute', () => note('iOS muted the microphone'));
                 track.addEventListener('unmute', () => note('iOS gave the microphone back'));
-                live.add(track);
-              }
-              return stream;
-            } finally {
-              asking -= 1;
-              settle();
-            }
-          };
+
+        """,
+        hears: """
 
           const heard = (event) => {
             const samples = event.inputBuffer.getChannelData(0);
@@ -315,6 +291,8 @@ final class PocketTest: NSObject, WKScriptMessageHandler {
             }
             return send.call(this, data);
           };
-        })();
+
         """
+    )
 }
+#endif

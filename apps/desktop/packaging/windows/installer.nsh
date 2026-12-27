@@ -5,7 +5,24 @@
 !include "getProcessInfo.nsh"
 Var pid
 
+; NSIS shows "Please wait while Setup is loading..." while it checks the file, then nothing at all until the installing
+; window is up. The same box stands until then (Banner's, whose words are its own): preInit is the first thing the
+; installer runs, and customCheckAppRunning comes right after the installing window has its words. A silent install (an
+; update) shows neither.
+!ifndef BUILD_UNINSTALLER
+!macro preInit
+  ${IfNot} ${Silent}
+    Banner::show ""
+  ${EndIf}
+!macroend
+!endif
+
 !macro customCheckAppRunning
+  !ifndef BUILD_UNINSTALLER
+    ${IfNot} ${Silent}
+      Banner::destroy
+    ${EndIf}
+  !endif
   !insertmacro IS_POWERSHELL_AVAILABLE
   ${GetProcessInfo} 0 $pid $1 $2 $3 $4
   ${if} $3 != "${APP_EXECUTABLE_FILENAME}"

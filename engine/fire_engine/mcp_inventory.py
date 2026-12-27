@@ -94,7 +94,8 @@ def registries(app: str, workspaces: list[Path], issues: list[str], environment,
         "copilot": [(copilot / "mcp-config.json", ("mcpServers",))],
         "gemini": [(gemini / "settings.json", ("mcpServers",))],
         "pi": [(configured_path(environment, "PI_CODING_AGENT_DIR", home / ".pi/agent") / "mcp.json", ("mcpServers",))],
-        "cursor": [(home / ".cursor/mcp.json", ("mcpServers",))],
+        "cursor": [(configured_path(environment, "GROK_HOME", home / ".grok") / "config.toml", ("mcp_servers",)),
+                   (home / ".cursor/mcp.json", ("mcpServers",))],
     }
     if app == "goose":
         adapter = import_module("connections.goose.goose_mcp")
@@ -148,7 +149,7 @@ def registries(app: str, workspaces: list[Path], issues: list[str], environment,
         "copilot": [(".mcp.json", ("mcpServers",)), (".github/mcp.json", ("mcpServers",))],
         "gemini": [(".gemini/settings.json", ("mcpServers",))],
         "pi": [(".pi/mcp.json", ("mcpServers",))],
-        "cursor": [(".cursor/mcp.json", ("mcpServers",))],
+        "cursor": [(".grok/config.toml", ("mcp_servers",)), (".cursor/mcp.json", ("mcpServers",))],
     }
     for folder in workspaces:
         for name, keys in project_files.get(app, []):

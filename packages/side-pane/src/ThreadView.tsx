@@ -6,6 +6,7 @@ import { ArrowClockwise, ArrowUp, CaretDown, ChatText, MagnifyingGlass } from '@
 import { OrcaTranscriptPane } from '@elmo/transcript/OrcaConversationTranscript';
 import { orcaTranscript } from '@elmo/transcript/orca-transcript';
 import { chatTitleText } from '@elmo/orca-client/chat-title';
+import { pressedByFinger } from '@elmo/ui/finger-focus';
 import { PopupMenu } from '@elmo/ui/PopupMenu';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
 import type { HomeSectionViewProps } from './HomeSections';
@@ -61,6 +62,7 @@ function ThreadComposer({ spec, send, disabled }: {
     inFlight.current = true;
     setBusy(true);
     setFailed(undefined);
+    if (pressedByFinger()) field.current?.focus(); // the press took the cursor: iOS keeps its keyboard only if it is back within the touch
     try {
       await send(draft.trim());
       setDraft(current => current === draft ? '' : current);

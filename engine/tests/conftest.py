@@ -6,6 +6,8 @@ import asyncio
 import copy
 import json
 import os
+import random
+import socket
 import sys
 import tempfile
 from pathlib import Path
@@ -71,6 +73,27 @@ DEV_EDITION = _editions.resolve() == "dev"
 def dev_edition(why: str):
     """Marks a test that checks what only the dev edition has; the public export (alpha) skips it and says why."""
     return pytest.mark.skipif(not DEV_EDITION, reason=f"dev edition only: {why}")
+
+
+_HELD = []
+
+
+def own_port() -> int:
+    """A free port on 127.0.0.1 that no other program is given meanwhile. The system hands its ports out from 32768 (Linux)
+    or 49152 (Mac, Windows) up, one of those again as soon as it is let go, so this one is from below. Its UDP twin stays
+    taken until this run ends: that keeps every other run of the tests off the number, and TCP free for the program."""
+    while True:
+        port = random.SystemRandom().randrange(20000, 32768)
+        mark = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        with socket.socket() as probe:
+            try:
+                mark.bind(("127.0.0.1", port))
+                probe.bind(("127.0.0.1", port))
+            except OSError:
+                mark.close()
+                continue
+        _HELD.append(mark)
+        return port
 
 
 def load_fixture(name: str) -> dict:

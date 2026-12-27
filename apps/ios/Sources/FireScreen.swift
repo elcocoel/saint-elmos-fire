@@ -104,6 +104,7 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
     }
 
     let padEdges: PadEdges?
+    let keys: Keys?
     /// The app's build number (CFBundleVersion), digits only.
     static let build: String = {
         let digits = String(((Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "")
@@ -136,8 +137,10 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
     /// One for each start: a cancelled monitor never speaks again.
     private var path: NWPathMonitor?
     private var backgroundWatch: NSKeyValueObservation?
-    /// A test build only (PocketTest.swift).
-    private var pocket: PocketTest?
+    #if DEBUG
+        /// The listening test (PocketTest.swift).
+        private var pocket: PocketTest?
+    #endif
 
     init(pairing: Pairing, prober: Prober = DoorProber()) {
         self.pairing = pairing
@@ -162,9 +165,11 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         #endif
         if let corner = ScreenCorner.script() { config.userContentController.addUserScript(corner) }
         padEdges = UIDevice.current.userInterfaceIdiom == .pad ? PadEdges(config.userContentController) : nil
+        keys = UIDevice.current.userInterfaceIdiom == .pad ? Keys() : nil
         webView = PageView(frame: .zero, configuration: config)
         box = PageBox(page: webView)
         padEdges?.webView = webView
+        keys?.page = webView
         super.init()
         theme = LaunchTheme(config.userContentController) { [weak self] scheme in
             if self?.pageScheme != scheme { self?.pageScheme = scheme }
@@ -178,13 +183,19 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
             pocketed = !ProcessInfo.processInfo.arguments.contains("-no-pocket")
         #endif
         if pocketed {
-            pocket = PocketTest(config.userContentController) { [weak self] origin in
-                origin.protocol == "https" && self?.ours(host: origin.host, port: origin.port) == true
-            }
+            #if DEBUG
+                pocket = PocketTest(config.userContentController) { [weak self] origin in
+                    origin.protocol == "https" && self?.ours(host: origin.host, port: origin.port) == true
+                }
+            #else
+                Listening.start(config.userContentController)
+            #endif
         }
         webView.navigationDelegate = self
         webView.uiDelegate = self
-        webView.isInspectable = true
+        #if DEBUG
+            webView.isInspectable = true
+        #endif
         webView.allowsBackForwardNavigationGestures = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.scrollView.bounces = false
@@ -381,7 +392,10 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         return .cancel
     }
 
-    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { box.reset() }
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        box.reset()
+        keys?.tell()
+    }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loading = false

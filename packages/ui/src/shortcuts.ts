@@ -1,6 +1,6 @@
 import fire from '../../saint-elmo-contract/world/fire-shortcuts.json';
 import orca from '../../saint-elmo-contract/world/orca-1.4.301/keybindings.json';
-import { keyboardPlatform, type KeyboardPlatform } from './client-platform';
+import { followKeys, keyboardPlatform, keysAtHand, type KeyboardPlatform } from './client-platform';
 
 export type ShortcutPlatform = KeyboardPlatform;
 export type TerminalShortcutPolicy = 'fire-first' | 'terminal-first';
@@ -154,12 +154,19 @@ export function shortcutKeys(chord: string, platform = shortcutPlatform()): stri
     platform === 'darwin' && code === 'Enter' ? '⏎' : keyLabels[code] ?? code.replace(/^(Key|Digit)/, '')];
 }
 
+// What the page shows of a shortcut comes from here or carries `data-key-hint`; both are nothing where there are no keys
+// (client-platform.ts, keysAtHand). The keys themselves work as they are set, there too.
+/** A shortcut's keys as written on the page, or '' where there are none to press. */
+export function keyHint(keys: string): string { return keysAtHand() ? keys : ''; }
+
 export function shortcutLabel(id: string, platform = shortcutPlatform()): string {
+  if (!keysAtHand()) return '';
   const first = effectiveBindings(id, platform)[0];
   return first ? shortcutKeys(first, platform).join(platform === 'darwin' ? '' : '+') : '';
 }
 
 export function ariaShortcut(id: string, platform = shortcutPlatform()): string | undefined {
+  if (!keysAtHand()) return undefined;
   return effectiveBindings(id, platform).map(chord => chord
     .replace('Ctrl+', 'Control+').replace(/(Key|Digit)/g, '')).join(' ') || undefined;
 }
@@ -169,6 +176,10 @@ export function subscribeToShortcuts(fn: () => void) {
   listeners.add(fn);
   return () => { listeners.delete(fn); };
 }
+followKeys(() => {
+  state = { ...state };
+  for (const fn of listeners) fn();
+});
 export function setShortcutRecording(value: boolean) { recording = value; }
 export function isShortcutRecording() { return recording; }
 

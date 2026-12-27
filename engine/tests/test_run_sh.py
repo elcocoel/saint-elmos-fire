@@ -14,17 +14,16 @@ from pathlib import Path
 
 import pytest
 
+from conftest import own_port
+
 RUN_SH = Path(__file__).resolve().parents[2] / "apps" / "fire" / "run.sh"
 
 
 @pytest.fixture
 def ports():
-    """Two ports the system gives: one held open on 127.0.0.1 for the test, as a running server would, and one free."""
-    with socket.create_server(("127.0.0.1", 0)) as held, socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        free = probe.getsockname()[1]
-        probe.close()
-        yield {"busy": held.getsockname()[1], "free": free}
+    """Two ports: one held open on 127.0.0.1 for the test, as a running server would, and one free."""
+    with socket.create_server(("127.0.0.1", 0)) as held:
+        yield {"busy": held.getsockname()[1], "free": own_port()}
 
 
 def run(*args: str, tmp_path: Path) -> subprocess.CompletedProcess:

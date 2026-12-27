@@ -51,6 +51,18 @@ def downloads() -> Downloads:
         return _downloads
 
 
+def close() -> None:
+    """The engine is closing: its queue's work stops with it, and the next start goes on (``Downloads.close``)."""
+    global _downloads, _adopt_timer
+    with _lock:
+        manager, _downloads = _downloads, None
+        if _adopt_timer is not None:
+            _adopt_timer.cancel()
+            _adopt_timer = None
+    if manager is not None:
+        manager.close()
+
+
 def _by_itself() -> bool:
     """Whether the engine's own downloads run at all (``FIRE_BOXES_ADOPT=0``: never, as in the tests)."""
     return os.environ.get("FIRE_BOXES_ADOPT", "1").strip() != "0"

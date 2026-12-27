@@ -107,20 +107,33 @@ class Abort:
         self._event = threading.Event()
         self._lock = threading.Lock()
         self._closers: list[Callable[[], None]] = []
+        self._finished = False
 
     @property
     def aborted(self) -> bool:
         return self._event.is_set()
 
-    def trigger(self) -> None:
-        self._event.set()
+    def finish(self) -> None:
+        """The work is done, and what comes next is said for good (a box's receipt): from here a cancel is too late.
+        Raises Aborted when one came first, so never both."""
         with self._lock:
+            if self._event.is_set():
+                raise Aborted("Aborted")
+            self._finished = True
+
+    def trigger(self) -> bool:
+        """Stops it. False when it was too late: the work had finished."""
+        with self._lock:
+            if self._finished:
+                return False
+            self._event.set()
             closers, self._closers = self._closers, []
         for close in closers:
             try:
                 close()
             except Exception:  # noqa: BLE001 - best effort
                 pass
+        return True
 
     def on_abort(self, close: Callable[[], None]) -> Callable[[], None]:
         with self._lock:

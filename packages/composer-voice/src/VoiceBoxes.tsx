@@ -147,7 +147,7 @@ export function useBoxDownloads(
   }, [fetcher]);
   const cancel = useCallback(async (id: string) => {
     try {
-      await cancelDownload(id, fetcher);
+      if (!await cancelDownload(id, fetcher)) return; // too late: its row stays, and the engine's next word says it is here
     } catch (failed) {
       setErrors((was) => ({ ...was, [id]: pressFailure(failed, FAILURE_COPY.notStopped) }));
       return;
@@ -237,7 +237,7 @@ export function VoiceBoxList({
                 {!row.installed && !row.locked ? (
                   <button
                     type="button"
-                    className="fm-voice-box-download"
+                    className="fm-overlay-control fm-voice-box-download"
                     onClick={() => (going ? onCancel(row.id) : onDownload(row.id))}
                   >
                     {going ? VOICE_BOXES_COPY.cancel : VOICE_BOXES_COPY.download(row.size)}

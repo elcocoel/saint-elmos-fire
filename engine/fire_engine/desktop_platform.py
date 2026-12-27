@@ -212,12 +212,13 @@ def tool_text(data):
 REPLACE_WAIT_S = 1.0
 
 
-def replace(source, target):
+def replace(source, target, *, wait=None):
     """``os.replace``, waiting out another process that holds ``target`` open. Windows refuses to replace a file that a
     reader opened without FILE_SHARE_DELETE (Python's own open, an antivirus or the search indexer looking at a new
-    file) until it closes it, usually within milliseconds: a sharing violation (32) or access denied (5). Elsewhere a
-    reader never stops a replace, and any other error is raised at once."""
-    deadline, pause = time.monotonic() + REPLACE_WAIT_S, 0.01
+    file) until it closes it, usually within milliseconds: a sharing violation (32) or access denied (5). A new folder
+    of thousands of files takes an antivirus longer (``wait``, seconds). Elsewhere a reader never stops a replace, and any
+    other error is raised at once."""
+    deadline, pause = time.monotonic() + (REPLACE_WAIT_S if wait is None else wait), 0.01
     while True:
         try:
             return os.replace(source, target)
@@ -618,6 +619,12 @@ def command_arguments(command):
         windll.kernel32.LocalFree(cast(result, c_void_p))
 
 
+def link_opener():
+    """Linux: the program that opens a link for whoever calls it, where a browser that is already open stays behind the
+    window in front. None on the Mac and Windows: they bring the browser forward whoever opens the link."""
+    return shutil.which("xdg-open") if sys.platform.startswith("linux") else None
+
+
 def opens_files():
     """Whether this machine can open a file with its default app and reveal it in its file manager (open_command):
     the Mac and Windows always, Linux when xdg-open is installed."""
@@ -801,6 +808,22 @@ def _query(*argv):
         return ""
 
 
+def app_format(helper, env=os.environ):
+    """How the desktop app around this engine was installed, by its setup helper's path (FIRE_UV): ``nsis`` on Windows,
+    ``appimage``, ``deb`` or ``rpm`` on Linux; None on the Mac, whose app updates itself, and for anything else."""
+    if sys.platform == "win32":
+        return "nsis"
+    if sys.platform != "linux" or not helper:
+        return None
+    folder = env.get("APPDIR")
+    if env.get("APPIMAGE") and folder and Path(helper).is_relative_to(folder):
+        return "appimage"
+    for kind, query in (("deb", ("dpkg-query", "-S")), ("rpm", ("rpm", "-qf"))):
+        if _query(*query, str(helper)).startswith("fire-desktop"):
+            return kind
+    return None
+
+
 def windows_path():
     import winreg
     paths = []
@@ -813,6 +836,43 @@ def windows_path():
         except OSError:
             pass
     return paths
+
+
+def user_programs():
+    """Where this system keeps programs that are one person's own, each in a folder of its own."""
+    if sys.platform == "win32":
+        return Path(os.environ["LOCALAPPDATA"])
+    return Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
+
+
+def add_to_user_path(folder):
+    """Programs in ``folder`` can be called by name in this person's new windows, after every other one of that name: what
+    they have keeps its place. Windows only: elsewhere a program's own launcher finds what belongs to it."""
+    if sys.platform != "win32":
+        return
+    import ctypes
+    import winreg
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, "Environment", access=winreg.KEY_READ | winreg.KEY_WRITE) as key:
+        try:
+            value, kind = winreg.QueryValueEx(key, "Path")
+        except FileNotFoundError:
+            value, kind = "", winreg.REG_EXPAND_SZ
+        listed = [part for part in value.split(";") if part]
+        if any(os.path.normcase(os.path.expandvars(part).rstrip("\\")) == os.path.normcase(str(folder)) for part in listed):
+            return
+        winreg.SetValueEx(key, "Path", 0, kind, ";".join([*listed, str(folder)]))
+    # The desktop reads its environment again (WM_SETTINGCHANGE to every window), so the next program has it.
+    ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x001A, 0, ctypes.c_wchar_p("Environment"), 0x0002, 5000, None)
+
+
+def unpack_itself(archive, folder, timeout):
+    """A Windows archive that is a program (7-Zip's, as Git for Windows publishes its portable one): its files in
+    ``folder``, without its window."""
+    window = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=subprocess.SW_HIDE)
+    done = subprocess.run(f'"{archive}" -y -o"{folder}"', stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL, startupinfo=window, timeout=timeout)
+    if done.returncode:
+        raise RuntimeError(f"{Path(archive).name} ended with {done.returncode}")
 
 
 def desktop_entry(app):
@@ -889,7 +949,7 @@ def _registered_app(app, system, _period):
         value = _query("/usr/bin/osascript", "-l", "JavaScript", "-e", script)
         if value and Path(value).is_dir():
             return Path(value)
-        names = {"hermes": ("Hermes.app", "Hermes Desktop.app"), "cursor": ("Cursor.app",),
+        names = {"hermes": ("Hermes.app", "Hermes Desktop.app"), "cursor": ("Grok Build.app", "Cursor.app"),
                  "opencode": ("OpenCode.app", "OpenCode Desktop.app"), "goose": ("Goose.app",), "pi": ("Pi Roam.app",)}
         return next((root / name for root in (Path("/Applications"), Path.home() / "Applications")
                      for name in names.get(app, ()) if (root / name).is_dir()), None)
@@ -913,13 +973,14 @@ def _registered_app(app, system, _period):
             if path.is_file():
                 return path
         extras = {"hermes": ("Hermes", "Hermes.exe"), "cursor": ("Cursor", "Cursor.exe"),
-                  "opencode": ("ai.opencode.desktop", "OpenCode.exe"), "goose": ("Goose", "Goose.exe")}
+                  "opencode": ("ai.opencode.desktop", "opencode-desktop.exe", "OpenCode.exe"), "goose": ("Goose", "Goose.exe")}
         if app in extras:
-            folder, exe = extras[app]
+            folder, *programs = extras[app]  # OpenCode's app changed its program's name
             roots = (local / "Programs", Path(os.getenv("ProgramFiles", r"C:\Program Files")))
             for root in roots:
-                if (path := root / folder / exe).is_file():
-                    return path
+                for exe in programs:
+                    if (path := root / folder / exe).is_file():
+                        return path
         names = {"hermes": "NousResearch.Hermes", "cursor": "Cursor", "opencode": "OpenCode",
                  "claude": "Claude", "orca": "Orca", "codex": "OpenAI.Codex", "chatgpt": "OpenAI.ChatGPT-Desktop"}
         if app in names and (package := store_package(names[app])):
@@ -1238,11 +1299,10 @@ async def pick_folder(start, prompt, timeout):
     when ``timeout`` seconds pass). PickerFailed says why no window opened."""
     refuse_opening("a folder picker")
     if sys.platform != "darwin":
-        chosen = await folder_dialog(start)
-        # Linux's windows answer the folder they opened in when OK is pressed with nothing chosen.
+        chosen = await folder_dialog(start, prompt)
+        # These windows answer the folder they opened in when OK is pressed with nothing chosen.
         home = os.path.realpath(Path.home())
-        if (sys.platform != "win32" and chosen and os.path.realpath(chosen) == home
-                and os.path.realpath(start or home) == home):
+        if chosen and os.path.realpath(chosen) == home and os.path.realpath(start or home) == home:
             raise PickerFailed(HOME_NOT_PICKED)
         return chosen
     import asyncio
@@ -1300,29 +1360,38 @@ _NO_WINDOW = re.compile(r"(?i)(cannot|can't|could not|unable to|failed to) (open
                         r"|error while loading shared libraries|symbol lookup error|no such schema|core dumped")
 
 
-async def folder_dialog(start):
+#: Fire's name to the desktop (desktop-integration.cjs APP_ID): a window that carries it has Fire's icon in the taskbar or dock.
+APP_ID = "com.elementarycomplexity.fire"
+
+
+def named(program):
+    """The start of a command that runs a program under Fire's name. The engine's event loop (uvloop) starts every program
+    under its own path, whatever name it is given."""
+    return [sys.executable, "-I", "-S", "-c", "import os, sys; os.execv(sys.argv[1], sys.argv[2:])", program, APP_ID]
+
+
+async def folder_dialog(start, title):
     """Windows and Linux: the folder chosen, or None when cancelled. PickerFailed, in plain words, when no window opened:
     Linux tries the desktop's dialog program, then its portal, and only then says so."""
     import asyncio
     import shutil
     refuse_opening("a folder picker")
     start = str(start or Path.home())
+    where = {}
     if os.name == "nt":
-        script = ("Add-Type -AssemblyName System.Windows.Forms;"
-                  "$p=New-Object Windows.Forms.FolderBrowserDialog;$p.SelectedPath=$env:MINI_PICK_START;"
-                  "if ($p.ShowDialog() -eq 'OK') {[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
-                  "[Console]::WriteLine($p.SelectedPath)}")
-        commands = [["powershell.exe","-NoProfile","-STA","-NonInteractive","-Command",script]]
+        commands = [[sys.executable, "-m", "fire_engine.desktop_folder_window", start, title, APP_ID]]
     else:
         # zenity opens in the parent of a folder it is given, with that folder selected. Given a name that isn't there, it
         # opens in the folder itself with nothing selected.
-        commands = [command for command in (
-            ["zenity","--file-selection","--directory","--filename",os.path.join(start, f"new-{os.urandom(8).hex()}")],
-            ["kdialog","--getexistingdirectory",start]) if shutil.which(command[0])]
+        # GTK names a program's window after the name it is started by, and lists the folder the program stands in beside
+        # the user's own: Fire's own name, never the engine's folder.
+        where = {"cwd": start if os.path.isdir(start) else str(Path.home())}
+        commands = [[*named(shutil.which(command[0])), *command[1:]] if command[0] == "zenity" else command for command in (
+            ["zenity","--file-selection","--directory","--title",title,"--filename",os.path.join(start, f"new-{os.urandom(8).hex()}")],
+            ["kdialog","--title",title,"--getexistingdirectory",start]) if shutil.which(command[0])]
     for command in commands:
         try:
-            child = await asyncio.create_subprocess_exec(*command, env={**os.environ,"MINI_PICK_START":start},
-                                                         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            child = await asyncio.create_subprocess_exec(*command, **where, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
         except OSError:
             continue
         try:
@@ -1339,4 +1408,4 @@ async def folder_dialog(start):
     if os.name == "nt":
         raise PickerFailed(NO_PICKER)
     from fire_engine.desktop_portal import pick_folder
-    return await pick_folder(start)
+    return await pick_folder(start, title)

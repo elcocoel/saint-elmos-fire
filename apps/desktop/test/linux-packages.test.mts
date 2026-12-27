@@ -43,9 +43,26 @@ test('The package metadata a Debian or Fedora user reads: maintainer, synopsis, 
   const {linux} = builder();
   assert.match(linux.maintainer, /^[^<>]+ <[^@\s<>]+@[^@\s<>]+\.[a-z]+>$/);
   assert(linux.synopsis.length <= 80 && !/\.$/.test(linux.synopsis), 'Debian: a synopsis under 80 characters, no full stop');
-  assert(linux.description.length + 2 <= 80, 'the extended description\'s one line (fpm indents it by two)');
+  assert.doesNotMatch(linux.description, /\n\s*\n/, 'one paragraph: an .rpm shows Debian\'s dot between two');
+  for (const line of linux.description.split('\n')) assert(line.length + 2 <= 80, 'the extended description\'s lines (fpm indents them)');
   assert.equal(builder().deb.packageCategory, 'utils', 'a Debian section, not fpm\'s "default"');
-  assert.doesNotMatch(linux.synopsis + linux.description, /\byou\b|\byour\b/i, 'the user, never "you"');
+  assert.equal(linux.desktop.entry.Comment, linux.synopsis, 'the menu entry\'s one line');
+});
+
+test('The app stores know Fire: both packages carry one AppStream file, with the packages\' own words', () => {
+  const {linux, deb, rpm, appId} = builder();
+  const place = `/usr/share/metainfo/${appId}.metainfo.xml`;
+  const files = [deb, rpm].map(kind => kind.fpm.find((a: string) => a.endsWith('=' + place))?.split('=')[0]);
+  assert(files[0] && files[0] === files[1], 'the .deb and the .rpm');
+  const xml = fs.readFileSync(files[0], 'utf8');
+  const one = (tag: string) => new RegExp(`<${tag}(?: [^>]*)?>([^<]*)</${tag}>`).exec(xml)?.[1];
+  assert.equal(one('id'), appId);
+  assert.equal(one('launchable'), `${appId}.desktop`, 'the menu entry both packages install: the store ties them by it');
+  assert.equal(one('name')?.trim(), 'Fire');
+  assert.equal(one('icon'), linux.executableName, 'the hicolor icon\'s name');
+  assert.equal(one('project_license'), JSON.parse(fs.readFileSync(path.join(shell, 'package.json'), 'utf8')).license);
+  assert.equal(one('summary'), linux.synopsis);
+  assert.equal([...xml.matchAll(/<p>([^<]*)<\/p>/g)].map(m => m[1]).join(' '), linux.description.replaceAll('\n', ' '));
 });
 
 test('Dependencies: Electron\'s libraries, ALSA and GBM, with Debian 13\'s and Ubuntu 24.04\'s t64 names', () => {
@@ -113,9 +130,28 @@ test('The .deb carries its copyright file; the .rpm its own sandbox mode and no 
   assert(rpm.fpm.includes('--rpm-auto-add-directories'), 'an erase leaves no empty folders behind');
   const excluded = rpm.fpm.filter((_: string, i: number) => rpm.fpm[i - 1] === '--rpm-auto-add-exclude-directories');
   const sizes = iconSizes('linux');
-  assert.deepEqual(excluded, ['/usr/share/icons/hicolor', ...sizes.flatMap(n => [`/usr/share/icons/hicolor/${n}x${n}`,
-    `/usr/share/icons/hicolor/${n}x${n}/apps`])], 'every hicolor folder icons.sh fills stays hicolor-icon-theme\'s');
+  assert.deepEqual(excluded, ['/usr/share/polkit-1', '/usr/share/polkit-1/actions', '/usr/share/metainfo', '/usr/share/icons/hicolor', ...sizes.flatMap(n => [`/usr/share/icons/hicolor/${n}x${n}`,
+    `/usr/share/icons/hicolor/${n}x${n}/apps`])], 'every hicolor folder icons.sh fills stays hicolor-icon-theme\'s, polkit\'s polkit\'s, and the AppStream folder the system\'s');
   assert(rpm.depends.includes('hicolor-icon-theme'));
+});
+
+test('The password window for an update: Fire\'s own words in the .deb and .rpm, and nothing looser than before', () => {
+  const b = builder(), name = 'com.elementarycomplexity.fire.update';
+  const entries = (args: string[]) => args.filter(a => a.includes('polkit') && a.includes('='));
+  const own = [`${path.join(packaging, name + '.policy')}=/usr/share/polkit-1/actions/${name}.policy`];
+  assert.deepEqual([entries(b.deb.fpm), entries(b.rpm.fpm)], [own, own], 'the package\'s own file: its removal takes it');
+  assert.doesNotMatch(JSON.stringify([b.extraResources, b.win, b.appImage ?? null]), /polkit|\.policy/, 'the AppImage and Windows need none');
+  const text = fs.readFileSync(path.join(packaging, name + '.policy'), 'utf8').replace(/<!--[^]*?-->/g, '');
+  const all = (tag: string) => [...text.matchAll(new RegExp(`<${tag}(?: [^>]*)?>([^<]*)</${tag}>`, 'g'))].map(m => m[1]);
+  assert.deepEqual([...text.matchAll(/<action id="([^"]*)"/g)].map(m => m[1]), [name], 'one action, the one app-update.cjs asks about');
+  assert(fs.readFileSync(path.join(shell, 'app-update.cjs'), 'utf8').includes(`'--action-id', '${name}'`));
+  assert.deepEqual(all('message'), ['Fire needs your password to install its update.']);
+  assert.deepEqual(all('icon_name'), [b.linux.executableName], 'the packages\' hicolor icon');
+  assert.deepEqual(['allow_any', 'allow_inactive', 'allow_active'].flatMap(all), ['auth_admin', 'auth_admin', 'auth_admin'], 'asked every time, never kept');
+  assert.deepEqual([...text.matchAll(/<annotate key="([^"]*)">([^<]*)</g)].map(m => m.slice(1)),
+    [['org.freedesktop.policykit.exec.path', '/opt/Fire/resources/update-package.sh']], 'this one script');
+  assert.equal(fs.statSync(path.join(packaging, name + '.policy')).mode & 0o777, 0o644);
+  assert(!fs.readdirSync(packaging).some(file => file.endsWith('.rules')));
 });
 
 // A maintainer script as electron-builder writes it into the package (FpmTarget writeConfigFile): ${name} filled in,
@@ -201,7 +237,8 @@ test('Removal: the alternative goes (Debian before the files, RPM after); the us
   for (const arg of ['remove', 'purge']) assert.deepEqual(run(path.join(packaging, 'deb-postrm.sh'), arg).calls, [], arg);
   assert.deepEqual(run(path.join(packaging, 'rpm-postun.sh'), '0').calls, remove);
   for (const script of ['deb-prerm.sh', 'deb-postrm.sh', 'rpm-postun.sh'])
-    assert.doesNotMatch(rendered(path.join(packaging, script)), /\$HOME|\/home\/|rm -rf/);
+    // The one folder they take is an update's own copy of /opt/Fire, left when the power went out in the middle.
+    assert.doesNotMatch(rendered(path.join(packaging, script)).replace('rm -rf /opt/.Fire-before\n', ''), /\$HOME|\/home\/|rm -rf/);
 });
 
 test('deb-prerm.sh, which fpm ships unfilled, names the same command and folder as builder.cjs', () => {

@@ -52,6 +52,7 @@ tools/check-boundary.mjs
 tools/check-generic.mjs
 tools/check-settings.mjs
 tools/check-spacing.mjs
+tools/check-squeeze.mjs
 tools/check-waste.mjs
 tools/check.sh
 tools/engine_env.py
@@ -61,6 +62,9 @@ tools/scratch-orca.sh
 tools/settings-allowlist.json
 tools/spacing-allowlist.json
 tools/spacing-guarded.json
+tools/squeeze-known.json
+tools/squeeze-watch.mjs
+tools/squeeze.mjs
 tools/surface.mjs
 tools/test-browser.mjs
 tools/waste-allowlist.json

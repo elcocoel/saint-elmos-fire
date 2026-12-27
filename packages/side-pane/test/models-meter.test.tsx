@@ -2,6 +2,7 @@
 // the machine bar, the rows by source with the longest idle first, the idle line, Unload in one press and Quit
 // behind its own confirm, the idle policy and pins. A made-up machine: 128 GB, Fire with a voice and its ears, one oMLX model, one big process.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { register } from 'node:module';
 import React from 'react';
@@ -208,4 +209,19 @@ test('Unload on a model still loading: the row says it unloads after the load; a
   await act(async () => { r.update(panel(view({ state: 'loaded' }))); });
   assert.match(text(rowOf()), /oMLX isn't running\./);
   assert.deepEqual(unloads, ['omlx:8011:big', 'omlx:8011:big']);
+});
+
+test('an iPhone’s or iPad’s own message box makes way for the open panel: it is drawn in the body, and looks the same there', () => {
+  // The app's box lies over the page just above the strip and looks for something over it when the body's children
+  // change (native-box/AppBox.tsx). Inside the strip the panel's lower half stood under the box (iPad, 27 December).
+  const meter = fs.readFileSync(new URL('../src/ModelsMeter.tsx', import.meta.url), 'utf8');
+  assert.match(meter, /anchor \? createPortal\(panel, document\.body\) : panel/, 'drawn in the body, where the box looks');
+  assert.match(meter, /useDismiss\(open, close, \[root, PANEL\]\)/, 'a press in the panel is not a press outside');
+  const css = fs.readFileSync(new URL('../src/models.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(css, /^\.fm-models \[/m, 'no colour of the panel’s hangs on the strip it opened from');
+  assert.equal((css.match(/^:is\(\.fm-models, \.fm-models-panel\) \[data-(tone|seg)=/gm) ?? []).length, 12, 'the tones and the bar’s segments, in the chip and the panel');
+  const own = /\.fm-models-panel \{[^}]*\}/.exec(css)![0];
+  for (const kept of ['font: var(--type-caption);', 'white-space: normal;', 'user-select: text;', 'color: var(--type-item-tone);']) {
+    assert.ok(own.includes(kept), `what the strip would have handed down, the panel says itself: ${kept}`);
+  }
 });

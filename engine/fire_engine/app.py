@@ -37,6 +37,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 
+from fire_engine.homes.chat import NoAnswerYet
 from fire_engine.homes.client import HomeWriteRefused, agent_request
 from fire_engine.lane import (
     ANOTHER_CHAT,
@@ -1216,6 +1217,8 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=403)
         except ChatNotFound as exc:
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=404)
+        except NoAnswerYet as exc:  # the page asks again
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=504)
         except (OrcaUnavailable, OrcaCallError) as exc:
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=503)
         # Audio replay R2: an unheard reply is spoken when its chat is selected with the voice session

@@ -1,7 +1,6 @@
-"""Cursor's own MCP servers: ``~/.cursor/mcp.json``, which its app and its command-line tool both read.
-
-``cursor-agent mcp`` lists, enables and signs in to servers and has no word to add one (2026.12.23); its documentation says
-to write this file. CURSOR_CONFIG_DIR doesn't move it."""
+"""Grok Build's MCP servers in ``~/.cursor/mcp.json``. It reads this file beside the servers in its own config.toml (unless
+``[compat.cursor] mcps`` is off), and so does cursor-agent, the program it was before, which has no other: an entry here
+serves both. CURSOR_CONFIG_DIR and GROK_HOME don't move it."""
 from __future__ import annotations
 
 import json
@@ -11,9 +10,9 @@ from connections.hermes import hermes_mcp
 from connections.opencode import mcp as opencode_mcp
 from fire_engine.settings_files import Document
 
-LABEL = "Cursor"
-CONFIRMATION = "This changes Cursor's user MCP configuration."
-UNSUPPORTED = "Cursor needs a server setup without credentials or app-specific settings."
+LABEL = "Grok Build"
+CONFIRMATION = "This changes Grok Build's user MCP configuration."
+UNSUPPORTED = "Grok Build needs a server setup without credentials or app-specific settings."
 
 
 def file(env) -> Path:
@@ -21,7 +20,7 @@ def file(env) -> Path:
 
 
 def folder(env) -> Path:
-    """Where the command-line tool keeps its own settings (cli-config.json); its MCP file stays in the home folder."""
+    """Where cursor-agent keeps its own settings (cli-config.json); its MCP file stays in the home folder."""
     home = Path(env.get("HOME") or env.get("USERPROFILE") or Path.home())
     if own := (env.get("CURSOR_CONFIG_DIR") or "").strip():
         return Path(own).expanduser()
@@ -39,7 +38,7 @@ def _document(text: str) -> Document:
 def servers(text: str, *, everything=False) -> dict:
     found = _document(text).root.value.get("mcpServers", {})
     if not isinstance(found, dict):
-        raise ValueError("Cursor’s server settings are unreadable.")
+        raise ValueError("Grok Build’s server settings are unreadable.")
     return found if everything else {name: server for name, server in found.items() if isinstance(server, dict)}
 
 
@@ -54,7 +53,7 @@ def source_supported(raw: dict) -> bool:
 
 def native_config(name, portable) -> dict | None:
     config = hermes_mcp.native_config(name, portable)
-    # Cursor's file has no list of a server's tools, and it reads ${...} as a variable.
+    # This file has no list of a server's tools, and it reads ${...} as a variable.
     if config is None or "tools" in config or "${" in json.dumps(config):
         return None
     return config

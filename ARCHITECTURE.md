@@ -6,8 +6,8 @@ Fire is one local engine and the pages it serves. Everything below runs on the u
  agent apps on this machine               Fire's engine (Python, 127.0.0.1)              what the user sees
  ─────────────────────────               ──────────────────────────────────             ──────────────────
  Orca, Claude Code, Codex,  ◄─ bridge ─►  connections, chats, voice, first run  ◄─ HTTP,  Fire's page (React)
- Copilot, Gemini CLI, Goose, Hermes,      voice boxes, the window tool, doors      SSE,      in a native shell:
- OpenCode, Pi, ACP agents                                                           WS ─►     Mac, Windows, Linux,
+ Copilot, Gemini CLI, Goose, Grok         voice boxes, the window tool, doors      SSE,      in a native shell:
+ Build, Hermes, OpenCode, Pi, ACP agents                                            WS ─►     Mac, Windows, Linux,
                                                                                               iPhone and iPad
 ```
 

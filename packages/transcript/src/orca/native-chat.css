@@ -227,13 +227,16 @@
   background: transparent;
   color: var(--text-tertiary);
   cursor: pointer;
-  opacity: 0;
+  /* unseen until the pointer is over its row. For a finger it waits where a tap on the row still clicks
+     (@elmo/ui/finger-hover.css): at nothing, the first tap on a model or an effort only showed the pin. */
+  opacity: var(--unseen-opacity, 0);
+  pointer-events: var(--unseen-events, auto);
 }
 .fm-model-pin svg { width: var(--icon-menu); height: var(--icon-menu); }
 .fm-model-row:hover .fm-model-pin,
 .fm-option-row:hover .fm-model-pin,
 .fm-model-pin:focus-visible,
-.fm-model-pin[aria-pressed='true'] { opacity: 1; }
+.fm-model-pin[aria-pressed='true'] { opacity: 1; pointer-events: auto; }
 .fm-model-pin[aria-pressed='true'] { color: var(--text-secondary); cursor: default; }
 .fm-model-pin:hover:not(:disabled):not([aria-pressed='true']) { background: var(--overlay-item-hover); color: var(--text-primary); }
 .fm-model-pin:disabled { opacity: var(--opacity-disabled); cursor: progress; }
@@ -299,7 +302,7 @@
 /* The model popover's layout (approved 20 Dec): a 32px row rhythm for the rail's tabs, the search and the rows; the
    list nine rows high, scrolling inside itself, and the switcher's body as tall whichever agent it shows; the check slot
    leads each row, a long name wraps; the current model's row tinted, its own settings after its name as compact selects
-   (OptionSelect), wrapping under the name on a narrow window. */
+   (OptionSelect), under the name where they don't fit beside it whole. */
 .fm-popover--model { overflow: auto; }
 .fm-popover--model .fm-agent-rail { gap: var(--space-1); padding: 0 var(--space-2) 0 0; }
 .fm-popover--model .fm-agent-rail-tab { width: var(--space-8); height: var(--space-8); }
@@ -327,6 +330,11 @@
 .fm-popover--model .fm-model-row[data-current] { padding-right: var(--space-1); background: var(--overlay-item-hover); }
 .fm-popover--model .fm-model-row[data-current] .fm-model-item { min-height: var(--space-8); font-weight: var(--font-weight-semibold); }
 .fm-model-controls { display: flex; flex: none; align-items: center; gap: var(--space-1); }
+/* In little room the settings go below the name: a name keeps its own width before
+   anything stands beside it, and the pin keeps its column at the row's end. */
+.fm-popover--model .fm-model-row[data-current] { flex-wrap: wrap; justify-content: flex-end; }
+.fm-popover--model .fm-model-row[data-current] .fm-model-item { flex: 1 1 max-content; }
+.fm-popover--model .fm-model-row .fm-model-controls { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; min-height: var(--space-8); max-width: calc(100% - var(--space-8)); padding-block: calc(var(--space-1) / 2); }
 .fm-option-row.fm-model-controls { justify-content: flex-end; }
 .fm-model-option {
   position: relative;

@@ -22,6 +22,8 @@ CHAT_KINDS = {"chat", "chatOptions", "providerConversation", "turn", "item", "re
               "childWork", "terminal", "profile", "plugin"}
 INVENTORY_KINDS = {"project", "workspace", "account", "usagePool", "appSettings", "plugin"}
 MIRROR = "x-saint-elmo/world"
+#: How long a page's rows may take: longer than a bridge waits for its own app (Hermes', 15 seconds), so its answer is heard.
+INVENTORY_S = 20
 CHAT_TYPES = {"active": "running", "complete": "completed", "cancelled": "interrupted", "error": "completed"}
 
 
@@ -351,7 +353,7 @@ async def snapshot(app, homes, kinds, chat, at, agent, failed, *, workspace=None
                                                                  **({"gallery": gallery} if gallery and "capabilityListing" in inventory else {}),
                                                                  **({"workspace": workspace} if workspace else {}),
                                                                  **({"probeMcp": True} if probe else {})},
-                                                                **({"timeout_s": 30} if "capabilityListing" in inventory else {}))
+                                                                timeout_s=30 if "capabilityListing" in inventory else INVENTORY_S)
                 source = {"via": "x-saint-elmo", "name": MIRROR, "at": at}
                 for record in result.get("rows", []):
                     kind, ident = record.get("kind"), record.get("id")

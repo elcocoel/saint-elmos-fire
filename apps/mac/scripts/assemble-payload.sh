@@ -11,6 +11,11 @@ for entry in "$deps"/@elmo/*; do
     ln -s "$(readlink "$entry")" "$src/node_modules/@elmo/${entry##*/}"
 done
 (cd "$src/apps/fire" && NODE_OPTIONS=--max-old-space-size=2048 "$src/node_modules/.bin/vite" build --outDir "$dest/web") >&2
+# The release's number, from stage.sh: in the page's folder, so a release that changes only the page stays one.
+if [[ -n "${FIRE_RELEASE:-}" ]]; then
+    [[ "$FIRE_RELEASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "FIRE_RELEASE is not a release number: $FIRE_RELEASE" >&2; exit 1; }
+    printf '{"release":"%s"}\n' "$FIRE_RELEASE" > "$dest/web/release.json"
+fi
 cp -R "$src/engine" "$dest/"
 cp -R "$src/packages/saint-elmo-contract" "$dest/packages/"
 cp "$src/THIRD-PARTY-NOTICES.md" "$dest/"

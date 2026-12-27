@@ -372,7 +372,8 @@ final class EngineHost {
         #else
         let chip = "x86_64"
         #endif
-        let about = "Fire \(ShellContract.version) with \(version.isEmpty ? "no payload" : version), macOS \(system.majorVersion).\(system.minorVersion).\(system.patchVersion), \(chip)"
+        let release = payloadStore.release(of: version).map { "release \($0) (\(version))" } ?? version
+        let about = "Fire \(ShellContract.version) with \(version.isEmpty ? "no payload" : release), macOS \(system.majorVersion).\(system.minorVersion).\(system.patchVersion), \(chip)"
         return line + "\n\n" + LaunchLine.clean([rawError, last, about].filter { !$0.isEmpty }.joined(separator: "\n"))
     }
 

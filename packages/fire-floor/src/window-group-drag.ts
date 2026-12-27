@@ -2,9 +2,11 @@
 // strip fills with the accent. A press on a strip selects its group; dragged past a few
 // pixels, the group under the pointer shows where it would land, the half on the side nearest the pointer, as Orca's
 // pane edge drop shows a tab's (TabGroupDropOverlay); released there, the group moves (window-groups.ts moveGroup).
+// A finger rests on the strip first, as on a tab (@elmo/ui/finger-hold); a swipe scrolls the groups.
 // A press anywhere else, or Escape, lets the selection go. Orca has no move for its groups inside one window: its groups
 // are the system's windows, moved by their title bars; this is that, inside Fire's one window.
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { fingerLift, type FingerLift } from '@elmo/ui/finger-hold';
 import { useFrameLatest } from '@elmo/ui/frame-latest';
 
 export type GroupSide = 'left' | 'right' | 'up' | 'down';
@@ -21,7 +23,7 @@ export function nearestSide(box: { left: number; top: number; width: number; hei
   return sides.reduce((best, next) => (next[1] < best[1] ? next : best))[0];
 }
 
-type Press = { key: string; pointerId: number; x: number; y: number; moving: boolean;
+type Press = { key: string; pointerId: number; x: number; y: number; moving: boolean; lift: FingerLift;
   boxes: { key: string; box: DOMRect }[] };
 
 export function useGroupDrag(onMove: (key: string, beside: string, side: GroupSide) => void) {
@@ -49,13 +51,14 @@ export function useGroupDrag(onMove: (key: string, beside: string, side: GroupSi
     // The groups' boxes, read once per press: nothing moves under a drag but the indicator.
     const boxes = [...(groups?.querySelectorAll<HTMLElement>('[data-window-group]') ?? [])]
       .map((el) => ({ key: el.dataset.windowGroup!, box: el.getBoundingClientRect() }));
-    press.current = { key, pointerId: event.pointerId, x: event.clientX, y: event.clientY, moving: false, boxes };
+    press.current = { key, pointerId: event.pointerId, x: event.clientX, y: event.clientY, moving: false, boxes, lift: fingerLift(event.nativeEvent) };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }, []);
 
   const onPointerMove = useCallback((event: ReactPointerEvent<HTMLElement>) => {
     const p = press.current;
     if (!p || p.pointerId !== event.pointerId) return;
+    if (!p.lift.carries(event)) return;
     if (!p.moving && Math.hypot(event.clientX - p.x, event.clientY - p.y) < DRAG_START) return;
     p.moving = true;
     const over = p.boxes.find(({ box }) => event.clientX >= box.left && event.clientX < box.right && event.clientY >= box.top && event.clientY < box.bottom);
@@ -67,6 +70,7 @@ export function useGroupDrag(onMove: (key: string, beside: string, side: GroupSi
     const p = press.current;
     if (!p || p.pointerId !== event.pointerId) return;
     press.current = null;
+    p.lift.end();
     dropFrame.cancel();
     setDrop(null);
     if (!commit || !p.moving) return;

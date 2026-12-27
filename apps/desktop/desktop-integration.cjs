@@ -36,4 +36,15 @@ function scrollbarSwitches() {
   return [['enable-features', 'OverlayScrollbar']];
 }
 
-module.exports = {APP_ID, NAME, windowIcon, trayIcon, linuxSwitches, scrollbarSwitches};
+/** The folder the app stands in, so that a window for opening or saving a file starts there until the user has picked
+ *  another folder in it: Documents, as in the system's own apps, or the home folder where there is none. Windows' start
+ *  menu opens Fire inside its own program folder, and there such a window showed Fire's own files. Every one of them
+ *  reads it: the page's file fields, its downloads, and the shell's own (main.cjs). */
+function startFolder(app, enter = folder => process.chdir(folder)) {
+  for (const place of ['documents', 'home']) {
+    try { enter(app.getPath(place)); return place; } catch {} // not there, or not the user's to open
+  }
+  return null;
+}
+
+module.exports = {APP_ID, NAME, windowIcon, trayIcon, linuxSwitches, scrollbarSwitches, startFolder};

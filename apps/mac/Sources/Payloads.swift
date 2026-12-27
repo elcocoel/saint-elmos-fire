@@ -67,6 +67,16 @@ struct PayloadStore {
         return name
     }
 
+    /// The release the running payload came out in (0.2.109, the number on the download page), or nil when its build was
+    /// given none. The release tooling writes it beside the page (apps/mac/scripts/assemble-payload.sh).
+    var release: String? { version(of: "current").flatMap(release(of:)) }
+    func release(of name: String) -> String? {
+        guard let data = try? Data(contentsOf: root.appendingPathComponent(name).appendingPathComponent("web/release.json")),
+              let number = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["release"] as? String,
+              number.range(of: #"^[0-9]+\.[0-9]+\.[0-9]+$"#, options: .regularExpression) != nil else { return nil }
+        return number
+    }
+
     /// The signed sequence of the version a link names, verified again.
     func sequence(of link: String) -> Int? {
         guard let name = version(of: link), let release = try? manifest(at: root.appendingPathComponent(name)),

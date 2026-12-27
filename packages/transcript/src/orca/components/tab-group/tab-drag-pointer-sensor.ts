@@ -5,7 +5,10 @@
 //      hold (TAB_DRAG_TOUCH_HOLD_MS, within TAB_DRAG_TOUCH_TOLERANCE_PX), so a swipe that starts on one still scrolls
 //      the rail or the strip; the mouse and the pen keep Orca's 12 px distance. Once a drag is under way, the
 //      gesture's touch moves are kept from the browser (no pan, so no pointercancel), and a non-passive touchmove
-//      listener stays on the window while a drag layer is mounted (the static setup), which iOS needs for that.
+//      listener stays on the window while a drag layer is mounted (the static setup), which iOS needs for that. The
+//      same code lifts everything else a finger drags (@elmo/ui/finger-hold). The window's focus ends no finger's drag.
+//   2. A drag is its own pointer's: another pointer's move, up or cancel is not this drag's. iOS says "pointerup" for
+//      a second finger the moment it lands, which dropped the tab where it was.
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import type {
   Activators,
@@ -15,6 +18,7 @@ import type {
   SensorInstance,
   SensorProps
 } from '@dnd-kit/core'
+import { HOLD_SLOP_PX, LIFT_MS, ownFinger, readyForFingers } from '@elmo/ui/finger-hold'
 import { recordTabDragPointer } from './tab-drag-pointer'
 
 type PointerCoordinates = { x: number; y: number }
@@ -22,10 +26,9 @@ type PointerCoordinates = { x: number; y: number }
 const DEFAULT_COORDINATES: PointerCoordinates = { x: 0, y: 0 }
 const TAB_DRAG_EARLY_MOVE_CONFIRMATION_MS = 50
 const TAB_DRAG_CONFIRMED_DISTANCE_SAMPLE_COUNT = 2
-/** Fire, touch: the hold that lifts a tab or a row (iPadOS lifts its own tabs and list rows on a hold too). */
-export const TAB_DRAG_TOUCH_HOLD_MS = 250
-/** Fire, touch: how far a finger may wander during the hold; further, and the gesture is the browser's (a scroll). */
-export const TAB_DRAG_TOUCH_TOLERANCE_PX = 8
+/** Fire, touch: the hold that lifts a tab or a row, and how far a finger may wander in it: everything's (finger-hold). */
+export const TAB_DRAG_TOUCH_HOLD_MS = LIFT_MS
+export const TAB_DRAG_TOUCH_TOLERANCE_PX = HOLD_SLOP_PX
 
 /** Fire: the activation for this gesture. A touch holds; the mouse and the pen keep the host's constraint. */
 export function tabDragActivationFor(
@@ -160,11 +163,8 @@ export class TabDragPointerSensor implements SensorInstance {
     }
   ]
 
-  // Fire: iOS honours preventDefault in a touchmove listener added mid-gesture only while some non-passive
-  // touchmove listener was already on the window when the touch began (dnd-kit's TouchSensor does the same).
   static setup(): () => void {
-    window.addEventListener('touchmove', noop, { capture: false, passive: false })
-    return () => window.removeEventListener('touchmove', noop)
+    return readyForFingers()
   }
 
   autoScrollEnabled = true
@@ -180,6 +180,7 @@ export class TabDragPointerSensor implements SensorInstance {
   private readonly pointerListeners = new ListenerBag()
   private readonly windowListeners = new ListenerBag()
   private overThresholdSampleCount = 0
+  private releaseFinger: (() => void) | null = null
   private timeoutId: number | null = null
 
   constructor(props: SensorProps<PointerSensorOptions>) {
@@ -198,7 +199,6 @@ export class TabDragPointerSensor implements SensorInstance {
     this.handleEnd = this.handleEnd.bind(this)
     this.handleCancel = this.handleCancel.bind(this)
     this.handleKeydown = this.handleKeydown.bind(this)
-    this.handleTouchMove = this.handleTouchMove.bind(this)
     this.removeTextSelection = this.removeTextSelection.bind(this)
     this.attach()
   }
@@ -209,7 +209,6 @@ export class TabDragPointerSensor implements SensorInstance {
     const activationConstraint = this.activationConstraint
 
     this.pointerListeners.add(this.document, 'pointermove', this.handleMove, { passive: false })
-    this.pointerListeners.add(this.document, 'touchmove', this.handleTouchMove, { passive: false })
     this.pointerListeners.add(this.document, 'pointerup', this.handleEnd)
     this.pointerListeners.add(this.document, 'pointercancel', this.handleCancel)
     this.windowListeners.add(win, 'resize', this.handleCancel)
@@ -217,7 +216,11 @@ export class TabDragPointerSensor implements SensorInstance {
     this.windowListeners.add(win, 'visibilitychange', this.handleCancel)
     this.windowListeners.add(win, 'contextmenu', preventDefault)
     this.windowListeners.add(win, 'blur', this.handleCancel)
-    this.windowListeners.add(win, 'focus', this.handleCancel)
+    // Fire: iOS gives the window the focus in the middle of a hold (its own long press found the menu that just opened).
+    // A finger's drag ends by pointerup or pointercancel.
+    if ((this.props.event as PointerEvent).pointerType !== 'touch') {
+      this.windowListeners.add(win, 'focus', this.handleCancel)
+    }
     this.documentListeners.add(this.document, 'keydown', this.handleKeydown)
 
     if (!activationConstraint) {
@@ -244,6 +247,7 @@ export class TabDragPointerSensor implements SensorInstance {
 
   private detach(): void {
     this.ended = true
+    this.releaseFinger?.()
     this.pointerListeners.removeAll()
     this.windowListeners.removeAll()
     window.setTimeout(this.documentListeners.removeAll, 50)
@@ -265,14 +269,24 @@ export class TabDragPointerSensor implements SensorInstance {
       return
     }
     this.activated = true
+    // Fire: a lifted tab or row moves with the finger; the browser must not take the gesture as a pan.
+    if ((this.props.event as PointerEvent).pointerType === 'touch') {
+      this.releaseFinger = ownFinger(this.document, (this.props.event as PointerEvent).pointerId)
+    }
     this.documentListeners.add(this.document, 'click', stopPropagation, { capture: true })
     this.removeTextSelection()
     this.documentListeners.add(this.document, 'selectionchange', this.removeTextSelection)
     this.props.onStart(this.initialCoordinates)
   }
 
+  /** Fire: an event of another pointer (a second finger), with this drag's own still down. */
+  private anothers(event?: Event): boolean {
+    const id = (event as PointerEvent | undefined)?.pointerId
+    return id !== undefined && id !== (this.props.event as PointerEvent).pointerId
+  }
+
   private handleMove(event: PointerEvent): void {
-    if (this.ended) {
+    if (this.ended || this.anothers(event)) {
       return
     }
     const coordinates = getPointerCoordinates(event)
@@ -324,8 +338,8 @@ export class TabDragPointerSensor implements SensorInstance {
     this.props.onMove(coordinates)
   }
 
-  private handleEnd(): void {
-    if (this.ended) {
+  private handleEnd(event?: Event): void {
+    if (this.ended || this.anothers(event)) {
       return
     }
     this.detach()
@@ -335,8 +349,8 @@ export class TabDragPointerSensor implements SensorInstance {
     this.props.onEnd()
   }
 
-  private handleCancel(): void {
-    if (this.ended) {
+  private handleCancel(event?: Event): void {
+    if (this.ended || this.anothers(event)) {
       return
     }
     this.detach()
@@ -344,13 +358,6 @@ export class TabDragPointerSensor implements SensorInstance {
       this.props.onAbort(this.props.active)
     }
     this.props.onCancel()
-  }
-
-  // Fire: a lifted tab or row moves with the finger; the browser must not take the gesture as a pan.
-  private handleTouchMove(event: TouchEvent): void {
-    if (this.activated && !this.ended && event.cancelable) {
-      event.preventDefault()
-    }
   }
 
   private handleKeydown(event: KeyboardEvent): void {
@@ -363,8 +370,6 @@ export class TabDragPointerSensor implements SensorInstance {
     this.document.getSelection()?.removeAllRanges()
   }
 }
-
-function noop(): void {}
 
 function preventDefault(event: Event): void {
   event.preventDefault()

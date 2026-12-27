@@ -10,10 +10,11 @@ import { shortOf, type Failure } from './downloads';
 /** What Copy puts on the clipboard: the whole sentence, then the machine's text (Fire's version last). */
 export const copyText = (sentence: string, details: string): string => [sentence, details].filter(Boolean).join('\n\n');
 
-export function FailedLine({ failure, press, card, className, id }: {
+export function FailedLine({ failure, press, card, quiet, className, id }: {
   failure: Failure;
   /** The button beside it that fetches again, where it isn't called Retry. */ press?: string;
   /** In a card, beside its button: the short sentence. Copy takes the whole one. */ card?: boolean;
+  /** It works, but for one thing: in the words' own colour, not a failure's. */ quiet?: boolean;
   className?: string; id?: string;
 }) {
   const notify = useChatLifecycle()?.notify;
@@ -26,7 +27,7 @@ export function FailedLine({ failure, press, card, className, id }: {
       notify?.('Could not copy the error.');
     }
   };
-  return <div id={id} className={['fr-failed-line', className].filter(Boolean).join(' ')} role="status">
+  return <div id={id} className={['fr-failed-line', quiet && 'fr-failed-line--quiet', className].filter(Boolean).join(' ')} role="status">
     <OrcaNoticeRow notice={{ look: 'line', tone: null, text: card ? shortOf(failure) : sentence }} onCopy={() => void copy()} />
   </div>;
 }

@@ -252,6 +252,7 @@ class HomeLink:
     """The engine's client to one home, with the home's session list kept current, and what its bridge refuses heard."""
 
     def __init__(self, home_id: str, live: dict, *, on_error: Callable[[str], None] | None = None,
+                 on_answer: Callable[[], None] | None = None,
                  on_summary: Callable[[str, str, dict, dict, str], None] | None = None,
                  on_tree: Callable[[str, bool], None] | None = None,
                  on_setup: Callable[[str], None] | None = None,
@@ -265,6 +266,7 @@ class HomeLink:
         self.changed = asyncio.Event()
         self.closed = False
         self.on_error = on_error
+        self.on_answer = on_answer
         self.on_summary = on_summary
         self.on_tree = on_tree
         self.on_setup = on_setup
@@ -396,6 +398,8 @@ class HomeLink:
                 error = (action.get("part") or {}).get("error") or {}
                 if isinstance(error, dict) and error.get("message"):
                     self.on_error(" ".join(str(error.get(k) or "") for k in ("errorType", "message")).strip())
+            elif action.get("type") == "chat/turnComplete" and self._answered(params.get("channel"), action.get("turnId")):
+                self.on_answer()
         elif method == "x-saint-elmo/usageChanged" and self.on_usage is not None:
             self.on_usage(self.home_id, params.get("usage"))
         membership = closed_or_back or method in ("root/sessionAdded", "root/sessionRemoved")
@@ -409,6 +413,11 @@ class HomeLink:
                               or (method == "root/sessionSummaryChanged" and params.get("session") in self.setup_channels)):
             self.on_setup(self.home_id)
         self.changed.set()
+
+    def _answered(self, channel: object, turn_id: object) -> bool:
+        """The turn that just ended has something the app wrote (one that only carries a notice is no answer)."""
+        turns = (self.client.states.get(channel) or {}).get("turns") or []
+        return self.on_answer is not None and bool(turns) and turns[-1].get("id") == turn_id and bool(turns[-1].get("responseParts"))
 
     @property
     def alive(self) -> bool:
@@ -944,6 +953,13 @@ class Homes:
         home.last_error = {"text": line if len(line) <= ERROR_MAX else line[:ERROR_MAX - 1] + "…", "at": now_iso()}
         self._changed()
 
+    def note_answer(self, home_id: str) -> None:
+        """The app answered in a chat: a usage limit, a sign-out or another step it asked for before that is over."""
+        home = self.homes.get(home_id)
+        if home is not None and home.last_error and said.blocker(home.last_error["text"]) in said.BLOCKS:
+            home.last_error = None
+            self._changed()
+
     # ── one bridge start at a time (<id>.lock, shared with check.mjs) ──
 
     def _lock_file(self, home_id: str) -> Path:
@@ -1265,6 +1281,7 @@ class Homes:
         if time.monotonic() < home.next_link:
             return
         link = HomeLink(home.id, live, on_error=lambda text, home_id=home.id: self.note_error(home_id, text),
+                        on_answer=lambda home_id=home.id: self.note_answer(home_id),
                         on_summary=self._summary_changed, on_tree=self._tree_changed, on_setup=self.on_setup,
                         on_usage=self._usage_changed)
         try:

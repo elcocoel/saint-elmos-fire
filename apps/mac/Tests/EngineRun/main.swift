@@ -168,6 +168,13 @@ precondition(host.apply())
 spin("the full disk's fallback", timeout: 40) { starts.count == beforeFull + 1 }
 precondition(lines.contains { $0.0 == LaunchLine.meanwhile(LaunchLine.noRoom) } && !lines.contains { $0.0 == LaunchLine.setupRetry }, "the reason showed: \(lines)")
 precondition(host.details(LaunchLine.noRoom).hasPrefix(LaunchLine.noRoom + "\n\na long line of the helper") && !host.details("").contains(NSHomeDirectory()), "Copy details carries the log's end")
+// The release's number stands beside the commit; a build without one names the commit alone.
+let runs = host.version, web = store.root.appendingPathComponent(runs + "/web")
+precondition(host.details("").contains("Fire \(ShellContract.version) with \(runs), macOS"), "Copy details without a release number")
+try FileManager.default.createDirectory(at: web, withIntermediateDirectories: true)
+try Data(#"{"release":"0.2.109"}"#.utf8).write(to: web.appendingPathComponent("release.json"))
+precondition(host.details("").contains("Fire \(ShellContract.version) with release 0.2.109 (\(runs)), macOS"), "Copy details names the release")
+try FileManager.default.removeItem(at: web.appendingPathComponent("release.json"))
 precondition(store.setupFailures(noRoom) == 0 && !store.rejected.contains(noRoom), "a full disk counts nothing against the release")
 probation()
 print("4b. Setup on a full disk: \(Set(lines.map(\.0)).sorted()); the release neither counted nor set aside.")

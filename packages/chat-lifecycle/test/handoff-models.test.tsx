@@ -132,6 +132,34 @@ test('uses the hand-off copy and shows the destination workspace and the chosen 
   }
 });
 
+test('the hand-off and New chat offer an agent installed since they opened', async (t) => {
+  const { NewChatDialog } = await import('../src/NewChatDialog.tsx');
+  const { ASK_AGAIN_MS } = await import('@elmo/orca-client/ask-again.ts');
+  const request = { source: { sourceAgent: 'codex', capturedText: 'fixture context' }, worktreeId: 'r::/w', workspacePath: '/w', launchSource: 'test' };
+  for (const [dialog, none] of [
+    [<AgentSessionContinuationDialog open request={request} agents={[]} onOpenChange={() => {}} onStart={async () => true} />, /No enabled agents were detected/],
+    [<NewChatDialog target={{ worktreeId: 'r::/w', name: 'w' }} onClose={() => {}} onStarted={() => {}} />, /No chat agents are installed/],
+  ] as const) {
+    let agents: string[] = [];
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    const net = t.mock.method(globalThis, 'fetch', async (url: string) =>
+      Response.json(url.includes('/agents') ? { agents, defaultAgent: null } : { models: [] }));
+    const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 20)); });
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => { renderer = TestRenderer.create(dialog); });
+    await settle();
+    const view = () => JSON.stringify(renderer.toJSON());
+    assert.match(view(), none);
+    agents = ['claude'];
+    await act(async () => { t.mock.timers.tick(ASK_AGAIN_MS); });
+    await settle();
+    assert.doesNotMatch(view(), none);
+    assert.equal(renderer.root.findAll((n) => n.props.role === 'radio' && n.props['aria-checked'] === true && n.props.className === 'fm-handoff-agent').length, 1, 'and it is picked');
+    await act(async () => { renderer.unmount(); });
+    net.mock.restore(); t.mock.timers.reset();
+  }
+});
+
 test("a new chat's first message is the user's; Start stays an agent's to press", async (t) => {
   t.mock.method(globalThis, 'fetch', () => new Promise(() => {}));
   const { NewChatDialog } = await import('../src/NewChatDialog.tsx');

@@ -101,6 +101,7 @@ def test_the_unified_worker_entries_serve_their_model(monkeypatch):
     fake = types.ModuleType("mlx_asr_worker")
     fake.serve = lambda model, **kw: served.append((model, kw)) or 0
     monkeypatch.setitem(sys.modules, "mlx_asr_worker", fake)
+    monkeypatch.syspath_prepend(str(SERVER / "tools"))  # as a worker started by its path finds its neighbours
     for asr in (UNIFIED, WHISPER):
         spec = importlib.util.spec_from_file_location("__main__", asr.worker)
         with pytest.raises(SystemExit) as done:

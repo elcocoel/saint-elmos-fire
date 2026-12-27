@@ -18,15 +18,20 @@
 //   import-native --result native-result-<target>.json --dir ARTIFACT_DIR --evidence DIR
 //       Turns a hosted native run's result (schema fire-native-proof/1) into rows like record's, after checking every
 //       evidence file's digest. Its run's OS and arch are the row's host.
-//   assemble --commit C --tag vX.Y.Z --previous DIR --previous-tag vP --public-digests FILE --stage DIR --installers DIR --guards DIR
-//            --evidence DIR --out DIR [--seed TARGET=DIR ...] [--history DIR ...] [--frame DIR] [--real TARGET:CHECK ...]
+//   assemble --commit C --tag vX.Y.Z --previous DIR --previous-tag vP --public-digests FILE --stage DIR --installers DIR --app DIR
+//            --guards DIR --evidence DIR --out DIR [--seed TARGET=DIR ...] [--history DIR ...] [--frame DIR] [--real TARGET:CHECK ...]
 //       Checks everything and writes OUT/release.json, OUT/upload/, OUT/SHA256SUMS; OUT/publish.sh only when nothing failed.
 //   check    --plan OUT/release.json
 //       The upload folder still has exactly the planned bytes.
-//   upload   --dir UPLOAD --commit C --previous-commit P
+//   upload   --dir UPLOAD --commit C --tag vX.Y.Z --previous-commit P [--previous FOLDER]
 //       For a release assembled by another script: a finished upload folder has every public name, each alias has its
 //       twin's bytes, and a Windows or Linux app that changed since P (the last public release's commit) has a new
-//       version. The same list and comparison as assemble. One line per fault, exit 1.
+//       version. The same list and comparison as assemble. It makes the `app` checks too. One line per fault, exit 1.
+//   app      --commit C --tag vX.Y.Z --dir FOLDER [--previous FOLDER]
+//       The folder's announcements of the Windows and Linux apps (fire-app-<target>.json, announce-app.py): signed with
+//       the commit's keys, and every file they name is in the folder with those bytes. For a payload-only release, before
+//       publishing: an announcement without its files leaves installed apps with an update they can't get.
+//       The folder's payloads must carry the tag's number.
 //   latest   --plan OUT/release.json [--release-json FILE]
 //       Before publication (read only): the public latest release is still the one assembled from (tag and the four
 //       active manifest digests). --release-json reads `gh release view --json tagName,assets` output from a file.
@@ -131,11 +136,7 @@ function desktopApp(commit) {
   }
   return {version: JSON.parse(gitShow(commit, 'apps/desktop/package.json')).version, files};
 }
-function newer(a, b) {
-  const x = a.split('.').map(Number), y = b.split('.').map(Number);
-  const i = [0, 1, 2].find(n => x[n] !== y[n]);
-  return i !== undefined && x[i] > y[i];
-}
+const newer = (a, b) => versionOver(a, b) > 0;
 // Faults: the Windows and Linux app changed between two releases' commits, and its version didn't go up.
 function desktopVersionFaults(commit, previousCommit) {
   let before;
@@ -174,6 +175,68 @@ function openManifest(bytes, keys) {
   if (!keys.some(k => crypto.verify(null, content, k, sig))) throw Error('manifest signature does not verify with the commit\'s keys');
   return JSON.parse(content);
 }
+// ---- the Windows and Linux apps' own announcements (announce-app.py; read by apps/desktop/app-update.cjs) ------------
+const appName = t => `fire-app-${t}.json`;
+// Each announced under its fixed name, so latest/download/<name> never changes; a package also under its own system's.
+const APP_FILES = {'win-x64': {nsis: 'Fire-Setup-x64.exe'}, 'linux-x64': {appimage: 'Fire.AppImage', deb: 'Fire.deb', rpm: 'Fire.rpm'},
+  'linux-arm64': {appimage: 'Fire-arm64.AppImage', deb: 'Fire-arm64.deb', rpm: 'Fire-arm64.rpm'}};
+const packageNames = (t, v) => Object.fromEntries(Object.entries(PACKAGES[t] || {}).map(([kind, p]) => [kind, p.built(v)]));
+const versionOver = (a, b) => {
+  const [x, y] = [a, b].map(v => v.split('.').map(Number));
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+  return 0;
+};
+// {announced: {target: content}, problems}: `digestOf(name)` answers the sha256 of a file that goes out with them.
+function checkApps(dir, keys, digestOf, previousDir) {
+  const announced = {}, problems = [];
+  for (const t of DESKTOP) {
+    const read = d => openManifest(fs.readFileSync(path.join(d, appName(t))), keys);
+    if (!fs.existsSync(path.join(dir, appName(t)))) { problems.push(`${t}: no ${appName(t)} (announce-app.py writes it)`); continue; }
+    let a;
+    try { a = read(dir); } catch (e) { problems.push(`${appName(t)}: ${e.message}`); continue; }
+    if (a.kind !== 'app' || a.target !== t || !/^\d+(\.\d+)+$/.test(a.version)) { problems.push(`${appName(t)} is not ${t}'s app announcement`); continue; }
+    announced[t] = a;
+    const named = o => Object.keys(o).sort().map(k => o[k].name || o[k]).join(', ');
+    if (named(a.files) !== named(APP_FILES[t])) problems.push(`${appName(t)} names ${named(a.files)}, not ${named(APP_FILES[t])}`);
+    for (const [kind, name] of Object.entries(packageNames(t, a.version))) if (a.files[kind] && digestOf(name) !== a.files[kind].sha256) problems.push(`${name} is not in the release with ${a.files[kind].name}'s bytes`);
+    for (const f of Object.values(a.files)) if (digestOf(f.name) !== f.sha256) problems.push(`${appName(t)}: ${f.name} is not in the release with the announced bytes`);
+    if (previousDir && fs.existsSync(path.join(previousDir, appName(t)))) {
+      const before = read(previousDir), step = versionOver(a.version, before.version);
+      if (step < 0) problems.push(`${appName(t)}: ${a.version} is older than the public ${before.version}`);
+      if (step === 0 && JSON.stringify(a.files) !== JSON.stringify(before.files)) problems.push(`${appName(t)}: ${a.version} is already public with other files; a new app needs a new version`);
+    }
+  }
+  if (new Set(Object.values(announced).map(a => a.version)).size > 1) problems.push('the app announcements name different versions');
+  return {announced, problems};
+}
+// Faults: a payload that says another release number than the tag it goes out under. `dir` holds manifests and archives.
+function releaseNumberFaults(dir, tag, keys, name) {
+  const faults = [], want = String(tag).replace(/^v/, '');
+  if (!/^v\d+\.\d+\.\d+$/.test(tag)) return [`tag ${tag} is not vX.Y.Z`];
+  for (const t of TARGETS) {
+    let m;
+    try { m = openManifest(fs.readFileSync(path.join(dir, name(t))), keys); } catch (e) { faults.push(`${name(t)}: ${e.message}`); continue; }
+    const archive = path.join(dir, archiveName(t, m.version));
+    if (!fs.existsSync(archive)) { faults.push(`${t}: no ${path.basename(archive)}`); continue; }
+    let says = null;
+    try { says = JSON.parse(execFileSync('tar', ['-xzOf', archive, './web/release.json'], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 20})).release; } catch {}
+    if (says !== want) faults.push(`${t}: the payload says it is release ${says ?? 'nothing'}, not ${want} (stage.sh with FIRE_RELEASE=${want})`);
+  }
+  return faults;
+}
+const digestIn = dir => name => fs.existsSync(path.join(dir, name)) ? shaFile(path.join(dir, name)) : null;
+function appFaults(o) {
+  const dir = path.resolve(o.dir), keys = commitInfo(o.commit).macKeys.filter(Boolean).map(publicKey);
+  const {announced, problems} = checkApps(dir, keys, digestIn(dir), o.previous && path.resolve(o.previous));
+  return {announced, problems: [...problems, ...releaseNumberFaults(dir, o.tag, keys, feedManifestName)]};
+}
+function appCheck(o) {
+  need(o, 'commit', 'dir', 'tag');
+  const {announced, problems} = appFaults(o);
+  if (problems.length) die(problems.join('; '));
+  for (const [t, a] of Object.entries(announced)) console.log(`${t} ${a.version}: ${Object.values(a.files).map(f => f.name).join(', ')}`);
+}
+
 function verifyArchive(m, file, keys) {
   const bytes = fs.readFileSync(file);
   const problems = [];
@@ -412,7 +475,7 @@ function importNative(o) {
 
 // ---- assemble ---------------------------------------------------------------------------------------------------------
 function assemble(o) {
-  need(o, 'commit', 'tag', 'previous', 'previous-tag', 'public-digests', 'stage', 'installers', 'guards', 'evidence', 'out');
+  need(o, 'commit', 'tag', 'previous', 'previous-tag', 'public-digests', 'stage', 'installers', 'app', 'guards', 'evidence', 'out');
   const info = commitInfo(o.commit);
   const failures = [], fail = m => failures.push(m);
   const out = path.resolve(o.out);
@@ -504,6 +567,9 @@ function assemble(o) {
   if (versions.size > 1) fail(`payloads come from different commits: ${[...versions].join(', ')}`);
   if (sequences.size > 1) fail(`payloads carry different sequences: ${[...sequences].join(', ')}`);
 
+  // The number a person sees is the tag's.
+  for (const f of releaseNumberFaults(stageDir, o.tag, keys, manifestName)) fail(f);
+
   // Stage provenance.
   const provFile = path.join(stageDir, 'provenance.json');
   if (!fs.existsSync(provFile)) fail('stage lacks provenance.json (stage.sh writes it)');
@@ -550,6 +616,17 @@ function assemble(o) {
     if (e && e.archive && seedIs(`${t} installer ${path.basename(file)}`, file, t, {[e.manifest.name]: e.manifest.sha256, [e.archive.name]: e.archive.sha256})) {
       e.installer.seedReadFromInstaller = true;
     }
+  }
+
+  // The apps' announcements and packages (announce-app.py's folder): everything in it is published.
+  const appDir = path.resolve(o.app);
+  const apps = checkApps(appDir, keys, digestIn(appDir), previousDir);
+  for (const p of apps.problems) fail(p);
+  for (const [t, a] of Object.entries(apps.announced)) if (a.version !== desktopVersion) fail(`${appName(t)} announces ${a.version}, not the commit's ${desktopVersion}`);
+  for (const t of DESKTOP) {
+    const main = (apps.announced[t] || {files: {}}).files[Object.keys(APP_FILES[t])[0]];
+    if (main && targets[t] && targets[t].installer && main.sha256 !== targets[t].installer.sha256) fail(`${t}: the announced ${main.name} is not this release's installer`);
+    if (targets[t] && apps.announced[t]) targets[t].app = {announcement: appName(t), sha256: shaFile(path.join(appDir, appName(t))), version: apps.announced[t].version, files: apps.announced[t].files};
   }
 
   // Mac app frame: kept unless release-frame.sh made a new one (only when the shell changes).
@@ -669,6 +746,7 @@ function assemble(o) {
     if (!e || !e.archive) continue;
     replace[e.manifest.publicName] = path.join(stageDir, e.manifest.name);
     replace[e.archive.name] = path.join(stageDir, e.archive.name);
+    if (e.app) for (const n of [e.app.announcement, ...Object.values(e.app.files).map(f => f.name), ...Object.values(packageNames(t, e.app.version))]) replace[n] = path.join(appDir, n);
     if (t !== 'mac-arm64' && e.installer) for (const n of e.installer.names) replace[n] = path.join(instDir, INSTALLERS[t].built);
   }
   const plan = {schema: 1, tag: o.tag, repo: info.releaseRepo, commit: info.commit, tree: info.tree, sequence: info.sequence,
@@ -724,7 +802,7 @@ function assemble(o) {
 }
 
 function upload(o) {
-  need(o, 'dir', 'commit', 'previous-commit');
+  need(o, 'dir', 'commit', 'tag', 'previous-commit');
   const dir = path.resolve(o.dir);
   const commitOf = c => spawnSync('git', ['-C', repo, 'rev-parse', '--verify', '--quiet', `${c}^{commit}`], {encoding: 'utf8'}).stdout.trim();
   const commit = commitOf(o.commit);
@@ -732,7 +810,7 @@ function upload(o) {
   if (commit === commitOf(o['previous-commit'])) die('--previous-commit is the release\'s own commit; it is the last public release\'s');
   if (!fs.existsSync(dir)) die(`no upload folder ${dir}`);
   const digests = Object.fromEntries(fs.readdirSync(dir).filter(n => fs.statSync(path.join(dir, n)).isFile()).map(n => [n, shaFile(path.join(dir, n))]));
-  const faults = [...uploadNameFaults(digests, desktopApp(commit).version), ...desktopVersionFaults(commit, o['previous-commit'])];
+  const faults = [...uploadNameFaults(digests, desktopApp(commit).version), ...desktopVersionFaults(commit, o['previous-commit']), ...appFaults(o).problems];
   if (faults.length) { for (const f of faults) console.error(`FAIL: ${f}`); process.exit(1); }
   console.log(`upload has every public name, and the Windows and Linux app's version is right: ${Object.keys(digests).length} files`);
 }
@@ -804,6 +882,10 @@ async function served(o) {
     await expect(`${t} manifest (latest)`, `${gh}/latest/download/${e.manifest.publicName}`, e.manifest.sha256, true);
     await expect(`${t} archive (tag)`, `${gh}/download/${plan.tag}/${e.archive.name}`, e.archive.sha256, false);
     await expect(`${t} archive (latest)`, `${gh}/latest/download/${e.archive.name}`, e.archive.sha256, true);
+    // Installed apps read these through the latest alias only.
+    if (e.app) for (const [n, digest] of [[e.app.announcement, e.app.sha256], ...Object.values(e.app.files).map(f => [f.name, f.sha256])]) {
+      await expect(`${t} app (latest)`, `${gh}/latest/download/${n}`, digest, true);
+    }
   }
   for (const t of TARGETS) {
     const legacy = plan.assets.find(a => a.name === manifestName(t) && a.kind === 'kept');
@@ -816,8 +898,8 @@ async function served(o) {
 
 if (require.main === module) {
   const o = args(process.argv.slice(2));
-  const commands = {guards, seed, record, 'import-native': importNative, assemble, upload, check, latest, served};
-  if (!commands[o._[0]]) { console.error('usage: candidate.cjs guards|seed|record|import-native|assemble|upload|check|latest|served [options] (see the header)'); process.exit(2); }
+  const commands = {guards, seed, record, 'import-native': importNative, assemble, upload, app: appCheck, check, latest, served};
+  if (!commands[o._[0]]) { console.error('usage: candidate.cjs guards|seed|record|import-native|assemble|upload|app|check|latest|served [options] (see the header)'); process.exit(2); }
   Promise.resolve(commands[o._[0]](o)).catch(e => die(e.stack || e.message));
 } else {
   module.exports = {commitInfo, openManifest, publicKey, verifyArchive, sevenZip, installerSeed, TARGETS, CHECKS, HOSTS, manifestName, archiveName,

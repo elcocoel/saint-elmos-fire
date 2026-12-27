@@ -41,7 +41,7 @@ import { createPortal } from 'react-dom';
 import { SlidersHorizontal } from '@phosphor-icons/react';
 import { desktopWindows, FirstRunOverlay, FirstRunPanel } from '@elmo/first-run/FirstRunPanel';
 import '@elmo/first-run/first-run.css';
-import { appleKeyboard } from '@elmo/ui/client-platform';
+import { appleKeyboard, keysAtHand } from '@elmo/ui/client-platform';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { DELETION_PREFERENCES, DELETION_PREFERENCES_KEY, readDeletionPreferences, saveDeletionPreference } from '@elmo/ui/deletion-preferences';
 import { loadShortcutState, shortcutsEnabled } from '@elmo/ui/shortcuts';
@@ -528,7 +528,7 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
                       set: confirmActive => setTabPreferences({ ...tabPrefs, confirmActive }) },
                     { kind: 'own', id: 'deletion', piece: <DeletionRows /> },
                   ] },
-                  !shortcutsEnabled && { title: 'Keyboard shortcuts', rows: [
+                  !shortcutsEnabled && keysAtHand() && { title: 'Keyboard shortcuts', rows: [
                     { kind: 'switch', name: 'Open Settings with ' + (isMac() ? '⌘,' : 'Ctrl+,'), on: prefs.settingsKey, set: settingsKey => update({ settingsKey }) },
                   ] },
                 ]} />

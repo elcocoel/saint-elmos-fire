@@ -56,6 +56,10 @@ function dragEvent(path: unknown[], init: { types?: string[]; files?: File[]; tr
 
 const files = (n: number) => Array.from({ length: n }, (_, i) => new File([`x${i}`], `f${i}.txt`, { type: 'text/plain' }));
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** Waits for the thing itself, up to a minute; the check that follows says what is missing. */
+const until = async (there: () => boolean) => {
+  for (const end = Date.now() + 60_000; !there() && Date.now() < end;) await new Promise((resolve) => setTimeout(resolve, 2));
+};
 
 test('the owner: a trusted drop of files goes to the destination captured at the drop, in order', async () => {
   const root = fakeRoot();
@@ -75,7 +79,7 @@ test('the owner: a trusted drop of files goes to the destination captured at the
   destination = 'chat-b'; // a later drop's destination does not change the first one's
   root.fire('drop', dragEvent([root], { files: files(2) }));
   assert.ok(first.prevented && first.stopped, 'the owner takes the drop from the page and from Fire\'s form handler');
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await until(() => got.length === 2);
   assert.deepEqual(got, [['chat-a', 'f0.txt'], ['chat-b', 'f0.txt', 'f1.txt']]);
   detach();
   assert.equal(root.attrs.has(OS_FILE_DROP_OWNER_ATTRIBUTE), false);

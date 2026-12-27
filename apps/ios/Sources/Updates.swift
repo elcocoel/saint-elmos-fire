@@ -1,10 +1,11 @@
+#if !FIRE_STORE
 import Foundation
 
 /// A newer Fire for iPhone and iPad on the updates page, read from its manifest.
 ///
 /// On iOS 26 an over-the-air install no longer closes the running app: the new build waits ("Waiting…") until Fire
 /// is closed, and with Fire left open the old app stays (the iPad). So the app says a new build is ready,
-/// starts the install itself, and then asks for Fire to be closed.
+/// starts the install itself, and then asks for Fire to be closed. Not in a store build: the App Store updates that one.
 struct AvailableUpdate: Equatable {
     let build: Int
     /// The itms-services link that installs it.
@@ -47,3 +48,4 @@ struct AvailableUpdate: Equatable {
         return offered(by: data, at: url, own: own, bundleID: bundleID)
     }
 }
+#endif

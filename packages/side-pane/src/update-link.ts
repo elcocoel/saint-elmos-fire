@@ -4,10 +4,16 @@
 // only the page reloads the page, anything more restarts. The app works out which from what the release contains.
 // Kept apart from the component so the click path is tested on its own.
 
+import type { Failure } from '@elmo/first-run/downloads';
+
 /** The app's answer to `update.status`. `restart`: a payload is staged; `page`: it changes only the page; `frame`: an
  *  app update waits; `available`: a newer payload is offered (`needsShell`: only a newer app can run it). */
 export type UpdateStatus = {
   available?: boolean; availableAt?: string; restart?: boolean; page?: boolean; frame?: boolean; needsShell?: boolean;
+  /** A newer app that this one can't put in its own place (Windows, Linux): the address of its file. */
+  download?: string;
+  /** An app update that didn't go through, in this window's words until the user closes the notice (`seenFailure`). */
+  failed?: Failure;
   /** Apps up to 0.1.1: set after they went back from a release that failed, in that run. */
   reason?: string;
 };
@@ -15,9 +21,27 @@ export type UpdateStatus = {
 export type UpdateHeld = { held: boolean; left: number; latest: number | null };
 /** What the click does: reload the page, restart into a payload, or let the app update itself. */
 export type Ready = 'page' | 'payload' | 'frame';
+/** The engine's answer to `/api/update/app`: a newer app than the one showing this page, and the file for this system. */
+export type NewerApp = { version: string | null; url: string | null };
+/** Windows and Linux apps up to 0.2.10 can't replace themselves: for them the engine looks, and the same link opens the
+ *  download. Apps with `update.app` do it themselves (`frame`), and on the Mac the engine never names one. */
+export function asksEngineForApp(capabilities: readonly string[]): boolean {
+  return capabilities.includes('update.status') && capabilities.includes('openExternal') && !capabilities.includes('update.app');
+}
 
 /** The app's side of the page (window.fireShell, packages/hud/src/shell.ts), as far as updates use it. */
 export type Host = { capabilities: readonly string[]; send(message: { type: string; [key: string]: unknown }): Promise<unknown> };
+
+/** The user closed the notice of a failed update: the app forgets it, so a reload doesn't show it again. */
+export const seenFailure = (host: Host) => host.send({ type: 'update.status', seen: true });
+
+/** The newer app's file for one that can't replace itself; null when there is none, undefined when nobody could say. */
+export async function newerAppDownload(host: Host): Promise<string | null | undefined> {
+  if (!asksEngineForApp(host.capabilities)) return null;
+  const answer = await fetch('/api/update/app', { cache: 'no-store' }).catch(() => null);
+  const app = answer?.ok ? await answer.json() as NewerApp : null;
+  return app ? app.url ?? null : undefined;
+}
 
 export const LINK_LABEL = 'Update available';
 /** The link's words while the click fetches anything newer than what is staged (payload restarts only). */
@@ -95,7 +119,7 @@ const postJson: Post = (path, body) => fetch(path, {
  *  not come back; `getting` tells the link to say so meanwhile. If that fails (offline, a bad download) the restart
  *  goes into what is already staged. `updating` turns on as the restart or reload begins (after any download) and off
  *  only if it fails: the window then shows UPDATING_LINE until the new page replaces it. Answers null, or the words of
- *  what went wrong; then listening comes back. */
+ *  what went wrong ('' when the app opened a download instead); then listening comes back. */
 export async function applyUpdate(host: Host, kind: Ready, post: Post = postJson,
   signal: (name: string) => void = (name) => window.dispatchEvent(new Event(name)),
   getting: (on: boolean) => void = () => {}, updating: (on: boolean) => void = () => {}): Promise<string | null> {
@@ -124,7 +148,13 @@ export async function applyUpdate(host: Host, kind: Ready, post: Post = postJson
     updating(true);
     if (restartNow) await post('/api/update/handoff', { kind: kind === 'frame' ? 'frame' : 'payload' }).catch(() => null);
     try {
-      await host.send({ type: 'update.apply' });
+      const answer = await host.send({ type: 'update.apply' }) as { stays?: boolean } | null;
+      if (answer?.stays) {  // nothing changed: the user closed the password window, or the app opened the download instead
+        void post('/api/update/handoff', { cancel: true }).catch(() => {});
+        updating(false);
+        signal('fire:wake');
+        return '';
+      }
     } catch (problem) {
       if (restartNow) void post('/api/update/handoff', { cancel: true }).catch(() => {});  // a plain Quit again
       throw problem;

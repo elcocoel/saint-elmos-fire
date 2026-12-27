@@ -61,6 +61,8 @@ import { NewChatDialog, type NewChatTarget } from './NewChatDialog';
 import { watchView } from '@elmo/ui/view-changes';
 import { clearCloseAsk, openCloseAsk, readCloseAsk, spokenOutcome } from './close-ask';
 import { ChatMenu, type ChatMenuEntry } from './ChatMenu';
+import { FailedLine } from '@elmo/first-run/FailedLine';
+import type { Failure } from '@elmo/first-run/downloads';
 import { toastPlacement, useToastLine } from './toast-line';
 import { LifecycleContext, launchKey, type ChatLifecycle, type ChatMenuOptions, type LaunchOptions } from './lifecycle-context';
 import { homeOfId, notOfferedReason, offers } from '@elmo/orca-client/offers';
@@ -150,6 +152,9 @@ export function ChatLifecycleProvider({
   const closedTimes = useRef(new Map<string, number>());
   const previousPanes = useRef(new Map<string, string>());
   const { line: toast, say, dismiss: dismissToast } = useToastLine();
+  const [failure, setFailure] = useState<{ failure: Failure; closed?: () => void } | null>(null);
+  const notifyFailure = useCallback((next: Failure | null, closed?: () => void) => setFailure((now) => (
+    !next ? null : now && now.failure.error === next.error && now.failure.errorDetails === next.errorDetails ? now : { failure: next, closed })), []);
   const mark = useCallback((sessionId: string, on: boolean) => {
     setPending((was) => {
       const next = new Set(was);
@@ -365,8 +370,8 @@ export function ChatLifecycleProvider({
   };
 
   const base = useMemo<ChatLifecycle>(
-    () => ({ requestClose, hide, show, openChatMenu, rename, reopen, startIn, launch, launching, openInOrca, startBotChat, continueInTerminal, pending, notify: say }),
-    [requestClose, hide, show, openChatMenu, rename, reopen, startIn, launch, launching, openInOrca, startBotChat, continueInTerminal, pending, say],
+    () => ({ requestClose, hide, show, openChatMenu, rename, reopen, startIn, launch, launching, openInOrca, startBotChat, continueInTerminal, pending, notify: say, notifyFailure }),
+    [requestClose, hide, show, openChatMenu, rename, reopen, startIn, launch, launching, openInOrca, startBotChat, continueInTerminal, pending, say, notifyFailure],
   );
   // Without the live tabs a chat of an app connected on its own still comes back (its app reopens it); Orca's own doesn't.
   const lastClosed = recentlyClosed.current[0];
@@ -430,7 +435,8 @@ export function ChatLifecycleProvider({
           }}
         />
       ) : null}
-      {toast ? <Toast key={toast.key} text={toast.text} onDismiss={dismissToast} /> : null}
+      {toast ? <Toast key={toast.key} onDismiss={dismissToast}><span className="fm-line-text">{toast.text}</span></Toast>
+        : failure ? <Toast stays onDismiss={() => { setFailure(null); failure.closed?.(); }}><FailedLine className="fm-line-text" failure={failure.failure} /></Toast> : null}
     </LifecycleContext.Provider>
   );
 }
@@ -483,29 +489,47 @@ function CloseConfirm({ rect, onCancel, onConfirm }: { rect: DOMRect | null; onC
 /**
  * The one-line notice, in Orca's toast form (sonner with closeButton, components/ui/sonner.tsx @ ccd4592): the
  * line and a close button; it goes by itself after TOAST_MS (useToastLine). Placed above the control dock
- * (toastPlacement), centred on it, so it never covers a control; with no dock, near the window's foot.
+ * (toastPlacement), centred on it, so it never covers a control; with no dock, near the window's foot. A failure
+ * (`stays`) takes the same place while no such line is up, and goes only with its close button.
  */
-function Toast({ text, onDismiss }: { text: string; onDismiss: () => void }) {
+function Toast({ children, stays = false, onDismiss }: { children: ReactNode; stays?: boolean; onDismiss: () => void }) {
   const root = useRef<HTMLDivElement>(null);
-  useDismiss(true, onDismiss, [root]);
+  useDismiss(!stays, onDismiss, [root]);
   const [style, setStyle] = useState(() => toastPlacement(dockTop(), window.innerHeight));
   useEffect(() => {
     const place = () => setStyle(toastPlacement(dockTop(), window.innerHeight));
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
   }, []);
+  // One that stays can be up before a chat opens: it moves above that chat's dock when the floor draws it, and goes
+  // along when the dock changes its size.
+  useEffect(() => {
+    if (!stays) return;
+    let frame = 0;
+    const place = () => {
+      const next = toastPlacement(dockTop(), window.innerHeight);
+      setStyle((now) => (now?.left === next?.left && now?.bottom === next?.bottom ? now : next));
+    };
+    const sizes = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(place); });
+    const dock = dockEdge()?.parentElement;
+    if (dock) sizes.observe(dock);
+    place();
+    return () => { cancelAnimationFrame(frame); sizes.disconnect(); };
+  });
   return createPortal(
     <div ref={root} className="fm-line fm-lifecycle-toast" role="status" style={style ?? undefined}>
-      <span className="fm-line-text">{text}</span>
+      {children}
       <CloseButton onClose={onDismiss} small />
     </div>,
     document.body,
   );
 }
 
+const dockEdge = () => document.querySelector('.se-control-dock-resize-handle') ?? document.querySelector('[role="region"][aria-label^="Message "]');
+
 /** The control dock's top edge and centre, read where the page draws it (its resize line, else the composer). */
 function dockTop(): { top: number; centre: number } | null {
-  const edge = document.querySelector('.se-control-dock-resize-handle') ?? document.querySelector('[role="region"][aria-label^="Message "]');
+  const edge = dockEdge();
   if (!edge) return null;
   const box = edge.getBoundingClientRect();
   return { top: box.top, centre: box.left + box.width / 2 };

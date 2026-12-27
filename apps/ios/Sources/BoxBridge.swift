@@ -26,6 +26,11 @@ enum BoxWord {
         /// One button of the voice bay's left column (the speaker, the gear, Voice ID).
         struct Aside: Decodable, Equatable { var name: String; var on: Bool; var pressed: Bool }
         struct Asides: Decodable, Equatable { var speaker: Aside?; var settings: Aside?; var id: Aside? }
+        struct Permission: Decodable, Equatable {
+            struct Choice: Decodable, Equatable { var id: String; var name: String; var mode: String; var chosen: Bool; var on: Bool }
+            var name: String; var mode: String; var choices: [Choice]
+        }
+        struct Context: Decodable, Equatable { var part: CGFloat; var critical: Bool; var name: String }
         var hint = ""
         var send = Send(on: false, name: "", state: "")
         var plus = false
@@ -37,6 +42,8 @@ enum BoxWord {
         var voice: Voice?
         var quiet = false
         var aside: Asides?
+        var permission: Permission?
+        var context: Context?
 
         init() {}
 
@@ -462,6 +469,8 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
     func orb() { say(["word": "orb"]) }
     func hold(_ now: String) { say(["word": "hold", "now": now]) }
     func mode(_ id: String) { say(["word": "mode", "mode": id]) }
+    /// Nil: its choices are being opened.
+    func permission(_ id: String?) { say(id.map { ["word": "permission", "id": $0] } ?? ["word": "permission"]) }
     func press(_ what: String) { say(["word": "press", "what": what]) }
     func touched() { say(["word": "touch"]) }
 

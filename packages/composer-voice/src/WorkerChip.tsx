@@ -18,10 +18,12 @@
 // does. Not drawn yet: a command's details dialog and a subagent's own view (Fire has neither yet); those rows do not
 // open. Stop, Clear, Stop all and the workers' Allow and Deny are the user's own, as Orca keeps them from its CLI
 // (worker-approval-access.ts): each is a user-only window command (@elmo/orca-client/worker-writes), and the agents'
-// controls walk lists their buttons as the user's (data-surface-human-only, @elmo/surface/controls).
+// controls walk lists their buttons as the user's (data-surface-human-only, @elmo/surface/controls). The hover that opens
+// and folds the panel is a hovering pointer's only: a finger's tap on a row left the panel, which folded under it.
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowClockwise, CaretUp, Question, Stop, TerminalWindow, X } from '@phosphor-icons/react';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
+import { hovers } from '@elmo/ui/finger-hover';
 import { OrcaLiveContext } from '@elmo/orca-client/orca-live';
 import { chatAction } from '@elmo/orca-client/chat-requests';
 import { workerWrite } from '@elmo/orca-client/worker-writes';
@@ -259,8 +261,11 @@ export function WorkerChip({ sessionId, plan }: { sessionId: string; plan: DockP
   const bulk = head.clearAll || head.stopAll;
   return (
     <div ref={root} className="fm-worker-float" data-worker-dock-float=""
-      onPointerEnter={() => { setHovered(true); if (!open) later(() => setOpen(true), OPEN_DELAY_MS); else if (timer.current) clearTimeout(timer.current); }}
-      onPointerLeave={() => { setHovered(false); if (open) later(() => setOpen(false), CLOSE_DELAY_MS); else if (timer.current) clearTimeout(timer.current); }}
+      // Coming over it and leaving it open and fold it for a pointer that hovers. A finger's tap comes and leaves in one
+      // moment: its leaving folded the panel under the tap, and a slow tap's coming opened it just before the click
+      // folded it again. A finger opens and folds it with the chip (@elmo/ui/finger-hover).
+      onPointerEnter={(event) => { if (!hovers(event)) return; setHovered(true); if (!open) later(() => setOpen(true), OPEN_DELAY_MS); else if (timer.current) clearTimeout(timer.current); }}
+      onPointerLeave={(event) => { if (!hovers(event)) return; setHovered(false); if (open) later(() => setOpen(false), CLOSE_DELAY_MS); else if (timer.current) clearTimeout(timer.current); }}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) {
           event.preventDefault();

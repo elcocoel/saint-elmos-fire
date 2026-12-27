@@ -485,6 +485,18 @@
   color: var(--type-item-tone);
   user-select: text;
 }
+/* A plan reads as an answer in the chat does: MarkdownView's own type, no box. As in Orca's card (max-h-72, scrolled
+   inside), a long one keeps the title, its first lines and the answers in view together. */
+.fm-approval-plan {
+  min-width: 0;
+  max-height: calc(var(--space-8) * 9);
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-block-end: var(--space-2);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.fm-approval-plan > :last-child { margin-block-end: 0; }
 .fm-approval-note { margin: 0; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
 .fm-approval-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .fm-approval-button {
@@ -552,9 +564,10 @@
 .fm-question-option small { color: var(--type-item-secondary-tone); }
 .fm-question-option:hover,
 .fm-question-option[aria-pressed='true'] { background: var(--accent-subtle); }
-.fm-rewind-action { display: flex; margin-inline-start: auto; opacity: 0; }
+/* unseen until the pointer is over its message; for a finger, where its tap still clicks (@elmo/ui/finger-hover.css) */
+.fm-rewind-action { display: flex; margin-inline-start: auto; opacity: var(--unseen-opacity, 0); pointer-events: var(--unseen-events, auto); }
 [data-rail-item]:hover .fm-rewind-action,
-[data-rail-item]:focus-within .fm-rewind-action { opacity: 1; }
+[data-rail-item]:focus-within .fm-rewind-action { opacity: 1; pointer-events: auto; }
 
 .fm-agent-card-jump {
   position: relative;

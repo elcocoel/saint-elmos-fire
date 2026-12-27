@@ -1,5 +1,6 @@
 #!/bin/bash
 # Desktop payload assembly uses the same immutable export and Python compiler as the Mac.
+# This is the payload only. The app around it is announced by tools/release/announce-app.py, after package-desktop.sh.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/../../.." && pwd -P)"
 commit="$(git -C "$repo" rev-parse --verify "${1:?commit}^{commit}")"

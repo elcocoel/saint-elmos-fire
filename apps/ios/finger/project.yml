@@ -1,0 +1,21 @@
+# Fire on a Simulator, used by a finger (scripts/finger.sh). Its own project, generated on each run and not kept, so
+# the app's project never carries it. The host is an empty app: a UI test needs one, and it opens the real Fire.
+name: Finger
+options: {deploymentTarget: {iOS: "17.0"}}
+settings: {base: {GENERATE_INFOPLIST_FILE: YES, CODE_SIGN_IDENTITY: "-", SWIFT_VERSION: "5.0"}}
+targets:
+  FingerHost:
+    type: application
+    platform: iOS
+    sources: [Host]
+    settings: {base: {PRODUCT_BUNDLE_IDENTIFIER: com.dearsaintelmo.fire.finger.host}}
+  Finger:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{target: FingerHost}]
+    settings: {base: {PRODUCT_BUNDLE_IDENTIFIER: com.dearsaintelmo.fire.finger, TEST_TARGET_NAME: FingerHost}}
+schemes:
+  Finger:
+    build: {targets: {FingerHost: all, Finger: all}}
+    test: {targets: [Finger]}

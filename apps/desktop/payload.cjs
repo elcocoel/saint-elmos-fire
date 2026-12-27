@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
+const {readFileSync} = require('node:fs');
 const path = require('node:path');
 const tar = require('tar');
 
@@ -15,11 +16,17 @@ function verify(bytes, signature) {
   if (!keys.some(key => crypto.verify(null, bytes, key, sig))) throw Error('Invalid payload signature');
 }
 
-function readManifest(bytes, target) {
+// What a signed envelope holds, once one of Fire's keys signed it: a payload's manifest here, the app's own
+// announcement in app-update.cjs.
+function openSigned(bytes) {
   const envelope = JSON.parse(bytes);
   const content = Buffer.from(envelope.content, 'base64');
   verify(content, envelope.signature);
-  const m = JSON.parse(content);
+  return JSON.parse(content);
+}
+
+function readManifest(bytes, target) {
+  const m = openSigned(bytes);
   if (m.target !== target || !/^[a-f0-9]{40,64}$/.test(m.version) || !/^[a-f0-9]{64}$/.test(m.sha256)
       || !Number.isSafeInteger(m.sequence) || m.sequence < 1 || !Number.isSafeInteger(m.bytes)
       || m.bytes <= 0 || m.bytes > 512 * 1024 ** 2 || !/^\d+(\.\d+)*$/.test(m.minimumShell)
@@ -127,6 +134,16 @@ class Payloads {
     await install(this.root, own, await fs.readFile(path.join(this.seed, this.filename(own))));
     await this.save({staged: m.version, sequence: m.sequence, previous: own.version, sequences: this.known(own, m)});
     return true;
+  }
+  /** The running payload for a person's report: its release's number (web/release.json, tools/release/stage.sh) beside its commit. */
+  name() {
+    const current = this.state?.current;
+    if (!current) return 'no payload';
+    try {
+      const {release} = JSON.parse(readFileSync(path.join(this.root, current, 'web/release.json'), 'utf8'));
+      if (/^\d+\.\d+\.\d+$/.test(release)) return `release ${release} (${current})`;
+    } catch {}
+    return current;
   }
   // Whether the staged release changes only the page: every file outside web/ is the same in both version folders.
   // Then the running engine serves it (fire_engine/update_routes.py page_root) and a hard reload applies it; anything
@@ -272,4 +289,4 @@ class Payloads {
     return this.status();
   }
 }
-module.exports = {Payloads, readManifest, install, compatible, FEEDS};
+module.exports = {Payloads, openSigned, readManifest, install, compatible, FEEDS};

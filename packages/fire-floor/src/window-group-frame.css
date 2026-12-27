@@ -37,7 +37,6 @@
   position: relative;
   z-index: 1;
   cursor: grab;
-  touch-action: none;
   transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
 .fm-window-group:is([data-selected], [data-dragging]) .fm-window-group-head {

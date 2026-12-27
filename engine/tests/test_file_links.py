@@ -605,3 +605,13 @@ def test_workspace_viewer_reads_and_reveals_without_a_chat(live_switch, served, 
     assert refused.status_code == 403 and opened == []
     assert client.post(url, params=query, json=body, headers=ORIGIN).json() == {"ok": True}
     assert opened == [("-R", str(workspace / params["path"]))]
+
+
+def test_a_file_address_is_read_as_this_system_writes_it(served, tmp_path, monkeypatch):
+    from fire_engine import desktop_paths, file_links
+
+    client, *_ = served
+    asked = []
+    monkeypatch.setattr(file_links, "path_from_uri", lambda uri: asked.append(desktop_paths.from_uri(uri)) or f"{tmp_path}/elsewhere.txt")
+    assert client.get("/api/files/raw", params={"path": "file:///C:/work/a%20b.txt"}).content == b"x\n"
+    assert asked == ["C:/work/a b.txt"]

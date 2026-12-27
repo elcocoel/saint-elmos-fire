@@ -7,7 +7,7 @@
   "families": [
     "chats"
   ],
-  "source": "https://docs.grok.com/build/agents-window/skills",
+  "source": "https://docs.grok.com/build/features/skills-plugins-marketplaces",
   "header": {
     "title": "Skills",
     "search": {
@@ -69,8 +69,8 @@
     "empty": "No skills found.",
     "noMatches": "No matching skills.",
     "loading": "Loading skills…",
-    "unavailable": "Cursor could not load its skills.",
+    "unavailable": "Grok Build could not load its skills.",
     "previewEmpty": "No skill details.",
-    "actionFailed": "Cursor could not load this skill."
+    "actionFailed": "Grok Build could not load this skill."
   }
 }

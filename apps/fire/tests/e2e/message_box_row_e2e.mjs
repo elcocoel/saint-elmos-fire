@@ -74,6 +74,7 @@ async function show(chat) {
 async function hold(target, moment, chat, names) {
   const { name } = target;
   const options = await get(`/api/chats/${encodeURIComponent(chat)}/options`);
+  const modelName = named?.model ?? options.models?.find((one) => one.id === options.model)?.label ?? options.model ?? '';
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 1000 });
     await sleep(80);
@@ -92,6 +93,10 @@ async function hold(target, moment, chat, names) {
     for (const piece of rule.pieces) if (!piece.place && !seen.pieces.some((one) => one.name === piece.name)) check(false, `${said} (${seen.step}): no ${piece.name}`);
     for (const [place, { option, notAt = [], notIn = {} }] of Object.entries(rule.places)) {
       if (notAt.includes(seen.step)) continue;
+      if (option === 'effort' && options.effort === 'default' && /\bdefault\b/i.test(modelName)) { // the model's name says it already
+        check(!seen.places[place], `${said} (${seen.step}): the default ${place} is said twice`);
+        continue;
+      }
       check(seen.places[place] || moment in notIn || target.empty[moment].includes(place), `${said} (${seen.step}): ${place} is empty, and the app's features.json doesn't say why`);
       check(!!options[option] === seen.places[place], `${said} (${seen.step}): ${place} is ${seen.places[place] ? 'drawn, and the engine has none' : 'missing, and the engine gives it'}`);
     }

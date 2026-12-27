@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { ChatSettingsOptions } from '@elmo/orca-client/chat-settings';
-import { modelTriggerLabel } from '../src/orca/components/native-chat/ChatSettingsPicker.tsx';
+import { modelTriggerFacts, modelTriggerLabel } from '../src/orca/components/native-chat/ChatSettingsPicker.tsx';
 
 const base: ChatSettingsOptions = {
   sessionId: 'claude_test', agent: 'claude', model: 'claude-opus-5-5', effort: 'xhigh', fastMode: false,
@@ -30,4 +30,11 @@ test('without a label (or a model Orca did not list) the id is shown, as before;
   assert.equal(modelTriggerLabel({ ...base, models: [] }), 'claude-opus-5-5');
   assert.equal(modelTriggerLabel({ ...base, models: [{ id: 'claude-opus-5-5', label: '  ', isDefault: false, efforts: [] }] }), 'claude-opus-5-5');
   assert.equal(modelTriggerLabel({ ...base, model: null }), null);
+});
+
+test('a default effort is not said beside a model whose name already says default', () => {
+  const claude = { ...base, model: 'default', effort: 'default', models: [{ id: 'default', label: 'Default (recommended)', isDefault: true, efforts: ['default', 'high'] }] };
+  assert.deepEqual([modelTriggerLabel(claude), ...modelTriggerFacts(claude)], ['Default (recommended)']);
+  assert.deepEqual(modelTriggerFacts({ ...claude, effort: 'high', fastMode: true }), ['high', 'fast']);
+  assert.deepEqual(modelTriggerFacts({ ...base, effort: 'default' }), ['default']);
 });

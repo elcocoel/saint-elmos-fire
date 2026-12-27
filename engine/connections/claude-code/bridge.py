@@ -76,7 +76,7 @@ from saint_elmo_kit.plain_error import app_reason  # noqa: E402
 from saint_elmo_kit.extension import reduce_any  # noqa: E402
 from saint_elmo_kit.retry import retry_part  # noqa: E402
 from saint_elmo_kit.usage_days import UsageDays  # noqa: E402
-from saint_elmo_kit.tool_facts import changes_meta, output  # noqa: E402
+from saint_elmo_kit.tool_facts import PLAN, changes_meta, output  # noqa: E402
 from file_changes import done_changes, planned_changes  # noqa: E402
 from transcript import TranscriptReader, epoch, iso, text_of  # noqa: E402
 from saint_elmo_kit.host import (  # noqa: E402
@@ -2063,10 +2063,11 @@ class ClaudeCodeHome:
         if chat.turn is not turn or chat.draining:  # stopped while the file was read
             return PermissionResultDeny(message="The turn was stopped.", interrupt=True)
         tc.ready = True
-        meta = changes_meta(tc.changes)
+        plan = str(tc.input.get("plan") or "").strip() if name == "ExitPlanMode" else ""
+        meta = {**changes_meta(tc.changes), **({PLAN: True} if plan else {})}
         self._emit(chat, {"type": "chat/toolCallReady", "turnId": turn.id, "toolCallId": call_id,
-                          "invocationMessage": invocation, "toolInput": invocation, **({"_meta": meta} if meta else {}),
-                          "confirmationTitle": ctx.title or f"{display}: {invocation}?", "options": options})
+                          "invocationMessage": invocation, "toolInput": plan or invocation, **({"_meta": meta} if meta else {}),
+                          "confirmationTitle": ctx.title or (f"{display}?" if plan else f"{display}: {invocation}?"), "options": options})
         self._sync_status(chat)
         answer = await self._wait(chat, call_id)
         if answer is None:

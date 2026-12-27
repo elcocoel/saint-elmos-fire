@@ -15,6 +15,20 @@ test('the keyboard comes up after the field takes focus and goes down with it', 
   assert.deepEqual(walk([{}, { typing: true }, { height: 420 }, { typing: false }, { height: 720 }]), [false, false, true, false, false]);
 });
 
+test('a field that lets go: the keyboard is up until the page has its height back, so nothing moves under the finger that took the cursor away', () => {
+  // The tap on a button with the keyboard up: its press takes the cursor from the field, its click comes a moment later.
+  assert.deepEqual(walk([{}, { typing: true }, { height: 420 }, { typing: false, leaving: true }, { height: 720 }]),
+    [false, false, true, true, false]);
+  assert.deepEqual(walk([{}, { typing: true }, { height: 420 }, { typing: false, leaving: true }, { leaving: false }]),
+    [false, false, true, true, false], 'a page that stays short: the wait ends it');
+  assert.deepEqual(walk([{}, { typing: true }, { height: 420 }, { typing: false, leaving: true }, { width: 720, height: 600 }]),
+    [false, false, true, true, false], 'a rotation meanwhile ends it too');
+  assert.deepEqual(walk([{}, { typing: true }, { height: 660 }, { typing: false, leaving: true }]),
+    [false, false, false, false], 'no keyboard was up: none is leaving');
+  assert.deepEqual(walk([{}, { typing: true }, { height: 420 }, { typing: false, leaving: true }, { typing: true, leaving: false }, { typing: false }]),
+    [false, false, true, true, true, false], 'the next field keeps it up as before');
+});
+
 test('a hardware keyboard leaves only its shortcut bar: not the keyboard', () => {
   assert.deepEqual(walk([{}, { typing: true }, { height: 660 }]), [false, false, false]);
 });

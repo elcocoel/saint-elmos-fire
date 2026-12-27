@@ -11,6 +11,7 @@
 //      agent.launch) instead of launchAgentSessionContinuation; i18n strings are English.
 //   4. Fire's desktop window owns focus, Escape and layout. The touch dialog keeps backdrop dismissal.
 //      Push-to-talk leaves Space alone while it is open. Icons are Phosphor (Chats for lucide MessageSquarePlus).
+//   5. While no agent can take over, the dialog asks again which are installed (ask-again.ts).
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -20,6 +21,8 @@ import { CloseButton } from '@elmo/ui/CloseButton';
 import { desktopWindows, FloatingSurface, windowHome } from '@elmo/ui/FireWindow';
 import './agent-session-continuation.css';
 import { fetchHandoffModels, type HandoffModels, type HandoffOptions } from '@elmo/orca-client/handoff-api';
+import { useAskAgain } from '@elmo/orca-client/ask-again';
+import { workspaceAgentChoices } from '@elmo/orca-client/chat-lifecycle-api';
 import { useOffers } from '@elmo/orca-client/offers';
 import { EffortSegments, OptionSelect } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
 import { NATIVE_CHAT_SESSION_OPTION_COPY as COPY, nativeChatLevelLabel } from '@elmo/ui/orca/shared/native-chat-session-option-labels';
@@ -60,8 +63,8 @@ type AgentSessionContinuationDialogProps = {
 export function AgentSessionContinuationDialog({
   open,
   request,
-  agents: offered,
-  defaultAgent,
+  agents: listed,
+  defaultAgent: preferred,
   destination,
   problem,
   onOpenChange,
@@ -85,10 +88,17 @@ export function AgentSessionContinuationDialog({
   const starting = open && startingFor?.request === request;
   const [showStarting, setShowStarting] = useState(false);
 
+  // What was installed since the dialog opened, when nothing could take over then.
+  const [since, setSince] = useState<{ request: AgentSessionContinuationRequest; agents: readonly string[]; defaultAgent: string | null } | null>(null);
+  const found = since && since.request === request ? since : null;
+  const offered = found?.agents ?? listed;
+  const defaultAgent = found?.defaultAgent ?? preferred;
   const agents = offered.filter((agent) =>
     isContinuationAgentAllowed(agent, request?.source.sourceAgent, request?.avoidSourceAgent),
   );
   const pickable = agents;
+  useAskAgain(open && request && !agents.length ? request.worktreeId : null, workspaceAgentChoices,
+    (answer) => { if (request) setSince({ request, agents: answer.agents, defaultAgent: answer.defaultAgent }); });
   const preparing = request === null && !problem;
   const controlsDisabled = request === null || starting;
   const hasFullContext = request ? hasFullAgentSessionContext(request.source) : false;

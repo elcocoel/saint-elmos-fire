@@ -20,6 +20,10 @@ says when that is the only release on offer, so the page doesn't download it aga
 one running, other than a staged one, is a release this Mac ran or staged and then left; it stays held until the feed
 offers a newer one. New apps keep their own ``rejected`` list and don't need this.
 
+Desktop apps from 0.2.11 on replace themselves on Windows and Linux too (apps/desktop/app-update.cjs, the shell's
+``update.app``). The ones before it can't, but they get this page: ``GET /api/update/app`` tells it a newer app exists and
+where the right file for this system is, and the same link opens that download (``newer_app``).
+
 Sparkle's own setting (``SUAutomaticallyUpdate``) is left alone on installed apps. 0.1.1 keeps Sparkle's own "new
 version" alert.
 """
@@ -39,9 +43,10 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 import urllib.request
 
-from fire_engine.desktop_platform import download_tls_context, for_system
+from fire_engine.desktop_platform import UnsupportedPlatform, app_format, download_tls_context, for_system, platform_key
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -294,6 +299,77 @@ def held(env=os.environ, get=None, *, fresh=False, run=None, store=None) -> dict
     return {"held": not (latest and latest > left), "left": left, "latest": latest}
 
 
+#: Where the desktop apps are published, as the shell reads it (apps/desktop/payload.cjs FEEDS).
+DESKTOP_FEED = "https://github.com/elcocoel/fire-releases/releases/latest/download/"
+DESKTOP_DOWNLOADS = "https://github.com/elcocoel/fire-releases/releases/latest"
+#: The announcement is read again after this many seconds, however often the page asks.
+ANNOUNCEMENT_AGE = 600
+_announced: tuple[float, dict] | None = None
+
+
+def reach(get=None) -> bool:
+    """Whether Fire's releases answer now (a file every release has, unread). Without them nobody can say that this
+    release is the newest (Settings, Fire updates)."""
+    if get is None and under_test():
+        return False  # a test never reaches a real feed
+    try:
+        return bool((get or fetch)(DESKTOP_FEED + "fire-manifest.json"))
+    except Exception:  # noqa: BLE001 - no internet, a blocked network
+        return False
+
+
+def version_parts(value) -> tuple[int, ...] | None:
+    if not isinstance(value, str) or not re.fullmatch(r"\d+(\.\d+)+", value):
+        return None
+    parts = [int(part) for part in value.split(".")]
+    while parts and not parts[-1]:
+        parts.pop()
+    return tuple(parts)
+
+
+def announcement(target: str, get=None) -> dict | None:
+    """The newest desktop app as the release names it. Read without verifying, like ``read_feed``: it only decides
+    whether the page's link shows. The link opens a file of Fire's own releases, whatever this says."""
+    if get is None and under_test():
+        return None  # a test never reaches a real feed
+    try:
+        envelope = json.loads((get or fetch)(f"{DESKTOP_FEED}fire-app-{target}.json"))
+        value = json.loads(base64.b64decode(envelope["content"], validate=True))
+    except Exception:  # noqa: BLE001 - unreachable, none published yet, or odd: no link
+        return None
+    return value if isinstance(value, dict) and value.get("kind") == "app" and value.get("target") == target else None
+
+
+def newer_app(env=os.environ, get=None) -> dict:
+    """``{version, url}`` of a desktop app newer than the one around this engine: the file for how that one was installed,
+    or the downloads page when Fire can't tell. Both None when there is none, and always on the Mac."""
+    none = {"version": None, "url": None}
+    own = version_parts(env.get("FIRE_SHELL_VERSION"))
+    try:
+        target = for_system(mac=None, windows=platform_key, linux=platform_key)
+        target = target and target()
+    except UnsupportedPlatform:
+        return none
+    if own is None or target is None:
+        return none
+    found = announcement(target, get)
+    newest = version_parts(found and found.get("version"))
+    if newest is None or newest <= own:
+        return none
+    files = found.get("files")
+    file = files.get(app_format(env.get("FIRE_UV"), env)) if isinstance(files, dict) else None
+    name = file.get("name") if isinstance(file, dict) else None
+    whole = isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name)
+    return {"version": found["version"], "url": DESKTOP_FEED + name if whole else DESKTOP_DOWNLOADS}
+
+
+def newer_app_now() -> dict:
+    global _announced
+    if _announced is None or time.monotonic() - _announced[0] > ANNOUNCEMENT_AGE:
+        _announced = (time.monotonic(), newer_app())
+    return _announced[1]
+
+
 def homes_of(lane):
     """The engine's homes (fire_engine/homes/supervisor.py), as the lane's layers hold them, or None (homes off)."""
     return getattr(getattr(lane, "layers", None), "homes", None)
@@ -408,6 +484,15 @@ def mount(app: FastAPI) -> None:
     async def update_held(fresh: bool = False):
         # fresh: the page heard the app report a check of its own just now
         return await asyncio.to_thread(held, fresh=fresh)
+
+    @app.get("/api/update/app")
+    async def update_app():
+        """A newer desktop app than the one showing this page, for the apps that can't replace themselves."""
+        return await asyncio.to_thread(newer_app_now)
+
+    @app.get("/api/update/reach")
+    async def update_reach():
+        return {"reached": await asyncio.to_thread(reach)}
 
     @app.post("/api/update/restart")
     async def update_restart(request: Request):

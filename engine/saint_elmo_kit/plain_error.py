@@ -11,12 +11,13 @@ NO_REASON = "The app did not finish the turn."
 KEYS = ("message", "error", "detail", "errorMessage", "error_description", "description", "reason")
 #: What comes before a sentence: a status number, the kind of error, the connection's own label.
 BEFORE = re.compile(
-    r"^(?:(?:API )?Error:\s*|(?:Error code|status(?: code)?|code):?\s*\d{3}\s*[-:,]?\s*|unexpected status \d{3}[^:]{0,40}:\s*"
+    r"^(?:(?:API )?Error:\s*|(?:API error|Unauthorized)\s*\((?:status )?\d{3}[^)]*\)(?: from \S+)?:\s*|[A-Z]\w*Error:\s*\[\w+\]\s*|(?:\[[a-z_]+\]|[a-z]+(?:_[a-z]+)+:)\s+(?=(?-i:[A-Z]))"
+    r"|(?:Error code|status(?: code)?|code):?\s*\d{3}\s*[-:,]?\s*|unexpected status \d{3}[^:]{0,40}:\s*"
     r"|(?:HTTP\s*)?[45]\d\d\s*[-:]\s*|(?:HTTP\s*)?[45]\d\d\s+(?=(?-i:[A-Z{\[])))", re.IGNORECASE)
 #: What comes after or inside one: the address it was asked at, the request's number, the status again.
 AROUND = re.compile(r"\s+for url \(\S+\)|,?\s*\b(?:url|request[ _-]id|cf-ray):\s*\S+|\s*\((?:HTTP|status(?: code)?)\s*\d{3}\)|\bHTTP \d{3}:\s*|\[Errno -?\d+\]\s*", re.IGNORECASE)
 #: What a JavaScript app's own web request says when nothing answered: no network, or the service is away.
-UNREACHED, UNREACHED_WORDS = re.compile(r"(?:exception )?(?:TypeError: )?fetch failed\b.*", re.IGNORECASE), "Could not connect to the model service."
+UNREACHED, UNREACHED_WORDS = re.compile(r"(?:exception )?(?:TypeError: )?fetch failed\b.*|connect (?-i:E[A-Z]{4,}) .*", re.IGNORECASE), "Could not connect to the model service."
 #: One word a person can read ("Overloaded"); any other single word is a code ("billing", "model_not_found", "429").
 WORD = re.compile(r"[A-Z][a-z]+[.!]?")
 

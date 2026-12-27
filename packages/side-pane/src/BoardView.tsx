@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { CaretDown, CaretRight, ChatCircle, Circle, DotsThree, Folder, Funnel, GitBranch, GitMerge, GitPullRequest, LinkSimple, ListChecks, MagnifyingGlass, Plus, PushPin, Warning } from '@phosphor-icons/react';
+import { FINGER_HOLD } from '@elmo/ui/finger-hold';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
 import { CloseButton } from '@elmo/ui/CloseButton';
 import { PopupMenu, type PopupMenuItem } from '@elmo/ui/PopupMenu';
-import { ariaShortcut, getShortcutState, shortcutLabel, shortcutPlatform, shortcutsEnabled, subscribeToShortcuts } from '@elmo/ui/shortcuts';
+import { ariaShortcut, getShortcutState, keyHint, shortcutLabel, shortcutPlatform, shortcutsEnabled, subscribeToShortcuts } from '@elmo/ui/shortcuts';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
 import { SearchField } from '@elmo/ui/SearchField';
 import { SectionPageHead } from './SectionPage';
@@ -225,7 +226,7 @@ export function BoardView({ home, page, centerDetail, description: spec, onOpenC
   const ownerShortcut = header.search.ownerShortcut && !!boardCommand(spec, catalogue, open.command, collection.entity);
   useSyncExternalStore(subscribeToShortcuts, getShortcutState);
   const platform = shortcutPlatform();
-  const keyLabel = shortcutsEnabled ? shortcutLabel('worktree.palette', platform) : platform === 'darwin' ? '⌘ K' : 'Ctrl K';
+  const keyLabel = shortcutsEnabled ? shortcutLabel('worktree.palette', platform) : keyHint(platform === 'darwin' ? '⌘ K' : 'Ctrl K');
 
   const rows = snapshot?.url === url ? snapshot.rows : emptyRows;
   const choices = rows.filter(row => row.ref.kind === header.scope?.entity);
@@ -369,7 +370,7 @@ export function BoardView({ home, page, centerDetail, description: spec, onOpenC
       data-fire-search-shortcut={ownerShortcut || undefined}
       aria-keyshortcuts={ownerShortcut ? ariaShortcut('worktree.palette', platform) : undefined}
       onChange={event => setQuery(event.target.value)} />
-    {ownerShortcut && keyLabel && !query && <kbd className="fm-board-shortcut" aria-hidden>{keyLabel}</kbd>}
+    {ownerShortcut && keyLabel && !query && <kbd className="fm-board-shortcut" data-key-hint="" aria-hidden>{keyLabel}</kbd>}
   </label>;
 
   const roster = spec.layout === 'roster';
@@ -522,7 +523,7 @@ export function BoardView({ home, page, centerDetail, description: spec, onOpenC
                       event.dataTransfer.effectAllowed = 'move';
                       setDragged(id);
                     }} onDragEnd={() => { setDragged(''); setHovered(''); }}
-                    onContextMenu={event => {
+                    {...FINGER_HOLD} onContextMenu={event => {
                       if (busy) return;
                       const button = titleButtons.current.get(id);
                       if (!button || !actionable) return;

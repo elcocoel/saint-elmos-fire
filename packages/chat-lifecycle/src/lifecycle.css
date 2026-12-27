@@ -142,6 +142,9 @@
   transform: translateX(-50%);
 }
 
+/* a failure's sentence stands level with its Copy and the close button */
+.fm-lifecycle-toast .fm-notice-line-row { align-items: center; }
+
 /* the rail's Open in Orca menu, beside its button. The button sits near the rail's foot, so the menu opens
    upward from the button's bottom edge (it opened downward, and at 900 px two of its three rows were off screen). */
 .fm-orca-menu { position: relative; }

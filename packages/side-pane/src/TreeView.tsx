@@ -3,6 +3,7 @@
 import { useRef, useState, type ComponentPropsWithoutRef, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { ArrowClockwise, CaretDown, CaretRight, ChatCircle, DotsThree, FileText, Folder, FolderOpen, FunnelSimple,
   GitBranch, ListDashes, MagnifyingGlass, Plus, User, Wrench, X } from '@phosphor-icons/react';
+import { FINGER_HOLD } from '@elmo/ui/finger-hold';
 import { PopupMenu, type PopupMenuItem } from '@elmo/ui/PopupMenu';
 import type { Tone } from './list-with-details';
 import { treeKey, type TreeIcon, type TreeRow } from './tree';
@@ -131,7 +132,7 @@ export function TreeNodes<T>({ rows, present, states, choose, toggle, activateKe
         onClick={still ? undefined : event => {
           if (toggleOnChevron && branch && (event.target as Element).closest('.fm-explorer-chevron')) toggle(key);
           else choose(row, event);
-        }} onContextMenu={onMenu ? event => onMenu(row, event) : undefined}
+        }} {...onMenu ? FINGER_HOLD : undefined} onContextMenu={onMenu ? event => onMenu(row, event) : undefined}
         onKeyDown={event => {
           if (onMenu && (event.key === 'ContextMenu' || event.key === 'F10' && event.shiftKey)) {
             onMenu(row, event);

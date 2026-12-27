@@ -20,6 +20,7 @@
         "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "The app's one name in Fire's code and files."},
         "name": {"$ref": "#/$defs/text"},
         "shortName": {"$ref": "#/$defs/text", "description": "Its name in a suggestion."},
+        "namesBefore": {"$ref": "#/$defs/words", "description": "What Fire called it before: a connection made then, with that name, gets the present one."},
         "bridge": {"$ref": "#/$defs/text", "description": "Its own folder in engine/connections. Without it, the shared bridge (acp)."},
         "dialect": {"$ref": "#/$defs/dialect"},
         "programs": {
@@ -28,14 +29,26 @@
           "description": "Executable names to look for, as for any command: login-shell PATH, version managers, npm prefixes, WinGet."
         },
         "notA": {"$ref": "#/$defs/text", "description": "Words inside another vendor's program of the same name: a program that holds them is passed over."},
+        "says": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["file", "args", "is"],
+          "properties": {"file": {"$ref": "#/$defs/pattern"}, "args": {"$ref": "#/$defs/words"}, "is": {"$ref": "#/$defs/pattern"}},
+          "description": "How a program of this name shows it is this app, and not an older one: the name of the file it leads to, or else what it answers to these arguments."
+        },
+        "chatsUnder": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "description": "The word Fire keeps this program's chats and models under, for an app with an earlier program: that one's are kept under the app's id alone, as they always were."
+        },
+        "earlier": {"$ref": "#/$defs/earlier"},
         "launch": {"type": "array", "items": {"$ref": "#/$defs/text"}, "description": "The arguments after the program that start ACP over stdio."},
-        "launchNote": {"$ref": "#/$defs/text"},
         "programEnv": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$", "description": "The variable that carries the chosen program to the bridge."},
         "app": {"type": ["string", "null"], "description": "Its desktop app, by the id desktop_platform.py knows (APP_IDS)."},
         "bundles": {"type": "array", "items": {"$ref": "#/$defs/text"}, "description": "Mac app names that suggest the agent."},
         "find": {
           "type": "array",
-          "items": {"oneOf": [{"type": "object", "additionalProperties": false, "required": ["kind", "names", "folders"], "properties": {"kind": {"const": "folders"}, "names": {"$ref": "#/$defs/words"}, "folders": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["path"], "properties": {"path": {"$ref": "#/$defs/text"}, "os": {"enum": ["win32", "darwin", "linux"]}, "resolvesInside": {"$ref": "#/$defs/text"}}}}}}, {"type": "object", "additionalProperties": false, "required": ["kind", "files"], "properties": {"kind": {"const": "sidecar"}, "files": {"type": "object", "additionalProperties": false, "required": ["darwin", "win32", "linux"], "properties": {"darwin": {"$ref": "#/$defs/text"}, "win32": {"$ref": "#/$defs/text"}, "linux": {"$ref": "#/$defs/text"}}}}, "description": "A file inside the desktop app's resources folder."}, {"type": "object", "additionalProperties": false, "required": ["kind", "resources", "stamps", "path"], "properties": {"kind": {"const": "stamp"}, "resources": {"$ref": "#/$defs/text"}, "stamps": {"$ref": "#/$defs/words"}, "path": {"$ref": "#/$defs/words"}, "fallbacks": {"$ref": "#/$defs/words"}}}]},
+          "items": {"oneOf": [{"type": "object", "additionalProperties": false, "required": ["kind", "names", "folders"], "properties": {"kind": {"const": "folders"}, "names": {"$ref": "#/$defs/words"}, "folders": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["path"], "properties": {"path": {"$ref": "#/$defs/text"}, "os": {"enum": ["win32", "darwin", "linux"]}, "resolvesInside": {"$ref": "#/$defs/text"}}}}}}, {"type": "object", "additionalProperties": false, "required": ["kind", "files"], "properties": {"kind": {"const": "sidecar"}, "files": {"type": "object", "additionalProperties": false, "required": ["darwin", "win32", "linux"], "properties": {"darwin": {"$ref": "#/$defs/text"}, "win32": {"$ref": "#/$defs/text"}, "linux": {"$ref": "#/$defs/text"}}}, "packaged": {"type": "object", "additionalProperties": false, "minProperties": 1, "properties": {"darwin": {"$ref": "#/$defs/text"}, "win32": {"$ref": "#/$defs/text"}, "linux": {"$ref": "#/$defs/text"}}, "description": "Where the app's package puts it when that is not the resources folder, from the folder of the app's own program."}}, "description": "A file inside the desktop app's resources folder."}, {"type": "object", "additionalProperties": false, "required": ["kind", "resources", "stamps", "path"], "properties": {"kind": {"const": "stamp"}, "resources": {"$ref": "#/$defs/text"}, "stamps": {"$ref": "#/$defs/words"}, "path": {"$ref": "#/$defs/words"}, "fallbacks": {"$ref": "#/$defs/words"}}}]},
           "description": "Further places to look, in order."
         },
         "keyFolders": {
@@ -80,7 +93,26 @@
         },
         "checked": {"$ref": "#/$defs/text", "description": "What that run, or an earlier look, found, in words."}
       },
-      "dependentRequired": {"modelDefault": ["modelDefaultWhy"]}
+      "dependentRequired": {"modelDefault": ["modelDefaultWhy"], "earlier": ["says", "chatsUnder"]}
+    },
+    "earlier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["why", "programs", "file", "dialect", "find", "signIn", "source", "checked"],
+      "properties": {
+        "why": {"$ref": "#/$defs/text"},
+        "programs": {"$ref": "#/$defs/words"},
+        "file": {"$ref": "#/$defs/pattern", "description": "How the path it leads to looks, so that nothing is run to tell it."},
+        "dialect": {"$ref": "#/$defs/dialect"},
+        "find": {"$ref": "#/$defs/row/properties/find"},
+        "signIn": {"$ref": "#/$defs/row/properties/signIn"},
+        "modelDefault": {"$ref": "#/$defs/row/properties/modelDefault"},
+        "modelDefaultWhy": {"$ref": "#/$defs/text"},
+        "source": {"$ref": "#/$defs/text"},
+        "checked": {"$ref": "#/$defs/text"}
+      },
+      "dependentRequired": {"modelDefault": ["modelDefaultWhy"]},
+      "description": "The program this app was before, for people who have only that, or are signed in only there: what is said here holds for it instead of the row's own, and what isn't is the row's (launch, programEnv, links). The present one goes first."
     },
     "dialect": {
       "type": "object",
@@ -111,8 +143,9 @@
           "description": "The argument with a call's whole command, for an app that cuts it in the title (Goose): the user sees all of what they allow."
         },
         "failedReply": {"$ref": "#/$defs/pattern", "description": "How a reply reads that is the app's error, for an app that says it there and calls the turn finished."},
+        "modelNeedsPlan": {"$ref": "#/$defs/pattern", "description": "How an error reads that means the user's plan doesn't have this model: Fire adds that another model can be picked."},
         "approvalCalls": {"$ref": "#/$defs/words", "description": "How the ids of approvals begin, for an app that asks under another id than the call's."},
-        "errorData": {"const": true, "description": "Errors say what is wrong in their data when the message is only JSON-RPC's own (Goose)."},
+        "errorData": {"const": true, "description": "Errors say what is wrong in their data, as words or as an object with a message, when their own message is only JSON-RPC's."},
         "errorNames": {
           "type": "array",
           "items": {"type": "array", "prefixItems": [{"$ref": "#/$defs/pattern"}, {"type": "string"}], "minItems": 2, "maxItems": 2},
@@ -146,7 +179,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": [],
-          "properties": {"steer": {"$ref": "#/$defs/text"}, "rename": {"$ref": "#/$defs/text"}, "close": {"$ref": "#/$defs/text"}, "reopen": {"$ref": "#/$defs/text"}, "info": {"$ref": "#/$defs/text"}},
+          "properties": {"steer": {"$ref": "#/$defs/text"}, "rename": {"$ref": "#/$defs/text"}, "close": {"$ref": "#/$defs/text"}, "reopen": {"$ref": "#/$defs/text"}, "info": {"$ref": "#/$defs/text"}, "context": {"$ref": "#/$defs/text"}},
           "minProperties": 1,
           "description": "What the app does by a method of its own because ACP has no word for it. Each is asked of the app itself, once for each version of it."
         },
@@ -157,19 +190,90 @@
           "properties": {"at": {"$ref": "#/$defs/words"}, "as": {"$ref": "#/$defs/text"}},
           "description": "The running turn's id, which its steer wants back: where in _meta it is, and the parameter it goes in."
         },
-        "subagents": {
+        "steerSettled": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["at", "task"],
-          "properties": {"at": {"$ref": "#/$defs/words"}, "task": {"$ref": "#/$defs/text"}},
-          "description": "The session of the agent a call started: where in _meta it is, and the call's argument with what that agent was asked. The app's own agent waits for them, so its next words mean they are done."
+          "required": ["words", "id", "method", "state", "read", "next"],
+          "properties": {"words": {"$ref": "#/$defs/text"}, "id": {"$ref": "#/$defs/text"}, "method": {"$ref": "#/$defs/text"}, "state": {"$ref": "#/$defs/text"}, "read": {"$ref": "#/$defs/text"}, "next": {"$ref": "#/$defs/text"}},
+          "description": "Its steer takes words only, under an id of Fire's, and what became of them comes later: the parameters for the words and the id, the notification that settles them (it has the same id), where that says the state, and the two states: the running turn read them, or the app says them itself in a turn of its own, next."
         },
+        "ownUpdates": {"$ref": "#/$defs/words", "description": "Notifications of its own that have session/update's form (sessionId, update) and tell what ACP has no word for."},
+        "ownTurns": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["method", "running", "ended", "reason"],
+          "properties": {"method": {"$ref": "#/$defs/text"}, "running": {"$ref": "#/$defs/text"}, "ended": {"$ref": "#/$defs/text"}, "reason": {"$ref": "#/$defs/text"}},
+          "description": "The app runs turns nobody asked for over ACP: the notification that says a chat runs one (running: the parameter with its id, absent when none runs), and the update among ownUpdates that ends it, with its stop reason."
+        },
+        "subagents": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["at", "task"],
+              "properties": {"at": {"$ref": "#/$defs/words"}, "task": {"$ref": "#/$defs/text"}},
+              "description": "The session of the agent a call started: where in _meta it is, and the call's argument with what that agent was asked. The app's own agent waits for them, so its next words mean they are done."
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["started", "ended", "id", "title", "outcome"],
+              "properties": {"started": {"$ref": "#/$defs/text"}, "ended": {"$ref": "#/$defs/text"}, "id": {"$ref": "#/$defs/text"}, "title": {"$ref": "#/$defs/text"}, "outcome": {"$ref": "#/$defs/text"}},
+              "description": "The app says itself when an agent of a chat's starts and ends, in two updates among ownUpdates: where they have that agent's session, its name and how it ended. What the agent says comes under its own session, live and as the chat is played back, and the app opens it no other way."
+            }
+          ]
+        },
+        "questions": {
+          "type": "object",
+          "additionalProperties": {"enum": ["words", "form"]},
+          "minProperties": 1,
+          "description": "The requests of its own it asks the user with. words: questions with choices, answered by the question's and the choice's own words. form: ACP's form, answered under outcome."
+        },
+        "planApproval": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["method", "plan", "title", "approve", "change", "quit", "ask", "words"],
+          "properties": {
+            "method": {"$ref": "#/$defs/text"},
+            "plan": {"$ref": "#/$defs/text", "description": "The word that holds the plan; empty when the app only asks to leave its plan mode."},
+            "title": {"$ref": "#/$defs/text"},
+            "approve": {"type": "object", "additionalProperties": false, "required": ["name", "answer"], "properties": {"name": {"$ref": "#/$defs/text"}, "answer": {"type": "object"}}},
+            "change": {"type": "object", "additionalProperties": false, "required": ["name", "answer"], "properties": {"name": {"$ref": "#/$defs/text"}, "answer": {"type": "object"}}},
+            "quit": {"type": "object", "additionalProperties": false, "required": ["name", "answer"], "properties": {"name": {"$ref": "#/$defs/text"}, "answer": {"type": "object"}}},
+            "ask": {"$ref": "#/$defs/text", "description": "What the question card asks after change."},
+            "words": {"$ref": "#/$defs/text", "description": "Where the user's words go beside the answer of change."}
+          },
+          "description": "The request it sends when a plan is ready and then waits on. Fire asks on the approval form, with the plan on it; approve, change and quit are its own names for the choices and what it is answered. A stop, or no chat to ask in, is answered as change without words: not approved."
+        },
+        "retries": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["update", "words", "attempt", "limit"],
+          "properties": {"update": {"$ref": "#/$defs/text"}, "words": {"$ref": "#/$defs/text"}, "attempt": {"$ref": "#/$defs/text"}, "limit": {"$ref": "#/$defs/text"}},
+          "description": "The update among ownUpdates that says it tries its request again: where it has what went wrong, which try it is and of how many."
+        },
+        "listNotice": {"$ref": "#/$defs/text", "description": "The notification that its list of chats is another one now."},
+        "context": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["at", "used", "size"],
+          "properties": {"at": {"$ref": "#/$defs/words"}, "used": {"$ref": "#/$defs/text"}, "size": {"$ref": "#/$defs/text"}},
+          "description": "Where the answer of its context (methods) says how full a chat's context is, for an app that sends no usage_update."
+        },
+        "modelCarries": {"const": true, "description": "While it runs, a new chat starts on the model and effort last set in any chat, and its own default comes back only when it starts again: Fire gives a new chat the default."},
+        "titleLater": {"const": true, "description": "A call begins with the tool's name, and what it does comes in the next message."},
+        "saidBeside": {"$ref": "#/$defs/text", "description": "The word in _meta beside the update that says when a message of an old chat was said, in milliseconds."},
+        "messageAt": {"$ref": "#/$defs/words", "description": "Where in _meta a message says which one it is, for an app that leaves out messageId."},
         "folderTrust": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["refusal", "launch", "title", "why", "yes", "no", "refused"],
-          "properties": {"refusal": {"$ref": "#/$defs/text", "description": "Words of its answer then."}, "launch": {"$ref": "#/$defs/words", "description": "The arguments that tell it yes, for the one folder it is started in."}, "title": {"$ref": "#/$defs/text"}, "why": {"$ref": "#/$defs/text"}, "yes": {"$ref": "#/$defs/text"}, "no": {"$ref": "#/$defs/text"}, "refused": {"$ref": "#/$defs/text", "description": "Why no chat started after a no."}},
-          "description": "The app starts no chat in a folder the user hasn't said they trust. title, why, yes and no are its own question about it, which Fire asks on the approval form."
+          "required": ["launch", "title", "why", "yes", "no"],
+          "oneOf": [{"required": ["refusal", "refused"]}, {"required": ["check", "trusted", "holds"]}],
+          "properties": {"refusal": {"$ref": "#/$defs/text", "description": "Words of its answer then."}, "launch": {"$ref": "#/$defs/words", "description": "The arguments that tell it yes, for the one folder it is started in."}, "title": {"$ref": "#/$defs/text"}, "why": {"$ref": "#/$defs/text"}, "yes": {"$ref": "#/$defs/text"}, "no": {"$ref": "#/$defs/text"}, "refused": {"$ref": "#/$defs/text", "description": "Why no chat started after a no."},
+            "check": {"$ref": "#/$defs/words", "description": "For an app that starts a chat anyway and leaves out what the folder brings: the arguments that answer, in JSON, whether it trusts the folder it is started in."},
+            "trusted": {"$ref": "#/$defs/text", "description": "The word of that answer."},
+            "holds": {"$ref": "#/$defs/words", "description": "The files it leaves out then; a folder with none of them is not asked about."}},
+          "description": "The app starts no chat in a folder the user hasn't said they trust, or leaves out what the folder brings. title, why, yes and no are its own question about it, which Fire asks on the approval form."
         },
         "listSearch": {"$ref": "#/$defs/text", "description": "The word in session/list's _meta that looks for words."},
         "listArchived": {"$ref": "#/$defs/text", "description": "The word in a listed chat's _meta that marks it archived."},

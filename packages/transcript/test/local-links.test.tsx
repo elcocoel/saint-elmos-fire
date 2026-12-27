@@ -11,7 +11,7 @@ import { register } from 'node:module';
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 
-import { nativeChatFileLinkTarget, parseFileLinkLocation } from '../src/orca/shared/native-chat-href-routing.ts';
+import { nativeChatFileLinkTarget, parseFileLinkLocation, routeNativeChatHref } from '../src/orca/shared/native-chat-href-routing.ts';
 
 register(
   'data:text/javascript,' +
@@ -297,4 +297,10 @@ test('a stored file’s card: a plain click opens it beside the chat; ⌘-click 
   assert.deepEqual(asked, [{ sessionId: CHAT, path: notes }]);
   act(() => open.props.onClick({ metaKey: true, ctrlKey: false }));
   assert.deepEqual(opened, [notes]);
+});
+
+test('a file: address names the path its system writes: a Windows drive without the address’s own slash', () => {
+  const of = (href: string) => { const route = routeNativeChatHref(href); return route.kind === 'file' ? route.pathText : null; };
+  assert.equal(of('file:///C:/work/shopping%20list.txt'), 'C:/work/shopping list.txt');
+  assert.equal(of('file:///home/someone/a%20b.txt'), '/home/someone/a b.txt');
 });

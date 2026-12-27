@@ -23,6 +23,8 @@ from fire_engine.desktop_platform import download_tls_context
 
 #: The makers' scripts put a program here for this user, on every system.
 FOLDER = ".local/bin"
+#: How long an installer or its download may take. The programs are up to 590 MB, and at 10 Mbit/s that is eight minutes.
+INSTALL_S = 1800
 UNVERIFIED = "The installer could not be verified."
 
 
@@ -44,7 +46,7 @@ def fetched(asset: dict, folder: Path):
     """The file, downloaded into ``folder`` and checked; what the caller leaves of it is removed."""
     kind, _, checksum = asset["digest"].partition(":")
     digest = hashlib.new(kind)
-    deadline = time.monotonic() + 220
+    deadline = time.monotonic() + INSTALL_S
     with tempfile.NamedTemporaryFile(dir=folder, delete=False) as output:
         partial = Path(output.name)
     try:

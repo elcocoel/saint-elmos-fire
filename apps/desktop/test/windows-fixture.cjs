@@ -91,7 +91,7 @@ const app = {
 };
 const electron = {
   app, BrowserWindow, dialog: {showMessageBox: async () => ({response: 2})},
-  ipcMain: {handle: (name, handler) => { if (name === 'fire:command') command = handler; }},
+  ipcMain: {handle: (name, handler) => { if (name === 'fire:command') command = handler; }, on() {}},
   Menu: {buildFromTemplate: items => items, setApplicationMenu() {}},
   nativeImage: {createFromPath: () => ({resize: () => ({})})},
   nativeTheme: {shouldUseDarkColors: false, on() {}, off() {}},

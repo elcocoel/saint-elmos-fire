@@ -16,6 +16,7 @@ import { CloseButton } from '@elmo/ui/CloseButton';
 import './orca/components/agent-session-continuation/agent-session-continuation.css'; // the window's fields
 import { ChatCircleText, CircleNotch, FolderSimplePlus } from '@phosphor-icons/react';
 import { tuiAgentDisplayName } from '@elmo/ui/orca/shared/agent-launch/catalog/tui-agent-display-names';
+import { useAskAgain } from '@elmo/orca-client/ask-again';
 import { pinDefault, startChat, workspaceAgents, workspaceModels, type AgentSurface, type ModelChoice } from '@elmo/orca-client/chat-lifecycle-api';
 import { homeOfId, offers } from '@elmo/orca-client/offers';
 import { ORCA_HOME, pickedHome } from '@elmo/orca-client/homes';
@@ -24,7 +25,7 @@ import { DefaultPin, EffortSegments, ModelChoiceList } from '@elmo/ui/orca/compo
 import { OrcaLiveContext, useOrcaComposer } from '@elmo/orca-client/orca-live';
 import { readComposerSettings, setComposerSetting, type ComposerSettings } from '@elmo/orca-client/orca-composer';
 import { LaunchDefaults } from './LaunchDefaults';
-import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
+import { AgentIcon, agentIconName } from '@elmo/ui/orca/components/agent/AgentIcon';
 
 export type NewChatTarget = Readonly<{
   worktreeId: string;
@@ -50,7 +51,8 @@ export type NewChatTarget = Readonly<{
 
 type Where = Readonly<{ worktreeId: string; name: string; path: string | null }>;
 
-const label = (agent: string) => tuiAgentDisplayName(agent) ?? agent;
+/** An agent of Orca's by Orca's name; an app's own by the app's. */
+const label = (agent: string, workspace: string) => (homeOfId(workspace) ? null : tuiAgentDisplayName(agent)) ?? agentIconName(agent);
 const OPEN_IN = [{ value: 'chat', label: 'Chat' }, { value: 'terminal', label: 'Terminal' }];
 
 export function NewChatDialog({
@@ -128,6 +130,17 @@ export function NewChatDialog({
       .catch((error: unknown) => liveRequest && setProblem(error instanceof Error ? error.message : String(error)));
     return () => { liveRequest = false; };
   }, [where.worktreeId, target.preferAgent, live]);
+  // No agent here when the dialog asked: the one installed since comes by itself, and is picked as on opening.
+  useAskAgain(agents?.length === 0 && where.worktreeId ? where.worktreeId : null, async (worktree) => {
+    if (!live) return { settings: null, list: await workspaceAgents(worktree) };
+    const settings = await readComposerSettings(worktree);
+    return { settings, list: settings.agents.filter((entry) => entry.enabled).map((entry) => entry.id) };
+  }, ({ settings, list }) => {
+    if (!list.length) return;
+    if (settings) setHost(settings);
+    setAgents(list);
+    setAgent(list.includes(target.preferAgent ?? '') ? target.preferAgent! : settings?.defaultAgent ?? list[0]!);
+  });
 
   useEffect(() => {
     if (!live || !where.worktreeId || availability === undefined) return;
@@ -321,7 +334,7 @@ export function NewChatDialog({
                   onClick={() => setAgent(id)}
                 >
                   <span className="fm-glyph" aria-hidden="true"><AgentIcon agent={id} /></span>
-                  <span className="fm-handoff-agent-name">{label(id)}</span>
+                  <span className="fm-handoff-agent-name">{label(id, where.worktreeId)}</span>
                 </button>
               ))}
             </div>

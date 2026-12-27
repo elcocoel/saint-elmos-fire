@@ -48,26 +48,12 @@
 }
 .fm-voice-box-tag[data-tag='recommended'] { background: rgb(var(--status-success-rgb) / 0.16); color: var(--status-success); }
 .fm-voice-box-size { color: var(--text-tertiary); font: var(--type-badge); font-weight: var(--font-weight-normal); }
-.fm-voice-box-line { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); font-variant-numeric: tabular-nums; }
+.fm-voice-box-line { overflow-wrap: anywhere; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); font-variant-numeric: tabular-nums; }
 /* a download on its way reads at full strength in its greyed row */
 .fm-voice-box[data-download] .fm-voice-box-pick { opacity: 1; }
 
-/* Superwhisper's "Download · <size>"; Orca's "Cancel" while it downloads */
-.fm-voice-box-download {
-  flex: none;
-  align-self: center;
-  margin-right: var(--space-2);
-  padding: calc(var(--space-1) / 2) var(--space-2);
-  border: var(--stroke) solid var(--overlay-edge);
-  border-radius: var(--overlay-item-radius);
-  background: transparent;
-  color: var(--type-item-tone);
-  font: var(--type-item-secondary);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.fm-voice-box-download:hover { background: var(--overlay-item-hover); }
-.fm-voice-box-download:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+/* Superwhisper's "Download · <size>"; Orca's "Cancel" while it downloads: Fire's button (.fm-overlay-control) at the row's end */
+.fm-voice-box-download { flex: none; margin-right: var(--space-2); white-space: nowrap; }
 
 .fm-voice-box-note {
   display: grid;
@@ -192,8 +178,6 @@
   font: var(--overlay-label);
   letter-spacing: normal;
 }
-/* a choice and its two options: the label, then one option per column; a line under them all */
-.fm-alpha-voice-pair,
 .fm-alpha-voice-layout .fm-voice-section {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
@@ -205,7 +189,14 @@
 .fm-alpha-voice-layout .fm-voice-language-trigger { min-height: var(--space-8); grid-column: span 2; }
 .fm-alpha-voice-layout .fm-voice-languages { max-height: calc(var(--space-8) * 5); grid-column: 1 / -1; }
 .fm-alpha-voice-layout .fm-voice-language { min-height: var(--space-8); }
-.fm-alpha-voice-pair > .fm-alpha-voice-line { grid-column: 1 / -1; margin: 0; padding-inline: var(--space-2); }
+/* a choice and its two options: the label, then the options, on the language's columns; a line under them all. In little
+ * room the settings standard's rule (settings.css): what doesn't fit beside goes under, an option with its button whole. */
+.fm-alpha-voice-pair { --pair-label: 1.3; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.fm-alpha-voice-pair > .fm-alpha-voice-label { flex: 0 1 calc((100% - 2 * var(--space-1)) * var(--pair-label) / (var(--pair-label) + 2)); min-width: max-content; box-sizing: border-box; }
+.fm-alpha-voice-options { display: flex; flex: 1 1 max-content; flex-wrap: wrap; gap: var(--space-1); min-width: 0; }
+.fm-alpha-voice-options > .fm-voice-box { flex: 1 1 0; min-width: max-content; }
+.fm-alpha-voice-options .fm-voice-box-mark:empty { display: none; }
+.fm-alpha-voice-pair > .fm-alpha-voice-line { flex: 1 0 100%; min-width: 0; margin: 0; padding-inline: var(--space-2); }
 .fm-alpha-voice-layout .fm-voice-box > .fr-failed-line { padding-inline: var(--space-2); }
 .fm-alpha-voice-layout .fm-voice-box-pick { min-height: var(--space-8); align-items: center; padding: var(--space-1) var(--space-2); }
 .fm-alpha-voice-layout .fm-voice-box-mark { order: 1; flex: none; margin: 0; }
@@ -218,12 +209,12 @@
 .fm-alpha-voice-own .fm-own-voice-buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1); }
 .fm-alpha-voice-own .fm-own-voices { padding: var(--space-1) var(--space-2); }
 .fm-alpha-voice-own .fm-own-voices:has(form) { flex-basis: 100%; }
-/* the voices: two columns of the voice picker's rows, four lines high and a part of the next (three on a short
- * window), scrolling inside themselves */
+/* the voices: two columns of the voice picker's rows, four lines high and a part of the next, whatever the window's
+ * height (the page scrolls around them): Light's eight stand whole, a longer list scrolls inside itself */
 .fm-alpha-voice-catalogue { display: grid; gap: var(--space-1); }
 .fm-alpha-voice-voices {
   display: grid;
-  max-height: clamp(calc(var(--space-8) * 3 + var(--space-1) * 2), calc(100dvh - var(--space-12) * 12.5 - var(--space-1) / 2), calc(var(--space-8) * 4.5 + var(--space-1) * 3.5));
+  max-height: calc(var(--space-8) * 6);
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-rows: max-content;
   gap: var(--space-1) var(--space-2);
@@ -249,12 +240,11 @@
   .se-floating-surface.settings-popup-surface.se-voice-settings-surface .voice-settings-card-stack > :is(.voice-device-settings, .fm-setup-again-host) { grid-column: 1 / -1; }
   .se-floating-surface.settings-popup-surface.se-voice-settings-surface .fm-setup-again { justify-content: space-between; }
   .se-floating-surface.settings-popup-surface.se-voice-settings-surface .fm-setup-again > .settings-card__header { display: flex; }
-  .fm-alpha-voice-pair,
+  .fm-alpha-voice-pair { --pair-label: 1.1; }
   .fm-alpha-voice-layout .fm-voice-section { grid-template-columns: minmax(0, 1.1fr) repeat(2, minmax(0, 1fr)); }
   .fm-alpha-voice-layout .fm-voice-box-pick { gap: var(--space-1); }
 }
 @container (max-width: 325px) {
   .fm-alpha-voice-voices { grid-template-columns: minmax(0, 1fr); }
-  .fm-alpha-voice-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .fm-alpha-voice-pair > .fm-alpha-voice-label { grid-column: 1 / -1; }
+  .fm-alpha-voice-pair > .fm-alpha-voice-label { flex-basis: 100%; }
 }

@@ -74,6 +74,15 @@ def filled(value, names):
     return value
 
 
+def held(frame):
+    """Whether a test holds this message back by now, before it is taken in: what comes after it on the same line waits
+    behind it."""
+    try:
+        return any(word in frame for word in json.loads((HOME / "held").read_text(encoding="utf-8")))
+    except OSError:
+        return False
+
+
 class Refused(Exception):
     pass
 
@@ -536,6 +545,8 @@ class Gateway:
         writing = asyncio.create_task(viewer.write())
         try:
             async for frame in socket:
+                while held(frame):
+                    await asyncio.sleep(0.02)
                 message = json.loads(frame)
                 answer = {"jsonrpc": "2.0", "id": message["id"]}
                 try:

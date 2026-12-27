@@ -9,7 +9,7 @@
   padding: var(--space-8);
   text-align: center;
 }
-.fm-welcome-words { display: grid; gap: var(--space-2); }
+.fm-welcome-words { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 100%; gap: var(--space-2); }
 /* The site's headline, and the site's sentence under it. */
 .fm-welcome-title {
   margin: 0;

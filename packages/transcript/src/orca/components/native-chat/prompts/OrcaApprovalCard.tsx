@@ -16,9 +16,10 @@
 //     carries Orca's title ("Run a command?") and `description` its detail (the command line), or the title again.
 //     So the title is `command`, and the detail is `description` when it says something else.
 //   - Not ported: the cancel and collapse controls, Escape and the focus hand-off (Fire's card has none; behaviour
-//     stays Fire's), the plan subject, the reason and needed-path lines (Fire's request does not carry them), the
+//     stays Fire's), the reason and needed-path lines (Fire's request does not carry them), the
 //     detail's preview fold (the detail block scrolls instead, as the tool run's command does), i18n.
 //   - A request that says which files it would change draws them as diffs over the detail (OrcaPlannedChanges).
+//   - A plan is drawn as an answer in the chat is, with Fire's MarkdownView, whole and without the code box.
 //   - Keeps Fire's `data-widget-body="consent-approval"` and `data-consent-choice` marks, so what finds Fire's card
 //     (the e2e) finds this one.
 'use client';
@@ -32,6 +33,7 @@ import {
   type ConsentApprovalChoice,
   type ConsentApprovalRequest,
 } from '@/shared/conversation-widgets/ConsentApprovalWidget';
+import { MarkdownView } from '@/shared/transcript-widgets/MarkdownView';
 import { OrcaPlannedChanges } from '../OrcaEditDiff';
 import type { PlannedChange } from '../../../shared/native-chat-edit-diff';
 import { InteractionSubmissionGate } from '@/shared/conversation-widgets/interaction-submission';
@@ -49,12 +51,15 @@ export function approvalCardText(consent: ConsentApprovalRequest): { title: stri
 export function OrcaApprovalCard({
   consent,
   changes = [],
+  plan = null,
   onAnswer,
   onCancel,
 }: {
   consent: ConsentApprovalRequest;
   /** The files this would change, when its app says so: drawn open, so the user sees them before the answer. */
   changes?: readonly PlannedChange[];
+  /** The plan it waits with (`pendingPlan`), in place of the detail. */
+  plan?: string | null;
   onAnswer: (choice: ConsentApprovalChoice) => Promise<void> | void;
   onCancel?: () => Promise<void>;
 }) {
@@ -90,7 +95,8 @@ export function OrcaApprovalCard({
         </div>
         <div className="fm-agent-card-body fm-approval-body">
           {changes.length ? <OrcaPlannedChanges changes={changes} /> : null}
-          {detail && !changes.some((change) => change.path === detail) ? <pre className="fm-approval-detail">{detail}</pre> : null}
+          {plan ? <div className="fm-approval-plan"><MarkdownView>{plan}</MarkdownView></div>
+            : detail && !changes.some((change) => change.path === detail) ? <pre className="fm-approval-detail">{detail}</pre> : null}
           {options.length > 0 ? (
             <div className="fm-approval-actions" data-surface-human-only="">
               {options.map((option) => {

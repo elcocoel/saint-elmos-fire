@@ -1,0 +1,335 @@
+{
+ "about": "NOT a recording: Cursor needs its own account, so no run of it is here. An app of which only its ACP is known, that sends every setting the shared bridge can take.",
+ "app": "cursor",
+ "launch": [
+  "acp"
+ ],
+ "session": "cursor-1",
+ "initialize": {
+  "protocolVersion": 1,
+  "agentCapabilities": {
+   "loadSession": true,
+   "sessionCapabilities": {
+    "list": {}
+   }
+  }
+ },
+ "new": [
+  {
+   "update": {
+    "sessionUpdate": "available_commands_update",
+    "availableCommands": [
+     {
+      "name": "review",
+      "description": "Review the changes"
+     },
+     {
+      "name": "init",
+      "description": "Write the project's rules"
+     }
+    ]
+   }
+  },
+  {
+   "result": {
+    "sessionId": "{session}",
+    "configOptions": [
+     {
+      "id": "model",
+      "name": "Model",
+      "category": "model",
+      "type": "select",
+      "currentValue": "auto",
+      "options": [
+       {
+        "value": "auto",
+        "name": "Auto"
+       },
+       {
+        "value": "fast",
+        "name": "Fast model"
+       }
+      ]
+     },
+     {
+      "id": "mode",
+      "name": "Mode",
+      "category": "mode",
+      "type": "select",
+      "currentValue": "agent",
+      "options": [
+       {
+        "value": "agent",
+        "name": "Agent"
+       },
+       {
+        "value": "plan",
+        "name": "Plan"
+       },
+       {
+        "value": "ask",
+        "name": "Ask"
+       }
+      ]
+     },
+     {
+      "id": "effort",
+      "name": "Effort",
+      "category": "thought_level",
+      "type": "select",
+      "currentValue": "medium",
+      "options": [
+       {
+        "value": "low",
+        "name": "Low"
+       },
+       {
+        "value": "medium",
+        "name": "Medium"
+       },
+       {
+        "value": "high",
+        "name": "High"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "prompts": {
+  "WAVE2_A_COMMAND_OUTPUT": [
+   {
+    "update": {
+     "sessionUpdate": "tool_call",
+     "toolCallId": "a",
+     "title": "ls notes",
+     "kind": "execute",
+     "status": "in_progress"
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "a",
+     "status": "completed",
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "first.md\nsecond.md\nthird.md"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Three notes."
+     }
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "usage_update",
+     "used": 12000,
+     "size": 200000
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn"
+    }
+   }
+  ],
+  "Count": [
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "One, two, three"
+     }
+    }
+   },
+   {
+    "pause": 600
+   },
+   {
+    "result": {
+     "stopReason": "end_turn"
+    }
+   }
+  ],
+  "WAVE2_A_FILE_APPROVAL": [
+   {
+    "update": {
+     "sessionUpdate": "tool_call",
+     "toolCallId": "b",
+     "title": "Write notes/first.md",
+     "kind": "edit",
+     "status": "pending"
+    }
+   },
+   {
+    "ask": "session/request_permission",
+    "params": {
+     "sessionId": "{session}",
+     "toolCall": {
+      "toolCallId": "b",
+      "title": "Write notes/first.md",
+      "kind": "edit"
+     },
+     "options": [
+      {
+       "optionId": "c1",
+       "name": "Allow always",
+       "kind": "allow_always"
+      },
+      {
+       "optionId": "c2",
+       "name": "Allow once",
+       "kind": "allow_once"
+      },
+      {
+       "optionId": "c3",
+       "name": "Never",
+       "kind": "reject_always"
+      },
+      {
+       "optionId": "c4",
+       "name": "Reject",
+       "kind": "reject_once"
+      }
+     ]
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "tool_call_update",
+     "toolCallId": "b",
+     "status": "completed"
+    }
+   },
+   {
+    "update": {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "Asked."
+     }
+    }
+   },
+   {
+    "result": {
+     "stopReason": "end_turn"
+    }
+   }
+  ]
+ },
+ "list": {
+  "sessions": [
+   {
+    "sessionId": "{session}",
+    "cwd": "{cwd}",
+    "title": "The notes"
+   }
+  ]
+ },
+ "load": [
+  {
+   "update": {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "WAVE2_A_COMMAND_OUTPUT"
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "Three notes."
+    }
+   }
+  },
+  {
+   "update": {
+    "sessionUpdate": "usage_update",
+    "used": 12000,
+    "size": 200000
+   }
+  },
+  {
+   "result": {
+    "configOptions": [
+     {
+      "id": "model",
+      "name": "Model",
+      "category": "model",
+      "type": "select",
+      "currentValue": "auto",
+      "options": [
+       {
+        "value": "auto",
+        "name": "Auto"
+       },
+       {
+        "value": "fast",
+        "name": "Fast model"
+       }
+      ]
+     },
+     {
+      "id": "mode",
+      "name": "Mode",
+      "category": "mode",
+      "type": "select",
+      "currentValue": "agent",
+      "options": [
+       {
+        "value": "agent",
+        "name": "Agent"
+       },
+       {
+        "value": "plan",
+        "name": "Plan"
+       },
+       {
+        "value": "ask",
+        "name": "Ask"
+       }
+      ]
+     },
+     {
+      "id": "effort",
+      "name": "Effort",
+      "category": "thought_level",
+      "type": "select",
+      "currentValue": "medium",
+      "options": [
+       {
+        "value": "low",
+        "name": "Low"
+       },
+       {
+        "value": "medium",
+        "name": "Medium"
+       },
+       {
+        "value": "high",
+        "name": "High"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

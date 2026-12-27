@@ -6,7 +6,7 @@ struct BoxLook: Equatable {
         "background": .systemBackground, "surface-card": .systemBackground, "surface-muted": .secondarySystemBackground, "surface-overlay": .separator,
         "border": .separator, "border-subtle": .separator, "text-primary": .label, "text-secondary": .secondaryLabel,
         "text-tertiary": .secondaryLabel, "accent": .label, "accent-subtle": .secondarySystemFill,
-        "accent-foreground": .systemBackground, "status-error": .systemRed,
+        "accent-foreground": .systemBackground, "status-error": .systemRed, "status-warning": .systemOrange,
     ]
     var dark = false
 

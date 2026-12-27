@@ -23,6 +23,7 @@ import uvicorn
 
 import fire_engine.app as app_module
 from conftest import THROWAWAY, FakeOrcaChat, FakeResources, FakeStack
+from conftest import own_port as _free_port
 from fire_engine import phone_door, qr
 from fire_engine.chat_voices import ChatVoices
 from fire_engine.doors import Door, Engine
@@ -31,12 +32,6 @@ from fire_engine.phone_door import PhoneDoor, PhoneDoorError, PhoneSettings, che
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import phone_pair_check as client  # noqa: E402
-
-
-def _free_port() -> int:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
 
 
 def _listening(port: int) -> bool:
@@ -77,7 +72,7 @@ class Running:
 
     def __enter__(self) -> "Running":
         self.thread.start()
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + 60
         while not self.server.started and time.monotonic() < deadline:
             time.sleep(0.05)
         assert self.server.started
@@ -89,7 +84,7 @@ class Running:
         assert not self.thread.is_alive()
 
     def loopback(self, method: str, path: str, body: dict | None = None, *, origin: str | None = "self"):
-        conn = http.client.HTTPConnection("127.0.0.1", self.fire_port, timeout=10)
+        conn = http.client.HTTPConnection("127.0.0.1", self.fire_port, timeout=60)
         headers = {"Content-Type": "application/json"}
         if origin:
             headers["Origin"] = self.base if origin == "self" else origin
@@ -241,10 +236,10 @@ def test_the_phone_pages_stream_socket_keeps_the_phone_guard(running):
     origin = {"Origin": f"https://127.0.0.1:{running.phone_port}"}
     with client.open_ws(code, {"Cookie": f"fire_phone={token}", **origin}, path="/api/streams") as ws:
         ws.send(json.dumps({"op": "open", "id": "events", "url": "/api/events"}))
-        assert json.loads(ws.recv(timeout=5)) == {"id": "events", "type": "open"}
-        assert json.loads(json.loads(ws.recv(timeout=5))["data"])["event"] == "chat_selected"
+        assert json.loads(ws.recv(timeout=60)) == {"id": "events", "type": "open"}
+        assert json.loads(json.loads(ws.recv(timeout=60))["data"])["event"] == "chat_selected"
         ws.send(json.dumps({"op": "open", "id": "devices", "url": "/api/phone/devices"}))
-        while (frame := json.loads(ws.recv(timeout=5)))["id"] != "devices":
+        while (frame := json.loads(ws.recv(timeout=60)))["id"] != "devices":
             pass
         assert frame == {"id": "devices", "type": "fail", "status": 404}
         assert running.loopback("POST", "/api/phone/devices/phone-1/revoke")[0] == 200
@@ -252,7 +247,7 @@ def test_the_phone_pages_stream_socket_keeps_the_phone_guard(running):
 
         with pytest.raises(ConnectionClosed):
             while True:
-                ws.recv(timeout=5)
+                ws.recv(timeout=60)
 
 
 def test_the_session_cookie_authenticates_the_web_view(running):
@@ -345,7 +340,7 @@ def test_remove_kills_the_token_and_drops_live_connections(running):
 
     with pytest.raises(ConnectionClosed):
         while True:
-            ws.recv(timeout=5)
+            ws.recv(timeout=60)
     assert client.request(code, "GET", "/", headers=_bearer(token))[0] == 401
     assert running.loopback("POST", "/api/phone/devices/phone-1/revoke")[0] == 404
 
@@ -478,12 +473,7 @@ def test_check_tool_parses_the_code():
 
 def _ws_at(code: dict, label: str, headers: dict, path: str = "/api/ws?instance=phone&conversation_id=phone"):
     """A pinned WebSocket to the listener at code['h'], asking for the Host ``label``."""
-    from websockets.sync.client import connect
-
-    sock = socket.create_connection((code["h"], code["p"]), timeout=10)
-    tls = client._context().wrap_socket(sock, server_hostname=None)
-    assert client.pin_of(tls) == code["fp"]
-    return connect(f"ws://{label}{path}", sock=tls, additional_headers=headers, open_timeout=10)
+    return client.open_ws(code, headers, path, label=label)
 
 
 def test_a_label_is_served_on_the_lan_listener_with_a_token_and_never_pairs(running):
@@ -699,7 +689,7 @@ def test_pair_and_revoke_publish_in_owner_window(running):
     from websockets.sync.client import connect
 
     def next_phone(view) -> dict:
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + 60
         while True:
             frame = json.loads(view.recv(timeout=max(0.1, deadline - time.monotonic())))
             if frame.get("topic") == "phone":
@@ -707,7 +697,7 @@ def test_pair_and_revoke_publish_in_owner_window(running):
 
     code = running.code()
     with connect(running.base.replace("http:", "ws:") + "/ws/view-changes", origin=running.base) as view:
-        assert json.loads(view.recv(timeout=5)) == {"reset": True}
+        assert json.loads(view.recv(timeout=60)) == {"reset": True}
         status, body = client.pair(code, device_id="live-phone")
         assert status == 200 and body["ok"]
         assert next_phone(view) == {"topic": "phone"}

@@ -1,0 +1,23 @@
+{
+  "now": {
+    ".fr-themes .fr-theme .fr-theme-name": "open, with the work on Appearance",
+    ".fm-row .fm-row-text .fm-label": "open: at 700 wide with both side panels out, each is 160 wide; which gives way is a choice about the window, not a row",
+    ".fm-row .fm-row-text .fm-row-facts": "open: at 700 wide with both side panels out, each is 160 wide; which gives way is a choice about the window, not a row",
+    ".fm-row-wrap .fm-row.fm-row--workspace .fm-ws-status": "open: at 700 wide with both side panels out, each is 160 wide; which gives way is a choice about the window, not a row"
+  },
+  "longer": {
+    ".fr-themes .fr-theme .fr-theme-name": "open, with the work on Appearance",
+    ".fm-row .fm-row-text .fm-label": "open: at 700 wide with both side panels out, each is 160 wide; which gives way is a choice about the window, not a row",
+    ".fm-row .fm-row-text .fm-row-facts": "open: at 700 wide with both side panels out, each is 160 wide; which gives way is a choice about the window, not a row",
+    ".fm-row-wrap .fm-row.fm-row--workspace .fm-label": "open: at 700 wide with both side panels out, each is 160 wide; which gives way is a choice about the window, not a row",
+    ".fm-row-wrap .fm-row.fm-row--workspace .fm-ws-status": "as Orca has it: beside a long name the project's name gives way first, whole",
+    ".fm-board-card .fm-board-card-main .fm-board-title": "the board's columns are narrow by design; an 80 letter name wraps between its words and is whole",
+    ".fm-board-card-main .fm-board-card-meta span": "the board's columns are narrow by design; an 80 letter name wraps between its words and is whole",
+    ".fm-board-card-main .fm-board-card-meta .fm-board-repo": "the board's columns are narrow by design; an 80 letter name wraps between its words and is whole",
+    ".fm-mcp-tools .fm-mcp-row .fm-mcp-tool-name": "at 390 an 80 letter tool name takes seven lines and is whole; today's longest take two",
+    ".fm-settings-page-card .fm-settings-table .fm-settings-cell": "one of Fire's own three-word states, never longer",
+    ".fr-panel .fm-window-head.fm-surface-head .fm-window-title.fm-surface-title": "beside it stands an app's own name from Fire's list; the longest fits",
+    ".fr-panel .fm-window-head.fm-surface-head .fm-section-label": "an app's own name from Fire's list; the longest fits",
+    ".fm-close-confirm .fm-close-confirm-text": "one sentence of Fire's own, which fits at 390"
+  }
+}

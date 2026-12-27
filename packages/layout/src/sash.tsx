@@ -2,7 +2,8 @@
 // and its pane dividers do: the same element and look (.fm-sash, side-pane/shell.css: an accent line under the hand, a
 // finger's 44 pt across the edge on a touch screen), the same gesture (the line follows the hand from where it was
 // grabbed; a click writes nothing; a cancel, a lost capture or a blur puts it back), plus the keyboard (focus it, the
-// arrows move it, Escape puts it back). A double-click gives the two their file's sizes back.
+// arrows move it, Escape puts it back). A double-click gives the two their file's sizes back. A finger's tap goes to
+// the control under its 44 pt (@elmo/ui/edge-tap).
 //   While held, the container's own track list is written on the container alone (the one element that reads it): no
 //   state, no storage, no variable on the shell, each move. Let go, the two sizes become one edit (arrange.ts), kept
 //   per door and layout (store.ts), and the container draws the kept sizes as its tracks again.
@@ -11,6 +12,8 @@
 //   no side goes under one control's height unless its min says less is fine.
 import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 import { useEffect, useRef } from 'react';
+import { edgeTap, type EdgeTap } from '@elmo/ui/edge-tap';
+import { fingerEdge } from '@elmo/ui/finger-hold';
 import type { Edit } from './arrange';
 import { titleOf } from './arrange';
 import type { Arranger } from './arranger';
@@ -54,6 +57,10 @@ export function trackLengths(template: string): number[] | null {
 
 type Held = {
   pointerId: number | null;
+  /** A finger on the sash holds the page as a lifted thing does (finger-hold's fingerEdge); this gives it back. */
+  finger?: () => void;
+  /** A pointer's press: a tap or a drag (edge-tap.ts). The keys have none. */
+  tap?: EdgeTap;
   container: HTMLElement;
   shell: HTMLElement;
   property: 'gridTemplateColumns' | 'gridTemplateRows';
@@ -86,6 +93,8 @@ export function SplitSash({ axis, index, first, second, style, arranger }: {
   arranger: Arranger;
 }) {
   const held = useRef<Held | null>(null);
+  /** The last press was a tap passed on to a control under the edge: two of them are no double-click on the edge. */
+  const passed = useRef(false);
   const latest = useRef({ first, second, arranger, index });
   latest.current = { first, second, arranger, index };
   useEffect(() => () => { if (held.current) let_go(false); }, []);
@@ -117,6 +126,7 @@ export function SplitSash({ axis, index, first, second, style, arranger }: {
     const h = held.current;
     if (!h) return;
     held.current = null;
+    h.finger?.();
     h.container.style[h.property] = h.inline;
     h.shell.removeAttribute('data-sizing');
     h.container.querySelectorAll(':scope > .fm-sash[data-dragging]').forEach((el) => el.removeAttribute('data-dragging'));
@@ -145,16 +155,21 @@ export function SplitSash({ axis, index, first, second, style, arranger }: {
     if (!hold(e.currentTarget, e.pointerId, coordinate(e))) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    held.current!.finger = fingerEdge(e);
+    held.current!.tap = edgeTap(e.currentTarget, e);
+    passed.current = false;
   };
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
-    if (!mine(e)) return;
+    if (!mine(e) || !held.current!.tap?.dragging(e)) return;
     // a few elements restyled; the browser lays out once a frame however many moves arrive
     follow(held.current!, coordinate(e) - held.current!.start);
   };
   const onPointerUp = (e: PointerEvent<HTMLElement>) => {
     if (!mine(e)) return;
-    follow(held.current!, coordinate(e) - held.current!.start);
+    const tap = held.current!.tap;
+    if (tap?.dragging(e)) follow(held.current!, coordinate(e) - held.current!.start);
     let_go(true);
+    passed.current = !!tap?.pass(e);
   };
   const onPointerCancel = (e: PointerEvent<HTMLElement>) => { if (mine(e)) let_go(false); };
 
@@ -185,7 +200,7 @@ export function SplitSash({ axis, index, first, second, style, arranger }: {
       data-sash-axis={axis} data-sash-side="start" data-sash-size="split" data-layout-sash={`${first.id} ${second.id}`} style={style}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}
       onLostPointerCapture={onPointerCancel} onKeyDown={onKeyDown} onKeyUp={onKeyUp} onBlur={() => let_go(true)}
-      onDoubleClick={() => { let_go(false); latest.current.arranger.edit([{ op: 'size', id: first.id, size: null }, { op: 'size', id: second.id, size: null }]); }}>
+      onDoubleClick={() => { if (passed.current) return; let_go(false); latest.current.arranger.edit([{ op: 'size', id: first.id, size: null }, { op: 'size', id: second.id, size: null }]); }}>
       <span className="fm-sash-line" />
     </span>
   );

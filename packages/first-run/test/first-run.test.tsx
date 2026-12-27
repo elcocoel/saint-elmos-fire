@@ -474,8 +474,9 @@ test('page 2: the agent’s connection is the main line, in the engine’s words
 
 test('a connected app says on its tile what its settings didn’t take, and nothing otherwise', () => {
   const note = 'Fire couldn’t add fire_window to OpenCode’s settings, so only chats started in Fire can use Fire’s window.';
-  const [told, fine] = appRows([home('opencode', 'connected', { note }), home('codex', 'connected')], new Set(), {});
+  const [told, fine] = appRows([home('opencode', 'connected', { note, noteShort: 'Only chats started in Fire can control it.', details: 'opencode: said no' }), home('codex', 'connected')], new Set(), {});
   assert.deepEqual(plainRow(told!, false), { state: 'connected', line: note });
+  assert.deepEqual([told!.short![note], told!.details], ['Only chats started in Fire can control it.', 'opencode: said no']);
   assert.deepEqual(plainRow(fine!, false), { state: 'connected' });
 });
 
@@ -1124,7 +1125,7 @@ test('a failed refresh keeps the person’s draft and its error, never acts on t
 test('page 2 with many apps: every row named, the recommended app first, and the waiting line while its sign-in is open', () => {
   const row = (id: string, name: string, extra: Partial<AppRow> = {}): AppRow => ({ id, name, agent: id, offered: true, connected: false, ...extra });
   const signIn = { action: 'sign-in', reason: 'Sign in to connect this account.' };
-  const apps = [row('cursor', 'Cursor Agent', signIn), row('claude-code', 'Claude Code', signIn), row('gemini', 'Gemini CLI'),
+  const apps = [row('cursor', 'Grok Build', signIn), row('claude-code', 'Claude Code', signIn), row('gemini', 'Gemini CLI'),
     row('orca', 'Orca', { offered: false, connected: true })];
   const appearance = { themes: [], current: 'fire', onTheme: () => {}, modes: [], mode: 'system', onMode: () => {} };
   let renderer!: TestRenderer.ReactTestRenderer;
@@ -1135,7 +1136,7 @@ test('page 2 with many apps: every row named, the recommended app first, and the
   const order = renderer.root.findAll((n) => typeof n.type === 'string' && n.props['data-app'] !== undefined).map((n) => n.props['data-app']);
   assert.deepEqual(order, ['claude-code', 'cursor', 'gemini', 'orca', 'goose']);
   const cursor = renderer.root.find((n) => n.props['data-app'] === 'cursor' && typeof n.type === 'string');
-  assert.match(texts(cursor), /^Cursor Agent Sign in to connect this account\. Sign in to Cursor$/);
+  assert.match(texts(cursor), /^Grok Build Sign in to connect this account\. Sign in to Grok Build$/);
   assert.match(texts(renderer.root.findByProps({ role: 'status' })), /Orca · Connected/);
   act(() => renderer.update(draw('claude-code')));
   assert.equal(texts(renderer.root.findByProps({ role: 'status' })), 'Waiting for you to sign in to Claude Code');
@@ -1187,6 +1188,13 @@ test('alpha: the voice Fire picks, and the languages every choice speaks', async
   assert.equal(pick({}, { fresh: false, manualModels: ['parakeet', 'kokoro'] }), 'light', 'the one chosen before');
 });
 
+test('alpha: one rule says what the engine’s rating of a voice means, and nothing where it runs well or is here', async () => {
+  const { ratingWords, VOICE_COPY } = await import('../src/plain-voice.ts');
+  const part = (runs: 'well' | 'slowly' | 'no') => ({ ...CHOICES[1], runs, canRun: runs !== 'no' });
+  assert.deepEqual((['well', 'slowly', 'no'] as const).map((runs) => ratingWords(part(runs), false)), [undefined, VOICE_COPY.slow, VOICE_COPY.cantRun]);
+  assert.deepEqual([ratingWords(part('slowly'), true), ratingWords(part('no'), true), ratingWords(undefined, false)], [undefined, undefined, undefined]);
+});
+
 test('alpha: a press Fire never answered, or refused without words, is a short sentence on its tile, and the request is for Copy', () => {
   const said = (status: number, reason: string) => appFailure('Echo', new RequestError(`Connecting Echo (POST /api/first-run/start): ${reason}`, status, reason));
   assert.equal(said(0, "couldn't reach the engine.").errorShort, 'Fire didn’t answer.');
@@ -1214,14 +1222,23 @@ test('alpha: an app’s row says one thing, with one button', () => {
   assert.deepEqual(plainRow(row({ offered: false, words: 'Connecting' }), true), { state: 'connecting' });
   assert.deepEqual(plainRow(row({ action: 'joining', offered: true, reason: 'Connecting to the app.' }), true), { state: 'connecting' });
   assert.deepEqual(plainRow(row({ action: 'sign-in', reason: 'Sign in to connect this account.' }), true),
-    { line: undefined, button: { label: 'Sign in', full: 'Continue in Claude', does: 'act' } }, 'short on its tile, whole in its name');
+    { line: 'Sign in to connect this account.', button: { label: 'Sign in', full: 'Continue in Claude', does: 'act' } }, 'short on its tile, whole in its name');
+  assert.deepEqual(plainRow(row({ action: 'waiting-code', reason: 'Claude is getting Code ready.' }), true),
+    { line: 'Claude is getting Code ready.', button: { label: 'Try again', full: 'Try again', does: 'act' } }, 'what it waits for, never Try again alone');
+  assert.deepEqual(plainRow(row({ action: 'open-code', reason: 'Open Code to connect Claude.' }), false),
+    { line: 'Open Code to connect Claude.', button: { label: 'Open Code', full: 'Open Code in Claude', does: 'act' } });
+  assert.equal(plainRow(row({ id: 'hermes', name: 'Hermes', agent: 'hermes', action: 'repair-hermes', reason: 'Repair the Hermes installation to connect it here.' }), false).line,
+    undefined, 'too long for a tile: its button says it');
   assert.deepEqual(plainRow(row({ id: 'goose', name: 'Goose', agent: 'goose', action: 'sign-in', step: 'Set up', reason: 'Choose a provider in Goose.' }), true),
-    { line: undefined, button: { label: 'Set up', full: 'Set up Goose', does: 'act' } }, 'an app with a setup of its own names it');
+    { line: 'Choose a provider in Goose.', button: { label: 'Set up', full: 'Set up Goose', does: 'act' } }, 'an app with a setup of its own names it');
   assert.deepEqual(plainRow(row({ action: 'access', reason: 'This account’s policy prevents access.' }), true),
     { line: 'This account’s policy prevents access.', button: { label: 'View access', full: 'View access in Claude', does: 'act' } });
   assert.deepEqual(plainRow(row({ action: 'retry', reason: 'Codex didn’t answer. Check that it opens by itself, then press Try again.' }), true),
     { line: 'Codex didn’t answer. Check that it opens by itself, then press Try again.', failed: true, button: { label: 'Try again', full: 'Try again', does: 'act' } },
     'a failure says why');
+  assert.deepEqual(plainRow(row({ action: 'retry-install', step: 'Get', reason: 'Claude Code didn’t start. Get it again.' }), true),
+    { line: 'Claude Code didn’t start. Get it again.', failed: true, button: { label: 'Get', full: 'Get Claude Code', does: 'act' } },
+    'a program alone: the button does what the line says');
   assert.deepEqual(plainRow(row({ action: 'start-orca', reason: 'Orca didn’t start.' }), false),
     { line: 'Orca didn’t start.', failed: true, button: { label: 'Try again', full: 'Try again', does: 'act' } });
   assert.deepEqual(plainRow(row({ action: 'installing', reason: 'Installing.' }), false), { line: 'Installing.' });
@@ -1231,6 +1248,24 @@ test('alpha: an app’s row says one thing, with one button', () => {
   assert.deepEqual(plainRow(row({ offered: false, connected: true }), false), { state: 'connected' });
   assert.deepEqual(plainRow(row({ offered: false, connected: true, error: 'Claude Code hasn’t connected.' }), false), { state: 'connected' }, 'it connected after all');
   assert.deepEqual(plainRow(row({ offered: false, words: 'Orca isn’t open.' }), false), { line: 'Orca isn’t open.', button: { label: 'Try again', does: 'press' } });
+});
+
+test('alpha: an app whose window is here says that it needs its command-line tool, with the size', () => {
+  const app = (extra: Partial<AppRow>): AppRow => ({ id: 'cursor', name: 'Grok Build', agent: 'cursor', offered: true, connected: false, action: 'install', ...extra });
+  const words = (node: TestRenderer.ReactTestInstance | string): string => (typeof node === 'string' ? node : node.children.map(words).join(''));
+  const tile = (row: AppRow) => {
+    let r!: TestRenderer.ReactTestRenderer;
+    act(() => { r = TestRenderer.create(<PlainSetup apps={[row]} downloads={[]} getting={new Set()} errors={{}} pressed={new Set()} voices={[]} voice={null} languages={[]}
+      onPress={() => {}} onAction={() => {}} onGet={() => {}} onVoice={() => {}} />); });
+    const said = words(r.root.find((n) => n.props['data-app'] === 'cursor' && n.type === 'div'));
+    act(() => r.unmount());
+    return said;
+  };
+  assert.equal(tile(app({ reason: PLAIN_COPY.needsTool, bytes: 329_000_000 })), 'Grok BuildNeeds its command-line tool\u00a0· 329\u00a0MBGet');
+  assert.equal(tile(app({ reason: PLAIN_COPY.needsTool })), 'Grok BuildNeeds its command-line toolGet');
+  assert.equal(tile(app({ reason: 'Install Grok Build to connect it here.' })), 'Grok BuildGet', 'nothing of it is here: as it was');
+  assert.equal(tile(app({ reason: 'Install it to connect it here.', with: ['Node.js'], bytes: 349_000_000 })), 'Grok BuildWith Node.js\u00a0· 349\u00a0MBGet', 'what comes along is said before the press');
+  assert.match(tile(app({ action: 'retry-install', step: 'Get', reason: 'It didn’t start. Get it again.', with: ['Node.js'], bytes: 349_000_000 })), /It didn’t start\. Get it again\..*With Node\.js\u00a0· 349\u00a0MBGet$/, 'also when it is got again');
 });
 
 test('alpha: the page holds the line for an AI, the apps, the voices and one line, and nothing of the old setup', () => {

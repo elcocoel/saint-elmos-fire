@@ -8,10 +8,9 @@ import os
 import re
 import threading
 from collections import Counter
-from urllib.parse import unquote, urlsplit
 from pathlib import Path
 
-from fire_engine import mcp_inventory, mcp_registration, window_mcp
+from fire_engine import desktop_platform, mcp_inventory, mcp_registration, window_mcp
 from fire_engine.mcp_inventory import inventory
 
 logger = logging.getLogger(__name__)
@@ -186,15 +185,18 @@ def transcript_counts(client_states, orca_pages) -> tuple[Counter, Counter]:
     return result, servers
 
 
-def add_observed(rows: list[dict], observed: list[dict]) -> None:
-    """Overlay live status / names from the app; ambiguous matches keep separate scopes."""
+def add_observed(rows: list[dict], observed: list[dict], window: dict | None = None) -> None:
+    """Overlay live status / names from the app; ambiguous matches keep separate scopes. Fire's own window is one server
+    wherever it is seen: Fire gives it to a chat, and it is in the app's own settings too. ``window`` is its declaration."""
     for server in observed:
         name = server.get("name")
         if not isinstance(name, str) or not name:
             continue
         origin = str(server.get("origin") or "").lower()
         scope = {"project": "workspace", "global": "user", "system": "managed"}.get(origin, origin)
-        candidates = [row for row in rows if row["name"] == name and (not scope or row["scope"] == scope)]
+        own = name == window_mcp.NAME
+        candidates = [row for row in rows if row["name"] == name and (own or not scope or row["scope"] == scope)]
+        candidates = candidates[:1] if own else candidates
         status = server.get("status") or "Configured"
         if len(candidates) == 1:
             row = candidates[0]
@@ -209,6 +211,8 @@ def add_observed(rows: list[dict], observed: list[dict]) -> None:
                    "origin": server.get("origin") or "Session", "name": name, "enabled": status != "Disabled",
                    "status": status, "transport": server.get("transport") or "Unknown",
                    "toolDefinitions": [], "toolInventory": "unavailable"}
+            if own and window:  # the same declaration as Fire's own row, so the page shows one
+                row["identity"] = mcp_inventory.server_identity(name, window)
             rows.append(row)
         tool_names = server.get("tools")
         tools = server.get("toolDefinitions")
@@ -266,8 +270,8 @@ def app_rows(app, home_rows: list[dict], orca_workspaces: list[Path], at: int):
             if meta.get("saint-elmo/check"):
                 continue
             uri = (summary.get("project") or {}).get("uri")
-            if isinstance(uri, str) and uri.startswith("file:///"):
-                folders[Path(unquote(urlsplit(uri).path))] = None
+            if isinstance(uri, str) and uri.startswith("file:///") and (project := desktop_platform.path_from_uri(uri)):
+                folders[Path(project)] = None
             if isinstance(folder, str) and Path(folder).is_absolute():
                 folders[Path(folder)] = None
         paths[row["id"]] = list(folders)
@@ -284,6 +288,15 @@ def app_rows(app, home_rows: list[dict], orca_workspaces: list[Path], at: int):
     return [(row, list(dict.fromkeys([*paths.get(row["id"], []), *orca_workspaces])),
              counts[row["id"]] if counts is not None else None,
              environments.get(row["id"], {}), server_counts) for row in home_rows]
+
+
+def window_declaration(app) -> dict:
+    """Fire's window as an app's settings declare it: its launcher, or nothing before Fire has written one."""
+    from fire_engine.window_tools import launcher_path
+
+    manager = getattr(app.state, "world_homes", None)
+    launcher = launcher_path(manager.root) if manager else None
+    return {"command": str(launcher)} if launcher and launcher.is_file() else {}
 
 
 def declared_servers(app, home, folders, environment, issues, hermes_profile=None, *, projects=None):
@@ -326,11 +339,7 @@ def declared_servers(app, home, folders, environment, issues, hermes_profile=Non
         row["removable"] = home == "fire" or (
             removable_scope and key in copies and copies[key] == mcp_registration.digest(raw))
     if home == "fire":
-        from fire_engine.window_tools import launcher_path
-
-        manager = getattr(app.state, "world_homes", None)
-        launcher = launcher_path(manager.root) if manager else None
-        raw = {"command": str(launcher)} if launcher and launcher.is_file() else {}
+        raw = window_declaration(app)
         pairs.insert(0, ({"id": window_mcp.NAME, "name": window_mcp.NAME, "title": "Window tools",
                          "scope": "built-in", "origin": "Built in", "transport": "Stdio", "status": "Available",
                          "enabled": True, "copyable": bool(raw), "toolInventory": "listed",
@@ -386,7 +395,7 @@ async def project_rows(app, home_rows, workspaces, observed, at, entry):
         profile = await asyncio.to_thread(hermes.selected_profile, {**os.environ, **environment}) if home_id == "hermes" else None
         declarations = await asyncio.to_thread(declared_servers, app, home_id, folders, environment, issues, profile, projects=projects)
         servers = [server for server, _ in declarations]
-        add_observed(servers, observed.get(home_id, []))
+        add_observed(servers, observed.get(home_id, []), window_declaration(app))
         rows.append(entry("mcpConnector", {"home": home_id, "id": home_id, "source": source,
                     "name": mcp_registration.NATIVE_APPS.get(home_id) or home.get("name") or home_id, **({"agent": home["agent"]} if home.get("agent") else {}),
                     "editable": home_id in WRITABLE,

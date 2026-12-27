@@ -105,12 +105,12 @@ const root = createRoot(document.getElementById('root')!);
 };
 
 // Each scrolling strip sent part of the way (a share of how far it goes) and left to rest: where its start lands, against
-// its tabs (tab-row-fit.test.mts: at rest no tab is cut at the strip's start).
+// its tabs (tab-row-fit.test.mts: at rest no tab is cut at the strip's start). At rest: every strip stood still for a few
+// frames. One that rests with a tab cut gets five seconds to move on, for a snap a busy computer is late with.
 (window as unknown as { restRows: (rows: Row[], share: number) => Promise<unknown> }).restRows = async (rows, share) => {
   const strips = rows.map((row) => document.querySelector(`[data-row="${row.id}"] .terminal-tab-strip`) as HTMLElement);
   for (const strip of strips) strip.scrollLeft = share * (strip.scrollWidth - strip.clientWidth);
-  await new Promise((r) => setTimeout(r, 400));
-  return rows.map((row, i) => {
+  const facts = () => rows.map((row, i) => {
     const strip = strips[i];
     if (strip.scrollWidth <= strip.clientWidth + 0.5) return null;
     const left = strip.getBoundingClientRect().left + strip.clientLeft;
@@ -118,5 +118,16 @@ const root = createRoot(document.getElementById('root')!);
       .find((box) => box.left < left - 1 && box.right > left + 1);
     return { id: row.id, scroll: strip.scrollLeft, furthest: strip.scrollWidth - strip.clientWidth,
       cut: cut ? { left: cut.left - left, right: cut.right - left } : null };
-  }).filter(Boolean);
+  }).filter((row) => row !== null);
+  const began = performance.now();
+  let still = 0, last = '';
+  for (;;) {
+    await new Promise((r) => requestAnimationFrame(r));
+    const now = strips.map((strip) => strip.scrollLeft).join();
+    still = now === last ? still + 1 : 0;
+    last = now;
+    if (still < 5) continue;
+    const found = facts();
+    if (!found.some((row) => row.cut) || performance.now() - began > 5000) return found;
+  }
 };

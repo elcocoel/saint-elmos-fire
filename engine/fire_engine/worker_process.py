@@ -178,6 +178,8 @@ TREE_STOP_S = 10.0
 #: After a kill, wait() can still hang: asyncio releases it only once every pipe closes, and a child that inherited them
 #: may outlive the kill. Waiting gives up after this long.
 KILLED_WAIT_S = 5.0
+#: What a maker's script gets to tidy up after itself before it is killed.
+TERM_WAIT_S = 3.0
 
 
 async def settle(proc):
@@ -209,8 +211,9 @@ async def end_command(proc, *, detached, finished):
     """After a setup command (asyncio's process), end what it left running. Windows: a command still running is ended
     with its tree; cleanup that fails or runs long falls back to the direct kill. POSIX: a command that didn't finish is
     killed, a detached one with its whole session's group (a vendor script's download, npm), even when its root has
-    gone. Either way a child that kept the pipes holds wait() open at most KILLED_WAIT_S. Never replaces the command's
+    gone, after TERM and up to TERM_WAIT_S for the script to remove what it had half downloaded. Either way a child that kept the pipes holds wait() open at most KILLED_WAIT_S. Never replaces the command's
     own TimeoutError or CancelledError."""
+    import asyncio
     import contextlib
     import signal
     if not process_groups():
@@ -226,6 +229,10 @@ async def end_command(proc, *, detached, finished):
     elif not finished:
         with contextlib.suppress(ProcessLookupError, PermissionError):
             if detached:
+                if proc.returncode is None:
+                    os.killpg(proc.pid, signal.SIGTERM)
+                    with contextlib.suppress(TimeoutError):
+                        await asyncio.wait_for(proc.wait(), TERM_WAIT_S)
                 os.killpg(proc.pid, signal.SIGKILL)
             elif proc.returncode is None:
                 proc.kill()

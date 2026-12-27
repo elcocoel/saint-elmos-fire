@@ -7,6 +7,7 @@
 // Space open it, and opening never toggles the row. A deleted file (`openable` false) stays plain text, as in Orca.
 'use client';
 
+import { FINGER_HOLD } from '@elmo/ui/finger-hold';
 import type { MouseEvent } from 'react';
 import { useNativeChatFileLink } from './NativeChatMarkdownLink';
 import { NativeChatScopeContext } from '../media/text/NativeChatTextAttachments';
@@ -46,6 +47,7 @@ export function NativeChatToolFileTarget({
         aria-label={path}
         data-native-chat-file-link={path}
         onClick={(event) => link.onClick(event)}
+        {...FINGER_HOLD}
         onContextMenu={(event) => link.onContextMenu(event)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') {

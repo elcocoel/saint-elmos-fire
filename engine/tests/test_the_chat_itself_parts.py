@@ -12,11 +12,11 @@ import pytest
 
 from fire_engine import acp_home, world_home
 from fire_engine.homes import layers
-from fire_engine.homes.chat import page_of
+from fire_engine.homes.chat import _call_items, page_of
 from fire_engine.homes.supervisor import start_said
 from saint_elmo_kit.host import Host
 from saint_elmo_kit.start_reason import START_SAID, say_start_failed, start_reason
-from saint_elmo_kit.tool_facts import ASKED_BECAUSE
+from saint_elmo_kit.tool_facts import ASKED_BECAUSE, PLAN
 
 CONNECTIONS = Path(__file__).resolve().parents[1] / "connections"
 
@@ -87,6 +87,22 @@ def test_the_approval_says_why_the_app_asks():
         {"kind": "toolCall", "toolCall": {**call, **meta}}]}})["items"] if i["body"]["kind"] == "approval")
     assert detail({"_meta": {ASKED_BECAUSE: "It deletes a folder."}}) == "It deletes a folder.\n\nrm -rf ./gone"
     assert detail({}) == "rm -rf ./gone"
+
+
+def test_only_a_plan_is_marked_as_one():
+    call = {"toolCallId": "c", "status": "pending-confirmation", "confirmationTitle": "Finish planning?", "toolInput": "# Beds",
+            "options": [{"id": "accept", "label": "Accept", "kind": "approve"}]}
+    body = lambda meta: next(i["body"] for i in page_of({"activeTurn": {"id": "t", "startedAt": 1, "message": {"text": "x"}, "responseParts": [  # noqa: E731
+        {"kind": "toolCall", "toolCall": {**call, "_meta": meta}}]}})["items"] if i["body"]["kind"] == "approval")
+    assert body({PLAN: True})["subject"] == {"kind": "plan", "text": "# Beds"}
+    assert "subject" not in body({}), "a command stays in the card's code box"
+
+
+def test_a_plan_on_its_card_is_not_said_again_on_the_row_above_it():
+    row = lambda status, meta: _call_items({"toolCallId": "c", "status": status, "displayName": "Plan", "_meta": meta,  # noqa: E731
+                                            "toolInput": "# Beds"}, "t:c", tool_details=False)[0]["body"]["input"]
+    assert row("pending-confirmation", {PLAN: True}) == ""
+    assert row("completed", {PLAN: True}) == "# Beds" == row("pending-confirmation", {})
 
 
 # ── Claude Code's own transcript, read again ──

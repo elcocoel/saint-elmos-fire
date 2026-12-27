@@ -891,6 +891,11 @@ class Engine:
         if self.warm:
             task = asyncio.create_task(self.resources.warm(), name="fire-warm")
             stack.callback(lambda: task.done() or task.cancel())
+        # Before all of them: a voice's install stops with the processes it started, which would outlive this engine and
+        # work beside the next one's (a new Fire after an update); the next start goes on with it.
+        from fire_engine.boxes import routes as box_routes
+
+        stack.push_async_callback(asyncio.to_thread, box_routes.close)
         logger.info("engine: %d door(s): %s", len(self.by_port),
                     ", ".join(f"{m.door.name} on {m.door.port}" for m in self.by_port.values()))
 

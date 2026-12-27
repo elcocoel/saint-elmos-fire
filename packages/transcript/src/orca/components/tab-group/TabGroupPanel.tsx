@@ -34,8 +34,14 @@
 //  13. The tabs' part of the row is a size container (`fm-tab-room`), so a tab's minimum is Orca's 144px or the row's
 //      room when that is less, never a share of the strip; the strip says how many tabs it holds (`--fm-tab-count`) for
 //      the room it leaves after its last tab when it scrolls, so it can rest on a whole tab at its end (orca-theme.css).
+//  14. The strip wears FINGER_HOLD: a finger resting past the last tab selects none of the page (@elmo/ui/finger-hold).
+//  15. `PaneInViewContext`: the host says which pane the window's focus is in, whatever that pane shows, and the pane is
+//      marked `data-in-view`. A pane with a file or a terminal in front is never `isFocused` (9), yet on a phone, which
+//      shows one pane, it is the one to show (side-pane's shell.css reads the mark). Before, a phone read `data-focused`,
+//      found no pane with it once a file stood in front, and showed every pane side by side.
 import type * as React from 'react'
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { FINGER_HOLD } from '@elmo/ui/finger-hold'
 import SortableTab, { type PaneTab } from '../tab-bar/SortableTab'
 import { WorkingLight } from '../../working-light/WorkingLight'
 import { useTabStripReveal } from '../tab-bar/tab-strip-reveal'
@@ -47,6 +53,8 @@ const TAP_MS = 450 // ui-gate-ok: longer is a press that selects, not a drawn du
 const TAP_PX = 10 // ui-gate-ok: how far a tap may wander, not a drawn size
 
 export const RowEndContext = createContext<ReactNode>(null)
+/** Whether this is the pane the window's focus is in, whatever it shows (the host's to say; no pane without it). */
+export const PaneInViewContext = createContext(false)
 
 export default function TabGroupPanel({
   groupId,
@@ -88,6 +96,7 @@ export default function TabGroupPanel({
 }): React.JSX.Element {
   const { touchesLeftEdge, touchesRightEdge, touchesTopEdge, touchesBottomEdge } = edges
   const rowEnd = useContext(RowEndContext)
+  const inView = useContext(PaneInViewContext)
   const { suppressLeftBorder, suppressRightBorder, suppressBottomBorder } = edges
   const singleTab = tabs.length === 1
   const rootRef = useRef<HTMLDivElement>(null)
@@ -164,6 +173,7 @@ export default function TabGroupPanel({
       style={(dimmed ?? (hasSplitGroups && !isFocused)) ? { opacity: UNFOCUSED_SPLIT_GROUP_OPACITY } : undefined}
       data-tab-group-id={groupId}
       data-focused={isFocused ? '' : undefined}
+      data-in-view={inView ? '' : undefined}
       data-connected={hasSplitGroups && isFocused ? '' : undefined}
       data-working-light={workingLight ? '' : undefined}
       data-working={working ? '' : undefined}
@@ -172,6 +182,7 @@ export default function TabGroupPanel({
       <div
         className="@container/tab-strip h-[32px] shrink-0 border-b border-border bg-tab-bar"
         data-tab-group-strip-id={groupId}
+        {...FINGER_HOLD}
       >
         <div className="flex h-full items-stretch pr-1.5">
           <div className="fm-tab-room min-w-0 flex-1 h-full">

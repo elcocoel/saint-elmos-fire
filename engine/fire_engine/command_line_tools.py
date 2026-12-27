@@ -13,13 +13,16 @@ import tempfile
 
 from fastapi import FastAPI, HTTPException, Request
 
-from fire_engine import connected_updates, desktop_platform
+from fire_engine import acp_agents, connected_updates, desktop_platform
 
 ROUTE = "/api/settings/command-line"
 PROGRAMS = {"orca": "orca", "codex": "codex", "claude-code": "claude", "copilot": "copilot", "gemini": "gemini",
-            "pi": "pi", "opencode": "opencode", "hermes": "hermes", "nod": "nod", "goose": "goose", "cursor": "cursor-agent"}
-#: Found by their row of the ACP table: another vendor has a goose, and each is in folders of its own too.
-BY_ROW = {"goose", "cursor"}
+            "pi": "pi", "opencode": "opencode", "hermes": "hermes", "nod": "nod", "goose": "goose", "cursor": "grok"}
+#: Found by their row of the ACP table: another vendor has a goose, an older program was called grok, and an app may keep its
+#: command inside itself.
+BY_ROW = {"copilot", "gemini", "opencode", "hermes", "goose", "cursor"}
+#: Connected through the app itself: it can be on this machine with no command at all.
+APPS = {"orca", "nod"}
 PREFIX = "#!/bin/sh\n# Fire shell command\nexec "
 SUFFIX = ' "$@"\n'
 
@@ -37,12 +40,15 @@ def _bundled_orca_cli() -> Path | None:
 
 
 def installed_path(app: str, command: str) -> Path | None:
-    from fire_engine.connections import _which, find_agent
+    from fire_engine.connections import _which, find_agent, find_claude, find_codex
 
     # Where Orca keeps its command: inside its app bundle on the Mac; on PATH elsewhere.
     if app == "orca" and (bundled := desktop_platform.for_system(mac=_bundled_orca_cli, windows=None, linux=None)):
         return bundled()
     path = find_agent(app, login=False) if app in BY_ROW else _which(command, login=False)
+    # Where Fire connects them from, inside ChatGPT's or Claude's own app or an editor, when no command is on the PATH.
+    if not path and (inside := {"codex": find_codex, "claude-code": find_claude}.get(app)):
+        path = inside(login=False)
     return Path(path).absolute() if path else None
 
 
@@ -76,10 +82,12 @@ def launcher_text(source: Path) -> str:
 
 def registration(home: Path, platform: str, app: str) -> dict:
     command = PROGRAMS[app] if app != "orca" or platform != "linux" else "orca-ide"
+    source = installed_path(app, command)
+    if app in BY_ROW and source:
+        command = acp_agents.command_name(app, str(source))
     supported = platform in {"darwin", "linux"}
     target = home / ".local/bin" / command if supported else None
     previous, identity = read_launcher(target) if target else (None, None)
-    source = installed_path(app, command)
     # The app's own installer put its command there (Goose, Cursor, Hermes): it is the app's, and Fire leaves it alone.
     own = bool(target and not previous and executable(source) and source.resolve() == target.resolve())
     if target and source and source.resolve() == target.resolve():
@@ -98,6 +106,8 @@ def registration(home: Path, platform: str, app: str) -> dict:
         state = "registered" if not source or Path(native).resolve() == source.resolve() else "conflict"
     elif source:
         state = "missing" if supported else "unavailable"
+    elif app in APPS and connected_updates.desktop_app(app):
+        state = "unavailable"  # the app is here; it brings no command Fire could register
     else:
         state = "uninstalled"
     mutable = supported and bool(previous or source and state == "missing")

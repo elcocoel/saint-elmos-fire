@@ -445,7 +445,7 @@ def test_setup_suggests_detected_apps_without_marking_them_connected(tmp_path, m
     monkeypatch.setattr(connections, "APP_DIRS", (tmp_path,))
     monkeypatch.setattr(connections, "_which", lambda name: None)
     assert connections.bridge_suggestions([{"id": "hermes", "agent": "hermes"}]) == [
-        {"id": "cursor", "name": "Cursor", "agent": "cursor"}
+        {"id": "cursor", "name": "Grok Build", "agent": "cursor"}
     ]
 
 

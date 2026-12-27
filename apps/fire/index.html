@@ -13,7 +13,10 @@
     <meta charset="utf-8" />
     <!-- A link in a message never makes the browser look up its site's name before a click. -->
     <meta http-equiv="x-dns-prefetch-control" content="off" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <!-- The page is the app's window, never a document to zoom into: on the iPhone and the iPad a small field, two quick
+         taps and two fingers leave its size as it is (user-scalable, the word their web view follows). A desktop reads
+         none of this tag. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>Fire</title>
     <meta name="description" content="Fire: a voice for the agents on this machine." />
     <link rel="icon" type="image/svg+xml" href="./fire-mark.svg" />

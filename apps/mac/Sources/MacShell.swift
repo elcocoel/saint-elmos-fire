@@ -20,6 +20,8 @@ final class MacShell: NSObject, NSApplicationDelegate, WKUIDelegate, WKDownloadD
     var sparkle: SPUStandardUpdaterController?
     /// Sparkle downloaded an app update and waits: this installs it and relaunches now (at quit it installs anyway).
     var frameInstall: (() -> Void)?
+    /// An app update the user pressed that didn't go through: for the main window's notice, until the user closes it.
+    var updateFailed: [String: String]?
     var payloadChecksStarted = false
     var askedSparkleForShell = false
     init(engine: EngineHost = EngineHost()) {
@@ -93,6 +95,7 @@ final class MacShell: NSObject, NSApplicationDelegate, WKUIDelegate, WKDownloadD
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         UNUserNotificationCenter.current().delegate = self
+        if AppUpdateRecord.failed(as: ShellContract.version) { updateFailed = ["error": AppUpdateRecord.line] }
         main = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 750),
                         styleMask: Self.windowStyle, backing: .buffered, defer: false)
         main.isReleasedWhenClosed = false
@@ -103,7 +106,7 @@ final class MacShell: NSObject, NSApplicationDelegate, WKUIDelegate, WKDownloadD
         let appMenu = NSMenu()
         let showApp = appMenu.addItem(withTitle: "Show Fire", action: #selector(showMain), keyEquivalent: "")
         showApp.target = self
-        sparkle = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: self, userDriverDelegate: nil)
+        sparkle = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: self, userDriverDelegate: self)
         // One item for both updaters: the payload and the app around it.
         let update = appMenu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates(_:)), keyEquivalent: "")
         update.target = self

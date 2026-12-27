@@ -35,7 +35,8 @@ class QuestionAnswer(Body):
 
 
 class Answer(Revision):
-    answers: list[QuestionAnswer] = Field(min_length=1, max_length=4)
+    # An app's own card has as many questions as its form has fields; Orca holds its own to the four it asks.
+    answers: list[QuestionAnswer] = Field(min_length=1, max_length=64)
 
 
 class Task(Body):

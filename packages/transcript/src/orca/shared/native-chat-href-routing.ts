@@ -2,7 +2,7 @@
 //   src/shared/native-chat/native-chat-href-routing.ts (routeNativeChatHref, createNativeChatFileHref)
 //   src/shared/file-links/file-uri-path.ts (fileUriToFilesystemPath)
 // MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
-// Changes: macOS paths only (Fire targets the current macOS), so Orca's
+// Changes: a file: URL's drive path loses the URL's slash as in Orca ("/C:/a" is "C:/a"); Orca's other
 // Windows drive and UNC branches are left out; otherwise Orca's routing as it is. A8 uses it for a markdown image's
 // source; links use the same routing.
 
@@ -74,7 +74,7 @@ export function fileUriToFilesystemPath(url: URL): string | null {
     return null;
   }
   if (url.hostname && url.hostname !== 'localhost') return `//${url.hostname}${decodedPath}`;
-  return decodedPath;
+  return /^\/[A-Za-z]:\//.test(decodedPath) ? decodedPath.slice(1) : decodedPath;
 }
 
 export function routeNativeChatHref(href: string | null | undefined): NativeChatHrefRoute {

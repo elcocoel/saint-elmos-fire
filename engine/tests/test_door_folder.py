@@ -26,18 +26,13 @@ from fastapi.testclient import TestClient
 import fire_engine.app as app_module
 import fire_engine.doors as doors_module
 from conftest import THROWAWAY, FakeOrcaChat, FakeResources, FakeStack
+from conftest import own_port as _free_port
 from fire_engine.doors import Door, Engine, read_folder
 from fire_engine.lease import MicLease
 from fire_engine.orca_chat import ChatInfo
 from fire_engine.surface import SurfaceRelay
 
 SECOND = "claude_25e1e0f9_dc89_4ed0_ad92_4a7e448ad788"
-
-
-def _free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
 
 
 def _port_free(port: int) -> bool:
@@ -63,7 +58,7 @@ def _get(url: str, host: str | None = None) -> tuple[int, str]:
         return 0, ""
 
 
-def _until(check, seconds: float = 10.0):
+def _until(check, seconds: float = 60.0):
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         if value := check():
@@ -232,7 +227,8 @@ def test_a_door_that_cannot_open_is_skipped_and_never_stops_the_engine(tmp_path,
         engine = Engine([Door("fire", "fire", fire, _page(tmp_path, "fire"))], resources=FakeResources(),
                         orca=FakeOrcaChat(), allowed=set(), warm=False, folder=folder)
         with _Running(engine, fire):
-            time.sleep(0.4)
+            assert _until(lambda: caplog.text.count("not opened") >= 3)
+            time.sleep(0.4)  # several looks more
             assert _get(f"http://127.0.0.1:{fire}/api/health")[0] == 200
             assert set(engine.by_name) == {"fire"}
             assert caplog.text.count("not opened") == 3  # once each, not on every look

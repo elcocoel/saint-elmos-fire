@@ -22,7 +22,7 @@ const n = (value) => String(Math.round(value * 1000) / 1000);
 const tokens = {};
 postcss.parse(read('packages/tokens/src/tokens.generated.css')).walkDecls(/^--/, (decl) => { tokens[decl.prop] ??= decl.value; });
 const rules = new Map();
-for (const file of [`${DOCK}/control-dock.css`, 'packages/transcript/src/orca/native-chat.css', 'packages/composer-voice/src/chat-voice.css', 'packages/composer-voice/src/voice-wave.css']) {
+for (const file of [`${DOCK}/control-dock.css`, 'packages/transcript/src/orca/native-chat.css', 'packages/composer-voice/src/chat-voice.css', 'packages/composer-voice/src/voice-wave.css', 'packages/composer-voice/src/composer-fit.css']) {
   postcss.parse(read(file)).walkRules((rule) => {
     if (rule.parent.type === 'atrule') return;
     for (const selector of rule.selectors) {
@@ -92,6 +92,10 @@ const fill = /^color-mix\(in srgb, var\(--([\w-]+)\) (\d+)%, var\(--([\w-]+)\)\)
 if (stop['text-transform'] !== 'uppercase') fail('Stop is written another way');
 const em = (value) => parseFloat(/^([\d.]+)em$/.exec(open_(value).replace(/[()]/g, ''))?.[1] ?? fail(`not in em: ${value}`));
 
+// ── the folded box's context meter ──
+const TAB = ".fm-main [data-fm-folded='true'] .fm-composer-tab", FULL = ".se-text-composer-widget:has(.fm-context-wheel[data-critical='true']) .fm-composer-tab::before";
+if (of('.fm-composer-tab::before', 'width') !== 'calc((1 - var(--fm-context-offset, 1)) * 100%)') fail('the meter fills another way');
+
 // ── the names of the model and the voice ──
 const LABEL = { size: px('var(--tracked-font-size)'), track: em('var(--letter-spacing-label)') };
 const caption = /^var\(--font-weight-normal\) (var\(--[\w-]+\))\/[^ ]+ /.exec(tokens['--type-caption'] ?? '') ?? fail('--type-caption is another kind');
@@ -109,7 +113,8 @@ const names = Object.fromEntries([...(/PHOSPHOR_SEMANTIC_ICON_NAMES = \{([^}]+)\
 if (!/weight="regular"/.test(read(`${DOCK}/SemanticIcon.tsx`))) fail('the icons have another weight');
 /** What the box uses, by Fire's name for the job, and how large Fire draws it there. */
 const icons = { microphone: 'mic', 'push-to-talk': 'hold', dictation: 'dictate', add: 'plus', send: 'send', disclosure: 'down', close: 'cross', 'a voice': 'voice',
-  settings: 'gear', speaker: 'speaker', 'speaker off': 'speakerOff' };
+  settings: 'gear', speaker: 'speaker', 'speaker off': 'speakerOff',
+  'permission ask': 'ask', 'permission accept-edits': 'edits', 'permission auto': 'auto', 'permission full-access': 'full', 'permission other': 'settings' };
 
 /** In the iPhone's box each stands alone in a circle of a finger's size, where the page has a row of small buttons: there
  *  they are this large, in points. Only the size is the phone's; the wheel and the marks beside a name are as Fire's. */
@@ -185,6 +190,10 @@ names['a voice'] = /<(\w+) className="fm-voice-chip-icon"/.exec(read('packages/c
 // The voice bay's left column: the reply's speaker (VoiceOutputMute.tsx), heard and muted, above the gear.
 const mute = /\{muted \? <(\w+) aria-hidden="true" \/> : <(\w+) aria-hidden="true" \/>\}/.exec(read('packages/composer-voice/src/VoiceOutputMute.tsx')) ?? fail('the speaker has another sign');
 [names['speaker off'], names.speaker] = [mute[1], mute[2]];
+// The permissions' own icons, and the one for a mode that is none of Orca's four (ChatSettingsPicker.tsx).
+const labels = read('packages/transcript/src/orca/shared/native-chat-permission-mode-labels.ts');
+for (const [, mode, name] of (/NATIVE_CHAT_PERMISSION_MODE_ICONS[^=]+= \{([^}]+)\}/.exec(labels)?.[1] ?? fail('no permission icons')).matchAll(/'?([\w-]+)'?: (\w+)/g)) names[`permission ${mode}`] = name;
+names['permission other'] = /const Icon = known \? NATIVE_CHAT_PERMISSION_MODE_ICONS\[known\] : (\w+);/.exec(read('packages/transcript/src/orca/components/native-chat/ChatSettingsPicker.tsx'))?.[1] ?? fail('another permission has another sign');
 const shapes = [];
 for (const [role, name] of Object.entries(icons)) shapes.push({ role, ...(await shape(role)), name });
 
@@ -258,6 +267,18 @@ ${sends.map((name) => `            case "${name}": ${send(`[data-state="${name}"
         static let edge = ${border(stop.border).replace('.init', 'Ink')}, fill = Ink("${fill[1]}", ${fill[2] / 100}), under = Ink("${fill[3]}"), ink = ${ink(stop.color).replace('.init', 'Ink')}
         static let off: CGFloat = ${of(`${STOP}:disabled`, 'opacity')}
     }
+
+    /// The context's meter, as Fire's message box shows it folded (composer-fit.css): a track, and as much of it as is used.
+    enum Meter {
+        static let width: CGFloat = ${n(px(of(TAB, 'width')))}, height: CGFloat = ${n(px(of(TAB, 'height')))}
+        static let track = ${ink(of(TAB, 'background')).replace('.init', 'Ink')}, fill = ${ink(of('.fm-composer-tab::before', 'background')).replace('.init', 'Ink')}, critical = ${ink(of(FULL, 'background')).replace('.init', 'Ink')}
+    }
+
+    /// What the words' row has over a finger's height, and what is under the meter in it: a step of Fire's own spacing.
+    enum Row { static let more: CGFloat = ${n(px('var(--space-2)'))} }
+
+    /// A permission's colour: Full access has its own (native-chat.css), on its icon as on its name.
+    enum Permission { static let ink = ${ink(of('.fm-picker-trigger', 'color')).replace('.init', 'Ink')}, full = ${ink(of(".fm-permission-trigger[data-mode='full-access']", 'color')).replace('.init', 'Ink')} }
 
     /// Fire's lettering: the small capitals of the model and Stop, and the voice's name.
     enum Letter {

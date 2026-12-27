@@ -88,9 +88,9 @@ export function appRows(homes: readonly Home[], connecting: ReadonlySet<string>,
       : h.state === 'not connected' || h.state === 'waiting' ? (h.reason || progressWords(h)) : progressWords(h);
     const press = errors[h.id] && failures[h.id]?.error === errors[h.id] ? failures[h.id] : undefined;
     const details = press?.errorDetails || h.details;
-    const short = { [PLAIN_COPY.timedOut(h.name)]: PLAIN_COPY.timedOutShort, ...(h.reason && h.short ? { [h.reason]: h.short } : {}), ...(press?.errorShort ? { [press.error]: press.errorShort } : {}) };
+    const short = { [PLAIN_COPY.timedOut(h.name)]: PLAIN_COPY.timedOutShort, ...(h.reason && h.short ? { [h.reason]: h.short } : {}), ...(h.note && h.noteShort ? { [h.note]: h.noteShort } : {}), ...(press?.errorShort ? { [press.error]: press.errorShort } : {}) };
     return { id: h.id, name: h.name, agent: h.agent, short, offered: (!!action || h.state === 'available') && !waiting, connected, words,
-      ...(action ? { action, reason: h.reason, ...(h.step ? { step: h.step } : {}) } : connected && h.note ? { reason: h.note } : {}),
+      ...(action ? { action, reason: h.reason, ...(h.step ? { step: h.step } : {}), ...(h.bytes ? { bytes: h.bytes } : {}), ...(h.with ? { with: h.with } : {}) } : connected && h.note ? { reason: h.note } : {}),
       ...(h.secondaryAction ? { secondaryAction: h.secondaryAction } : {}),
       ...(h.account ? {account: h.account} : {}), ...(details ? { details } : {}), error: errors[h.id] };
   });

@@ -1,0 +1,483 @@
+{
+  "grok": [
+    {
+      "id": "grok-general",
+      "label": "General",
+      "fields": [
+        {
+          "id": "ui.notifications.condition",
+          "label": "Notifications",
+          "help": "When a turn ends or needs an answer.",
+          "kind": "choice",
+          "default": "unfocused",
+          "unified": "notifications",
+          "options": [
+            {
+              "value": "unfocused",
+              "label": "When it isn’t in front"
+            },
+            {
+              "value": "always",
+              "label": "Always"
+            },
+            {
+              "value": "never",
+              "label": "Never"
+            }
+          ]
+        },
+        {
+          "id": "ui.follow_up_behavior",
+          "label": "Follow-up behavior",
+          "help": "What Enter does while a turn runs.",
+          "kind": "choice",
+          "default": "queue",
+          "options": [
+            {
+              "value": "queue",
+              "label": "Queue"
+            },
+            {
+              "value": "steer",
+              "label": "Steer"
+            }
+          ]
+        },
+        {
+          "id": "ui.show_thinking_blocks",
+          "label": "Show thinking blocks",
+          "help": "",
+          "kind": "toggle",
+          "default": true
+        },
+        {
+          "id": "keys.vim",
+          "label": "Vim keys",
+          "help": "",
+          "kind": "choice",
+          "default": "off",
+          "options": [
+            {
+              "value": "off",
+              "label": "Off"
+            },
+            {
+              "value": "nav",
+              "label": "Navigation"
+            },
+            {
+              "value": "all",
+              "label": "Navigation and editing"
+            }
+          ]
+        },
+        {
+          "id": "subagents.enabled",
+          "label": "Subagents",
+          "help": "",
+          "kind": "toggle",
+          "default": true
+        },
+        {
+          "id": "memory_v2.enabled",
+          "label": "Memory",
+          "help": "Remember between chats.",
+          "kind": "toggle"
+        },
+        {
+          "id": "network.http_compatibility",
+          "label": "HTTP version",
+          "help": "HTTP/1.1 and HTTP/1.0 are for proxies that need them.",
+          "kind": "choice",
+          "default": "http2",
+          "options": [
+            {
+              "value": "http2",
+              "label": "HTTP/2"
+            },
+            {
+              "value": "http1.1",
+              "label": "HTTP/1.1"
+            },
+            {
+              "value": "http1.0",
+              "label": "HTTP/1.0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "grok-permissions",
+      "label": "Permissions",
+      "fields": [
+        {
+          "id": "ui.permission_mode",
+          "label": "Permission mode",
+          "help": "For chats in Fire too. Not set, those ask.",
+          "kind": "choice",
+          "options": [
+            {
+              "value": "ask",
+              "label": "Ask"
+            },
+            {
+              "value": "auto",
+              "label": "Auto-review"
+            },
+            {
+              "value": "always-approve",
+              "label": "Always approve"
+            }
+          ]
+        },
+        {
+          "id": "ui.remember_tool_approvals",
+          "label": "Remember approvals",
+          "help": "Offer “Always allow” when it asks.",
+          "kind": "toggle",
+          "default": true
+        },
+        {
+          "id": "permission.allow",
+          "label": "Allow",
+          "help": "",
+          "kind": "list",
+          "default": [],
+          "mark": true,
+          "allowEmpty": true,
+          "merged": true
+        },
+        {
+          "id": "permission.ask",
+          "label": "Ask",
+          "help": "",
+          "kind": "list",
+          "default": [],
+          "mark": true,
+          "allowEmpty": true,
+          "merged": true
+        },
+        {
+          "id": "permission.deny",
+          "label": "Deny",
+          "help": "",
+          "kind": "list",
+          "default": [],
+          "mark": true,
+          "allowEmpty": true,
+          "merged": true
+        },
+        {
+          "id": "sandbox.profile",
+          "label": "Sandbox",
+          "help": "",
+          "kind": "choice",
+          "default": "off",
+          "allowCustom": true,
+          "options": [
+            {
+              "value": "off",
+              "label": "Off"
+            },
+            {
+              "value": "workspace",
+              "label": "Workspace"
+            },
+            {
+              "value": "read-only",
+              "label": "Read-only"
+            },
+            {
+              "value": "strict",
+              "label": "Strict"
+            },
+            {
+              "value": "minimal",
+              "label": "Minimal"
+            }
+          ]
+        },
+        {
+          "id": "sandbox.auto_allow_bash",
+          "label": "Run commands in the sandbox without asking",
+          "help": "",
+          "kind": "toggle",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "grok-compatibility",
+      "label": "Cursor’s files",
+      "fields": [
+        {
+          "id": "compat.cursor.skills",
+          "label": "Skills",
+          "help": "Read .cursor/skills.",
+          "kind": "toggle",
+          "default": true
+        },
+        {
+          "id": "compat.cursor.rules",
+          "label": "Rules",
+          "help": "Read .cursor/rules and .cursorrules.",
+          "kind": "toggle",
+          "default": true
+        },
+        {
+          "id": "compat.cursor.agents",
+          "label": "Subagents",
+          "help": "Read .cursor/agents.",
+          "kind": "toggle",
+          "default": true
+        },
+        {
+          "id": "compat.cursor.mcps",
+          "label": "MCP servers",
+          "help": "Read .cursor/mcp.json. Fire’s window tool is there too.",
+          "kind": "toggle",
+          "default": true
+        },
+        {
+          "id": "compat.cursor.hooks",
+          "label": "Hooks",
+          "help": "Read .cursor/hooks.json.",
+          "kind": "toggle",
+          "default": true
+        },
+        {
+          "id": "features.cursor_hook_entries",
+          "label": "Run Cursor’s own hook entries",
+          "help": "Those written without a hooks list.",
+          "kind": "toggle",
+          "default": false
+        }
+      ]
+    }
+  ],
+  "cursor-agent": [
+    {
+      "id": "general",
+      "label": "General",
+      "fields": [
+        {
+          "id": "notifications",
+          "label": "Notifications",
+          "help": "When the agent finishes a turn or needs input.",
+          "kind": "toggle",
+          "default": true,
+          "unified": "notifications"
+        },
+        {
+          "id": "hints",
+          "label": "Hints",
+          "help": "Show helpful CLI hints while the agent is working.",
+          "kind": "toggle",
+          "default": true
+        },
+        {
+          "id": "rewind",
+          "label": "Rewind",
+          "help": "Enable /rewind to restore an earlier message in the session.",
+          "kind": "toggle",
+          "default": true
+        },
+        {
+          "id": "steering",
+          "label": "Steering",
+          "help": "Send follow-ups into the active turn instead of stopping it first.",
+          "kind": "toggle",
+          "access": "read-only",
+          "lockReason": "Change it in Grok Build with /config."
+        },
+        {
+          "id": "modelSlashCommands",
+          "label": "Model slash commands",
+          "help": "Show quick model-switch commands in the slash palette.",
+          "kind": "toggle",
+          "access": "read-only",
+          "lockReason": "Change it in Grok Build with /config."
+        },
+        {
+          "id": "network.useHttp1ForAgent",
+          "label": "HTTP/1.1 for the agent",
+          "help": "Instead of HTTP/2.",
+          "kind": "toggle",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "editor",
+      "label": "Editor",
+      "fields": [
+        {
+          "id": "editor.vimMode",
+          "label": "Vim mode",
+          "help": "Enable Vim-style keybindings in text inputs.",
+          "kind": "toggle",
+          "default": false
+        },
+        {
+          "id": "display.showLineNumbers",
+          "label": "Show line numbers",
+          "help": "In rendered code blocks.",
+          "kind": "toggle",
+          "default": false
+        },
+        {
+          "id": "display.showThinkingBlocks",
+          "label": "Show thinking blocks",
+          "help": "When available.",
+          "kind": "toggle",
+          "default": false
+        },
+        {
+          "id": "display.showStatusIndicators",
+          "label": "Show status indicators",
+          "help": "In the terminal's title.",
+          "kind": "toggle",
+          "default": false
+        },
+        {
+          "id": "display.showStatusLineRunningTime",
+          "label": "Show status line running time",
+          "help": "",
+          "kind": "toggle",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "permissions",
+      "label": "Permissions",
+      "fields": [
+        {
+          "id": "approvalMode",
+          "label": "Approval mode",
+          "help": "",
+          "kind": "choice",
+          "default": "allowlist",
+          "options": [
+            {
+              "value": "allowlist",
+              "label": "Allowlist"
+            },
+            {
+              "value": "auto-review",
+              "label": "Auto-review"
+            },
+            {
+              "value": "unrestricted",
+              "label": "Run Everything"
+            }
+          ]
+        },
+        {
+          "id": "autoAcceptWebSearch",
+          "label": "Auto-Accept Web Search",
+          "help": "Run web searches without asking.",
+          "kind": "toggle",
+          "access": "read-only",
+          "lockReason": "Change it in Grok Build with /config."
+        },
+        {
+          "id": "permissions.allow",
+          "label": "Allowed permissions",
+          "help": "",
+          "kind": "list",
+          "default": [
+            "Shell(ls)"
+          ],
+          "mark": true,
+          "allowEmpty": true
+        },
+        {
+          "id": "permissions.deny",
+          "label": "Denied permissions",
+          "help": "",
+          "kind": "list",
+          "default": [],
+          "mark": true,
+          "allowEmpty": true
+        },
+        {
+          "id": "sandbox.mode",
+          "label": "Sandbox",
+          "help": "",
+          "kind": "choice",
+          "default": "disabled",
+          "options": [
+            {
+              "value": "disabled",
+              "label": "Disabled"
+            },
+            {
+              "value": "enabled",
+              "label": "Enabled"
+            }
+          ]
+        },
+        {
+          "id": "sandbox.networkAccess",
+          "label": "Sandbox network access",
+          "help": "",
+          "kind": "choice",
+          "default": "user_config_with_defaults",
+          "options": [
+            {
+              "value": "user_config_only",
+              "label": "sandbox.json"
+            },
+            {
+              "value": "user_config_with_defaults",
+              "label": "sandbox.json + default allowlist"
+            },
+            {
+              "value": "allow_all",
+              "label": "Allow all"
+            }
+          ]
+        },
+        {
+          "id": "sandbox.readBoundary",
+          "label": "Sandbox read access",
+          "help": "",
+          "kind": "choice",
+          "default": "system",
+          "options": [
+            {
+              "value": "system",
+              "label": "System"
+            },
+            {
+              "value": "workspace",
+              "label": "Workspace"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "attribution",
+      "label": "Attribution",
+      "fields": [
+        {
+          "id": "attribution.attributeCommitsToAgent",
+          "label": "Attribute commits to agent",
+          "help": "",
+          "kind": "toggle",
+          "default": true
+        },
+        {
+          "id": "attribution.attributePRsToAgent",
+          "label": "Attribute PRs to agent",
+          "help": "",
+          "kind": "toggle",
+          "default": true
+        }
+      ]
+    }
+  ]
+}

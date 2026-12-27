@@ -180,6 +180,7 @@
 }
 .fr-download-error { grid-column: 1 / -1; color: var(--status-error); overflow-wrap: anywhere; padding-block-end: var(--space-1); }
 .fr-failed-line { color: var(--status-error); font: var(--type-item-secondary); }
+.fr-failed-line--quiet { color: inherit; }
 .fr-failed-line .fm-notice-line { color: inherit; font: inherit; } /* the transcript's line, in the words around it */
 .fr-download-retry:hover { background: var(--overlay-item-hover); }
 .fr-download-retry:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
@@ -222,13 +223,14 @@
 
 .fr-theme:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
 .fr-app-layout { display: grid; gap: var(--space-4); align-items: start; }
-.fr-app-groups { display: grid; gap: var(--rhythm-group); align-items: start; }
+.fr-app-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--rhythm-group); align-items: start; }
 .fr-app-layout { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--space-6); padding-block-end: var(--space-4); }
 .fr-app-layout .fm-section-band { padding-inline: 0; } /* rule 8: chapter labels sit on the body's inset */
 /* 2 · your agent: the connection is the page's main thing, appearance beside it, secondary. */
 .fr-app-layout--agent { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); }
 .fr-agent-state { display: flex; align-items: center; gap: var(--space-3); margin: 0; padding: var(--space-3) var(--space-2);
   color: var(--text-primary); font: var(--type-heading); }
+.fr-agent-state > span:last-child { min-width: 0; }
 .fr-agent-state[data-agent-state='failed'] { color: var(--status-error); }
 .fr-agent-state[data-agent-state='none'], .fr-agent-state[data-agent-state='connecting'] { color: var(--text-secondary); }
 .fr-setup-message { box-sizing: border-box; width: 100%; padding: var(--overlay-item-padding); border: var(--overlay-divider); border-radius: var(--overlay-item-radius); background: var(--tint); color: var(--text-primary); font: var(--type-item); }
@@ -237,8 +239,11 @@
 /* rows: plain, a hairline between them, no boxes */
 .fr-rows { display: flex; flex-direction: column; }
 .fr-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; }
-.fr-row[data-action] { min-height: 48px; padding-block: 0; }
+.fr-row[data-action] { min-height: var(--size-control); padding-block: var(--space-1); }
 .fr-row + .fr-row { border-top: var(--stroke) solid var(--edge); }
+/* two columns: the words, which wrap, and the row's button, which doesn't */
+.fr-row[data-action] > button { flex: none; white-space: nowrap; }
+.fr-row-text > .fr-error { overflow-wrap: anywhere; }
 .fr-row-text { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: var(--space-1); }
 .fr-row-name { color: var(--text-primary); font: var(--type-ui); }
 .fr-row-detail { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
@@ -329,7 +334,7 @@
 .fr-theme-card i { display: block; height: var(--space-1); border-radius: var(--radius-pill); }
 .fr-theme-card i:first-child { width: 60%; background: var(--text-primary); }
 .fr-theme-card i:last-child { width: var(--space-6); height: var(--space-2); margin-top: auto; background: var(--accent); }
-.fr-theme-name { color: var(--text-primary); font: var(--type-item-secondary); }
+.fr-theme-name { color: var(--text-primary); font: var(--type-item-secondary); overflow-wrap: normal; }
 
 /* Voice settings' "Run setup again" (RunSetupInVoiceSettings), in the settings stack's own card */
 .fm-setup-again-body { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
@@ -523,7 +528,7 @@ html[data-fr-selecting] .fr-language-tiles .fm-chip-toggle[data-tip]::after { di
 .fr-model-choice[data-selected="true"] .fr-option-copy strong { font-weight: var(--font-weight-semibold); }
 .fr-setup-rail { grid-column: 2; grid-row: 1 / 3; position: sticky; top: 0; display: grid; gap: var(--rhythm-section); } /* top 0: level with the left column's head at rest, whichever column is taller */
 /* The language add-on: a small box to tick, its languages and its size on one line. */
-.fr-addon { display: flex; align-items: center; gap: var(--space-2); color: var(--text-primary); font: var(--type-item-secondary); cursor: pointer; }
+.fr-addon { overflow-wrap: anywhere; display: flex; align-items: center; gap: var(--space-2); color: var(--text-primary); font: var(--type-item-secondary); cursor: pointer; }
 .fr-addon .fr-check input:checked + .fr-check-mark { border-color: var(--accent); background: var(--accent); color: var(--accent-foreground); }
 .fr-addon-size { color: var(--text-secondary); white-space: nowrap; }
 .fr-addon-size::before { content: "· "; }
@@ -543,8 +548,10 @@ html[data-fr-selecting] .fr-language-tiles .fm-chip-toggle[data-tip]::after { di
 .fr-tile > .fr-check { width: var(--space-6); height: var(--space-6); place-items: center; }
 .fr-tile .fr-check-mark { width: var(--icon-menu); height: var(--icon-menu); }
 .fr-tile > :is(.fr-state, button) { flex: none; }
-.fr-tile > button { background: var(--overlay-item-selected); }
-.fr-tile > button:hover:not(:disabled) { background: var(--accent-subtle); }
+/* On a tile's fill its button takes the next one. A greyed tile hasn't that fill, so there it keeps the one every button has
+   (.fm-overlay-control), as the button beside a greyed voice engine does (voice-boxes.css). */
+.fr-tile:where(:not([data-blocked])) > button { background: var(--overlay-item-selected); }
+.fr-tile:where(:not([data-blocked])) > button:hover:not(:disabled) { background: var(--accent-subtle); }
 /* A choice's card that holds its own button (ChoiceCard): the tile's own two columns, the words and the button, each
    in the middle of its height; the choice is laid under them. */
 .fr-tile--holds { position: relative; }
@@ -559,6 +566,13 @@ html[data-fr-selecting] .fr-language-tiles .fm-chip-toggle[data-tip]::after { di
 .fr-tile .fm-notice-line-text { display: inline; }
 .fr-tile .fm-notice-line-row > .fm-transcript-action { position: relative; block-size: 1lh; padding-block: 0; vertical-align: top; }
 .fr-tile .fm-notice-line-row > .fm-transcript-action::after { content: ''; position: absolute; inset: calc(var(--space-1) * -1) 0; } /* pressed as easily as before */
+/* A connected app's note never makes its tile taller: where the words have too little room for it, it ends on its second
+   line with Copy beside it, which has it whole. */
+.fr-tile .fr-failed-line--quiet { container-type: inline-size; }
+@container (max-width: 8rem) {
+  .fr-failed-line--quiet .fm-notice-line-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; white-space: normal; }
+  .fr-failed-line--quiet .fm-notice-line-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+}
 /* Greyed as a disabled card is, all but what can still be read and pressed: its button, its download, why that failed. */
 .fm-overlay-item.fr-tile--holds[data-blocked], .fm-overlay-item.fr-tile--holds[data-blocked]:hover:not(:disabled) { background: transparent; }
 .fr-tile--holds[data-blocked] > .fr-tile-pick { background: var(--overlay-item-hover); cursor: default; }
@@ -566,6 +580,7 @@ html[data-fr-selecting] .fr-language-tiles .fm-chip-toggle[data-tip]::after { di
 /* What it downloads: one line across the rail, its total at the end; the receipt opens under it. */
 .fr-mac .fm-disclosure-summary { width: 100%; box-sizing: border-box; }
 .fr-mac .fm-disclosure-summary > strong { margin-inline-start: auto; font-weight: inherit; font-variant-numeric: tabular-nums; }
+.fr-quad .fr-install-summary { scroll-margin-block-end: var(--space-6); } /* opened, it comes into view clear of the end's fade */
 .fr-quad .fr-install-summary > ul { padding-inline: var(--space-3); } /* under its line's own words */
 .fr-mac .fr-install-summary[open] > .fm-disclosure-summary > svg { transform: rotate(180deg); }
 /* Too narrow for two columns, or too low for two rows: the areas stand under each other and the middle scrolls as one; the
@@ -592,6 +607,9 @@ html[data-fr-selecting] .fr-language-tiles .fm-chip-toggle[data-tip]::after { di
   .fr-setup-rail .fr-install-summary { grid-row: 4; }
 }
 @container (max-width: 30rem) {
+  /* what went wrong has the row's whole width, its button under it */
+  .fr-row[data-action]:has(.fr-error) { flex-wrap: wrap; justify-content: flex-end; }
+  .fr-row[data-action] > .fr-row-text:has(> .fr-error) { flex-basis: calc(100% - var(--space-6) - var(--space-3)); }
   .fr-body { padding-inline: var(--space-4); }
   .fr-title { font: var(--type-heading); }
   .fr-foot { grid-template-columns: auto minmax(0, 1fr); }
@@ -684,7 +702,7 @@ html[data-fr-selecting] .fr-language-tiles .fm-chip-toggle[data-tip]::after { di
 .fr-remove-button { font: var(--type-item-secondary); }
 .fr-remove-error { color: var(--status-error); font: var(--type-item-secondary); }
 .fr-remove-consent { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-2); }
-.fr-remove-consent p { flex: 1 1 100%; margin: 0; color: var(--text-primary); font: var(--type-item-secondary); }
+.fr-remove-consent p { overflow-wrap: anywhere; flex: 1 1 100%; margin: 0; color: var(--text-primary); font: var(--type-item-secondary); }
 .fr-remove-confirm:not(.fm-overlay-control--danger) { color: var(--status-error); }
 .fr-model-list li:hover:has(.fr-remove) .fr-option-ram, .fr-model-list li:has(.fr-remove:focus-within) .fr-option-ram { visibility: hidden; }
 

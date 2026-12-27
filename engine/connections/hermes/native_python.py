@@ -1,6 +1,9 @@
-"""The Python a Hermes from pip, pipx or uv runs on. Hermes' own installer writes a launcher that answers this itself
-(``--print-runtime-command``); a package installer writes a plain entry script, which names its Python in its first lines."""
+"""The Python a Hermes runs on, for a Hermes that doesn't tell. Its own installer writes a launcher that answers this itself
+(``--print-runtime-command``). Its desktop app brings one that doesn't, and says it in the ``manifest.json`` of what it brought.
+A package installer (pip, pipx, uv) writes a plain entry script, which names its Python in its first lines."""
 import asyncio
+import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -14,6 +17,26 @@ SCRIPT = ("sys.dont_write_bytecode = True; sys.path.append(os.path.dirname(sys.a
 NAMED = re.compile(rb"^(?:#!\s*\"?|'''exec'\s+[\"']?)([^\"'\r\n]*?python[\w.]*)", re.MULTILINE)
 #: A shell script that only starts the entry script: `exec /path/hermes "$@"`
 STARTS = re.compile(rb"^[^#\r\n]*\bexec\b[^\r\n]*?\s(?:\"(/[^\"\r\n]+/hermes)\"|(/[^\s\"']+/hermes))\s+\"\$@\"", re.MULTILINE)
+
+
+#: What the desktop app's launcher sets up (scripts/build/launcher_wrapper.py in Hermes): Hermes' own code before its packages,
+#: here and in what it starts. {places}: the two folders.
+BROUGHT = ("import os, runpy, site, sys; places = {places!r}; site.addsitedir(places[1]); "
+           "sys.path[:] = places + [path for path in sys.path if path not in places]; "
+           "os.environ.update(PYTHONPATH=os.pathsep.join(places), HERMES_SITE=places[1]); ")
+
+
+def brought(program):
+    """The command of the Hermes in the maker's desktop app, by the manifest beside its launcher's folder; None: not that one."""
+    root = Path(shutil.which(program) or program).resolve().parent.parent
+    try:
+        runtime = json.loads((root / "manifest.json").read_text(encoding="utf-8-sig"))["runtime"]
+        python, *places = (root / runtime[key] for key in ("storePython", "repoDir", "sitePackages"))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if not (python.is_file() and all(place.is_dir() for place in places)):
+        return None
+    return [str(python), "-I", "-c", BROUGHT.format(places=[str(place) for place in places]) + SCRIPT]
 
 
 def candidates(program, follow=True):

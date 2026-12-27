@@ -4,7 +4,7 @@ requests (initialize, interrupt, set_model, set_permission_mode) answered, and a
 streamed as partial-message events, then the whole assistant message and a result. A message "ask" first asks
 permission for a Bash call (can_use_tool) and the PreToolUse hook (hook_callback), and says what came back. "question"
 asks the user two questions (AskUserQuestion) and says the answers; "write" asks before it writes notes.md, then says it
-did (nothing is written); "run" runs a command that printed two lines; "Count …" counts until it is stopped.
+did (nothing is written); "plan" shows a plan and asks for the yes; "run" runs a command that printed two lines; "Count …" counts until it is stopped.
 
 With ``$FAKE_CLAUDE_TRANSCRIPTS`` it keeps each chat as Claude Code does, in ``$CLAUDE_CONFIG_DIR/projects``.
 
@@ -130,6 +130,20 @@ QUESTIONS = [{"question": "Tea or coffee?", "header": "Drink", "multiSelect": Fa
               "options": [{"label": "Milk"}, {"label": "Sugar"}]}]
 
 
+PLAN = """# Count the notes
+
+The folder `notes` has one file for each note. The number belongs at the end of `notes.md`.
+
+1. List the files in `notes`.
+2. Leave out the drafts, whose names begin with an underscore.
+3. Write the number at the end of `notes.md`.
+
+**Check:** the number is the same as `ls notes | wc -l`.
+
+Nothing else in the folder changes: the drafts stay where they are, and the notes keep their names and their dates.
+"""
+
+
 def main() -> None:
     if sys.argv[1:2] == ["--version"]:
         print("2.1.999 (Claude Code)")
@@ -186,6 +200,10 @@ def main() -> None:
                 tool, out = call("Write", given, ask=True)
                 called(tool, "File written" if out.get("behavior") == "allow" else "refused")
                 reply("wrote" if out.get("behavior") == "allow" else "not written", uuids)
+            elif text.strip() == "plan":
+                tool, out = call("ExitPlanMode", {"plan": PLAN}, ask=True)
+                called(tool, "User has approved your plan" if out.get("behavior") == "allow" else "refused")
+                reply("started" if out.get("behavior") == "allow" else "still planning", uuids)
             elif text.strip() == "run":
                 tool, _ = call("Bash", {"command": "ls notes"}, ask=False)
                 called(tool, "first.md\nsecond.md")

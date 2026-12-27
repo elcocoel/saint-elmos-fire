@@ -89,6 +89,7 @@ def machine(monkeypatch, tmp_path):
         monkeypatch.setattr(worker_process, "process_groups", lambda: not windows)  # the system's process model
         monkeypatch.setattr(worker_process, "TREE_STOP_S", 0.05)
         monkeypatch.setattr(worker_process, "KILLED_WAIT_S", 0.05)
+        monkeypatch.setattr(worker_process, "TERM_WAIT_S", 0.05)
         monkeypatch.setattr(connection_setup, "launch", lambda args, env, *, app=None: (list(args), env))
         monkeypatch.setattr(connection_setup, "program_env", lambda program: {})
         monkeypatch.setattr(connection_setup, "fire_folder", lambda: tmp_path)
@@ -235,7 +236,7 @@ def test_a_detached_posix_installer_ends_with_everything_it_started(machine, gro
         return "cancelled" if task.cancelled() else type(task.exception())
 
     assert asyncio.run(scenario()) == expected
-    assert groups == [(ROOT_PID, signal.SIGKILL)]
+    assert groups == [(ROOT_PID, signal.SIGTERM), (ROOT_PID, signal.SIGKILL)]  # first the script tidies up after itself
     assert taskkill_calls(fake) == []
 
 

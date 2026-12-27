@@ -6,6 +6,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Circle, House, Pause } from '@phosphor-icons/react';
 import type { TreeBot } from '@elmo/orca-client/orca-tree';
+import { pressedByFinger } from '@elmo/ui/finger-focus';
+import { hovers } from '@elmo/ui/finger-hover';
 import { Tooltip } from '@elmo/ui/Tooltip';
 import { BotAvatar } from './BotAvatar';
 
@@ -53,7 +55,8 @@ const HOVER_OPEN_MS = 500;
 const HOVER_CLOSE_MS = 150;
 
 /** A row with its hover card (Orca's HoverCard on a row): the card shows a moment after the pointer rests on the row (or
- *  keyboard focus), beside it on the side with room, and stays while the pointer is on the card. `card(close)` draws it. */
+ *  keyboard focus), beside it on the side with room, and stays while the pointer is on the card. `card(close)` draws it.
+ *  A finger has no hover (@elmo/ui/finger-hover): resting on the row to drag it opens no card, nor does the drag's end. */
 export function HoverAnchor({ card, children, openMs = HOVER_OPEN_MS }: {
   card: (close: () => void) => ReactNode; children: ReactNode; openMs?: number;
 }) {
@@ -75,7 +78,8 @@ export function HoverAnchor({ card, children, openMs = HOVER_OPEN_MS }: {
   const hide = () => { clear(); timer.current = setTimeout(() => setAt(null), HOVER_CLOSE_MS); };
   useEffect(() => clear, []);
   return (
-    <div ref={anchor} className="fm-bot-hover-anchor" onPointerEnter={show} onPointerLeave={hide} onFocus={show} onBlur={hide}>
+    <div ref={anchor} className="fm-bot-hover-anchor" onPointerEnter={(event) => { if (hovers(event)) show(); }} onPointerLeave={hide}
+      onFocus={() => { if (!pressedByFinger()) show(); }} onBlur={hide}>
       {children}
       {at ? createPortal(
         <div className="fm-bot-hover-place" style={at} onPointerEnter={clear} onPointerLeave={hide}>

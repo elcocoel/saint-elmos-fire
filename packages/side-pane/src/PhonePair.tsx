@@ -3,7 +3,7 @@
 // dismiss, micro copy only). The press is the consent: the engine's phone door goes on then, not before
 // (engine/fire_engine/phone_door.py, POST /api/phone/pair), and off when this window closes with no phone paired. With a
 // phone paired it stays on, and the row says so. The window shows the pairing QR (a fresh single-use ticket before
-// the last one runs out), one line, and the paired phones, each with Remove.
+// the last one runs out or once a phone has used it), one line, and the paired phones, each with Remove.
 // A door whose engine has no phone door (another app's, an engine with FIRE_PHONE=0) answers 404: no row.
 'use client';
 
@@ -149,21 +149,16 @@ export function pairingLine(relay: boolean): string {
   return `${relay ? 'Fire Relay' : 'Works only on this Wi-Fi'} · scan with Fire on the phone`;
 }
 
-/** The pairing window: the QR, one line, the paired phones. Closing it turns the door off unless a phone is paired. */
-export function PhonePairWindow({ onClose }: { onClose: () => void }) {
-  const frame = useRef<HTMLDivElement>(null);
-  const [state] = usePhoneState();
+/** The code on screen: the press is the consent, so the door goes on and a ticket comes back; a fresh one before this one
+ *  runs out, and at once when a phone has paired, as a code is good for one phone. */
+export function usePairingCode(state: PhoneState | null) {
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [devices, setDevices] = useState<Device[]>([]);
   const [relay, setRelay] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const close = useCallback(() => {
-    void call('POST', '/api/phone/close').then(() => window.dispatchEvent(new Event(PHONE_CHANGED)));
-    onClose();
-  }, [onClose]);
-  useDismiss(true, close, [frame]);
+  const [used, setUsed] = useState(0);
+  const known = useRef<Set<string> | null>(null);
 
-  // The press is the consent: the door goes on and a ticket comes back; a fresh one before this one runs out.
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -182,10 +177,29 @@ export function PhonePairWindow({ onClose }: { onClose: () => void }) {
     };
     void pair();
     return () => { stopped = true; if (timer) clearTimeout(timer); };
-  }, []);
+  }, [used]);
 
   // A phone that pairs shows up here at once: the engine says the door changed, and the shared snapshot is read again.
-  useEffect(() => { if (state) setDevices(state.devices); }, [state]);
+  useEffect(() => {
+    if (!state) return;
+    setDevices(state.devices);
+    const ids = state.devices.map((device) => `${device.id} ${device.paired_at ?? ''}`);
+    if (known.current && ids.some((id) => !known.current!.has(id))) setUsed((count) => count + 1);
+    known.current = new Set(ids);
+  }, [state]);
+  return { ticket, devices, setDevices, relay, error };
+}
+
+/** The pairing window: the QR, one line, the paired phones. Closing it turns the door off unless a phone is paired. */
+export function PhonePairWindow({ onClose }: { onClose: () => void }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [state] = usePhoneState();
+  const { ticket, devices, setDevices, relay, error } = usePairingCode(state);
+  const close = useCallback(() => {
+    void call('POST', '/api/phone/close').then(() => window.dispatchEvent(new Event(PHONE_CHANGED)));
+    onClose();
+  }, [onClose]);
+  useDismiss(true, close, [frame]);
 
   return createPortal(
     <div className="fm-backdrop" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>

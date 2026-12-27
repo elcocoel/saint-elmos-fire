@@ -96,6 +96,7 @@ class Thread:
         self.waiting = {}
         self.pages = {}
         self.gone = set()  # what left that queue since the page was told
+        self.removed = set()  # what the user took out of it: the app's word of that comes later
         #: Messages Fire already shows as the user's: its prompts.
         self.mine = set()
         self.handled = set()
@@ -112,6 +113,8 @@ class Thread:
         self.doubted = False
         #: A waiting message the user is turning into a steer: the bridge's next ``hand_over`` is that one.
         self.promoting = None
+        #: Words on their way to the app that would wake the chat: a stop goes after them.
+        self.handing = set()
         self.window = []
         self.queue = asyncio.Queue()
         #: Events wait here while the chat is being read: what was read goes first.
@@ -294,7 +297,7 @@ class Thread:
             else:
                 self.doubted = True
                 self.read_again(after=0.5)
-        elif run.stopping and not run.begun:
+        elif run.stopping and not run.begun and run is answered:  # else it is still on its way, and may begin
             await self._end({"stopReason": "cancelled"})
         elif run.send and not run.begun:
             if run is not answered:
@@ -637,8 +640,9 @@ class ServerClient:
         def ask(*rest):
             return self.server.ask("GET", path_of(thread.id, *rest))
         running = thread.id in (await self.server.ask("GET", "/api/session/active"))["data"]
-        session, inbox, permission, form, (messages, known) = await asyncio.gather(
-            ask(), ask("inbox"), ask("permission"), ask("form"), self._messages(thread.id, thread.seen))
+        # what it asks comes before the messages: they have the call it is about by then, with its command
+        permission, form = await asyncio.gather(ask("permission"), ask("form"))
+        session, inbox, (messages, known) = await asyncio.gather(ask(), ask("inbox"), self._messages(thread.id, thread.seen))
         if not running and messages and messages[-1]["type"] != "idle":  # a turn may have begun between the two answers
             running = thread.id in (await self.server.ask("GET", "/api/session/active"))["data"]
         return {"running": running, "session": session["data"], "inbox": inbox["data"], "permission": permission["data"],
@@ -783,7 +787,7 @@ class ServerClient:
         """Hand a prompt over. With the server gone meanwhile it goes again once the chat is read (``Run.send``)."""
         run.answered = False
         try:
-            await self.server.ask("POST", path_of(thread.id, way), body)
+            await self._hand(thread, "POST", path_of(thread.id, way), body)
             run.sent = True
         except NativeHttpError as exc:
             return AcpError(exc.said or str(exc))
@@ -801,15 +805,24 @@ class ServerClient:
         if thread.run is run:
             thread.read_again()
 
+    async def _hand(self, thread, method, path, body):
+        asked = asyncio.ensure_future(self.server.ask(method, path, body))
+        thread.handing.add(asked)
+        asked.add_done_callback(thread.handing.discard)
+        await asked
+
     async def _interrupt(self, thread, run):
+        if thread.handing:  # overtaken by the stop, they would wake the chat after it
+            await asyncio.wait(thread.handing)
         if not run.begun and run.id:
-            await self.server.ask("DELETE", path_of(thread.id, "inbox", run.id))
+            with suppress(NativeHttpError):  # begun already, and Fire hasn't heard so: the interrupt stops it
+                await self.server.ask("DELETE", path_of(thread.id, "inbox", run.id))
         await self.server.ask("POST", path_of(thread.id, "interrupt"))
 
     async def promote(self, thread, ident):
         """A waiting message goes into the running turn."""
         try:
-            await self.server.ask("PATCH", path_of(thread.id, "inbox", ident), {"delivery": "steer"})
+            await self._hand(thread, "PATCH", path_of(thread.id, "inbox", ident), {"delivery": "steer"})
         except NativeHttpError as exc:
             if exc.status not in (404, 409):  # taken up already: it is where it was meant to go
                 raise
@@ -821,7 +834,7 @@ class ServerClient:
         ident = ident or new_id()
         thread.pages[ident] = page
         try:
-            await self.server.ask("POST", path_of(thread.id, "prompt"), {
+            await self._hand(thread, "POST", path_of(thread.id, "prompt"), {
                 "id": ident, "text": words, "files": files, "delivery": delivery,
                 # words that reach a chat the user has just stopped wait there, and don't wake it
                 **({"resume": False} if thread.paused or thread.run and thread.run.stopping else {})})

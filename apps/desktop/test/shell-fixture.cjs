@@ -10,24 +10,30 @@ const {promisify} = require('node:util');
 
 const root = process.env.SHELL_ROOT;
 Object.defineProperty(process, 'platform', {value: process.env.SHELL_FIXTURE});
+if (process.env.SHELL_ARGS) process.argv.push(...process.env.SHELL_ARGS.split(' '));
+process.env.TEMP = root;  // where os.tmpdir() looks as Windows
 process.resourcesPath = path.join(root, 'resources');
 const main = path.join(__dirname, '..', 'main.cjs');
 const seen = {switches: [], windows: [], appUserModelId: null, dialog: null};
 
+const heard = {};
+
 class BrowserWindow extends EventEmitter {
   constructor(options) {
     super();
-    this.seen = {icon: options.icon ?? null, backgroundColor: options.backgroundColor ?? null, bar: options.titleBarOverlay ?? null, bounds: [options.x, options.y, options.width, options.height]};
+    this.seen = {title: options.title ?? null, shown: false, maximized: false, icon: options.icon ?? null, backgroundColor: options.backgroundColor ?? null, bar: options.titleBarOverlay ?? null, bounds: [options.x, options.y, options.width, options.height]};
+    this.seen.themeSource = electron.nativeTheme.themeSource;
     seen.windows.push(this.seen);
     this.destroyed = false;
+    if (options.webPreferences.preload) seen.page = this;
     this.webContents = Object.assign(new EventEmitter(), {isLoading: () => false, send() {}, setWindowOpenHandler() {},
-      mainFrame: {}, executeJavaScript: async () => true});
+      mainFrame: {url: 'http://127.0.0.1:18848/'}, executeJavaScript: async () => true});
   }
-  loadFile(file, options) { Object.assign(this.seen, {file, hash: options?.hash ?? null}); }
-  async loadURL() {} restore() {} show() { this.visible = true; } showInactive() { this.visible = true; } focus() {}
-  maximize() {} isVisible() { return !!this.visible; } isMinimized() { return false; } isMaximized() { return false; }
+  loadFile(file, options) { Object.assign(this.seen, {file, hash: options?.hash ?? null}); setTimeout(() => { this.emit('ready-to-show'); this.webContents.emit('did-finish-load'); }); }
+  async loadURL() {} restore() {} show() { this.visible = this.seen.shown = true; } showInactive() { this.visible = true; } focus() {}
+  maximize() { this.seen.maximized = true; } isVisible() { return !!this.visible; } isMinimized() { return false; } isMaximized() { return false; }
   isFullScreen() { return false; } isFocused() { return false; }
-  isDestroyed() { return this.destroyed; }
+  setMinimumSize() {} isDestroyed() { return this.destroyed; }
   getBounds() { return {x: 0, y: 0, width: 1040, height: 740}; }
   destroy() { if (!this.destroyed) { this.destroyed = true; this.emit('closed'); } }
 }
@@ -35,15 +41,15 @@ const display = {bounds: {x: 0, y: 0, width: 1536, height: 864}, workArea: {x: 0
 const electron = {
   app: {
     commandLine: {appendSwitch: (name, value) => seen.switches.push([name, value])},
-    getVersion: () => '0.2.0', setPath() {}, requestSingleInstanceLock: () => true, on() {}, quit() {},
+    getVersion: () => '0.2.0', getPath: name => ['documents', 'home'].includes(name) ? path.join(root, name) : seen.userData, setPath: (name, folder) => { seen.userData = folder; }, requestSingleInstanceLock: () => true, on() {}, quit() {}, exit: () => { seen.exited = true; },
     setAppUserModelId: id => { seen.appUserModelId = id; },
     whenReady: () => Promise.resolve(),
   },
-  BrowserWindow, ipcMain: {handle() {}},
+  BrowserWindow, ipcMain: {handle: (channel, act) => { heard[channel] = act; }, on: (channel, act) => { heard[channel] = act; }},
   dialog: {showMessageBox: async (window, options) => { seen.dialog = options.message; return {response: 2}; }},
-  Menu: {buildFromTemplate: () => ({}), setApplicationMenu() {}},
+  Menu: {buildFromTemplate: () => ({}), setApplicationMenu: menu => { seen.menu = menu; }},
   nativeImage: {createFromPath: () => ({resize: () => ({})})},
-  nativeTheme: {shouldUseDarkColors: false, on() {}, off() {}},
+  nativeTheme: {shouldUseDarkColors: false, on() {}, off() {}, themeSource: 'system'},
   net: {isOnline: () => true},
   Notification: {isSupported: () => false},
   powerMonitor: {on() {}}, powerSaveBlocker: {start: () => 1, stop() {}},
@@ -55,7 +61,7 @@ const electron = {
 };
 class Payloads {
   constructor(folder) { this.root = folder; this.state = {current: 'v1'}; }
-  async prepareNewest() { return false; } async prepare() {} async check() {} status() { return {}; } async stage() {}
+  async prepareNewest() { return false; } async prepare() {} async check() {} status() { return {}; } async stage() {} name() { return this.state.current; }
 }
 const execFile = () => { throw Error('the shell runs uv through promisify(execFile)'); };
 execFile[promisify.custom] = async () => ({stdout: path.join(root, 'python') + '\n'});
@@ -75,8 +81,24 @@ Module._load = function (request, parent) {
 
 require(main);
 const end = Date.now() + 10000;
-(function wait() {
-  if (seen.windows.length < 2 && !seen.dialog && Date.now() < end) return setTimeout(wait, 20);
+(async function wait() {
+  if (seen.windows.length < 2 && !seen.dialog && !seen.exited && Date.now() < end) return setTimeout(wait, 20);
+  seen.stands = process.cwd();
+  // The page paints another mode (preload.cjs says it); a page that isn't Fire's is not listened to.
+  const {webContents} = seen.page ?? {};
+  seen.modes = webContents ? ['light', 'system', 'dark', undefined].map(mode => {
+    heard['fire:mode']?.({sender: webContents, senderFrame: webContents.mainFrame}, mode);
+    return electron.nativeTheme.themeSource;
+  }) : [];
+  if (webContents) heard['fire:mode']?.({sender: {}, senderFrame: {url: 'https://example.com/'}}, 'dark');
+  seen.themeSource = electron.nativeTheme.themeSource;
+  // The page asks for the update's state, reads it again, and says the user closed the notice.
+  if (webContents) {
+    const ask = message => heard['fire:command']({sender: webContents, senderFrame: webContents.mainFrame}, {type: 'update.status', ...message});
+    await new Promise(done => setTimeout(done, 200));  // what the first window's opening reads and writes
+    seen.failed = [await ask(), await ask(), await ask({seen: true}), await ask()].map(status => status.failed ?? null);
+  }
+  delete seen.page;
   process.stdout.write(JSON.stringify(seen) + '\n');
   process.exit(0);
 })();

@@ -1,5 +1,6 @@
 import { createContext, forwardRef, useContext, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type RefObject, type ReactNode } from 'react';
 import { BellSimple, Circle, SpeakerSimpleHigh } from '@phosphor-icons/react';
+import { agentOf } from '@elmo/orca-client/offers';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
 import { HiddenMark } from '@elmo/chat-lifecycle/PanelPieces';
 import { useChatContext } from '@elmo/orca-client/chat-facts';
@@ -133,14 +134,14 @@ function GlyphMark({ agent, ring, contextTitle, markRef, className, working }: {
 
 export function useChatRowGlyph(chat: { sessionId: string; agent: string; chat?: TreeChat }, ref: RefObject<Element | null>) {
   const { ring, contextTitle } = useGlyphParts(chat, ref);
-  return { glyph: <GlyphMark working={chat.chat ? rowState(chat.chat) === 'working' && !chat.chat.background : false} agent={chat.agent} ring={ring} contextTitle={contextTitle} />, contextTitle };
+  return { glyph: <GlyphMark working={chat.chat ? rowState(chat.chat) === 'working' && !chat.chat.background : false} agent={agentOf(chat.sessionId, chat.agent)} ring={ring} contextTitle={contextTitle} />, contextTitle };
 }
 
 /** The same mark for a pane's tab: its own element gates the context read. */
 export function ChatTabGlyph({ sessionId, agent, chat, className, working }: { sessionId: string; agent: string; chat?: TreeChat; className?: string; working: boolean }) {
   const markRef = useRef<HTMLSpanElement>(null);
   const { ring, contextTitle } = useGlyphParts({ sessionId, agent, chat }, markRef);
-  return <GlyphMark working={working} agent={agent} ring={ring} contextTitle={contextTitle} markRef={markRef} className={className} />;
+  return <GlyphMark working={working} agent={agentOf(sessionId, agent)} ring={ring} contextTitle={contextTitle} markRef={markRef} className={className} />;
 }
 
 /** Closed chats retain their identity without an invented live state. */

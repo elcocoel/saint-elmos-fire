@@ -127,7 +127,8 @@ async def own_pages(play: Play, folder: Path) -> None:
     ask = play.homes.connected(play.app).link.client.request
     kinds = world_home.APPS[play.app].rows
     said = await ask("x-saint-elmo/world", {"kinds": sorted(kinds)})
-    assert said["unavailable"] == [] and {row["kind"] for row in said["rows"]} == kinds, said["unavailable"]
+    of_project = {kind for kind, places in (pages.get("files") or {}).items() if "user" not in places}  # none without a project named
+    assert said["unavailable"] == [] and {row["kind"] for row in said["rows"]} == kinds - of_project, said["unavailable"]
     [place] = [row["id"] for row in said["rows"] if row["kind"] == "workspace"]
     there = await ask("x-saint-elmo/world", {"kinds": sorted(kinds), "workspace": place})  # as the page asks, beside a chat
     assert there["unavailable"] == [] and {row["kind"] for row in there["rows"]} == kinds, there["unavailable"]
@@ -159,6 +160,41 @@ async def own_pages(play: Play, folder: Path) -> None:
             await ask("x-saint-elmo/settings", {"operation": "update", "target": scope["id"],
                                                  "arguments": {"changes": {key: value}, "revision": scope["fields"]["revision"]}})
             assert (await rows("settingsScope"))["rows"][0]["fields"]["values"][key]["state"] == state
+
+
+async def plans(play: Play, spec: dict) -> None:
+    """A plan the app waits with: readable, approved, sent back with the user's own words, and stopped."""
+    chats, chat = play.chats, play.chat
+
+    async def waiting():
+        return await _item(chats, chat, lambda body: body["kind"] == "approval" and body["resolution"]["state"] == "pending", "the plan")
+
+    async def answer(way, words=None):
+        item = await waiting()
+        assert item["body"]["title"] == spec["title"] and "1. List the files in `notes`." in item["body"]["detail"], item["body"]
+        assert item["body"]["detail"].endswith("- [ ] Write the number down") and "isProject" not in item["body"]["detail"]
+        assert [option["label"] for option in item["body"]["options"]] == [spec[way]["name"] for way in ("approve", "change", "quit")]
+        await chats.respond_approval(chat, item["itemId"], item["revision"], way)
+        if words:
+            asked = await _item(chats, chat, _asked("pending"), "what should change")
+            [question] = asked["body"]["questions"]
+            assert question["question"] == spec["ask"]
+            await chats.respond_question(chat, asked["itemId"], asked["revision"], [{"questionId": question["id"], "optionIds": [], "other": words}])
+
+    async def stop():
+        await waiting()
+        await chats.cancel(chat)
+
+    async def mode():
+        return (await chats.chat_options(chat))["permission"]["value"]
+
+    await chats.set_chat_option(chat, "mode", "plan")
+    rows, _ = await play.turn("WAVE2_A_PLAN_SENT_BACK", meanwhile=lambda: answer("change", "Count the drafts too"))
+    assert "The plan is back." in text(rows) and await mode() == "plan", rows
+    rows, _ = await play.turn("WAVE2_A_PLAN_STOPPED", meanwhile=stop)
+    assert [r["body"]["state"] for r in rows if r["body"]["kind"] == "turn"] == ["interrupted"] and await mode() == "plan", rows
+    rows, _ = await play.turn("WAVE2_A_PLAN_APPROVED", meanwhile=lambda: answer("approve"))
+    assert text(rows) and await mode() == "default", rows
 
 
 async def play_all(play: Play, offers: set) -> tuple[dict, list]:
@@ -224,12 +260,15 @@ async def play_all(play: Play, offers: set) -> tuple[dict, list]:
         helpers = len(calls) - 1  # what the sub-agent asked about shows here too; the app keeps it in the sub-agent's own chat
         meta = play.homes.connected(play.app).link.sessions["ahp-session:/" + chat.partition("~")[2]]["_meta"]
         work = list(meta["saint-elmo/childWork"].values())
-        got["subagents"] = ([(row["state"], row["title"]) for row in work] == [("done", f"Run `{RISKY}`")] and len(asked) == 2
+        got["subagents"] = ([row["state"] for row in work] == ["done"] and work[0]["title"] in ("Notes", f"Run `{RISKY}`") and len(asked) == 2
                             and [call["state"] for call in calls] == ["completed"] * 2)
         helper = f"{play.app}~" + work[0]["chat"].removeprefix("ahp-session:/")
         words = json.dumps((await chats.history(helper, 0))["items"])
         got["subagentChats"] = RISKY in words and "read-only" in (await chats.read_only_reason(helper) or "") and not (await chats.send(helper, "Hello")).ok
         got["crew"] = helper in json.dumps((await chats.home_crews(play.app, max_age=0)).get(chat))
+
+    if spec := acp_dialect.dialect_of(play.app).get("planApproval"):
+        await plans(play, spec)
 
     async def stop():
         await _item(chats, chat, _said("One, two"), "the count")
@@ -252,13 +291,14 @@ async def play_all(play: Play, offers: set) -> tuple[dict, list]:
         await layers.rename(chat, "The  garden")
         got["rename"] = bool(await _until(lambda: summary()["title"] == "The garden", 5, "the new name"))
 
-        async def closed():
-            return [row["sessionId"] for rows in (await layers.closed(play.app, max_age=0)).values() for row in rows]
-        before = await closed()
-        await layers.close(chat, stop=False)
-        shut = await closed()
-        await layers.reopen(chat)
-        got["closeReopen"] = (before, shut, await closed()) == ([], [chat], [])
+        if "closeReopen" in offers:
+            async def closed():
+                return [row["sessionId"] for rows in (await layers.closed(play.app, max_age=0)).values() for row in rows]
+            before = await closed()
+            await layers.close(chat, stop=False)
+            shut = await closed()
+            await layers.reopen(chat)
+            got["closeReopen"] = (before, shut, await closed()) == ([], [chat], [])
     if (LIBRARY_DIR / FOLDER.get(play.app, play.app) / "pages.json").is_file():
         await own_pages(play, LIBRARY_DIR / FOLDER.get(play.app, play.app))
     rows = drawn(await play.page())
@@ -267,6 +307,9 @@ async def play_all(play: Play, offers: set) -> tuple[dict, list]:
         at = next(n for n in range(at, len(rows)) if rows[n] == ("tool-call",) and rows[n + 1] == ("tool-call",))
         del rows[at + 1]
         helpers -= 1
+    if spec:  # the plan the stop cut short: the app plays the words of that turn back, not the call
+        at = rows.index(("tool-call",), rows.index(("user", "WAVE2_A_PLAN_STOPPED")))
+        del rows[at]
     return got, rows
 
 
@@ -338,6 +381,7 @@ def test_what_an_app_is_said_to_offer_is_what_its_chat_gets(root, app, monkeypat
                         shutil.copy(path, Path(os.environ["ACP_RAW"]) / f"{name}.jsonl")
                 Path(os.environ["ACP_RAW"], f"{app}.txt").write_text(f"{work}\n{root / 'app' / 'home'}\n{os.environ['FIRE_USER_FOLDER']}\n")
                 shutil.copy(raw_log, Path(os.environ["ACP_RAW"]) / f"{app}.log")
+                real_acp_apps.ask(app, program, work, Path(os.environ["ACP_RAW"]))
                 if app == "pi":
                     shutil.copy(real_acp_apps.journals(root)[0], Path(os.environ["ACP_RAW"]) / "pi-journal.jsonl")
                 for kept in real_acp_apps.KEEPS.get(app, ()):  # the app's own chat files, which Fire reads

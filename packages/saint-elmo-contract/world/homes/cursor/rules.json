@@ -60,9 +60,9 @@
     "empty": "No rules found.",
     "emptyBranch": "No rules.",
     "noMatches": "No matching rules.",
-    "unavailable": "Cursor's rules are unavailable.",
+    "unavailable": "Grok Build’s rules are unavailable.",
     "loading": "Loading rules…",
-    "noRoot": "Select a Cursor workspace.",
+    "noRoot": "Select a workspace of Grok Build.",
     "actionFailed": "{app} rule could not be read."
   }
 }

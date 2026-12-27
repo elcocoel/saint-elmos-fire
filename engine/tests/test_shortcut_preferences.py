@@ -178,11 +178,13 @@ def test_goose_and_cursor_shortcuts_are_read_from_their_own_folders(tmp_path, mo
     from fire_engine import desktop_platform
     from fire_engine.shortcut_preferences import observe
 
-    for name in ("XDG_CONFIG_HOME", "GOOSE_PATH_ROOT", "CURSOR_CONFIG_DIR", "APPDATA"):
+    for name in ("XDG_CONFIG_HOME", "GOOSE_PATH_ROOT", "CURSOR_CONFIG_DIR", "GROK_HOME", "APPDATA"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(desktop_platform, "app_data", lambda name: tmp_path / "apps" / name)
     files = {"apps/Goose/settings.json": '{"keyboardShortcuts": {"newChat": "CommandOrControl+T", "find": null}, "externalGoosed": {"secret": "s"}}',
              "goose/config/config.yaml": "GOOSE_CLI_NEWLINE_KEY: n\nEDIT_MODE: vi\nOPENAI_API_KEY: s\n",
+             ".grok/keybindings.toml": '[agent_screen]\nopen_settings = "F6"\nmodel_picker = ["F7", "Alt+K"]\n',
+             ".grok/config.toml": '[keys]\nvim = "nav"\n[endpoints]\napi_key = "s"\n',
              "cursor/cli-config.json": '{"editor": {"vimMode": true}, "authInfo": {"email": "s"}}'}
     for name, text in files.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
@@ -192,4 +194,9 @@ def test_goose_and_cursor_shortcuts_are_read_from_their_own_folders(tmp_path, mo
     data = {row["id"]: observe(row, tmp_path) for _, row in rows({"goose", "cursor"}, {"shortcutSource"})}
     assert data == {"desktop-shortcuts": {"bindings": {"default": {"newChat": "CommandOrControl+T", "find": None}}},
                     "input-shortcuts": {"settings": {"GOOSE_CLI_NEWLINE_KEY": "n", "EDIT_MODE": "vi"}},
+                    "grok-keybindings": {"bindings": {"agent_screen": {"open_settings": "F6", "model_picker": ["F7", "Alt+K"]}}},
+                    "grok-editing-mode": {"settings": {"keys.vim": "nav"}},
                     "editing-mode": {"settings": {"editor.vimMode": True}}}
+    # GROK_HOME moves both of the files Grok Build keeps there
+    monkeypatch.setenv("GROK_HOME", str(tmp_path / "elsewhere"))
+    assert all(observe(row, tmp_path) == {} for _, row in rows({"cursor"}, {"shortcutSource"}) if row["id"].startswith("grok-"))

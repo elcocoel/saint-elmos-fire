@@ -2,81 +2,6 @@ import UIKit
 
 protocol BoxPainted: UIView { func paint(_ look: BoxLook) }
 
-/// The three ways to speak. One tap chooses; none of them opens the microphone.
-final class BoxModes: BoxPlate, BoxPainted {
-    private let lit = UIView()
-    private var buttons: [UIButton] = []
-    private var look = BoxLook()
-    var choose: (String) -> Void = { _ in }
-    var modes: [BoxWord.State.Mode] = [] { didSet { if modes != oldValue { show(rebuilt: modes.map(\.id) != oldValue.map(\.id)) } } }
-    /// Each mode's width: narrower than a finger's 44, as people seldom change it; as high as the row.
-    static let step: CGFloat = 34
-    /// The chosen one's round, and what the row leaves over and under it: it has as much before the plate's round ends.
-    private static let round = step - 4, clear = (BoxDock.Size.round - round) / 2
-    /// From the plate's end to the first step, and from the last.
-    private static let end = clear - (step - round) / 2
-    var width: CGFloat { CGFloat(max(modes.count, 1)) * Self.step + 2 * Self.end }
-
-    init() {
-        super.init(answers: true)
-        lit.isUserInteractionEnabled = false
-        lit.layer.cornerCurve = .continuous
-        contentView.addSubview(lit)
-        accessibilityContainerType = .semanticGroup
-        accessibilityLabel = "Voice mode"
-    }
-
-    required init?(coder: NSCoder) { fatalError("made in code") }
-
-    private func show(rebuilt: Bool) {
-        if rebuilt {
-            buttons.forEach { $0.removeFromSuperview() }
-            buttons = modes.map { mode in
-                let button = UIButton(type: .custom)
-                button.setImage(FireLook.Icon.mode(mode.id).image(FireLook.Size.modeIcon), for: .normal)
-                button.accessibilityIdentifier = "box.mode.\(mode.id)"
-                button.addAction(UIAction { [weak self] _ in self?.choose(mode.id) }, for: .touchUpInside)
-                contentView.addSubview(button)
-                return button
-            }
-        }
-        for (mode, button) in zip(modes, buttons) {
-            button.isEnabled = mode.on
-            button.accessibilityLabel = mode.name
-            button.accessibilityTraits = mode.chosen ? [.button, .selected] : .button
-            button.accessibilityValue = mode.chosen ? "On" : "Off"
-        }
-        lit.isHidden = !modes.contains(where: \.chosen)
-        paint(look)
-        setNeedsLayout()
-        guard !rebuilt, !UIAccessibility.isReduceMotionEnabled else { return }
-        UIView.animate(withDuration: 0.16) { self.layoutIfNeeded() }
-    }
-
-    func paint(_ look: BoxLook) {
-        self.look = look
-        lit.backgroundColor = look.accent
-        for (mode, button) in zip(modes, buttons) {
-            button.tintColor = mode.chosen ? look.accentInk : look.ink
-            button.alpha = mode.on ? 1 : 0.4
-        }
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        let (step, round) = (Self.step, Self.round), first = Self.end
-        for (i, button) in buttons.enumerated() { button.frame = CGRect(x: first + CGFloat(i) * step, y: 0, width: step, height: bounds.height) }
-        if let i = modes.firstIndex(where: \.chosen) { lit.frame = CGRect(x: buttons[i].frame.midX - round / 2, y: (bounds.height - round) / 2, width: round, height: round) }
-        lit.layer.cornerRadius = lit.frame.height / 2
-    }
-
-    /// A finger on the plate's end is on the mode beside it.
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        guard bounds.contains(point) else { return super.hitTest(point, with: event) }
-        return super.hitTest(CGPoint(x: min(max(point.x, Self.end), bounds.width - Self.end - 1), y: point.y), with: event)
-    }
-}
-
 /// The model and the voice, by name, in Fire's lettering. Their lists are the page's.
 final class BoxNames: BoxPlate, BoxPainted {
     /// What goes first where there is little room: how hard the model thinks, the voice's language, the chevrons, the
@@ -195,8 +120,10 @@ final class BoxNames: BoxPlate, BoxPainted {
     /// The longest form that fits the room; a name still too long for it ends in dots.
     private func fitting() -> Short {
         Short.allCases.first { next in
+            // Two fingers' widths and a little: on an iPhone 17 beside Stop the model's whole name goes before the voice's sign.
+            if next == .sign, !said.quiet { return room >= 96 }
             let wide = widths(next)
-            return wide.model + wide.voice <= room || (next == .sign && room >= 88 && !said.quiet)
+            return wide.model + wide.voice <= room
         } ?? .one
     }
 
@@ -216,7 +143,7 @@ final class BoxNames: BoxPlate, BoxPainted {
         voice.accessibilityLabel = said.quiet ? "Stop audio" : said.voice?.name
         model.isHidden = wide.model == 0
         voice.isHidden = wide.voice == 0
-        contentView.isHidden = model.isHidden && voice.isHidden
+        contentView.isHidden = room == 0 || model.isHidden && voice.isHidden
         setNeedsLayout()
     }
 

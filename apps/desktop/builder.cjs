@@ -16,32 +16,44 @@ const packaging = path.join(__dirname, 'packaging', 'linux');
 const debDepends = ['libc6 (>= 2.28)', 'libgtk-3-0t64 | libgtk-3-0', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils',
   'libatspi2.0-0t64 | libatspi2.0-0', 'libuuid1', 'libsecret-1-0', 'libasound2t64 | libasound2',
   'libpulse0', 'libgbm1', 'libgomp1'];
-const synopsis = 'Voice front end for the AI agents on this machine';
-// The .deb's extended description and the menu entry's Comment both: one line, under Debian's 80 columns.
-const description = 'Talk by voice with the AI agents on this machine: Orca, Claude Code, Codex.';
+// The site's own words (elementarycomplexity.com/fire): its title, its description, and which apps Fire works with. The app
+// stores read them from the package before it is installed and from its AppStream file after; they are the same in both.
+const synopsis = 'Every agent, all at once, in one place';
+const words = "Fire multiplexes the multiplexers, and gives every agent a voice. You've been talking to your agents. Now they talk back. " +
+  'Works with Claude Code, Codex, Cursor, OpenCode, Goose, Pi and Hermes, plus Orca, which runs them.';
+// Lines under Debian's 80 columns, and one paragraph: the .rpm would show the dot Debian separates two with.
+const description = words.match(/.{1,76}(?: |$)/g).map(line => line.trimEnd()).join('\n');
+const metainfo = 'com.elementarycomplexity.fire.metainfo.xml';
 // Shared libraries need no execute bit (lintian: shared-library-is-executable); Electron's zip has it on its .so files.
 async function afterPack({electronPlatformName, appOutDir}) {
   if (electronPlatformName !== 'linux') return;
   const fs = require('node:fs/promises');
   for (const name of await fs.readdir(appOutDir)) if (/\.so(\.\d+)*$/.test(name)) await fs.chmod(path.join(appOutDir, name), 0o644);
 }
-// The hicolor sizes package.sh makes (one PNG each). Their folders belong to hicolor-icon-theme, never to Fire's .rpm.
+// The hicolor sizes package.sh makes (one PNG each). Their folders belong to hicolor-icon-theme, and the AppStream file's to
+// the system's own package, never to Fire's .rpm.
 const iconSizes = [16, 24, 32, 48, 64, 128, 256, 512];
-const hicolor = ['/usr/share/icons/hicolor',
+const systemDirs = ['/usr/share/metainfo','/usr/share/icons/hicolor',
   ...iconSizes.flatMap(n => [`/usr/share/icons/hicolor/${n}x${n}`, `/usr/share/icons/hicolor/${n}x${n}/apps`])];
 const rpmDepends = ['hicolor-icon-theme', 'gtk3', 'libnotify', 'nss', 'libXScrnSaver', '(libXtst or libXtst6)', 'xdg-utils', 'at-spi2-core',
   '(libuuid or libuuid1)', 'libsecret', 'alsa-lib', '(pulseaudio-libs or libpulse0)', '(mesa-libgbm or libgbm1)',
   '(libgomp or libgomp1)'];
+// What the system's password window says for an update (the .deb and .rpm alone: the AppImage needs no password). The
+// folders are polkit's, never Fire's .rpm's.
+const policyFolder = '/usr/share/polkit-1/actions';
+const policy = `${path.join(packaging,'com.elementarycomplexity.fire.update.policy')}=${policyFolder}/com.elementarycomplexity.fire.update.policy`;
 module.exports = {
   appId:'com.elementarycomplexity.fire',productName:'Fire',asar:true,npmRebuild:false,afterPack,
   ...(linux && {extraMetadata:{desktopName:'com.elementarycomplexity.fire.desktop'}}),
-  files:['main.cjs','preload.cjs','payload.cjs','said.cjs','desktop-integration.cjs','windows.cjs','package.json'],
+  files:['main.cjs','preload.cjs','payload.cjs','said.cjs','app-update.cjs','updating-screen.cjs','desktop-integration.cjs','windows.cjs','package.json'],
   extraResources:[
     {from:path.join(input,'FirstPayload'),to:'FirstPayload'},
     {from:path.join(input,'helpers'),to:'helpers'},
     {from:path.join(input,'broker.pyc'),to:'broker.pyc'},
     {from:path.join(__dirname,'../mac/Resources/fire-splash'),to:'fire-splash'},
     {from:path.join(input,'icon.png'),to:'icon.png'},
+    // An app update's two scripts (app-update.cjs): the installer pkexec runs as root, and what opens the new app.
+    ...(linux ? ['update-package.sh','reopen.sh'] : []).map(name => ({from:path.join(packaging,name),to:name})),
     ...(linux ? ['tray.png','tray@2x.png'] : []).map(name => ({from:path.join(input,name),to:name})),
     {from:path.join(__dirname,'../../THIRD-PARTY-NOTICES.md'),to:'THIRD-PARTY-NOTICES.md'},
   ],
@@ -57,7 +69,7 @@ module.exports = {
     icon:path.join(input,'icons'),artifactName:'Fire-linux-${arch}.${ext}',
     maintainer:'Elco <fire@dearsaintelmo.com>',vendor:'Elco',
     synopsis,description,
-    desktop:{entry:{GenericName:'Voice assistant',Keywords:'voice;agent;agents;AI;speech;assistant;'}}},
+    desktop:{entry:{Comment:synopsis,GenericName:'Voice assistant',Keywords:'voice;agent;agents;AI;speech;assistant;'}}},
   // A package's file names follow its own system's convention: fire-desktop_0.2.1_amd64.deb, fire-desktop-0.2.1-1.x86_64.rpm
   // (name, version, release 1, arch). Each system removes the alternative where its own guidelines say: Debian in prerm,
   // Fedora in %postun.
@@ -68,8 +80,9 @@ module.exports = {
     // PATH (deb-prerm.sh); the copyright file and lintian's overrides are Debian's own places for them.
     fpm:['--description',synopsis + '\n' + description,'--deb-changelog',path.join(input,'changelog'),
       '--before-remove',path.join(packaging,'deb-prerm.sh'),
+      `${path.join(packaging,metainfo)}=/usr/share/metainfo/${metainfo}`,
       `${path.join(packaging,'copyright')}=/usr/share/doc/fire-desktop/copyright`,
-      `${path.join(packaging,'lintian-overrides')}=/usr/share/lintian/overrides/fire-desktop`]},
+      `${path.join(packaging,'lintian-overrides')}=/usr/share/lintian/overrides/fire-desktop`,policy]},
   rpm:{packageName:'fire-desktop',artifactName:'${name}-${version}-1.${arch}.${ext}',depends:rpmDepends,
     afterInstall:path.join(packaging,'after-install.sh'),afterRemove:path.join(packaging,'rpm-postun.sh'),
     // The scriptlets run update-alternatives, so RPM installs it first (Fedora's alternatives, openSUSE's own).
@@ -79,5 +92,6 @@ module.exports = {
     // The header's Build Host is "fire": rpmbuild would write the build computer's own name, which can hold a person's.
     fpm:['--rpm-tag','Requires(post): /usr/sbin/update-alternatives','--rpm-tag','Requires(postun): /usr/sbin/update-alternatives',
       '--rpm-rpmbuild-define=_build_id_links none','--rpm-rpmbuild-define=_buildhost fire','--rpm-auto-add-directories',
-      ...hicolor.flatMap(dir => ['--rpm-auto-add-exclude-directories', dir]),'--rpm-attr=4755,root,root:/opt/Fire/chrome-sandbox']},
+      ...['/usr/share/polkit-1',policyFolder,...systemDirs].flatMap(dir => ['--rpm-auto-add-exclude-directories', dir]),'--rpm-attr=4755,root,root:/opt/Fire/chrome-sandbox',
+      `${path.join(packaging,metainfo)}=/usr/share/metainfo/${metainfo}`,policy]},
 };

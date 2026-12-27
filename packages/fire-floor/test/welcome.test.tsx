@@ -11,6 +11,7 @@ import { useCompanionProjection } from '@elmo/orca-client/companion-projection';
 import { pickHome } from '@elmo/orca-client/homes';
 
 register('data:text/javascript,' + encodeURIComponent("export async function load(url, context, next) { return url.endsWith('.css') ? { format: 'module', source: 'export default {};', shortCircuit: true } : next(url, context); }"));
+const { ASK_AGAIN_MS } = await import('@elmo/orca-client/ask-again');
 const { startPlace, useMeetsApp, Welcome } = await import('../src/welcome');
 
 const ROOT = new URL('../../../', import.meta.url);
@@ -134,6 +135,16 @@ test('while the old chats are still coming the press waits for the folder, then 
   } finally { await w.close(); }
 });
 
+test('an app to install says what comes along before the press', async () => {
+  pickHome(MADE_UP.id);
+  const w = world({ id: MADE_UP.id, name: MADE_UP.name, agent: MADE_UP.id, state: 'available', action: 'install', reason: 'Install it to connect it here.', with: ['Node.js'], bytes: 349e6 }, {});
+  try {
+    await w.open();
+    assert.equal(w.sentence().replaceAll('\u00a0', ' '), 'Install it to connect it here. / With Node.js · 349 MB');
+    assert.equal(w.buttons().length, 1);
+  } finally { await w.close(); }
+});
+
 test('a chat that cannot start says the one reason, with the button that solves it', async () => {
   pickHome(MADE_UP.id);
   const refused = world(connected(MADE_UP), { [MADE_UP.id]: tree(MADE_UP.id) });
@@ -162,6 +173,19 @@ test('a chat that cannot start says the one reason, with the button that solves 
     assert.equal(folderless.dialogs.length, 1);
   } finally { await folderless.close(); }
 
+  // What was missing and is there now takes its sentence away by itself; nothing starts before a press.
+  const added = world(connected(MADE_UP), { [MADE_UP.id]: { projects: [] } });
+  try {
+    await added.open();
+    await added.press('New chat');
+    assert.match(added.card(), /A chat needs a folder to work in\./);
+    await added.push({ [MADE_UP.id]: tree(MADE_UP.id) }); await settle();
+    assert.doesNotMatch(added.card(), /needs a folder|Add project/);
+    assert.deepEqual(added.started, []);
+    await added.press('New chat');
+    assert.equal(added.started.length, 1);
+  } finally { await added.close(); }
+
   const signedOut = world({ ...connected(MADE_UP), state: 'unreachable', reason: `${MADE_UP.name} is signed out.`, action: 'sign-in' }, {},
     { [`/api/homes/${MADE_UP.id}/action/sign-in`]: () => Response.json({ ok: true }) });
   try {
@@ -170,6 +194,38 @@ test('a chat that cannot start says the one reason, with the button that solves 
     await signedOut.press(`Sign in to ${MADE_UP.name}`);
     assert.ok(signedOut.asked.includes(`POST /api/homes/${MADE_UP.id}/action/sign-in`));
   } finally { await signedOut.close(); }
+});
+
+test('an agent installed while the card says there is none: the card says so by itself, without a restart', async (t) => {
+  for (const how of ['Fire’s own Get', 'outside Fire']) {
+    pickHome('orca');
+    let agents: string[] = [];
+    if (how === 'outside Fire') t.mock.timers.enable({ apis: ['setInterval'] });
+    const w = world(connected({ id: 'orca', name: 'Orca' }), { orca: tree('orca') },
+      { '/api/workspaces/agents': () => Response.json({ agents, defaultAgent: null }) });
+    const later = async () => {
+      if (how === 'outside Fire') { await act(async () => t.mock.timers.tick(ASK_AGAIN_MS)); await settle(); } else await w.homeIs({});
+    };
+    const asks = () => w.asked.filter((line) => line.includes('/api/workspaces/agents')).length;
+    try {
+      await w.open();
+      await later();
+      assert.equal(asks(), 0, 'nothing is asked before the press');
+      await w.press('New chat');
+      assert.match(w.card(), /No chat agents are installed for this workspace\.Add project/);
+      await later();
+      assert.match(w.card(), /No chat agents are installed/, `${how}: still true`);
+      agents = ['claude'];
+      await later();
+      assert.deepEqual([w.sentence(), w.buttons().length], ['Want to start a chat?', 1], how);
+      assert.deepEqual(w.started, []);
+      const before = asks();
+      await later();
+      assert.equal(asks(), before, 'answered: it is not asked again');
+      await w.press('New chat');
+      assert.deepEqual(w.started, [{ worktree: 'repo-1::/work/site', agent: 'claude', app: 'orca' }]);
+    } finally { await w.close(); t.mock.timers.reset(); }
+  }
 });
 
 test('the place: the group’s workspace, the folder the tree names, the workspace in use, the first', () => {

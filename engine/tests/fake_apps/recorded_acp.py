@@ -6,26 +6,35 @@
      "prompts": {"<first word>": [steps]}, "chats": {"<another session>": [load steps]},
      "own": {"<method>": {"asked": <its answer to no params>, "answers": [{"params": {...}, "result": {...}}]}}, "files": {"{home}/<path>": "<what the app keeps there from the first message on>"}}
 
-``"trust": {"launch": [...], "error": {...}}``: the app opens no chat in a folder it wasn't started in with those arguments.
+``"list": "{home}/<path>"``: read from that file each time, for a list that changes while the app runs.
+
+``"trust": {"launch": [...], "error": {...}}``: the app opens no chat in a folder it wasn't started in with those arguments;
+``error``: null: it opens one all the same. ``says``: what the program prints once it was started so.
+``"after": {"<first word>": [steps]}``: what the app does by itself once it has answered that message.
+``"says": {"<arguments>": "<words>"}``: what the program prints to a command that isn't a chat.
 
 A step is one of:
 
-    {"update": {...}}                      a session/update for this session
+    {"update": {...}}                      a session/update for this session; ``of``: for another one, a sub-agent's
+    {"tell": "<method>", "params": {...}}  a notification of the app's own
     {"ask": "<method>", "params": {...}}   a request to Fire, waited for; ``answer``: what Fire must say (else the turn fails)
     {"withdraw": true}                     on an ``ask``: taken back at once, as an app does when it stops waiting
     {"wait": "<method>", "reply": {...}}   until Fire calls that method; ``then``: steps before its reply
     {"pause": seconds}
-    {"exit": code}                         the app dies here
+    {"exit": code}                         the app dies here; ``leaves``: a program it had started runs on for so many seconds, its output still open
+    {"hang": seconds}                      the app stands still: it runs, and reads and answers nothing
     {"error": {...}}, {"result": {...}}    the answer to the request the steps belong to; the last step
 
-``{session}``, ``{cwd}``, ``{home}`` and, after an ``ask``, ``{answer}`` are filled in. ``RECORDED_ACP_LOG`` gets every message Fire
+``{session}``, ``{cwd}``, ``{home}``, after an ``ask`` ``{answer}``, and after a ``wait`` the ids Fire gave (``{interjectionId}``) are filled in. ``RECORDED_ACP_LOG`` gets every message Fire
 sent, one JSON line each. A stop ends a turn that isn't waiting for one, as every app here does.
 """
 import asyncio
 import json
 import os
+import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # it may be run from another file
@@ -35,8 +44,9 @@ import refused  # noqa: E402
 USED = Path(os.environ.get("HOME", "/tmp"), ".recorded-acp-used")
 OTHER = USED.with_name(".recorded-acp-other")  # the chat began with words the recording doesn't have
 SCRIPT = json.loads(open(os.environ["RECORDED_ACP"], encoding="utf-8").read())
-if said := json.loads(os.environ.get("RECORDED_ACP_SAYS", "{}")).get(" ".join(sys.argv[1:])):  # a command that isn't a chat
-    sys.exit(print(said.replace("{home}", os.environ.get("HOME", "")), end=""))
+AFTER_YES = SCRIPT.get("trust", {}).get("says", {}) if Path(os.environ.get("HOME", "/tmp"), ".recorded-acp-trusted").exists() else {}
+if said := {**SCRIPT.get("says", {}), **AFTER_YES, **json.loads(os.environ.get("RECORDED_ACP_SAYS", "{}"))}.get(" ".join(sys.argv[1:])):  # a command that isn't a chat
+    sys.exit(print(said.replace("{home}", os.environ.get("HOME", "")).replace("{cwd}", os.environ.get("RECORDED_ACP_CWD", "/tmp")), end=""))
 TRUST = SCRIPT.get("trust")
 TRUSTED = USED.with_name(".recorded-acp-trusted")
 if TRUST and sys.argv[1:] == TRUST["launch"]:
@@ -73,7 +83,9 @@ class App:
             if "update" in step:
                 if names["session"].startswith("many-") and step["update"].get("sessionUpdate") == "session_info_update":
                     continue  # a made-up old chat keeps its own name (many_chats.py)
-                send(method="session/update", params={"sessionId": names["session"], "update": filled(step["update"], names)})
+                send(method="session/update", params={"sessionId": step.get("of") or names["session"], "update": filled(step["update"], names)})
+            elif "tell" in step:
+                send(method=step["tell"], params=filled(step["params"], names))
             elif "ask" in step:
                 self.count += 1
                 ident = f"ask-{self.count}"
@@ -90,12 +102,17 @@ class App:
                 future = asyncio.get_running_loop().create_future()
                 self.waiting.setdefault(step["wait"], []).append(future)
                 message = await future
+                names.update({key: value for key, value in (message.get("params") or {}).items() if key.endswith("Id") and isinstance(value, str)})
                 if "id" in message:
                     await self.play([*step.get("then", []), {"result": step.get("reply", {})}], message["id"], names, message["params"])
             elif "pause" in step:
                 await asyncio.sleep(step["pause"])
+            elif "hang" in step:
+                time.sleep(step["hang"])
             elif "exit" in step:
                 sys.stdout.flush()
+                if step.get("leaves"):
+                    subprocess.Popen([sys.executable, "-c", f"import time; time.sleep({step['leaves']})"])
                 os._exit(step["exit"])
             elif "error" in step:
                 return send(id=request, error=filled(step["error"], names))
@@ -109,6 +126,8 @@ class App:
             send(id=message["id"], result={"stopReason": "cancelled"})
         finally:
             self.turns.pop(names["session"], None)
+        if after := SCRIPT.get("after", {}).get(names.pop("word", None)):
+            await self.play(after, None, names, {})
 
     def names(self, params):
         session = params.get("sessionId")
@@ -135,7 +154,7 @@ class App:
         elif method == "session/cancel":
             if turn := self.turns.get(params.get("sessionId")):
                 turn.cancel()
-        elif method in ("session/new", "session/load") and TRUST and not (
+        elif method in ("session/new", "session/load") and TRUST and TRUST["error"] and not (
                 TRUSTED.exists() and os.path.realpath(params["cwd"]) in TRUSTED.read_text(encoding="utf-8").splitlines()):
             send(id=message["id"], error=TRUST["error"])
         elif method == "session/new":
@@ -152,6 +171,8 @@ class App:
         elif method == "session/list" and "list" in SCRIPT:
             # a recording's one chat is in the app's list once it was used, as it was for the real app
             listed = {"sessions": []} if "session" in SCRIPT and not USED.exists() else SCRIPT["list"]
+            if isinstance(listed, str):
+                listed = json.loads(Path(filled(listed, {"home": os.environ.get("HOME", "")})).read_text(encoding="utf-8"))
             send(id=message["id"], result=filled(listed, {"cwd": os.environ.get("RECORDED_ACP_CWD", "/tmp"), "session": SCRIPT.get("session", "")}))
         elif method == "session/set_config_option":
             send(id=message["id"], result=SCRIPT.get("options", {}).get(f"{params['configId']}={params['value']}", {}))
@@ -174,7 +195,7 @@ class App:
                 {"error": {"code": -32603, "message": f"400 {refused.ENVELOPE}"}}] or [
                 {"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": f"Heard {word}"}}},
                 {"result": {"stopReason": "end_turn"}}]
-            self.turns[names["session"]] = run(self.turn(steps, message, names))
+            self.turns[names["session"]] = run(self.turn(steps, message, {**names, "word": word}))
         elif own := SCRIPT.get("own", {}).get(method):
             self.answer_own(own, message, params)
         elif "id" in message:

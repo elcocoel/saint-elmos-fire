@@ -13,7 +13,9 @@
   border-radius: var(--radius-sm);
   color: var(--text-tertiary);
   background: var(--background);
-  opacity: 0;
+  /* unseen until the pointer is over its message; for a finger, where its tap still clicks (@elmo/ui/finger-hover.css) */
+  opacity: var(--unseen-opacity, 0);
+  pointer-events: var(--unseen-events, auto);
 }
 .fm-message-copy svg {
   width: var(--space-3);
@@ -23,6 +25,7 @@
 .fm-message-copy:focus-visible,
 .fm-message-copy[data-copied] {
   opacity: 1;
+  pointer-events: auto;
 }
 .fm-message-copy:hover {
   background: var(--surface-muted);

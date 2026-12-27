@@ -240,6 +240,9 @@ struct SplashScreen: View {
             }
         }
         .ignoresSafeArea()
+        .overlay {
+            if splash.drawn, let places = splash.places { ClockGround(colour: places.background).transition(.opacity) }
+        }
         .animation(still ? nil : .easeOut(duration: 0.25), value: splash.drawn)
         .animation(.easeOut(duration: 0.16), value: splash.line)
     }

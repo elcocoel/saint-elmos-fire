@@ -80,7 +80,8 @@ def test_an_old_bridge_taken_over_mid_chat_finishes_its_turns_and_is_then_swappe
         live = json.loads((root / "homes" / "fx.live.json").read_text())
         before = await client_for(live["url"], live["token"])  # the chat is at work when the engine changes
         await before.subscribe(CHECK_CHAT)
-        await before.dispatch(CHECK_CHAT, turn_started("t1", "a long answer please"))
+        # Its turn asks something, so it lasts until the new engine is there and has seen it, however long that takes.
+        await before.dispatch(CHECK_CHAT, turn_started("t1", "ask me something, then a long answer please"))
         await before.wait_for(lambda c: c.states[CHECK_CHAT].get("activeTurn"))
         await before.close()
 
@@ -101,6 +102,8 @@ def test_an_old_bridge_taken_over_mid_chat_finishes_its_turns_and_is_then_swappe
             await client.wait_for(lambda c: (c.states[CHECK_CHAT].get("_meta") or {}).get("saint-elmo/queue"))
             where = await client.request("x-saint-elmo/where", {"channel": CHECK_CHAT})
             assert where and live_pid(root) == old
+            await client.dispatch(CHECK_CHAT, {"type": "chat/inputCompleted", "requestId": "t1-q", "response": "accept", "answers": {
+                "name": {"state": "submitted", "value": {"kind": "text", "value": "a friend"}}}})
             states = client.states
             await until(lambda: len((states[CHECK_CHAT].get("turns") or [])) == 2, 60, "both turns")
             turns = states[CHECK_CHAT]["turns"]

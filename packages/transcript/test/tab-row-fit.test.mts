@@ -51,6 +51,8 @@ const ROWS: Row[] = WIDTHS.flatMap((width) => NAMES.flatMap((titles) => [true, f
 // The last tab open too: the open tab gets the × at rest, and a revealed strip scrolls to it.
 ROWS.push(...ROWS.filter((row) => row.titles.length > 1).map((row) => ({ ...row, id: `${row.id}-last`, active: row.titles.length - 1 })));
 
+const SLOW_MS = 300_000; // Vite builds the page as the first browser asks for it: on a busy computer that takes minutes
+
 let server: ViteDevServer;
 let base: string;
 const browsers: Browser[] = [];
@@ -119,14 +121,14 @@ function judge(facts: Facts, where: string): string[] {
 for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]] as const) {
   for (const touch of [false, true]) {
     test(`tab rows keep every tab whole and its × in reach: ${engine}, ${touch ? 'a finger' : 'a mouse'}`, async () => {
-      const browser = await launchBrowser(type, {});
+      const browser = await launchBrowser(type, { timeout: SLOW_MS });
       browsers.push(browser);
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, hasTouch: touch });
       const page = await context.newPage();
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
-      await page.goto(base);
-      await page.waitForFunction(() => 'mountRows' in window, null, { timeout: 60_000 });
+      await page.goto(base, { timeout: SLOW_MS });
+      await page.waitForFunction(() => 'mountRows' in window, null, { timeout: SLOW_MS });
       await page.evaluate(() => document.fonts.ready);
       const coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
       assert.equal(coarse, touch, `${engine}: (pointer: coarse) is ${coarse}`);

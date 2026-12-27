@@ -87,9 +87,12 @@ export async function startDownload(id: string, fetcher: Fetch = fetch): Promise
   changed();
 }
 
-export async function cancelDownload(id: string, fetcher: Fetch = fetch): Promise<void> {
-  await ask('Stopping the download', box(id, 'cancel'), { method: 'POST' }, fetcher);
+/** Whether it stopped: false where the engine had nothing left to stop, as its check had passed (runner.py, cancel). */
+export async function cancelDownload(id: string, fetcher: Fetch = fetch): Promise<boolean> {
+  const response = await ask('Stopping the download', box(id, 'cancel'), { method: 'POST' }, fetcher);
+  const body = await response.json().catch(() => null) as { cancelled?: boolean } | null;
   changed();
+  return body?.cancelled !== false;
 }
 
 /** Removes an installed box from this machine: only after the person confirmed (RemoveBox); the engine refuses without. */

@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 
 import opencode_worlds
+from conftest import own_port
 from fire_engine import connection_features
 from fire_engine.connections import LIBRARY_DIR, Library
 from fire_engine.homes.layers import Layers
@@ -84,26 +85,71 @@ class World:
         def found():
             return next((f"{APP}~{key.removeprefix('ahp-session:/')}" for key, row in self.sessions.items()
                          if (row.get("_meta") or {}).get("saint-elmo/agentRef", {}).get("id") == vendor), None)
-        return await _until(found, 30, f"the session {vendor} in the list")
+        return await _until(found, 60, f"the session {vendor} in the list")
 
     def vendor(self, chat):
         return self.row(chat)["_meta"]["saint-elmo/agentRef"]["id"]
 
     async def service(self):
         """The background service the user's own OpenCode windows start and share."""
-        with socket.socket() as free:  # its own, or two at once (or the one of whoever runs this) would meet on one port
-            free.bind(("127.0.0.1", 0))
-            port = free.getsockname()[1]
+        port = own_port()  # or two at once (or the one of whoever runs this) would meet on one port
         process = subprocess.Popen([str(self.program), "serve", "--service", "--port", str(port)], cwd=self.work, env={**os.environ, **self.env},
                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.processes.append(process)
         note = self.home / ".local/state/opencode/service.json"
-        await _until(note.exists, 30, "the user's service")
+        await _until(note.exists, 60, "the user's service")
         from native import Native
         said = json.loads(note.read_text())
         window = Native(said["url"], said.get("password") or "")
-        await _until(lambda: self.alive(said["pid"]), 5, "the service's process")
+        await _until(lambda: self.alive(said["pid"]), 60, "the service's process")
         return window, said["pid"]
+
+    def pieces(self, most):
+        """The recorded app's turns say this many pieces of text and wait there; None: they go on. The real one goes on."""
+        file = self.home / ".recorded-opencode-pieces"
+        if most is None:
+            return file.unlink()
+        file.with_suffix(".new").write_text(str(most))
+        file.with_suffix(".new").replace(file)
+
+    async def has(self, chat, *words):
+        """The app itself has these waiting. The page shows them before they are there."""
+        if opencode_worlds.REAL:
+            return await asyncio.sleep(1)
+
+        def there():
+            waiting = json.loads((self.home / ".recorded-opencode.json").read_text())["inbox"][self.vendor(chat)]
+            return [item["payload"].get("text") for item in waiting] == list(words)
+        await _until(there, 60, f"{words} in the app")
+
+    async def told(self, chat, words, times):
+        """The app itself has said these words so often, also when Fire hasn't heard it yet."""
+        def said():
+            messages = json.loads((self.home / ".recorded-opencode.json").read_text())["messages"][self.vendor(chat)]
+            return json.dumps(messages).count(words) >= times
+        if not opencode_worlds.REAL:
+            await _until(said, 60, f"{words} {times} times in the app")
+
+    def hold(self, *words):
+        """The recorded app holds back every request, event and step with one of these in it; none: it lets all go. The
+        real one goes on."""
+        file = self.home / ".recorded-opencode-held"
+        file.with_suffix(".new").write_text(json.dumps(words))
+        file.with_suffix(".new").replace(file)
+
+    def log(self, *words):
+        """The lines of the recorded app's log with all of these in them."""
+        file = self.home / ".recorded-opencode-log"
+        return [line for line in (file.read_text().splitlines() if file.exists() else ()) if all(word in line for word in words)]
+
+    async def logged(self, *words):
+        if not opencode_worlds.REAL:
+            await _until(lambda: self.log(*words), 60, f"{words} in the app's log")
+
+    async def chance(self, *words):
+        """A second for what only happens when Fire is wrong. Right, it never does, and the test goes on without it."""
+        with contextlib.suppress(AssertionError):
+            await _until(lambda: self.log(*words), 1, "the fault")
 
     @staticmethod
     def alive(pid):
@@ -136,7 +182,7 @@ def world(root, request, monkeypatch):  # noqa: F811
             made.close()
 
 
-def run(world, script, limit=120):
+def run(world, script, limit=300):
     async def whole():
         try:
             return await script()
@@ -159,7 +205,7 @@ def queued(page):
     return ["".join(block["text"] for block in card["body"]["blocks"]) for card in page["queuedMessages"]]
 
 
-async def until_page(play, right, what, tries=300):
+async def until_page(play, right, what, tries=1200):
     for _ in range(tries):
         page = await play.page()
         if right(page):
@@ -170,6 +216,11 @@ async def until_page(play, right, what, tries=300):
 
 def idle(page):
     return not page["working"]
+
+
+def through(last):
+    """The queue is through: its last message had its turn. Between two of them the page can be idle with nothing waiting."""
+    return lambda page: idle(page) and not queued(page) and says(page)[-2:-1] == [("user", last)]
 
 
 @pytest.mark.parametrize("world", opencode_worlds.VERSIONS, indirect=True)
@@ -319,6 +370,51 @@ def test_a_message_still_on_its_way_while_its_chat_is_read_goes_once(monkeypatch
     asyncio.run(script())
 
 
+def test_a_stopped_turn_isnt_over_while_its_message_is_on_its_way_also_when_its_chat_is_read(monkeypatch):
+    """That nothing runs yet doesn't say it won't: the turn is over once the stop has gone after the message."""
+    monkeypatch.syspath_prepend(str(LIBRARY_DIR / APP))
+    import server_client
+
+    class Home:
+        def queue_shown(self, thread):
+            pass
+
+        async def turn_over(self, thread):
+            pass
+
+    class Server:
+        asked, reads = [], 0
+
+        async def ask(self, method, path, body=None, **query):
+            if method != "GET":
+                self.asked.append((method, path.rpartition("/")[2]))
+                if path.endswith("/prompt"):
+                    await self.arrives.wait()
+                return {"data": body}
+            self.reads += path.endswith("/active")
+            return {"data": {} if path.endswith(("/active", "/ses_1")) else []}
+
+    async def script():
+        client, server = server_client.ServerClient("opencode"), Server()
+        client.server, client.home, server.arrives = server, Home(), asyncio.Event()
+        thread = client.threads["ses_1"] = server_client.Thread(client, "ses_1", "/")
+        thread.first = {"running": False, "session": {}, "inbox": [], "permission": [], "form": [], "messages": []}
+        run = thread.run = server_client.Run("msg_1", own=True, begun=False)
+        run.send = lambda: client.later(client._post(thread, run, "prompt", {"id": "msg_1"}))
+        run.send()
+        await asyncio.sleep(0)
+        await client.send(method="session/cancel", params={"sessionId": "ses_1"})
+        thread.follow()
+        thread.read_again()
+        await _until(lambda: server.reads >= 2 or thread.run is None, 10, "the chat read twice")
+        assert thread.run is run and server.asked == [("POST", "prompt")], "it was over, or stopped, before it was there"
+        server.arrives.set()
+        assert await asyncio.wait_for(run.over, 10) == {"stopReason": "cancelled"}
+        assert server.asked == [("POST", "prompt"), ("DELETE", "msg_1"), ("POST", "interrupt")]
+        thread.close()
+    asyncio.run(script())
+
+
 def test_a_turn_that_was_read_to_its_end_isnt_shown_again_by_what_was_heard_meanwhile(monkeypatch):
     """A slow read has the whole turn; its events waited for that read and come after it."""
     monkeypatch.syspath_prepend(str(LIBRARY_DIR / APP))
@@ -405,12 +501,140 @@ async def queue(play, *words):
     return await until_page(play, lambda page: queued(page)[-len(words):] == list(words), "the queue")
 
 
-def test_the_queue_is_the_apps_own_a_message_can_leave_it_or_go_into_the_turn(world):
-    world.env["RECORDED_OPENCODE_SPEED"] = "1"  # the turn must outlast all that is done to its queue, on a busy machine too
+WAYS = ("queued", "added to the turn", "sent now")
 
+
+@pytest.mark.parametrize("way", WAYS)
+def test_a_stop_right_after_words_were_sent_holds_the_queue(world, way):
+    """The words are still on their way to the app when the user presses Stop."""
     async def script():
         await world.fire()
         play = await world.new()
+        assert (await play.chats.send(play.chat, "Count from one to thirty")).ok
+        await _item(play.chats, play.chat, _said("One, two"), "the count")
+        both = ["First of all", "ADDED_WORDS for you"]
+        page = await queue(play, *both[:2 if way == "sent now" else 1])
+        await world.has(play.chat, *both[:2 if way == "sent now" else 1])
+        late = ("PATCH", '"steer"') if way == "sent now" else ("POST", "ADDED_WORDS")
+        world.hold(late[1])
+        if way == "sent now":
+            await play.chats.queued_message(play.chat, "send", page["queuedMessages"][1]["messageId"])
+        else:
+            assert (await play.chats.send(play.chat, both[1], queue=way == "queued")).ok
+        await world.logged("hears", *late)
+        stopping = asyncio.create_task(play.chats.cancel(play.chat))
+        await world.chance("answers", "/interrupt")
+        world.hold()
+        await stopping
+        await world.logged("answers", *late)
+        page = await until_page(play, lambda page: idle(page) and page["queuePause"], "the pause")
+        await world.logged("answers", "/interrupt")
+        assert len(world.log("wakes")) <= 1, "nothing began after the stop"
+        page = await until_page(play, lambda page: idle(page) and queued(page) == both, "all of it waiting")
+        assert page["queuePause"] == {"reason": "cancelled"}
+        assert [row for row in says(page) if row[0] == "user"] == [("user", "Count from one to thirty")]
+        await play.chats.queued_message(play.chat, "resume", page["queuedMessages"][0]["messageId"])
+        # the real app takes both into one turn, the recorded one gives each its own
+        page = await until_page(play, lambda page: idle(page) and not queued(page) and says(page)[-1][0] == "assistant"
+                                and {("user", words) for words in both} <= set(says(page)), "the end of the queue")
+        assert len([row for row in says(page) if row[0] == "user"]) == 3, "each of them once"
+    run(world, script)
+
+
+def test_a_message_sent_right_after_another_was_removed_never_waits_again(world):
+    """The app's word of the removal comes after the user pressed send, and before the app has taken that in."""
+    async def script():
+        await world.fire()
+        play = await world.new()
+        world.pieces(4)
+        assert (await play.chats.send(play.chat, "WAVE2_A_STEER")).ok
+        await _item(play.chats, play.chat, _said("Working on it"), "the reply")
+        page = await queue(play, "First of all", "Not this one", "ADDED_WORDS for you", "Last of all")
+        await world.has(play.chat, "First of all", "Not this one", "ADDED_WORDS for you", "Last of all")
+        await heard(world, play, 2)
+        cards = [card["messageId"] for card in page["queuedMessages"]]
+        world.hold("event session.inbox.cancelled", "PATCH")
+        await play.chats.queued_message(play.chat, "delete", cards[1])
+        await until_page(play, lambda page: queued(page) == ["First of all", "ADDED_WORDS for you", "Last of all"], "one less")
+        await play.chats.queued_message(play.chat, "send", cards[2])
+        await until_page(play, lambda page: queued(page) == ["First of all", "Last of all"], "it left the queue")
+        await world.logged("hears", "PATCH")
+        world.hold("PATCH")
+        await heard(world, play, 3)
+        assert queued(await play.page()) == ["First of all", "Last of all"], "it was sent"
+        world.hold()
+        await world.logged("answers", "PATCH")
+        await heard(world, play, 4)
+        assert queued(await play.page()) == ["First of all", "Last of all"], "it was sent"
+        world.pieces(None)
+        page = await until_page(play, through("Last of all"), "the end of the queue")
+        assert [row[1] for row in says(page) if row[0] == "user"] == ["WAVE2_A_STEER", "ADDED_WORDS for you", "First of all", "Last of all"]
+    run(world, script)
+
+
+@pytest.mark.parametrize("moment", ["still on its way", "just begun"])
+def test_a_stop_right_after_the_first_message_stops_the_turn(world, moment):
+    """The message hasn't reached the app yet, or the app has begun it and Fire hasn't heard so."""
+    async def script():
+        await world.fire()
+        play = await world.new()
+        world.hold('"text": "Count from one' if moment == "still on its way" else "event session.inbox.delivered")
+        assert (await play.chats.send(play.chat, "Count from one to thirty")).ok
+        await world.logged("hears" if moment == "still on its way" else "answers", "POST", "Count from one")
+        if moment == "just begun":
+            await world.logged("wakes")
+            await world.has(play.chat)
+        await until_page(play, lambda page: not idle(page), "the turn")
+        stopping = asyncio.create_task(play.chats.cancel(play.chat))
+        await world.chance("answers", "/interrupt")
+        world.hold()
+        await stopping
+        page = await until_page(play, idle, "the stop")
+        assert [row for row in says(page) if row[0] == "user"] == [("user", "Count from one to thirty")]
+        assert (await play.chats.send(play.chat, "Hello")).ok
+        page = await until_page(play, through("Hello"), "the next turn")
+        assert len([row for row in says(page) if row[0] == "user"]) == 2, "each of them once"
+    run(world, script)
+
+
+def test_a_removed_message_never_waits_again(world):
+    """The app's word that it has the message comes after the user removed it, and before its word of the removal."""
+    async def script():
+        await world.fire()
+        play = await world.new()
+        world.pieces(4)
+        assert (await play.chats.send(play.chat, "WAVE2_A_STEER")).ok
+        await _item(play.chats, play.chat, _said("Working on it"), "the reply")
+        world.hold("event session.inbox.enqueued")
+        page = await queue(play, "First of all", "Not this one", "Last of all")
+        await world.has(play.chat, "First of all", "Not this one", "Last of all")
+        world.pieces(8)
+        await world.told(play.chat, "slowly.", 2)
+        await play.chats.queued_message(play.chat, "delete", page["queuedMessages"][1]["messageId"])
+        await until_page(play, lambda page: queued(page) == ["First of all", "Last of all"], "one less")
+        world.hold("event session.inbox.cancelled")
+        await heard(world, play, 2)
+        assert queued(await play.page()) == ["First of all", "Last of all"], "it was removed"
+        world.hold()
+        await heard(world, play, 3)
+        assert queued(await play.page()) == ["First of all", "Last of all"], "it was removed"
+        world.pieces(None)
+        page = await until_page(play, through("Last of all"), "the end of the queue")
+        assert [row[1] for row in says(page) if row[0] == "user"] == ["WAVE2_A_STEER", "First of all", "Last of all"]
+    run(world, script)
+
+
+async def heard(world, play, times):
+    """Fire has heard all the app said of its queue so far: the reply's next words, said after that, are on the page."""
+    world.pieces(4 * times)
+    await until_page(play, lambda page: text(page["items"]).count("slowly.") >= times, "the reply's next words")
+
+
+def test_the_queue_is_the_apps_own_a_message_can_leave_it_or_go_into_the_turn(world):
+    async def script():
+        await world.fire()
+        play = await world.new()
+        world.pieces(4)  # its first words, and the turn goes no further until all is done to its queue
         assert (await play.chats.send(play.chat, "WAVE2_A_STEER")).ok
         await _item(play.chats, play.chat, _said("Working on it"), "the reply")
         page = await queue(play, "First of all", "Not this one", "ADDED_WORDS for you", "Last of all")
@@ -420,7 +644,8 @@ def test_the_queue_is_the_apps_own_a_message_can_leave_it_or_go_into_the_turn(wo
         await until_page(play, lambda page: queued(page) == ["First of all", "ADDED_WORDS for you", "Last of all"], "one less")
         await play.chats.queued_message(play.chat, "send", cards["ADDED_WORDS for you"])
         await until_page(play, lambda page: queued(page) == ["First of all", "Last of all"], "it left the queue")
-        page = await until_page(play, lambda page: idle(page) and not queued(page), "the end of the queue", 600)
+        world.pieces(None)
+        page = await until_page(play, through("Last of all"), "the end of the queue")
         assert says(page) == [("user", "WAVE2_A_STEER"), ("assistant", ("Working on it slowly. " * 8).strip()), ("user", "ADDED_WORDS for you"),
                               ("assistant", "The added words arrived."), ("user", "First of all"), ("assistant", "Here is a short answer."),
                               ("user", "Last of all"), ("assistant", "Here is a short answer.")]
@@ -438,7 +663,7 @@ def test_a_queue_waits_in_the_app_for_the_user_also_after_fire_closed(world, sto
         await _item(play.chats, play.chat, _said("One, two"), "the count")
         await queue(play, "First of all", "Last of all")
         if not stop:
-            await asyncio.sleep(1)  # the app has both by then
+            await world.has(play.chat, "First of all", "Last of all")  # what never reached the app isn't there afterwards
             return play.chat
         await play.chats.cancel(play.chat)
         page = await until_page(play, idle, "the stop")
@@ -452,7 +677,7 @@ def test_a_queue_waits_in_the_app_for_the_user_also_after_fire_closed(world, sto
         page = await until_page(play, lambda page: queued(page) == ["First of all", "Last of all"] and page["queuePause"], "the queue the app kept")
         assert idle(page)
         await play.chats.queued_message(play.chat, "resume", page["queuedMessages"][0]["messageId"])
-        page = await until_page(play, lambda page: idle(page) and not queued(page), "the end of the queue")
+        page = await until_page(play, through("Last of all"), "the end of the queue")
         assert says(page)[-4:] == [("user", "First of all"), ("assistant", "Here is a short answer."),
                                    ("user", "Last of all"), ("assistant", "Here is a short answer.")]
         assert page["queuePause"] is None
@@ -467,13 +692,12 @@ def test_words_the_stopped_turn_never_took_in_wait_and_go_when_the_user_says(wor
         assert (await play.chats.send(play.chat, "Count from one to thirty")).ok
         await _item(play.chats, play.chat, _said("One, two"), "the count")
         assert not (await play.chats.send(play.chat, "ADDED_WORDS for you")).queued
-        await asyncio.sleep(0.5)
         assert ("user", "ADDED_WORDS for you") not in drawn(await play.page()), "the app hasn't taken them in yet"
         await play.chats.cancel(play.chat)
         page = await until_page(play, lambda page: idle(page) and page["queuePause"], "the pause")
         assert queued(page) == ["ADDED_WORDS for you"]
         await play.chats.queued_message(play.chat, "resume", page["queuedMessages"][0]["messageId"])
-        page = await until_page(play, lambda page: idle(page) and not queued(page), "the end")
+        page = await until_page(play, through("ADDED_WORDS for you"), "the end")
         assert says(page)[-2:] == [("user", "ADDED_WORDS for you"), ("assistant", "The added words arrived.")]
         assert [row for row in says(page) if row[0] == "user"] == [("user", "Count from one to thirty"), ("user", "ADDED_WORDS for you")]
     run(world, script)
@@ -483,10 +707,12 @@ def test_a_command_waits_its_turn_and_words_after_it_wait_too(world):
     async def script():
         await world.fire()
         play = await world.new()
+        world.pieces(4)  # the turn lasts until all three wait
         assert (await play.chats.send(play.chat, "WAVE2_A_STEER")).ok
         await _item(play.chats, play.chat, _said("Working on it"), "the reply")
         await queue(play, "First of all", "/compact", "Last of all")
-        page = await until_page(play, lambda page: idle(page) and not queued(page), "the end of the queue", 600)
+        world.pieces(None)
+        page = await until_page(play, through("Last of all"), "the end of the queue")
         assert [row for row in says(page) if row[0] == "user"] == [
             ("user", "WAVE2_A_STEER"), ("user", "First of all"), ("user", "/compact"), ("user", "Last of all")]
     run(world, script)
@@ -501,7 +727,7 @@ def test_a_name_given_in_fire_is_the_apps_own_and_one_given_there_is_fires(world
         play = await world.new()
         await play.turn("Hello")
         assert (await Layers(world.homes).rename(play.chat, "Notes for Monday"))["ok"]
-        await _until(lambda: world.row(play.chat)["title"] == "Notes for Monday", 5, "the name in Fire's list")
+        await _until(lambda: world.row(play.chat)["title"] == "Notes for Monday", 60, "the name in Fire's list")
         return play.chat, world.vendor(play.chat)
 
     async def elsewhere():
@@ -512,7 +738,7 @@ def test_a_name_given_in_fire_is_the_apps_own_and_one_given_there_is_fires(world
         play = world.play(chat)
         await play.page()
         await window.rename_session(path, "Notes for Tuesday")
-        await _until(lambda: world.row(chat)["title"] == "Notes for Tuesday", 10, "the name given in the app")
+        await _until(lambda: world.row(chat)["title"] == "Notes for Tuesday", 60, "the name given in the app")
     chat, vendor = run(world, script)
     run(world, elsewhere)
 
@@ -531,7 +757,7 @@ def test_a_sub_agent_has_its_own_chat_and_asks_there_and_what_it_brings_back_goe
         world.homes.tree_listeners.add(seen)
         play = await world.new()
         assert (await play.chats.send(play.chat, "WAVE2_A_SUBAGENT")).ok
-        rows = await _until(lambda: (world.row(play.chat).get("_meta") or {}).get("saint-elmo/childWork"), 30, "the sub-agent's row")
+        rows = await _until(lambda: (world.row(play.chat).get("_meta") or {}).get("saint-elmo/childWork"), 60, "the sub-agent's row")
         (vendor, row), = rows.items()
         assert row["chat"], "the row opens the sub-agent's chat"
         child = world.play(await world.listed(vendor))
@@ -542,11 +768,40 @@ def test_a_sub_agent_has_its_own_chat_and_asks_there_and_what_it_brings_back_goe
         await child.chats.respond_approval(child.chat, asked["itemId"], asked["revision"], once)
         page = await until_page(child, idle, "the end of the sub-agent")
         assert drawn(page)[-1] == ("assistant", "Done.") or ("assistant", "Done.") in drawn(page)
-        page = await until_page(play, lambda page: idle(page) and "Here is a short answer." in text(page["items"]), "what came of it", 600)
+        page = await until_page(play, lambda page: idle(page) and "Here is a short answer." in text(page["items"]), "what came of it")
         words = [row[1] for row in says(page) if row[0] == "assistant"]
         assert words == ["The sub-agent is on it.", "Here is a short answer."], "the sub-agent's own words stay in its own chat"
         seen()
         assert play.chat in rows_seen and child.chat not in rows_seen, "and it was never a row of the list"
+    run(world, script)
+
+
+def test_a_sub_agents_chat_opened_as_it_asks_shows_the_command(world):
+    """Fire reads the chat while its call begins: the call without its command, and the approval that comes just after. The
+    app's word of the command is still on its way."""
+    async def script():
+        await world.fire()
+        play = await world.new()
+        world.hold('"input": {"command"', "/permission")
+        assert (await play.chats.send(play.chat, "WAVE2_A_SUBAGENT")).ok
+        rows = await _until(lambda: (world.row(play.chat).get("_meta") or {}).get("saint-elmo/childWork"), 60, "the sub-agent's row")
+        (vendor, _), = rows.items()
+        await world.logged("holds", vendor)
+        child = world.play(await world.listed(vendor))
+        opening = asyncio.create_task(child.page())
+        await world.logged("hears", vendor, "/permission")
+        await world.chance("answers", vendor, "/message")
+        world.hold("/permission", "event session.tool.called")
+        await world.logged("asks", vendor)
+        world.hold("event session.tool.called")
+        await opening
+        page = await until_page(child, lambda page: page["actionablePromptIds"], "its approval in its own chat")
+        asked = next(item for item in page["items"] if item["itemId"] in page["actionablePromptIds"])
+        assert "rm -rf ./gone" in json.dumps(asked["body"]), asked["body"]
+        world.hold()
+        once = next(option["id"] for option in asked["body"]["options"] if option["kind"] == "approve" and "always" not in option["id"])
+        await child.chats.respond_approval(child.chat, asked["itemId"], asked["revision"], once)
+        await until_page(child, idle, "the end of the sub-agent")
     run(world, script)
 
 
@@ -569,16 +824,16 @@ def test_a_chat_open_in_the_users_own_opencode_is_live_in_fire_and_the_other_way
         await world.fire()
         play = world.play(await world.listed(vendor))
         page = await until_page(play, lambda page: idle(page) and len(says(page)) == 2, "what was said before Fire came")
+        world.pieces(4)
         await said_there(window, vendor, "WAVE2_A_STEER")
-        seen = set()
-        while len(seen) < 4:
-            page = await until_page(play, lambda page: page["working"] and "Working" in text(page["items"][-2:]), "the words as they come")
-            seen.add(text(page["items"]))
-            await asyncio.sleep(0.1)
+        for times in range(1, 5):
+            world.pieces(4 * times)
+            await until_page(play, lambda page: page["working"] and text(page["items"][-2:]).count("slowly") >= times, "the words as they come")
         await said_there(window, vendor, "ADDED_WORDS for you", delivery="steer")
         await said_there(window, vendor, "Queued in the terminal", delivery="queue")
         page = await until_page(play, lambda page: queued(page) == ["Queued in the terminal"], "its queue")
-        page = await until_page(play, lambda page: idle(page) and not queued(page), "the end", 600)
+        world.pieces(None)
+        page = await until_page(play, through("Queued in the terminal"), "the end")
         assert says(page) == [("user", "Hello from the terminal"), ("assistant", "Here is a short answer."), ("user", "WAVE2_A_STEER"),
                               ("assistant", ("Working on it slowly. " * 8).strip()), ("user", "ADDED_WORDS for you"),
                               ("assistant", "The added words arrived."), ("user", "Queued in the terminal"), ("assistant", "Here is a short answer.")]
@@ -590,8 +845,11 @@ def test_a_chat_open_in_the_users_own_opencode_is_live_in_fire_and_the_other_way
         await _item(play.chats, play.chat, _said("One, two"), "the count")
         await world.quit()
         assert World.alive(pid), "the user's own server is left alone"
-        await asyncio.sleep(0.5)
-        assert vendor not in (await window.get("/api/session/active"))["data"], "and the turn Fire started there has stopped"
+        for _ in range(600):
+            if vendor not in (running := (await window.get("/api/session/active"))["data"]):
+                break
+            await asyncio.sleep(0.1)
+        assert vendor not in running, "and the turn Fire started there has stopped"
         assert not world.servers()
     run(world, script)
 
@@ -604,8 +862,10 @@ def test_a_chat_begun_in_the_users_own_opencode_while_fire_runs_is_whole_and_liv
         await said_there(window, vendor, "Hello from the terminal")  # Fire opens it in the middle of these words
         play = world.play(await world.listed(vendor))
         await asyncio.sleep(1)
+        world.pieces(4)
         await said_there(window, vendor, "WAVE2_A_STEER")
         await until_page(play, lambda page: page["working"] and "Working" in text(page["items"][-2:]), "the words as they come")
+        world.pieces(None)
         page = await until_page(play, idle, "the end")
         assert says(page) == [("user", "Hello from the terminal"), ("assistant", "Here is a short answer."),
                               ("user", "WAVE2_A_STEER"), ("assistant", ("Working on it slowly. " * 8).strip())]
@@ -646,7 +906,7 @@ def test_a_question_asked_before_fire_came_is_still_there_and_one_answered_in_th
 
 
 async def waiting_there(window, vendor, kind):
-    for _ in range(300):
+    for _ in range(1200):
         found = (await window.get(f"/api/session/{vendor}/{kind}"))["data"]
         if found:
             return found[0]
@@ -661,15 +921,17 @@ def test_a_service_the_user_starts_later_is_joined_and_one_that_ends_is_left(wor
         await play.turn("Hello")
         window, pid = await world.service()
         vendor = world.vendor(play.chat)
-        await asyncio.sleep(7)  # Fire looks every five seconds
+        log, joined = world.root / "logs" / f"{APP}.log", f"http://127.0.0.1:{window.port}/api/event"
+        await _until(lambda: joined in log.read_text(), 60, "Fire on the user's service")  # it looks every five seconds
         await said_there(window, vendor, "Hello from the terminal")
         await until_page(play, lambda page: idle(page) and ("user", "Hello from the terminal") in drawn(page), "the words from there")
         assert (await play.chats.send(play.chat, "Count from one to thirty")).ok
         await _item(play.chats, play.chat, _said("One, two"), "the count")
         assert (await play.chats.send(play.chat, "Afterwards", queue=True)).ok
         await until_page(play, queued, "the waiting message")
+        await world.has(play.chat, "Afterwards")
         os.kill(pid, signal.SIGKILL)
-        page = await until_page(play, lambda page: idle(page) and page["queuePause"], "the turn that lost its server", 600)
+        page = await until_page(play, lambda page: idle(page) and page["queuePause"], "the turn that lost its server")
         assert queued(page) == ["Afterwards"]
         assert [item["body"]["state"] for item in page["items"] if item["body"]["kind"] == "turn"][-1] in ("failed", "error", "interrupted")
         await play.chats.queued_message(play.chat, "resume", page["queuedMessages"][0]["messageId"])
@@ -702,7 +964,7 @@ def test_a_drop_in_the_middle_of_the_words_loses_and_doubles_none(world):
             await asyncio.sleep(0.8)
             await wire.open()
             await asyncio.sleep(0.7)
-        page = await until_page(play, lambda page: idle(page) and not queued(page) and len(says(page)) > 3, "the end", 600)
+        page = await until_page(play, lambda page: idle(page) and not queued(page) and len(says(page)) > 3, "the end")
         assert says(page) == [("user", "WAVE2_A_STEER"), ("assistant", ("Working on it slowly. " * 8).strip()),
                               ("user", "Last of all"), ("assistant", "Here is a short answer.")]
         rows, _ = await play.turn("WAVE2_AN_ORDER")
@@ -777,7 +1039,7 @@ def streamed(monkeypatch, pieces):
                 async for event in client.events():
                     heard.append(event)
             return heard
-    assert (heard := asyncio.run(asyncio.wait_for(script(), 30)))[0] is None
+    assert (heard := asyncio.run(asyncio.wait_for(script(), 120)))[0] is None
     return heard[1:]
 
 

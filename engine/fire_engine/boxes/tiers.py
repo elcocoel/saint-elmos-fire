@@ -18,10 +18,12 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import time
+import uuid
 from functools import lru_cache
 from pathlib import Path
+
+from fire_engine import desktop_platform
 
 logger = logging.getLogger(__name__)
 
@@ -53,9 +55,12 @@ def read(layout) -> dict | None:
 def write(layout, body: dict) -> dict:
     path = marker_path(layout)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(body, indent=1) + "\n")
-    os.replace(tmp, path)
+    tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")  # its own: two requests may write it at once
+    try:
+        tmp.write_text(json.dumps(body, indent=1) + "\n")
+        desktop_platform.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
     return body
 
 
