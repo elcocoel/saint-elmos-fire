@@ -41,7 +41,7 @@ import sys
 import threading
 import urllib.request
 
-from fire_engine.desktop_platform import for_system
+from fire_engine.desktop_platform import download_tls_context, for_system
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -226,7 +226,8 @@ def feeds(env=os.environ, preferences: Path | None = None) -> list[str]:
 
 def fetch(url: str, timeout: float = 6) -> bytes:
     request = urllib.request.Request(url, headers={"Cache-Control": "no-cache"})
-    with urllib.request.urlopen(request, timeout=timeout) as answer:  # noqa: S310 - https feeds from the app's own plist
+    context = download_tls_context()
+    with urllib.request.urlopen(request, timeout=timeout, context=context) as answer:  # noqa: S310 - https feeds from the app's own plist
         return answer.read(65536)
 
 

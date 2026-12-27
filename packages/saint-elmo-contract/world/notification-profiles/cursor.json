@@ -1,0 +1,38 @@
+{
+  "home": "cursor",
+  "sourceUrl": "https://cursor.com/docs/cli/reference/configuration",
+  "settings": [
+    {
+      "key": "notifications",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "hooks.stop",
+      "type": "records"
+    }
+  ],
+  "events": [
+    {
+      "kind": "finished",
+      "native": [
+        "session/prompt (end_turn)"
+      ]
+    },
+    {
+      "kind": "needsInput",
+      "native": [
+        "session/request_permission",
+        "cursor/ask_question"
+      ]
+    },
+    {
+      "kind": "error",
+      "native": [
+        "session/prompt (error)"
+      ]
+    }
+  ],
+  "transport": "AHP root/sessionSummaryChanged",
+  "dataOnly": true
+}

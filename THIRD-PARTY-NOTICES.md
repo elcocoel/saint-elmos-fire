@@ -189,6 +189,12 @@ Source: https://github.com/KittenML/KittenTTS, the `kittenml` package 0.9.8, `ki
 Used in: `engine/tools/kitten_np_g2p.py`, which replaces that file's pronunciation model with one that runs in numpy and keeps a few of its lines. Changed from the original.
 Licence: Apache License 2.0, printed in full under pdf.js below.
 
+## Nod
+
+Source: https://github.com/n8n-io/nod at `nod-v0.11.3`, `docs/src/assets/landing/nod-mark.svg`. Copyright 2026 n8n GmbH.
+Used in: Nod's logo, `NodIcon` in `packages/ui/src/orca/components/agent/AgentIcon.tsx`. The shapes and the pink are unchanged; the ring takes the colour of the text around it. The mark belongs to its makers.
+Licence: Apache License 2.0, printed in full under pdf.js below. Its NOTICE file: "Nod. Copyright 2026 n8n GmbH. This product includes software developed at n8n GmbH (https://n8n.io/)." The rest of that file is about parts Fire doesn't have.
+
 ## parakeet.cpp
 
 Source: https://github.com/mudler/parakeet.cpp, commit `2eac2e77d9c7ef8899f7a86a46e693ac5ac1a5cd`.

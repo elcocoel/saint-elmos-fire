@@ -2,43 +2,9 @@
 
 One reading for every ACP app. Where an app's own way differs (what its steering command is called, a line it adds to a
 command's output, a command that would undo the user's permission choice), that is data in its row of
-engine/connections/acp/agents.json (``dialect``), never a branch here or in the bridge (``acp_home``):
-
-- ``steerCommand``: ``{"name", "receipt"}``, an app that takes words into its running turn as a "/" command and answers
-  with a line of its own, which isn't the model's (Hermes);
-- ``withheldCommands``: "/" commands Fire leaves out of the list;
-- ``replaySkips``: openings of recorded user messages the app wrote itself;
-- ``outputTidy``: ``[[pattern, replacement]]`` on what a finished call printed;
-- ``titleTidy``: the same on a call's title, for an app that writes more there than what it does (Hermes' "terminal: ");
-- ``commandIn``: the argument that holds a command call's whole command, for an app that cuts it in the title (Goose): the
-  user sees all of what runs, and all of what they allow;
-- ``failedReply``: how a reply reads that is the app's error, for an app that says it there and calls the turn finished;
-- ``approvalCalls``: how the ids of approvals begin, for an app that asks under another id than the call's;
-- ``errorData``: an app whose errors say what is wrong in their ``data`` when the message is only JSON-RPC's own (Goose);
-- ``errorNames``: ``[[pattern, words]]``, an error only the app's makers can read, as what the user can do about it;
-- ``providerSetting``: the setting that says which provider a chat runs on, for an app with several (Goose). A chat's models are
-  its provider's, so one on another provider than a new chat's has a list of its own. Set again to what it is, it makes the app
-  read that provider's key and server again, which it keeps from when it started: Fire does so before the first message after a
-  turn that failed, because the user may have put right in the app what failed;
-- ``saidAt``: where in ``_meta`` it says when a message of an old chat was said, in seconds;
-- ``typedChoices``: a choice in its questions also takes typed words;
-- ``emptyMessages``: words its question forms open with that say nothing (OpenCode's "Questions");
-- ``tools``: ``{"name": [where in _meta], "kinds": {tool: ACP kind}}``, for an app that names a call's tool there and leaves
-  its kind out (Goose);
-- ``withheldSettings``: settings of its own Fire leaves out of a chat's;
-- ``choiceNames``: ``{setting: {value: name}}``, the names the app's own window gives a setting's choices;
-- ``methods``: what the app does by a method of its own because ACP has no word for it: ``steer``, ``rename``, ``close``,
-  ``reopen`` and ``info``, each asked of the app itself (``own_methods``), once for each version of it;
-- ``steerRun``: ``{"at": [where in _meta], "as": parameter}``, the running turn's id, which its ``steer`` wants back;
-- ``subagents``: ``{"at": [where in _meta], "task": argument}``: the session of the agent a call started, and the call's
-  argument with what that agent was asked. The app's own agent waits for them, so its next words mean they are done;
-- ``folderTrust``: an app that starts no chat in a folder the user hasn't said they trust: ``refusal``, words of its answer
-  then; ``title``, ``why``, ``yes`` and ``no``, its own question about it, which Fire asks on the approval form; ``refused``,
-  why no chat started after a no; ``launch``, the arguments that tell it yes, for the one folder it is started in;
-- ``listSearch``, ``listArchived``: the word in ``session/list``'s ``_meta`` that looks for words, and the one in a row's that
-  marks an archived chat;
-- ``listChanged``: where a row says when its last message came, for an app that moves ``updatedAt`` each time a chat is only
-  opened (Goose): Fire would take its own reading for another program's change, and read the chat again and again.
+engine/connections/acp/agents.json (``dialect``), never a branch here or in the bridge (``acp_home``). What each word there
+means is said once, in its schema (packages/saint-elmo-contract/world/schema/acp-agents.schema.json); a new word is added
+there and names no app.
 """
 from __future__ import annotations
 

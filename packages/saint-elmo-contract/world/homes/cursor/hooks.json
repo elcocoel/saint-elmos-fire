@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "home": "cursor",
+  "section": "hooks",
+  "kind": "settings-form",
+  "families": [
+    "settings"
+  ],
+  "title": "Hooks",
+  "source": "https://docs.grok.com/build/agents-window/hooks",
+  "inventory": "hookScope",
+  "scope": "workspace",
+  "configuredOnly": true,
+  "emptyLabel": "No hooks configured.",
+  "note": "Cursor reads these from hooks.json. Change them there.",
+  "groups": [
+    {
+      "id": "events",
+      "fields": [
+        {
+          "id": "hooks.sessionStart",
+          "kind": "records",
+          "label": "sessionStart",
+          "help": "when a new conversation starts"
+        },
+        {
+          "id": "hooks.sessionEnd",
+          "kind": "records",
+          "label": "sessionEnd",
+          "help": "when a conversation ends"
+        },
+        {
+          "id": "hooks.preToolUse",
+          "kind": "records",
+          "label": "preToolUse",
+          "help": "before any tool runs"
+        },
+        {
+          "id": "hooks.postToolUse",
+          "kind": "records",
+          "label": "postToolUse",
+          "help": "after a tool ran"
+        },
+        {
+          "id": "hooks.postToolUseFailure",
+          "kind": "records",
+          "label": "postToolUseFailure",
+          "help": "after a tool failed"
+        },
+        {
+          "id": "hooks.subagentStart",
+          "kind": "records",
+          "label": "subagentStart",
+          "help": "before a subagent starts"
+        },
+        {
+          "id": "hooks.subagentStop",
+          "kind": "records",
+          "label": "subagentStop",
+          "help": "when a subagent ends"
+        },
+        {
+          "id": "hooks.beforeShellExecution",
+          "kind": "records",
+          "label": "beforeShellExecution",
+          "help": "before a shell command runs"
+        },
+        {
+          "id": "hooks.afterShellExecution",
+          "kind": "records",
+          "label": "afterShellExecution",
+          "help": "after a shell command ran"
+        },
+        {
+          "id": "hooks.beforeMCPExecution",
+          "kind": "records",
+          "label": "beforeMCPExecution",
+          "help": "before an MCP tool runs"
+        },
+        {
+          "id": "hooks.afterMCPExecution",
+          "kind": "records",
+          "label": "afterMCPExecution",
+          "help": "after an MCP tool ran"
+        },
+        {
+          "id": "hooks.beforeReadFile",
+          "kind": "records",
+          "label": "beforeReadFile",
+          "help": "before the agent reads a file"
+        },
+        {
+          "id": "hooks.afterFileEdit",
+          "kind": "records",
+          "label": "afterFileEdit",
+          "help": "after the agent edited a file"
+        },
+        {
+          "id": "hooks.beforeSubmitPrompt",
+          "kind": "records",
+          "label": "beforeSubmitPrompt",
+          "help": "before a message is sent"
+        },
+        {
+          "id": "hooks.preCompact",
+          "kind": "records",
+          "label": "preCompact",
+          "help": "before the context is compacted"
+        },
+        {
+          "id": "hooks.stop",
+          "kind": "records",
+          "label": "stop",
+          "help": "when the agent is done"
+        },
+        {
+          "id": "hooks.afterAgentResponse",
+          "kind": "records",
+          "label": "afterAgentResponse",
+          "help": "after a message of the agent"
+        },
+        {
+          "id": "hooks.afterAgentThought",
+          "kind": "records",
+          "label": "afterAgentThought",
+          "help": "after a thought of the agent"
+        },
+        {
+          "id": "hooks.beforeTabFileRead",
+          "kind": "records",
+          "label": "beforeTabFileRead",
+          "help": "before Tab reads a file"
+        },
+        {
+          "id": "hooks.afterTabFileEdit",
+          "kind": "records",
+          "label": "afterTabFileEdit",
+          "help": "after Tab edited a file"
+        },
+        {
+          "id": "hooks.workspaceOpen",
+          "kind": "records",
+          "label": "workspaceOpen",
+          "help": "when a workspace opens"
+        }
+      ]
+    }
+  ]
+}

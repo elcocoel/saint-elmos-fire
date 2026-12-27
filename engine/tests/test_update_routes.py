@@ -348,7 +348,8 @@ case "$1 $2" in
   "python find") echo /usr/bin/python3 ;;
   "venv --clear") mkdir -p "$5/bin"; printf '#!/bin/sh\necho "Python 3.12.13"\n' > "$5/bin/python"; chmod +x "$5/bin/python" ;;
   "pip sync")
-    if [[ "$3" == --dry-run ]]; then echo "Resolved 4 packages"; echo "Would download 4 packages"; exit 0; fi
+    [[ " $* " == *" --offline "* ]] && exit 2  # nothing in the cache yet
+    if [[ "$3" == --dry-run ]]; then echo "Resolved 4 packages" >&2; echo "Would download 4 packages" >&2; exit 0; fi
     for i in 1 2 3 4; do mkdir -p "$UV_CACHE_DIR/archive-v0/$i"; sleep 0.7; done ;;
 esac
 """

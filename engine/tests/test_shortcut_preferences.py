@@ -172,3 +172,24 @@ def test_file_actions_open_and_reveal_with_the_platform_layer(monkeypatch, tmp_p
     path = tmp_path / "keyboard_shortcuts.json"
     assert shortcut_preferences.file_launch(path, "default") == ["xdg-open", str(path)]
     assert shortcut_preferences.file_launch(path, "reveal") == ["xdg-open", str(tmp_path)]
+
+
+def test_goose_and_cursor_shortcuts_are_read_from_their_own_folders(tmp_path, monkeypatch):
+    from fire_engine import desktop_platform
+    from fire_engine.shortcut_preferences import observe
+
+    for name in ("XDG_CONFIG_HOME", "GOOSE_PATH_ROOT", "CURSOR_CONFIG_DIR", "APPDATA"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(desktop_platform, "app_data", lambda name: tmp_path / "apps" / name)
+    files = {"apps/Goose/settings.json": '{"keyboardShortcuts": {"newChat": "CommandOrControl+T", "find": null}, "externalGoosed": {"secret": "s"}}',
+             "goose/config/config.yaml": "GOOSE_CLI_NEWLINE_KEY: n\nEDIT_MODE: vi\nOPENAI_API_KEY: s\n",
+             "cursor/cli-config.json": '{"editor": {"vimMode": true}, "authInfo": {"email": "s"}}'}
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    monkeypatch.setenv("GOOSE_PATH_ROOT", str(tmp_path / "goose"))
+    monkeypatch.setenv("CURSOR_CONFIG_DIR", str(tmp_path / "cursor"))
+    data = {row["id"]: observe(row, tmp_path) for _, row in rows({"goose", "cursor"}, {"shortcutSource"})}
+    assert data == {"desktop-shortcuts": {"bindings": {"default": {"newChat": "CommandOrControl+T", "find": None}}},
+                    "input-shortcuts": {"settings": {"GOOSE_CLI_NEWLINE_KEY": "n", "EDIT_MODE": "vi"}},
+                    "editing-mode": {"settings": {"editor.vimMode": True}}}

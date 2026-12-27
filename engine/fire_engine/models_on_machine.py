@@ -55,6 +55,7 @@ from typing import Any, Callable
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
+from fire_engine.desktop_platform import download_tls_context
 from fire_engine.machine_readings import gpu as read_gpu, machine, process_table, usage_of, worked_by
 
 logger = logging.getLogger(__name__)
@@ -239,8 +240,12 @@ def _http(url: str, *, method: str = "GET", body: dict | None = None, key: str |
         request.add_header("Authorization", f"Bearer {key}")
     # A local server is dialled directly; a model server the user configured elsewhere (OLLAMA_HOST) keeps the
     # proxy settings the rest of the machine uses.
-    opener = _local_opener().open if _is_loopback(url) else urllib.request.urlopen
-    with opener(request, timeout=timeout) as response:  # noqa: S310
+    if _is_loopback(url):
+        opened = _local_opener().open(request, timeout=timeout)
+    else:
+        context = download_tls_context() if url.lower().startswith("https:") else None
+        opened = urllib.request.urlopen(request, timeout=timeout, context=context)  # noqa: S310
+    with opened as response:
         raw = response.read()
     return json.loads(raw) if raw else {}
 

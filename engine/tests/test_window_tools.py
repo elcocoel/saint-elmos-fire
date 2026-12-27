@@ -619,7 +619,7 @@ def _old_app(env: dict) -> Path:
     return old
 
 
-EVERY_APP = ("claude-code", "codex", "opencode", "hermes", "gemini", "copilot", "pi")
+EVERY_APP = ("claude-code", "codex", "opencode", "hermes", "gemini", "copilot", "pi", "goose", "cursor")
 
 
 @pytest.fixture
@@ -643,7 +643,10 @@ def every_app(tmp_path, monkeypatch):
            "HERMES_CLI": str(_fake(tmp_path / "hermes", FAKE_HERMES)),
            "FIRE_GEMINI_CLI": str(_fake(tmp_path / "gemini", FAKE_GEMINI)),
            "FIRE_COPILOT_CLI": str(_fake(tmp_path / "copilot", FAKE_COPILOT)),
-           "FIRE_PI_CLI": str(_fake_pi(tmp_path / "pi"))}
+           "FIRE_PI_CLI": str(_fake_pi(tmp_path / "pi")),
+           # Fire writes these two apps' files itself; their programs are only there to be found.
+           "FIRE_GOOSE_CLI": str(_fake(tmp_path / "goose", "#!/bin/sh\nexit 1\n")),
+           "CURSOR_CLI": str(_fake(tmp_path / "cursor-agent", "#!/bin/sh\nexit 1\n"))}
     assert set(window_tools.APPS) == set(EVERY_APP)
     window_tools.install_launcher(root, "http://127.0.0.1:1")
     tools = window_tools.WindowTools(root, root / "homes", orca_home=Orca("open"), env=env)

@@ -207,6 +207,15 @@ def sort(err: BaseException, otherwise: str = DOWNLOAD) -> str:
     return line or otherwise
 
 
+#: What the connection does, not the file or this machine: the same thing may work the next time.
+_CONNECTION = {UNREACHED, SILENT, DROPPED, CLOCK, WATCHED, WEB_PAGE, REFUSED, BUSY}
+
+
+def offline(err: BaseException) -> bool:
+    """Whether only the connection stopped it."""
+    return sort(err, "") in _CONNECTION
+
+
 def at_launch(err: BaseException) -> str | None:
     """The sentence for a first launch whose setup stopped, for the shells' splash and the button beside it there. None
     when nothing known explains it, or when it is the release's own doing: the shells count those against the release.

@@ -35,6 +35,22 @@ def apps() -> list[str]:
     return sorted([*mine, *(path.parent.name for path in LIBRARY_DIR.glob("*/bridge.py") if path.parent.name not in {*shown, "acp"})])
 
 
+def shown() -> list[str]:
+    """The apps users can see: Fire offers to connect them."""
+    return [app for app in apps() if app in SHIPPED and acp_agents.shown(app)]
+
+
+def unverified() -> list[str]:
+    """The rows of ``acp/agents.json`` no check here plays: nobody ran them against the real app yet."""
+    return sorted({app for app in acp_agents.rows() if not acp_agents.verified(app)} - set(apps()))
+
+
+def left_out() -> str | None:
+    """Said at the end of every run of a check over all apps (both conftest.py files), so a pass is not taken for theirs."""
+    names = unverified()
+    return f"Not checked, as no one has run them against the real app yet (acp/agents.json, verified): {', '.join(names)}" if names else None
+
+
 def features(app: str) -> dict:
     return connection_features.load(folder(app) / "features.json", app)
 
@@ -103,4 +119,4 @@ def missing(app: str, seen: dict[str, bool | str], said: dict | None = None) -> 
     return out
 
 
-__all__ = ["BEHAVIOURS", "ROW", "apps", "features", "folder", "install", "missing", "reasons", "wrong"]
+__all__ = ["BEHAVIOURS", "ROW", "apps", "features", "folder", "install", "left_out", "missing", "reasons", "shown", "unverified", "wrong"]

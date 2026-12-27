@@ -28,7 +28,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 from urllib.request import url2pathname
 
-from fire_engine import acp_agents, acp_dialect, connection_features, image_shrink, window_mcp
+from fire_engine import acp_agents, acp_dialect, connection_features, image_shrink, key_folders, mcp_files, window_mcp
 from fire_engine.acp_client import AGENTS, AcpClient, AcpClosed, AcpError
 from fire_engine.cli_launch import launch
 from fire_engine.desktop_platform import git_program
@@ -151,8 +151,6 @@ logger = logging.getLogger(__name__)
 IMAGE_TYPES = ("image/png", "image/jpeg", "image/gif", "image/webp")
 IMAGE_MAX = 5 * 1024 * 1024
 UPLOAD_MAX = 50 * 1024 * 1024
-#: Never served by resourceRead, even inside a chat's folder: credentials and Fire's own registry.
-BLOCKED = (".ssh", ".aws", ".gnupg", ".config/gh", "Library/Keychains", ".hermes", ".claude", ".codex", ".cursor")
 
 
 #: How the id of a turn begins that only Fire knows of (its question about a new chat's folder): no app plays it back.
@@ -344,6 +342,7 @@ class AcpHome:
         self.lists, self.disk = Lists(host, self.list_of), Disk()
         self.primary = self.add_lane(client, group)
         self.store = state_file.with_name("attachments")
+        self.mcp_lock = asyncio.Lock()
         host.bridge = self
         host.on_dispatch = self.dispatch
         host.requests["x-saint-elmo/where"] = self.where
@@ -355,6 +354,8 @@ class AcpHome:
         host.requests["x-saint-elmo/attachmentUploadCommit"] = self.upload_commit
         host.requests["x-saint-elmo/attachmentUploadAbort"] = self.upload_abort
         host.requests["resourceRead"] = self.resource_read
+        if agent in mcp_files.ADAPTERS:
+            host.requests["x-saint-elmo/mcpRegistration"] = self.register_mcp
         if self.dialect.get("methods"):
             for name, handler in (("close", self.close_chat), ("reopen", self.reopen_chat), ("closed", self.closed_chats)):
                 host.requests[f"x-saint-elmo/{name}"] = handler
@@ -2092,16 +2093,25 @@ class AcpHome:
     def _readable(self, path):
         """A file resourceRead serves: in this bridge's attachment store or a chat's folder (never the home folder as
         a whole, nor credentials)."""
+        if key_folders.closed(path):
+            return False
         real = Path(os.path.realpath(path))
-        home = Path(os.path.realpath(os.path.expanduser("~")))  # only to keep credentials out, never to start in
-        for blocked in BLOCKED:
-            stop = home / blocked
-            if real == stop or stop in real.parents:
-                return False
+        home = Path(os.path.realpath(os.path.expanduser("~")))  # only to leave it out, never to start in
         roots = {Path(os.path.realpath(self.store))}
         roots |= {Path(os.path.realpath(c.folder)) for c in self.chats.values()}
         roots -= {home, Path("/")}
         return any(real == root or root in real.parents for root in roots)
+
+    async def mcp_names(self):
+        """The names the app itself has given to servers and tools of its own, beside its settings file."""
+        return []
+
+    async def register_mcp(self, _conn, params):
+        """One MCP server into the app's own settings file, or the one Fire added out of it, at the user's press."""
+        names = [] if params.get("remove") else await self.mcp_names()
+        async with self.mcp_lock:
+            return await asyncio.to_thread(mcp_files.change, self.agent, params, taken_names=names,
+                                           undo=self.state_file.with_name("mcp-undo.json"))
 
     async def resource_read(self, conn, params):
         path = _uri_path(params.get("uri"))

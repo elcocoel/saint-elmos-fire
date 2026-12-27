@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "acp-agents.schema.json",
+  "title": "The table of ACP apps",
+  "description": "engine/connections/acp/agents.json: one row per app that speaks ACP, read by engine/fire_engine/acp_agents.py. A row of the ACP registry maps onto it: its args are launch, its package or cmd names are programs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "about", "agents"],
+  "properties": {"schema": {"const": 1}, "about": {"$ref": "#/$defs/text"}, "agents": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/row"}}},
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "words": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}},
+    "pattern": {"type": "string", "minLength": 1, "format": "regex"},
+    "link": {"type": "string", "pattern": "^https://"},
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "programs", "launch", "programEnv", "app", "bundles", "find", "signIn", "links", "installer", "source", "verified", "checked"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "The app's one name in Fire's code and files."},
+        "name": {"$ref": "#/$defs/text"},
+        "shortName": {"$ref": "#/$defs/text", "description": "Its name in a suggestion."},
+        "bridge": {"$ref": "#/$defs/text", "description": "Its own folder in engine/connections. Without it, the shared bridge (acp)."},
+        "dialect": {"$ref": "#/$defs/dialect"},
+        "programs": {
+          "$ref": "#/$defs/words",
+          "minItems": 1,
+          "description": "Executable names to look for, as for any command: login-shell PATH, version managers, npm prefixes, WinGet."
+        },
+        "notA": {"$ref": "#/$defs/text", "description": "Words inside another vendor's program of the same name: a program that holds them is passed over."},
+        "launch": {"type": "array", "items": {"$ref": "#/$defs/text"}, "description": "The arguments after the program that start ACP over stdio."},
+        "launchNote": {"$ref": "#/$defs/text"},
+        "programEnv": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$", "description": "The variable that carries the chosen program to the bridge."},
+        "app": {"type": ["string", "null"], "description": "Its desktop app, by the id desktop_platform.py knows (APP_IDS)."},
+        "bundles": {"type": "array", "items": {"$ref": "#/$defs/text"}, "description": "Mac app names that suggest the agent."},
+        "find": {
+          "type": "array",
+          "items": {"oneOf": [{"type": "object", "additionalProperties": false, "required": ["kind", "names", "folders"], "properties": {"kind": {"const": "folders"}, "names": {"$ref": "#/$defs/words"}, "folders": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["path"], "properties": {"path": {"$ref": "#/$defs/text"}, "os": {"enum": ["win32", "darwin", "linux"]}, "resolvesInside": {"$ref": "#/$defs/text"}}}}}}, {"type": "object", "additionalProperties": false, "required": ["kind", "files"], "properties": {"kind": {"const": "sidecar"}, "files": {"type": "object", "additionalProperties": false, "required": ["darwin", "win32", "linux"], "properties": {"darwin": {"$ref": "#/$defs/text"}, "win32": {"$ref": "#/$defs/text"}, "linux": {"$ref": "#/$defs/text"}}}}, "description": "A file inside the desktop app's resources folder."}, {"type": "object", "additionalProperties": false, "required": ["kind", "resources", "stamps", "path"], "properties": {"kind": {"const": "stamp"}, "resources": {"$ref": "#/$defs/text"}, "stamps": {"$ref": "#/$defs/words"}, "path": {"$ref": "#/$defs/words"}, "fallbacks": {"$ref": "#/$defs/words"}}}]},
+          "description": "Further places to look, in order."
+        },
+        "keyFolders": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"oneOf": [{"$ref": "#/$defs/text"}, {"type": "object", "additionalProperties": false, "required": ["path"], "properties": {"path": {"$ref": "#/$defs/text"}, "os": {"enum": ["win32", "darwin", "linux"]}, "open": {"$ref": "#/$defs/words"}}}]},
+          "description": "Every folder it keeps keys and settings in, on every system: ~ is the home folder, %NAME% a variable that moves it. File links in chats never open them (key_folders.py). open: folders inside it that hold the user's work, as the app's worktrees do."
+        },
+        "signIn": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["check", "login"],
+          "properties": {"check": {"oneOf": [{"type": "null"}, {"type": "object", "additionalProperties": false, "required": ["args", "exitMeansSignedOut"], "properties": {"args": {"$ref": "#/$defs/words"}, "exitMeansSignedOut": {"type": "boolean", "description": "A failing exit also means \"sign in\"."}, "skipEnv": {"$ref": "#/$defs/words", "description": "Variables that make the check unnecessary."}}}], "description": "A command that reports the account without sending a message."}, "probe": {"const": "session", "description": "No account command exists, so a new session is opened and closed: a signed-out agent refuses it. No model is called."}, "probeEnv": {"type": "object", "additionalProperties": {"$ref": "#/$defs/text"}, "description": "Variables for that check only."}, "probeWhen": {"type": "object", "additionalProperties": false, "required": ["home", "file", "at", "is"], "properties": {"home": {"$ref": "#/$defs/text"}, "file": {"$ref": "#/$defs/text"}, "at": {"$ref": "#/$defs/words"}, "is": {"type": "array", "items": {"type": ["string", "null"]}}}, "description": "The check only runs while this setting of the app's own is one of these (home: the variable that moves its folder; null: not set), because with another way to sign in the app opens the browser instead of refusing."}, "asks": {"type": "object", "additionalProperties": false, "required": ["method", "needs"], "properties": {"method": {"$ref": "#/$defs/text"}, "needs": {"$ref": "#/$defs/words", "description": "What must be in its answer."}}, "description": "A method of the app's own that says what it is set up with. One that hasn't the method is taken as set up."}, "step": {"$ref": "#/$defs/text", "description": "The button's words, for an app with a setup of its own instead of a sign-in."}, "reason": {"$ref": "#/$defs/text", "description": "The line's words then."}, "login": {"oneOf": [{"type": "null"}, {"type": "object", "additionalProperties": false, "required": ["args", "how"], "properties": {"args": {"type": "array", "items": {"$ref": "#/$defs/text"}}, "how": {"enum": ["app-or-terminal", "background", "terminal"]}}}], "description": "The vendor's own sign-in. app-or-terminal opens the desktop app, else a terminal; background runs it and waits; terminal opens a terminal."}}
+        },
+        "links": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["setup", "access"],
+          "properties": {"setup": {"$ref": "#/$defs/link"}, "access": {"$ref": "#/$defs/link"}},
+          "description": "The vendor's pages."
+        },
+        "installer": {
+          "oneOf": [{"type": "null"}, {"type": "object", "additionalProperties": false, "required": ["posix", "win32", "update"], "properties": {"posix": {"$ref": "#/$defs/link"}, "win32": {"$ref": "#/$defs/link"}, "update": {"$ref": "#/$defs/words"}}}],
+          "description": "A per-user installer Fire may offer."
+        },
+        "source": {"$ref": "#/$defs/text", "description": "What the launch and sign-in entries come from: a page, or the ACP registry."},
+        "modelDefault": {
+          "const": "app",
+          "description": "The app itself holds the default model, because it saves any model set on a session as its own default: Fire then offers no default and sets none."
+        },
+        "modelDefaultWhy": {"$ref": "#/$defs/text"},
+        "groups": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title", "list", "format", "launch", "refreshS"],
+          "properties": {"title": {"$ref": "#/$defs/text"}, "list": {"$ref": "#/$defs/words"}, "format": {"$ref": "#/$defs/text"}, "launch": {"$ref": "#/$defs/words"}, "refreshS": {"type": "integer", "minimum": 1}, "note": {"$ref": "#/$defs/text"}},
+          "description": "The app keeps several agents of its own (Hermes' profiles): the command that lists them, how to read it, the arguments that start one ({id}). Each shows as a workspace."
+        },
+        "verified": {
+          "type": "boolean",
+          "description": "True only after engine/tests/live/test_acp_live.py passed end to end with the real program. Users see no row that isn't."
+        },
+        "checked": {"$ref": "#/$defs/text", "description": "What that run, or an earlier look, found, in words."}
+      },
+      "dependentRequired": {"modelDefault": ["modelDefaultWhy"]}
+    },
+    "dialect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "steerCommand": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "receipt"],
+          "properties": {"name": {"$ref": "#/$defs/text"}, "receipt": {"$ref": "#/$defs/text"}},
+          "description": "The app takes words into its running turn as a \"/\" command, and answers with a line of its own that isn't the model's (Hermes)."
+        },
+        "withheldCommands": {"$ref": "#/$defs/words", "description": "\"/\" commands Fire leaves out of the list."},
+        "replaySkips": {"$ref": "#/$defs/words", "description": "How messages of the user's in an old chat begin that the app wrote itself."},
+        "outputTidy": {
+          "type": "array",
+          "items": {"type": "array", "prefixItems": [{"$ref": "#/$defs/pattern"}, {"type": "string"}], "minItems": 2, "maxItems": 2},
+          "description": "What is taken off what a finished call printed: [pattern, what comes instead]."
+        },
+        "titleTidy": {
+          "type": "array",
+          "items": {"type": "array", "prefixItems": [{"$ref": "#/$defs/pattern"}, {"type": "string"}], "minItems": 2, "maxItems": 2},
+          "description": "The same on a call's title, for an app that writes more there than what it does (Hermes' \"terminal: \")."
+        },
+        "commandIn": {
+          "$ref": "#/$defs/text",
+          "description": "The argument with a call's whole command, for an app that cuts it in the title (Goose): the user sees all of what they allow."
+        },
+        "failedReply": {"$ref": "#/$defs/pattern", "description": "How a reply reads that is the app's error, for an app that says it there and calls the turn finished."},
+        "approvalCalls": {"$ref": "#/$defs/words", "description": "How the ids of approvals begin, for an app that asks under another id than the call's."},
+        "errorData": {"const": true, "description": "Errors say what is wrong in their data when the message is only JSON-RPC's own (Goose)."},
+        "errorNames": {
+          "type": "array",
+          "items": {"type": "array", "prefixItems": [{"$ref": "#/$defs/pattern"}, {"type": "string"}], "minItems": 2, "maxItems": 2},
+          "description": "An error only the app's makers can read, as what the user can do about it: [pattern, words]."
+        },
+        "providerSetting": {
+          "$ref": "#/$defs/text",
+          "description": "The setting that says which provider a chat runs on, for an app with several (Goose). A chat's models are its provider's, so one on another provider than a new chat's has a list of its own. Set again to what it is, it makes the app read that provider's key and server again: Fire does so before the first message after a turn that failed."
+        },
+        "saidAt": {"$ref": "#/$defs/words", "description": "Where in _meta it says when a message of an old chat was said, in seconds."},
+        "typedChoices": {"const": true, "description": "A choice in its questions also takes typed words."},
+        "emptyMessages": {"$ref": "#/$defs/words", "description": "Words its question forms open with that say nothing (OpenCode's \"Questions\")."},
+        "placeholderTitle": {
+          "$ref": "#/$defs/pattern",
+          "description": "How the name begins that the app gives a chat before it has one. Fire keeps the first message as the name until a real one comes."
+        },
+        "tools": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "kinds"],
+          "properties": {"name": {"$ref": "#/$defs/words"}, "kinds": {"type": "object", "additionalProperties": {"enum": ["read", "edit", "delete", "move", "search", "execute", "think", "fetch", "switch_mode", "other"]}}},
+          "description": "Where in _meta a call's tool is named, and each tool's ACP kind, for an app that leaves the kind out (Goose)."
+        },
+        "withheldSettings": {"$ref": "#/$defs/words", "description": "Settings of its own Fire leaves out of a chat's."},
+        "choiceNames": {
+          "type": "object",
+          "additionalProperties": {"type": "object", "additionalProperties": {"$ref": "#/$defs/text"}},
+          "description": "The names the app's own window gives a setting's choices: setting, value, name."
+        },
+        "methods": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {"steer": {"$ref": "#/$defs/text"}, "rename": {"$ref": "#/$defs/text"}, "close": {"$ref": "#/$defs/text"}, "reopen": {"$ref": "#/$defs/text"}, "info": {"$ref": "#/$defs/text"}},
+          "minProperties": 1,
+          "description": "What the app does by a method of its own because ACP has no word for it. Each is asked of the app itself, once for each version of it."
+        },
+        "steerRun": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["at", "as"],
+          "properties": {"at": {"$ref": "#/$defs/words"}, "as": {"$ref": "#/$defs/text"}},
+          "description": "The running turn's id, which its steer wants back: where in _meta it is, and the parameter it goes in."
+        },
+        "subagents": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["at", "task"],
+          "properties": {"at": {"$ref": "#/$defs/words"}, "task": {"$ref": "#/$defs/text"}},
+          "description": "The session of the agent a call started: where in _meta it is, and the call's argument with what that agent was asked. The app's own agent waits for them, so its next words mean they are done."
+        },
+        "folderTrust": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["refusal", "launch", "title", "why", "yes", "no", "refused"],
+          "properties": {"refusal": {"$ref": "#/$defs/text", "description": "Words of its answer then."}, "launch": {"$ref": "#/$defs/words", "description": "The arguments that tell it yes, for the one folder it is started in."}, "title": {"$ref": "#/$defs/text"}, "why": {"$ref": "#/$defs/text"}, "yes": {"$ref": "#/$defs/text"}, "no": {"$ref": "#/$defs/text"}, "refused": {"$ref": "#/$defs/text", "description": "Why no chat started after a no."}},
+          "description": "The app starts no chat in a folder the user hasn't said they trust. title, why, yes and no are its own question about it, which Fire asks on the approval form."
+        },
+        "listSearch": {"$ref": "#/$defs/text", "description": "The word in session/list's _meta that looks for words."},
+        "listArchived": {"$ref": "#/$defs/text", "description": "The word in a listed chat's _meta that marks it archived."},
+        "listChanged": {
+          "$ref": "#/$defs/words",
+          "description": "Where a listed chat says when its last message came, for an app that moves updatedAt each time a chat is only opened (Goose)."
+        }
+      },
+      "description": "Where the app's ACP differs from the others', as data. engine/fire_engine/acp_dialect.py reads most of it; no code names the app. A new word is added here and names no app."
+    }
+  }
+}

@@ -35,19 +35,31 @@ stopped() {
     fi
     [[ -n "$line" ]] || return 0
     echo "stopped: $line"
+    # The connection's doing, not this machine's: an update can wait for it (engine/start goes back meanwhile).
+    case "$line" in *"ran out of room"*|*"isn’t allowed to save"*) ;; *) connection=1 ;; esac
 }
+connection=
+# An update whose environment is still the last release's, whole, with that release's stamp.
+whole=
 # A step of setup: its words go to the log as they are, and on a failure the person hears why. Kept in memory, never in a
-# file: the disk may be the reason.
+# file: the disk may be the reason. 75: only the connection was missing, and the last release can still run.
 step() {
-    local words result=0
+    local result=0
+    words=
     { words="$("$@" 2>&1 >&3 3>&-)" || result=$?; } 3>&1
     [[ -z "$words" ]] || printf '%s\n' "$words" >&2
-    [[ "$result" == 0 ]] || { stopped "$words"; exit "$result"; }
+    [[ "$result" == 0 ]] && return
+    stopped "$words"
+    [[ -z "$whole" || -z "$connection" ]] || exit 75
+    exit "$result"
 }
+# What is on this machine already comes from here; only what is missing asks the internet. uv alone asks PyPI again for
+# packages it holds, once its answers are ten minutes old, so an update without internet found nothing.
+here_first() { "$@" --offline >/dev/null 2>&1 || step "$@"; }
 if [[ "$(uname -s)" == Linux ]]; then
     export UV_CACHE_DIR="$FIRE_UV_HOME/cache" UV_PYTHON_INSTALL_DIR="$FIRE_UV_HOME/python" UV_NO_CONFIG=1
     echo "progress: $setup"
-    step "$FIRE_UV" python install --no-bin 3.12.13
+    here_first "$FIRE_UV" python install --no-bin 3.12.13
     exec "$("$FIRE_UV" python find --managed-python 3.12.13)" -m fire_engine.desktop_bootstrap
 fi
 rt="$FIRE_DIR/rt"
@@ -77,45 +89,95 @@ stamp="$rt/.venv/.fire-bootstrap"
 if [[ -x "$rt/.venv/bin/python" && -r "$stamp" && "$(cat "$stamp")" == "$version $lock" ]]; then
     exit 0
 fi
-rm -f "$stamp"
-echo "progress: $setup 1%"
-# uv rewrites one path inside Python with install_name_tool. On a Mac without Apple's developer tools that name is a stub
-# that opens Apple's "install the developer tools" window; nothing here needs the rewrite, so there it does nothing.
-install_path="$PATH"
-if ! xcode-select -p >/dev/null 2>&1; then
-    quiet="$FIRE_UV_HOME/without-developer-tools"
-    step mkdir -p "$quiet"
-    printf '#!/bin/sh\nexit 0\n' > "$quiet/install_name_tool"
-    chmod 755 "$quiet/install_name_tool"
-    install_path="$quiet:$PATH"
+python="$rt/.venv/bin/python"
+changing="$rt/.venv-changing"
+ready=
+if [[ -x "$python" && "$("$python" -I -V 2>/dev/null)" == "Python $version" ]]; then ready=1; fi
+[[ -z "$ready" || ! -r "$stamp" ]] || whole=1
+shown=
+if [[ -z "$ready" ]]; then
+    rm -f "$stamp"
+    shown=1
+    echo "progress: $setup 1%"
+    # uv rewrites one path inside Python with install_name_tool. On a Mac without Apple's developer tools that name is a
+    # stub that opens Apple's "install the developer tools" window; nothing here needs the rewrite, so there it does nothing.
+    install_path="$PATH"
+    if ! xcode-select -p >/dev/null 2>&1; then
+        quiet="$FIRE_UV_HOME/without-developer-tools"
+        step mkdir -p "$quiet"
+        printf '#!/bin/sh\nexit 0\n' > "$quiet/install_name_tool"
+        chmod 755 "$quiet/install_name_tool"
+        install_path="$quiet:$PATH"
+    fi
+    PATH="$install_path" here_first "$FIRE_UV" python install --no-bin "$version"
+    here_first "$FIRE_UV" venv --clear --python "$version" "$rt/.venv"
+    echo "progress: $setup 4%"
 fi
-PATH="$install_path" step "$FIRE_UV" python install --no-bin "$version"
-if [[ ! -x "$rt/.venv/bin/python" || "$("$rt/.venv/bin/python" -I -V)" != "Python $version" ]]; then
-    step "$FIRE_UV" venv --clear --python "$version" "$rt/.venv"
+into=(--python "$python" --require-hashes)
+# The window's own packages, and beside them the libraries of the voice that are in this environment already (each lock
+# shares its versions with the window's). A sync takes out what it isn't told, and then a voice had to come back.
+wanted=(requirements.lock)
+layers=fire_engine/boxes/locks/layers
+if [[ -n "$ready" && -r "$changing" && ! -e "$stamp" ]]; then
+    # The last change stopped half way, and a package may be half there: the environment is made again, from the cache.
+    held="$(cat "$changing")"
+    here_first "$FIRE_UV" venv --clear --python "$version" "$rt/.venv"
+elif [[ -n "$ready" ]]; then
+    held="$("$python" -m fire_engine.boxes.libraries "$rt/.venv" || true)"
 fi
-echo "progress: $setup 4%"
-# Real progress: uv prepares each package it downloads into its own folder of the archive cache.
-archive="$UV_CACHE_DIR/archive-v0"
-prepared() { local n=0; [[ -d "$archive" ]] && n="$(/bin/ls -1 "$archive" | /usr/bin/wc -l)"; echo $((n)); }
-total="$("$FIRE_UV" pip sync --dry-run --python "$rt/.venv/bin/python" --require-hashes requirements.lock 2>&1 |
-    /usr/bin/sed -n 's/^Would download \([0-9][0-9]*\) package.*/\1/p' | /usr/bin/head -n 1 || true)"
+for name in ${held:-}; do [[ ! -r "$layers/$name.txt" ]] || wanted+=("$layers/$name.txt"); done
+# Whether all of it is on this machine. Changes nothing, asks nobody.
+here() {
+    local found
+    found="$("$FIRE_UV" pip sync --dry-run --offline "${into[@]}" "$@" 2>&1)" && ! /usr/bin/grep -q '^Would download' <<<"$found"
+}
 watcher=
-if [[ "$total" =~ ^[1-9][0-9]*$ ]]; then
-    before="$(prepared)"
-    (
-        last=4
-        while sleep 1; do
-            share=$(( 4 + 92 * ($(prepared) - before) / total ))
-            (( share > 96 )) && share=96
-            if (( share > last )); then echo "progress: $setup ${share}%"; last=$share; fi
-        done
-    ) &
-    watcher=$!
-    trap '[[ -z "$watcher" ]] || kill "$watcher" 2>/dev/null || true' EXIT
+if ! here "${wanted[@]}"; then
+    # A library whose new version isn't here yet comes after the window, as for a new voice: never under the splash.
+    keep=()
+    for layer in "${wanted[@]}"; do
+        if [[ "$layer" == requirements.lock ]] || here "$layer"; then keep+=("$layer"); fi
+    done
+    wanted=("${keep[@]}")
+    # Is there internet, and how much is to come? One package's page is asked for afresh, so the cache can't answer for it.
+    # With a release to go back to, one retry is enough; the update comes at the next start.
+    first="$(/usr/bin/sed -n 's/^\([A-Za-z0-9][A-Za-z0-9._-]*\)==.*/\1/p' requirements.lock | /usr/bin/head -n 1)"
+    UV_HTTP_RETRIES="${whole:-3}" step "$FIRE_UV" pip sync --dry-run --refresh-package "$first" "${into[@]}" requirements.lock
+    [[ -n "$shown" ]] || echo "progress: $setup 1%"
+    shown=1
+    total="$(/usr/bin/sed -n 's/^Would download \([0-9][0-9]*\) package.*/\1/p' <<<"$words" | /usr/bin/head -n 1)"
+    # Real progress: uv prepares each package it downloads into its own folder of the archive cache.
+    archive="$UV_CACHE_DIR/archive-v0"
+    prepared() { local n=0; [[ -d "$archive" ]] && n="$(/bin/ls -1 "$archive" | /usr/bin/wc -l)"; echo $((n)); }
+    if [[ "$total" =~ ^[1-9][0-9]*$ ]]; then
+        before="$(prepared)"
+        (
+            last=4
+            while sleep 1; do
+                share=$(( 4 + 92 * ($(prepared) - before) / total ))
+                (( share > 96 )) && share=96
+                if (( share > last )); then echo "progress: $setup ${share}%"; last=$share; fi
+            done
+        ) &
+        watcher=$!
+    fi
+    # First into the cache, beside the environment: a download that stops leaves the last release's as it was.
+    fetched="$rt/.fetched"
+    trap '[[ -z "$watcher" ]] || kill "$watcher" 2>/dev/null || true; rm -rf "$fetched"' EXIT
+    rm -rf "$fetched"
+    step mkdir -p "$fetched"
+    step "$FIRE_UV" pip sync --target "$fetched" "${into[@]}" requirements.lock
 fi
-step "$FIRE_UV" pip sync --python "$rt/.venv/bin/python" --require-hashes requirements.lock
+# From here the environment changes, in an instant and from this machine alone. No stamp while it does: one stopped half
+# way says nothing it isn't, and the next start makes it again from the list of what it held.
+whole=
+for layer in "${wanted[@]}"; do [[ "$layer" == requirements.lock ]] || basename "$layer" .txt; done > "$changing.new"
+mv "$changing.new" "$changing"  # the whole list or none
+rm -f "$stamp"
+here_first "$FIRE_UV" pip sync "${into[@]}" "${wanted[@]}"
 [[ -z "$watcher" ]] || kill "$watcher" 2>/dev/null || true
 watcher=
-echo "progress: $setup 100%"
+[[ -z "$shown" ]] || echo "progress: $setup 100%"
 printf '%s\n' "$version $lock" > "$stamp.new"
 mv "$stamp.new" "$stamp"
+rm -rf "$changing" "$rt/.fetched"

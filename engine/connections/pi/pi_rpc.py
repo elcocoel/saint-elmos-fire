@@ -18,8 +18,8 @@ class PiRpc:
 
     @classmethod
     @asynccontextmanager
-    async def open(cls, program, folder, *flags):
-        argv, env = launch([program, "--mode", "rpc", "--offline", *flags], app="pi")
+    async def open(cls, program, folder, *flags, env=None):
+        argv, env = launch([program, "--mode", "rpc", "--offline", *flags], env, app="pi")
         process = await asyncio.create_subprocess_exec(
             *argv, cwd=folder, env=env, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL, limit=16 * 1024 * 1024)

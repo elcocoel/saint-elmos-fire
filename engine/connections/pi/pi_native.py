@@ -8,8 +8,11 @@ from pathlib import Path
 import shutil
 from urllib.parse import urlsplit
 
+from fire_engine import desktop_platform
 from fire_engine.acp_client import AcpError
 from fire_engine.cli_launch import launch
+
+from connections.pi.pi_schema import package_root
 
 
 # The installed npm CLI points into dist/bundle. Resolve SDK imports beside
@@ -115,6 +118,15 @@ process.stdout.write(JSON.stringify(result));
 """
 
 
+def own_node(env):
+    """Where Pi's installer keeps the Node.js it adds itself."""
+    home = Path.home()
+    return desktop_platform.for_system(
+        mac=lambda: [Path(env.get("XDG_DATA_HOME") or home / ".local/share") / "pi-node/current/bin"],
+        windows=lambda: [Path(env.get("LOCALAPPDATA") or home / "AppData/Local") / "pi-node/current"],
+        linux=lambda: [Path(env.get("XDG_DATA_HOME") or home / ".local/share") / "pi-node/current/bin"])()
+
+
 def sdk_root(program):
     argv, env = launch([program], app="pi")
     source = Path(argv[1] if len(argv) > 1 and Path(argv[1]).suffix in (".js", ".mjs") else argv[0]).resolve()
@@ -122,6 +134,12 @@ def sdk_root(program):
     for candidate in (source.parent, source.parent.parent):
         if node and candidate.name == "dist" and (candidate / "index.js").is_file():
             return node, candidate, env
+    # Pi's own installer puts a launcher there instead of the program, and Node.js beside it where there was none.
+    package = package_root(program)
+    if package and (package / "dist" / "index.js").is_file():
+        node = shutil.which("node", path=env.get("PATH")) or shutil.which("node", path=os.pathsep.join(map(str, own_node(env))))
+        if node:
+            return node, package / "dist", env
     raise AcpError("The installed Pi executable does not expose its SDK.")
 
 

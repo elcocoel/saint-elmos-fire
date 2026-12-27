@@ -123,6 +123,29 @@
     "chatTime": {"what": "How long the chat worked, or was open.", "uses": ["world sessionUsage"]},
     "history": {"what": "The app's own count over its chats, per day or by model: Settings, Stats & Usage.", "uses": ["world usageReport"]}
   },
+
+  "places": {
+    "logo": {"what": "The app's own logo wherever Fire names it: the rail, setup, the chat list, Settings, updates, usage. Without one it is the first letter of its name.", "where": ["packages/ui/src/orca/components/agent/AgentIcon.tsx", "THIRD-PARTY-NOTICES.md"]},
+    "found": {"what": "Fire finds the app on this machine and offers to connect it.", "where": ["engine/fire_engine/connections.py", "engine/connections/acp/agents.json"]},
+    "desktopApp": {"what": "The app's desktop app counts as found, also without its command, and Fire can open it.", "where": ["engine/fire_engine/desktop_platform.py", "engine/connections/acp/agents.json"]},
+    "install": {"what": "Setup installs the app itself (Get), and names its size.", "where": ["engine/fire_engine/platform_data.json"]},
+    "setup": {"what": "Setup says the app's next step in words and has its button: install, sign in, try again. The one-command setup takes it too.", "where": ["engine/fire_engine/connection_setup.py", "engine/fire_engine/setup_command.py", "packages/orca-client/src/homes.ts"]},
+    "signIn": {"what": "Fire sees that nobody is signed in to the app, and starts the app's own sign-in.", "where": ["engine/fire_engine/connection_setup.py", "engine/connections/acp/agents.json"]},
+    "pages": {"what": "Pages of the app's own in the side panel or in Settings.", "where": ["packages/saint-elmo-contract/world/homes", "packages/side-pane/src/section-places.ts"]},
+    "settingsPage": {"what": "The app's own settings, to read and change in Fire.", "where": ["packages/saint-elmo-contract/world/homes", "packages/saint-elmo-contract/world/schema/settings-form.schema.json"]},
+    "catalogue": {"what": "Its commands and rows are named for the user's agents, and shared code reads what the app offers.", "where": ["engine/fire_engine/app_catalogue.py", "packages/saint-elmo-contract/world/schema/app-offers.schema.json"]},
+    "windowInApp": {"what": "Fire's window tool is written into the app's own settings when the user allows it, so chats begun outside Fire have it too. Chats Fire starts have it either way.", "where": ["engine/fire_engine/window_tools.py"]},
+    "mcpServers": {"what": "Its MCP servers are listed in Settings.", "where": ["engine/fire_engine/mcp_inventory.py", "engine/fire_engine/mcp_configs.py"]},
+    "mcpAdd": {"what": "An MCP server can be added to the app from Fire.", "where": ["engine/fire_engine/mcp_registration.py", "packages/saint-elmo-contract/world/schema/mcp-registration.schema.json"]},
+    "updates": {"what": "It is in Settings' Updates: its version, and a newer one.", "where": ["packages/saint-elmo-contract/world/homes/update-sources.json", "engine/fire_engine/connected_updates.py", "engine/fire_engine/platform_data.json", "tools/release/check_connected_updates.py"]},
+    "updatesHeld": {"what": "An app Fire starts does not update itself while it runs.", "where": ["packages/saint-elmo-contract/world/homes/update-sources.json", "engine/fire_engine/connected_updates.py"]},
+    "shortcuts": {"what": "Where the app keeps its keyboard shortcuts, for the user's agents to read.", "where": ["packages/saint-elmo-contract/world/homes/shortcut-sources.json", "engine/fire_engine/shortcut_preferences.py"]},
+    "commandLine": {"what": "The Command-line tools page in Settings: is the app's command there, and where.", "where": ["engine/fire_engine/command_line_tools.py"]},
+    "noticeProfile": {"what": "Which of its own notifications the app has, for the user's agents to read.", "where": ["packages/saint-elmo-contract/world/notification-profiles", "engine/fire_engine/world_routes.py"]},
+    "ownTerminal": {"what": "The app's own terminals open in Fire.", "where": ["engine/fire_engine/terminal_routes.py"]},
+    "keyFolder": {"what": "The folder where the app keeps its keys and settings is closed to file links in its chats.", "where": ["engine/fire_engine/key_folders.py"]},
+    "readme": {"what": "The public README names it among the apps that work.", "where": ["README.md"]}
+  },
   "levels": {
     "description": "The guide groups capabilities by Talk, All chats and the layers. Each capability belongs to one group and is on when the bridge declares it.",
     "talk": {"label": "Talk", "what": "Talking to a chat by voice: the core, and a new chat with its agent and model, and each chat's model and effort.", "capabilities": ["start", "models"], "gives": "the transcript live, send, the queue, stop, approvals, a chat's settings, unread marks, a new chat with its agent and model, each chat's model and effort"},

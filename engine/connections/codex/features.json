@@ -38,6 +38,14 @@
       "chatTime": "Codex times a turn, which the chat shows; it gives no time for the whole chat."
     }
   },
+  "places": {
+    "yes": ["logo", "found", "desktopApp", "install", "setup", "signIn", "pages", "settingsPage", "catalogue", "windowInApp",
+            "mcpServers", "mcpAdd", "updates", "updatesHeld", "shortcuts", "commandLine", "noticeProfile", "keyFolder", "readme"],
+    "app-cant": {
+      "ownTerminal": {"reason": "Codex lists the commands its agent left running, and gives no way to open one.", "interface": "codex app-server, thread/backgroundTerminals", "version": "0.179.0", "checked": "2026-12-26"}
+    },
+    "not-built": {}
+  },
   "halfwayInFiles": "The bridge reads Codex's own chats from their files; one whose program was closed halfway keeps an open turn there.",
   "told": ["reveal"]
 }

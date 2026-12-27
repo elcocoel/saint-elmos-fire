@@ -17,8 +17,10 @@ from fire_engine.acp_pages import UNANSWERED, PagedHome, profile_for, row
 from fire_engine.cli_launch import launch
 from fire_engine.homes.supervisor import chat_id
 from saint_elmo_kit import usage as shape
+from saint_elmo_kit.host import INVALID_PARAMS, RpcError
 
 HERE = Path(__file__).parent
+EXTENSIONS = "_goose/unstable/config/extensions/list"
 CONTEXT = "_goose/unstable/context/report"
 #: The names its own window gives the parts of the context (ui/desktop, ContextXrayDialog).
 PARTS = {"system_prompt": "System prompt", "additional_instructions": "Instructions & hints",
@@ -70,6 +72,13 @@ class GooseHome(PagedHome):
 
     def summary_metadata(self, chat, writable):
         return {"saint-elmo/agentRef": {"agent": "goose", "id": chat.vendor_id, "transport": "acp"}}
+
+    async def mcp_names(self):
+        try:
+            listed = await self.read_own(EXTENSIONS)
+        except UNANSWERED as exc:
+            raise RpcError(INVALID_PARAMS, f"{self.name} did not answer: {exc}"[:300]) from None
+        return [name for entry in listed.get("extensions") or () if isinstance(name := entry.get("configKey"), str)]
 
     async def own_rows(self, kinds, params, failed):
         rows = []

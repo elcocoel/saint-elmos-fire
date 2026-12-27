@@ -12,7 +12,7 @@ import os
 from pathlib import Path
 import time
 from urllib.parse import urlsplit
-from urllib.request import build_opener, HTTPRedirectHandler, Request as OutboundRequest
+from urllib.request import build_opener, HTTPRedirectHandler, HTTPSHandler, Request as OutboundRequest
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
@@ -43,7 +43,8 @@ class NoRedirect(HTTPRedirectHandler):
 def send_feedback(destination: str, payload: dict, method: str = "POST") -> str | None:
     data = json.dumps(payload, ensure_ascii=False).encode()
     request = OutboundRequest(destination, data=data, method=method, headers={"Content-Type": "application/json"})
-    with build_opener(NoRedirect()).open(request, timeout=15) as result:
+    secure = HTTPSHandler(context=desktop_platform.download_tls_context())
+    with build_opener(NoRedirect(), secure).open(request, timeout=15) as result:
         raw = result.read(8193)
         if len(raw) > 8192:
             return None

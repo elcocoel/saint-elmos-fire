@@ -13,7 +13,7 @@ cd -P "$(dirname "$0")"
 if [[ "$(uname -s)" == Linux ]]; then
     : "${FIRE_UV_HOME:=$FIRE_DIR/rt/uv}"
     export FIRE_UV_HOME UV_PYTHON_INSTALL_DIR="$FIRE_UV_HOME/python" UV_CACHE_DIR="$FIRE_UV_HOME/cache" UV_NO_CONFIG=1
-    "$FIRE_UV" python install --no-bin 3.12.13
+    "$FIRE_UV" python install --no-bin 3.12.13 --offline 2>/dev/null || "$FIRE_UV" python install --no-bin 3.12.13
     exec "$("$FIRE_UV" python find --managed-python 3.12.13)" -u -m fire_engine.desktop_start "$@"
 fi
 # A home folder with a letter outside English: macOS hands an app a HOME with that letter encoded twice, which names no
@@ -56,6 +56,23 @@ if [[ -f fire_engine/__init__.pyc && ! -f fire_engine/__init__.py ]]; then
     wait "$watch_pid" 2>/dev/null || true
     trap - TERM HUP INT
     set +m
+    # An update without the internet it needs: the last release that worked runs, on its environment, which is still
+    # whole, and the update is offered again. The shell does the same after three tries; here nobody waits for them.
+    if [[ "$result" == 75 ]]; then
+        payloads="$(dirname "$root")"
+        stamp="$(cat "$rt/.venv/.fire-bootstrap" 2>/dev/null || true)"
+        for link in last-good previous; do
+            back="$(readlink "$payloads/$link" 2>/dev/null || true)"
+            [[ -n "$back" && "$back" != */* && "$back" != "$(basename "$root")" && -x "$payloads/$back/engine/start" ]] || continue
+            [[ "$(readlink "$payloads/current")" == "$(basename "$root")" ]] || break
+            needs="$(sed -n 's/^version=//p' "$payloads/$back/engine/bootstrap" | head -n 1) $(cd "$payloads/$back/engine" && /usr/bin/shasum -a 256 requirements.lock)"
+            [[ "$stamp" == "$needs" ]] || continue
+            ln -s "$back" "$payloads/.back-$$" && /bin/mv -fh "$payloads/.back-$$" "$payloads/current" || break
+            echo "This update needs the internet; going on with $back." >&2
+            export FIRE_PAYLOAD_VERSION="$back"
+            exec "$payloads/$back/engine/start" "$@"
+        done
+    fi
     [[ "$result" == 0 ]] || exit 78
 fi
 # Apps key the end of setup on this exact line; the plain one after it, in the same write, is what the splash keeps.

@@ -14,13 +14,13 @@ Already use an AI that can run commands on your computer, like Claude Code, Code
 Set up Fire on this computer using https://www.elementarycomplexity.com/fire/install.md
 ```
 
-Or download it: [Mac](https://github.com/elcocoel/fire-releases/releases/latest/download/Fire.dmg) · [Windows](https://github.com/elcocoel/fire-releases/releases/latest/download/Fire-Setup.exe) · [Linux](https://github.com/elcocoel/fire-releases/releases/latest/download/Fire.AppImage) · [Linux on ARM](https://github.com/elcocoel/fire-releases/releases/latest/download/Fire-arm64.AppImage)
+Or download Fire and open it: [Mac](https://github.com/elcocoel/fire-releases/releases/latest/download/Fire.dmg) (Apple silicon, macOS 15.4 or later), [Windows](https://github.com/elcocoel/fire-releases/releases/latest/download/Fire-Setup.exe) (x64), Linux: [Ubuntu or Debian](https://github.com/elcocoel/fire-releases/releases/latest/download/Fire.deb) ([ARM](https://github.com/elcocoel/fire-releases/releases/latest/download/Fire-arm64.deb)), [Fedora](https://github.com/elcocoel/fire-releases/releases/latest/download/Fire.rpm) ([ARM](https://github.com/elcocoel/fire-releases/releases/latest/download/Fire-arm64.rpm)), [others](https://github.com/elcocoel/fire-releases/releases/latest/download/Fire.AppImage) ([ARM](https://github.com/elcocoel/fire-releases/releases/latest/download/Fire-arm64.AppImage)).
 
-It's free. There's no account and no tracking, and it runs on the agent apps and plans you already have. The Mac app needs Apple silicon. On Windows you'll see a warning, because the installer isn't signed yet.
+It's free. There's no account and no tracking, and it runs on the agent apps and plans you already have. The Mac app needs Apple silicon, macOS 15.4 or later. On Windows you'll see a warning, because the installer isn't signed yet.
 
 ### On Linux
 
-The download runs as it is. To have Fire in your app list too, with its icon, paste this instead. The menu entry and the icons come out of the AppImage itself. It writes to `~/Applications` and `~/.local/share`, unpacks in a temporary folder that it deletes, and you can run it again:
+The AppImage runs as it is. To have Fire in your app list too, with its icon, paste this instead. The menu entry and the icons come out of the AppImage itself. It writes to `~/Applications` and `~/.local/share`, unpacks in a temporary folder that it deletes, and you can run it again:
 
 ```sh
 [ "$(uname -m)" = aarch64 ] && f=Fire-arm64.AppImage || f=Fire.AppImage
@@ -40,13 +40,23 @@ cd && rm -r "$d" &&
 (setsid ~/Applications/Fire.AppImage >/dev/null 2>&1 &)
 ```
 
-To remove Fire, right-click your app's logo in it and choose Disconnect, quit Fire, then paste this:
+### Remove
+
+In Fire, right-click your app's logo and choose Disconnect. Quit Fire, remove the app and delete its files:
+
+- Mac: `~/Library/Application Support/Fire` and `~/Library/Logs/Fire`
+- Windows: `%LOCALAPPDATA%\Fire`
+- Linux: `~/.local/share/Fire`, `~/.local/state/Fire` and `~/.cache/Fire`
+
+On Linux, this removes the AppImage, its entry and its icon, once Fire is closed:
 
 ```sh
 rm -f ~/Applications/Fire.AppImage ~/.local/share/applications/com.elementarycomplexity.fire.desktop ~/.local/share/icons/hicolor/*/apps/fire-desktop.png
 ```
 
-Its own files stay in `~/.local/share/Fire`, `~/.local/state/Fire` and `~/.cache/Fire` until you delete them.
+If you installed the Ubuntu or Debian package: `sudo apt remove fire-desktop`. The Fedora package: `sudo dnf remove fire-desktop`.
+
+The `Fire` folder in your home may hold your agents' work. Look before you delete it.
 
 ## What changes
 

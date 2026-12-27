@@ -336,6 +336,13 @@ def pytest_sessionfinish(session, exitstatus):
     shutil.rmtree(os.environ["FIRE_STATE"], ignore_errors=True)
 
 
+def pytest_terminal_summary(terminalreporter):
+    """A check over every connected app (every_connection.py) also says which apps it did not play."""
+    checked = sys.modules.get("every_connection")
+    if said := checked and checked.left_out():
+        terminalreporter.write_line(said)
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     """A model file that a clean checkout doesn't have (engine/models is never committed) skips the test that needs it

@@ -76,7 +76,8 @@ module.exports = {
     // Electron's prebuilt ELFs share build-ids with every app on the same Electron, so rpmbuild's /usr/lib/.build-id
     // links would conflict with theirs on install (Orca's rpm does the same). The sandbox helper's setuid mode is the
     // package's own, so `rpm -V` stays clean. The package owns its folders too, so an erase leaves no empty /opt/Fire.
+    // The header's Build Host is "fire": rpmbuild would write the build computer's own name, which can hold a person's.
     fpm:['--rpm-tag','Requires(post): /usr/sbin/update-alternatives','--rpm-tag','Requires(postun): /usr/sbin/update-alternatives',
-      '--rpm-rpmbuild-define=_build_id_links none','--rpm-auto-add-directories',
+      '--rpm-rpmbuild-define=_build_id_links none','--rpm-rpmbuild-define=_buildhost fire','--rpm-auto-add-directories',
       ...hicolor.flatMap(dir => ['--rpm-auto-add-exclude-directories', dir]),'--rpm-attr=4755,root,root:/opt/Fire/chrome-sandbox']},
 };

@@ -4,7 +4,6 @@ from __future__ import annotations
 import asyncio
 import base64
 import contextlib
-import hashlib
 import json
 import logging
 import os
@@ -21,25 +20,28 @@ from pathlib import Path
 import yaml
 
 from connections.codex.native import RPC
+from connections.pi.pi_rpc import PiRpc
 from fire_engine.boxes.said import about, clean
 from fire_engine import desktop_platform as desktop
 from fire_engine.cli_launch import launch
 from fire_engine.connected_updates import PROGRAM_APPS, update_environment
 from fire_engine.fire_folder import fire_folder
-from fire_engine import acp_agents, acp_dialect, platform_data, worker_process
+from fire_engine import acp_agents, acp_dialect, platform_data, release_app, worker_process
 from fire_engine.acp_client import AGENTS as ACP_AGENTS, AcpClient, AcpClosed, AcpError
-from fire_engine.connections import AVAILABLE, claude_roots, program_env, rescan
+from fire_engine.connections import AVAILABLE, claude_roots, find_programs, program_env, rescan
 from fire_engine.homes import said
 from fire_engine.homes.said import blocker
 from fire_engine.orca_rpc import OrcaUnavailable
 
 log = logging.getLogger(__name__)
 
-NAMES = {"orca": "Orca", "codex": "Codex", "claude-code": "Claude Code", **ACP_AGENTS}
-AGENTS = {"orca": "orca", "codex": "codex", "claude-code": "claude", **{key: key for key in ACP_AGENTS}}
+NAMES = {"orca": "Orca", "codex": "Codex", "claude-code": "Claude Code", **ACP_AGENTS, "pi": "Pi"}
+AGENTS = {"orca": "orca", "codex": "codex", "claude-code": "claude", **{key: key for key in ACP_AGENTS}, "pi": "pi"}
 # Vendor pages and the sign-in and install steps of every ACP agent come from its row in the table (agents.json).
 VENDOR_SETUP = {key: acp_agents.link(key, "setup") for key in ACP_AGENTS}
-VENDOR_ACCESS = {key: acp_agents.link(key, "access") for key in ACP_AGENTS}
+VENDOR_ACCESS = {**{key: acp_agents.link(key, "access") for key in ACP_AGENTS}, "pi": "https://pi.dev/docs/latest/providers"}
+#: What the person does in the app itself to sign in, where the ACP table doesn't say it: Pi has it on its own screen only.
+SIGN_IN = {"pi": {"login": {"args": []}, "reason": "Type /login in Pi and choose a provider."}}
 REASONS = {
     "finish-hermes": "Finish setting up Hermes to connect it here.",
     "enable-hermes-acp": "Add the Hermes component that lets Fire connect.",
@@ -58,6 +60,11 @@ REASONS = {
 }
 
 
+def sign_in(key):
+    """An app's own sign-in: its row in the ACP table, or ``SIGN_IN``."""
+    return acp_agents.sign_in(key) if key in ACP_AGENTS else SIGN_IN.get(key, {})
+
+
 #: The reasons above that say what went wrong, as setup's tile has them.
 SHORT = {"access": said.SHORT["access"], "quota": said.SHORT["quota"], "retry": said.SHORT["silent"]}
 
@@ -71,7 +78,7 @@ def with_program(details, program):
 
 def own_words(key, action, what):
     """An app's own name for its sign-in (``step``) and what it asks (``reason``), where it has a setup instead (Goose)."""
-    return acp_agents.sign_in(key).get(what) if action == "sign-in" and key in ACP_AGENTS else None
+    return sign_in(key).get(what) if action == "sign-in" else None
 
 
 #: How long Codex may take to start. The first start after an install or an update puts every old chat in Codex's index
@@ -84,9 +91,10 @@ CODEX_ACCOUNT_S = 30
 STEPS = {"missing": "install", "start": "retry", "silent": "retry", "error": "retry"}
 
 #: Page two's other apps: the apps with a built-in bridge that aren't on this machine, each installed
-#: by its vendor's own per-user installer (no admin password) once the user selects it and presses Continue, then
+#: by its vendor's own per-user installer or release (no admin password) once the user selects it and presses Continue, then
 #: connected like a found app. What each platform installs, and whether setup offers it there, is data
-#: (``platform_data.json``, installers): a vendor's script, or Orca's desktop installer, which opens for the user. ``mb``
+#: (``platform_data.json``, installers): a vendor's script, a program from the vendor's release (``release_app.py``), or
+#: Orca's desktop installer, which opens for the user. ``mb``
 #: is the space an app takes once installed, where it was measured (on a Mac, arm64, in a scratch home).
 DOWNLOADS = tuple(platform_data.data()["installers"]["apps"])
 
@@ -98,7 +106,7 @@ def _app_cell(key, system=None, machine=None):
     try:
         app = platform_data.data()["installers"]["apps"][key]
         cell = platform_data.cell(("installers", "apps", key, "platforms"), platform_data.here())
-        if cell.get("kind") == "desktop":
+        if cell.get("kind") in ("desktop", "release"):
             chip = desktop.machine_key(system, machine)
             cell = app["platforms"].get(chip) or app.get("source", {}).get(chip)
             if cell is None or set(cell) == {"reason"}:
@@ -258,6 +266,12 @@ async def account(home_id, program, env=None):
         finally:
             await client.close()
 
+    if home_id == "pi":
+        # Pi lists the models of the providers someone is signed in to: none is nobody. No chat is kept, nothing is sent.
+        async with PiRpc.open(program, str(fire_folder()), "--no-session",
+                              env={**os.environ, **program_env(program), **(env or {})}) as pi:
+            return (None if (await pi.call("get_available_models"))["models"] else "sign-in"), None
+
     rpc = RPC()
     try:
         await rpc.start(program, quiet=True, env={**os.environ, **program_env(program), **(env or {})}, wait=CODEX_START_S)
@@ -289,35 +303,22 @@ def _fetch_orca():
     # The release's own list of its files, as Orca's updater reads it. GitHub's API says the same, but answers an internet
     # address only 60 times an hour, and an office or a VPN shares one address.
     index = f"{ORCA_RELEASES}/latest/download/{_app_cell('orca')['index']}"
-    with urllib.request.urlopen(index, timeout=12) as response:
+    with urllib.request.urlopen(index, timeout=12, context=desktop.download_tls_context()) as response:
         release = yaml.safe_load(response.read(1_000_000))
     asset = next((a for a in release["files"] if re.fullmatch(pattern, a["url"])), None)
     if not asset or not re.fullmatch("[A-Za-z0-9+/]{86}==", asset.get("sha512") or ""):
         raise RuntimeError("The installer could not be verified.")
     if not re.fullmatch(r"[0-9]+(\.[0-9]+)+[0-9A-Za-z.-]*", str(release["version"])):
         raise RuntimeError("Unexpected installer location.")
-    url = f"{ORCA_RELEASES}/download/v{release['version']}/{asset['url']}"
     folder = desktop.app_data("Fire") / "installers"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     target = folder / asset["url"]
-    digest = hashlib.sha512()
-    deadline = time.monotonic() + 220
-    with tempfile.NamedTemporaryFile(dir=folder, delete=False) as output:
-        partial = Path(output.name)
-    try:
-        with urllib.request.urlopen(url, timeout=15) as response, partial.open("wb") as output:
-            while chunk := response.read(1024 * 1024):
-                if output.tell() + len(chunk) > asset["size"] or time.monotonic() > deadline:
-                    raise RuntimeError("The installer download stopped.")
-                digest.update(chunk)
-                output.write(chunk)
-        if base64.b64encode(digest.digest()).decode() != asset["sha512"]:
-            raise RuntimeError("The installer could not be verified.")
+    with release_app.fetched({"browser_download_url": f"{ORCA_RELEASES}/download/v{release['version']}/{asset['url']}",
+                              "size": asset["size"], "digest": "sha512:" + base64.b64decode(asset["sha512"]).hex()},
+                             folder) as partial:
         partial.chmod(0o700)
         os.replace(partial, target)
-        return target
-    finally:
-        partial.unlink(missing_ok=True)
+    return target
 
 
 async def install_orca():
@@ -371,8 +372,24 @@ def _script(home_id):
 
 def installs_here(key):
     """Can setup install this app on this system: Orca's desktop installer comes from its release for this system
-    (``_orca_asset``); a CLI needs its vendor's script here (``_script``)."""
-    return _app_cell(key) is not None if key == "orca" else _script(key) is not None
+    (``_orca_asset``); a CLI needs its vendor's script here (``_script``) or its release's program (``release``)."""
+    cell = _app_cell(key)
+    return cell is not None if key == "orca" else _script(key) is not None or (cell or {}).get("kind") == "release"
+
+
+async def _needs(cell):
+    """What a vendor's installer needs on the machine first (``needs``: a program and its oldest version that will do):
+    the environment that has it, or the words that say it is missing. Pi's installer adds Node.js only after a question
+    in a terminal, so without one it stops."""
+    if not (needs := cell.get("needs")):
+        return {}
+    for found in await asyncio.to_thread(find_programs, needs["program"]):
+        env = program_env(found)
+        with contextlib.suppress(OSError, TimeoutError):
+            _, out, _ = await command(found, "--version", env=env)
+            if [int(n) for n in re.findall(r"\d+", out)[:3]] >= [int(n) for n in needs["version"].split(".")]:
+                return env
+    raise RuntimeError(needs["reason"])
 
 
 # The system's own software manager for an install it placed: WinGet's on Windows, GNOME Software for /usr/bin on Linux.
@@ -395,7 +412,13 @@ def _gnome_software_update(path, name):
 async def vendor_install(home_id, existing=None):
     """Use the current install owner for updates. Fresh CLIs use the vendor's per-user installer."""
     name = AGENTS[home_id]
-    if existing:
+    cell = _app_cell(home_id) or {}
+    if not existing and cell.get("kind") == "release":
+        await asyncio.to_thread(release_app.install, cell)
+        return
+    if existing and home_id == "pi":
+        code, out, err = await command(existing, "update", timeout=240)  # Pi knows how it was installed
+    elif existing:
         app = await asyncio.to_thread(desktop.registered_app, name)
         path = Path(existing).resolve()
         managed_code = name == "claude" and any(path.is_relative_to(root / "claude-code") for root in claude_roots())
@@ -423,12 +446,13 @@ async def vendor_install(home_id, existing=None):
         if not found:
             raise RuntimeError("This app has no installer here.")
         url, how = found
+        needed = await _needs(cell)
         with tempfile.TemporaryDirectory() as folder:
             script = Path(folder) / ("install." + how["suffix"])
             def download():
                 # A plain client name: claude.ai and chatgpt.com refuse Python's default one (403).
                 request = urllib.request.Request(url, headers={"User-Agent": "Fire"})
-                with urllib.request.urlopen(request, timeout=20) as response:
+                with urllib.request.urlopen(request, timeout=20, context=desktop.download_tls_context()) as response:
                     content = response.read(4_000_001)
                     if len(content) > 4_000_000 or not content:
                         raise RuntimeError("The installer download was incomplete.")
@@ -444,7 +468,8 @@ async def vendor_install(home_id, existing=None):
                 else:
                     args.append(str(script) if word == "{script}" else word)
             # NON_INTERACTIVE keeps Codex's installer from asking to start the CLI.
-            code, out, err = await command(*args, timeout=240, env={"NON_INTERACTIVE": "1"}, detached=True)
+            code, out, err = await command(*args, *cell.get("args", ()), timeout=cell.get("seconds", 240),
+                                           env={**needed, "NON_INTERACTIVE": "1"}, detached=True)
     if code:
         log.warning("%s: its installer ended with %s: %s", home_id, code, (err or out).strip()[-600:])
         raise RuntimeError("The installer didn’t finish.")
@@ -588,10 +613,10 @@ class ConnectionSetup:
             name = NAMES[key]
             if key == "orca":
                 self._set(key, "installing", "Finish installing Orca to connect it here.")
-                self._job(key, install_orca(), failure="retry-install")
+                self._job(key, self._settled(key, install_orca()), failure="retry-install")
             else:
                 self._set(key, "installing", "Installing.")
-                self._job(key, vendor_install(key), failure="retry-install")
+                self._job(key, self._settled(key, vendor_install(key)), failure="retry-install")
         return 200, {"ok": True, "id": key, "name": name}
 
     def rows(self, rows):
@@ -705,6 +730,11 @@ class ConnectionSetup:
                 self._schedule()
         self.jobs[key] = asyncio.create_task(run())
         self._schedule()
+
+    async def _settled(self, key, installer):
+        """An installer, to its end. ``tick`` waits two minutes for the app to show up: from here, not from the press."""
+        await installer
+        self.started_at[key] = time.monotonic()
 
     def tick(self):
         for key, (action, _) in list(self.pending.items()):
@@ -892,13 +922,13 @@ class ConnectionSetup:
         elif action in ("install", "update"):
             if key == "orca":
                 self._set(key, "installing", "Finish installing Orca to connect it here.")
-                self._job(key, install_orca())
+                self._job(key, self._settled(key, install_orca()))
             elif key in ACP_AGENTS:
                 existing = self._program(key) if action == "update" else None
                 installer = acp_agents.row(key).get("installer")  # only agents whose row offers an installer
                 if installer and not existing:
                     self._set(key, "installing", f"Waiting for the {NAMES[key]} installer.")
-                    self._job(key, vendor_install(key))
+                    self._job(key, self._settled(key, vendor_install(key)))
                 elif installer and existing:
                     async def update_agent():
                         code, _, _ = await command(existing, *installer["update"], timeout=240, env=self._profile_env(key))
@@ -907,14 +937,14 @@ class ConnectionSetup:
                         rescan()
                         await self.resume(key)
                     self._set(key, "updating", f"Waiting for {NAMES[key]} to update.")
-                    self._job(key, update_agent())
+                    self._job(key, self._settled(key, update_agent()))
                 else:
                     await open_url(VENDOR_SETUP[key])
                     self._set(key, "installing" if action == "install" else "updating", "Finish this step with the app.")
             else:
                 existing = self._program(key) if action == "update" else None
                 self._set(key, "updating" if existing else "installing", "Waiting for the installer.")
-                self._job(key, vendor_install(key, existing))
+                self._job(key, self._settled(key, vendor_install(key, existing)))
         elif action in ("access", "quota"):
             result["url"] = VENDOR_ACCESS.get(key) or ("https://claude.ai/settings/usage" if key == "claude-code"
                                                           else "https://chatgpt.com/codex/settings/usage")
@@ -923,6 +953,13 @@ class ConnectionSetup:
             program = self._program(key)
             if not program:
                 self._set(key, "install")
+                return 200, result
+            if key == "pi":  # its sign-in is a command on its own screen
+                try:
+                    await open_vendor_terminal([program], self._profile_env(key), app=key)
+                except OSError:
+                    await open_url(VENDOR_ACCESS[key])
+                self._set(key, "sign-in")
                 return 200, result
             login = acp_agents.sign_in(key).get("login") if key in ACP_AGENTS else None
             if key in ACP_AGENTS and (login is None or login["how"] != "background"):

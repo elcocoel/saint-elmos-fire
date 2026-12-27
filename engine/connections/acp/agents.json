@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "about": "One row per agent app that Fire's shared ACP bridge can run (engine/fire_engine/acp_agents.py reads this file). Fields: id, name; programs = executable names to look for (found like any CLI: login-shell PATH, version managers, npm prefixes, WinGet); notA (optional) = words inside another vendor's program of the same name: a program that holds them is passed over; launch = the arguments after the program that start ACP over stdio; programEnv = the recipe variable that carries the chosen program to the bridge; app = the id desktop_platform.registered_app knows (or null); bundles = Mac app names that suggest the agent; find = further places to look, in order (kinds: folders, sidecar = a file inside the desktop app's resources folder, stamp); signIn.probe = 'session': no account command exists, so a new session is opened and closed (a signed-out agent refuses it; no model is called); signIn.probeEnv = variables for that check only; signIn.probeWhen = the check only runs while this setting of the app's own (home: the variable that moves its folder; null: not set) is one of these, because with another way to sign in the app opens the browser instead of refusing; signIn.check = a command that reports the account without sending a message (exitMeansSignedOut: a failing exit also means 'sign in'; skipEnv: variables that make the check unnecessary); signIn.asks = a method of the app's own that says what it is set up with (needs: what must be in its answer; one that hasn't the method is taken as set up); signIn.step and signIn.reason = the button's and the line's words, for an app with a setup of its own instead of a sign-in; signIn.login = the vendor's own sign-in (how: app-or-terminal opens the desktop app, else a terminal; background runs it and waits; terminal opens a terminal); links = vendor pages; installer = per-user installer we may offer (null: none offered); source = what the launch and sign-in entries come from; modelDefault = 'app' when the app itself must hold the default model, because it saves any model set on a session (or passed at launch) as its own default: Fire then offers no default pin and applies none (modelDefaultWhy says what the app does; git history); verified = true only after engine/tests/live/test_acp_live.py passed end to end against the real program (found, signed in, new chat, a streamed reply, a second turn, a second chat, a model switch when offered, stop mid-reply, an engine restart with the chats kept); a row that isn't verified stays in this table, and no list the user sees shows it; checked = what that run (or an earlier look) found, in words; groups (optional) = an app that keeps several agents of its own (Hermes' profiles): the command that lists them, how to read it, the launch arguments for one ({id}), each shown as a workspace; dialect (optional) = where the app's ACP differs from the others', read by engine/fire_engine/acp_dialect.py, which says what each name means. A snapshot of the ACP registry (cdn.agentclientprotocol.com/registry/v1/latest/registry.json) maps onto this shape: its npx/binary 'args' are 'launch', its package/cmd names are 'programs'.",
+  "about": "One row per agent app that Fire's shared ACP bridge can run (engine/fire_engine/acp_agents.py reads this file). What each field and each word of a dialect means is in packages/saint-elmo-contract/world/schema/acp-agents.schema.json.",
   "agents": [
     {
       "id": "hermes",
@@ -24,6 +24,7 @@
          "stamps": ["../install-stamp.json", "install-stamp.json", "repo/install-stamp.json", "hermes-agent/install-stamp.json"],
          "path": ["runtime", "commands", "hermes"], "fallbacks": ["bin/hermes", "bin/hermes.exe", "bin/hermes.cmd"]}
       ],
+      "keyFolders": ["~/.hermes", "%HERMES_HOME%", {"path": "%LOCALAPPDATA%/hermes", "os": "win32"}],
       "signIn": {"check": null, "login": {"args": ["acp", "--setup"], "how": "app-or-terminal"}},
       "links": {"setup": "https://hermes-agent.nousresearch.com/docs/getting-started/installation",
                 "access": "https://hermes-agent.nousresearch.com/docs/user-guide/providers"},
@@ -36,6 +37,7 @@
       "id": "cursor",
       "name": "Cursor Agent",
       "shortName": "Cursor",
+      "bridge": "cursor",
       "dialect": {"titleTidy": [["\\A`(.*)`\\Z", "\\1"]],
                   "failedReply": "Error: [A-Z]\\w*Error: \\[", "folderTrust": {
         "refusal": "Workspace Trust Required", "launch": ["--trust", "acp"],
@@ -54,6 +56,7 @@
           {"path": "~/.local/share/cursor-agent"},
           {"path": "~/.local/bin", "resolvesInside": "~/.local/share/cursor-agent"}]}
       ],
+      "keyFolders": [{"path": "~/.cursor", "open": ["worktrees"]}, "~/.config/cursor", "%CURSOR_CONFIG_DIR%", {"path": "%CURSOR_DATA_DIR%", "open": ["worktrees"]}, "%XDG_CONFIG_HOME%/cursor", {"path": "%APPDATA%/Cursor", "os": "win32"}, {"path": "~/Library/Application Support/Cursor", "os": "darwin"}],
       "signIn": {"check": {"args": ["status"], "skipEnv": ["CURSOR_API_KEY", "CURSOR_AUTH_TOKEN"], "exitMeansSignedOut": true},
                  "login": {"args": ["login"], "how": "background"}},
       "links": {"setup": "https://cursor.com/docs/cli/installation", "access": "https://cursor.com/dashboard"},
@@ -77,6 +80,7 @@
       "find": [
         {"kind": "sidecar", "files": {"darwin": "opencode-cli", "win32": "opencode-cli.exe", "linux": "opencode-cli"}}
       ],
+      "keyFolders": ["~/.config/opencode", {"path": "~/.local/share/opencode", "open": ["worktree", "repos"]}, "~/.local/state/opencode", "%OPENCODE_CONFIG_DIR%", "%OPENCODE_DB%", "%OPENCODE_DB%-wal", "%XDG_CONFIG_HOME%/opencode", {"path": "%XDG_DATA_HOME%/opencode", "open": ["worktree", "repos"]}, "%XDG_STATE_HOME%/opencode"],
       "signIn": {"check": null, "login": {"args": ["auth", "login"], "how": "app-or-terminal"}},
       "links": {"setup": "https://opencode.ai/download", "access": "https://opencode.ai/docs/cli/providers/"},
       "installer": null,
@@ -95,6 +99,7 @@
       "app": null,
       "bundles": [],
       "find": [],
+      "keyFolders": ["~/.copilot", "%COPILOT_HOME%"],
       "signIn": {"check": null, "probe": "session", "login": {"args": ["login"], "how": "terminal"}},
       "links": {"setup": "https://github.com/github/copilot-cli", "access": "https://github.com/features/copilot/plans"},
       "installer": null,
@@ -113,6 +118,7 @@
       "app": null,
       "bundles": [],
       "find": [],
+      "keyFolders": ["~/.gemini", "%GEMINI_CLI_HOME%/.gemini"],
       "signIn": {"check": null, "probe": "session", "probeEnv": {"NO_BROWSER": "true"},
                  "probeWhen": {"home": "GEMINI_CLI_HOME", "file": ".gemini/settings.json", "at": ["security", "auth", "selectedType"], "is": [null, "gemini-api-key"]},
                  "login": {"args": [], "how": "terminal"}},
@@ -150,6 +156,7 @@
         {"kind": "folders", "names": ["goose", "goose.exe"], "folders": [{"path": "~/.local/bin"}, {"path": "~/goose", "os": "win32"}]},
         {"kind": "sidecar", "files": {"darwin": "bin/goose", "win32": "bin/goose.exe", "linux": "bin/goose"}}
       ],
+      "keyFolders": ["~/.config/goose", "~/.local/share/goose", "~/.local/state/goose", "%GOOSE_PATH_ROOT%/config", "%GOOSE_PATH_ROOT%/data", "%GOOSE_PATH_ROOT%/state", "%XDG_CONFIG_HOME%/goose", "%XDG_DATA_HOME%/goose", "%XDG_STATE_HOME%/goose", {"path": "%APPDATA%/Block/goose", "os": "win32"}, {"path": "%APPDATA%/Goose", "os": "win32"}, {"path": "~/Library/Application Support/Goose", "os": "darwin"}, {"path": "~/.config/Goose", "os": "linux"}],
       "signIn": {"check": null, "asks": {"method": "_goose/unstable/defaults/read", "needs": ["providerId", "modelId"]},
                  "step": "Set up", "reason": "Choose a provider in Goose.",
                  "login": {"args": ["configure"], "how": "app-or-terminal"}},

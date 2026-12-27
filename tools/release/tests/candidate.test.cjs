@@ -53,14 +53,19 @@ function run(cwd, ...a) {
   return {code: r.status, out: r.stdout + r.stderr};
 }
 
+// The Linux packages: [the name that never changes, the numbered twin, target].
+const packageNames = v => [['Fire.deb', `fire-desktop_${v}_amd64.deb`, 'linux-x64'], ['Fire.rpm', `fire-desktop-${v}-1.x86_64.rpm`, 'linux-x64'],
+  ['Fire-arm64.deb', `fire-desktop_${v}_arm64.deb`, 'linux-arm64'], ['Fire-arm64.rpm', `fire-desktop-${v}-1.aarch64.rpm`, 'linux-arm64']];
+
 // A repository whose commit carries the release configuration, the keys, the gate and its guards.
-function makeRepo(root, {guardExit = 0, shell = ['0.1.2', '3'], extraCommits = 6} = {}) {
+function makeRepo(root, {guardExit = 0, shell = ['0.1.2', '3'], extraCommits = 6, edit} = {}) {
   const r = path.join(root, 'repo');
   const w = (f, s) => { fs.mkdirSync(path.dirname(path.join(r, f)), {recursive: true}); fs.writeFileSync(path.join(r, f), s); };
   w('apps/mac/Release.xcconfig', `FIRE_RELEASE_REPO = ${REPO}\nFIRE_MINIMUM_SHELL = 0.1\n` +
     `FIRE_PAYLOAD_KEY = ${rawPub}\nFIRE_BACKUP_KEY = ${backup}\n`);
   w('apps/desktop/payload.cjs', `const keys = [\n  '${rawPub}',\n  '${backup}',\n].map(x => x);\n`);
   w('apps/mac/project.yml', `settings:\n  CURRENT_PROJECT_VERSION: ${shell[1]}\n  MARKETING_VERSION: ${shell[0]}\n`);
+  w('apps/desktop/package.json', '{"version": "0.2.9"}\n'); w('apps/desktop/main.cjs', '// the app\n');
   w('tools/release/candidate.cjs', fs.readFileSync(path.join(here, 'candidate.cjs')));
   w('tools/release/guards.json', fs.readFileSync(path.join(here, 'guards.json')));
   w('tools/release/check_platform_data.py', `import sys\nprint("platform data ok" if ${guardExit} == 0 else "platform data: win-x64 lacks chatterbox")\nsys.exit(${guardExit})\n`);
@@ -68,8 +73,10 @@ function makeRepo(root, {guardExit = 0, shell = ['0.1.2', '3'], extraCommits = 6
   sh(root, 'git', 'init', '-q', r);
   for (const [k, v] of [['user.email', 'fixture@example.test'], ['user.name', 'fixture'], ['commit.gpgsign', 'false']]) sh(r, 'git', 'config', k, v);
   sh(r, 'git', 'add', '-A'); sh(r, 'git', 'commit', '-qm', 'release tools');
+  const first = sh(r, 'git', 'rev-parse', 'HEAD');
   for (let i = 0; i < extraCommits; i++) sh(r, 'git', 'commit', '-q', '--allow-empty', '-m', `change ${i}`);
-  return {dir: r, commit: sh(r, 'git', 'rev-parse', 'HEAD'), sequence: Number(sh(r, 'git', 'rev-list', '--count', 'HEAD'))};
+  if (edit) { edit(w); sh(r, 'git', 'add', '-A'); sh(r, 'git', 'commit', '-qm', 'the change'); }
+  return {dir: r, first, commit: sh(r, 'git', 'rev-parse', 'HEAD'), sequence: Number(sh(r, 'git', 'rev-list', '--count', 'HEAD'))};
 }
 
 // A signed payload in the formats sign-payload.sh / sign-payload.py write.
@@ -92,7 +99,7 @@ function fixture(opts = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'candidate-test-'));
   roots.push(root);
   const repo = makeRepo(root, opts);
-  const old = 'a'.repeat(40), seedV = 'b'.repeat(40);
+  const old = opts.previousCommit || repo.first, seedV = 'b'.repeat(40);
   // Previous public release: four active payloads, an older Mac payload (the DMG's seed), installers, site names.
   const prev = path.join(root, 'previous');
   payload(prev, 'mac-arm64', seedV, 2, opts.seedKey ? {key: opts.seedKey} : {});
@@ -106,6 +113,7 @@ function fixture(opts = {}) {
   fs.copyFileSync(path.join(prev, 'Fire.dmg'), path.join(prev, 'Fire-0.1.2.dmg')); asset('Fire-0.1.2-3.zip', 'zip');
   if (opts.embeddedSeed) fs.rmSync(path.join(prev, aname('mac-arm64', seedV)));   // the seed ships only inside the DMG
   asset('Fire-Setup-x64.exe', 'old exe'); asset('Fire-Setup.exe', 'old exe');
+  for (const [name, twin] of packageNames('0.2.9')) { asset(name, `old ${name}`); asset(twin, `old ${name}`); }
   asset('Fire.AppImage', 'old x64'); asset('Fire-arm64.AppImage', 'old arm64');
   const digests = path.join(root, 'public-digests.json');
   fs.writeFileSync(digests, JSON.stringify({tagName: 'v0.1.90', assets: fs.readdirSync(prev).map(n => ({name: n, digest: 'sha256:' + sha(fs.readFileSync(path.join(prev, n)))}))}));
@@ -128,6 +136,12 @@ function fixture(opts = {}) {
     iprov.targets[t] = {installer: built[t], sha256: sha(fs.readFileSync(path.join(inst, built[t]))),
       identity: {appId: 'com.elementarycomplexity.fire', productName: t === 'win-x64' ? 'Fire' : 'Fire', installFolder: 'fire-desktop', executableName: 'Fire'},
       seed: {manifest: mname(t), manifestSha256: prov.targets[t].manifestSha256, archive: prov.targets[t].archive, archiveSha256: prov.targets[t].archiveSha256}};
+  }
+  const version = JSON.parse(fs.readFileSync(path.join(repo.dir, 'apps/desktop/package.json'), 'utf8')).version;
+  for (const [name, twin, t] of packageNames(version)) {
+    const file = `${t}/${twin}`, kind = path.extname(twin).slice(1);
+    fs.writeFileSync(path.join(inst, file), `new ${name}`);
+    (iprov.targets[t].packages ||= {})[kind] = {file, sha256: sha(`new ${name}`)};
   }
   fs.writeFileSync(path.join(inst, 'provenance.json'), JSON.stringify(iprov));
   const guardsDir = path.join(root, 'guards');
@@ -184,7 +198,9 @@ test('clean fixture: approved, upload assembled, publish command generated, serv
   assert.equal(plan.sequence, ctx.repo.sequence);
   const prevNames = fs.readdirSync(ctx.prev);
   const byKind = k => plan.assets.filter(a => a.kind === k).map(a => a.name).sort();
-  assert.deepEqual(byKind('replaced'), ['Fire-Setup-x64.exe', 'Fire-Setup.exe', 'Fire-arm64.AppImage', 'Fire.AppImage']);
+  assert.deepEqual(byKind('replaced'), ['Fire-Setup-x64.exe', 'Fire-Setup.exe', 'Fire-arm64.AppImage', 'Fire.AppImage',
+    ...packageNames('0.2.9').flatMap(([name, twin]) => [name, twin])].sort());
+  for (const [name, twin] of packageNames('0.2.9')) for (const n of [name, twin]) assert.equal(plan.assets.find(a => a.name === n).sha256, sha(`new ${name}`), n);
   for (const t of TARGETS) assert.equal(plan.assets.find(a => a.name === mname(t)).kind, 'kept');
   assert.deepEqual(byKind('added'), TARGETS.flatMap(t => [aname(t, ctx.repo.commit), 'fire-' + mname(t)]).sort());
   assert.equal(plan.assets.length, prevNames.length + 8);
@@ -244,6 +260,85 @@ test('clean fixture: approved, upload assembled, publish command generated, serv
   const kept = plan.assets.find(a => a.kind === 'kept').name;
   fs.rmSync(path.join(upload, kept)); fs.writeFileSync(path.join(upload, kept), 'changed');
   assert.equal(run(ctx.repo.dir, 'check', '--plan', path.join(ctx.out, 'release.json')).code, 1);
+});
+
+// A finished upload folder from another script: every site name, every twin.
+function uploadFolder(repo, version) {
+  const dir = path.join(path.dirname(repo.dir), `upload-${version}`); fs.mkdirSync(dir);
+  const put = (n, s) => fs.writeFileSync(path.join(dir, n), s);
+  for (const n of require(path.join(here, 'candidate.cjs')).SITE_NAMES) put(n, n);
+  put('Fire-Setup-x64.exe', 'exe'); put('Fire-Setup.exe', 'exe');
+  for (const [name, twin] of packageNames(version)) put(twin, name);
+  return dir;
+}
+function repoOnly(edit) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'candidate-test-')); roots.push(root);
+  return makeRepo(root, {extraCommits: 1, edit});
+}
+
+test('upload: a finished folder passes, and each missing or different public name is one line', () => {
+  const repo = repoOnly(), dir = uploadFolder(repo, '0.2.9');
+  const upload = (...a) => run(repo.dir, 'upload', '--dir', dir, '--commit', repo.commit, '--previous-commit', repo.first, ...a);
+  let r = upload();
+  assert.equal(r.code, 0, r.out);
+  fs.rmSync(path.join(dir, 'Fire-arm64.deb')); fs.rmSync(path.join(dir, 'fire-desktop-0.2.9-1.x86_64.rpm'));
+  fs.writeFileSync(path.join(dir, 'Fire-arm64.rpm'), 'another build');
+  r = upload();
+  assert.equal(r.code, 1);
+  assert.deepEqual(r.out.trim().split('\n'), [
+    'FAIL: upload lacks the site file Fire-arm64.deb',
+    'FAIL: upload lacks fire-desktop-0.2.9-1.x86_64.rpm, the numbered twin of Fire.rpm',
+    'FAIL: Fire-arm64.rpm and fire-desktop-0.2.9-1.aarch64.rpm differ: they are one file under two names']);
+  r = run(repo.dir, 'upload', '--dir', dir, '--commit', repo.commit, '--previous-commit', repo.commit);
+  assert.equal(r.code, 1); assert.match(r.out, /is the release's own commit/);
+  r = run(repo.dir, 'upload', '--dir', dir, '--commit', repo.commit, '--previous-commit', 'c'.repeat(40));
+  assert.equal(r.code, 1); assert.match(r.out, /c{40} can't be read/);
+});
+
+test('a changed Windows or Linux app needs a new version; the payload, tests and docs do not', () => {
+  const upload = (edit, version = '0.2.9') => {
+    const repo = repoOnly(edit);
+    return run(repo.dir, 'upload', '--dir', uploadFolder(repo, version), '--commit', repo.commit, '--previous-commit', repo.first);
+  };
+  const pkg = v => `{"version": "${v}"}\n`;
+  for (const file of ['apps/desktop/main.cjs', 'apps/desktop/new.cjs', 'apps/desktop/packaging/linux/after-install.sh', 'apps/desktop/scripts/package.sh',
+    'apps/mac/Resources/fire-splash/index.html', 'THIRD-PARTY-NOTICES.md', 'engine/fire_engine/boxes/uv-desktop.json']) {
+    const r = upload(w => w(file, 'changed'));
+    assert.equal(r.code, 1, file);
+    assert.equal(r.out.trim(), `FAIL: the Windows and Linux app changed but its version 0.2.9 is not above the public 0.2.9 (apps/desktop/package.json): ${file}`);
+  }
+  let r = upload(w => { w('apps/desktop/main.cjs', 'changed'); w('apps/desktop/package.json', pkg('0.2.10')); }, '0.2.10');
+  assert.equal(r.code, 0, r.out);
+  r = upload(w => w('apps/desktop/package.json', pkg('0.2.8')), '0.2.8');
+  assert.equal(r.code, 1); assert.match(r.out, /0\.2\.8 is not above the public 0\.2\.9/);
+  r = upload(w => { for (const f of ['engine/fire_engine/x.py', 'apps/desktop/test/a.mts', 'apps/desktop/packaging/README.md', 'apps/desktop/scripts/target-payload.sh', 'apps/mac/project.yml']) w(f, 'changed'); });
+  assert.equal(r.code, 0, r.out);
+  // assemble makes the same comparison, from the public payload's own commit.
+  blocked(assemble(fixture({edit: w => w('apps/desktop/main.cjs', 'changed')})), /the Windows and Linux app changed but its version 0\.2\.9 is not above the public 0\.2\.9/);
+  blocked(assemble(fixture({previousCommit: 'a'.repeat(40)})), /the previous release's commit a{40} can't be read/);
+});
+
+test('the list of what the app is built from covers builder.cjs, and its package names are the builder\'s', () => {
+  const gate = require(path.join(here, 'candidate.cjs')), desktop = path.join(repoRoot, 'apps/desktop');
+  const load = flag => JSON.parse(execFileSync(process.execPath, ['-e', 'console.log(JSON.stringify(require(process.argv[1])))', path.join(desktop, 'builder.cjs'), flag],
+    {encoding: 'utf8', env: {PATH: process.env.PATH, FIRE_PACKAGE_INPUT: '/input'}}));
+  const counts = f => gate.DESKTOP_APP.some(p => f === p || f.startsWith(p + '/')) && !gate.NOT_THE_APP.test(f);
+  for (const flag of ['--win', '--linux']) {
+    const b = load(flag);
+    for (const f of b.files) assert(counts(`apps/desktop/${f}`), f);
+    const text = JSON.stringify(b);
+    for (const [, f] of text.matchAll(new RegExp(`${repoRoot}/([^"=]+)`, 'g'))) assert(counts(f), f);
+  }
+  const b = load('--linux');
+  for (const [t, arch] of [['linux-x64', {deb: 'amd64', rpm: 'x86_64'}], ['linux-arm64', {deb: 'arm64', rpm: 'aarch64'}]]) for (const k of ['deb', 'rpm']) {
+    assert.equal(gate.PACKAGES[t][k].built('1.2.3'), b[k].artifactName.replace('${name}', b[k].packageName).replace('${version}', '1.2.3').replace('${arch}', arch[k]).replace('${ext}', k));
+  }
+});
+
+test('assemble refuses a package its provenance does not name', () => {
+  const ctx = fixture();
+  fs.appendFileSync(path.join(ctx.inst, 'linux-x64/fire-desktop_0.2.9_amd64.deb'), 'x');
+  blocked(assemble(ctx), /linux-x64\/fire-desktop_0\.2\.9_amd64\.deb is not the deb in the installers' provenance/);
 });
 
 test('mixed hashes: one payload from another commit', () => {

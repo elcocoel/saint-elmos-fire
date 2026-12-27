@@ -34,7 +34,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from fire_engine import acp_agents, box_catalog, desktop_platform, first_run, language_addon
-from fire_engine.connection_setup import FINISHED_IN_APP, NAMES, REASONS, SIGNING_WINDOW, ConnectionSetup, signing_delay
+from fire_engine.connection_setup import FINISHED_IN_APP, NAMES, REASONS, SIGNING_WINDOW, ConnectionSetup, own_words, sign_in, signing_delay
 from fire_engine.connections import rescan
 
 logger = logging.getLogger(__name__)
@@ -246,7 +246,8 @@ class OutsideSetup:
             return {"state": "connected"}
         if action and action not in ("connect", "reconnect"):
             return {"state": "step", "action": action, "reason": reason, **({"details": row["details"]} if row.get("details") else {}),
-                    **({"command": self._sign_in(key)} if action == "sign-in" else {})}
+                    **({"command": self._sign_in(key), "how": own_words(key, action, "reason") or ""}
+                       if action == "sign-in" else {})}
         if row.get("state") in ("starting", "waiting", "reconnecting"):  # with why, while Fire tries again after a failure
             return {"state": "connecting", **({"reason": reason} if row.get("cause") else {})}
         if row.get("state") == "unreachable":
@@ -257,8 +258,8 @@ class OutsideSetup:
         """The app's own sign-in as a terminal line, for the person; the program by its path where its name won't do."""
         program = self.setup._program(key)
         login = {"codex": ["login"], "claude-code": ["auth", "login"]}.get(key)
-        if login is None and key in acp_agents.rows():
-            login = (acp_agents.sign_in(key).get("login") or {}).get("args")
+        if login is None:
+            login = (sign_in(key).get("login") or {}).get("args")
         if not program or login is None:
             return None
         name = Path(program).name

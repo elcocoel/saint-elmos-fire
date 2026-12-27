@@ -82,7 +82,6 @@ def _windows_places():
 
 
 def _which(name: str, *, login: bool = True) -> str | None:
-    home = Path.home()
     env = os.environ
     process_path = env.get("PATH", "")
     process_candidate = shutil.which(name, path=process_path)
@@ -98,6 +97,15 @@ def _which(name: str, *, login: bool = True) -> str | None:
             return found
     if process_candidate:
         return process_candidate
+    search = _search_path(name)
+    if found := shutil.which(name, path=search):
+        _shell_paths[found] = search
+    return found
+
+
+def _search_path(name):
+    """The engine's own PATH, then every folder programs are kept in on this system."""
+    home, env = Path.home(), os.environ
 
     def version(directory):
         return tuple(int(part) for part in re.findall(r"\d+", directory.parent.name))
@@ -109,21 +117,20 @@ def _which(name: str, *, login: bool = True) -> str | None:
             root = Path(value).expanduser()
             if root.is_absolute():
                 places.append(root if key in ("PNPM_HOME", "NVM_SYMLINK", "FNM_MULTISHELL_PATH") else root / "bin")
+    if name == "pi":  # Pi's own installer keeps it here when no folder of the user's own programs is on the PATH
+        places.append(Path(env.get("PI_CODING_AGENT_DIR") or home / ".pi/agent").expanduser() / "bin")
     if prefix := _npm_prefix(home, env):
         places.insert(0, desktop.for_system(mac=prefix / "bin", windows=prefix, linux=prefix / "bin"))
     places += sorted(home.glob(".nvm/versions/node/*/bin"), key=version, reverse=True)
     places = [*desktop.for_system(mac=list, windows=_windows_places, linux=list)(), *places]
-    search = os.pathsep.join([process_path, *(str(place) for place in places)])
-    if found := shutil.which(name, path=search):
-        _shell_paths[found] = search
-    return found
+    return os.pathsep.join([env.get("PATH", ""), *(str(place) for place in places)])
 
 
 _shell_paths = {}
 
 
 def _login_names():
-    return {"claude", "codex", *acp_agents.program_names()}
+    return {"claude", "codex", "pi", *acp_agents.program_names()}
 
 
 @functools.lru_cache(maxsize=4)
@@ -180,6 +187,13 @@ def _login_program(name, shell, _period):
     except (IndexError, OSError, subprocess.TimeoutExpired):
         pass
     return None
+
+
+def find_programs(name: str) -> list[str]:
+    """Every copy of a program an installer needs (Node.js), first found first, where the apps' own are looked for: the
+    system's old one often stands before the one a version manager keeps. ``program_env`` has the PATH each is on."""
+    found = (shutil.which(name, path=folder) for folder in _search_path(name).split(os.pathsep) if folder)
+    return list(dict.fromkeys(program for program in found if program))
 
 
 def program_env(program):
@@ -392,12 +406,12 @@ def _another(spec, program):
     return _holds(str(path), words, now.st_size, now.st_mtime_ns)
 
 
-def find_agent(agent_id: str) -> str | None:
+def find_agent(agent_id: str, *, login: bool = True) -> str | None:
     """Find an ACP agent's program from its row in the table: the names on the user's own PATH first (login shell,
-    version managers, npm prefixes, WinGet: ``_which``), then the places its row names."""
+    version managers, npm prefixes, WinGet: ``_which``), then the places its row names. ``login=False`` asks no login shell."""
     spec = acp_agents.row(agent_id)
     for name in spec["programs"]:
-        if (program := _which(name)) and not _another(spec, program):
+        if (program := _which(name) if login else _which(name, login=False)) and not _another(spec, program):
             return program
     for hint in spec["find"]:
         if (found := _HINTS[hint["kind"]](spec, hint)) and not _another(spec, found):
@@ -440,23 +454,29 @@ class Shipped:
     #: The app is on this Mac, even when the program its connection needs isn't (then ``missing`` says so).
     here: Callable[[], bool]
     missing: str
+    #: Where it keeps its keys (``key_folders.py``); an app in the ACP table says it in its row.
+    key_folders: tuple[str | dict, ...] = ()
 
 
 SHIPPED: dict[str, Shipped] = {
-    "pi": Shipped("pi", "Pi", "pi", "FIRE_PI_CLI", lambda: _which("pi"), lambda: False,
-                  "Install the Pi command-line tool, then connect again."),
+    "pi": Shipped("pi", "Pi", "pi", "FIRE_PI_CLI", lambda: _which("pi"), lambda: bool(desktop.registered_app("pi")),
+                  "Install the Pi command-line tool, then connect again.",
+                  ("~/.pi", "%PI_CODING_AGENT_DIR%", "%PI_CODING_AGENT_SESSION_DIR%")),
     "codex": Shipped("codex", "Codex", "codex", "CODEX_CLI", find_codex, lambda: bool(desktop.registered_app("codex") or desktop.registered_app("chatgpt")),
                      desktop.for_system(
                          mac="Codex isn't on this Mac: its connection needs the ChatGPT app with Codex, or the codex CLI.",
                          windows="Install the Codex CLI, then connect again.",
-                         linux="Install the Codex CLI, then connect again.")),
+                         linux="Install the Codex CLI, then connect again."),
+                     ({"path": "~/.codex", "open": ["worktrees", "attachments"]},
+                      {"path": "%CODEX_HOME%", "open": ["worktrees", "attachments"]})),
     "claude-code": Shipped("claude-code", "Claude Code", "claude", "CLAUDE_CODE_CLI", find_claude,
                            claude_app,
                            desktop.for_system(
                                mac="Claude Code's connection needs its command-line tool, claude, and it isn't on "
                                    "this Mac. Install Claude Code's CLI, then connect again.",
                                windows="Install the Claude Code CLI, then connect again.",
-                               linux="Install the Claude Code CLI, then connect again.")),
+                               linux="Install the Claude Code CLI, then connect again."),
+                           ("~/.claude", "%CLAUDE_CONFIG_DIR%")),
 }
 for key, spec in acp_agents.rows().items():
     # An agent's row shows in setup only when its program (or, for the three with a desktop app, the app) is on this machine.

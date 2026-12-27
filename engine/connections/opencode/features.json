@@ -48,5 +48,11 @@
       "chatTokens": "OpenCode gives it; Fire shows one chat's count only on an app's own Usage page, and OpenCode has none.",
       "chatCost": "OpenCode gives it; Fire shows one chat's count only on an app's own Usage page, and OpenCode has none."
     }
+  },
+  "places": {
+    "yes": ["logo", "found", "desktopApp", "install", "setup", "signIn", "pages", "settingsPage", "catalogue", "windowInApp",
+            "mcpServers", "mcpAdd", "updates", "updatesHeld", "shortcuts", "commandLine", "noticeProfile", "ownTerminal", "keyFolder", "readme"],
+    "app-cant": {},
+    "not-built": {}
   }
 }

@@ -2,6 +2,7 @@ from pathlib import Path
 import subprocess
 from types import SimpleNamespace
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -61,3 +62,22 @@ def test_existing_native_command_stays_read_only(tmp_path, monkeypatch):
     assert row["state"] == "registered" and row["mutable"] is False
     assert row["nativeCommandPath"] == str(binary)
     assert row["commandPath"] == str(binary)
+
+
+@pytest.mark.parametrize("app, command", [("cursor", "cursor-agent"), ("goose", "goose"), ("hermes", "hermes")])
+@pytest.mark.parametrize("link", [False, True])
+def test_a_command_the_apps_own_installer_put_there_is_registered_and_left_alone(tmp_path, monkeypatch, app, command, link):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("PATH", str(tmp_path / ".local/bin"))
+    monkeypatch.setattr(command_line_tools, "installed_path", lambda *a: here)
+    here = tmp_path / ".local/bin" / command
+    program = tmp_path / "share/versions/1" / command if link else here
+    for path in (here, program):
+        path.parent.mkdir(parents=True, exist_ok=True)
+    program.write_text("#!/bin/sh\n")
+    program.chmod(0o755)
+    if link:
+        here.symlink_to(program)
+    row = command_line_tools.registration(tmp_path, "darwin", app)
+    assert (row["state"], row["commandPath"]) == ("registered", str(here))
+    assert not (row["mutable"] or row["canRegister"] or row["managed"])  # nothing for Fire to remove or write over

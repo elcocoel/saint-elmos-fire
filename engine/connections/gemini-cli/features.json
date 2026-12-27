@@ -50,6 +50,17 @@
       "limits": "Not over ACP. Gemini CLI's own screen asks Google's service with the user's login, which Fire doesn't touch."
     }
   },
+  "places": {
+    "yes": ["logo", "found", "setup", "signIn", "pages", "settingsPage", "catalogue", "windowInApp", "mcpServers", "mcpAdd",
+            "updates", "updatesHeld", "shortcuts", "commandLine", "noticeProfile", "keyFolder"],
+    "app-cant": {},
+    "not-built": {
+      "desktopApp": "Fire looks for its command only.",
+      "install": "Setup has no download for it.",
+      "ownTerminal": "Fire opens the terminals of Orca and OpenCode only.",
+      "readme": "Named as upcoming: it isn't offered yet."
+    }
+  },
   "messageBox": {
     "old": {
       "usage": "Gemini's file of the chat has the tokens and not the model's limit; its ACP says both only while a message is answered."

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from test_same_as_orca import APP, ROOT, _engine, _folder
+from test_same_as_orca import APP, ROOT, _engine, _folder, needs_the_speech_file
 import every_connection
 import test_any_number_of_chats
 
@@ -30,6 +30,8 @@ def test_older_chats_come_when_the_user_goes_looking(script, tmp_path, monkeypat
     monkeypatch.setenv("FIRE_ACP_TRY", "all")
     if not (APP / "dist/index.html").is_file():
         pytest.skip(f"{APP / 'dist'} is not built")
+    if script == "older_chats_one_e2e.mjs":
+        needs_the_speech_file()
     app = os.environ.get("OLDER_CHATS_APP", "codex")
     if app == "hermes" and script == "older_chats_one_e2e.mjs":
         pytest.skip("its stand-in's gateway does not have the made-up chats of its store, so none of them opens")

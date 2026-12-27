@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "home": "cursor",
+  "section": "rules",
+  "kind": "tree",
+  "families": [
+    "files",
+    "workspaces"
+  ],
+  "header": {
+    "title": "Rules",
+    "tools": [
+      {
+        "id": "refresh",
+        "label": "Refresh rules",
+        "icon": "refresh"
+      }
+    ],
+    "root": {
+      "label": "Workspace",
+      "entity": "workspace",
+      "field": "name"
+    },
+    "query": {
+      "id": "rules",
+      "placeholder": "Find a rule",
+      "clear": "Clear search",
+      "icon": "search",
+      "fields": [
+        "fileName",
+        "origin"
+      ]
+    }
+  },
+  "source": {
+    "kind": "world",
+    "entity": "memorySource",
+    "scope": "workspace",
+    "key": "id",
+    "parent": "parent",
+    "title": "fileName",
+    "type": "type",
+    "tag": "origin"
+  },
+  "nodes": {
+    "memory": {
+      "icon": "file",
+      "titleMark": true
+    }
+  },
+  "actions": [],
+  "open": {
+    "placement": "file",
+    "slots": [
+      "memory"
+    ],
+    "path": "path"
+  },
+  "states": {
+    "empty": "No rules found.",
+    "emptyBranch": "No rules.",
+    "noMatches": "No matching rules.",
+    "unavailable": "Cursor's rules are unavailable.",
+    "loading": "Loading rules…",
+    "noRoot": "Select a Cursor workspace.",
+    "actionFailed": "{app} rule could not be read."
+  }
+}

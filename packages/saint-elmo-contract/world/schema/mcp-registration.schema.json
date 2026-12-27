@@ -9,7 +9,7 @@
   "then": {"required": ["project"]},
   "else": {"not": {"required": ["project"]}},
   "properties": {
-    "app": {"enum": ["fire", "codex", "copilot", "gemini", "pi", "claude-code", "opencode", "hermes", "orca"]},
+    "app": {"enum": ["fire", "codex", "copilot", "gemini", "pi", "claude-code", "opencode", "hermes", "orca", "goose", "cursor"]},
     "registrationScope": {"type": "string", "pattern": "^[a-f0-9]{64}$", "description": "The profile shown for this destination."},
     "source": {
       "type": "object",

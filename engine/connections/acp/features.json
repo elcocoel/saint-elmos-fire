@@ -52,23 +52,28 @@
       "history": "Not over ACP."
     }
   },
-  "apps": {
-    "cursor": {
-      "helperChats": {
-        "orca": "ai-vault/scanners/cursor",
-        "noRule": "Orca hides no chat of Cursor. ACP's session/list says of none who began it, or how many messages it has."
-      },
-      "capabilities": {
-        "yes": [
-          "questions"
-        ]
-      },
-      "metrics": {
-        "not-built": {
-          "limits": "Not over ACP. Cursor's own screen asks Cursor's service with the user's login, which Fire doesn't touch.",
-          "context": "Not known: shown when Cursor sends it. Signed out, it opens no chat, so nobody has seen it."
-        }
-      }
+  "places": {
+    "yes": ["found", "setup"],
+    "app-cant": {},
+    "not-built": {
+      "logo": "Not known: nobody looked for this app yet.",
+      "desktopApp": "Not known: nobody looked for this app yet.",
+      "install": "Not known: nobody looked for this app yet.",
+      "signIn": "Not known: nobody looked for this app yet.",
+      "pages": "Not known: nobody looked for this app yet.",
+      "settingsPage": "Not known: nobody looked for this app yet.",
+      "catalogue": "Not known: nobody looked for this app yet.",
+      "windowInApp": "Not known: nobody looked for this app yet.",
+      "mcpServers": "Not known: nobody looked for this app yet.",
+      "mcpAdd": "Not known: nobody looked for this app yet.",
+      "updates": "Not known: nobody looked for this app yet.",
+      "updatesHeld": "Not known: nobody looked for this app yet.",
+      "shortcuts": "Not known: nobody looked for this app yet.",
+      "commandLine": "Not known: nobody looked for this app yet.",
+      "noticeProfile": "Not known: nobody looked for this app yet.",
+      "ownTerminal": "Fire opens the terminals of Orca and OpenCode only.",
+      "keyFolder": "Not known: nobody looked for this app yet.",
+      "readme": "Not known: nobody looked for this app yet."
     }
   }
 }

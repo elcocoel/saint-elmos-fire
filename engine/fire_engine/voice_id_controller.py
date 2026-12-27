@@ -66,6 +66,17 @@ def fetch_encoder() -> threading.Event:
     return libraries.ensure_in_background(_layout(), "voice-id", steps.find_uv())
 
 
+def bring_back() -> bool:
+    """As the engine starts: someone's Voice ID is on, and its libraries aren't in the window's venv (an update brought a
+    new version of them): they come now, not when the mic is first pressed."""
+    root = voice_id_state_root()
+    if (not _vid.is_enabled(root, LOCAL_PRINCIPAL) or _vid.load_embedding(root, LOCAL_PRINCIPAL) is None
+            or _vid.encoder_available() or not encoder_offered()):
+        return False
+    fetch_encoder()
+    return True
+
+
 def encoder_error() -> str | None:
     from fire_engine.boxes import libraries
 
@@ -88,6 +99,7 @@ class VoiceIdController:
         self._enroll_samples = 0
         self._enroll_cap = 0
         self._voice_id_gate_error: str | None = None
+        self._following: asyncio.Task | None = None
 
     # ── the seam MiniVoicePipeline calls ───────────────────────────────────
 
@@ -192,7 +204,7 @@ class VoiceIdController:
         """
         if not _vid.encoder_available():
             if encoder_offered():
-                fetch_encoder()  # for the next voice session
+                self._follow(fetch_encoder())
                 self._voice_id_gate_error = (
                     "Voice ID's speaker encoder is downloading; the verifier starts with the next voice session."
                 )
@@ -230,6 +242,27 @@ class VoiceIdController:
             self.detector.set_speaker_gate(None)
             logger.exception("Voice ID verifier could not be installed")
             return False
+
+    def _follow(self, arrived: threading.Event) -> None:
+        """The encoder's libraries are on their way: when they are here, this session's gate starts, and the page hears
+        it. Outside an event loop (a pipeline made by a test) the next session's does."""
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        if self._following is not None and not self._following.done():
+            return
+
+        async def follow() -> None:
+            while not arrived.is_set():
+                await asyncio.sleep(0.5)
+            if _vid.encoder_available():
+                try:
+                    await self.apply_setting()
+                except Exception:  # noqa: BLE001 - the page may be gone by now
+                    logger.info("Voice ID: the session ended before its libraries came", exc_info=True)
+
+        self._following = loop.create_task(follow())
 
     async def _send_voice_id_status(self, *, error: str | None = None, enrolling: bool = False):
         await self._send_json({"event": "voice_id", **self.status(error=error, enrolling=enrolling)})

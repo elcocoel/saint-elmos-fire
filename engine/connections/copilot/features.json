@@ -46,5 +46,16 @@
       "chatCost": {"reason": "Copilot writes 0 with the word \"unavailable\" beside it.", "interface": "Copilot's SDK server and its chats' event files", "version": "1.0.129", "checked": "2026-12-23"}
     },
     "not-built": {}
+  },
+  "places": {
+    "yes": ["logo", "found", "setup", "signIn", "pages", "settingsPage", "catalogue", "windowInApp", "mcpServers", "mcpAdd",
+            "updates", "updatesHeld", "shortcuts", "commandLine", "noticeProfile", "keyFolder"],
+    "app-cant": {},
+    "not-built": {
+      "desktopApp": "Fire looks for its command only.",
+      "install": "Setup has no download for it.",
+      "ownTerminal": "Fire opens the terminals of Orca and OpenCode only.",
+      "readme": "Named as upcoming: it isn't offered yet."
+    }
   }
 }

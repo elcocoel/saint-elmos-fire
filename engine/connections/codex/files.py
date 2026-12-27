@@ -62,10 +62,9 @@ class Files:
             real = resolved.resolve()
         except OSError:
             real = resolved
-        blocked=[Path.home()/'.codex',Path.home()/'Library/Keychains',Path.home()/'.ssh',Path.home()/'.aws',HOME/'homes']
-        for prefix in blocked:
-            if (real==prefix or prefix in real.parents) and not (Path.home()/'.codex/attachments') in real.parents:
-                raise RpcError(PERMISSION_DENIED,'Credential or control-store access is not exposed.')
+        from fire_engine import key_folders
+        if real==HOME/'homes' or HOME/'homes' in real.parents or key_folders.closed(real):
+            raise RpcError(PERMISSION_DENIED,'Credential or control-store access is not exposed.')
         if not any(real==root or root in real.parents for root in self.roots()):
             raise RpcError(PERMISSION_DENIED,'Outside the chats folders.')
         return real

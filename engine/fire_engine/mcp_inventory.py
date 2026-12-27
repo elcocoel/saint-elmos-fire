@@ -94,7 +94,17 @@ def registries(app: str, workspaces: list[Path], issues: list[str], environment,
         "copilot": [(copilot / "mcp-config.json", ("mcpServers",))],
         "gemini": [(gemini / "settings.json", ("mcpServers",))],
         "pi": [(configured_path(environment, "PI_CODING_AGENT_DIR", home / ".pi/agent") / "mcp.json", ("mcpServers",))],
+        "cursor": [(home / ".cursor/mcp.json", ("mcpServers",))],
     }
+    if app == "goose":
+        adapter = import_module("connections.goose.goose_mcp")
+        layers = [*(("managed" if at == 0 else "workspace", path) for at, path in enumerate(adapter.shared_files(environment))),
+                  ("user", adapter.file(environment))]
+        found = [(scope, path, goose_servers(adapter, path, issues)) for scope, path in layers]
+        for at, (scope, path, servers) in enumerate(found):  # a later file's entry stands for an earlier one of its name
+            yield scope, path, None, {name: server for name, server in servers.items() if server is not None
+                                      and not any(name in later for _, _, later in found[at + 1:])}
+        return
     if app == "claude-code":
         adapter = import_module("connections.claude-code.claude_mcp")
         path = adapter.profile_file(claude if environment.get("CLAUDE_CONFIG_DIR") else None)
@@ -131,13 +141,14 @@ def registries(app: str, workspaces: list[Path], issues: list[str], environment,
             yield "user", path, hermes_profile.label, obj(read(path, issues).get("mcp_servers"))
         return
     for path, keys in locations.get(app, []):
-        yield "user", path, None, registry(app, read(path, issues, jsonc=app == "gemini"), keys)
+        yield "user", path, None, registry(app, read(path, issues, jsonc=app in ("gemini", "cursor")), keys)
     project_files = {
         "orca": [(name, ("mcpServers",)) for name in ORCA_FILES],
         "codex": [(".codex/config.toml", ("mcp_servers",))],
         "copilot": [(".mcp.json", ("mcpServers",)), (".github/mcp.json", ("mcpServers",))],
         "gemini": [(".gemini/settings.json", ("mcpServers",))],
         "pi": [(".pi/mcp.json", ("mcpServers",))],
+        "cursor": [(".cursor/mcp.json", ("mcpServers",))],
     }
     for folder in workspaces:
         for name, keys in project_files.get(app, []):
@@ -154,6 +165,14 @@ def read_project(path, folder, issues):
         issues.append(path.name)
         return {}
     return read(path, issues)
+
+
+def goose_servers(adapter, path, issues):
+    try:
+        return adapter.named(read(path, issues), everything=True)
+    except ValueError:
+        issues.append(path.name)
+        return {}
 
 
 def opencode_servers(path, issues, *, folder=None):

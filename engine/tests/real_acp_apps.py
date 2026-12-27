@@ -35,7 +35,20 @@ PAGES = {"goose": {
     ".config/goose/skills/planting/SKILL.md": "---\nname: planting\ndescription: When to plant what\n---\nPlant tulips in autumn.\n",
     ".local/share/goose/schedule.json": json.dumps([
         {"id": "weekly-notes", "source": "weekly-notes.yaml", "cron": "0 0 9 * * 1", "last_run": "2026-12-21T09:00:00Z"},
-        {"id": "tidy", "source": "tidy.yaml", "cron": "0 30 18 * * *", "last_run": None, "paused": True}])}}
+        {"id": "tidy", "source": "tidy.yaml", "cron": "0 30 18 * * *", "last_run": None, "paused": True}])},
+    "cursor": {
+    ".cursor/plugins/local/garden/.cursor-plugin/plugin.json": json.dumps({"name": "garden", "version": "1.2.0", "description": "Helps in the garden."}),
+    ".cursor/skills/planting/SKILL.md": "---\nname: planting\ndescription: When to plant what\n---\nPlant tulips in autumn.\n",
+    ".cursor/agents/gardener.md": "---\nname: gardener\ndescription: Plans the beds\nmodel: fast\n---\nPlan the beds.\n",
+    ".cursor/hooks.json": json.dumps({"version": 1, "hooks": {"stop": [{"command": "./hooks/water.sh"}]}}),
+    ".cursor/permissions.json": '{\n  // what may run by itself\n  "terminalAllowlist": ["git status", "ls"],\n  "autoRun": {"block_instructions": ["Never push."]}\n}\n',
+    ".cursor/cli-config.json": json.dumps({"version": 1, "editor": {"vimMode": False}, "permissions": {"allow": ["Shell(ls)"], "deny": []}}, indent=2)}}
+#: What stands in the folder its chats are in.
+WORK = {"cursor": {
+    "AGENTS.md": "Water the plants.\n",
+    ".cursor/rules/beds.mdc": "---\ndescription: How the beds are laid out\nglobs:\nalwaysApply: false\n---\nOne crop to a bed.\n",
+    ".cursor/rules/garden/seeds.mdc": "---\nglobs: seeds/**\nalwaysApply: false\n---\nName the seeds.\n",
+    ".cursor/hooks.json": json.dumps({"version": 1, "hooks": {"beforeShellExecution": [{"command": "./check.sh", "matcher": "rm"}]}})}}
 #: What the app says to a command that isn't a chat, for a played run.
 SAYS = {"goose": {"info": "Sessions DB (sqlite):    {home}/.local/share/goose/sessions/sessions.db    \n"}}
 
@@ -128,6 +141,9 @@ def install(app: str, folder: Path, work: Path, model: str) -> tuple[Path, dict[
     for name, text in {**(_files(app, home, model) if here else {}), **PAGES.get(app, {})}.items():
         (home / name).parent.mkdir(parents=True, exist_ok=True)
         (home / name).write_text(text, encoding="utf-8")
+    for name, text in WORK.get(app, {}).items():
+        (work / name).parent.mkdir(parents=True, exist_ok=True)
+        (work / name).write_text(text, encoding="utf-8")
     if here:
         path = ":".join([str(Path(here["program"]).parent), *here.get("path", []), "/usr/bin", "/bin", "/usr/sbin", "/sbin"])
         given = " ".join(shlex.quote(f"{key}={value}") for key, value in {**env, "PATH": path, "TMPDIR": "/tmp", "LANG": "en_US.UTF-8"}.items())

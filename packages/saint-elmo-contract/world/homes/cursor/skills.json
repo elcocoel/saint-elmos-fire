@@ -1,0 +1,76 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1,
+  "home": "cursor",
+  "section": "skills",
+  "kind": "list-with-details",
+  "families": [
+    "chats"
+  ],
+  "source": "https://docs.grok.com/build/agents-window/skills",
+  "header": {
+    "title": "Skills",
+    "search": {
+      "label": "Find a skill",
+      "fields": [
+        "name",
+        "description"
+      ]
+    }
+  },
+  "collections": [
+    {
+      "id": "skills",
+      "family": "chats",
+      "entity": "agentSkill",
+      "scope": "workspace",
+      "row": {
+        "title": "name",
+        "titleMark": true,
+        "fallback": "Skill",
+        "excerpt": "description",
+        "meta": [
+          {
+            "field": "origin",
+            "format": "text",
+            "label": "Source"
+          }
+        ]
+      }
+    }
+  ],
+  "detail": {
+    "placement": "center",
+    "fields": [
+      {
+        "field": "origin",
+        "format": "text",
+        "label": "Source"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "description",
+        "label": "Description",
+        "kind": "text",
+        "field": "description"
+      },
+      {
+        "id": "content",
+        "label": "SKILL.md",
+        "kind": "text",
+        "field": "content",
+        "mark": true
+      }
+    ]
+  },
+  "actions": [],
+  "states": {
+    "empty": "No skills found.",
+    "noMatches": "No matching skills.",
+    "loading": "Loading skills…",
+    "unavailable": "Cursor could not load its skills.",
+    "previewEmpty": "No skill details.",
+    "actionFailed": "Cursor could not load this skill."
+  }
+}

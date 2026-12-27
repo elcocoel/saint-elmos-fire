@@ -57,6 +57,20 @@
       "sources": ["https://opencode.ai/docs/config/#autoupdate", "https://github.com/anomalyco/opencode/blob/dev/packages/opencode/src/flag/flag.ts"]
     },
     {
+      "id": "goose", "home": "goose", "name": "Goose", "mechanism": "manual",
+      "releaseRepository": "aaif-goose/goose",
+      "control": {"kind": "none"},
+      "reason": "Goose’s command updates only when you run goose update. Goose’s desktop app can replace the command inside it.",
+      "sources": ["https://github.com/aaif-goose/goose/blob/v1.64.0/crates/goose-cli/src/commands/update.rs", "https://github.com/aaif-goose/goose/blob/v1.64.0/ui/desktop/src/utils/autoUpdater.ts"]
+    },
+    {
+      "id": "cursor", "home": "cursor", "name": "Cursor", "mechanism": "self-updater",
+      "releaseScript": {"url": "https://cursor.com/install", "version": "https://downloads\\.cursor\\.com/lab/([^/\"$]+)/"},
+      "control": {"kind": "none"},
+      "reason": "Cursor checks for updates only in its own terminal screen, which Fire doesn’t open.",
+      "sources": ["https://cursor.com/install", "https://cursor.com/docs/cli/installation"]
+    },
+    {
       "id": "hermes", "home": "hermes", "name": "Hermes", "mechanism": "manual",
       "nativeSetting": "updates.check", "releaseRepository": "NousResearch/hermes-agent",
       "reason": "Hermes can resume interrupted updates at startup. Its ACP launch has no switch to stop that.",

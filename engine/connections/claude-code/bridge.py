@@ -110,13 +110,12 @@ GUIDES = FIRE / "connect"
 # Never served as files, even inside a chat's folder: credentials and Fire's own registry (Codex's bridge keeps
 # the same list).
 CONFIG_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude").expanduser().resolve()
-BLOCKED = [CONFIG_DIR, Path.home() / ".claude", Path.home() / "Library" / "Keychains", Path.home() / ".ssh", Path.home() / ".aws",
-           Path.home() / ".gnupg", FIRE / "homes"]
+BLOCKED = [CONFIG_DIR, FIRE / "homes"]  # and every app's own key folders (``key_folders``)
 # The Claude desktop app's Code tab keeps one plain JSON file per chat here (title, folder, Claude Code session id,
 # settings, archived). The bridge only reads them; the app is their only writer.
 from fire_engine import desktop_platform  # noqa: E402
 from fire_engine.desktop_platform import app_data, git_program
-from fire_engine import acp_dialect, connection_features, image_shrink, mcp_registration, window_mcp
+from fire_engine import acp_dialect, connection_features, image_shrink, key_folders, mcp_registration, window_mcp
 from fire_engine.attachments import IMAGE_LIMITS
 from fire_engine.mcp_inventory import claude_managed_folder
 from fire_engine.store_watch import store_changes
@@ -2253,11 +2252,10 @@ class ClaudeCodeHome:
             real = resolved.resolve()
         except OSError:
             real = resolved
-        for blocked in BLOCKED:
-            blocked = blocked.resolve() if blocked.exists() else blocked
-            if real == blocked or blocked in real.parents:
-                raise RpcError(PERMISSION_DENIED, "That file holds credentials or Fire's registry; it isn't served.",
-                               {"uri": file_uri(resolved)})
+        held = [blocked.resolve() if blocked.exists() else blocked for blocked in BLOCKED]
+        if any(real == blocked or blocked in real.parents for blocked in held) or key_folders.closed(real):
+            raise RpcError(PERMISSION_DENIED, "That file holds credentials or Fire's registry; it isn't served.",
+                           {"uri": file_uri(resolved)})
         for root in self._roots():
             if real == root or root in real.parents:
                 return resolved

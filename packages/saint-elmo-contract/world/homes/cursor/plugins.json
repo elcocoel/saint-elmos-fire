@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "home": "cursor",
+  "section": "plugins",
+  "kind": "list-with-details",
+  "families": [
+    "plugins"
+  ],
+  "source": "https://docs.grok.com/build/agents-window/plugins",
+  "header": {
+    "title": "Plugins",
+    "search": {
+      "label": "Search plugins",
+      "fields": [
+        "name",
+        "version",
+        "description"
+      ]
+    }
+  },
+  "collections": [
+    {
+      "id": "plugins",
+      "family": "plugins",
+      "entity": "plugin",
+      "row": {
+        "title": "name",
+        "titleMark": true,
+        "fallback": "Plugin",
+        "meta": [
+          {
+            "field": "version",
+            "label": "Version",
+            "format": "mark"
+          }
+        ]
+      }
+    }
+  ],
+  "detail": {
+    "fields": [
+      {
+        "field": "version",
+        "format": "mark",
+        "label": "Version"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "description",
+        "label": "Description",
+        "kind": "text",
+        "field": "description"
+      },
+      {
+        "id": "error",
+        "label": "Error",
+        "kind": "text",
+        "field": "error",
+        "mark": true
+      }
+    ]
+  },
+  "actions": [],
+  "states": {
+    "empty": "No plugins found.",
+    "noMatches": "No matching plugins.",
+    "loading": "Loading plugins…",
+    "unavailable": "Cursor could not load plugins.",
+    "previewEmpty": "No plugin details.",
+    "actionFailed": "Cursor could not load this plugin."
+  }
+}

@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from test_same_as_orca import APP, ROOT, _engine, _folder
+from test_same_as_orca import APP, ROOT, _engine, _folder, needs_the_speech_file
 import every_connection
 import real_acp_apps
 from test_acp_recordings import made_up_model
@@ -40,6 +40,7 @@ def test_every_app_has_fires_own_behaviours_on_the_page(tmp_path, monkeypatch):
     monkeypatch.setenv("FIRE_ACP_TRY", "all")
     if not (APP / "dist/index.html").is_file():
         pytest.skip(f"{APP / 'dist'} is not built")
+    needs_the_speech_file()
     shots = Path(os.environ.get("APP_BEHAVIOURS_SHOTS") or tmp_path / "shots").resolve()
     behaviours = os.environ.get("APP_BEHAVIOURS", "").split() or list(every_connection.BEHAVIOURS)
     out = tmp_path / "found.json"

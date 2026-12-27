@@ -13,7 +13,7 @@ from pathlib import Path
 
 from fastapi import HTTPException, Request
 
-from fire_engine import desktop_platform
+from fire_engine import desktop_platform, mcp_files
 from saint_elmo_kit.registry import write_private_text
 
 COMMAND = "settings.shortcuts.update"
@@ -72,6 +72,8 @@ PROFILE_ROOTS = {
     "codex": ".codex", "claude-code": ".claude", "gemini": "",
     "pi": ".pi/agent", "hermes": ".hermes", "copilot": ".copilot",
 }
+#: The apps whose settings folder more than one variable moves; each says it itself.
+OWN_FOLDERS = {app: adapter.folder for app, adapter in mcp_files.ADAPTERS.items()}
 TYPING_KEYS = re.compile(r"Key[A-Z]|Digit[0-9]|Space|Tab|Enter|Escape|Backspace")
 
 
@@ -80,6 +82,10 @@ def _path(row, home):
     root = row["root"]
     if root == "config":
         base = Path(os.environ.get(env) or home / ".config").expanduser()
+    elif root == "application":  # a desktop app's own data folder
+        base = desktop_platform.app_data("")
+    elif root == "profile" and row["home"] in OWN_FOLDERS:
+        base = OWN_FOLDERS[row["home"]]({**os.environ, "HOME": str(home)})
     elif root == "profile":
         scratch_codex = os.environ.get("FIRE_SCRATCH_CODEX_HOME") if row["home"] == "codex" else None
         fallback = scratch_codex or home / PROFILE_ROOTS[row["home"]]

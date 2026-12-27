@@ -50,5 +50,14 @@
       "chatTime": {"reason": "Its interface has no time for a chat.", "interface": "Pi's RPC (pi --mode rpc)", "version": "1.11.0", "checked": "2026-12-23"}
     },
     "not-built": {}
+  },
+  "places": {
+    "yes": ["logo", "found", "desktopApp", "install", "setup", "signIn", "pages", "settingsPage", "catalogue", "windowInApp",
+            "mcpServers", "mcpAdd", "updates", "updatesHeld", "shortcuts", "commandLine", "noticeProfile", "keyFolder",
+            "readme"],
+    "app-cant": {
+      "ownTerminal": {"reason": "Pi has no terminals of its own: its command and its interface run one agent.", "interface": "Pi's RPC interface and source", "version": "1.12.0", "checked": "2026-12-26"}
+    },
+    "not-built": {}
   }
 }

@@ -106,6 +106,7 @@
         "minimum": {"type": "number"},
         "maximum": {"type": "number"},
         "integer": {"type": "boolean"},
+        "percent": {"const": true, "description": "A fraction, shown and changed as a percent."},
         "pattern": {"type": "string", "format": "regex"},
         "restart": {"type": "boolean"},
         "mark": {"type": "boolean"},

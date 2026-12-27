@@ -30,5 +30,13 @@
     "app-cant": {},
     "not-built": {}
   },
+  "places": {
+    "yes": ["logo", "found", "desktopApp", "install", "setup", "signIn", "pages", "settingsPage", "catalogue", "windowInApp",
+            "mcpServers", "mcpAdd", "updates", "updatesHeld", "shortcuts", "commandLine", "noticeProfile", "keyFolder", "readme"],
+    "app-cant": {
+      "ownTerminal": {"reason": "Claude Code has no terminals of its own: what claude attach opens is a chat, and Fire shows its chats.", "interface": "Claude Code's command line", "version": "2.1.354", "checked": "2026-12-26"}
+    },
+    "not-built": {}
+  },
   "told": ["items"]
 }

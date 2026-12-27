@@ -1,5 +1,7 @@
 # Connect to Fire
 
+*For an agent that builds a bridge for its own app, from outside Fire. An app that comes with Fire is added in Fire's own code, not by this page.*
+
 Fire is one window and one voice for all your user's agents, on this computer. It shows your user's chats from every connected app side by side, and lets them talk to them and drive them by voice or by hand. Your app keeps running its chats as it does now. Fire shows whatever your bridge sends: it checks nothing and gates nothing. What you connect, and how, is yours to decide.
 
 **This works from an agent running locally on this computer.** If you're in a cloud or remote mode, switch yourself into local mode, or tell your user the one click that does it.

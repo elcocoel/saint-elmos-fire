@@ -200,7 +200,7 @@ def step(state: dict, app: str, voice: str) -> int:
     name, found = state["app"]["name"], state["connection"]
     if found["action"] == "sign-in":
         how = f" Run this in a terminal: {found['command']}" if found.get("command") else ""
-        return stopped(f"{name} isn't signed in, so Fire can't connect it yet.", f"The person does this: sign in to {name}.{how}",
+        return stopped(f"{name} isn't signed in, so Fire can't connect it yet.", f"The person does this: sign in to {name}.{how}", found.get("how") or "",
                        "Fire connects it by itself after that. Run the same command again to see it through:", f"  {command(app, voice)}")
     if found["action"] == "retry":
         return unanswered(name, found, app, voice)
@@ -300,7 +300,7 @@ def main(argv: list[str] | None = None) -> int:
     global typed_add_on
     parser = argparse.ArgumentParser(prog="setup", description="Set Fire up: connect one app and download a voice.",
                                      epilog="Exit codes: 0 done, 3 still under way (run it again), 1 stopped, 2 typed wrong.")
-    parser.add_argument("--app", help="the app to connect: codex, claude-code, cursor, opencode, hermes, orca")
+    parser.add_argument("--app", help="the app to connect: codex, claude-code, cursor, opencode, goose, hermes, pi, orca")
     parser.add_argument("--voice", nargs="?", const="", help="light or better; with no choice, show both and their downloads")
     parser.add_argument("--language-add-on", action=argparse.BooleanOptionalAction, default=None,
                         help="Danish, Hindi, Turkish and Swahili too, or not; left out, Fire goes by this machine's languages")

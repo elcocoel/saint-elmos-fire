@@ -22,7 +22,7 @@ START = next(entry for entry in json.loads((world_routes.FAMILIES / "chats.json"
              if entry["name"] == "chats.start")
 
 #: An app -> whether its name alone makes a start its own. The other names go to Orca, which has its own agents by them.
-BY_NAME = {"claude-code": False, "codex": False, "copilot": True, "gemini": True, "goose": False, "hermes": True, "nod": False,
+BY_NAME = {"claude-code": False, "codex": False, "copilot": True, "cursor": False, "gemini": True, "goose": False, "hermes": True, "nod": False,
            "opencode": True, "pi": True}
 
 

@@ -1,0 +1,78 @@
+{
+  "$schema": "../../schema/section.schema.json",
+  "version": 1,
+  "home": "cursor",
+  "section": "subagents",
+  "kind": "list-with-details",
+  "families": [
+    "agents"
+  ],
+  "header": {
+    "title": "Subagents",
+    "search": {
+      "label": "Find a subagent",
+      "fields": [
+        "label",
+        "description"
+      ]
+    },
+    "group": [
+      {
+        "id": "origin",
+        "label": "Source",
+        "field": "group",
+        "format": "text",
+        "order": [
+          "Project",
+          "User"
+        ]
+      }
+    ]
+  },
+  "collections": [
+    {
+      "id": "subagents",
+      "family": "agents",
+      "entity": "profile",
+      "scope": "workspace",
+      "row": {
+        "title": "label",
+        "titleMark": true,
+        "fallback": "Subagent",
+        "excerpt": "description"
+      }
+    }
+  ],
+  "detail": {
+    "fields": [
+      {
+        "field": "origin",
+        "format": "text",
+        "label": "Source"
+      },
+      {
+        "field": "model",
+        "format": "mark",
+        "label": "Model"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "description",
+        "label": "Description",
+        "kind": "text",
+        "field": "description"
+      }
+    ]
+  },
+  "actions": [],
+  "states": {
+    "empty": "No subagents found.",
+    "noMatches": "No matching subagents.",
+    "loading": "Loading subagents…",
+    "unavailable": "Cursor could not load subagents.",
+    "previewEmpty": "No subagent details.",
+    "actionFailed": "Cursor could not load this subagent."
+  },
+  "source": "https://docs.grok.com/build/agents-window/subagents"
+}

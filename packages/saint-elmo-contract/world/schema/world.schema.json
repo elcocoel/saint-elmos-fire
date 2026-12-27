@@ -29,7 +29,7 @@
     "Base": {
       "type": "object",
       "required": ["home", "id"],
-      "properties": { "home": { "$ref": "#/$defs/HomeId" }, "id": { "type": "string", "minLength": 1 }, "source": { "$ref": "#/$defs/Source" }, "raw": { "description": "The home's own value, kept for display and for what the model does not type yet." } }
+      "properties": { "home": { "$ref": "#/$defs/HomeId" }, "id": { "type": "string", "minLength": 1, "description": "The home's own id. A row a command changes begins with its home and a ~ (goose~planting): without it the press on the page is refused (engine/fire_engine/world_home.py). Orca's ids are as they are." }, "source": { "$ref": "#/$defs/Source" }, "raw": { "description": "The home's own value, kept for display and for what the model does not type yet." } }
     },
 
     "Home": {

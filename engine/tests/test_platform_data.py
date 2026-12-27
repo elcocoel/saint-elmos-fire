@@ -530,7 +530,20 @@ def test_a_desktop_installer_names_real_assets():
     cell = lambda d: d["installers"]["apps"]["orca"]["platforms"]["mac-arm64"]
     assert said(faults(lambda d: cell(d).update({"assets": {"exe": "x"}})), "orca.mac-arm64.assets")
     assert said(faults(lambda d: cell(d).update({"assets": {"dmg": "("}})), "not a pattern")
-    assert said(faults(lambda d: cell(d).update({"kind": "magic"})), "kind is script or desktop")
+    assert said(faults(lambda d: cell(d).update({"kind": "magic"})), "kind is script, release or desktop")
+
+
+def test_a_release_names_its_repo_its_file_and_its_program():
+    cell = lambda d: d["installers"]["apps"]["goose"]["platforms"]["win-x64"]
+    assert said(faults(lambda d: cell(d).update({"repo": "https://example.invalid"})), "goose.win-x64: a release names its repo")
+    assert said(faults(lambda d: cell(d).update({"program": "../goose"})), "and its program")
+    assert said(faults(lambda d: cell(d).update({"asset": "("})), "asset: not a pattern")
+
+
+def test_what_a_script_needs_first_has_words():
+    cell = lambda d: d["installers"]["apps"]["pi"]["platforms"]["mac-arm64"]
+    assert said(faults(lambda d: cell(d)["needs"].pop("reason")), "pi.mac-arm64.needs")
+    assert said(faults(lambda d: cell(d).update({"args": [""]})), "args are words for the script")
 
 
 def test_installer_selection_reads_the_data(monkeypatch):

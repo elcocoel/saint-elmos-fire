@@ -1045,40 +1045,39 @@ def test_the_page_is_told_only_the_reasons_it_was_told_before():
 # ── a clean install ────────────────────────────────────────────────────────────────────────────────────────────
 
 
+#: What a connection's folder holds besides its code. Any other file there is a leftover of somebody's run.
+DATA = {"features.json", "sections.json", "pages.json", "agents.json", "MAPPING.md"}
+#: The most one app may add to Fire. The largest today (Claude Code) has 276 KB.
+BYTES = 320_000
+
+
+def left_over(folder: Path) -> list[str]:
+    """The files in the connections' folders that a clean install doesn't need."""
+    files = [p.relative_to(folder) for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts]
+    return sorted(str(p) for p in files if len(p.parts) != 2 or p.name.startswith(".")
+                  or p.suffix not in {".py", ".mjs", ".cjs"} and p.name not in DATA)
+
+
 def test_the_shipped_bridges_hold_nothing_of_one_mac():
     """Only what a clean install needs: no one's paths, ids, models or rules; no logs, state, locks or venvs."""
-    files = [p for p in LIBRARY_DIR.rglob("*") if p.is_file() and "__pycache__" not in p.parts]
-    names = sorted(str(p.relative_to(LIBRARY_DIR)) for p in files)
-    assert names == [
-        "acp/agents.json", "acp/bridge.py", "acp/features.json",
-        "claude-code/MAPPING.md", "claude-code/bridge.py", "claude-code/claude_cli.py",
-        "claude-code/claude_mcp.py", "claude-code/claude_sections.py", "claude-code/claude_settings.py", "claude-code/claude_usage.py", "claude-code/claude_world.py", "claude-code/features.json",
-        "claude-code/file_changes.py", "claude-code/transcript.py",
-        "codex/MAPPING.md", "codex/background.py", "codex/base.py", "codex/bridge.py", "codex/codex_usage.py", "codex/features.json",
-        "codex/files.py", "codex/lifecycle.py", "codex/native.py", "codex/navigation.py", "codex/permissions.py",
-        "codex/queue_control.py", "codex/rows.py", "codex/section_settings.py", "codex/world.py",
-        "copilot/bridge.py", "copilot/copilot_settings.py", "copilot/diff.py", "copilot/features.json", "copilot/mcp.py", "copilot/sections.json", "copilot/timeline.py", "copilot/world.py",
-        "gemini-cli/bridge.py", "gemini-cli/features.json", "gemini-cli/gemini_inventory.py", "gemini-cli/gemini_mcp.py", "gemini-cli/gemini_schema.mjs",
-        "gemini-cli/gemini_schema.py", "gemini-cli/gemini_sections.py",
-        "gemini-cli/gemini_settings.py", "gemini-cli/sections.json", "gemini-cli/store.py",
-        "goose/bridge.py", "goose/features.json", "goose/pages.json", "goose/sections.json",
-        "hermes/bridge.py", "hermes/capability_api.py", "hermes/catalogue.py", "hermes/cron_api.py", "hermes/desktop_api.py",
-        "hermes/features.json", "hermes/gateway_client.py",
-        "hermes/hermes_mcp.py", "hermes/hermes_schema.py", "hermes/hermes_settings.py", "hermes/hermes_usage.py", "hermes/kanban_api.py", "hermes/live_chats.py", "hermes/mcp_api.py", "hermes/native_python.py", "hermes/sections.json", "hermes/world.py",
-        "nod/MAPPING.md", "nod/apps.py", "nod/bridge.py", "nod/channels.py", "nod/features.json", "nod/ideas.py", "nod/native.py",
-        "nod/projection.py", "nod/rules.py", "nod/scheduled.py", "nod/sections.json", "nod/settings.py",
-        "nod/timing.py", "nod/usage.py",
-        "opencode/bridge.py", "opencode/chat_forms.py", "opencode/features.json", "opencode/mcp.py", "opencode/native.py",
-        "opencode/preferences.py", "opencode/sections.json", "opencode/server_chats.py", "opencode/server_client.py",
-        "opencode/world.py", "orca/inspect.cjs", "orca/mcp.py", "orca/mcp_inspection.cjs",
-        "pi/bridge.py", "pi/features.json", "pi/mcp.py", "pi/pi_native.py", "pi/pi_rpc.py", "pi/pi_schema.py", "pi/pi_world.py", "pi/sections.json",
-    ]
-    personal = PERSONAL
-    for path in files:
-        text = path.read_text()
-        assert not personal.search(text), f"{path.relative_to(LIBRARY_DIR)}: {personal.search(text).group(0)}"
-    size = sum(p.stat().st_size for p in files)
-    assert size < 1_400_000, f"{size} bytes"
+    assert left_over(LIBRARY_DIR) == []
+    for folder in sorted(LIBRARY_DIR.iterdir()):
+        if not folder.is_dir() or folder.name == "__pycache__":
+            continue
+        files = [p for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts]
+        assert folder.name == "orca" or {"bridge.py", "features.json"} <= {p.name for p in files}, folder.name
+        for path in files:
+            found = PERSONAL.search(path.read_text())
+            assert not found, f"{path.relative_to(LIBRARY_DIR)}: {found.group(0)}"
+        size = sum(p.stat().st_size for p in files)
+        assert size < BYTES, f"{folder.name}: {size} bytes"
+
+
+def test_a_leftover_of_a_run_fails(tmp_path):
+    for name in ("app/bridge.py", "app/features.json", "app/state.json", "app/run.log", "app/.lock", "app/cache/a.py", "stray.py"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("")
+    assert left_over(tmp_path) == ["app/.lock", "app/cache/a.py", "app/run.log", "app/state.json", "stray.py"]
 
 
 @pytest.mark.parametrize("home_id", ["hermes", "cursor", "opencode"])

@@ -1,8 +1,8 @@
 """What each connection offers, answered in one file per connection: engine/connections/<app>/features.json.
 
 The names are the contract's (packages/saint-elmo-contract/contract.json): its ``capabilities``, which a bridge declares to
-Fire, its ``behaviours``, which it doesn't, and the ``metrics`` of its usage. The file has a section
-for each, and every name has one answer in it:
+Fire, its ``behaviours``, which it doesn't, the ``metrics`` of its usage, and the ``places`` where Fire
+names an app (its logo, setup, updates). The file has a section for each, and every name has one answer in it:
 
 - ``yes``: a list of names. It works in Fire.
 - ``app-cant``: name -> ``reason``, and the ``interface``, ``version`` and date (``checked``) it was seen on. Never a guess.
@@ -15,7 +15,8 @@ engine/tests/test_message_box_row.py holds every connection to it. ``notPlayed``
 ``yes`` by the code though nobody has run them in this app (name -> what is known). ``helperChats``: how the app marks the chats it
 starts for itself, which no list shows (``saint_elmo_kit/helper_chats.py`` reads it). ``halfwayInFiles``: the bridge has turns of the app's own chats from
 files, also ones that stopped halfway, and why (``homes/at_work.py``). ``test_connections.py`` fails on a name without an
-answer, and ``test_usage_every_app.py`` on a metric that doesn't reach Fire's shared parts.
+answer, ``test_usage_every_app.py`` on a metric that doesn't reach Fire's shared parts, and ``test_app_places.py`` on a place
+where the code and the answer differ.
 
 What the app itself says when it connects wins over the file (``offers``), and ``mismatches`` names where they differ.
 """
@@ -25,7 +26,7 @@ import json
 from pathlib import Path
 
 ANSWERS = ("yes", "app-cant", "not-built")
-SECTIONS = ("capabilities", "behaviours", "metrics")
+SECTIONS = ("capabilities", "behaviours", "metrics", "places")
 
 
 def answers(section: dict) -> dict[str, tuple[str, object]]:

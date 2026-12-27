@@ -1,0 +1,14 @@
+{
+  "files": {
+    "plugin": {"user": [".cursor/plugins/local"]},
+    "memorySource": {"project": [".cursor/rules"], "beside": ["AGENTS.md", "CLAUDE.md"]},
+    "agentSkill": {
+      "project": [".cursor/skills", ".agents/skills", ".claude/skills", ".codex/skills"],
+      "user": [".cursor/skills", ".agents/skills", ".claude/skills", ".codex/skills"]
+    },
+    "profile": {
+      "project": [".cursor/agents", ".claude/agents", ".grok/agents"],
+      "user": [".cursor/agents", ".claude/agents", ".grok/agents"]
+    }
+  }
+}

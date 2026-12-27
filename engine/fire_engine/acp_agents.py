@@ -2,7 +2,7 @@
 
 One row per agent app. The shared bridge (``acp_home``), the client (``acp_client``), the finder (``connections``) and the
 setup page (``connection_setup``) all read it; nothing else names an ACP agent. A snapshot of the ACP registry maps onto
-the same shape (see the file's ``about``), so a later step can feed rows from it.
+the same shape (its schema: packages/saint-elmo-contract/world/schema/acp-agents.schema.json), so a later step can feed rows from it.
 
 Only a row with ``"verified": true`` (earned by engine/tests/live/test_acp_live.py against the real program) reaches a
 list the user sees: the "+" card's offers, the suggestions, the setup rows, an existing connection's card. The others

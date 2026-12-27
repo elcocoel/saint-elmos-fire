@@ -93,7 +93,7 @@ def serve(machine, suffix):
             return False
         def read(self, size=-1):
             return INERT[suffix]
-    return lambda url, timeout=None: Response(url)
+    return lambda url, timeout=None, context=None: Response(url)
 
 
 class _Sys:

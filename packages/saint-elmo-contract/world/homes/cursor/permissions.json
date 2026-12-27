@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "home": "cursor",
+  "section": "permissions",
+  "kind": "settings-form",
+  "families": [
+    "settings"
+  ],
+  "title": "Permissions",
+  "source": "https://docs.grok.com/build/agents-window/reference/permissions",
+  "inventory": "permissionScope",
+  "workspaceScoped": true,
+  "configuredOnly": true,
+  "note": "Cursor reads these from permissions.json. Change them there.",
+  "groups": [
+    {
+      "id": "allowlists",
+      "label": "Runs without asking",
+      "fields": [
+        {
+          "id": "terminalAllowlist",
+          "kind": "list",
+          "label": "Terminal commands",
+          "help": "",
+          "mark": true
+        },
+        {
+          "id": "mcpAllowlist",
+          "kind": "list",
+          "label": "MCP tools",
+          "help": "",
+          "mark": true
+        }
+      ]
+    },
+    {
+      "id": "autoRun",
+      "label": "Auto-review",
+      "fields": [
+        {
+          "id": "autoRun.allow_instructions",
+          "kind": "list",
+          "label": "Allow",
+          "help": ""
+        },
+        {
+          "id": "autoRun.block_instructions",
+          "kind": "list",
+          "label": "Block",
+          "help": ""
+        }
+      ]
+    }
+  ],
+  "scopeLabel": "Scope",
+  "emptyLabel": "No permissions.json found."
+}

@@ -114,7 +114,7 @@ def splash(tmp_path, monkeypatch):
     state = {"fail_check": False}
     venv = data / "rt" / "environments" / "abc123" / ".venv"
 
-    def run(cmd, env=None, check=False):
+    def run(cmd, env=None, check=False, **options):
         cmd = [str(c) for c in cmd]
         calls.append(cmd)
         if cmd[1:3] == ["venv", "--clear"]:

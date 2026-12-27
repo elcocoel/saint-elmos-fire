@@ -84,6 +84,83 @@ def test_a_standalone_copilots_version_is_read_from_the_program_itself(tmp_path,
     assert found["version"] == ("1.0.31" if "1.0.31" in marker else "1.0.129")
 
 
+def test_opencodes_version_is_read_from_the_program_its_own_installer_puts_in_place(tmp_path):
+    """Its installer leaves no package.json beside the program; the maker's build script writes the version into it."""
+    from fire_engine import connected_updates
+
+    program = tmp_path / ".opencode/bin/opencode"
+    program.parent.mkdir(parents=True)
+    _program(program)
+    row = connected_updates.sources()["opencode"]
+    program.write_bytes(b"\0" * 1024 + b"opencode/9.9.9 --smol --user-agent=opencode/latest/2.6.7/cli --use-system-ca --\0")
+    assert connected_updates.installation(row, program, tmp_path)["version"] == "2.6.7"
+    program.write_bytes(b"\0" * 64)
+    assert connected_updates.installation(row, program, tmp_path)["version"] is None
+
+
+def test_gooses_version_is_read_from_the_program_itself(tmp_path):
+    from fire_engine import connected_updates
+
+    program = _program(tmp_path / "goose")
+    program.write_bytes(b"\0" * 1024 + b"goose-tutorial1.2.3 image/pnggoose/1.64.0 (+https://github.com/aaif-goose/goose)https" + b"\0" * 64)
+    row = connected_updates.sources()["goose"]
+    assert connected_updates.installation(row, program, tmp_path)["version"] == "1.64.0"
+    program.write_bytes(b"\0" * 64)
+    assert connected_updates.installation(row, program, tmp_path)["version"] is None
+
+
+def test_pis_version_is_read_where_its_own_installer_writes_it(tmp_path):
+    from fire_engine import connected_updates
+
+    row, program = connected_updates.sources()["pi"], _program(tmp_path / "agent/bin/pi")
+    assert connected_updates.installation(row, program, tmp_path)["version"] is None
+    (tmp_path / "agent/install").mkdir()
+    (tmp_path / "agent/install/current-version").write_text("1.12.0\n")
+    assert connected_updates.installation(row, program, tmp_path)["version"] == "1.12.0"
+
+
+def test_cursors_version_is_its_release_folder_on_each_system(tmp_path):
+    from fire_engine import connected_updates
+
+    row = connected_updates.sources()["cursor"]
+    # Mac and Linux: ~/.local/bin/agent links to versions/<release>/cursor-agent.
+    for release in ("2026.11.22-aaaaaaa", "2026.12.23-045d656"):
+        _program(tmp_path / "share/versions" / release / "cursor-agent")
+    link = tmp_path / "bin/agent"
+    link.parent.mkdir()
+    link.symlink_to(tmp_path / "share/versions/2026.11.22-aaaaaaa/cursor-agent")
+    assert connected_updates.installation(row, link, tmp_path)["version"] == "2026.11.22-aaaaaaa"
+    # Windows: agent.cmd beside versions starts the newest of them.
+    shim = _program(tmp_path / "share/agent.cmd")
+    (tmp_path / "share/versions/pending-launchers").mkdir()
+    assert connected_updates.installation(row, shim, tmp_path)["version"] == "2026.12.23-045d656"
+    assert connected_updates.installation(row, _program(tmp_path / "else/agent"), tmp_path)["version"] is None
+
+
+def test_the_newest_cursor_is_read_from_its_makers_install_page(monkeypatch):
+    import contextlib
+    import io
+
+    from fire_engine import connected_updates
+
+    page = b"#!/bin/bash\necho 'Installing...'\nDOWNLOAD_URL=\"https://downloads.cursor.com/lab/2026.12.23-045d656/${OS}/${ARCH}/a.tar.gz\"\n"
+    script = connected_updates.sources()["cursor"]["releaseScript"]
+    for body, said in ((page, "2026.12.23-045d656"), (b"<html>busy</html>", None)):
+        monkeypatch.setattr(connected_updates, "urlopen", lambda url, timeout, context: contextlib.closing(io.BytesIO(body)))
+        connected_updates.release_endpoint.cache_clear()
+        assert connected_updates.release_endpoint("script", (script["url"], script["version"]), 0) == said
+    connected_updates.release_endpoint.cache_clear()
+
+
+def test_nothing_fire_starts_of_goose_or_cursor_is_changed_for_updates():
+    from fire_engine import connected_updates
+
+    for app in ("goose", "cursor"):
+        command, env = [f"/x/{app}", "acp"], {"A": "b"}
+        connected_updates.hold_updates(command, env, app)
+        assert (command, env) == ([f"/x/{app}", "acp"], {"A": "b"})
+
+
 def test_status_reads_are_owner_only_and_have_no_write_route(monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
@@ -328,7 +405,8 @@ def _world(tmp_path, monkeypatch, system):
     for name in ("PNPM_HOME", "NVM_SYMLINK", "FNM_MULTISHELL_PATH", "VOLTA_HOME", "BUN_INSTALL", "NPM_CONFIG_PREFIX",
                  "npm_config_prefix", "XDG_CONFIG_HOME"):
         monkeypatch.delenv(name, raising=False)
-    found = {ident: _program(commands / ident) for ident in ("codex", "copilot", "gemini", "pi", "opencode", "hermes")}
+    found = {ident: _program(commands / ident) for ident in ("codex", "copilot", "gemini", "pi", "opencode", "hermes", "goose")}
+    found["cursor"] = _program(commands / "cursor-agent")
     registered = {}
     if system != "win32":
         # Hermes's installer keeps its own Node in $HERMES_HOME/node/bin (hermes-agent tests/hermes_cli/test_uninstall_node_symlinks.py).
@@ -423,6 +501,24 @@ def test_nod_is_found_in_the_folder_its_windows_installer_remembers(tmp_path, mo
     row = _rows(tmp_path)["nod"]
 
     assert row["installed"] == {"path": str(program), "version": "0.10.15", "available": True}
+
+
+@pytest.mark.parametrize("chosen", [None, "Apps/hermes", "Apps/hermes/profiles/work"])
+@pytest.mark.parametrize("system, own", [("win32", "local/hermes"), ("darwin", "home/.hermes"), ("linux", "home/.hermes")])
+def test_hermes_version_is_read_where_hermes_lives(tmp_path, monkeypatch, system, own, chosen):
+    # install.ps1 puts Hermes in %LOCALAPPDATA%\hermes, install.sh in ~/.hermes; HERMES_HOME moves it in both.
+    installed = _world(tmp_path, monkeypatch, system)
+    monkeypatch.delenv("HERMES_HOME", raising=False)
+    if chosen:
+        monkeypatch.setenv("HERMES_HOME", str(tmp_path / chosen))
+    for folder, release in ((own, "1.1.1"), ("Apps/hermes", "1.2.0")):
+        stamp = tmp_path / folder / "hermes-agent/install-stamp.json"
+        stamp.parent.mkdir(parents=True)
+        stamp.write_text(json.dumps({"displayVersion": release}))
+
+    row = _rows(tmp_path)["hermes"]
+
+    assert row["installed"] == {"path": str(installed["hermes"]), "version": "1.2.0" if chosen else "1.1.1", "available": True}
 
 
 def test_nod_version_is_read_from_its_linux_flatpak(tmp_path, monkeypatch):

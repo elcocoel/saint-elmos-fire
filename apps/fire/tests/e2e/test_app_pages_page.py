@@ -24,9 +24,16 @@ from test_acp_recordings import FOLDER, made_up_model
 PORT = int(os.environ.get("FIRE_APP_PAGES_PORT", "8894"))
 HOMES = ROOT / "packages/saint-elmo-contract/world/homes"
 #: Words that must stand in each page, the first one a row to pick, the rest there once it is; from what the app's scratch home holds (real_acp_apps.PAGES).
-ROWS = {"goose": {"context": ["Tool definitions", "System prompt"], "recipes": ["Weekly notes", "Collect the notes of this week."],
+ROWS = {"cursor": {"plugins": ["garden", "Helps in the garden.", "1.2.0"], "rules": ["beds.mdc", "AGENTS.md", "Apply Intelligently"],
+                   "skills": ["planting", "Plant tulips in autumn."], "subagents": ["gardener", "Plans the beds", "fast"],
+                   "hooks": ["stop", "beforeShellExecution"],
+                   "permissions": ["Terminal commands", "git status", "Never push."], "settings": ["Notifications", "Rewind"]},
+        "goose": {"context": ["Tool definitions", "System prompt"], "recipes": ["Weekly notes", "Collect the notes of this week."],
                   "skills": ["planting", "Plant tulips in autumn."], "extensions": ["Developer", "Kind"],
                   "scheduler": ["tidy", "0 30 18 * * *", "Paused"], "settings": ["Default mode", "Prompt injection detection"]}}
+
+#: An app whose settings Fire writes into a file itself, so they are pressed with the stand-in too -> that file, in its home.
+WRITTEN = {"cursor": ".cursor/cli-config.json"}
 
 
 def _apps() -> list[str]:
@@ -58,14 +65,18 @@ def test_every_page_an_app_brings_is_filled(tmp_path, monkeypatch):
             declared = json.loads((LIBRARY_DIR / FOLDER.get(app, app) / "sections.json").read_text())
             sections = {row["id"]: row for row in declared if row["view"] != "workspace-tree"}
             assert set(sections) == set(ROWS[app]), f"ROWS says what each of {app}'s pages has to show"
-            targets.append({"app": app, "name": acp_agents.row(app)["name"], "real": app in real_acp_apps.real(), "sections": [
+            targets.append({"app": app, "name": acp_agents.row(app)["name"], "real": app in real_acp_apps.real(), "writes": app in WRITTEN, "sections": [
                 {"id": name, "label": row["label"], "placement": row.get("placement", "left"), "form": json.loads((HOMES / app / f"{name}.json").read_text()), "rows": ROWS[app][name]} for name, row in sections.items()]})
         (folder / "own").mkdir()
         world = {"orca": False, "FIRE_USER_FOLDER": str(work), "FIRE_ACP_TRY": "all", "HOME": str(folder / "own")}
         with _engine(PORT, tmp_path / "engine", folder, **world) as base:
+            before = {app: json.loads((folder / "apps" / app / "home" / WRITTEN[app]).read_text()) for app in _apps() if app in WRITTEN}
             plan.write_text(json.dumps({"base": base, "shots": str(shots), "out": str(out), "apps": targets}))
             said = subprocess.run(["node", str(Path(__file__).with_name("app_pages_e2e.mjs")), str(plan)], cwd=ROOT,
                                   capture_output=True, text=True, timeout=600)
+            for app, was in before.items():
+                now = json.loads((folder / "apps" / app / "home" / WRITTEN[app]).read_text())
+                assert now != was and {key: now[key] for key in was} == {**was, "editor": now["editor"]}, "every press was written, and nothing else"
     print(said.stdout[-30000:])
     print(said.stderr[-4000:], file=sys.stderr)
     assert said.returncode == 0, f"app_pages_e2e.mjs stopped; the engine's log is in {tmp_path}"

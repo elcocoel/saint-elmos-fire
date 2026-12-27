@@ -1,6 +1,7 @@
 """Pi's settings list, read from the installed Pi: the JSON Schema its npm package ships (`schemas/settings.schema.json`).
 
-Found from the `pi` command the bridge runs (the symlink into the package, or the npm shim beside `node_modules`), read
+Found from the `pi` command the bridge runs (the symlink into the package, the npm shim beside `node_modules`, or the
+launcher of Pi's own installer), read
 as a plain file (nothing runs), and kept while the package's `package.json` is unchanged. The schema has no labels or
 groups: each setting is named from its key in plain words, on one page. With no schema (an older or a missing Pi) the
 settings present in Pi's settings file show as plain read-only rows.
@@ -9,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 from fire_engine.settings_schema import json_schema_entries, present_settings, settings_form, words
@@ -31,6 +33,19 @@ def _package_at(folder: Path) -> Path | None:
     return folder if isinstance(manifest, dict) and manifest.get("name") == PACKAGE else None
 
 
+def _managed(launcher: Path) -> Path | None:
+    """The package behind the launcher Pi's own installer writes (``bin/pi``, or ``bin/pi.cmd`` on Windows): the release
+    ``install/current-version`` names, beside that ``bin``. The launcher looks there at each start, and so does this."""
+    install = launcher.parent.parent / "install"
+    try:
+        version = (install / "current-version").read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError):
+        return None
+    if launcher.parent.name != "bin" or not re.fullmatch(r"[0-9A-Za-z_+-][0-9A-Za-z._+-]*", version):
+        return None
+    return _package_at(install / "releases" / version / "node_modules" / Path(*PACKAGE.split("/")))
+
+
 def package_root(program: str | os.PathLike | None) -> Path | None:
     if not program:
         return None
@@ -39,6 +54,8 @@ def package_root(program: str | os.PathLike | None) -> Path | None:
         resolved = path.resolve()
     except (OSError, RuntimeError):
         resolved = path
+    if found := _managed(resolved):
+        return found
     for folder in (resolved.parent, *list(resolved.parents)[:5]):
         if found := _package_at(folder):
             return found

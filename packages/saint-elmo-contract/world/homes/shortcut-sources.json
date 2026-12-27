@@ -29,5 +29,12 @@
     {"id":"desktop-keybindings","format":"local-storage","root":"application","fields":["hermes.desktop.keybinds"],"shape":"command-map","reference":"https://github.com/NousResearch/hermes-agent/blob/main/apps/desktop/src/store/keybinds.ts"},
     {"id":"input-shortcuts","format":"yaml","root":"profile","rootEnv":"HERMES_HOME","file":"config.yaml","fields":["display.vim_mode","display.cli_multiline_shortcuts","voice.record_key"],"shape":"settings","reference":"https://hermes-agent.nousresearch.com/docs/user-guide/configuration"}
   ],
+  "goose": [
+    {"id":"desktop-shortcuts","format":"json","root":"application","file":"Goose/settings.json","fields":["keyboardShortcuts"],"shape":"command-map","reference":"https://github.com/aaif-goose/goose/blob/v1.64.0/ui/desktop/src/utils/settings.ts"},
+    {"id":"input-shortcuts","format":"yaml","root":"profile","file":"config.yaml","fields":["GOOSE_CLI_NEWLINE_KEY","EDIT_MODE"],"shape":"settings","reference":"https://goose-docs.ai/docs/guides/goose-cli-commands#keyboard-shortcuts"}
+  ],
+  "cursor": [
+    {"id":"editing-mode","format":"json","root":"profile","rootEnv":"CURSOR_CONFIG_DIR","file":"cli-config.json","fields":["editor.vimMode"],"shape":"settings","reference":"https://cursor.com/docs/cli/reference/configuration"}
+  ],
   "nod": []
 }

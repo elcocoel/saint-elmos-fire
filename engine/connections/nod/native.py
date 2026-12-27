@@ -10,6 +10,8 @@ import socket
 from urllib.parse import urlsplit
 from uuid import UUID
 
+from fire_engine.desktop_platform import download_tls_context
+
 
 class NodError(Exception):
     def __init__(self, message, status=None):
@@ -38,8 +40,10 @@ class NodClient:
         self.headers = {"Authorization": f"Bearer {token}"}
 
     def _connection(self, timeout):
-        connection = HTTPSConnection if self.endpoint.scheme == "https" else HTTPConnection
-        return connection(self.endpoint.hostname, self.endpoint.port, timeout=timeout)
+        host, port = self.endpoint.hostname, self.endpoint.port
+        if self.endpoint.scheme == "https":
+            return HTTPSConnection(host, port, timeout=timeout, context=download_tls_context())
+        return HTTPConnection(host, port, timeout=timeout)
 
     def _request(self, method, path, body):
         headers = self.headers

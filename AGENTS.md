@@ -85,6 +85,7 @@ Local and never committed: `.venv*`, `node_modules/`, `state/`, `engine/models/`
 | spacing | `tools/check-spacing.mjs`: no raw spacing values, no outer margins on a layout's children |
 | waste | `tools/check-waste.mjs`: nothing written per pointer move, scroll or key without a frame or a pause |
 | settings | `tools/check-settings.mjs`: every settings screen is drawn by the parts in `packages/ui/src/settings` |
+| contract | `packages/saint-elmo-contract/tools/world_check.py` and its tests: every page, command and catalogue an app brings is one the page can draw |
 | orca-* | Each copy of Orca's code against its manifest, its bundle, its typecheck and its tests |
 | web-tests | `npm test`: packages and apps |
 | voice-web-tests | `npm run test:voice-web` |

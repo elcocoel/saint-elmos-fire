@@ -48,8 +48,8 @@
    "lockSha256": "a1f4f4b2d63c89a0394559d2d8d976342c4185f534b54b4677092be4d7bd6933"
   },
   "mac-arm64": {
-   "bytes": 40811895,
-   "lockSha256": "5f875134fe7c6bd17a5cd4315bd941126eb689396614f36451af0928889ce994"
+   "bytes": 41092109,
+   "lockSha256": "0a17c9fef654f6586b1c28efa782da18c635e7a884ae60bc7bdfa1e2fdb2b11b"
   },
   "win-x64": {
    "bytes": 59066625,

@@ -52,6 +52,14 @@ CLI = WORLD / "app/Orca.app/Contents/Resources/bin/orca"
 PORT = int(os.environ.get("FIRE_SAME_AS_ORCA_PORT", "8874"))  # Orca's; the engine without Orca takes the next one
 
 
+def needs_the_speech_file() -> None:
+    """For a page check that turns the voice on: the engine hears with this file, which git doesn't have. Without it the
+    voice's socket closes, and the check fails as if the app did. Not a skip: that reads as a pass."""
+    file = ROOT / "engine/models/silero_vad.onnx"
+    if not file.is_file():
+        pytest.fail(f"{file} is missing (2 MB; its address and sum are in engine/fire_engine/boxes/recipes/core.json)", pytrace=False)
+
+
 def _in_world() -> bool:
     return str(Path.home().resolve()).startswith(str(WORLD)) and CLI.exists() and bool(os.environ.get("FIRE_E2E_CODEX_FIXTURE"))
 

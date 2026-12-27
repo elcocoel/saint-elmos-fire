@@ -2,7 +2,7 @@
 // rows the app answered. A page that is empty, or says it could not load, is written down with its picture.
 //
 //   node app_pages_e2e.mjs <plan.json>
-//   {"base", "shots", "out", "apps": [{"app", "name", "real", "sections": [{"id", "label", "placement", "form": <its description>, "rows": [a word that must stand in it]}]}]}
+//   {"base", "shots", "out", "apps": [{"app", "name", "real", "writes", "sections": [{"id", "label", "placement", "form": <its description>, "rows": [a word that must stand in it]}]}]}
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { engine, sleep, waitFor } from './app_chats.mjs';
@@ -60,12 +60,20 @@ for (const target of plan.apps) {
         await sleep(1200);
         await shot(`${id}-${action.id}`);
       }
-      const toggle = page.getByRole('switch').first();  // one of its settings on, and off again
-      for (const on of target.real && form.kind === 'settings-form' ? ['true', 'false'] : []) {
-        await toggle.click();
-        if (!(await waitFor(async () => (await toggle.getAttribute('aria-checked')) === on && await toggle.isEnabled(), 8000))) wrong.push(`${id}: the first switch is not ${on}`);
-        await sleep(600);
-        await shot(`${id}-${on}`);
+      // its settings: each switch on every one of its pages pressed, and pressed back
+      for (const group of (target.real || target.writes) && form.commit ? form.groups : []) {
+        await links.filter({ hasText: new RegExp(`^${group.label}(?: settings)?$`) }).last().click();
+        const switches = settings.getByRole('switch');
+        await stands([group.fields[0].label]);
+        for (let at = 0; at < await switches.count(); at += 1) {
+          const toggle = switches.nth(at), was = await toggle.getAttribute('aria-checked'), other = String(was !== 'true');
+          if (await toggle.isDisabled()) continue;
+          for (const on of [other, was]) {
+            await toggle.click();
+            if (!(await waitFor(async () => (await toggle.getAttribute('aria-checked')) === on && await toggle.isEnabled(), 8000))) wrong.push(`${id}: switch ${at + 1} of ${group.label} is not ${on}`);
+            if (!at) { await sleep(600); await shot(`${id}-${group.id}-${on}`); }
+          }
+        }
       }
       if (kept) { await page.keyboard.press('Escape'); await settings.waitFor({ state: 'detached' }); continue; }
       await button.click();
@@ -75,6 +83,7 @@ for (const target of plan.apps) {
     wrong.push(`stopped: ${error.message}`);
     await shot('stopped').catch(() => null);
   }
+  await page.close();  // the next app's chat opens in the page that is there
   found[target.app] = wrong;
 }
 await browser.kill(); // never closed: closing one can hang for minutes (test_browser.mjs)

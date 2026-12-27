@@ -17,20 +17,23 @@ from connections.opencode import mcp as opencode_mcp
 from connections.orca import mcp as orca_mcp
 from connections.pi import mcp as pi_mcp
 from saint_elmo_kit.registry import write_private_text
-from fire_engine import mcp_inventory, window_mcp
+from fire_engine import mcp_files, mcp_inventory, window_mcp
 
 gemini_mcp = import_module("connections.gemini-cli.gemini_mcp")
 claude_mcp = import_module("connections.claude-code.claude_mcp")
 ARGV_ADAPTERS = {"copilot": copilot_mcp, "gemini": gemini_mcp, "claude-code": claude_mcp, "opencode": opencode_mcp}
+#: Each checks by itself what can be copied to its app: ``native_config``, and ``source_supported`` where it has one.
+ADAPTERS = {**ARGV_ADAPTERS, **mcp_files.ADAPTERS}
 UNAVAILABLE_REASONS = {
     **dict.fromkeys(ARGV_ADAPTERS, "These settings cannot be safely passed on the app’s command line."),
     "pi": pi_mcp.UNSUPPORTED,
     "orca": orca_mcp.UNSUPPORTED,
     "hermes": hermes_mcp.UNSUPPORTED,
+    **{app: adapter.UNSUPPORTED for app, adapter in mcp_files.ADAPTERS.items()},
 }
 COMMAND = "settings.mcp.register"
 NATIVE_APPS = {"codex": "Codex", "pi": "Pi", "hermes": hermes_mcp.LABEL, "orca": orca_mcp.LABEL,
-               **{app: adapter.LABEL for app, adapter in ARGV_ADAPTERS.items()}}
+               **{app: adapter.LABEL for app, adapter in ADAPTERS.items()}}
 APPS = {"fire", *NATIVE_APPS}
 if not claude_mcp.LIVE_READBACK:
     APPS.discard("claude-code")
@@ -55,6 +58,8 @@ def copy_key(app, name, scope=None):
 def portable_config(raw: dict) -> dict | None:
     """Translate transport fields without expanding environment variables or copying app-local settings."""
     if raw.get("enabled") is False or raw.get("disabled") is True or raw.get("_pending"):
+        return None
+    if raw.get("env_keys"):  # its keys are in the app's own store, and a copy would start without them
         return None
     endpoint = raw.get("url") or raw.get("httpUrl")
     kind = raw.get("type")
@@ -158,8 +163,8 @@ class Registrations:
             project_key, revision, preview = project or (None, None, None)
             key = copy_key(app, name, project_key if project else scope)
             native_config = config
-            if app in ARGV_ADAPTERS and not remove:
-                native_config = ARGV_ADAPTERS[app].native_config(name, config)
+            if app in ADAPTERS and not remove:
+                native_config = ADAPTERS[app].native_config(name, config)
                 if native_config is None:
                     raise ValueError(f"This configuration cannot be passed safely to {NATIVE_APPS[app]}.")
             if app == "pi" and not remove:

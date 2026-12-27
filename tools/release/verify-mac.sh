@@ -27,4 +27,6 @@ port=$((50000 + RANDOM % 10000))
 (cd "$next" && exec python3 -m http.server "$port" --bind 127.0.0.1 >/dev/null 2>&1) & srv=$!
 for _ in 1 2 3 4 5 6 7 8 9 10; do curl -sf "http://127.0.0.1:$port/manifest.json" -o /dev/null && break; sleep 0.5; done
 mkdir "$work/run"
+# What the update asks of the environment besides new files, said out loud.
+[[ ! -f "$here/check_setup_change.py" ]] || python3 -I "$here/check_setup_change.py" "$commit" "$active" || true
 "$work/verify-mac" "$active" "$next" "$shell" "$slug" "$keys" "$work/run" "http://127.0.0.1:$port/manifest.json"

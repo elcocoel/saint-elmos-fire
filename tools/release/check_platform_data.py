@@ -394,8 +394,8 @@ class Check:
             for chip, cell in (entry.get("source") or {}).items():
                 if chip in self.platforms:
                     self.fault(f"installers.apps.{app}.source.{chip}: a shipped platform belongs in platforms")
-                elif not (isinstance(cell, dict) and cell.get("kind") == "desktop"):
-                    self.fault(f"installers.apps.{app}.source.{chip}: a source-run entry is a desktop installer")
+                elif not (isinstance(cell, dict) and cell.get("kind") in ("desktop", "release")):
+                    self.fault(f"installers.apps.{app}.source.{chip}: a source-run entry is a desktop installer or a release")
                 else:
                     cells[chip] = cell
             for platform, cell in cells.items():
@@ -421,9 +421,25 @@ class Check:
                         url = (acp.get(app, {}).get("installer") or {}).get(families.get(platform))
                         if not url:
                             self.fault(f"{where}: the ACP table has no {families.get(platform)} installer for {app}")
+                    if not all(isinstance(word, str) and word for word in cell.get("args", [])) \
+                            or not isinstance(cell.get("seconds", 1), int):
+                        self.fault(f"{where}: args are words for the script, seconds is how long it may take")
+                    needs = cell.get("needs")
+                    if needs is not None and not (isinstance(needs, dict) and set(needs) == {"program", "version", "reason"}
+                                                  and re.fullmatch(r"\d+(\.\d+){2}", str(needs["version"]))):
+                        self.fault(f"{where}.needs: a program, its oldest version (x.y.z) and what to say without it")
                     parsed = urlparse(url if isinstance(url, str) else "")
                     if parsed.scheme != "https" or parsed.hostname not in hosts:
                         self.fault(f"{where}: {url!r} is not an https address on a known host {hosts}")
+                elif cell.get("kind") == "release":
+                    # A program from the maker's own GitHub release, checked against GitHub's checksum (release_app.py).
+                    if not re.fullmatch(r"[\w.-]+/[\w.-]+", str(cell.get("repo"))) \
+                            or not re.fullmatch(r"[\w.-]+", str(cell.get("program") or "")):
+                        self.fault(f"{where}: a release names its repo (owner/name) and its program")
+                    try:
+                        re.compile(cell.get("asset"))
+                    except (re.error, TypeError):
+                        self.fault(f"{where}.asset: not a pattern")
                 elif cell.get("kind") == "desktop":
                     if not re.fullmatch(r"latest[a-z0-9-]*\.yml", str(cell.get("index"))):
                         self.fault(f"{where}.index: the release's own list of its files (latest….yml)")
@@ -437,7 +453,7 @@ class Check:
                             except (re.error, TypeError):
                                 self.fault(f"{where}.assets.{kind}: not a pattern")
                 else:
-                    self.fault(f"{where}: kind is script or desktop")
+                    self.fault(f"{where}: kind is script, release or desktop")
 
     def orca_host(self) -> None:
         """Where Fire keeps Orca's headless server and hands the profile to Orca's app: ``{"keeps": "headless"}``."""
@@ -445,6 +461,19 @@ class Check:
             where = f"orcaHost.{platform}"
             if not self.is_gap(where, cell) and cell != {"keeps": "headless"}:
                 self.fault(f"{where}: {{\"keeps\": \"headless\"}} or a reason")
+
+    def desktop_apps(self) -> None:
+        """An app whose desktop app its maker doesn't make for every system: ``{"app": its name}`` or a reason."""
+        node = self.data.get("desktopApps")
+        if not isinstance(node, dict):
+            self.fault("desktopApps: missing")
+            return
+        for app, cells in node.items():
+            for platform, cell in self.cells(f"desktopApps.{app}", cells).items():
+                where = f"desktopApps.{app}.{platform}"
+                if not self.is_gap(where, cell) and (not isinstance(cell, dict) or set(cell) != {"app"}
+                                                     or not isinstance(cell["app"], str) or not cell["app"].strip()):
+                    self.fault(f"{where}: {{\"app\": its name}} or a reason")
 
     #: How Settings › Updates finds an app (connected_updates._discover).
     UPDATE_FINDS = ("app", "command", "hermes")
@@ -526,6 +555,7 @@ class Check:
         self.layers()
         self.installers()
         self.orca_host()
+        self.desktop_apps()
         self.gpu_reading()
         self.capture()
         self.terminal_paste()

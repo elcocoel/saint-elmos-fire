@@ -301,14 +301,15 @@ def test_registration_preserves_destination_specific_restrictions(tmp_path, monk
     path = tmp_path / ".claude.json"
     raw = {"url": "https://example.invalid/mcp", "headers": {"X-Account": "private"}}
     app = SimpleNamespace(state=SimpleNamespace())
-    credential_restricted = {"claude-code", "copilot", "gemini", "opencode", "hermes", "orca"}
+    credential_restricted = {"claude-code", "copilot", "gemini", "opencode", "hermes", "orca", "goose", "cursor"}
     for config, unavailable in [(raw, credential_restricted), ({**raw, "exposure": "direct"}, credential_restricted | {"pi"})]:
         path.write_text(json.dumps({"mcpServers": {"notes": config}}))
         [(row, _)] = mcp_connectors.declared_servers(app, "claude-code", [], {}, [])
         assert set(row["copyUnavailableIn"]) == unavailable
         source = {"home": "claude-code", "id": row["id"], "identity": row["identity"]}
         for app_id in unavailable:
-            reason = {"pi": "Pi cannot preserve", "hermes": "without credentials", "orca": "Orca project"}.get(app_id, "command line")
+            reason = {"pi": "Pi cannot preserve", "orca": "Orca project",
+                      **dict.fromkeys(("hermes", "goose", "cursor"), "without credentials")}.get(app_id, "command line")
             with pytest.raises(ValueError, match=reason):
                 asyncio.run(mcp_connectors.registration_source(app, [{"id": "claude-code"}], source, False, app_id))
 

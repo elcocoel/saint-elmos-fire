@@ -109,6 +109,7 @@ test('The .deb carries its copyright file; the .rpm its own sandbox mode and no 
   assert.match(fs.readFileSync(from, 'utf8'), /^Format: https:\/\/www\.debian\.org\/doc\/packaging-manuals\/copyright-format\/1\.0\/$/m);
   assert(rpm.fpm.includes('--rpm-attr=4755,root,root:/opt/Fire/chrome-sandbox'));
   assert(rpm.fpm.includes('--rpm-rpmbuild-define=_build_id_links none'));
+  assert(rpm.fpm.includes('--rpm-rpmbuild-define=_buildhost fire'), 'the header never names the build computer');
   assert(rpm.fpm.includes('--rpm-auto-add-directories'), 'an erase leaves no empty folders behind');
   const excluded = rpm.fpm.filter((_: string, i: number) => rpm.fpm[i - 1] === '--rpm-auto-add-exclude-directories');
   const sizes = iconSizes('linux');

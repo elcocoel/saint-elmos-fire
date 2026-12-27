@@ -111,6 +111,12 @@ def _carry_on(manager: Downloads) -> None:
         except Exception:  # noqa: BLE001 - never the engine's start
             logger.exception("voice boxes: the libraries' top-up couldn't start")
         try:
+            from fire_engine import voice_id_controller
+
+            voice_id_controller.bring_back()
+        except Exception:  # noqa: BLE001 - never the engine's start
+            logger.exception("Voice ID's libraries couldn't be brought back")
+        try:
             manager.restore_venvs()  # before what carries on, so a box it would start joins this instead
         except Exception:  # noqa: BLE001
             logger.exception("voice boxes: restoring the venvs of an earlier release couldn't start")

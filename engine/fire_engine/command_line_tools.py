@@ -17,7 +17,9 @@ from fire_engine import connected_updates, desktop_platform
 
 ROUTE = "/api/settings/command-line"
 PROGRAMS = {"orca": "orca", "codex": "codex", "claude-code": "claude", "copilot": "copilot", "gemini": "gemini",
-            "pi": "pi", "opencode": "opencode", "hermes": "hermes", "nod": "nod"}
+            "pi": "pi", "opencode": "opencode", "hermes": "hermes", "nod": "nod", "goose": "goose", "cursor": "cursor-agent"}
+#: Found by their row of the ACP table: another vendor has a goose, and each is in folders of its own too.
+BY_ROW = {"goose", "cursor"}
 PREFIX = "#!/bin/sh\n# Fire shell command\nexec "
 SUFFIX = ' "$@"\n'
 
@@ -35,12 +37,13 @@ def _bundled_orca_cli() -> Path | None:
 
 
 def installed_path(app: str, command: str) -> Path | None:
-    from fire_engine.connections import _which
+    from fire_engine.connections import _which, find_agent
 
     # Where Orca keeps its command: inside its app bundle on the Mac; on PATH elsewhere.
     if app == "orca" and (bundled := desktop_platform.for_system(mac=_bundled_orca_cli, windows=None, linux=None)):
         return bundled()
-    return Path(path).absolute() if (path := _which(command, login=False)) else None
+    path = find_agent(app, login=False) if app in BY_ROW else _which(command, login=False)
+    return Path(path).absolute() if path else None
 
 
 def executable(path: Path | None) -> bool:
@@ -77,6 +80,8 @@ def registration(home: Path, platform: str, app: str) -> dict:
     target = home / ".local/bin" / command if supported else None
     previous, identity = read_launcher(target) if target else (None, None)
     source = installed_path(app, command)
+    # The app's own installer put its command there (Goose, Cursor, Hermes): it is the app's, and Fire leaves it alone.
+    own = bool(target and not previous and executable(source) and source.resolve() == target.resolve())
     if target and source and source.resolve() == target.resolve():
         source = previous if previous != target else None
     if not executable(source):
@@ -85,6 +90,8 @@ def registration(home: Path, platform: str, app: str) -> dict:
     native = on_path if on_path and Path(on_path).absolute() != target else None
     if previous:
         state = "registered" if previous == source and executable(target) else "repair"
+    elif own:
+        state = "registered"
     elif identity:
         state = "conflict"
     elif native:

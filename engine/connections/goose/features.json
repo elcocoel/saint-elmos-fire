@@ -49,5 +49,14 @@
       "chatCost": "In Goose's own store, and empty in 1.64.0.",
       "chatTime": "Not over ACP."
     }
+  },
+  "places": {
+    "yes": ["logo", "found", "desktopApp", "install", "setup", "signIn", "pages", "settingsPage", "catalogue", "windowInApp",
+            "mcpServers", "mcpAdd", "updates", "updatesHeld", "shortcuts", "commandLine", "noticeProfile", "keyFolder",
+            "readme"],
+    "app-cant": {
+      "ownTerminal": {"reason": "Goose has no terminals of its own, in its command or in its desktop app.", "interface": "Goose's ACP server and source", "version": "1.64.0", "checked": "2026-12-26"}
+    },
+    "not-built": {}
   }
 }

@@ -1,0 +1,99 @@
+{
+  "home": "cursor",
+  "provider": "cursor",
+  "version": "2026.12.23",
+  "nativeContract": "Cursor Agent over ACP, and the files its documentation names",
+  "offers": {
+    "startedByName": false
+  },
+  "families": {
+    "homes": {
+      "entities": [
+        "Home"
+      ],
+      "source": [
+        "Shipped connection profile"
+      ]
+    },
+    "workspaces": {
+      "entities": [
+        "Project",
+        "Workspace"
+      ],
+      "source": [
+        "Cursor session cwd"
+      ]
+    },
+    "chats": {
+      "entities": [
+        "Chat",
+        "Turn",
+        "Item",
+        "AgentSkill"
+      ],
+      "commands": [
+        "chats.start",
+        "chats.send",
+        "chats.stop",
+        "chats.approve",
+        "chats.history",
+        "chats.options",
+        "chats.setOption",
+        "chats.commands",
+        "queue.remove",
+        "queue.resume",
+        "attachments.start",
+        "attachments.append",
+        "attachments.commit",
+        "attachments.abort",
+        "attachments.readImage"
+      ],
+      "source": [
+        "ACP",
+        "SKILL.md"
+      ]
+    },
+    "files": {
+      "entities": [
+        "MemorySource"
+      ],
+      "source": [
+        ".cursor/rules",
+        "AGENTS.md",
+        "CLAUDE.md"
+      ]
+    },
+    "agents": {
+      "entities": [
+        "Profile"
+      ],
+      "source": [
+        "agents/*.md"
+      ]
+    },
+    "plugins": {
+      "entities": [
+        "Plugin"
+      ],
+      "source": [
+        "~/.cursor/plugins/local"
+      ]
+    },
+    "settings": {
+      "entities": [
+        "SettingsScope",
+        "HookScope",
+        "PermissionScope"
+      ],
+      "commands": [
+        "settings.cursor.update"
+      ],
+      "source": [
+        "cli-config.json",
+        ".cursor/cli.json",
+        "hooks.json",
+        "permissions.json"
+      ]
+    }
+  }
+}

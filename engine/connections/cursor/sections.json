@@ -1,0 +1,10 @@
+[
+  {"id":"sessions","label":"Sessions","icon":"folders","view":"workspace-tree"},
+  {"id":"plugins","label":"Plugins","icon":"apps","headerIcon":"plug","view":"cursor.plugins","placement":"settings"},
+  {"id":"rules","label":"Rules","icon":"files","view":"cursor.rules","placement":"settings"},
+  {"id":"skills","label":"Skills","icon":"book","view":"cursor.skills","placement":"settings"},
+  {"id":"subagents","label":"Subagents","icon":"agents","view":"cursor.subagents","placement":"settings"},
+  {"id":"hooks","label":"Hooks","icon":"hook","headerIcon":"workflow","view":"cursor.hooks","placement":"settings"},
+  {"id":"permissions","label":"Permissions","icon":"permissions","headerIcon":"checklist","view":"cursor.permissions","placement":"settings"},
+  {"id":"settings","label":"Settings","icon":"dashboard","view":"cursor.settings","placement":"settings"}
+]

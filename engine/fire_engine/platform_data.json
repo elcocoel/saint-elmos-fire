@@ -78,6 +78,22 @@
   "hermes-managed-windows-unverified": {
    "kind": "open",
    "text": "Where Hermes keeps the agents it manages on Windows isn't verified yet."
+  },
+  "pi-app-windows": {
+   "kind": "impossible",
+   "text": "Pi's desktop app for Windows is still in development.",
+   "sources": [
+    "https://pi.dev/download"
+   ],
+   "checked": "2026-12-26"
+  },
+  "pi-app-linux": {
+   "kind": "impossible",
+   "text": "Pi's desktop app for Linux is still in development.",
+   "sources": [
+    "https://pi.dev/download"
+   ],
+   "checked": "2026-12-26"
   }
  },
  "boxes": {
@@ -618,14 +634,154 @@
       "url": "https://opencode.ai/install"
      }
     }
+   },
+   "goose": {
+    "what": "Command line",
+    "platforms": {
+     "mac-arm64": {
+      "kind": "release",
+      "repo": "aaif-goose/goose",
+      "asset": "goose-aarch64-apple-darwin\\.tar\\.gz",
+      "program": "goose",
+      "mb": 185
+     },
+     "win-x64": {
+      "kind": "release",
+      "repo": "aaif-goose/goose",
+      "asset": "goose-x86_64-pc-windows-msvc\\.zip",
+      "program": "goose.exe"
+     },
+     "linux-x64": {
+      "kind": "release",
+      "repo": "aaif-goose/goose",
+      "asset": "goose-x86_64-unknown-linux-gnu\\.tar\\.gz",
+      "program": "goose",
+      "mb": 215
+     },
+     "linux-arm64": {
+      "kind": "release",
+      "repo": "aaif-goose/goose",
+      "asset": "goose-aarch64-unknown-linux-gnu\\.tar\\.gz",
+      "program": "goose",
+      "mb": 200
+     }
+    },
+    "source": {
+     "mac-x64": {
+      "kind": "release",
+      "repo": "aaif-goose/goose",
+      "asset": "goose-x86_64-apple-darwin\\.tar\\.gz",
+      "program": "goose"
+     }
+    }
+   },
+   "hermes": {
+    "what": "Command line",
+    "platforms": {
+     "mac-arm64": {
+      "kind": "script",
+      "url": "https://hermes-agent.nousresearch.com/install.sh",
+      "args": [
+       "--non-interactive"
+      ],
+      "mb": 3900,
+      "seconds": 1800
+     },
+     "win-x64": {
+      "kind": "script",
+      "url": "https://hermes-agent.nousresearch.com/install.ps1",
+      "args": [
+       "-NonInteractive"
+      ],
+      "seconds": 1800
+     },
+     "linux-x64": {
+      "kind": "script",
+      "url": "https://hermes-agent.nousresearch.com/install.sh",
+      "args": [
+       "--non-interactive"
+      ],
+      "seconds": 1800
+     },
+     "linux-arm64": {
+      "kind": "script",
+      "url": "https://hermes-agent.nousresearch.com/install.sh",
+      "args": [
+       "--non-interactive"
+      ],
+      "seconds": 1800,
+      "mb": 3300
+     }
+    }
+   },
+   "pi": {
+    "what": "Command line",
+    "platforms": {
+     "mac-arm64": {
+      "kind": "script",
+      "url": "https://pi.dev/install.sh",
+      "needs": {
+       "program": "node",
+       "version": "22.19.0",
+       "reason": "Pi needs Node.js 22.19 or newer. Install it, then try again."
+      },
+      "mb": 165
+     },
+     "win-x64": {
+      "kind": "script",
+      "url": "https://pi.dev/install.ps1",
+      "needs": {
+       "program": "node",
+       "version": "22.19.0",
+       "reason": "Pi needs Node.js 22.19 or newer. Install it, then try again."
+      }
+     },
+     "linux-x64": {
+      "kind": "script",
+      "url": "https://pi.dev/install.sh",
+      "needs": {
+       "program": "node",
+       "version": "22.19.0",
+       "reason": "Pi needs Node.js 22.19 or newer. Install it, then try again."
+      }
+     },
+     "linux-arm64": {
+      "kind": "script",
+      "url": "https://pi.dev/install.sh",
+      "needs": {
+       "program": "node",
+       "version": "22.19.0",
+       "reason": "Pi needs Node.js 22.19 or newer. Install it, then try again."
+      },
+      "mb": 180
+     }
+    }
    }
   },
   "hosts": [
    "claude.ai",
    "chatgpt.com",
    "opencode.ai",
-   "cursor.com"
+   "cursor.com",
+   "hermes-agent.nousresearch.com",
+   "pi.dev"
   ]
+ },
+ "desktopApps": {
+  "pi": {
+   "mac-arm64": {
+    "app": "Pi Roam.app"
+   },
+   "win-x64": {
+    "reason": "pi-app-windows"
+   },
+   "linux-x64": {
+    "reason": "pi-app-linux"
+   },
+   "linux-arm64": {
+    "reason": "pi-app-linux"
+   }
+  }
  },
  "orcaHost": {
   "mac-arm64": {
@@ -818,6 +974,34 @@
    }
   },
   "opencode": {
+   "mac-arm64": {
+    "found": "command"
+   },
+   "win-x64": {
+    "found": "command"
+   },
+   "linux-x64": {
+    "found": "command"
+   },
+   "linux-arm64": {
+    "found": "command"
+   }
+  },
+  "goose": {
+   "mac-arm64": {
+    "found": "command"
+   },
+   "win-x64": {
+    "found": "command"
+   },
+   "linux-x64": {
+    "found": "command"
+   },
+   "linux-arm64": {
+    "found": "command"
+   }
+  },
+  "cursor": {
    "mac-arm64": {
     "found": "command"
    },

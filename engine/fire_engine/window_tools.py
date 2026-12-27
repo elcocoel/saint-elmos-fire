@@ -13,9 +13,12 @@ where it has one:
 - Hermes: ``hermes mcp add`` (``mcp_servers`` in ``~/.hermes/config.yaml``), its "enable all tools?" answered yes;
 - Gemini CLI: ``gemini mcp add --scope user --trust`` (``~/.gemini/settings.json``);
 - GitHub Copilot CLI: ``copilot mcp add`` (``~/.copilot/mcp-config.json``);
-- Pi: its own MCP command handler (``runMcpCommand``, the extension's ``pi mcp add``), in its agent folder.
+- Pi: its own MCP command handler (``runMcpCommand``, the extension's ``pi mcp add``), in its agent folder;
+- Goose: its ``extensions`` in ``config.yaml``, as text: its own ``add`` writes the whole file anew, without the user's
+  comments;
+- Cursor: ``~/.cursor/mcp.json``, as text: ``cursor-agent mcp`` has no word to add a server.
 
-When the app is disconnected Fire takes out exactly what it added: each app's own ``mcp remove`` (OpenCode has none: its
+When the app is disconnected Fire takes out exactly what it added: each app's own ``mcp remove`` (OpenCode, Goose and Cursor: its
 entry comes out of the file) and the two allow rules. What Fire added is kept in
 ``<data folder>/window-tools.json``. Fire used to add its tools to every app on this machine once Orca was connected:
 an app that has them that way (its record has no ``by``) keeps them, listed under ``throughOrca``, until Orca is
@@ -25,7 +28,7 @@ Fire's name that starts exactly the old app's launcher (``bin/fire-window-mcp`` 
 Mini-Elmo; ``old_launcher``) is Fire's own from before: Fire adopts it, taken out and added again through the app's own
 commands with its own launcher, and the log names the app. Any other entry under Fire's name was changed by the user:
 it is left alone and the log says so. Each app's own folder variables
-(CLAUDE_CONFIG_DIR, CODEX_HOME, XDG_CONFIG_HOME, HERMES_HOME, GEMINI_CLI_HOME, COPILOT_HOME, PI_CODING_AGENT_DIR) are
+(CLAUDE_CONFIG_DIR, CODEX_HOME, XDG_CONFIG_HOME, HERMES_HOME, GEMINI_CLI_HOME, COPILOT_HOME, PI_CODING_AGENT_DIR, GOOSE_PATH_ROOT) are
 honoured, as the app itself honours them.
 
 Only the app's own engine does this (the shell sets ``FIRE_SHELL_VERSION``), with its data folder inside the user's
@@ -672,10 +675,68 @@ class Pi(App):
             self._change(program, launcher, remove=True)
 
 
-APPS: dict[str, type[App]] = {app.id: app for app in (ClaudeCode, Codex, OpenCode, Hermes, Gemini, Copilot, Pi)}
+class InFile(App):
+    """An app whose settings file Fire writes itself, one entry of it and nothing else (``mcp_files``)."""
+
+    def __init__(self, env: dict) -> None:
+        from fire_engine import mcp_files
+
+        super().__init__(env)
+        self.adapter = mcp_files.ADAPTERS[self.id]
+        self.file = self.adapter.file({**env, "HOME": str(_home(env))})
+
+    def places(self) -> list[Path]:
+        return [self.file]
+
+    def _change(self, work, *args):
+        from fire_engine import mcp_files
+        from saint_elmo_kit.host import RpcError
+
+        try:
+            return work(*args)
+        except mcp_files.Unreadable as exc:
+            raise WindowToolsError(str(exc)) from exc
+        except (OSError, ValueError, RecursionError, RpcError) as exc:
+            raise WindowToolsError(f"{self.file} can't be read, so Fire leaves it alone.") from exc
+
+    def _server(self) -> dict | None:
+        from fire_engine import mcp_files
+
+        found = self._change(lambda: self.adapter.servers(mcp_files.read(self.file) or "", everything=True))
+        return (found[NAME] if isinstance(found[NAME], dict) else {}) if NAME in found else None
+
+    def inspect(self, program: str, launcher: Path) -> str:
+        server = self._server()
+        if server is None:
+            return ABSENT
+        return OURS if server == {"command": str(launcher)} else CHANGED
+
+    def add(self, program: str, launcher: Path) -> None:
+        from fire_engine import mcp_files
+
+        if self._server() is None:
+            self._change(mcp_files.add, self.adapter, self.file, NAME, {"command": str(launcher)})
+
+    def remove(self, program: str, launcher: Path) -> None:
+        from fire_engine import mcp_files
+
+        if self.inspect(program, launcher) == OURS:
+            self._change(mcp_files.remove, self.adapter, self.file, NAME)
+
+
+class Goose(InFile):
+    id, name, folder_vars = "goose", "Goose", ("GOOSE_PATH_ROOT", "XDG_CONFIG_HOME")
+
+
+class Cursor(InFile):
+    id, name = "cursor", "Cursor"
+
+
+APPS: dict[str, type[App]] = {app.id: app for app in (ClaudeCode, Codex, OpenCode, Hermes, Gemini, Copilot, Pi, Goose, Cursor)}
 #: An entry's ``agent`` (Orca's agent id) for the app it runs, when its id is another (an agent-built bridge).
 AGENTS = {"claude": "claude-code", "claude-code": "claude-code", "codex": "codex", "opencode": "opencode",
-          "hermes": "hermes", "gemini": "gemini", "copilot": "copilot", "pi": "pi"}
+          "hermes": "hermes", "gemini": "gemini", "copilot": "copilot", "pi": "pi",
+          "goose": "goose", "cursor": "cursor"}
 
 
 # ── an exact undo ─────────────────────────────────────────────────────────────────────────────────────────────────

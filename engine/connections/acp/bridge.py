@@ -1,4 +1,4 @@
-"""Entry point for the built-in Hermes, Cursor and OpenCode bridges."""
+"""Entry point for an agent app of which only its ACP is known (no "bridge" in its row of agents.json)."""
 import asyncio
 import logging
 import sys

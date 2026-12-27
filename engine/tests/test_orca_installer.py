@@ -28,7 +28,7 @@ def github(request, tmp_path, monkeypatch):
              f"    size: 1\n  - url: {name}\n    sha512: {sha}\n    size: {len(BODY)}\n".encode(),
              f"{RELEASES}/download/v1.4.323/{name}": BODY}
 
-    def urlopen(url, timeout=None):
+    def urlopen(url, timeout=None, context=None):
         if url not in pages:
             raise urllib.error.HTTPError(url, 403, "rate limit exceeded", {}, None)
         return io.BytesIO(pages[url])

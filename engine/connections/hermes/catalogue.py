@@ -8,6 +8,7 @@ from urllib.request import urlopen
 import re
 
 from connections.hermes.world import catalog_label, manageable_plugin
+from fire_engine.desktop_platform import download_tls_context
 
 FEEDS = "https://nousresearch.github.io/hermes-agent/docs/api"
 PLUGIN_NAME = re.compile(r"[a-z0-9_-]{1,64}")
@@ -79,7 +80,7 @@ def normalize(kind, payload):
 
 
 def download(kind):
-    with urlopen(f"{FEEDS}/{kind}.json", timeout=12) as response:
+    with urlopen(f"{FEEDS}/{kind}.json", timeout=12, context=download_tls_context()) as response:
         limit = 128 << 20
         body = response.read(limit + 1)
     if len(body) > limit:

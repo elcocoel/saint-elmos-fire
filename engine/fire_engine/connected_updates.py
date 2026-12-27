@@ -5,6 +5,7 @@ import asyncio
 from functools import cache, lru_cache
 import hashlib
 import json
+import mmap
 import os
 from pathlib import Path
 import plistlib
@@ -13,7 +14,7 @@ import struct
 import time
 
 from fire_engine import desktop_platform
-from fire_engine.desktop_platform import for_system
+from fire_engine.desktop_platform import download_tls_context, for_system
 from typing import TYPE_CHECKING, Literal, TypedDict
 from urllib.request import urlopen
 
@@ -28,7 +29,7 @@ SYSTEM_PATHS = {"darwin": "/Library/Application Support/GeminiCli/settings.json"
                 "win32": r"C:\ProgramData\gemini-cli\settings.json"}
 PROGRAM_APPS = {"codex": "codex", "claude": "claude-code", "claude-agent-teams": "claude-code",
                 "copilot": "copilot",
-                "gemini": "gemini", "pi": "pi", "opencode": "opencode", "opencode2": "opencode"}
+                "gemini": "gemini", "pi": "pi", "opencode": "opencode", "opencode2": "opencode", "goose": "goose", "cursor-agent": "cursor"}
 
 
 class Installation(TypedDict):
@@ -158,7 +159,7 @@ def _codex_in_app(app):
 
 
 def _discover(home, paths):
-    from fire_engine.connections import _which
+    from fire_engine.connections import _which, find_agent
 
     # _which normally consults the login shell. Settings reads need no login scripts.
     def cli(name):
@@ -181,6 +182,8 @@ def _discover(home, paths):
                 "claude-code": claude[0] if claude else _claude_in_app(home) or cli("claude"), "nod": nod}
     for ident in ("codex", "copilot", "gemini", "pi", "opencode", "hermes"):
         installs[ident] = cli(ident)
+    for ident in ("goose", "cursor"):  # another vendor's goose is told apart, and each app's own folders are looked in
+        installs[ident] = find_agent(ident, login=False)
     hermes_node = home / ".hermes/node/bin"
     for ident, row in sources().items():
         if row.get("managedBy") == "hermes":
@@ -209,6 +212,54 @@ def _copilot_build(path: Path, size: int, modified: int):
     return None
 
 
+#: How a program names itself to a server; the words are in the program as they stand. OpenCode's own build script writes
+#: its line into every program it makes, for every platform (packages/cli/script/build.ts).
+BUILDS = {"goose": re.compile(rb"goose/([0-9]+\.[0-9]+\.[0-9]+[a-zA-Z0-9.+-]*) \(\+https://github\.com/"),
+          "opencode": re.compile(rb"--user-agent=opencode/[^/\s]+/([0-9]+\.[0-9]+\.[0-9]+[a-zA-Z0-9.+-]*)/cli")}
+
+
+@lru_cache(maxsize=8)
+def _build(ident: str, path: Path, size: int, modified: int):
+    try:
+        with open(path, "rb") as handle, mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            found = BUILDS[ident].search(data)
+            return version(found[1].decode()) if found else None
+    except (OSError, ValueError):
+        return None
+
+
+def _cursor_release(path: Path):
+    """The release Cursor's command starts: its link goes to versions/<release>, and on Windows its .cmd starts the newest
+    of the versions beside it."""
+    if (own := path.resolve()).parent.parent.name == "versions":
+        return version(own.parent.name)
+    try:
+        return max((release for folder in (path.parent / "versions").iterdir() if folder.is_dir()
+                    and (release := version(folder.name))), default=None)
+    except OSError:
+        return None
+
+
+def _pi_release(path: Path):
+    """The release the launcher of Pi's own installer starts: it is written down beside it."""
+    try:
+        return version((path.resolve().parents[1] / "install/current-version").read_text(encoding="utf-8").strip())
+    except (OSError, UnicodeError, IndexError):
+        return None
+
+
+def _hermes_release(home):
+    """What Hermes's installer writes down beside its code, in its own folder: HERMES_HOME (a profile's is inside it), else
+    where it goes on this system (its install.sh and install.ps1)."""
+    folder = for_system(mac=lambda: home / ".hermes", linux=lambda: home / ".hermes",
+                        windows=lambda: Path(os.getenv("LOCALAPPDATA") or home / "AppData/Local") / "hermes")()
+    if chosen := os.getenv("HERMES_HOME"):
+        folder = Path(chosen).expanduser()
+        if folder.parent.name == "profiles":
+            folder = folder.parent.parent
+    return version(_object(folder / "hermes-agent/install-stamp.json").get("displayVersion"))
+
+
 def installation(row, path, home):
     if path is None or not path.exists():
         return None
@@ -233,9 +284,15 @@ def installation(row, path, home):
             installed = _copilot_build(path, evidence.st_size, evidence.st_mtime_ns)
         except OSError:
             pass
+    elif ident == "pi" and installed is None:
+        installed = _pi_release(path)
+    elif ident in BUILDS and installed is None:
+        evidence = path.stat()
+        installed = _build(ident, path.resolve(), evidence.st_size, evidence.st_mtime_ns)
+    elif ident == "cursor":
+        installed = _cursor_release(path)
     elif ident == "hermes":
-        stamp = _object(home / ".hermes/hermes-agent/install-stamp.json")
-        installed = version(stamp.get("displayVersion"))
+        installed = _hermes_release(home)
     return {"path": str(path), "version": installed, "available": os.access(path, os.X_OK)}
 
 
@@ -243,7 +300,7 @@ def installation(row, path, home):
 def mapped_version(home):
     if home == "orca":
         return "Any"  # Fire finds what it uses in the installed Orca's own code, whatever its version
-    return _object(CONTRACT / "homes" / (home + ".json"))["version"]
+    return _object(CONTRACT / "homes" / (home + ".json")).get("version", "")
 
 
 def inventory(*, home=None, paths=None) -> list[Status]:
@@ -274,13 +331,19 @@ def inventory(*, home=None, paths=None) -> list[Status]:
 def release_endpoint(kind, source, _period):
     if kind == "npm":
         url = "https://registry.npmjs.org/" + source.replace("/", "%2f") + "/latest"
+    elif kind == "script":
+        url, words = source
     else:
         url = "https://api.github.com/repos/" + source + "/releases/latest"
 
     # Public publisher metadata only. Never call a vendor executable, installer, or local update cache.
     try:
-        with urlopen(url, timeout=3) as response:
-            data = json.loads(response.read(1_000_000))
+        with urlopen(url, timeout=3, context=download_tls_context()) as response:
+            body = response.read(1_000_000)
+            if kind == "script":  # the publisher's own page to install it names the newest; read, never run
+                found = re.search(words, body.decode("utf-8", "replace"))
+                return version(found[1]) if found else None
+            data = json.loads(body)
             tag = data.get("version" if kind == "npm" else "tag_name")
             return version(tag.removeprefix("nod-") if isinstance(tag, str) else None)
     except (OSError, ValueError, AttributeError):
@@ -293,6 +356,8 @@ async def latest_versions():
             return ("npm", package)
         if repo := row.get("releaseRepository"):
             return ("github", repo)
+        if script := row.get("releaseScript"):
+            return ("script", (script["url"], script["version"]))
         return None
 
     apps = sources()
@@ -347,7 +412,8 @@ def delegated_environment(app, env):
 
 
 def hold_updates(command, env, app):
-    """Apply the vendor's control before interpreting npm shims, including renamed executables."""
+    """Apply the vendor's control before interpreting npm shims, including renamed executables. Kind ``none``: what Fire
+    starts of the app never updates itself, so there is nothing to turn off."""
     control = sources().get(app, {}).get("control", {})
     kind = control.get("kind")
     env.update(control.get("environment", {}))

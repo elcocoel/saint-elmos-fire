@@ -11,9 +11,9 @@ package they share is the same version, installed into the window's venv with ``
 * ``voice-id``: Voice ID's encoder (SpeechBrain on CPU torch): when someone records their voice (``ensure_in_background``).
 
 A box is available only when its layers are here (``missing_for``, read from the venv's own ``*.dist-info`` folders, so
-it is true after anything: an update whose new window lock re-synced the venv and took them away, a new release's fresh
-environment on Windows and Linux). The engine then brings them back by themselves, from uv's cache when it still has
-them (``runner.Downloads.top_up_libraries``).
+it is true after anything). An update keeps them: the splash syncs the window's lock together with the lock of every layer
+that is in the venv, or was in the last release's on Windows and Linux (``held``). One whose new version isn't on this
+machine yet comes after the window, by itself (``runner.Downloads.top_up_libraries``).
 
 A venv the app made (the splash's stamp, or the runner's marker) must hold every pin of a layer at its exact version. One
 made by hand (a developer's ``.venv``) only needs the layer's own requirements (its ``.in``), at any version: nothing in
@@ -143,6 +143,12 @@ def present(layout, name: str) -> bool:
     return not wanting(layout.venvs["core"], name)
 
 
+def held(venv: Path) -> list[str]:
+    """The layers whose own requirements this venv holds, at any version: what an update keeps in it."""
+    have = installed(venv)
+    return [name for name in LAYERS if (own := top_level(name)) and own <= have.keys()]
+
+
 def layers_of(layout, box_id: str) -> tuple[str, ...]:
     return tuple(layout.needs.get(box_id, ()))
 
@@ -185,7 +191,7 @@ def install(layout, name: str, *, uv: Path | None, run: Callable[[list, dict], N
                 run(cmd, env)
             else:
                 own = ctx or steps.Ctx(layout=layout, abort=steps.Abort(), log=log)
-                steps.run_command(cmd, own, env=env, timeout_s=INSTALL_TIMEOUT_S)
+                steps.run_uv(cmd, own, env=env, timeout_s=INSTALL_TIMEOUT_S)
         importlib.invalidate_caches()  # the engine imports them in this very process
         gone = wanting(layout.venvs["core"], name)
         if gone:
@@ -255,5 +261,11 @@ def background_error(name: str) -> str | None:
     return state["error"] if state else None
 
 
-__all__ = ["LAYERS", "NEEDS", "LibraryError", "ensure_for", "ensure_in_background", "install", "layers_of",
-           "lock_path", "missing_for", "offered", "present"]
+__all__ = ["LAYERS", "NEEDS", "LibraryError", "ensure_for", "ensure_in_background", "held", "install",
+           "layers_of", "lock_path", "missing_for", "offered", "present"]
+
+
+if __name__ == "__main__":  # engine/bootstrap: the layers the window's venv holds
+    import sys
+
+    print("\n".join(held(Path(sys.argv[1]))))

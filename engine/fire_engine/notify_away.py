@@ -23,6 +23,7 @@ import time
 from collections import deque
 from pathlib import Path
 
+from fire_engine.desktop_platform import download_tls_context
 from saint_elmo_kit.registry import write_private_text
 
 logger = logging.getLogger(__name__)
@@ -90,7 +91,7 @@ class Away:
         request = urllib.request.Request(f"{api_base()}/bot{tg['token']}/sendMessage", body,
                                          {"Content-Type": "application/json"}, method="POST")
         try:
-            with urllib.request.urlopen(request, timeout=10) as response:
+            with urllib.request.urlopen(request, timeout=10, context=download_tls_context()) as response:
                 answer = json.loads(response.read() or b"{}")
             return bool(answer.get("ok")), None if answer.get("ok") else str(answer.get("description", "refused"))[:200]
         except urllib.error.HTTPError as exc:   # Telegram's own words, never the URL (it holds the token)

@@ -9,3 +9,5 @@ onnxruntime==1.24.3
 fastapi==0.135.1
 uvicorn[standard]==0.42.0
 websockets==16.0
+# OpenCode's bridge talks to its server with it; a connected app must not wait for a voice.
+httpx==0.28.1

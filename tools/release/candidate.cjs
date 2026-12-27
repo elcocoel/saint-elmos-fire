@@ -23,6 +23,10 @@
 //       Checks everything and writes OUT/release.json, OUT/upload/, OUT/SHA256SUMS; OUT/publish.sh only when nothing failed.
 //   check    --plan OUT/release.json
 //       The upload folder still has exactly the planned bytes.
+//   upload   --dir UPLOAD --commit C --previous-commit P
+//       For a release assembled by another script: a finished upload folder has every public name, each alias has its
+//       twin's bytes, and a Windows or Linux app that changed since P (the last public release's commit) has a new
+//       version. The same list and comparison as assemble. One line per fault, exit 1.
 //   latest   --plan OUT/release.json [--release-json FILE]
 //       Before publication (read only): the public latest release is still the one assembled from (tag and the four
 //       active manifest digests). --release-json reads `gh release view --json tagName,assets` output from a file.
@@ -55,13 +59,24 @@ const DISQUALIFY = {install: ['installer-stub', 'payload-stub', 'runtime-stub'],
                     update: ['installer-stub', 'payload-stub', 'runtime-stub']};
 // Active Fire downloads and feed names. Older feed assets are carried through byte for byte.
 const SITE_NAMES = ['fire-manifest.json', 'fire-manifest-win-x64.json', 'fire-manifest-linux-x64.json', 'fire-manifest-linux-arm64.json', 'fire-appcast.xml',
-  'Fire.dmg', 'Fire-Setup.exe', 'Fire-Setup-x64.exe', 'Fire.AppImage', 'Fire-arm64.AppImage'];
+  'Fire.dmg', 'Fire-Setup.exe', 'Fire-Setup-x64.exe', 'Fire.AppImage', 'Fire-arm64.AppImage',
+  'Fire.deb', 'Fire-arm64.deb', 'Fire.rpm', 'Fire-arm64.rpm'];
 // Builder output -> the public names it is published as (aliases carry identical bytes).
 const INSTALLERS = {
   'win-x64': {built: 'win-x64/Fire-Setup-x64.exe', names: ['Fire-Setup-x64.exe', 'Fire-Setup.exe']},
   'linux-x64': {built: 'linux-x64/Fire-linux-x86_64.AppImage', names: ['Fire.AppImage']},
   'linux-arm64': {built: 'linux-arm64/Fire-linux-arm64.AppImage', names: ['Fire-arm64.AppImage']},
 };
+// The Linux packages: the name that never changes (the install page links it) and the builder's numbered name (builder.cjs).
+const PACKAGES = {
+  'linux-x64': {deb: {name: 'Fire.deb', built: v => `fire-desktop_${v}_amd64.deb`}, rpm: {name: 'Fire.rpm', built: v => `fire-desktop-${v}-1.x86_64.rpm`}},
+  'linux-arm64': {deb: {name: 'Fire-arm64.deb', built: v => `fire-desktop_${v}_arm64.deb`}, rpm: {name: 'Fire-arm64.rpm', built: v => `fire-desktop-${v}-1.aarch64.rpm`}},
+};
+// What the Windows and Linux app is built from, besides the payload it carries: all of apps/desktop but its tests, its
+// docs, the AUR recipe and the payload's own scripts, plus what builder.cjs and package.sh take from elsewhere. A new
+// file in apps/desktop counts until it is listed here as not the app's.
+const DESKTOP_APP = ['apps/desktop', 'apps/mac/Resources/fire-splash', 'THIRD-PARTY-NOTICES.md', 'engine/fire_engine/boxes/uv-desktop.json'];
+const NOT_THE_APP = /^apps\/desktop\/(tests?\/|packaging\/(README\.md$|aur\/)|scripts\/(build-parakeet\.sh|fetch-native\.py|lock\.sh|native-pins\.json|publish\.sh|sign-payload\.py|target-payload\.sh|vcrt-LICENSE\.txt)$)/;
 // The install identity Windows and Linux installs are found by (apps/desktop/builder.cjs and package.json).
 const IDENTITY = {appId: 'com.elementarycomplexity.fire', installFolder: 'fire-desktop', executableName: 'Fire'};
 
@@ -106,6 +121,46 @@ function commitInfo(commitArg) {
     macKeys, desktopKeys,
     shell: {version: (project.match(/MARKETING_VERSION: (\S+)/) || [])[1], build: (project.match(/CURRENT_PROJECT_VERSION: (\S+)/) || [])[1]},
   };
+}
+// The Windows and Linux app at a commit: its version, and the git blob of every file it is built from.
+function desktopApp(commit) {
+  const files = {};
+  for (const line of git('ls-tree', '-r', commit, '--', ...DESKTOP_APP).split('\n').filter(Boolean)) {
+    const [meta, file] = line.split('\t');
+    if (!NOT_THE_APP.test(file)) files[file] = meta;
+  }
+  return {version: JSON.parse(gitShow(commit, 'apps/desktop/package.json')).version, files};
+}
+function newer(a, b) {
+  const x = a.split('.').map(Number), y = b.split('.').map(Number);
+  const i = [0, 1, 2].find(n => x[n] !== y[n]);
+  return i !== undefined && x[i] > y[i];
+}
+// Faults: the Windows and Linux app changed between two releases' commits, and its version didn't go up.
+function desktopVersionFaults(commit, previousCommit) {
+  let before;
+  try { before = desktopApp(git('rev-parse', '--verify', '--quiet', `${previousCommit}^{commit}`)); }
+  catch { return [`the previous release's commit ${previousCommit} can't be read, so the Windows and Linux app can't be compared`]; }
+  const app = desktopApp(commit);
+  const changed = [...new Set([...Object.keys(before.files), ...Object.keys(app.files)])].filter(f => before.files[f] !== app.files[f]).sort();
+  if (!changed.length || newer(app.version, before.version)) return [];
+  return [`the Windows and Linux app changed but its version ${app.version} is not above the public ${before.version} ` +
+    `(apps/desktop/package.json): ${changed.slice(0, 5).join(', ')}${changed.length > 5 ? ` and ${changed.length - 5} more` : ''}`];
+}
+// Faults in an upload's names, given {name: sha256}: a public name missing, or an alias whose bytes are not its twin's.
+function uploadNameFaults(digests, version) {
+  const faults = SITE_NAMES.filter(n => !(n in digests)).map(n => `upload lacks the site file ${n}`);
+  const twins = Object.values(INSTALLERS).map(i => i.names);
+  for (const kinds of Object.values(PACKAGES)) for (const p of Object.values(kinds)) {
+    const numbered = p.built(version);
+    if (!(numbered in digests)) faults.push(`upload lacks ${numbered}, the numbered twin of ${p.name}`);
+    twins.push([p.name, numbered]);
+  }
+  for (const names of twins) {
+    const present = names.filter(n => n in digests);
+    if (new Set(present.map(n => digests[n])).size > 1) faults.push(`${present.join(' and ')} differ: they are one file under two names`);
+  }
+  return faults;
 }
 function publicKey(raw) {
   return crypto.createPublicKey({format: 'der', type: 'spki',
@@ -464,6 +519,12 @@ function assemble(o) {
     }
   }
 
+  // The Windows and Linux app: a changed one has a new version, whichever public payload commit it is compared with.
+  const desktopVersion = desktopApp(info.commit).version;
+  const previousCommits = new Set(DESKTOP.filter(t => previous[t]).map(t => previous[t].version));
+  for (const c of previousCommits) for (const f of desktopVersionFaults(info.commit, c)) fail(f);
+
+  const replace = {};   // public name -> source file
   // Installers: built from the staged seeds, with the install identity kept.
   const iprovFile = path.join(instDir, 'provenance.json');
   const iprov = fs.existsSync(iprovFile) ? readJson(iprovFile) : (fail('installers lack provenance.json (package-desktop.sh writes it)'), {targets: {}});
@@ -479,6 +540,12 @@ function assemble(o) {
       fail(`${t}: the installer's FirstPayload is not the staged ${manifestName(t)} and archive`);
     }
     for (const [k, v] of Object.entries(IDENTITY)) if ((p.identity || {})[k] !== v) fail(`${t}: install identity ${k} is ${(p.identity || {})[k]}, not ${v}`);
+    for (const [kind, k] of Object.entries(PACKAGES[t] || {})) {
+      const built = `${t}/${k.built(desktopVersion)}`, from = path.join(instDir, built), q = (p.packages || {})[kind];
+      if (!fs.existsSync(from)) { fail(`${t}: no ${kind} at ${built}`); continue; }
+      if (!q || q.file !== built || q.sha256 !== shaFile(from)) fail(`${t}: ${built} is not the ${kind} in the installers' provenance`);
+      for (const n of [k.name, k.built(desktopVersion)]) replace[n] = from;
+    }
     if (e) e.installer = {built: spec.built, names: spec.names, sha256: digest, bytes: fs.statSync(file).size, seed: e.manifest.sha256};
     if (e && e.archive && seedIs(`${t} installer ${path.basename(file)}`, file, t, {[e.manifest.name]: e.manifest.sha256, [e.archive.name]: e.archive.sha256})) {
       e.installer.seedReadFromInstaller = true;
@@ -489,7 +556,6 @@ function assemble(o) {
   const previousAppcast = ['fire-appcast.xml', 'appcast.xml'].map(n => path.join(previousDir, n)).find(p => fs.existsSync(p));
   const appcast = previousAppcast ? fs.readFileSync(previousAppcast, 'utf8') : '';
   const publicShell = {version: (appcast.match(/<sparkle:shortVersionString>([^<]+)</) || [])[1], build: (appcast.match(/<sparkle:version>([^<]+)</) || [])[1]};
-  const replace = {};   // public name -> source file
   let frame = null;
   if (o.frame) {
     const dir = path.resolve(o.frame), v = info.shell.version, b = info.shell.build;
@@ -623,12 +689,7 @@ function assemble(o) {
     if (kind === 'kept' && digest !== prevSha[n]) fail(`kept asset ${n} changed`);
     plan.assets.push({name: n, sha256: digest, bytes: fs.statSync(path.join(out, 'upload', n)).size, kind});
   }
-  for (const n of SITE_NAMES) if (!names.includes(n)) fail(`upload lacks the site file ${n}`);
-  for (const t of TARGETS) {
-    const ns = (targets[t] && targets[t].installer && targets[t].installer.names) || [];
-    const ds = new Set(ns.map(n => (plan.assets.find(a => a.name === n) || {}).sha256));
-    if (ds.size > 1) fail(`${t}: installer aliases ${ns.join(', ')} differ`);
-  }
+  for (const f of uploadNameFaults(Object.fromEntries(plan.assets.map(a => [a.name, a.sha256])), desktopVersion)) fail(f);
   const extra = plan.assets.filter(a => a.kind === 'replaced' && !Object.keys(replace).includes(a.name));
   if (extra.length) fail(`unplanned replacements: ${extra.map(a => a.name).join(', ')}`);
 
@@ -660,6 +721,20 @@ function assemble(o) {
     ''].join('\n'), {mode: 0o755});
   console.log(`APPROVED ${o.tag}: ${info.commit} sequence ${info.sequence}; ${plan.assets.length} assets, ${changed.length} new or replaced.\n` +
     `Review ${path.join(out, 'release.json')}; the publish command is ${path.join(out, 'publish.sh')}.`);
+}
+
+function upload(o) {
+  need(o, 'dir', 'commit', 'previous-commit');
+  const dir = path.resolve(o.dir);
+  const commitOf = c => spawnSync('git', ['-C', repo, 'rev-parse', '--verify', '--quiet', `${c}^{commit}`], {encoding: 'utf8'}).stdout.trim();
+  const commit = commitOf(o.commit);
+  if (!commit) die(`--commit ${o.commit} is not a commit in this repository`);
+  if (commit === commitOf(o['previous-commit'])) die('--previous-commit is the release\'s own commit; it is the last public release\'s');
+  if (!fs.existsSync(dir)) die(`no upload folder ${dir}`);
+  const digests = Object.fromEntries(fs.readdirSync(dir).filter(n => fs.statSync(path.join(dir, n)).isFile()).map(n => [n, shaFile(path.join(dir, n))]));
+  const faults = [...uploadNameFaults(digests, desktopApp(commit).version), ...desktopVersionFaults(commit, o['previous-commit'])];
+  if (faults.length) { for (const f of faults) console.error(`FAIL: ${f}`); process.exit(1); }
+  console.log(`upload has every public name, and the Windows and Linux app's version is right: ${Object.keys(digests).length} files`);
 }
 
 function latest(o) {
@@ -741,9 +816,10 @@ async function served(o) {
 
 if (require.main === module) {
   const o = args(process.argv.slice(2));
-  const commands = {guards, seed, record, 'import-native': importNative, assemble, check, latest, served};
-  if (!commands[o._[0]]) { console.error('usage: candidate.cjs guards|seed|record|import-native|assemble|check|latest|served [options] (see the header)'); process.exit(2); }
+  const commands = {guards, seed, record, 'import-native': importNative, assemble, upload, check, latest, served};
+  if (!commands[o._[0]]) { console.error('usage: candidate.cjs guards|seed|record|import-native|assemble|upload|check|latest|served [options] (see the header)'); process.exit(2); }
   Promise.resolve(commands[o._[0]](o)).catch(e => die(e.stack || e.message));
 } else {
-  module.exports = {commitInfo, openManifest, publicKey, verifyArchive, sevenZip, installerSeed, TARGETS, CHECKS, HOSTS, manifestName, archiveName};
+  module.exports = {commitInfo, openManifest, publicKey, verifyArchive, sevenZip, installerSeed, TARGETS, CHECKS, HOSTS, manifestName, archiveName,
+    desktopApp, NOT_THE_APP, DESKTOP_APP, PACKAGES, SITE_NAMES};
 }

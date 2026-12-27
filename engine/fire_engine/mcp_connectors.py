@@ -306,7 +306,7 @@ def declared_servers(app, home, folders, environment, issues, hermes_profile=Non
         config = mcp_registration.transferable(name, raw, row["scope"])
         row["copyable"] = row["enabled"] and config is not None
         if config:
-            unavailable = [app for app, adapter in mcp_registration.ARGV_ADAPTERS.items()
+            unavailable = [app for app, adapter in mcp_registration.ADAPTERS.items()
                            if adapter.native_config(name, config) is None
                            or (hasattr(adapter, "source_supported") and not adapter.source_supported(raw))]
             if (raw.keys() & {"oauth", "auth", "toolExposure", "exposure"}
@@ -398,8 +398,8 @@ async def project_rows(app, home_rows, workspaces, observed, at, entry):
                     **({"registrationNote": mcp_registration.pi_mcp.SCOPE_NOTE,
                         "registrationConfirmation": "This changes Pi's user MCP configuration.",
                         "addedNotice": "Added · reload an open Pi session to use it"} if home_id == "pi" else {}),
-                    **({"registrationConfirmation": mcp_registration.opencode_mcp.CONFIRMATION}
-                       if home_id == "opencode" else {}),
+                    **({"registrationConfirmation": mcp_registration.ADAPTERS[home_id].CONFIRMATION}
+                       if hasattr(mcp_registration.ADAPTERS.get(home_id), "CONFIRMATION") else {}),
                     **({"registrationScope": profile.scope, "registrationConfirmation": hermes.CONFIRMATION,
                         "registrationNote": f"Profile {profile.label}",
                         "addedNotice": "Added · Hermes can load it on its next gateway check"} if profile else {}),

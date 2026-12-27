@@ -146,7 +146,7 @@ def test_installer_script_is_fetched_with_a_plain_client_name(tmp_path, monkeypa
         def read(self, size):
             return b"exit 0\n"
 
-    def urlopen(request, timeout):
+    def urlopen(request, timeout, context):
         seen.append((request.full_url, request.get_header("User-agent")))
         return Answer()
 
@@ -328,7 +328,7 @@ def test_windows_vendor_installer_is_the_vendors_powershell_script(tmp_path, mon
         def read(self, size):
             return b"exit 0\n"
 
-    def urlopen(request, timeout):
+    def urlopen(request, timeout, context):
         seen.append(request.full_url)
         return Answer()
 
@@ -339,6 +339,7 @@ def test_windows_vendor_installer_is_the_vendors_powershell_script(tmp_path, mon
 
     async def unset():
         return next(policies)
+    monkeypatch.setattr(connection_setup.desktop, "download_tls_context", lambda: None)  # test_download_tls.py has it
     monkeypatch.setattr(connection_setup.urllib.request, "urlopen", urlopen)
     monkeypatch.setattr(connection_setup, "command", command)
     monkeypatch.setattr(connection_setup, "policy_unset", unset)

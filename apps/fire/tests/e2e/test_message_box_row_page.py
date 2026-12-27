@@ -3,7 +3,8 @@
     .venv/bin/python -m pytest apps/fire/tests/e2e/test_message_box_row_page.py
 
 One engine without Orca, with every app that ``engine/tests/every_connection.py`` finds connected to its stand-in: a
-recording of the real app, or a fake of its protocol. No app is installed, no account, no model. The row is written down
+recording of the real app, or a fake of its protocol. No app is installed, no account, no model; with ``REAL_ACP_APPS`` a real
+app plays instead, with the made-up model (real_acp_apps.py). The row is written down
 once, in ``engine/tests/message_box_row.json``; ``message_box_row_e2e.mjs`` holds each app to it at each moment of a chat and
 at each step of the ladder, and writes the rows of all apps under each other (``MESSAGE_BOX_ROW_SHOTS``: where to).
 
@@ -22,6 +23,7 @@ import pytest
 from test_same_as_orca import APP, ROOT, _engine, _folder, _listed
 import every_connection
 import real_acp_apps
+from test_acp_recordings import made_up_model
 
 PORT = int(os.environ.get("FIRE_MESSAGE_BOX_ROW_PORT", "8886"))
 
@@ -50,13 +52,13 @@ def test_every_apps_row_is_the_one_row(tmp_path, monkeypatch):
         if said.returncode:
             failed.append(phase)
 
-    with _folder() as folder:
+    with _folder() as folder, made_up_model(folder / "work", tmp_path / "model.jsonl") as model:
         work = folder / "work"
         (work / "notes").mkdir(parents=True)
         for name in ("first.md", "second.md", "third.md"):
             (work / "notes" / name).write_text("")
         for app in _apps():
-            program, env = every_connection.install(app, folder / "apps" / app, work)
+            program, env = every_connection.install(app, folder / "apps" / app, work, model)
             status, said = Library(folder).connect(app, program=str(program))
             assert status == 200, said
             recipe = folder / "homes" / f"{app}.json"

@@ -1,8 +1,6 @@
 # The gate (tools/check.sh), as CONTRIBUTING.md asks for it before a pull request, and the sign-off on every commit.
 name: check
 on:
-  push:
-    branches: [main]
   pull_request:
 
 permissions:

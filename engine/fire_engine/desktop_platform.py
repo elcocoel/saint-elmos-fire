@@ -625,7 +625,7 @@ def opens_files():
 
 
 def download_tls_context():
-    """The TLS context Fire's own downloads verify with (fire_engine/boxes/download.py). Windows: its store plus
+    """The TLS context for every address outside this machine that Fire's Python asks. Windows: its store plus
     certifi's roots. A fresh Windows store holds about 16 roots and gains the rest only when Windows' own TLS first meets
     them; Python reads only what is there, so a new machine refused huggingface.co and raw.githubusercontent.com.
     The store stays in (a proxy's own root). Elsewhere: the system's, as before."""
@@ -789,7 +789,8 @@ def app_data(name):
 
 
 APP_IDS = {"hermes": "com.nousresearch.hermes", "cursor": "com.todesktop.230313mzl4w4u92",
-           "opencode": "ai.opencode.desktop", "goose": "com.electron.goose", "claude": "com.anthropic.claudefordesktop", "codex": "com.openai.codex", "chatgpt": "com.openai.chat", "orca": "com.stablyai.orca"}
+           "opencode": "ai.opencode.desktop", "goose": "com.electron.goose", "claude": "com.anthropic.claudefordesktop", "codex": "com.openai.codex", "chatgpt": "com.openai.chat", "orca": "com.stablyai.orca",
+           "pi": "com.earendil.pi-roam"}  # Pi Roam, Pi's desktop app
 
 
 def _query(*argv):
@@ -821,7 +822,7 @@ def desktop_entry(app):
              "goose": ("Goose.desktop", "goose.desktop"),
              "orca": ("orca-ide.desktop", "com.stablyai.orca.desktop"),
              "claude": ("claude-desktop.desktop", "claude.desktop", "com.anthropic.Claude.desktop"),
-             "codex": ("chatgpt.desktop", "codex.desktop", "com.openai.codex.desktop")}[app]
+             "codex": ("chatgpt.desktop", "codex.desktop", "com.openai.codex.desktop")}.get(app, ())
     bases = [os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share",
              *(os.getenv("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")]
     for base in bases:
@@ -870,8 +871,18 @@ def registered_app(app):
     return _registered_app(app, sys.platform, int(time.monotonic() // 5))
 
 
+def _not_made_for(app, system):
+    """Whether the app's maker has no desktop app for this system (``desktopApps`` in platform_data.json)."""
+    from fire_engine import platform_data
+    cells = platform_data.data()["desktopApps"].get(app, {})
+    prefix = {"darwin": "mac-", "win32": "win-"}.get(system, "linux-")
+    return any("reason" in cell for key, cell in cells.items() if key.startswith(prefix))
+
+
 @functools.lru_cache(maxsize=24)
 def _registered_app(app, system, _period):
+    if _not_made_for(app, system):
+        return None
     if system == "darwin":
         bundle = APP_IDS[app]
         script = f'ObjC.import("AppKit"); var u=$.NSWorkspace.sharedWorkspace.URLForApplicationWithBundleIdentifier("{bundle}"); u.isNil() ? "" : ObjC.unwrap(u.path)'
@@ -879,7 +890,7 @@ def _registered_app(app, system, _period):
         if value and Path(value).is_dir():
             return Path(value)
         names = {"hermes": ("Hermes.app", "Hermes Desktop.app"), "cursor": ("Cursor.app",),
-                 "opencode": ("OpenCode.app", "OpenCode Desktop.app"), "goose": ("Goose.app",)}
+                 "opencode": ("OpenCode.app", "OpenCode Desktop.app"), "goose": ("Goose.app",), "pi": ("Pi Roam.app",)}
         return next((root / name for root in (Path("/Applications"), Path.home() / "Applications")
                      for name in names.get(app, ()) if (root / name).is_dir()), None)
     if app == "chatgpt" and system != "win32":

@@ -123,6 +123,18 @@ def run_command(cmd: list[str], ctx: Ctx, *, cwd: Path | None = None, env: dict 
         raise failed
 
 
+def run_uv(cmd: list[str], ctx: Ctx, **options) -> None:
+    """``run_command`` for a uv command: from its cache first, and from the internet only when something isn't there. uv
+    alone asks the index again for packages it holds, so without internet a voice an update took apart stayed away."""
+    if ctx.run is None:
+        at = 3 if cmd[1] == "pip" else 2
+        try:
+            return run_command([*cmd[:at], "--offline", *cmd[at:]], ctx, **options)
+        except StepError:
+            ctx.log("not all of it is on this machine; asking the internet")
+    run_command(cmd, ctx, **options)
+
+
 # ── venvs ───────────────────────────────────────────────────────────────────────────
 
 
@@ -135,6 +147,14 @@ def venv_state(layout: Layout, name: str) -> str:
     except (OSError, ValueError):
         return "theirs"
     return "ours" if marker.get("lock") == rc.lock_digest(name) else "stale"
+
+
+def index_env(name: str) -> dict:
+    """Windows and Linux: torch from PyTorch's own index, per GPU driver."""
+    from fire_engine.desktop_gpu import profile
+    from fire_engine.desktop_platform import target
+    _, index = profile(name, target())
+    return {"UV_INDEX": f"https://download.pytorch.org/whl/{index}", "UV_INDEX_STRATEGY": "unsafe-best-match"}
 
 
 def ensure_venv(ctx: Ctx, name: str) -> str:
@@ -165,19 +185,16 @@ def ensure_venv(ctx: Ctx, name: str) -> str:
                 raise NotOurs("Fire left the linked Python environment as it is.")
     folder = folder.resolve()  # through the runtime's link, where one is
     env = uv_env(layout)
-    if desktop_platform.desktop_payload():  # torch from PyTorch's own index, per GPU driver
-        from fire_engine.desktop_gpu import profile
-        from fire_engine.desktop_platform import target
-        _, index = profile(name, target())
-        env.update(UV_INDEX=f"https://download.pytorch.org/whl/{index}", UV_INDEX_STRATEGY="unsafe-best-match")
+    if desktop_platform.desktop_payload():
+        env.update(index_env(name))
     if state == "missing":
-        run_command([ctx.uv, "venv", "--clear", "--python", PYTHON_VERSION, folder], ctx, env=env, timeout_s=900)
+        run_uv([ctx.uv, "venv", "--clear", "--python", PYTHON_VERSION, folder], ctx, env=env, timeout_s=900)
         if desktop_vcrt.packaged():
             # Ours from here, not synced yet: a sync or runtime check that fails leaves it stale (synced again), not
             # "theirs" (packaged Windows only; elsewhere a half-made venv is kept as before).
             (folder / VENV_MARKER).write_text(json.dumps({"lock": "", "python": PYTHON_VERSION}) + "\n")
-    run_command([ctx.uv, "pip", "sync", "--require-hashes", "--python", layout.python(name), rc.lock_path(name)],
-                ctx, env=env, timeout_s=3600)
+    run_uv([ctx.uv, "pip", "sync", "--require-hashes", "--python", layout.python(name), rc.lock_path(name)],
+           ctx, env=env, timeout_s=3600)
     cpp_runtime(ctx, name, fresh=True)
     (folder / VENV_MARKER).write_text(json.dumps({"lock": rc.lock_digest(name), "python": PYTHON_VERSION}) + "\n")
     return "built" if state == "missing" else "synced"

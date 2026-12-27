@@ -52,7 +52,7 @@ from pathlib import Path
 
 from fire_engine.boxes import libraries, one_copy, parts, receipts, steps, tiers, voice_packs
 from fire_engine.boxes import recipes as rc
-from fire_engine.boxes.said import DOWNLOAD, NO_ROOM, SETUP, InTheWay, Said, details, no_room, said, short, sort
+from fire_engine.boxes.said import DOWNLOAD, NO_ROOM, SETUP, InTheWay, Said, details, no_room, offline, said, short, sort
 from fire_engine.boxes.said import CheckFailed as SelfCheck
 from fire_engine.boxes.download import (
     CHUNK,
@@ -1120,7 +1120,7 @@ class Downloads:
             logger.warning("voice box %s (%s) failed: %s", job.recipe.id, label, message)
             if job.adopt and job.entry.background:
                 receipts.mark_adopt_failed(layout, job.recipe, message)
-            if job.venv_only:
+            if job.venv_only and not offline(err):  # without internet it is tried again at the next start
                 receipts.mark_resync_failed(layout, job.recipe.venv, message)
             if job.restore:  # still missing, and why; the next start tries again
                 receipts.mark_restoring(layout, job.recipe, error=message)

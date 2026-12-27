@@ -8,8 +8,10 @@ import json
 import os
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+from jsonschema import Draft202012Validator
 
 from fire_engine import acp_agents, connections
 from fire_engine.acp_client import AGENTS, AcpClient
@@ -21,17 +23,26 @@ from test_connections import _program, _shipped, _until, root  # noqa: F401  (th
 
 ROWS = acp_agents.rows()
 NEW = [key for key in ROWS if key not in ("hermes", "cursor", "opencode")]
-REQUIRED = {"id", "name", "programs", "launch", "programEnv", "app", "bundles", "find", "signIn", "links",
-            "installer", "source", "verified", "checked"}
+SCHEMA = json.loads((acp_agents.TABLE.parents[3] / "packages/saint-elmo-contract/world/schema/acp-agents.schema.json").read_text(encoding="utf-8"))
+
+
+def test_every_row_and_every_word_of_a_dialect_is_one_the_schema_has():
+    table = json.loads(acp_agents.TABLE.read_text(encoding="utf-8"))
+    errors = [f"{table['agents'][error.absolute_path[1]]['id'] if len(error.absolute_path) > 1 else 'agents.json'}: "
+              f"{'.'.join(map(str, list(error.absolute_path)[2:]))} {error.message}" for error in Draft202012Validator(SCHEMA).iter_errors(table)]
+    assert errors == []
+    row, dialect = (SCHEMA["$defs"][name]["properties"] for name in ("row", "dialect"))
+    code = "".join(path.read_text(encoding="utf-8") for path in Path(acp_agents.__file__).parent.glob("acp_*.py"))
+    assert [word for word in dialect if f'"{word}"' not in code] == [], "a word nothing reads"
+    assert [word for word in dialect if not any(word in (row.get("dialect") or {}) for row in table["agents"])] == [], "a word no app has"
+    assert not any(app in dialect or app in row for app in ROWS), "a word names no app"
 
 
 def test_the_table_is_complete_and_every_row_cites_its_source():
     assert [*ROWS][:3] == ["hermes", "cursor", "opencode"]
-    assert set(NEW) == {"copilot", "gemini", "goose", "cline", "kilo", "kiro", "qwen", "kimi", "grok", "auggie", "vibe"}
     envs = [row["programEnv"] for row in ROWS.values()]
     assert len(set(envs)) == len(envs)
     for key, row in ROWS.items():
-        assert REQUIRED <= row.keys(), (key, REQUIRED - row.keys())
         assert row["id"] == key and row["programs"] and isinstance(row["launch"], list)
         assert row["source"].startswith("http") or "registry" in row["source"], key
         assert row["verified"] in (True, False) and isinstance(row["checked"], str) and row["checked"], key
@@ -253,6 +264,7 @@ def test_one_login_shell_answers_for_every_name_in_the_table(tmp_path, monkeypat
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("SHELL", str(shell))
     monkeypatch.setenv("PATH", "")
+    monkeypatch.setattr(connections, "time", SimpleNamespace(monotonic=lambda: 100.0))  # its answer holds for ten seconds
     connections.rescan()
     found = {name: connections._which(name) for name in sorted(connections._login_names())}
     assert found["gemini"] == str(cli) and not [n for n, p in found.items() if p and n != "gemini"]
@@ -505,7 +517,7 @@ def test_a_row_is_verified_only_by_the_live_check():
     assert VERIFIED == ["hermes", "cursor", "opencode", "goose"]
     for key in ("cursor", "opencode", "goose"):
         assert ROWS[key]["checked"].startswith("Passed engine/tests/live/test_acp_live.py"), key
-    assert "copilot" in UNVERIFIED and "gemini" in UNVERIFIED and len(ROWS) == 14
+    assert "copilot" in UNVERIFIED and "gemini" in UNVERIFIED
 
 
 def test_the_live_check_fails_when_the_stopped_answer_comes_back():

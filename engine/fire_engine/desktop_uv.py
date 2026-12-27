@@ -9,6 +9,8 @@ import tempfile
 import urllib.request
 import zipfile
 
+from fire_engine.desktop_platform import download_tls_context
+
 
 def fetch(target, destination):
     pins = json.loads((Path(__file__).parent / "boxes/uv-desktop.json").read_bytes())
@@ -20,7 +22,7 @@ def fetch(target, destination):
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         output = Path(tmp) / binary.name
         with tempfile.TemporaryFile() as archive:
-            with urllib.request.urlopen(url, timeout=120) as response:
+            with urllib.request.urlopen(url, timeout=120, context=download_tls_context()) as response:
                 shutil.copyfileobj(response, archive)
             archive.seek(0)
             if hashlib.file_digest(archive, "sha256").hexdigest() != digest:

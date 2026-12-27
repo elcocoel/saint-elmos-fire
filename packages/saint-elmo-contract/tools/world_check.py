@@ -42,11 +42,11 @@ Needs the jsonschema and referencing packages (the repo's .venv has them).
 from __future__ import annotations
 
 import argparse
+import functools
 from collections import Counter
 import json
 import os
 import re
-import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -262,32 +262,42 @@ RPC_ARGUMENT = re.compile(
 )
 
 
+#: Orca methods newer than the pinned catalog, each read in Orca's own source (1.4.309, orca_chat_history.py). The next
+#: catalog has them: then they go from here into a family.
+NEWER = {"workspaceCleanup.deleteOldOrcaChats", "workspaceCleanup.oldOrcaChats", "workspaceCleanup.orcaChatHistoryDiskUsage"}
+#: A quoted name that ends like this is a file's.
+FILES = (".json", ".jsonl", ".lock", ".txt")
+
+
 def check_engine_calls(engine: Path, catalog: dict, owner: dict, families: dict) -> list[str]:
     """Check direct RPCs (including new namespaces) and method literals used for indirect dispatch."""
     if not engine.is_dir():  # the contract package can also be checked on its own
         return []
     namespaces = {method.split(".")[0] for method in catalog}
     world_commands = {c["name"] for family in families.values() for c in family.get("commands", [])}
-    other_names = (world_commands - catalog.keys()) | {"files.txt", "settings.json", "orchestration.db", "github.com"}
+    other_names = (world_commands - catalog.keys()) | {"orchestration.db", "github.com"}
     errors = []
     for path in sorted(engine.rglob("*")):
         if path.suffix not in {".py", ".cjs"}:
             continue
         source = path.read_text()
         methods = {name for _, name in METHOD_LITERAL.findall(source)
-                   if name.split(".")[0] in namespaces and name not in other_names}
+                   if name.split(".")[0] in namespaces and name not in other_names and not name.endswith(FILES)}
         methods.update(name for _, name in RPC_ARGUMENT.findall(source))
-        for name in sorted(methods - owner.keys()):
+        for name in sorted(methods - owner.keys() - NEWER):
             errors.append(f"{path.relative_to(engine)}: {name} has no claimed method in the pinned Orca catalog")
     return errors
 
 
+@functools.cache
+def _source(folder: Path) -> str:
+    """The code in a folder (or one file) as one text: every command is looked for in it, and it is read once."""
+    files = [folder] if folder.is_file() else sorted(p for p in folder.rglob("*") if p.suffix in {".py", ".ts", ".tsx"} and p.is_file())
+    return "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in files)
+
+
 def grep(needle: str, where: list[Path]) -> bool:
-    try:
-        r = subprocess.run(["grep", "-rqsF", "--include=*.py", "--include=*.ts", "--include=*.tsx", needle, *map(str, where)])
-        return r.returncode == 0
-    except OSError:
-        return False
+    return any(needle in _source(folder) for folder in where)
 
 
 def discover_catalogue(url: str | None, home: str | None = None) -> tuple[dict | None, str]:
@@ -1346,10 +1356,10 @@ def check_description(reg, families, spec, commands) -> list[str]:
             name = commit["command"]
             command = commands.get(name, {})
             support = command.get("support", {}).get("state", "supported")
-            need(command.get("family") == "settings" and command.get("target") == "settingsScope"
+            need(command.get("family") == "settings" and command.get("target") in ("settingsScope", "permissionScope")
                  and command.get("effect") == "write" and support == "supported"
                  and not command.get("subscribe") and command.get("agency") is not True,
-                 f"{name}: expected an owner-only settings write to a settingsScope")
+                 f"{name}: expected an owner-only settings write to a settingsScope or permissionScope")
             need(command.get("params") == "world/schema/settings-form.schema.json#/$defs/Update"
                  and command.get("result") == "world/schema/settings-form.schema.json#/$defs/Saved",
                  f"{name}: settings revision, changes and save receipt must match the form contract")
@@ -1387,7 +1397,7 @@ def check_description(reg, families, spec, commands) -> list[str]:
                 options = field.get("options", [])
                 values = {json.dumps(option["value"]) for option in options}
                 need(len(values) == len(options), f"{field['id']}: duplicate option value")
-                need("default" not in field or json.dumps(field["default"]) in values,
+                need("default" not in field or field.get("optionsFromReading") or json.dumps(field["default"]) in values,
                      f"{field['id']}: default is not a choice")
             if field["kind"] == "number":
                 need(field.get("minimum", float("-inf")) <= field.get("maximum", float("inf")),
